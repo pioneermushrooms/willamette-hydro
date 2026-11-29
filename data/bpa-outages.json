@@ -1,9 +1,33 @@
 {
- "fetchedAt": "2026-11-29T11:45:58.582Z",
+ "fetchedAt": "2026-11-29T16:59:52.011Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
  "rowsParsed": 213,
  "errors": [],
  "items": [
+  {
+   "table": "Customer Service Interruptions",
+   "name": "Creswell: Emerald PUD 115kV Feeder 1 by PacifiCorp (PACW)",
+   "kv": 115,
+   "out": "2026-11-29T12:45:00.000Z",
+   "in": "2026-11-29T12:45:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236238"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Alvey PACW-Goshen section of Alvey-Martin Creek No 1 115kV line",
+   "kv": 115,
+   "out": "2026-11-29T12:45:00.000Z",
+   "in": "2026-11-29T12:45:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236239"
+  },
   {
    "table": "Transmission Line Interruptions",
    "name": "Alvey-Dixonville No 1 230kV line",
