@@ -40,7 +40,19 @@
     ps.years = cur;
     rerender();
   }
-  function yearSlot(y) { return ((y % MAX_YEARS) + MAX_YEARS) % MAX_YEARS; }
+  // Each selected year keeps its colour while selected; a newly selected year takes the first free one,
+  // so no two selected years share a colour.
+  var slots = {};
+  function yearSlot(y) {
+    var sel = selectedYears();
+    Object.keys(slots).forEach(function (k) { if (sel.indexOf(+k) < 0) delete slots[k]; });
+    if (slots[y] == null) {
+      var used = Object.keys(slots).map(function (k) { return slots[k]; });
+      for (var i = 0; i < MAX_YEARS; i++) if (used.indexOf(i) < 0) { slots[y] = i; break; }
+      if (slots[y] == null) slots[y] = ((y % MAX_YEARS) + MAX_YEARS) % MAX_YEARS;
+    }
+    return slots[y];
+  }
 
   function yearFor(code, y) {
     var key = code + ':' + y, v = ps.yearData[key];
@@ -63,53 +75,137 @@
     });
     return ps.exData[key];
   }
-  // Cumulative rain since Jan 1 of year y (daily sums -> running total).
-  function cumRain(r, y) {
-    if (!r || !r.t.length) return null;
-    var a = H.history.pacificMidnight(y, 1, 1), out = { t: [], v: [] }, sum = 0;
-    r.t.forEach(function (t, i) { if (t <= a) return; sum += r.v[i] || 0; out.t.push(t); out.v.push(sum); });
+  // ---- Inflow / outflow / rain for the selected years ---------------------------------------
+  // Each is a strip under the pool chart, or (pushed up) drawn on the pool chart itself: rain as bars
+  // along the bottom, flows as thin lines on a right-hand cfs scale. Same calendar axis, zoom, colours.
+  var STRIPS = [
+    { key: 'inflow', label: 'Inflow', unit: 'cfs', dec: 0, kind: 'line', note: 'USACE computed, daily mean', dash: '' },
+    { key: 'outflow', label: 'Outflow', unit: 'cfs', dec: 0, kind: 'line', note: '', dash: '5 3' },
+    { key: 'rain', label: 'Basin precipitation', unit: 'in', dec: 2, kind: 'bars', note: 'model (ERA5), basin mean' }
+  ];
+  var DAYS_IN = 365.25;
+  try { ps.overlay = JSON.parse(localStorage.getItem('wvhd:py-overlay') || '{}') || {}; } catch (e) { ps.overlay = {}; }
+  function setOverlay(key, on) { ps.overlay[key] = on; try { localStorage.setItem('wvhd:py-overlay', JSON.stringify(ps.overlay)); } catch (e) { /* storage blocked */ } rerender(); }
+  // Rain bins: the smallest of 1/2/3/5/7/14/30 days that keeps each year's bar ≥ 3 px wide.
+  function binDays(spanDays, pw, nYears) {
+    var c = [1, 2, 3, 5, 7, 14, 30];
+    for (var i = 0; i < c.length; i++) if (pw / (spanDays / c[i]) * 0.86 / Math.max(1, nYears) >= 3) return c[i];
+    return 30;
+  }
+  function binName(bd) { return bd === 1 ? 'daily totals' : bd === 7 ? 'weekly totals' : bd === 30 ? '30-day totals' : bd + '-day totals'; }
+  // Daily rain of year y -> { binIndex: total } (each daily sum is stamped at the end of its day).
+  function rainBins(daily, y, bd) {
+    var out = {};
+    if (!daily) return out;
+    daily.t.forEach(function (t, i) {
+      var f = H.history.yearFrac(t - 12 * 3600e3, y);
+      if (f < 0 || f >= 1) return;
+      var k = Math.floor(f * DAYS_IN / bd);
+      out[k] = (out[k] || 0) + (daily.v[i] || 0);
+    });
     return out;
   }
+  function seriesOf(st, ex) { return st.key === 'inflow' ? ex.inflow : st.key === 'outflow' ? ex.outflow : ex.rain; }
+  function niceStep3(span) { var raw = span / 3, mag = Math.pow(10, Math.floor(Math.log10(raw || 1))), nr = raw / mag; return (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag; }
 
-  // Inflow, outflow and cumulative rain strips under the pool chart: same Jan–Dec axis, same zoom, year colours.
-  var STRIPS = [
-    { key: 'inflow', label: 'Inflow', unit: 'cfs', dec: 0, get: function (ex) { return ex.inflow; } },
-    { key: 'outflow', label: 'Outflow', unit: 'cfs', dec: 0, get: function (ex) { return ex.outflow; } },
-    { key: 'rain', label: 'Basin precipitation since Jan 1', unit: 'in', dec: 1, get: function (ex, y) { return cumRain(ex.rain, y); } }
-  ];
-  function stripsHTML(m, shown, geo) {
+  // Builds the strips and the pool-chart overlay. geo: { W, ml, pw, x, z0, z1, mt, ph } of the pool chart.
+  function buildExtras(m, shown, geo) {
     var frac = H.history.yearFrac, rows = shown.map(function (d) { return { y: d.y, ex: extrasFor(m.code, d.y) }; });
     var loading = rows.filter(function (r) { return r.ex.loading; }).map(function (r) { return r.y; });
     var ready = rows.filter(function (r) { return !r.ex.loading; });
-    var Hs = 92, mt = 6, mb = 8, ph = Hs - mt - mb, W = geo.W, ml = geo.ml, pw = geo.pw, x = geo.x, z0 = geo.z0, z1 = geo.z1, margin = 3 / 365;
-    var out = [], series = {};
+    var W = geo.W, ml = geo.ml, pw = geo.pw, x = geo.x, z0 = geo.z0, z1 = geo.z1, margin = 3 / 365;
+    var spanDays = (z1 - z0) * DAYS_IN, bd = binDays(spanDays, pw, ready.length || 1);
+    var series = {}, out = [], ov = '', ovAxis = '', ovKeys = [], vis = {};
     STRIPS.forEach(function (st) {
-      var lines = ready.map(function (r) { return { y: r.y, s: st.get(r.ex, r.y) }; }).filter(function (l) { return l.s && l.s.t.length; });
+      var lines = ready.map(function (r) { return { y: r.y, s: seriesOf(st, r.ex) }; }).filter(function (l) { return l.s && l.s.t.length; });
+      if (st.kind === 'bars') lines.forEach(function (l) { l.bins = rainBins(l.s, l.y, bd); });
       series[st.key] = lines;
       var vals = [];
-      lines.forEach(function (l) { l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f >= z0 && f <= z1) vals.push(l.s.v[i]); }); });
-      var head = '<div class="st-head"><b>' + esc(st.label) + '</b> <span class="st-unit">' + st.unit + '</span>' +
-        (st.key === 'outflow' && ready[0] && ready[0].ex.outSrc ? '<span class="st-unit">' + esc(ready[0].ex.outSrc) + ' daily</span>' : '') +
-        (st.key === 'inflow' ? '<span class="st-unit">USACE computed, daily mean</span>' : '') + (st.key === 'rain' ? '<span class="st-unit">model (ERA5), basin mean</span>' : '') + '</div>';
-      if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
-      var lo = st.key === 'rain' ? 0 : Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
-      if (st.key !== 'rain') lo = Math.max(0, lo - (hi - lo) * 0.08);
-      hi += (hi - lo) * 0.08 || 1;
-      var y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
-      var raw = (hi - lo) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), nr = raw / mag, step = (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag, d = step < 1 ? 1 : 0;
-      var svg = '<svg class="st-svg py-svg" viewBox="0 0 ' + W + ' ' + Hs + '" width="100%" height="' + Hs + '" aria-hidden="true"><defs><clipPath id="py-clip-' + st.key + '"><rect x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs><g class="axis">';
-      for (var v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v, d) + '</text>';
-      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">';
-      lines.forEach(function (l) {
+      if (st.kind === 'bars') {
+        var k0 = Math.floor(z0 * DAYS_IN / bd), k1 = Math.ceil(z1 * DAYS_IN / bd);
+        lines.forEach(function (l) { for (var k = k0; k <= k1; k++) if (l.bins[k] != null) vals.push(l.bins[k]); });
+      } else lines.forEach(function (l) { l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f >= z0 && f <= z1) vals.push(l.s.v[i]); }); });
+      vis[st.key] = vals;
+    });
+    // Bars for rain: one group per bin, one bar per year (year colours), standing on baseY.
+    function bars(lines, y, baseY) {
+      var k0 = Math.floor(z0 * DAYS_IN / bd), k1 = Math.ceil(z1 * DAYS_IN / bd), n = lines.length, h = '';
+      for (var k = k0; k <= k1; k++) {
+        var xa = x(k * bd / DAYS_IN), xb = x((k + 1) * bd / DAYS_IN), gw = (xb - xa) * 0.86, w = Math.max(1, gw / n - (n > 1 ? 0.6 : 0));
+        lines.forEach(function (l, i) {
+          var v = l.bins[k];
+          if (!v) return;
+          var yy = y(v);
+          h += '<rect class="py-bar yr-c' + yearSlot(l.y) + '" x="' + (xa + (xb - xa) * 0.07 + i * gw / n).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(0.5, baseY - yy).toFixed(1) + '"/>';
+        });
+      }
+      return h;
+    }
+    function lines(ls, y, dash) {
+      var h = '';
+      ls.forEach(function (l) {
         var p = '', pen = false;
         l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f < z0 - margin || f > z1 + margin) { pen = false; return; } p += (pen ? 'L' : 'M') + x(f).toFixed(1) + ' ' + y(l.s.v[i]).toFixed(1); pen = true; });
-        svg += '<path class="py-line yr-c' + yearSlot(l.y) + '" d="' + p + '"/>';
+        h += '<path class="py-line yr-c' + yearSlot(l.y) + '" d="' + p + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>';
       });
-      svg += '</g><line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
+      return h;
+    }
+    function endLabels(ls, y, top, bottom) {
+      var items = [];
+      ls.forEach(function (l) {
+        for (var n = l.s.t.length - 1; n >= 0; n--) { var f = frac(l.s.t[n], l.y); if (f <= z1 && f >= z0) { items.push({ y: y(l.s.v[n]), xe: x(Math.min(1, f)), yr: l.y }); break; } }
+      });
+      return T.spreadLabels(items, 11, top + 5, bottom - 2).map(function (it) {
+        var lx = Math.min(it.xe + 4, ml + pw + 4);
+        return '<line class="yr-lead yr-c' + yearSlot(it.yr) + '" x1="' + it.xe.toFixed(1) + '" x2="' + (lx + 2).toFixed(1) + '" y1="' + it.y.toFixed(1) + '" y2="' + it.ly.toFixed(1) + '"/>' +
+          '<text class="yr-lab" x="' + (lx + 4).toFixed(1) + '" y="' + (it.ly + 3.5).toFixed(1) + '">' + it.yr + '</text>';
+      }).join('');
+    }
+
+    // Overlays on the pool chart.
+    var gmt = geo.mt, gph = geo.ph, gb = gmt + gph;
+    if (ps.overlay.rain && vis.rain.length) {
+      var rmax = Math.max.apply(null, vis.rain) || 1, rh = gph * 0.34;
+      ov += '<g class="py-ov-rain">' + bars(series.rain, function (v) { return gb - (v / rmax) * rh; }, gb) + '</g>';
+      ovAxis += '<text class="py-ax-r" x="' + (ml + pw - 4) + '" y="' + (gb - rh - 3).toFixed(1) + '" text-anchor="end">rain ' + binName(bd).replace(' totals', '') + ', top ' + fmt(rmax, rmax < 1 ? 2 : 1) + ' in</text>';
+      ovKeys.push('rain');
+    }
+    var fk = ['inflow', 'outflow'].filter(function (k) { return ps.overlay[k] && vis[k].length; });
+    if (fk.length) {
+      var fv = [].concat.apply([], fk.map(function (k) { return vis[k]; })), flo = 0, fhi = Math.max.apply(null, fv) * 1.08 || 1;
+      var fy = function (v) { return gmt + (1 - (v - flo) / (fhi - flo)) * gph; }, fstep = niceStep3(fhi - flo);
+      for (var v = fstep; v < fhi; v += fstep) ovAxis += '<text class="py-ax-r" x="' + (ml + pw - 4) + '" y="' + (fy(v) - 3).toFixed(1) + '" text-anchor="end">' + fmt(v) + ' cfs</text>';
+      fk.forEach(function (k) { var st = STRIPS.filter(function (q) { return q.key === k; })[0]; ov += '<g class="py-ov-flow">' + lines(series[k], fy, st.dash || '2 2') + '</g>'; ovKeys.push(k); });
+    }
+
+    // Strips that are not on the pool chart.
+    var Hs = 96, mt = 6, mb = 8, ph = Hs - mt - mb;
+    STRIPS.forEach(function (st) {
+      if (ps.overlay[st.key]) return;
+      var ls = series[st.key], vals = vis[st.key];
+      var note = st.key === 'outflow' ? (ready[0] && ready[0].ex.outSrc ? ready[0].ex.outSrc + ', daily mean' : '') : st.kind === 'bars' ? binName(bd) + ' · ' + st.note : st.note;
+      var head = '<div class="st-head"><b>' + esc(st.label) + '</b> <span class="st-unit">' + st.unit + '</span>' + (note ? '<span class="st-unit">' + esc(note) + '</span>' : '') +
+        '<button type="button" class="py-move" data-pyup="' + st.key + '" title="Draw ' + esc(st.label.toLowerCase()) + ' on the pool chart">⤒ onto pool chart</button></div>';
+      if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
+      var lo = st.kind === 'bars' ? 0 : Math.max(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
+      if (st.kind !== 'bars') lo = Math.max(0, lo - (hi - lo) * 0.08);
+      hi += (hi - lo) * 0.08 || 1;
+      var y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; }, step = niceStep3(hi - lo), d = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+      var svg = '<svg class="st-svg py-svg" viewBox="0 0 ' + W + ' ' + Hs + '" width="100%" height="' + Hs + '" aria-hidden="true"><defs><clipPath id="py-clip-' + st.key + '"><rect x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs><g class="axis">';
+      for (var v2 = Math.ceil(lo / step) * step; v2 <= hi + 1e-9; v2 += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v2).toFixed(1) + '" y2="' + y(v2).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v2) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v2, d) + '</text>';
+      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '')) + '</g>' +
+        (st.kind === 'bars' ? '' : endLabels(ls, y, mt, mt + ph)) +
+        '<line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
       out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + svg + '<div class="st-read mono py-read"></div></div>');
     });
     var errs = ready.filter(function (r) { return r.ex.errors && r.ex.errors.length; }).map(function (r) { return r.y + ': ' + r.ex.errors.join('; '); });
-    return { html: '<div class="strips py-strips">' + out.join('') + '</div>' + (errs.length ? '<p class="hint yr-notes">' + esc(errs.join(' · ')) + '</p>' : ''), series: series };
+    return { html: '<div class="strips py-strips">' + out.join('') + '</div>' + (errs.length ? '<p class="hint yr-notes">' + esc(errs.join(' · ')) + '</p>' : ''),
+      series: series, bd: bd, overlay: ov, overlayAxis: ovAxis, ovKeys: ovKeys, loading: loading };
+  }
+  // Readout value of an extras series at year-fraction f: a flow reading, or the rain bin's total.
+  function extraAt(st, l, f, bd) {
+    if (st.kind === 'bars') { var v = l.bins && l.bins[Math.floor(f * DAYS_IN / bd)]; return v == null ? null : v; }
+    return valueAtFrac(l.s, l.y, f);
   }
 
   // Value of series s at year-fraction f of year y (nearest reading within 2 days), or null.
@@ -162,7 +258,7 @@
       '<button type="button" class="chip small" data-pyband="record" aria-pressed="' + (ps.band === 'record') + '" title="Percentiles from this lake’s daily record, ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ', pooling ±7 days">Lake record ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ' (derived)</button></div>';
     head += bandChips;
     head += '<div class="tc-chips py-band" role="group" aria-label="Below the chart"><span class="tl-h">Below chart</span>' +
-      '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and cumulative basin rain for the same years (loaded on demand: about 15 small requests per year, cached)">Inflow · outflow · rain</button></div>';
+      '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and basin rain for the same years (loaded on demand: about 15 small requests per year, cached)">Inflow · outflow · rain</button></div>';
     var zoomBar = '<div class="yr-zoom" role="group" aria-label="Zoom the chart">' +
       zbtn('out', '−', 'Zoom out', !zoomed) + zbtn('in', '+', 'Zoom in', z1 - z0 <= T.MIN_SPAN + 1e-9) + zbtn('left', '◀', 'Earlier', z0 <= 0) + zbtn('right', '▶', 'Later', z1 >= 1) +
       '<span class="yr-presets">' + ZOOM_PRESETS.map(function (p) {
@@ -234,6 +330,7 @@
     lo -= pad; hi += pad;
     var ml = 54, mr = W < 520 ? 40 : 52, mt = 10, mb = 24, pw = W - ml - mr, ph = Ht - mt - mb;
     var x = function (f) { return ml + ((f - z0) / (z1 - z0)) * pw; }, yv = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
+    var ex = ps.extras ? buildExtras(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1, mt: mt, ph: ph }) : null;
     // Pool readings at 24:00 Dec 31 sit at f = 1 and belong to that year; a rule-curve value stamped
     // at the next Jan 1 midnight does not, so rule curves stop before f = 1.
     var path = function (s, yr, isRule) {
@@ -289,6 +386,7 @@
       if (ser.statsMax && ser.statsMax.length) s += '<path class="an-minmax" d="' + line(ser.statsMax) + '"/>';
     }
     lvls.forEach(function (l) { s += '<line class="lvl-line lvl-' + l.key + '" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + yv(l.v).toFixed(1) + '" y2="' + yv(l.v).toFixed(1) + '"/><text class="lvl-lab" x="' + (ml + 4) + '" y="' + (yv(l.v) - 3).toFixed(1) + '">' + esc(l.label) + ' ' + fmt(l.v, 1) + '</text>'; });
+    if (ex && ex.overlay) s += ex.overlay;
     shown.forEach(function (d) { if (d.r.rule && d.r.rule.t.length) s += '<path class="yr-rule yr-c' + yearSlot(d.y) + '" d="' + path(d.r.rule, d.y, true) + '"/>'; });
     shown.forEach(function (d) { s += '<path class="yr-pool yr-c' + yearSlot(d.y) + '" d="' + path(d.r.pool, d.y) + '"/>'; });
     if (spanDays <= 60) {
@@ -300,6 +398,7 @@
       });
     }
     s += '</g>';
+    if (ex && ex.overlayAxis) s += ex.overlayAxis;
     // Direct labels at each line's last reading inside the window, spread so they never overlap.
     var items = [];
     shown.forEach(function (d) {
@@ -342,12 +441,13 @@
       '.</p>' : '';
     var table = '<details class="table-view"><summary>Year summary table</summary><div class="table-scroll"><table><thead><tr><th>Year</th><th>Lowest pool (ft) · date</th><th>Highest pool (ft) · date</th><th>Mean Nov 15–Dec 15 (ft)</th><th title="Share of that year’s daily readings inside / below / above the USACE 30-yr p05–p95 band, and the median difference from the 30-yr mean">vs 30-yr band: inside · below · above · median vs mean</th><th>Source</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
 
-    var ex = ps.extras ? stripsHTML(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1 }) : null;
-    box.innerHTML = head + zoomBar + '<div class="yr-wrap">' + s + '<div class="tooltip mono yr-tip" hidden></div></div>' + (ex ? ex.html : '') +
+    var ovChips = ex ? ex.ovKeys.map(function (k) { var st = STRIPS.filter(function (q) { return q.key === k; })[0]; return '<span class="py-ovkey"><i class="py-ovi py-ovi-' + k + '"></i>' + esc(st.label) + ' <button type="button" class="py-move" data-pydown="' + k + '" title="Move ' + esc(st.label.toLowerCase()) + ' back to its own chart below">⤓ detach</button></span>'; }).join('') : '';
+    var poolHead = '<div class="st-head py-head"><b>Pool elevation</b> <span class="st-unit">ft</span>' + ovChips + '</div>';
+    box.innerHTML = head + zoomBar + '<div class="yr-wrap">' + poolHead + s + '<div class="tooltip mono yr-tip" hidden></div></div>' + (ex ? ex.html : '') +
       '<p class="hint yr-howto">Drag across the chart to zoom in · tap a month name to zoom to that month · double-click to zoom out.</p>' +
       '<div class="an-legend">' + leg.join('') + '</div>' + checkLine + table +
       '<p class="hint">Each year is drawn on the same calendar axis. Pool: USGS daily lake elevation (24:00) at the project’s lake gage where one exists, otherwise USACE CWMS as 6-hour means. Rule curve: CWMS ' + esc(m.p.series.rule.name) + ' for that year, where published. Grey band: ' + (ps.band === 'record' ? 'percentiles DERIVED by this site from the lake record ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ' (each day pools ±7 days of every year, so it is smooth)' : 'USACE published 30-yr daily statistics thru 2023 (each day ranked on its own, so its edges follow the one or two most extreme years and can look jagged)') + '; bands are clipped to the chart, the axis follows the lines. ' + 'Provisional data. Hover or tap the chart for values.</p>' + yearErrors(data);
-    bindYearChart(box, shown, { ml: ml, pw: pw, W: W, cy: cy, z0: z0, z1: z1, ser: hasStats ? ser : null, bandName: bandName, ex: ex ? ex.series : null });
+    bindYearChart(box, shown, { ml: ml, pw: pw, W: W, cy: cy, z0: z0, z1: z1, ser: hasStats ? ser : null, bandName: bandName, ex: ex ? ex.series : null, bd: ex ? ex.bd : 1 });
   }
 
   function yearErrors(data) {
@@ -373,7 +473,7 @@
         if (px == null) { cur.style.display = 'none'; rd.innerHTML = ''; return; }
         cur.setAttribute('x1', px.toFixed(1)); cur.setAttribute('x2', px.toFixed(1)); cur.style.display = '';
         var st = STRIPS.filter(function (q) { return q.key === key; })[0], lines = (g.ex && g.ex[key]) || [];
-        rd.innerHTML = lines.map(function (l) { var v = valueAtFrac(l.s, l.y, f); return '<span><i class="yr-key yr-c' + yearSlot(l.y) + '"></i><span class="rd-lab">' + l.y + '</span> <b class="rd-v">' + (v == null ? '—' : fmt(v, st.dec) + ' ' + st.unit) + '</b></span>'; }).join('<br>');
+        rd.innerHTML = lines.map(function (l) { var v = extraAt(st, l, f, g.bd); return '<span><i class="yr-key yr-c' + yearSlot(l.y) + '"></i><span class="rd-lab">' + l.y + '</span> <b class="rd-v">' + (v == null ? '—' : fmt(v, st.dec) + ' ' + st.unit) + '</b></span>'; }).join('<br>');
         var sv = el.querySelector('svg'), sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, x0 = (sr.left - er.left) + px * k;
         rd.style.top = Math.round(sr.top - er.top + 2) + 'px'; rd.style.right = 'auto';
         var w = rd.offsetWidth, left = x0 + 12; if (left + w > er.width - 4) left = x0 - w - 12;
@@ -389,7 +489,13 @@
       var refT = a + f * (b - a);
       var lines = shown.map(function (d) {
         var v = valueAtFrac(d.r.pool, d.y, f), rv = valueAtFrac(d.r.rule, d.y, f);
-        return '<span><i class="yr-key yr-c' + yearSlot(d.y) + '"></i>' + d.y + ': <b>' + (v == null ? '—' : fmt(v, 2) + ' ft') + '</b>' + (rv == null ? '' : ' · rule ' + fmt(rv, 2)) + '</span>';
+        var ovx = '';
+        if (g.ex) STRIPS.forEach(function (st) {
+          if (!ps.overlay[st.key]) return;
+          var l = (g.ex[st.key] || []).filter(function (q) { return q.y === d.y; })[0], xv = l ? extraAt(st, l, f, g.bd) : null;
+          ovx += ' · <span class="rd-lab">' + (st.key === 'rain' ? 'rain' : st.key === 'inflow' ? 'in' : 'out') + '</span> ' + (xv == null ? '—' : fmt(xv, st.dec) + (st.key === 'rain' ? ' in' : ''));
+        });
+        return '<span><i class="yr-key yr-c' + yearSlot(d.y) + '"></i>' + d.y + ': <b>' + (v == null ? '—' : fmt(v, 2) + ' ft') + '</b>' + (rv == null ? '' : ' · <span class="rd-lab">rule</span> ' + fmt(rv, 2)) + ovx + '</span>';
       });
       var bv = function (k) { var arr = g.ser && g.ser[k]; if (!arr || !arr.length) return null; var best = arr[0]; arr.forEach(function (p) { if (Math.abs(p[0] - f) < Math.abs(best[0] - f)) best = p; }); return Math.abs(best[0] - f) <= 1.5 / 365 ? best[1] : null; };
       if (g.ser && bv('statsP05') != null) {
@@ -401,7 +507,7 @@
       tip.hidden = false;
       var bx = box.querySelector('.yr-wrap').getBoundingClientRect(), left = ev.clientX - bx.left + 12;
       if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
-      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = '8px';
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = '30px';
     };
     svg.addEventListener('pointerdown', function (ev) {
       var px = pxOf(ev);
@@ -447,6 +553,10 @@
       if (mb) { var mo = +mb.getAttribute('data-tcmonth'), cyy = thisYear(); setZoom([monthFrac(cyy, mo), monthFrac(cyy, mo + 1)]); return; }
       var yb = ev.target.closest('[data-tcyear]');
       if (yb && !yb.disabled) { toggleYear(+yb.getAttribute('data-tcyear')); return; }
+      var ub = ev.target.closest('[data-pyup]');
+      if (ub) { setOverlay(ub.getAttribute('data-pyup'), true); return; }
+      var db = ev.target.closest('[data-pydown]');
+      if (db) { setOverlay(db.getAttribute('data-pydown'), false); return; }
       var xb = ev.target.closest('[data-pyextras]');
       if (xb) { ps.extras = !ps.extras; try { localStorage.setItem('wvhd:py-extras', ps.extras ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
       var bb = ev.target.closest('[data-pyband]');
