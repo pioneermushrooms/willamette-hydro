@@ -1970,7 +1970,7 @@
       (M.tt.length ? '<span><i class="tgt"></i>' + esc(M.tLabel) + '</span>' : '') + (M.tNote ? '<span class="na">' + esc(M.tNote) + '</span>' : '') +
       (M.rt.length > 1 ? '<span><i class="ref"></i>USACE rule curve</span>' : M.res ? '<span class="na">Rule curve: no data</span>' : '') +
       (M.fc.t.length > 1 ? '<span><i class="fc"></i>NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(M.issued) + '</span>' : '') +
-      (M.fz && M.end > M.now ? '<span><i class="lg-fz"></i>Forecast zone (no pool forecast; rain and inflow forecasts below)</span>' : '') +
+      (M.fz && M.end > M.now ? '<span><i class="lg-fz"></i>Forecast zone</span>' : '') +
       (M.bands.length ? '<span><i class="fb"></i>NWS flood categories</span>' : '') +
       (M.fcNote ? '<span class="na">' + esc(M.fcNote) + '</span>' : '') +
       (M.stats ? '<span><i class="lg-p95"></i>30-yr p05–p95</span><span><i class="lg-p75"></i>p25–p75</span><span><i class="lg-mean"></i>30-yr mean</span>' : '') +
@@ -2344,10 +2344,18 @@
       if (f) { var n24 = sum(f, now, now + 24 * HOUR); if (n24 != null) out.push(cell('Next 24 h', fmt(n24, 2) + ' in')); }
       return out.join('');
     }
-    return obs.map(function (l) {
+    var cells = obs.map(function (l) {
       var i = l.t.length - 1;
       return i < 0 ? '' : cell(l.label.replace(/^Computed inflow$/, 'Inflow'), fmt(l.v[i], def.dec) + ' ' + esc(def.unit) + ' <span class="st-at">' + esc(fmtClock.format(l.t[i]).replace(/^24/, '00').slice(0, 5)) + '</span>');
     }).join('');
+    if (def.key === 'flows') {   // net = latest inflow − latest outflow (+ filling, − drafting)
+      var lo = obs.filter(function (l) { return l.cls === 'st-out'; })[0], li = obs.filter(function (l) { return l.cls === 'st-in'; })[0];
+      if (lo && li && lo.t.length && li.t.length) {
+        var nt = li.v[li.v.length - 1] - lo.v[lo.v.length - 1];
+        cells += '<span class="st-sv st-net ' + (nt > 0 ? 'up' : nt < 0 ? 'dn' : '') + '" title="Latest inflow − latest outflow; × 1.98 = ac-ft/day"><span class="st-sl">Net</span> <b class="mono">' + signed(nt, 0) + ' cfs</b> <span class="st-at">' + signed(nt * 1.9835, 0) + ' ac-ft/d · ' + (nt > 0 ? 'filling' : nt < 0 ? 'drafting' : 'balanced') + '</span></span>';
+      }
+    }
+    return cells;
   }
 
   function stripHTML(def, sd, g) {
@@ -2360,8 +2368,8 @@
     var lastOf = function (l) { return !l.fc && l.t.length ? ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(l.t[l.t.length - 1]).replace(/^24/, '00').slice(0, 5)) + '</span>' : ''; };
     // Forecast lines name their issue time and link to the forecaster's page.
     var keyLabel = function (l) {
-      var lab = esc(l.issued ? l.label.replace(/\)$/, ', issued ' + stamp(l.issued) + ')') : l.label);
-      return l.page ? '<a class="st-klink" href="' + esc(l.page) + '" target="_blank" rel="noopener">' + lab + ' ↗</a>' : lab;
+      if (!l.fc || !l.issued) return esc(l.label);
+      return '<span title="' + esc(l.label.replace(/\)$/, ', issued ' + stamp(l.issued) + ')')) + '">' + esc(l.label.replace(/\s*\(.*\)\s*$/, '')) + '</span>';
     };
     var keys = sd.lines && sd.lines.length ? sd.lines.map(function (l) { return '<span class="st-key">' + (sd.lines.length > 1 ? '<i class="' + l.cls + '"></i>' + keyLabel(l) : '<span class="st-lab-1">latest</span>') + lastOf(l) + '</span>'; }).join('') : '';
     var note = sd.note ? '<span class="na st-note">' + esc(sd.note) + '</span>' : '';
@@ -2466,6 +2474,11 @@
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
       var ahead = !!g.M.fz && t > g.M.now, vals = stripVals(view, t, g);
+      if (view.def.key === 'flows' && !ahead) {   // net at the cursor
+        var vo = vals.filter(function (v) { return v.lab === 'Outflow'; })[0], vi = vals.filter(function (v) { return v.lab === 'Inflow'; })[0];
+        var num = function (v) { return v && v.val !== '—' ? +v.val.replace(/[^0-9.\-−]/g, '').replace('−', '-') : null; }, a = num(vi), b = num(vo);
+        if (a != null && b != null) vals = vals.concat([{ lab: 'Net', val: signed(a - b, 0) + ' cfs' }]);
+      }
       rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {

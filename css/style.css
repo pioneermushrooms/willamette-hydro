@@ -1863,3 +1863,6 @@ html, body { overflow-x: clip; }
 }
 .ws-v .unit { margin-left: 2px; }
 .kv-sep { color: var(--muted); margin: 0 2px; }
+/* Board column titles: brighter */
+.ws-hc { color: var(--text-2); font-size: 10px; }
+.st-net.up b { color: var(--cyan); } .st-net.dn b { color: var(--amber); }
