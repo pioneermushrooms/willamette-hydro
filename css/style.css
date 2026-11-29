@@ -1843,3 +1843,12 @@ html, body { overflow-x: clip; }
 .bal-s b.up { color: var(--cyan) !important; } .bal-s b.dn { color: var(--amber) !important; }
 .top-row .status-cards { align-content: start; }
 .bal-bar { display: block; width: 100%; }
+/* Trend Recorder: strips pushed onto the main chart */
+.st-head .st-up { margin-left: auto; }
+.chart-ovkeys { display: contents; }
+.ov-key { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); padding-left: 8px; border-left: 1px solid var(--line); }
+.ov-key b { font-weight: 600; color: var(--text); }
+.ov-key i { display: inline-block; width: 12px; height: 0; border-top: 2px solid var(--st); }
+.ov-key .py-move { margin-left: 2px; }
+.ov-bars { opacity: 0.6; }
+.ov-line { stroke-width: 1.4; opacity: 0.85; }

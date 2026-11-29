@@ -21,6 +21,9 @@
   var byId = {};
   all.forEach(function (e) { byId[e.id] = e; });
 
+  var trOv = {};
+  try { trOv = JSON.parse(localStorage.getItem('wvhd:tr-overlay') || '{}') || {}; } catch (e) { trOv = {}; }
+  function setTrOv(key, on) { trOv[key] = on; try { localStorage.setItem('wvhd:tr-overlay', JSON.stringify(trOv)); } catch (e) { /* storage blocked */ } hideCross(); renderStrips(); }
   var state = {
     snap: null,
     wx: null,             // { fetchedAt, basins, error } from js/weather.js (model rain, past + forecast)
@@ -1915,6 +1918,7 @@
       }
     }
     s += layerSVG(M, x, y, ml, pw, mt, ph);
+    s += '<g id="chart-ov" clip-path="url(#plot-clip)"></g><g id="chart-ov-ax"></g>';   // strips pushed onto the chart (renderStrips fills these)
     s += '<path class="series' + (animate && !REDUCED ? ' draw' : '') + '" id="chart-line" d="' + d + '"/>';
     if (M.fc.t.length > 1) {
       var fd = '';
@@ -2080,6 +2084,11 @@
         html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
       }
     }
+    // Strips pushed onto the chart: their values at the cursor, under the pool's.
+    (state.ovView || []).forEach(function (v) {
+      var tt = tc != null ? tc : t;
+      stripVals(v, tt, g).forEach(function (q) { html += '<br><span class="rd-lab">' + esc(q.lab || (v.def.key === 'precip' ? 'Rain' : v.def.label)) + '</span> <b class="rd-v">' + esc(q.val) + '</b>'; });
+    });
     cx = g.x(tc);
     syncStrips(tc);
     $('#cross').style.display = '';
@@ -2246,8 +2255,59 @@
     if (state.range === 'years' || !g) { box.innerHTML = ''; return; }
     var M = g.M, e = M.e;
     var defs = L.stripsFor(e, M.param).filter(function (d) { return L.isOn(stripItem(e, d)) && !stripOff(stripData(e, d, M)); });
-    state.stripView = [];
-    setHTML(box, defs.map(function (def) { return stripHTML(def, stripData(e, def, M), g); }).join(''));
+    state.stripView = []; state.ovView = [];
+    setHTML(box, defs.filter(function (d) { return !trOv[d.key]; }).map(function (def) { return stripHTML(def, stripData(e, def, M), g); }).join(''));
+    renderOverlays(defs.filter(function (d) { return trOv[d.key]; }), g);
+  }
+
+  // Strips pushed onto the main chart: bars along the bottom third on their own scale (rain), lines on a
+  // right-hand scale (flows and the rest). Each keeps its strip colours; the chart heading lists them with "detach".
+  function renderOverlays(defs, g) {
+    var gv = $('#chart-ov'), ga = $('#chart-ov-ax'), keysEl = $('#chart-ovkeys'), M = g.M;
+    var x = function (t) { return g.ml + ((t - M.start) / (M.end - M.start)) * g.pw; }, bottom = g.mt + g.ph, right = g.ml + g.pw - 4;
+    var body = '', ax = '', keys = '', firstLine = true;
+    defs.forEach(function (def) {
+      var sd = stripData(M.e, def, M);
+      keys += '<span class="ov-key"><b>' + esc(def.label) + '</b> <span class="st-unit">' + esc(def.unit) + '</span>' +
+        (sd.lines && sd.lines.length > 1 ? sd.lines.map(function (l) { return '<i class="' + l.cls + '"></i>'; }).join('') : '') +
+        ' <button type="button" class="py-move" data-trdown="' + def.key + '" title="Move ' + esc(def.label.toLowerCase()) + ' back to its own strip">⤓ detach</button></span>';
+      if (!sd.lines || sd.loading || sd.empty) return;
+      state.ovView.push({ def: def, sd: sd });
+      var vals = [];
+      sd.lines.forEach(function (l) { l.t.forEach(function (t, i) { if (t >= M.start && t <= M.end) vals.push(l.v[i]); }); });
+      if (!vals.length) return;
+      var bars = sd.lines.some(function (l) { return l.bars; });
+      if (bars) {
+        var top = Math.max.apply(null, vals) || 0.01, bh = g.ph * 0.34, yb = function (v) { return bottom - (v / top) * bh; };
+        sd.lines.forEach(function (l) {
+          var i0 = Math.max(0, lastIndexBefore(M.start, l.t)), i1 = Math.min(l.t.length - 1, lastIndexBefore(M.end, l.t) + 1), d = '', bstep = l.t.length > 1 ? l.t[1] - l.t[0] : HOUR;
+          for (var b = i0; b <= i1; b++) {
+            if (!(l.v[b] > 0)) continue;
+            var xa = x(l.t[b] - bstep), xb = x(l.t[b]), bw = Math.max(0.8, xb - xa - (xb - xa > 3 ? 1 : 0));
+            d += 'M' + xa.toFixed(1) + ' ' + bottom.toFixed(1) + 'V' + Math.min(bottom - 0.8, yb(l.v[b])).toFixed(1) + 'h' + bw.toFixed(1) + 'V' + bottom.toFixed(1) + 'Z';
+          }
+          body += '<path class="st-bars ov-bars ' + l.cls + '" d="' + d + '"/>';
+        });
+        ax += '<text class="py-ax-r" x="' + (g.ml + 4) + '" y="' + (bottom - bh - 3).toFixed(1) + '" text-anchor="start">' + (def.key === 'precip' ? 'rain' : esc(def.label.toLowerCase())) + ', top ' + fmt(top, def.dec) + ' ' + esc(def.unit) + '</text>';
+        return;
+      }
+      var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo || Math.abs(hi) * 0.05 || 1) * 0.1;
+      lo -= pad; hi += pad;
+      var yl = function (v) { return g.mt + (1 - (v - lo) / (hi - lo)) * g.ph; };
+      sd.lines.forEach(function (l) {
+        var i0 = Math.max(0, lastIndexBefore(M.start, l.t)), i1 = Math.min(l.t.length - 1, lastIndexBefore(M.end, l.t) + 1), d = '', step = Math.max(1, Math.ceil((i1 - i0 + 1) / 700));
+        for (var i = i0; i <= i1; i += step) d += (d ? 'L' : 'M') + x(l.t[i]).toFixed(1) + ' ' + yl(l.v[i]).toFixed(1);
+        body += '<path class="st-line ov-line ' + l.cls + '" d="' + d + '"/>';
+      });
+      if (firstLine) {   // right-hand scale for the first line overlay; later ones state their range
+        var nt = niceTicks(lo, hi, 4), dd = nt.step < 1 ? (nt.step < 0.1 ? 2 : 1) : 0;
+        nt.ticks.forEach(function (v) { if (v > lo && v < hi) ax += '<text class="py-ax-r" x="' + right + '" y="' + (yl(v) - 3).toFixed(1) + '" text-anchor="end">' + fmt(v, dd) + ' ' + esc(def.unit) + '</text>'; });
+        firstLine = false;
+      } else ax += '<text class="py-ax-r" x="' + right + '" y="' + (g.mt + 12) + '" text-anchor="end">' + esc(def.label.toLowerCase()) + ' ' + fmt(lo + pad, def.dec) + '–' + fmt(hi - pad, def.dec) + ' ' + esc(def.unit) + '</text>';
+    });
+    if (gv) gv.innerHTML = body;
+    if (ga) ga.innerHTML = ax;
+    if (keysEl) keysEl.innerHTML = keys;
   }
 
   // One line under each strip with the numbers that matter now (the source is on the strip title's tooltip
@@ -2285,7 +2345,7 @@
     var keys = sd.lines && sd.lines.length ? sd.lines.map(function (l) { return '<span class="st-key">' + (sd.lines.length > 1 ? '<i class="' + l.cls + '"></i>' + keyLabel(l) : '<span class="st-lab-1">latest</span>') + lastOf(l) + '</span>'; }).join('') : '';
     var note = sd.note ? '<span class="na st-note">' + esc(sd.note) + '</span>' : '';
     var hint = def.key === 'precip' && M.e.kind === 'reservoir' && H.runoff ? '<span class="st-hint">drag across the bars: rain total, volume, pool rise</span>' : '';
-    var head = '<div class="st-head"><b' + (sd.src ? ' title="Source: ' + esc(sd.src) + '"' : '') + '>' + esc(def.label) + '</b> <span class="st-unit">' + unit + '</span>' + keys + note + hint + '<span class="st-read mono"></span></div>';
+    var head = '<div class="st-head"><b' + (sd.src ? ' title="Source: ' + esc(sd.src) + '"' : '') + '>' + esc(def.label) + '</b> <span class="st-unit">' + unit + '</span>' + keys + note + hint + '<button type="button" class="py-move st-up" data-trup="' + def.key + '" title="Draw ' + esc(def.label.toLowerCase()) + ' on the chart above">⤒ onto chart</button><span class="st-read mono"></span></div>';
     var wrap = function (inner, src, extra) { var sm = stripSummary(def, sd); return '<div class="strip" data-strip="' + def.key + '">' + head + inner + (sm ? '<p class="st-sum">' + sm + '</p>' : '') + (extra || '') + '</div>'; };
     if (sd.loading) return wrap('<p class="na loading st-msg">loading…</p>');
     if (sd.empty) return wrap('<p class="na st-msg">' + (sd.error ? 'unavailable (' + esc(sd.error) + ')' : 'not reported for this window') + '</p>', sd.src);
@@ -2354,6 +2414,26 @@
 
   // Cursor + "value at cursor" readout on every strip (t = null hides them). In the forecast zone
   // only the forecast lines are read out (and before "now" only the observed ones).
+  // Values of a strip's lines at time t: [{ lab, val }]. Forecast lines ahead of now, observed ones before.
+  function stripVals(view, t, g) {
+    var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;
+    var lines = view.sd.lines.filter(function (l) { return ahead ? l.fc : !l.fc; });
+    if (!lines.length) return [{ lab: '', val: ahead ? 'no forecast' : '—' }];
+    return lines.map(function (l) {
+      var v = null;
+      if (l.fc && !l.bars) v = H.interpolate(l, t);   // forecast lines (~6-hourly) read linearly between their points
+      else {
+        var i = lastIndexBefore(t, l.t);
+        if (i < 0) i = 0;
+        if (i < l.t.length - 1 && Math.abs(l.t[i + 1] - t) < Math.abs(l.t[i] - t)) i++;
+        if (Math.abs(l.t[i] - t) <= Math.max(tol, 36 * HOUR * (l.t.length > 1 && l.t[1] - l.t[0] >= 20 * HOUR ? 1 : 0))) v = l.v[i];
+      }
+      // Flows: short series name (Outflow / Inflow) as a muted label; precipitation: the value only.
+      var lab = view.def.key === 'precip' ? '' : l.label.replace(/^Computed inflow/, 'Inflow').replace(/\s*forecast.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
+      return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—' };
+    });
+  }
+
   function syncStrips(t) {
     var g = state.geom, box = $('#trend-strips');
     if (!box || !g || !state.stripView) return;
@@ -2364,22 +2444,7 @@
       var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, t); }   // cursor time on every chart's axis
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
-      var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;
-      var lines = view.sd.lines.filter(function (l) { return ahead ? l.fc : !l.fc; });
-      var vals = !lines.length ? [{ lab: '', val: ahead ? 'no forecast' : '—' }] : lines.map(function (l) {
-        var v = null;
-        if (l.fc && !l.bars) v = H.interpolate(l, t);   // forecast lines (~6-hourly) read linearly between their points
-        else {
-          var i = lastIndexBefore(t, l.t);
-          if (i < 0) i = 0;
-          if (i < l.t.length - 1 && Math.abs(l.t[i + 1] - t) < Math.abs(l.t[i] - t)) i++;
-          if (Math.abs(l.t[i] - t) <= Math.max(tol, 36 * HOUR * (l.t.length > 1 && l.t[1] - l.t[0] >= 20 * HOUR ? 1 : 0))) v = l.v[i];
-        }
-        // Flows: short series name (Outflow / Inflow) as a muted label; precipitation: the value only (the strip's title says what it is).
-        var lab = view.def.key === 'precip' ? '' : l.label.replace(/^Computed inflow/, 'Inflow').replace(/\s*forecast.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
-        return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—' };
-      });
-      // Values only (the time is on the main chart's axis): "Outflow 900 cfs · Inflow 640 cfs"
+      var ahead = !!g.M.fz && t > g.M.now, vals = stripVals(view, t, g);
       rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
@@ -2608,6 +2673,8 @@
     var b = e.target.closest && e.target.closest('[data-sel]');
     if (b) { select(b.getAttribute('data-sel'), true, false); var t = $('#trends'); if (t) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }
   });
+  $('#trend-strips').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-trup]'); if (b) setTrOv(b.getAttribute('data-trup'), true); });
+  $('#chart-head').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-trdown]'); if (b) setTrOv(b.getAttribute('data-trdown'), false); });
   var sg = $('#snow-grid');
   if (sg) sg.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sel]');
