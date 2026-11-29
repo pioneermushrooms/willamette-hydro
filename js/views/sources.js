@@ -93,7 +93,8 @@
       { q: 'The weather icon (sun, rain, snow…)', kind: 'model',
         a: '<p>The model’s standard WMO weather code for the latest hour, taking the more significant of the two points (if one says rain and the other snow, snow). Moon instead of sun at night. “Rain on and off since …” means the event is still on but the current hour is dry.</p>' },
       { q: 'Measured precipitation and snowpack (SNOTEL)', kind: 'reported',
-        a: '<p>NRCS SNOTEL stations in the same basin: hourly accumulated precipitation (6 h and 24 h differences shown) and daily snow water equivalent and depth. They are high-elevation gauges, so they usually read wetter than the reservoir, and they catch snow as well as rain.</p>',
+        a: '<p>NRCS SNOTEL stations in the same basin: hourly accumulated precipitation (6 h and 24 h differences shown) and daily snow water equivalent and depth. They are high-elevation gauges, so they usually read wetter than the reservoir, and they catch snow as well as rain.</p>' +
+          '<p>The Snowpack card groups the stations by the basin they drain to and names the reservoirs each basin feeds (station-to-basin mapping is this site\'s, from the stations\' HUC codes). The 7-day column is the change in snow water equivalent: a drop of 0.3 in or more is shown as melt (water leaving the snowpack, on its way to those reservoirs), a rise of 0.3 in or more as building (water stored for later). The basin line averages the stations; it is a point measurement, not a basin-wide melt volume.</p>',
         src: [['NRCS AWDB REST API', 'https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html']] }
     ] },
     { title: 'Area status cards', items: [

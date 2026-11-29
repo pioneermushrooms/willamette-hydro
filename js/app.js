@@ -384,28 +384,27 @@
     var bpaSpark = '';
     if (bpa && bpa.series && bpa.series.length > 1) {
       var bt = bpa.series.map(function (r) { return Date.parse(r[0]); }), bv = bpa.series.map(function (r) { return r[1]; });
-      bpaSpark = sparkSVG(bt, bv, { h: 30 });
+      bpaSpark = sparkSVG(bt, bv, { h: 18 });
     }
     tiles.push({
-      cls: 'wide',
       label: 'BPA-wide hydro <span class="hint">all hydro in BPA’s balancing authority (Columbia basin, federal + other), NOT Willamette-specific</span>',
       value: !s ? LOADING : bl && bf !== 'very-stale' && bf !== 'none' ? fmt(bl.hydroMW) : NA,
       unit: bl && bf !== 'very-stale' ? 'MW' : '',
       sub: bl ? stamp(bl.epochMs) + ' · ' + ago(bl.epochMs) + (bf !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') +
         ' · <a href="' + esc(bpa.source) + '" rel="noopener">BPA</a>' : (s ? 'data/bpa.json unavailable' : ''),
-      extra: bf === 'fresh' ? bpaSpark + '<div class="spark-cap"><span>−48 H</span><span>NOW</span></div>' : ''
+      extra: bf === 'fresh' ? bpaSpark : ''
     });
 
     var rel = s ? H.totalRelease(s) : null;
     tiles.push({
-      label: 'Total reservoir release <span class="hint">derived</span>',
+      label: 'Total release <span class="hint">derived</span>',
       value: !s ? LOADING : rel.cfs != null ? fmt(rel.cfs) : NA, unit: rel && rel.cfs != null ? 'cfs' : '',
       sub: rel ? 'sum of latest outflows · ' + rel.reporting + ' of ' + rel.total + ' reporting' : ''
     });
 
     var bs = s ? H.basinStorage(s) : null;
     tiles.push({
-      label: 'Basin conservation storage <span class="hint">derived (USACE definition)</span>',
+      label: 'Basin storage <span class="hint">derived (USACE definition)</span>',
       value: !s ? LOADING : bs.pct != null ? fmt(bs.pct, 1) : NA, unit: bs && bs.pct != null ? '%' : '',
       sub: bs ? bs.reporting + ' of ' + bs.total + ' projects with storage' : '',
       bar: bs && bs.pct != null ? bs.pct : null
@@ -931,7 +930,7 @@
     setHTML(box, list.map(function (e) {
       var on = e.id === state.selectedId, st = statusOf(e);
       return '<button type="button" class="ws-tab' + (on ? ' on' : '') + (e.kind !== 'reservoir' ? ' river' : '') + '" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-id="' + e.id + '" title="' + esc(e.name + ' · ' + st.label) + '">' +
-        '<span class="light ' + st.level + '" aria-hidden="true"></span>' + esc(e.kind === 'reservoir' ? e.name : shortName(e)) + '</button>';
+        '<span class="light ' + st.level + '" aria-hidden="true"></span>' + (e.kind === 'reservoir' ? '<span class="ws-tab-code">' + esc(e.code) + '</span>' : esc(shortName(e))) + '</button>';
     }).join(''));
     var a = box.querySelector('.ws-tab.on');
     if (a && a.scrollIntoView && box.scrollWidth > box.clientWidth) {
@@ -945,7 +944,7 @@
     var e = byId[state.selectedId], st = statusOf(e), h;
     var isRes = e.kind === 'reservoir';
     var sub = isRes ? e.river + ' · ' + e.purpose : e.river + ' · USGS ' + e.site;
-    h = '<div class="ws-title"><div><span class="panel-tag mono">' + (isRes ? 'USACE PROJECT ' + e.code : 'USGS RIVER GAUGE') + '</span>' +
+    h = '<div class="ws-title"><div>' +
       '<h2>' + esc(e.name) + '</h2><p class="ws-sub">' + esc(sub) + '</p></div>' + statusPill(st) + '</div>';
     if (isRes) {
       var w = wxSummary(e), rain = !H.weather || !H.weather.BASINS[e.code] ? '' :
@@ -1462,20 +1461,52 @@
     return '<svg class="snow-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="' + w + '" y1="' + (h - 2) + '" y2="' + (h - 2) + '" class="snow-base"/><path d="' + d + '"/></svg>';
   }
 
+  // Snowpack, grouped by the basin each station drains to, with the reservoirs it feeds. The 7-day change
+  // in snow water equivalent is the actionable part: a falling SWE is melt water on its way to those pools.
+  function sweDelta(o, days) {
+    if (!o || o.swe.v.length < 2) return null;
+    var v = o.swe.v, d = o.swe.dates, last = d[d.length - 1], cut = new Date(Date.parse(last + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10), k = 0;
+    for (var i = 0; i < d.length; i++) if (d[i] <= cut) k = i;
+    return v[v.length - 1] - v[k];
+  }
+  function snowTrend(dl, swe) {
+    if (dl == null) return { cls: '', txt: '—' };
+    if (!swe && Math.abs(dl) < 0.05) return { cls: 'none', txt: 'no snow' };
+    return dl <= -0.3 ? { cls: 'melt', txt: '▼ ' + fmt(-dl, 1) + ' melt' } : dl >= 0.3 ? { cls: 'build', txt: '▲ ' + fmt(dl, 1) } : { cls: 'steady', txt: 'steady' };
+  }
   function renderSnow() {
     var box = $('#snow-grid');
     if (!box || !H.snotel) return;
     var sn = state.snow;
     if (!sn) { box.innerHTML = '<p class="na loading">Loading SNOTEL…</p>'; return; }
     if (sn.error && !Object.keys(sn.stations).length) { box.innerHTML = '<p class="warntext">SNOTEL data unavailable (' + esc(sn.error) + ').</p>'; return; }
-    setHTML(box, '<table class="snow-table"><thead><tr><th>Station</th><th>SWE</th><th>Depth</th><th>SWE 7 d</th><th>Last report</th></tr></thead><tbody>' +
-      H.snotel.STATIONS.map(function (st) {
-        var o = sn.stations[st.triplet];
-        var swe = o && o.swe.v.length ? o.swe.v[o.swe.v.length - 1] : null, dep = o && o.depth.v.length ? o.depth.v[o.depth.v.length - 1] : null;
-        return '<tr><td><b>' + esc(st.name) + '</b><span class="snow-meta">' + fmt(st.elevFt) + ' ft · ' + esc(st.basin) + '</span></td>' +
-          '<td class="mono">' + (swe == null ? NA : fmt(swe, 1) + ' in') + '</td><td class="mono">' + (dep == null ? NA : fmt(dep, 0) + ' in') + '</td>' +
-          '<td>' + (o ? snowSpark(o) : '') + '</td><td class="mono">' + (o && o.last ? fSnowDay.format(new Date(o.last + 'T12:00:00Z')) : NA) + '</td></tr>';
-      }).join('') + '</tbody></table>');
+    var B = H.weather ? H.weather.BASINS : {}, groups = [];
+    H.snotel.STATIONS.forEach(function (st) {
+      var g = groups.filter(function (x) { return x.basin === st.basin; })[0];
+      if (!g) groups.push(g = { basin: st.basin, st: [] });
+      g.st.push(st);
+    });
+    setHTML(box, groups.map(function (g) {
+      var feeds = H.projects.filter(function (p) { return B[p.code] && B[p.code].snotel === g.basin; });
+      var tot = 0, n = 0, dTot = 0, dn = 0;
+      var rows = g.st.map(function (st) {
+        var o = sn.stations[st.triplet], swe = o && o.swe.v.length ? o.swe.v[o.swe.v.length - 1] : null, dep = o && o.depth.v.length ? o.depth.v[o.depth.v.length - 1] : null;
+        var dl = sweDelta(o, 7), tr = snowTrend(dl, swe);
+        if (swe != null) { tot += swe; n++; } if (dl != null) { dTot += dl; dn++; }
+        var tip = st.name + ' · ' + fmt(st.elevFt) + ' ft · ' + st.basin + (dep != null ? ' · depth ' + fmt(dep, 0) + ' in' : '') + (o && o.last ? ' · reported ' + fSnowDay.format(new Date(o.last + 'T12:00:00Z')) : '');
+        return '<tr><th><a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=' + st.triplet.split(':')[0] + '" target="_blank" rel="noopener" title="' + esc(tip) + '">' + esc(st.name) + '</a></th>' +
+          '<td class="mono">' + (swe == null ? NA : fmt(swe, 1)) + '</td><td class="mono sn-d ' + tr.cls + '">' + tr.txt + '</td><td>' + (o ? snowSpark(o) : '') + '</td></tr>';
+      }).join('');
+      var mean = dn ? dTot / dn : null, any = n && tot > 0;
+      var sum = !n ? '' : !any ? 'No snow on the ground at these stations.' :
+        mean != null && mean <= -0.3 ? '<b class="sn-melt">Melting</b> — about ' + fmt(-mean, 1) + ' in of water per station left the snowpack this week, adding to inflow below.'
+          : mean != null && mean >= 0.3 ? '<b class="sn-build">Building</b> — snowpack holding ' + fmt(mean, 1) + ' in more water than a week ago (stored, not yet inflow).'
+            : 'Steady — little melt or new snow this week.';
+      return '<div class="sn-basin"><div class="sn-head"><h3>' + esc(g.basin) + '</h3>' +
+        (feeds.length ? '<span class="sn-feeds">feeds ' + feeds.map(function (p) { return '<button type="button" class="sn-chip" data-sel="' + p.id + '" title="' + esc(p.name) + '">' + esc(p.code) + '</button>'; }).join('') + '</span>' : '') + '</div>' +
+        '<table class="snow-table"><thead><tr><th>Station</th><th>SWE in</th><th>7 d</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        (sum ? '<p class="sn-sum">' + sum + '</p>' : '') + '</div>';
+    }).join(''));
   }
 
   // ---- Selection -----------------------------------------------------------
@@ -2523,6 +2554,13 @@
   }
 
   $('#refresh').addEventListener('click', poll);
+  var sg = $('#snow-grid');
+  if (sg) sg.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sel]');
+    if (!b) return;
+    select(b.getAttribute('data-sel'), true, false);
+    var t = $('#trends'); if (t) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  });
   (function () {   // data pill popover
     var pill = $('#data-pill'), pop = $('#data-pop');
     function show(on) { pop.hidden = !on; pill.setAttribute('aria-expanded', on ? 'true' : 'false'); }

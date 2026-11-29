@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=cee0c61a94">
+  <link rel="stylesheet" href="css/style.css?v=1762cbc618">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -88,7 +88,11 @@
     <div class="view view-overview" data-view="overview">
 
     <!-- Area status: small cards, click to expand (js/hazards.js) -->
-    <section class="status-cards" id="status-cards" aria-label="Area status: wildfire, alerts, power"></section>
+    <!-- Top row: area status (stacked; an open card floats over the others) beside the basin totals -->
+    <div class="top-row">
+      <section class="status-cards" id="status-cards" aria-label="Area status: wildfire, alerts, power"></section>
+      <section class="totals" id="totals" aria-label="Basin totals"></section>
+    </div>
 
     <!-- One workspace: pick a project or gauge on the left (list or map); everything about it is on the right. -->
     <!-- Basin at a glance: map + every project and gauge with its numbers and weather -->
@@ -169,14 +173,12 @@
     <section class="panel" id="snow">
       <div class="panel-head">
         <h2>Snowpack (SNOTEL)</h2>
-        <span class="panel-tag mono">NRCS AWDB · DAILY · LIVE</span>
+        <span class="panel-tag mono">NRCS · DAILY · 7-DAY CHANGE</span>
       </div>
       <div id="snow-grid" class="snow-grid"></div>
-      <p class="hint snow-note">Snow water equivalent (SWE) and snow depth, inches, from NRCS SNOTEL stations in the Willamette basin (HUC 170900). Daily values; the latest report is usually from the previous day. Zero is a real reading. Median normals are not shown. Source: <a href="https://wcc.sc.egov.usda.gov/awdbRestApi/" target="_blank" rel="noopener">NRCS AWDB REST API ↗</a></p>
+      <p class="hint snow-note">Snow water equivalent (SWE): inches of water held in the snow. A falling SWE is melt heading to the reservoirs each basin feeds; a rising SWE is water stored for later. Hover a station for elevation, depth and report date. Daily values, usually from yesterday. <a href="https://wcc.sc.egov.usda.gov/awdbRestApi/" target="_blank" rel="noopener">NRCS AWDB ↗</a></p>
     </section>
 
-    <!-- Basin totals: reference numbers, at the bottom -->
-    <section class="totals" id="totals" aria-label="Basin totals"></section>
     </div>
 
     <section class="view panel view-tables" data-view="tables" hidden>
@@ -206,31 +208,31 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=cee0c61a94"></script>
-  <script src="js/history.js?v=cee0c61a94"></script>
-  <script src="js/cwms-levels.js?v=cee0c61a94"></script>
-  <script src="js/nwps.js?v=cee0c61a94"></script>
-  <script src="js/tdg.js?v=cee0c61a94"></script>
-  <script src="js/snotel.js?v=cee0c61a94"></script>
-  <script src="js/weather.js?v=cee0c61a94"></script>
-  <script src="js/hazards.js?v=cee0c61a94"></script>
-  <script src="js/outages.js?v=cee0c61a94"></script>
-  <script src="js/events.js?v=cee0c61a94"></script>
-  <script src="js/notify.js?v=cee0c61a94"></script>
-  <script src="js/teacup-core.js?v=cee0c61a94"></script>
-  <script src="js/zoom.js?v=cee0c61a94"></script>
-  <script src="js/layers.js?v=cee0c61a94"></script>
-  <script src="js/inflowfc.js?v=cee0c61a94"></script>
-  <script src="js/runoff.js?v=cee0c61a94"></script>
-  <script src="js/pastyears.js?v=cee0c61a94"></script>
-  <script src="js/ratings.js?v=cee0c61a94"></script>
-  <script src="js/drawdown.js?v=cee0c61a94"></script>
-  <script src="js/views/tables.js?v=cee0c61a94"></script>
-  <script src="js/views/calc.js?v=cee0c61a94"></script>
-  <script src="js/views/sources.js?v=cee0c61a94"></script>
-  <script src="js/views/docs.js?v=cee0c61a94"></script>
-  <script src="js/router.js?v=cee0c61a94"></script>
-  <script src="js/app.js?v=cee0c61a94"></script>
-  <script src="js/update-check.js?v=cee0c61a94"></script>
+  <script src="js/data.js?v=1762cbc618"></script>
+  <script src="js/history.js?v=1762cbc618"></script>
+  <script src="js/cwms-levels.js?v=1762cbc618"></script>
+  <script src="js/nwps.js?v=1762cbc618"></script>
+  <script src="js/tdg.js?v=1762cbc618"></script>
+  <script src="js/snotel.js?v=1762cbc618"></script>
+  <script src="js/weather.js?v=1762cbc618"></script>
+  <script src="js/hazards.js?v=1762cbc618"></script>
+  <script src="js/outages.js?v=1762cbc618"></script>
+  <script src="js/events.js?v=1762cbc618"></script>
+  <script src="js/notify.js?v=1762cbc618"></script>
+  <script src="js/teacup-core.js?v=1762cbc618"></script>
+  <script src="js/zoom.js?v=1762cbc618"></script>
+  <script src="js/layers.js?v=1762cbc618"></script>
+  <script src="js/inflowfc.js?v=1762cbc618"></script>
+  <script src="js/runoff.js?v=1762cbc618"></script>
+  <script src="js/pastyears.js?v=1762cbc618"></script>
+  <script src="js/ratings.js?v=1762cbc618"></script>
+  <script src="js/drawdown.js?v=1762cbc618"></script>
+  <script src="js/views/tables.js?v=1762cbc618"></script>
+  <script src="js/views/calc.js?v=1762cbc618"></script>
+  <script src="js/views/sources.js?v=1762cbc618"></script>
+  <script src="js/views/docs.js?v=1762cbc618"></script>
+  <script src="js/router.js?v=1762cbc618"></script>
+  <script src="js/app.js?v=1762cbc618"></script>
+  <script src="js/update-check.js?v=1762cbc618"></script>
 </body>
 </html>

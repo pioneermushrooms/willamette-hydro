@@ -1672,3 +1672,58 @@ main, .site-footer { max-width: 1680px; }
 }
 /* Basin totals at the bottom */
 #totals { margin-top: 2px; }
+
+/* ==== Top row: stacked area-status cards + compact basin totals ============================ */
+.top-row { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 10px; align-items: stretch; position: relative; z-index: 18; }
+.top-row .status-cards { grid-template-columns: 1fr; gap: 6px; position: static; }
+.top-row .sc summary { padding: 6px 10px; gap: 8px; grid-template-columns: 18px auto minmax(0, 1fr) 12px; }
+.top-row .sc-ic { width: 18px; height: 18px; }
+.top-row .sc-s { font-size: 12px; }
+.top-row .sc-body { left: 0; right: auto; width: min(960px, calc(100vw - 40px)); }
+.top-row .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.top-row .tile { padding: 7px 12px; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; }
+.top-row .tile.wide { grid-column: auto; }
+.top-row .tile-label { font-size: 9.5px; }
+.top-row .tile-value { font-size: 20px; }
+.top-row .tile-value .unit { font-size: 11px; }
+.top-row .tile .spark { height: 18px; margin-top: 2px; }
+.top-row .tile-bar { height: 4px; margin-top: 4px; }
+.top-row .totals .tile:last-child > .tile-sub { left: auto; right: 6px; }
+@media (max-width: 900px) { .top-row { grid-template-columns: minmax(0, 1fr); } .top-row .sc-body { width: auto; right: 0; } }
+@media (max-width: 520px) { .top-row .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } .top-row .tile.wide, .top-row .tile:last-child { grid-column: auto; } .top-row .tile-label { font-size: 8.5px; letter-spacing: 0.06em; } .top-row .tile { padding: 6px 8px; } .top-row .tile-value { font-size: 16px; } .top-row .tile .spark { display: none; } }
+
+/* ==== Project tabs: acronyms, no fading mask or shadows over the strip ===================== */
+.ws-tabs { -webkit-mask-image: none; mask-image: none; background: transparent; }
+.ws-tab { box-shadow: none; }
+.ws-tab.on { box-shadow: none; }
+.ws-tab-code { font: 700 13px var(--mono); letter-spacing: 0.06em; }
+.ws-tab { padding: 7px 14px 6px; }
+.ws-tab.on { padding-top: 9px; }
+
+/* ==== Snowpack: one compact block per basin, with the reservoirs it feeds ================== */
+.snow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 18px; overflow: visible; }
+.sn-basin { min-width: 0; }
+.sn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.sn-head h3 { margin: 0; font: 600 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); }
+.sn-feeds { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.sn-chip { font: 600 10px var(--mono); color: var(--cyan); background: none; border: 1px solid #2a3a44; border-radius: 999px; padding: 0 6px; margin-left: 3px; cursor: pointer; min-height: 0; }
+.sn-chip:hover { border-color: var(--cyan); }
+.sn-basin .snow-table { font-size: 12px; }
+.sn-basin .snow-table th, .sn-basin .snow-table td { padding: 3px 4px; }
+.sn-basin .snow-table thead th { font-size: 9px; }
+.sn-basin .snow-table thead th:nth-child(2), .sn-basin .snow-table thead th:nth-child(3), .sn-basin .snow-table td.mono { text-align: right; }
+.sn-basin .snow-table tbody th { font: 500 12px var(--sans); text-transform: none; letter-spacing: 0; color: var(--text); }
+.sn-basin .snow-table tbody th a { color: inherit; text-decoration: none; border-bottom: 1px dotted #3a4148; cursor: help; }
+.sn-basin .snow-spark { max-width: 60px; height: 16px; margin-left: auto; }
+.sn-d { white-space: nowrap; font-size: 11px; }
+.sn-d.melt, .sn-melt { color: var(--cyan); } .sn-d.build, .sn-build { color: #9ec5f4; } .sn-d.steady, .sn-d.none { color: var(--muted); }
+.sn-sum { margin: 4px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--text-2); }
+#snow .snow-note { font-size: 11px; margin-top: 8px; }
+@media (max-width: 760px) {
+  .sn-basin .snow-table thead { display: table-header-group; }
+  .sn-basin .snow-table tr { display: table-row; }
+  .sn-basin .snow-table td, .sn-basin .snow-table th { display: table-cell; padding: 3px 4px; }
+  .sn-basin .snow-table td::before { content: none !important; }
+}
+/* Hidden popovers near the right edge must not widen the page on phones (clip keeps sticky working) */
+html, body { overflow-x: clip; }
