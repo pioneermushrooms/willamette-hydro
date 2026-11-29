@@ -2290,7 +2290,7 @@
     defs.forEach(function (def) {
       var sd = stripData(M.e, def, M);
       keys += '<span class="ov-key"><b>' + esc(def.label) + '</b> <span class="st-unit">' + esc(def.unit) + '</span>' +
-        (sd.lines && sd.lines.length > 1 ? sd.lines.map(function (l) { return '<i class="' + l.cls + '"></i>'; }).join('') : '') +
+        (sd.lines && sd.lines.length ? sd.lines.filter(function (l) { return !l.fc; }).map(function (l) { return '<i class="' + l.cls + '" title="' + esc(l.label) + '"></i>'; }).join('') : '') +
         ' <button type="button" class="py-move" data-trdown="' + def.key + '" title="Move ' + esc(def.label.toLowerCase()) + ' back to its own strip">⤓ detach</button></span>';
       if (!sd.lines || sd.loading || sd.empty) return;
       state.ovView.push({ def: def, sd: sd });
