@@ -1727,3 +1727,40 @@ main, .site-footer { max-width: 1680px; }
 }
 /* Hidden popovers near the right edge must not widen the page on phones (clip keeps sticky working) */
 html, body { overflow-x: clip; }
+
+/* ==== Trend Recorder: zoom in the controls row; chart heading + legend styled like the strips == */
+.tc-zoom .zm-bar { margin: 0; gap: 4px; }
+.tc-zoom .zm-b { min-height: 28px; padding: 0 9px; }
+.tc-zoom .zm-hint { display: none; }
+.tc-zoom .zm-label:empty { display: none; }
+.chart-head { padding: 0 10px; margin-bottom: -2px; }
+.chart-head .chart-legend { display: contents; }
+.chart-head .chart-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
+.chart-head .chart-legend span.na { color: var(--muted); }
+.chart-head .chart-legend i { width: 14px; }
+.chart-head .chart-legend i.fb, .chart-head .chart-legend i.lg-p95, .chart-head .chart-legend i.lg-p75, .chart-head .chart-legend i.lg-fz { height: 8px; }
+.chart-head .chart-legend[hidden] { display: none; }
+
+/* Snowpack: basin status badge in each basin's header; each basin is boxed so it reads as one unit */
+.sn-basin { border: 1px solid var(--bezel-lo); border-left: 3px solid #2c3238; border-radius: var(--radius); padding: 8px 10px 6px; background: #0b0c0e; }
+.sn-basin.sn-melt { border-left-color: var(--cyan); } .sn-basin.sn-build { border-left-color: #9ec5f4; }
+.sn-head { border-bottom: 0; padding-bottom: 0; align-items: center; }
+.sn-status { font: 700 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; color: var(--muted); cursor: help; }
+.sn-status.melt { color: var(--cyan); background: rgba(57,208,224,0.1); } .sn-status.build { color: #9ec5f4; background: rgba(158,197,244,0.1); }
+.sn-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0 5px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+.sn-feeds .sn-chip:first-child { margin-left: 2px; }
+.sn-avg { font-family: var(--mono); white-space: nowrap; }
+
+/* ==== Folder tabs: no strip behind them; they stand on the panel's top edge ================== */
+.ws-main { margin-top: 30px; border-top-left-radius: 0; }
+.ws-tabs { position: absolute; left: -1px; right: 0; bottom: 100%; margin: 0; padding: 0; background: none; box-shadow: none; border: 0; border-radius: 0; overflow-x: auto; overflow-y: hidden; gap: 2px; scrollbar-width: none; }
+.ws-tabs::-webkit-scrollbar { display: none; }
+.ws-tab { transform: none; margin-bottom: 0; background: #14171b; border: 1px solid var(--bezel-lo); border-bottom: 0; border-radius: 7px 7px 0 0; padding: 6px 14px 5px; }
+.ws-tab:hover { transform: none; background: #1a1e23; }
+.ws-tab.on { background: var(--panel-2); border-color: var(--bezel-lo); padding-top: 8px; }
+.ws-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: var(--panel-2); }
+.ws-main::before { display: none; }
+/* Pool chart: heading inside its box, like the strips below */
+#chart-wrap { padding-top: 4px; box-shadow: none; }
+.chart-head { margin: 0 0 2px; }
+#chart-wrap > .tooltip { top: 28px; }

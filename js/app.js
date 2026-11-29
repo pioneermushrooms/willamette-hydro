@@ -1472,7 +1472,7 @@
   function snowTrend(dl, swe) {
     if (dl == null) return { cls: '', txt: '—' };
     if (!swe && Math.abs(dl) < 0.05) return { cls: 'none', txt: 'no snow' };
-    return dl <= -0.3 ? { cls: 'melt', txt: '▼ ' + fmt(-dl, 1) + ' melt' } : dl >= 0.3 ? { cls: 'build', txt: '▲ ' + fmt(dl, 1) } : { cls: 'steady', txt: 'steady' };
+    return dl <= -0.3 ? { cls: 'melt', txt: '▼ ' + fmt(-dl, 1) } : dl >= 0.3 ? { cls: 'build', txt: '▲ ' + fmt(dl, 1) } : { cls: 'steady', txt: (dl < 0 ? '−' : '+') + fmt(Math.abs(dl), 1) };
   }
   function renderSnow() {
     var box = $('#snow-grid');
@@ -1498,14 +1498,16 @@
           '<td class="mono">' + (swe == null ? NA : fmt(swe, 1)) + '</td><td class="mono sn-d ' + tr.cls + '">' + tr.txt + '</td><td>' + (o ? snowSpark(o) : '') + '</td></tr>';
       }).join('');
       var mean = dn ? dTot / dn : null, any = n && tot > 0;
-      var sum = !n ? '' : !any ? 'No snow on the ground at these stations.' :
-        mean != null && mean <= -0.3 ? '<b class="sn-melt">Melting</b> — about ' + fmt(-mean, 1) + ' in of water per station left the snowpack this week, adding to inflow below.'
-          : mean != null && mean >= 0.3 ? '<b class="sn-build">Building</b> — snowpack holding ' + fmt(mean, 1) + ' in more water than a week ago (stored, not yet inflow).'
-            : 'Steady — little melt or new snow this week.';
-      return '<div class="sn-basin"><div class="sn-head"><h3>' + esc(g.basin) + '</h3>' +
-        (feeds.length ? '<span class="sn-feeds">feeds ' + feeds.map(function (p) { return '<button type="button" class="sn-chip" data-sel="' + p.id + '" title="' + esc(p.name) + '">' + esc(p.code) + '</button>'; }).join('') + '</span>' : '') + '</div>' +
-        '<table class="snow-table"><thead><tr><th>Station</th><th>SWE in</th><th>7 d</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
-        (sum ? '<p class="sn-sum">' + sum + '</p>' : '') + '</div>';
+      // Basin status: one badge in the basin's header (the whole basin = the mean of its stations).
+      var bs = !n ? null : !any ? { cls: 'none', lab: 'No snow', tip: 'No snow on the ground at these stations.' }
+        : mean != null && mean <= -0.3 ? { cls: 'melt', lab: 'Melting', tip: 'Snowpack lost about ' + fmt(-mean, 1) + ' in of water per station this week: melt water adding to inflow at ' + feeds.map(function (p) { return p.code; }).join(', ') + '.' }
+          : mean != null && mean >= 0.3 ? { cls: 'build', lab: 'Building', tip: 'Snowpack holds ' + fmt(mean, 1) + ' in more water per station than a week ago: stored, not yet inflow.' }
+            : { cls: 'steady', lab: 'Steady', tip: 'Little melt or new snow this week (mean change ' + (mean == null ? '—' : fmt(mean, 1)) + ' in).' };
+      var avg = mean == null || !any ? '' : '<span class="sn-avg">basin ' + (mean <= -0.05 ? '▼ ' + fmt(-mean, 1) : mean >= 0.05 ? '▲ ' + fmt(mean, 1) : '±0.0') + ' in / 7 d</span>';
+      return '<div class="sn-basin sn-' + (bs ? bs.cls : 'x') + '"><div class="sn-head"><h3>' + esc(g.basin) + '</h3>' +
+        (bs ? '<span class="sn-status ' + bs.cls + '" title="' + esc(bs.tip) + '">' + bs.lab + '</span>' : '') + '</div>' +
+        '<div class="sn-sub">' + (feeds.length ? '<span class="sn-feeds">feeds ' + feeds.map(function (p) { return '<button type="button" class="sn-chip" data-sel="' + p.id + '" title="' + esc(p.name) + '">' + esc(p.code) + '</button>'; }).join('') + '</span>' : '') + avg + '</div>' +
+        '<table class="snow-table"><thead><tr><th>Station</th><th>SWE in</th><th>7 d</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     }).join(''));
   }
 
@@ -1756,7 +1758,7 @@
       ps.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-param') === M.param ? 'true' : 'false'); });
       ps.querySelector('[data-param="temp"]').disabled = M.e.params.indexOf('tempC') < 0;
     }
-    $('#chart-title').textContent = M.title;
+    setChartTitle(M.title);
     $('#trend-tag').textContent = RANGE_TAG[state.range] + (M.fz ? ' + ' + (M.fz.h % 24 ? M.fz.h + ' H' : M.fz.h / 24 + ' D') + ' AHEAD' : '') + (M.long ? ' · HISTORY + LIVE' : ' · LIVE SERIES') +
       (state.snap && state.snap.fetchedAt ? ' · checked ' + fmtClock.format(state.snap.fetchedAt).replace(/^24/, '00').slice(0, 5) : '');
     setHTML($('#chart-src'), 'Source: ' + H.linkSources(M.src));
@@ -1791,7 +1793,8 @@
     var yMin = Math.min(nt.ticks[0], lo - pad), yMax = Math.max(nt.ticks[nt.ticks.length - 1], hi + pad);
     var tickDec = nt.step < 1 ? (nt.step < 0.1 ? 2 : 1) : 0;
     var labels = nt.ticks.map(function (v) { return fmt(v, tickDec); });
-    var ml = 12 + 6.6 * Math.max.apply(null, labels.map(function (l) { return l.length; }));
+    // One left margin for the chart and its strips (fits "10,000"), so every y axis lines up the same way.
+    var ml = Math.max(12 + 6.6 * 6, 12 + 6.6 * Math.max.apply(null, labels.map(function (l) { return l.length; })));
     var mr = 14, mt = 14, mb = 28, pw = W - ml - mr, ph = H2 - mt - mb;
     var x = function (t) { return ml + ((t - M.start) / (M.end - M.start)) * pw; };
     var y = function (v) { return mt + (1 - (v - yMin) / (yMax - yMin)) * ph; };
@@ -1912,7 +1915,7 @@
     renderLayerBar(M);
     renderStrips();
 
-    $('#chart-legend').innerHTML = '<span><i></i>' + (M.res ? (M.long && /^USGS/.test(M.src) ? 'Pool elevation (USGS daily + USACE live)' : 'Pool elevation (USACE)') : M.param === 'flow' ? 'Discharge (USGS)' : M.param === 'temp' ? 'Water temperature (USGS)' : 'Gage height (USGS)') + '</span>' +
+    $('#chart-legend').innerHTML = '<span><i></i>' + (M.res ? (M.long && /^USGS/.test(M.src) ? 'USGS daily + USACE live' : 'USACE') : 'USGS') + '</span>' +
       (M.tt.length ? '<span><i class="tgt"></i>' + esc(M.tLabel) + '</span>' : '') + (M.tNote ? '<span class="na">' + esc(M.tNote) + '</span>' : '') +
       (M.rt.length > 1 ? '<span><i class="ref"></i>USACE rule curve</span>' : M.res ? '<span class="na">Rule curve: no data</span>' : '') +
       (M.fc.t.length > 1 ? '<span><i class="fc"></i>NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(M.issued) + '</span>' : '') +
@@ -2068,6 +2071,13 @@
     renderChart(true);
   }
 
+  // Chart heading in the same form as the strips below it: "Pool elevation  ft  [legend keys]".
+  function setChartTitle(title) {
+    var m = /·\s*(.*?)\s*(?:\(([^)]*)\))?$/.exec(title || ''), lab = m ? m[1] : title || '';
+    $('#chart-title').textContent = lab.charAt(0).toUpperCase() + lab.slice(1);
+    $('#chart-unit').textContent = m && m[2] ? m[2] : '';
+  }
+
   // Smallest zoom window: 2 h on 24 H, 6 h on 7 D, 1 day on 30 D, 7 days on 6 MO / 1 YR.
   function trendMinZoom() { return ({ '24h': 2, '7d': 6, '30d': 24, '6m': 168, '1y': 168, year: 72, years: 72 })[state.range] / RANGE_H[state.range]; }
   function setTrendZoom(z) { state.tzoom = H.zoom.clamp(z, trendMinZoom()); hideCross(); renderChart(false); }
@@ -2095,7 +2105,7 @@
     var e = byId[state.chartId], box = $('#years-box');
     if (!H.pastYears || !box) return;
     $('#param-seg').hidden = true;
-    $('#chart-title').textContent = e.name + ' · pool elevation by calendar year (ft)';
+    setChartTitle(e.name + ' · pool elevation by calendar year (ft)');
     $('#trend-tag').textContent = 'PAST YEARS · HISTORY';
     var lv = levelsFor(e);
     renderLayerBar(null);
