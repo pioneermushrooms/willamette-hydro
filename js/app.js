@@ -309,7 +309,8 @@
   function renderFeed() {
     var s = state.snap, dot = $('#live-dot'), label = $('#live-label'), btn = $('#refresh');
     btn.disabled = state.fetching;
-    btn.textContent = state.fetching ? 'Fetching…' : '↻ Refresh';
+    btn.textContent = '↻';
+    btn.classList.toggle('spin', !!state.fetching);
     if (!s) {
       dot.className = 'live-dot pending';
       label.textContent = state.fetching ? 'CONNECTING' : 'OFFLINE';
@@ -417,11 +418,16 @@
       var f = H.freshness(t);
       if (f === 'fresh') rep++; else if (f === 'none') none++; else stale++;
     });
-    tiles.push({
-      label: 'Sites reporting',
-      value: !s ? LOADING : String(rep), unit: s ? '/ ' + all.length : '',
-      sub: s ? '<span class="light watch" aria-hidden="true"></span> ' + stale + ' stale &nbsp;<span class="light low" aria-hidden="true"></span> ' + none + ' no data' : ''
-    });
+    // Sites reporting: a small badge in the top bar next to the feed badges (not a tile).
+    var sb = $('#sites-badge');
+    if (sb) {
+      sb.hidden = !s;
+      if (s) {
+        sb.className = 'badge sites-badge ' + (rep === all.length ? 'ok' : rep ? 'warn' : 'err');
+        sb.textContent = rep + '/' + all.length + ' sites';
+        sb.title = rep + ' of ' + all.length + ' reservoirs and gauges reporting within ' + H.SETTINGS.staleHours + ' h · ' + stale + ' stale · ' + none + ' no data';
+      }
+    }
 
     setHTML($('#totals'), tiles.map(function (x) {
       var hm = /\s*<span class="hint">([^<]*)<\/span>/.exec(x.label), label = hm ? x.label.replace(hm[0], '') : x.label;
@@ -2278,7 +2284,7 @@
     box.querySelectorAll('.strip').forEach(function (el) {
       var view = state.stripView.filter(function (v) { return v.def.key === el.getAttribute('data-strip'); })[0], cur = el.querySelector('.st-cursor'), rd = el.querySelector('.st-read');
       if (!view || !cur || !rd) return;
-      var ct = el.querySelector('.cur-t'); if (ct) ct.style.display = 'none';   // the time is shown once, on the main chart's axis
+      var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, t); }   // cursor time on every chart's axis
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
       var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;

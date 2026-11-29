@@ -1626,3 +1626,30 @@ main, .site-footer { max-width: 1680px; }
   .ws-row-riv { grid-template-columns: 22px minmax(110px, 1fr) 42px 72px 46px 124px 96px; }
   .ws-cols-riv { grid-template-columns: 42px 72px 46px 124px 96px; }
 }
+
+/* ==== Status board: header and rows share one grid; spare width spread across the columns ===== */
+.ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 24px minmax(140px, 1.25fr) minmax(70px, 0.7fr) minmax(56px, 0.55fr) minmax(62px, 0.6fr) minmax(62px, 0.6fr) minmax(140px, 1fr) minmax(118px, 0.85fr); }
+.ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 24px minmax(140px, 1.25fr) minmax(60px, 0.6fr) minmax(90px, 0.85fr) minmax(60px, 0.6fr) minmax(140px, 1fr) minmax(118px, 0.85fr); }
+.ws-row, .ws-hrow { column-gap: 12px; }
+.ws-hrow { display: grid; align-items: end; padding: 0 6px 6px; border-bottom: 1px solid var(--line); }
+.ws-hrow h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; margin: 0; }
+.ws-hc { font: 600 9.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: right; white-space: nowrap; }
+.ws-hc.wc { text-align: left; padding-left: 10px; }
+.ws-board .ws-group { min-width: 760px; }
+.ws-board .ws-v { padding-right: 2px; }
+@media (max-width: 420px) {
+  .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(118px, 1.2fr) 60px 46px 52px 52px 128px 104px; }
+  .ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(118px, 1.2fr) 46px 80px 50px 128px 104px; }
+}
+
+/* ==== Data-feed badges and sites count in the top bar (between the page tabs and the clock) ===== */
+.topbar-feed { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+.topbar-feed .feed-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.topbar-feed .badge { font-size: 9.5px; padding: 2px 6px; letter-spacing: 0.04em; }
+.feed-refresh { min-height: 28px; width: 30px; padding: 0; font-size: 15px; line-height: 1; }
+.feed-refresh.spin { animation: spin 1s linear infinite; }
+.topbar > .tabs { flex: 0 0 auto; }
+@media (max-width: 1400px) { .topbar { flex-wrap: wrap; } .topbar-feed { order: 3; flex: 1 1 100%; justify-content: flex-start; } .topbar-feed .feed-badges { justify-content: flex-start; } }
+@media (max-width: 760px) { .topbar-feed .feed-badges { display: none; } .topbar-feed { justify-content: flex-end; } }
+/* Basin totals at the bottom */
+#totals { margin-top: 2px; }

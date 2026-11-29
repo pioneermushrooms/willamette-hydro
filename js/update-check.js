@@ -54,7 +54,7 @@
     fingerprint().then(function (fp) {
       busy = false;
       if (!fp || fp === base) return;
-      if (document.hidden && !/^#\/calc/.test(location.hash)) { saveScroll(); location.reload(); }
+      if (document.hidden && !/^#\/calc/.test(location.hash)) { saveScroll(); location.reload(); }   // saveScroll marks this reload as ours
       else banner();
     });
   }
@@ -102,7 +102,8 @@
 
   function start() {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    window.addEventListener('pagehide', saveScroll);
+    // Only the site's own update reload returns to where you were; opening or reloading the page
+    // yourself starts at the top.
     restoreScroll();
     fingerprint().then(function (fp) { base = fp; });
     setInterval(check, EVERY_MS);
