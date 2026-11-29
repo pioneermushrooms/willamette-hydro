@@ -1866,3 +1866,5 @@ html, body { overflow-x: clip; }
 /* Board column titles: brighter */
 .ws-hc { color: var(--text-2); font-size: 10px; }
 .st-net.up b { color: var(--cyan); } .st-net.dn b { color: var(--amber); }
+/* Gage height below dam: its own colour (green), distinct from outflow (blue) and inflow (orange) */
+.st-gh { --st: #3ec98a; }

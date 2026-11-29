@@ -172,10 +172,10 @@
       // USGS gage height just below the dam; LOP / GPR: the tailwater pool (Dexter / Foster forebay).
       if (e.gage) {
         p = (live && liveCovers(live.gageHt, start) ? Promise.resolve({ s: live.gageHt }) : usgs(e.gage.site, 'stage', start, end))
-          .then(function (r) { return one(r, 'Gage height', 'st-a', 'USGS ' + e.gage.site + ' ' + e.gage.name + ', 00065'); });
+          .then(function (r) { return one(r, 'Gage height', 'st-gh', 'USGS ' + e.gage.site + ' ' + e.gage.name + ', 00065'); });
       } else if (e.tail) {
         p = (live && liveCovers(live.tail, start) ? Promise.resolve({ s: live.tail }) : cwms({ name: e.tail.series, unit: 'ft' }, start, end))
-          .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-a', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
+          .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-gh', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
       } else p = Promise.resolve({ lines: [], src: 'No public gage height below ' + e.name + '.' });
     } else if (res && (key === 'temp' || key === 'turb')) {
       var bd = BELOW_DAM[e.code];
