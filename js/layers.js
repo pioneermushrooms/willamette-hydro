@@ -70,6 +70,7 @@
   var STRIPS = {
     reservoir: [
       { key: 'flows', label: 'Inflow / outflow', unit: 'cfs', dec: 0, on: true },
+      { key: 'gageht', label: 'Gage height below dam', unit: 'ft', dec: 2, on: true },
       { key: 'temp', label: 'Water temp below dam', unit: '°F', dec: 1, on: false },
       { key: 'turb', label: 'Turbidity below dam', unit: 'FNU', dec: 1, on: false },
       { key: 'tdg', label: 'TDG below dam', unit: '% sat', dec: 0, on: false, ref: 110, refLabel: '110% (Oregon/EPA standard, reference)' },
@@ -167,6 +168,15 @@
           return { lines: lines, src: 'USACE CWMS ' + e.series.out.name + ', ' + e.series.inflow.name + (useLive ? '' : ' (' + (r[0].how || '') + ')') };
         });
       if (fcTo && H.inflowFc) p = p.then(function (r) { return H.inflowFc.load().then(function (f) { return withInflowFc(e, r, f, start, fcTo); }); });
+    } else if (res && key === 'gageht') {
+      // USGS gage height just below the dam; LOP / GPR: the tailwater pool (Dexter / Foster forebay).
+      if (e.gage) {
+        p = (live && liveCovers(live.gageHt, start) ? Promise.resolve({ s: live.gageHt }) : usgs(e.gage.site, 'stage', start, end))
+          .then(function (r) { return one(r, 'Gage height', 'st-a', 'USGS ' + e.gage.site + ' ' + e.gage.name + ', 00065'); });
+      } else if (e.tail) {
+        p = (live && liveCovers(live.tail, start) ? Promise.resolve({ s: live.tail }) : cwms({ name: e.tail.series, unit: 'ft' }, start, end))
+          .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-a', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
+      } else p = Promise.resolve({ lines: [], src: 'No public gage height below ' + e.name + '.' });
     } else if (res && (key === 'temp' || key === 'turb')) {
       var bd = BELOW_DAM[e.code];
       p = bd ? usgs(bd.site, key, start, end).then(function (r) { return one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]); })
@@ -216,6 +226,7 @@
     if (e.kind === 'reservoir') {
       if (key === 'precip' && !(H.weather && H.weather.BASINS[e.code])) return 'No basin weather points configured for ' + e.name + '.';
       if ((key === 'temp' || key === 'turb') && !BELOW_DAM[e.code]) return 'No USGS gage below ' + e.name + ' is configured for water temperature or turbidity.';
+      if (key === 'gageht' && !e.gage && !e.tail) return 'No public gage height or tailwater series below ' + e.name + '.';
       if (key === 'tdg' && !TDG[e.code]) return 'No public TDG series below ' + e.name + ' (published for Dexter and Cougar only).';
     }
     return null;

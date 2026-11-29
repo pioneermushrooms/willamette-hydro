@@ -137,6 +137,13 @@
   // posts each value ~15 min later than USGS. Site names verified against USGS. HCRO and FALO sit a
   // little downstream (Salt Creek area, Winberry Creek) but USACE reports them as the outflow.
   // Not listed: LOP (flows into Dexter; hourly CBT average), GPR (the nearest gage is below Foster).
+  // Projects without a public below-dam gage height: their tailwater is the next reservoir's pool
+  // (Lookout Point releases straight into Dexter Lake, Green Peter into Foster Lake). USACE's own
+  // Elev-Tailwater series and the GPRO stage are catalogued but publicly empty (checked 2026-11-29).
+  var TAILWATER = {
+    LOP: { series: 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Dexter pool', short: 'Dexter pool' },
+    GPR: { series: 'FOS.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Foster pool', short: 'Foster pool' }
+  };
   var BELOW_GAGE = {
     HCR: { site: '14145500', short: 'HCRO', name: 'MF Willamette abv Salt Crk nr Oakridge' },
     DEX: { site: '14150000', short: 'DEXO', name: 'Middle Fork Willamette nr Dexter' },
@@ -152,13 +159,15 @@
     var c = p.code;
     p.kind = 'reservoir';
     p.gage = BELOW_GAGE[c] || null;
+    p.tail = TAILWATER[c] || null;
     // Only series verified to return public data are listed.
     p.series = {
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
       stor: p.noStorage ? null : { name: c + '.Stor.Inst.0.0.MIXED-COMPUTED-REV', unit: 'ac-ft' },
       out: { name: p.cbt ? c + '.Flow-Out.Ave.1Hour.1Hour.CBT-REV' : c + '.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV', unit: 'cfs' },
       inflow: { name: c + (p.cbt ? '.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV' : '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV'), unit: 'cfs' },
-      rule: { name: c + '.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC', unit: 'ft' }
+      rule: { name: c + '.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC', unit: 'ft' },
+      tail: p.tail ? { name: p.tail.series, unit: 'ft' } : null
     };
     p.sourceUrl = USACE_PORTAL;
     // Without begin/end CWMS returns the last 24 h; browsers receive XML, other clients JSON.
@@ -414,7 +423,11 @@
         Object.keys(snap.stations[st.id]).forEach(function (k) { if (snap.stations[st.id][k].t.length) snap.sources.usgs.series++; });
       });
       // Below-dam gage discharge on each project (same request).
-      projects.forEach(function (p) { if (p.gage && snap.projects[p.id]) snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null; });
+      projects.forEach(function (p) {
+        if (!p.gage || !snap.projects[p.id]) return;
+        snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
+        snap.projects[p.id].gageHt = (parsed[p.gage.site] || {}).stage || null;   // gage height (ft), same gage
+      });
       snap.sources.usgs.ok = true;
     }, function (err) {
       stations.forEach(function (st) { snap.stations[st.id] = {}; });

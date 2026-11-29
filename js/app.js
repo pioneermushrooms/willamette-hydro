@@ -219,8 +219,10 @@
     H.projects.forEach(function (p) {
       if (!p.gage) return;
       var a = prev.projects[p.id] || {}, b = next.projects[p.id] || (next.projects[p.id] = {});
-      if (!next.sources.usgs.ok || b.gage == null) { if (a.gage) b.gage = a.gage; }
-      else if (next.since) b.gage = H.spliceSeries(a.gage, b.gage, keepFrom);
+      ['gage', 'gageHt'].forEach(function (k) {
+        if (!next.sources.usgs.ok || b[k] == null) { if (a[k]) b[k] = a[k]; }
+        else if (next.since) b[k] = H.spliceSeries(a[k], b[k], keepFrom);
+      });
     });
     if (!next.sources.usgs.ok) next.stations = prev.stations;
     else if (next.since) H.stations.forEach(function (st) {
@@ -978,8 +980,10 @@
       var w = wxSummary(e), rain = !H.weather || !H.weather.BASINS[e.code] ? '' :
         kv('Rain 24 h <span class="hint">model · basin above the dam</span>', !state.wx ? LOADING : w ? inch(w.past24) : NA, w ? 'in' : '', '', w ? 'Past 24 h, mean of two model points for this basin (not a gauge). Next 24 h: ' + inch(w.next24) + ' in.' : '');
       var gd = projData(e), gl = gd && H.latest(gd.gage), co = gd && H.latest(gd.out);
-      var gage = !e.gage ? '' : kv(esc(e.gage.short) + ' gage' + H.srcLink({ usgs: e.gage.site, param: '00060' }), !state.snap ? LOADING : gl ? fmt(gl.v, 0) : NA, gl ? 'cfs' : '', '',
-        gl ? 'Measured by USGS ' + e.gage.site + ' (' + esc(e.gage.name) + ') at ' + esc(stamp(gl.t)) + (co ? '; USACE outflow last reported ' + esc(stamp(co.t)) : '') + '. USGS usually posts it sooner than the USACE outflow.' + (e.gage.note ? ' Note: ' + esc(e.gage.note) + '.' : '') : '');
+      var bl = belowLevel(e);
+      var gage = !e.gage ? (bl ? kv(esc(bl.label), fmt(bl.v, bl.dec), 'ft', '', 'Water level just below the dam: ' + esc(e.tail.name) + ' elevation (' + esc(bl.src) + ') at ' + esc(stamp(bl.t)) + '. ' + esc(e.name) + ' releases straight into it.') : '')
+        : kv(esc(e.gage.short) + ' gage' + H.srcLink({ usgs: e.gage.site, param: '00060' }), !state.snap ? LOADING : gl ? fmt(gl.v, 0) + '<span class="unit">cfs</span>' + (bl ? ' <span class="kv-sep">·</span> ' + fmt(bl.v, bl.dec) : '') : NA, gl ? (bl ? 'ft' : 'cfs') : '', '',
+        gl ? 'Measured by USGS ' + e.gage.site + ' (' + esc(e.gage.name) + ') at ' + esc(stamp(gl.t)) + (co ? '; USACE outflow last reported ' + esc(stamp(co.t)) : '') + '. USGS usually posts it sooner than the USACE outflow.' + (bl ? ' Gage height ' + fmt(bl.v, 2) + ' ft at ' + esc(stamp(bl.t)) + ' (USGS 00065).' : '') + (e.gage.note ? ' Note: ' + esc(e.gage.note) + '.' : '') : '');
       h += reservoirReadouts(e, false, gage + rain);
       if (w) h += '<p class="ws-wx">' + wxState(w) + '</p>' + (w.wind ? '<p class="ws-wx">' + windText(w, false) + '</p>' : '');
     } else {
@@ -1143,6 +1147,15 @@
     return ser && H.weather ? H.weather.summarize(ser, Date.now(), null) : null;
   }
 
+  // Water level below a dam: the below-dam USGS gage height (ft), or the tailwater pool elevation (LOP, GPR).
+  function belowLevel(p) {
+    var d = projData(p);
+    if (!d) return null;
+    if (p.gage && d.gageHt) { var l = H.latest(d.gageHt); return l ? { v: l.v, t: l.t, kind: 'stage', dec: 2, s: d.gageHt, label: p.gage.short + ' gage height', src: 'USGS ' + p.gage.site + ' (00065)' } : null; }
+    if (p.tail && d.tail) { var tl = H.latest(d.tail); return tl ? { v: tl.v, t: tl.t, kind: 'tail', dec: 1, s: d.tail, label: 'Tailwater (' + p.tail.name + ')', src: 'USACE CWMS ' + p.tail.series } : null; }
+    return null;
+  }
+
   function renderList() {
     var none = '<span class="na">—</span>';
     setHTML($('#res-list'), H.projects.map(function (p) {
@@ -1153,7 +1166,7 @@
         cell(el ? fmt(el.v, 1) : none, 'hl') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
         cell(inn ? fmt(inn.v, 0) : none, inn && inn.v < 0 ? 'neg' : '', 'Inflow (computed by USACE)') +
-        cell(out ? fmt(out.v, 0) : none) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
+        cell(out ? fmt(out.v, 0) : none) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1162,8 +1175,16 @@
       return listRow(s,
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
         cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl') +
-        cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') + wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
+        cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
+        (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
+        wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
     }).join(''));
+  }
+
+  function belowCell(p) {
+    var b = belowLevel(p);
+    if (!b) return cell('<span class="na">—</span>', '', p.gage || p.tail ? 'No reading yet' : 'No public gage height or tailwater below ' + p.name);
+    return cell(fmt(b.v, b.dec) + (b.kind === 'tail' ? '<span class="unit">TW</span>' : ''), '', b.label + ': ' + fmt(b.v, b.dec) + ' ft at ' + stamp(b.t) + ' · ' + b.src);
   }
 
   function bindCards() {

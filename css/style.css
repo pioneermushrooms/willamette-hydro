@@ -1852,3 +1852,14 @@ html, body { overflow-x: clip; }
 .ov-key .py-move { margin-left: 2px; }
 .ov-bars { opacity: 0.6; }
 .ov-line { stroke-width: 1.4; opacity: 0.85; }
+/* Board: gage height columns */
+.ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(112px, 1.2fr) minmax(58px, 0.65fr) minmax(42px, 0.5fr) minmax(48px, 0.55fr) minmax(44px, 0.55fr) minmax(62px, 0.6fr) minmax(118px, 1fr) minmax(98px, 0.8fr); }
+.ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(112px, 1.2fr) minmax(50px, 0.55fr) minmax(80px, 0.8fr) minmax(48px, 0.55fr) minmax(62px, 0.6fr) minmax(118px, 1fr) minmax(98px, 0.8fr); }
+.ws-row, .ws-hrow { column-gap: 10px; }
+.ws-board .ws-group { min-width: 740px; }
+@media (max-width: 420px) {
+  .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(118px, 1.2fr) 60px 46px 52px 52px 56px 128px 104px; }
+  .ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(118px, 1.2fr) 46px 80px 50px 56px 128px 104px; }
+}
+.ws-v .unit { margin-left: 2px; }
+.kv-sep { color: var(--muted); margin: 0 2px; }
