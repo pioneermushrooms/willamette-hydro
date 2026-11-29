@@ -281,6 +281,31 @@
     return p;
   }
 
+  // Weather at arbitrary single points (river gauges): [{ id, lat, lon }] -> { fetchedAt, points: { id: series }, error }.
+  // Same hourly fields as the basins (past 3 days + 3-day forecast); one request for all points.
+  var ptCache = {};
+  function loadPoints(pts, opts) {
+    opts = opts || {};
+    pts = (pts || []).filter(function (p) { return p && isFinite(p.lat) && isFinite(p.lon); });
+    if (!pts.length) return Promise.resolve({ fetchedAt: Date.now(), points: {}, error: 'no coordinates' });
+    var key = pts.map(function (p) { return p.id; }).join(','), c = ptCache[key];
+    if (!opts.force && c && (c.then || Date.now() - c.fetchedAt < TTL)) return c.then ? c : Promise.resolve(c);
+    var lat = pts.map(function (p) { return (+p.lat).toFixed(3); }).join(','), lon = pts.map(function (p) { return (+p.lon).toFixed(3); }).join(',');
+    var u = BASE + '?latitude=' + lat + '&longitude=' + lon + '&hourly=precipitation,freezing_level_height,temperature_2m,weather_code,is_day,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
+      '&precipitation_unit=inch&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=GMT&past_days=3&forecast_days=3';
+    // Reuse the basin parser with one "point" per id.
+    var fake = {};
+    pts.forEach(function (p) { fake[p.id] = { pts: [[p.lat, p.lon]] }; });
+    var pr = H.http.fetchJson(u, {}, 30000, 2).then(function (j) {
+      var saved = BASINS; BASINS = fake;
+      try { var out = parse(j, pts.map(function (p) { return p.id; })); } finally { BASINS = saved; }
+      ptCache[key] = { fetchedAt: Date.now(), points: out, error: null };
+      return ptCache[key];
+    }, function (err) { delete ptCache[key]; return { fetchedAt: Date.now(), points: {}, error: err.message || 'failed' }; });
+    ptCache[key] = pr;
+    return pr;
+  }
+
   // Strip series for one project over [start, end]: hourly (≤ 92 days back) or daily (archive).
   // An `end` in the future also returns the forecast hours up to it (at most 16 days ahead).
   function loadRange(code, start, end) {
@@ -314,7 +339,7 @@
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
     url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, condition: condition, windLevel: windLevel, compass: compass,
     snotelUrl: snotelUrl, parseSnotel: parseSnotel, accumDiff: accumDiff, stationsFor: stationsFor, pstMs: pstMs,
-    load: load, loadSnotel: loadSnotel, loadRange: loadRange, fcDaysFor: fcDaysFor, pageUrl: pageUrl, nwsUrl: nwsUrl,
+    load: load, loadSnotel: loadSnotel, loadRange: loadRange, loadPoints: loadPoints, fcDaysFor: fcDaysFor, pageUrl: pageUrl, nwsUrl: nwsUrl,
     _clear: function () { cache = null; snoCache = null; }
   };
 });

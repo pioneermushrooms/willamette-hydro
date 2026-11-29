@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=13a81fcd3d">
+  <link rel="stylesheet" href="css/style.css?v=22c550641d">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -86,38 +86,44 @@
     <section class="status-cards" id="status-cards" aria-label="Area status: wildfire, alerts, power"></section>
 
     <!-- One workspace: pick a project or gauge on the left (list or map); everything about it is on the right. -->
-    <section class="workspace" id="workspace">
-      <aside class="panel ws-side" aria-label="Projects and gauges">
-        <div class="ws-map" id="ws-map">
-          <div class="ws-group-head"><h2>Basin map</h2><span class="panel-tag mono">SCHEMATIC · NOT TO SCALE</span></div>
-          <div class="map-wrap scan">
-            <svg id="basin-map" role="group" aria-label="Schematic basin map. Select a dam or station."></svg>
+    <!-- Basin at a glance: map + every project and gauge with its numbers and weather -->
+    <section class="basin-top" id="basin-top">
+      <div class="panel ws-map-panel">
+          <div class="ws-map" id="ws-map">
+            <div class="ws-group-head"><h2>Basin map</h2><span class="panel-tag mono">SCHEMATIC · NOT TO SCALE</span></div>
+            <div class="map-wrap scan">
+              <svg id="basin-map" role="group" aria-label="Schematic basin map. Select a dam or station."></svg>
+            </div>
+            <ul class="map-legend">
+              <li><span class="lg-dam" aria-hidden="true"></span>Dam</li>
+              <li><span class="lg-station" aria-hidden="true"></span>USGS gauge</li>
+              <li><span class="light normal" aria-hidden="true"></span>OK</li>
+              <li><span class="light watch" aria-hidden="true"></span>Stale or off rule curve</li>
+              <li><span class="light low" aria-hidden="true"></span>No data</li>
+            </ul>
           </div>
-          <ul class="map-legend">
-            <li><span class="lg-dam" aria-hidden="true"></span>Dam</li>
-            <li><span class="lg-station" aria-hidden="true"></span>USGS gauge</li>
-            <li><span class="light normal" aria-hidden="true"></span>OK</li>
-            <li><span class="light watch" aria-hidden="true"></span>Stale or off rule curve</li>
-            <li><span class="light low" aria-hidden="true"></span>No data</li>
-          </ul>
-        </div>
+      </div>
+      <div class="panel ws-board" aria-label="Projects and gauges">
         <div class="ws-group">
-          <div class="ws-group-head"><h2>Reservoirs</h2><span class="ws-cols ws-cols-res mono" aria-hidden="true"><span>Pool ft</span><span>vs rule</span><span>In cfs</span><span>Out cfs</span></span></div>
+          <div class="ws-group-head"><h2>Reservoirs</h2><span class="ws-cols ws-cols-res mono" aria-hidden="true"><span>Pool ft</span><span>vs rule</span><span>In cfs</span><span>Out cfs</span><span class="wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></span></div>
           <ul class="ws-list" id="res-list" role="listbox" aria-label="Reservoirs"></ul>
         </div>
         <div class="ws-group">
-          <div class="ws-group-head"><h2>River gauges</h2><span class="ws-cols ws-cols-riv mono" aria-hidden="true"><span>24 h</span><span>Now</span><span>Δ 24 h</span></span></div>
+          <div class="ws-group-head"><h2>River gauges</h2><span class="ws-cols ws-cols-riv mono" aria-hidden="true"><span>24 h</span><span>Now</span><span>Δ 24 h</span><span class="wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></span></div>
           <ul class="ws-list" id="riv-list" role="listbox" aria-label="River gauges"></ul>
         </div>
-      </aside>
+      </div>
+    </section>
+
+    <section class="workspace" id="workspace">
 
       <section class="panel ws-main" id="trends" aria-live="polite">
         <div id="ws-tabs" class="ws-tabs" role="tablist" aria-label="Projects"></div>
         <div id="ws-head" class="ws-head"></div>
         <div class="trend-controls">
           <div class="seg" role="group" aria-label="Time range">
-            <button type="button" data-range="24h" aria-pressed="false">24 H</button>
-            <button type="button" data-range="7d" aria-pressed="true">7 D</button>
+            <button type="button" data-range="24h" aria-pressed="true">24 H</button>
+            <button type="button" data-range="7d" aria-pressed="false">7 D</button>
             <button type="button" data-range="30d" aria-pressed="false">30 D</button>
             <button type="button" data-range="6m" aria-pressed="false">6 MO</button>
             <button type="button" data-range="1y" aria-pressed="false">1 YR</button>
@@ -192,31 +198,31 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=13a81fcd3d"></script>
-  <script src="js/history.js?v=13a81fcd3d"></script>
-  <script src="js/cwms-levels.js?v=13a81fcd3d"></script>
-  <script src="js/nwps.js?v=13a81fcd3d"></script>
-  <script src="js/tdg.js?v=13a81fcd3d"></script>
-  <script src="js/snotel.js?v=13a81fcd3d"></script>
-  <script src="js/weather.js?v=13a81fcd3d"></script>
-  <script src="js/hazards.js?v=13a81fcd3d"></script>
-  <script src="js/outages.js?v=13a81fcd3d"></script>
-  <script src="js/events.js?v=13a81fcd3d"></script>
-  <script src="js/notify.js?v=13a81fcd3d"></script>
-  <script src="js/teacup-core.js?v=13a81fcd3d"></script>
-  <script src="js/zoom.js?v=13a81fcd3d"></script>
-  <script src="js/layers.js?v=13a81fcd3d"></script>
-  <script src="js/inflowfc.js?v=13a81fcd3d"></script>
-  <script src="js/runoff.js?v=13a81fcd3d"></script>
-  <script src="js/pastyears.js?v=13a81fcd3d"></script>
-  <script src="js/ratings.js?v=13a81fcd3d"></script>
-  <script src="js/drawdown.js?v=13a81fcd3d"></script>
-  <script src="js/views/tables.js?v=13a81fcd3d"></script>
-  <script src="js/views/calc.js?v=13a81fcd3d"></script>
-  <script src="js/views/sources.js?v=13a81fcd3d"></script>
-  <script src="js/views/docs.js?v=13a81fcd3d"></script>
-  <script src="js/router.js?v=13a81fcd3d"></script>
-  <script src="js/app.js?v=13a81fcd3d"></script>
-  <script src="js/update-check.js?v=13a81fcd3d"></script>
+  <script src="js/data.js?v=22c550641d"></script>
+  <script src="js/history.js?v=22c550641d"></script>
+  <script src="js/cwms-levels.js?v=22c550641d"></script>
+  <script src="js/nwps.js?v=22c550641d"></script>
+  <script src="js/tdg.js?v=22c550641d"></script>
+  <script src="js/snotel.js?v=22c550641d"></script>
+  <script src="js/weather.js?v=22c550641d"></script>
+  <script src="js/hazards.js?v=22c550641d"></script>
+  <script src="js/outages.js?v=22c550641d"></script>
+  <script src="js/events.js?v=22c550641d"></script>
+  <script src="js/notify.js?v=22c550641d"></script>
+  <script src="js/teacup-core.js?v=22c550641d"></script>
+  <script src="js/zoom.js?v=22c550641d"></script>
+  <script src="js/layers.js?v=22c550641d"></script>
+  <script src="js/inflowfc.js?v=22c550641d"></script>
+  <script src="js/runoff.js?v=22c550641d"></script>
+  <script src="js/pastyears.js?v=22c550641d"></script>
+  <script src="js/ratings.js?v=22c550641d"></script>
+  <script src="js/drawdown.js?v=22c550641d"></script>
+  <script src="js/views/tables.js?v=22c550641d"></script>
+  <script src="js/views/calc.js?v=22c550641d"></script>
+  <script src="js/views/sources.js?v=22c550641d"></script>
+  <script src="js/views/docs.js?v=22c550641d"></script>
+  <script src="js/router.js?v=22c550641d"></script>
+  <script src="js/app.js?v=22c550641d"></script>
+  <script src="js/update-check.js?v=22c550641d"></script>
 </body>
 </html>

@@ -403,6 +403,12 @@
 
     var usgsP = fetchJson(opts.since ? usgsUrl(null, (now - begin) / HOUR) : usgsUrl(), {}, SETTINGS.timeoutMs).then(function (j) {
       var parsed = parseUsgs(j);
+      // Gauge coordinates from the same response (used for each gauge's local weather).
+      ((j && j.value && j.value.timeSeries) || []).forEach(function (ts) {
+        var si = ts.sourceInfo || {}, code = si.siteCode && si.siteCode[0] && si.siteCode[0].value, gl = si.geoLocation && si.geoLocation.geogLocation;
+        if (!code || !gl || !isFinite(gl.latitude) || !isFinite(gl.longitude)) return;
+        stations.forEach(function (st) { if (st.site === code && st.lat == null) { st.lat = +gl.latitude; st.lon = +gl.longitude; } });
+      });
       stations.forEach(function (st) {
         snap.stations[st.id] = parsed[st.site] || {};
         Object.keys(snap.stations[st.id]).forEach(function (k) { if (snap.stations[st.id][k].t.length) snap.sources.usgs.series++; });

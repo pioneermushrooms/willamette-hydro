@@ -63,7 +63,7 @@
   // Toggleable items per kind; `on` = default.
   var CHART_TOGGLES = [
     { key: 'rule', label: 'Rule curve', on: true },
-    { key: 'stats', label: '30-yr bands', on: true },
+    { key: 'stats', label: '30-yr bands', on: false },
     { key: 'target', label: 'Published target', on: true }
   ].concat(LEVELS.map(function (l) { return { key: 'lvl:' + l.key, label: l.label, on: false, level: l.key }; }));
 

@@ -25,6 +25,7 @@
     snap: null,
     wx: null,             // { fetchedAt, basins, error } from js/weather.js (model rain, past + forecast)
     wxSno: null,
+    wxSt: null,           // { fetchedAt, points: { stationId: series } } weather at each river gauge
     hz: null,             // { fetchedAt, fires, alerts, … } from js/hazards.js
     pw: null,             // { fetchedAt, utilities, bpa } from js/outages.js          // { fetchedAt, stations, error } SNOTEL hourly accumulated precipitation
     fetching: false,
@@ -32,7 +33,7 @@
     pollTimer: 0,
     selectedId: 'lookout-point',
     chartId: 'lookout-point',
-    range: '7d',          // '24h' | '7d' live series; '30d' | '6m' | '1y' long history (js/history.js)
+    range: '24h',         // '24h' | '7d' live series; '30d' | '6m' | '1y' long history (js/history.js)
     tzoom: [0, 1],        // Trend Recorder zoom window as fractions of the selected range (js/zoom.js)
     lv: {},               // project code -> { loading } | { data: CWMS levels } (level lines, 30-yr bands, target)
     strips: {},           // '<id>|<strip>|<range>' -> js/layers.js load result, or { loading: true }
@@ -255,6 +256,7 @@
     if (H.weather) {
       H.weather.load().then(function (r) { if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r; renderWx(); trackEvents(); });
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
+      loadGaugeWeather();
     }
     if (H.outages) H.outages.load().then(function (r) { state.pw = r; renderHazards(); renderMapHazards(); trackEvents(); });
     if (H.hazards) H.hazards.load().then(function (r) {
@@ -273,6 +275,7 @@
       if (res[3]) state.snow = res[3].error && state.snow && !state.snow.error ? state.snow : res[3];
       var snap = res[0];
       state.snap = merge(state.snap, snap);
+      if (!state.wxSt) setTimeout(loadGaugeWeather, 0);
       // Strips drawn from the live series (inflow/outflow) must pick up the new points.
       Object.keys(state.strips).forEach(function (k) { if (/\|flows\|(24h|7d)$/.test(k) && state.strips[k] && !state.strips[k].loading) state.strips[k].at = 0; });
       state.nwps = mergeNwps(state.nwps, res[1]);
@@ -1091,6 +1094,23 @@
     return '<svg class="mini-spark" viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
 
+  // Weather cells for a list row: condition icon + rain past 24 h / next 24 h, and wind (arrow, speed, gusts).
+  function wxCells(w) {
+    if (!w) return '<span class="ws-wx"><span class="na">' + (state.wx ? '—' : '…') + '</span></span><span class="ws-wind"></span>';
+    var c = H.weather.condition ? H.weather.condition(w) : null, x = w.wind;
+    var ev = w.event, now = ev && !ev.end ? (c && c.wet ? c.label : 'Rain on and off') : c ? c.label : '';
+    var tip = (now ? now + ' · ' : '') + 'rain past 24 h ' + inch(w.past24) + ' in, next 24 h ' + inch(w.next24) + ' in (model)' + (ev && !ev.end && !ev.openStart ? ' · since ' + wxT(ev.start) : ev && ev.end ? ' · dry since ' + wxT(ev.end) : '');
+    var wet = w.past24 >= 0.01 || w.next24 >= 0.01;
+    var cell = '<span class="ws-wx" title="' + esc(tip) + '">' + wxIcon(c) + '<span class="mono' + (wet ? '' : ' dim') + '">' + inch(w.past24) + '<span class="ws-arr">→</span>' + inch(w.next24) + '</span></span>';
+    var wind = !x ? '<span class="ws-wind"></span>' : '<span class="ws-wind wind-' + x.level + '" title="' + esc('Wind ' + x.from + ' ' + fmt(x.speed, 0) + ' mph, gusts ' + fmt(x.gust, 0) + (x.next24 ? '; next 24 h gusts to ' + fmt(x.next24.gust, 0) + ' mph ~' + wxT(x.next24.t) : '')) + '">' +
+      windArrow(x.dir) + '<span class="mono">' + esc(x.from) + ' ' + fmt(x.speed, 0) + '<span class="ws-g">g' + fmt(x.gust, 0) + '</span></span></span>';
+    return cell + wind;
+  }
+  function gaugeWx(s) {
+    var ser = state.wxSt && state.wxSt.points[s.id];
+    return ser && H.weather ? H.weather.summarize(ser, Date.now(), null) : null;
+  }
+
   function renderList() {
     var none = '<span class="na">—</span>';
     setHTML($('#res-list'), H.projects.map(function (p) {
@@ -1101,7 +1121,7 @@
         cell(el ? fmt(el.v, 1) : none, 'hl') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
         cell(inn ? fmt(inn.v, 0) : none, inn && inn.v < 0 ? 'neg' : '', 'Inflow (computed by USACE)') +
-        cell(out ? fmt(out.v, 0) : none), miniCup(p, el, r), tip);
+        cell(out ? fmt(out.v, 0) : none) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1110,7 +1130,7 @@
       return listRow(s,
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
         cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl') +
-        cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change'), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
+        cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') + wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
     }).join(''));
   }
 
@@ -1234,6 +1254,14 @@
   }
 
 
+
+  // Weather at each river gauge (coordinates come with the USGS data, so this runs once they are known).
+  function loadGaugeWeather() {
+    if (!H.weather || !H.weather.loadPoints) return;
+    var pts = H.stations.filter(function (s) { return s.lat != null; }).map(function (s) { return { id: s.id, lat: s.lat, lon: s.lon }; });
+    if (!pts.length) return;
+    H.weather.loadPoints(pts).then(function (r) { if (r && !r.error) { state.wxSt = r; renderList(); } });
+  }
 
   function renderWx() {
     renderList();
@@ -1460,8 +1488,9 @@
     });
     renderDetails();
     setChart(id);
-    if (fromList && window.matchMedia && window.matchMedia('(max-width: 960px)').matches) {
-      var t = $('#trends'); if (t) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+    if (fromList) {   // the project panel sits below the board: bring it up if it is out of view
+      var t = $('#trends');
+      if (t && t.getBoundingClientRect().top > window.innerHeight - 160) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
     }
   }
 
