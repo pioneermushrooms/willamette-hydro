@@ -1792,3 +1792,7 @@ html, body { overflow-x: clip; }
 .ws-tab.on::after { bottom: -2px; height: 2px; }
 .bal-k em { grid-column: 1 / -1; font: normal 10px var(--mono); color: var(--muted); white-space: nowrap; }
 .bal-k.bal-stor { grid-template-columns: auto auto 1fr; } .bal-k.bal-stor em { grid-column: 3; grid-row: 2; padding-left: 8px; }
+/* Readout boxes: muted labels, bright values */
+.tooltip .rd-lab, .strip .st-read .rd-lab { color: var(--muted); font-weight: 400; }
+.tooltip b.rd-v, .strip .st-read b.rd-v { color: var(--text); font-weight: 600; }
+.tooltip .fz-tag, .strip .st-read .fz-tag { color: var(--cyan); }

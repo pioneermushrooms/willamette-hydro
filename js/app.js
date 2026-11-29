@@ -2012,7 +2012,8 @@
     var g = M.tgtTip;
     if (!g || g.t.length < 1 || t < g.t[0] || t > g.t[g.t.length - 1]) return '';
     var v = H.interpolate(g, t);
-    return v == null ? '' : '<br>' + esc(g.label.replace(/ target$/i, ' tgt').toLowerCase()) + ' ' + fmt(v, 1) + ' ft';
+    var lab = /^[A-Z]{3,}$/.test(g.label) ? g.label : g.label.replace(/ target$/i, ' tgt').toLowerCase();
+    return v == null ? '' : '<br><span class="rd-lab">' + esc(lab) + '</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b>';
   }
 
   function crossAt(t) {
@@ -2036,8 +2037,8 @@
       if (g.M.fz && t > g.M.now && Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // Forecast zone: no pool forecast; the rule curve where it is published (rain/inflow on the strips).
         var rf = g.M.rt.length ? H.interpolate({ t: g.M.rt, v: g.M.rv }, t) : null;
-        html = '+' + fmt((t - g.M.now) / HOUR, 0) + ' h ahead' +
-          (rf != null ? '<br>rule curve ' + fmt(rf, 1) + ' ft' : '') + tgtLine(g.M, t) + '<br><span class="na">no pool forecast</span>';
+        html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' +
+          (rf != null ? '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(rf, 1) + ' ft' + '</b>' : '') + tgtLine(g.M, t) + '<br><span class="na">no pool projection</span>';
       } else if (Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // No reading near the cursor (e.g. in the future part of the window): cursor only.
         html = '<span class="na">no reading</span>';
@@ -2045,16 +2046,16 @@
         tc = g.M.t[i]; cy = g.y(g.M.v[i]);
         if (g.M.res && g.M.rt.length) {
           var r = H.interpolate({ t: g.M.rt, v: g.M.rv }, g.M.t[i]);
-          if (r != null) extra = '<br>rule curve ' + fmt(r, 1) + ' ft';
+          if (r != null) extra = '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(r, 1) + ' ft' + '</b>';
           extra += tgtLine(g.M, g.M.t[i]);
         } else if (g.M.res) extra = tgtLine(g.M, g.M.t[i]);
         else if (g.M.q[i]) extra = '<br>' + esc(qualText(g.M.q[i]));
         if (g.M.param === 'temp') {
-          extra = '<br>' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C' + extra;
+          extra = '<br><b class="rd-v">' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C</b>' + extra;
           if (g.M.tt.length) {
             var tvv = null;
             for (var q2 = 0; q2 < g.M.tt.length; q2++) if (g.M.tt[q2] <= g.M.t[i]) tvv = g.M.tv[q2];
-            if (tvv != null) extra += '<br>ODEQ target ' + fmt(tvv, 1) + ' °F';
+            if (tvv != null) extra += '<br><span class="rd-lab">ODEQ target</span> <b class="rd-v">' + fmt(tvv, 1) + ' °F' + '</b>';
           }
         }
         html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
@@ -2346,7 +2347,7 @@
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
       var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;
       var lines = view.sd.lines.filter(function (l) { return ahead ? l.fc : !l.fc; });
-      var vals = !lines.length ? [ahead ? 'no forecast' : '—'] : lines.map(function (l) {
+      var vals = !lines.length ? [{ lab: '', val: ahead ? 'no forecast' : '—' }] : lines.map(function (l) {
         var v = null;
         if (l.fc && !l.bars) v = H.interpolate(l, t);   // forecast lines (~6-hourly) read linearly between their points
         else {
@@ -2355,10 +2356,12 @@
           if (i < l.t.length - 1 && Math.abs(l.t[i + 1] - t) < Math.abs(l.t[i] - t)) i++;
           if (Math.abs(l.t[i] - t) <= Math.max(tol, 36 * HOUR * (l.t.length > 1 && l.t[1] - l.t[0] >= 20 * HOUR ? 1 : 0))) v = l.v[i];
         }
-        return (view.sd.lines.length > 1 ? l.label + ' ' : '') + (v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—');
+        // Flows: short series name (Outflow / Inflow) as a muted label; precipitation: the value only (the strip's title says what it is).
+        var lab = view.def.key === 'precip' ? '' : l.label.replace(/^Computed inflow/, 'Inflow').replace(/\s*forecast.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
+        return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—' };
       });
       // Values only (the time is on the main chart's axis): "Outflow 900 cfs · Inflow 640 cfs"
-      rd.innerHTML = vals.map(function (v) { return '<b>' + esc(v.replace(/^Computed inflow /, 'Inflow ').replace(/^Rain per (hour|day) \(model\) /, 'Rain ').replace(/^Forecast \(model\) /, 'Rain forecast ').replace(/^Inflow forecast \([^)]*\) /, 'Inflow forecast ')) + '</b>'; }).join('<br>');
+      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
         var sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, px = (sr.left - er.left) + x * k;

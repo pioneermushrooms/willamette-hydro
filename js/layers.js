@@ -52,7 +52,7 @@
     LOP: { idKey: 'injunctionTarget', label: 'Injunction target' },
     GPR: { idKey: 'injunctionTarget', label: 'Injunction target' },
     CGR: { idKey: 'injunctionTarget', label: 'Injunction target' },
-    HCR: { idKey: 'interimRisk', label: 'Interim Risk Reduction Measure' }
+    HCR: { idKey: 'interimRisk', label: 'IRRM' }   // Interim Risk Reduction Measure
   };
 
   // USGS gage just below each dam (water temperature, turbidity).
