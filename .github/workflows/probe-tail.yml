@@ -16,7 +16,7 @@ jobs:
           import json, urllib.request, urllib.parse, datetime
           H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
           b = (datetime.datetime.utcnow() - datetime.timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M:%SZ')
-          for n in ['GPRO.Stage.Inst.0.0.MIXED-REV', 'GPRO.Stage.Inst.15Minutes.0.IRIDIUM-SubSample-RAW', 'GPRO.Stage.Inst.0.0.GOES-RAW', 'COTO.Stage.Inst.0.0.MIXED-REV']:
+          for n in ['FOS.Elev-Forebay.Inst.0.0.MIXED-REV', 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV']:
               try:
                   u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&begin=' + b + '&name=' + urllib.parse.quote(n)
                   j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
