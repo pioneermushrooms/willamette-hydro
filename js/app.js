@@ -258,6 +258,7 @@
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
       loadGaugeWeather();
     }
+    if (H.inflowFc) H.inflowFc.load().then(function (r) { state.ifc = r; renderBalance(); });
     if (H.outages) H.outages.load().then(function (r) { state.pw = r; renderHazards(); renderMapHazards(); trackEvents(); });
     if (H.hazards) H.hazards.load().then(function (r) {
       // Keep the last good half when one source fails on a later poll.
@@ -414,6 +415,17 @@
       n++; inSum += i.v; outSum += o.v; per.push({ p: p, net: i.v - o.v });
     });
     var net = inSum - outSum, afd = net * 1.9835;
+    // NWRFC inflow forecast, next 24 h: mean of each project's forecast over the next 24 h (hourly samples);
+    // projects without a forecast are held at their current inflow. Net if releases hold.
+    var fc = state.ifc && state.ifc.projects, fIn = 0, fN = 0, fPeak = null;
+    if (fc && n) per.forEach(function (x) {
+      var f = fc[x.p.code], d = projData(x.p), cur = H.latest(d.inflow).v, sum = 0, k = 0;
+      if (f && f.t.length && f.t[f.t.length - 1] >= now + 12 * HOUR) {
+        for (var h = 1; h <= 24; h++) { var v = H.interpolate(f, now + h * HOUR); if (v != null) { sum += v; k++; } }
+      }
+      if (k) { fIn += sum / k; fN++; } else fIn += cur;
+    });
+    var fNet = fN ? fIn - outSum : null;
     // Conservation storage now and 24 h ago (same projects both times).
     var num = 0, num0 = 0, den = 0, sn = 0, stotal = 0;
     H.projects.forEach(function (p) {
@@ -435,9 +447,10 @@
     setHTML(box, '<div class="bal">' +
       '<div class="bal-head"><span class="bal-t">Basin balance</span><span class="bal-st ' + state0.cls + '">' + state0.lab + '</span><span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + ' reservoirs</span></div>' +
       '<div class="bal-row">' +
-        '<div class="bal-k"><span>Inflow</span><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
+        '<div class="bal-k"><span>Inflow</span><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i>' +
+          (fN ? '<em title="NWRFC inflow forecast, mean of the next 24 h, summed over ' + fN + ' forecast projects; the other ' + (n - fN) + ' held at their current inflow">next 24 h <b class="' + (fIn > inSum * 1.05 ? 'up' : fIn < inSum * 0.95 ? 'dn' : '') + '">' + fmt(Math.round(fIn / 10) * 10) + '</b></em>' : '') + '</div>' +
         '<div class="bal-k"><span>Release</span><b class="mono">' + (n ? fmt(outSum) : NA) + '</b><i>cfs</i></div>' +
-        '<div class="bal-k bal-net ' + state0.cls + '"><span>Net</span><b class="mono">' + (n ? signed(net, 0) : NA) + '</b><i>cfs</i>' + (n ? '<em>' + signed(afd, 0) + ' ac-ft/day</em>' : '') + '</div>' +
+        '<div class="bal-k bal-net ' + state0.cls + '"><span>Net</span><b class="mono">' + (n ? signed(net, 0) : NA) + '</b><i>cfs</i>' + (n ? '<em>' + signed(afd, 0) + ' ac-ft/day' + (fNet != null ? ' · <small title="Forecast inflow (next 24 h mean) minus today\'s release, if releases hold">next 24 h <b>' + signed(Math.round(fNet / 10) * 10, 0) + '</b></small>' : '') + '</em>' : '') + '</div>' +
         '<div class="bal-k bal-stor" title="Conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span>Storage</span><b class="mono">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (dPct != null ? '<em>' + signed(dPct, 1) + ' pts in 24 h</em>' : '') +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') + '</div>' +
       '</div>' +

@@ -115,7 +115,7 @@
     });
     if (!keys.length) return null;
     keys.sort(function (a, b) { return (/injunction/i.test(b) ? 1 : 0) - (/injunction/i.test(a) ? 1 : 0) || a.localeCompare(b); });
-    var name = keys[0].split('.Inst.0.')[1].replace(/[-_]+/g, ' ');
+    var name = keys[0].split('.Inst.0.')[1].replace(/[-_]+/g, ' ').replace(/interim risk reduction measures?/i, 'IRRM');
     return { id: keys[0], label: name.charAt(0).toUpperCase() + name.slice(1), discovered: true };
   }
 

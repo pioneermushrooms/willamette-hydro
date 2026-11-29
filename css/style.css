@@ -1796,3 +1796,11 @@ html, body { overflow-x: clip; }
 .tooltip .rd-lab, .strip .st-read .rd-lab { color: var(--muted); font-weight: 400; }
 .tooltip b.rd-v, .strip .st-read b.rd-v { color: var(--text); font-weight: 600; }
 .tooltip .fz-tag, .strip .st-read .fz-tag { color: var(--cyan); }
+/* Past years: inflow / outflow / rain strips under the pool chart */
+.py-strips { display: grid; gap: 6px; margin-top: 6px; }
+.py-line { fill: none; stroke: var(--yr); stroke-width: 1.6; stroke-linejoin: round; }
+.py-read span { white-space: nowrap; }
+.py-read .yr-key { margin-right: 4px; }
+.bal-k em b { color: var(--text-2); font-weight: 600; } .bal-k em b.up { color: var(--cyan); } .bal-k em b.dn { color: var(--amber); }
+.bal-k em b, .bal-k em b.up, .bal-k em b.dn { font-size: inherit; font-family: var(--mono); }
+.bal-k em small { font-size: inherit; }

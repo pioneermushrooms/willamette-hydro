@@ -15,7 +15,8 @@
   var byCode = {};
   H.projects.forEach(function (p) { byCode[p.code] = p; });
   var MNAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var ps = { years: null, yearData: {}, zoom: null, code: null, rerender: null, band: 'usace', derived: {} };
+  var ps = { years: null, yearData: {}, zoom: null, code: null, rerender: null, band: 'usace', derived: {}, extras: false, exData: {} };
+  try { ps.extras = localStorage.getItem('wvhd:py-extras') === '1'; } catch (e) { /* storage blocked */ }
   function rerender() { if (ps.rerender) ps.rerender(); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -50,6 +51,65 @@
       if (code === ps.code) rerender();
     });
     return ps.yearData[key];
+  }
+
+  function extrasFor(code, y) {
+    var key = code + ':' + y, v = ps.exData[key];
+    if (v) return v;
+    ps.exData[key] = { loading: true };
+    H.history.loadYearExtras(byCode[code], y).then(function (r) {
+      ps.exData[key] = r;
+      if (code === ps.code) rerender();
+    });
+    return ps.exData[key];
+  }
+  // Cumulative rain since Jan 1 of year y (daily sums -> running total).
+  function cumRain(r, y) {
+    if (!r || !r.t.length) return null;
+    var a = H.history.pacificMidnight(y, 1, 1), out = { t: [], v: [] }, sum = 0;
+    r.t.forEach(function (t, i) { if (t <= a) return; sum += r.v[i] || 0; out.t.push(t); out.v.push(sum); });
+    return out;
+  }
+
+  // Inflow, outflow and cumulative rain strips under the pool chart: same Jan–Dec axis, same zoom, year colours.
+  var STRIPS = [
+    { key: 'inflow', label: 'Inflow', unit: 'cfs', dec: 0, get: function (ex) { return ex.inflow; } },
+    { key: 'outflow', label: 'Outflow', unit: 'cfs', dec: 0, get: function (ex) { return ex.outflow; } },
+    { key: 'rain', label: 'Basin precipitation since Jan 1', unit: 'in', dec: 1, get: function (ex, y) { return cumRain(ex.rain, y); } }
+  ];
+  function stripsHTML(m, shown, geo) {
+    var frac = H.history.yearFrac, rows = shown.map(function (d) { return { y: d.y, ex: extrasFor(m.code, d.y) }; });
+    var loading = rows.filter(function (r) { return r.ex.loading; }).map(function (r) { return r.y; });
+    var ready = rows.filter(function (r) { return !r.ex.loading; });
+    var Hs = 92, mt = 6, mb = 8, ph = Hs - mt - mb, W = geo.W, ml = geo.ml, pw = geo.pw, x = geo.x, z0 = geo.z0, z1 = geo.z1, margin = 3 / 365;
+    var out = [], series = {};
+    STRIPS.forEach(function (st) {
+      var lines = ready.map(function (r) { return { y: r.y, s: st.get(r.ex, r.y) }; }).filter(function (l) { return l.s && l.s.t.length; });
+      series[st.key] = lines;
+      var vals = [];
+      lines.forEach(function (l) { l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f >= z0 && f <= z1) vals.push(l.s.v[i]); }); });
+      var head = '<div class="st-head"><b>' + esc(st.label) + '</b> <span class="st-unit">' + st.unit + '</span>' +
+        (st.key === 'outflow' && ready[0] && ready[0].ex.outSrc ? '<span class="st-unit">' + esc(ready[0].ex.outSrc) + ' daily</span>' : '') +
+        (st.key === 'inflow' ? '<span class="st-unit">USACE computed, daily mean</span>' : '') + (st.key === 'rain' ? '<span class="st-unit">model (ERA5), basin mean</span>' : '') + '</div>';
+      if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
+      var lo = st.key === 'rain' ? 0 : Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+      if (st.key !== 'rain') lo = Math.max(0, lo - (hi - lo) * 0.08);
+      hi += (hi - lo) * 0.08 || 1;
+      var y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
+      var raw = (hi - lo) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), nr = raw / mag, step = (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag, d = step < 1 ? 1 : 0;
+      var svg = '<svg class="st-svg py-svg" viewBox="0 0 ' + W + ' ' + Hs + '" width="100%" height="' + Hs + '" aria-hidden="true"><defs><clipPath id="py-clip-' + st.key + '"><rect x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs><g class="axis">';
+      for (var v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v, d) + '</text>';
+      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">';
+      lines.forEach(function (l) {
+        var p = '', pen = false;
+        l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f < z0 - margin || f > z1 + margin) { pen = false; return; } p += (pen ? 'L' : 'M') + x(f).toFixed(1) + ' ' + y(l.s.v[i]).toFixed(1); pen = true; });
+        svg += '<path class="py-line yr-c' + yearSlot(l.y) + '" d="' + p + '"/>';
+      });
+      svg += '</g><line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
+      out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + svg + '<div class="st-read mono py-read"></div></div>');
+    });
+    var errs = ready.filter(function (r) { return r.ex.errors && r.ex.errors.length; }).map(function (r) { return r.y + ': ' + r.ex.errors.join('; '); });
+    return { html: '<div class="strips py-strips">' + out.join('') + '</div>' + (errs.length ? '<p class="hint yr-notes">' + esc(errs.join(' · ')) + '</p>' : ''), series: series };
   }
 
   // Value of series s at year-fraction f of year y (nearest reading within 2 days), or null.
@@ -101,6 +161,8 @@
       '<button type="button" class="chip small" data-pyband="usace" aria-pressed="' + (ps.band === 'usace') + '" title="USACE published daily statistics, 30 years thru 2023">USACE 30-yr (published)</button>' +
       '<button type="button" class="chip small" data-pyband="record" aria-pressed="' + (ps.band === 'record') + '" title="Percentiles from this lake’s daily record, ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ', pooling ±7 days">Lake record ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ' (derived)</button></div>';
     head += bandChips;
+    head += '<div class="tc-chips py-band" role="group" aria-label="Below the chart"><span class="tl-h">Below chart</span>' +
+      '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and cumulative basin rain for the same years (loaded on demand: about 15 small requests per year, cached)">Inflow · outflow · rain</button></div>';
     var zoomBar = '<div class="yr-zoom" role="group" aria-label="Zoom the chart">' +
       zbtn('out', '−', 'Zoom out', !zoomed) + zbtn('in', '+', 'Zoom in', z1 - z0 <= T.MIN_SPAN + 1e-9) + zbtn('left', '◀', 'Earlier', z0 <= 0) + zbtn('right', '▶', 'Later', z1 >= 1) +
       '<span class="yr-presets">' + ZOOM_PRESETS.map(function (p) {
@@ -280,11 +342,12 @@
       '.</p>' : '';
     var table = '<details class="table-view"><summary>Year summary table</summary><div class="table-scroll"><table><thead><tr><th>Year</th><th>Lowest pool (ft) · date</th><th>Highest pool (ft) · date</th><th>Mean Nov 15–Dec 15 (ft)</th><th title="Share of that year’s daily readings inside / below / above the USACE 30-yr p05–p95 band, and the median difference from the 30-yr mean">vs 30-yr band: inside · below · above · median vs mean</th><th>Source</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
 
-    box.innerHTML = head + zoomBar + '<div class="yr-wrap">' + s + '<div class="tooltip mono yr-tip" hidden></div></div>' +
+    var ex = ps.extras ? stripsHTML(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1 }) : null;
+    box.innerHTML = head + zoomBar + '<div class="yr-wrap">' + s + '<div class="tooltip mono yr-tip" hidden></div></div>' + (ex ? ex.html : '') +
       '<p class="hint yr-howto">Drag across the chart to zoom in · tap a month name to zoom to that month · double-click to zoom out.</p>' +
       '<div class="an-legend">' + leg.join('') + '</div>' + checkLine + table +
       '<p class="hint">Each year is drawn on the same calendar axis. Pool: USGS daily lake elevation (24:00) at the project’s lake gage where one exists, otherwise USACE CWMS as 6-hour means. Rule curve: CWMS ' + esc(m.p.series.rule.name) + ' for that year, where published. Grey band: ' + (ps.band === 'record' ? 'percentiles DERIVED by this site from the lake record ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ' (each day pools ±7 days of every year, so it is smooth)' : 'USACE published 30-yr daily statistics thru 2023 (each day ranked on its own, so its edges follow the one or two most extreme years and can look jagged)') + '; bands are clipped to the chart, the axis follows the lines. ' + 'Provisional data. Hover or tap the chart for values.</p>' + yearErrors(data);
-    bindYearChart(box, shown, { ml: ml, pw: pw, W: W, cy: cy, z0: z0, z1: z1, ser: hasStats ? ser : null, bandName: bandName });
+    bindYearChart(box, shown, { ml: ml, pw: pw, W: W, cy: cy, z0: z0, z1: z1, ser: hasStats ? ser : null, bandName: bandName, ex: ex ? ex.series : null });
   }
 
   function yearErrors(data) {
@@ -302,10 +365,26 @@
     var pxOf = function (ev) { var r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * (g.W / r.width); };
     var fOf = function (px) { return g.z0 + ((px - g.ml) / g.pw) * (g.z1 - g.z0); };
     var drag = null;
-    var hide = function () { cross.style.display = 'none'; tip.hidden = true; };
+    var strips = box.querySelectorAll('.py-strip');
+    var syncStrips = function (px, f) {
+      strips.forEach(function (el) {
+        var cur = el.querySelector('.py-cursor'), rd = el.querySelector('.py-read'), key = el.getAttribute('data-pystrip');
+        if (!cur || !rd) return;
+        if (px == null) { cur.style.display = 'none'; rd.innerHTML = ''; return; }
+        cur.setAttribute('x1', px.toFixed(1)); cur.setAttribute('x2', px.toFixed(1)); cur.style.display = '';
+        var st = STRIPS.filter(function (q) { return q.key === key; })[0], lines = (g.ex && g.ex[key]) || [];
+        rd.innerHTML = lines.map(function (l) { var v = valueAtFrac(l.s, l.y, f); return '<span><i class="yr-key yr-c' + yearSlot(l.y) + '"></i><span class="rd-lab">' + l.y + '</span> <b class="rd-v">' + (v == null ? '—' : fmt(v, st.dec) + ' ' + st.unit) + '</b></span>'; }).join('<br>');
+        var sv = el.querySelector('svg'), sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, x0 = (sr.left - er.left) + px * k;
+        rd.style.top = Math.round(sr.top - er.top + 2) + 'px'; rd.style.right = 'auto';
+        var w = rd.offsetWidth, left = x0 + 12; if (left + w > er.width - 4) left = x0 - w - 12;
+        rd.style.left = Math.max(4, Math.round(left)) + 'px';
+      });
+    };
+    var hide = function () { cross.style.display = 'none'; tip.hidden = true; syncStrips(null); };
     var show = function (ev) {
       var px = pxOf(ev), f = fOf(px);
       if (px < g.ml || px > g.ml + g.pw) { hide(); return; }
+      syncStrips(px, f);
       line.setAttribute('x1', px.toFixed(1)); line.setAttribute('x2', px.toFixed(1)); cross.style.display = '';
       var refT = a + f * (b - a);
       var lines = shown.map(function (d) {
@@ -348,6 +427,14 @@
     svg.addEventListener('pointercancel', function () { drag = null; sel.style.display = 'none'; hide(); });
     svg.addEventListener('pointerleave', function () { if (!drag) hide(); });
     svg.addEventListener('dblclick', function (ev) { ev.preventDefault(); setZoom(T.zoomBy([g.z0, g.z1], 2.5, fOf(pxOf(ev)))); });
+    // Hovering a strip moves the same cursor (no drag-zoom there, so the page still scrolls on phones).
+    strips.forEach(function (el) {
+      var sv = el.querySelector('svg');
+      if (!sv) return;
+      var spx = function (ev) { var r = sv.getBoundingClientRect(); return (ev.clientX - r.left) * (g.W / r.width); };
+      sv.addEventListener('pointermove', function (ev) { var px = spx(ev); if (px < g.ml || px > g.ml + g.pw) { hide(); return; } line.setAttribute('x1', px.toFixed(1)); line.setAttribute('x2', px.toFixed(1)); cross.style.display = ''; syncStrips(px, fOf(px)); });
+      sv.addEventListener('pointerleave', hide);
+    });
   }
 
   function bind(box) {
@@ -360,6 +447,8 @@
       if (mb) { var mo = +mb.getAttribute('data-tcmonth'), cyy = thisYear(); setZoom([monthFrac(cyy, mo), monthFrac(cyy, mo + 1)]); return; }
       var yb = ev.target.closest('[data-tcyear]');
       if (yb && !yb.disabled) { toggleYear(+yb.getAttribute('data-tcyear')); return; }
+      var xb = ev.target.closest('[data-pyextras]');
+      if (xb) { ps.extras = !ps.extras; try { localStorage.setItem('wvhd:py-extras', ps.extras ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
       var bb = ev.target.closest('[data-pyband]');
       if (bb) { ps.band = bb.getAttribute('data-pyband'); rerender(); }
     });

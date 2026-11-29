@@ -257,7 +257,32 @@
     return { min: pool.v[lo], minT: pool.t[lo], max: pool.v[hi], maxT: pool.t[hi], fallMean: n ? sum / n : null, fallN: n, n: pool.t.length };
   }
 
+  // PAST YEARS extras for one project and calendar year, as daily series (light: loaded only when the
+  // user turns them on, cached per year): inflow = USACE computed inflow (6-hourly) as daily means;
+  // outflow = the USGS gage just below the dam (daily mean) where it matches the USACE release, else
+  // USACE outflow as daily means; rain = basin-mean daily precipitation (Open-Meteo ERA5 archive).
+  var extrasCache = {};
+  function loadYearExtras(e, year, now) {
+    now = now || Date.now();
+    var key = e.id + ':' + year, c = extrasCache[key];
+    var start = pacificMidnight(year, 1, 1), yEnd = pacificMidnight(year + 1, 1, 1), current = now < yEnd;
+    if (c && (!current || now - c.at < 3 * 3600e3)) return c.p;
+    var end = Math.min(now, yEnd), out = { year: year, errors: [] };
+    var daily = function (s) { return bucketMean(s, DAY); };
+    var inP = cwmsChunks(e.series.inflow, start, end).then(function (s) { out.inflow = daily(s); }, function (err) { out.errors.push('inflow: ' + err.message); });
+    var outP = (e.gage ? H.http.fetchJson(USGS_DV + '?format=json&sites=' + e.gage.site + '&parameterCd=00060&statCd=00003&startDT=' + year + '-01-01&endDT=' + year + '-12-31&siteStatus=all', {}, 30000, 2)
+      .then(function (j) { var g = parseUsgs(j, true)['00060']; if (!g || g.t.length < 10) throw new Error('USGS daily values empty'); out.outflow = g; out.outSrc = 'USGS ' + e.gage.site; })
+      : Promise.reject(new Error('no gage')))
+      .catch(function () { return cwmsChunks(e.series.out, start, end).then(function (s) { out.outflow = daily(s); out.outSrc = 'USACE CWMS'; }); })
+      .catch(function (err) { out.errors.push('outflow: ' + err.message); });
+    var rainP = H.weather && H.weather.BASINS[e.code] ? H.weather.loadRange(e.code, start - DAY, end).then(function (r) { out.rain = r && r.s ? { t: r.s.t, v: r.s.p } : null; }, function (err) { out.errors.push('rain: ' + err.message); }) : Promise.resolve();
+    var p = Promise.all([inP, outP, rainP]).then(function () { return out; });
+    extrasCache[key] = { at: now, p: p };
+    return p;
+  }
+
   return {
+    loadYearExtras: loadYearExtras,
     RANGES: RANGES, LAKE_SITE: LAKE_SITE,
     pacificOffset: pacificOffset, pacificMidnight: pacificMidnight, dvTime: dvTime,
     bucketMean: bucketMean, parseUsgs: parseUsgs, monthTicks: monthTicks, dayTicks: dayTicks, appendLive: appendLive,
