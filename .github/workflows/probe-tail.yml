@@ -16,13 +16,16 @@ jobs:
           import json, urllib.request, urllib.parse, datetime
           H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
           b = (datetime.datetime.utcnow() - datetime.timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M:%SZ')
-          for p in ['LOP', 'GPR', 'HCR', 'DEX', 'CGR']:
-              for v in ['Elev-Tailwater.Inst.0.0.MIXED-REV', 'Elev-Tailwater.Inst.1Hour.0.CBT-REV', 'Elev-Tailwater.Inst.0.0.USGS-RAW']:
-                  n = p + '.' + v
-                  try:
-                      u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&begin=' + b + '&name=' + urllib.parse.quote(n)
-                      j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
-                      vals = [x for x in j.get('values', []) if x[1] is not None]
-                      print(n, len(vals), vals[-1] if vals else None, j.get('units'))
-                  except Exception as e:
-                      print(n, 'ERR', e)
+          for n in ['GPRO.Stage.Inst.0.0.MIXED-REV', 'GPRO.Stage.Inst.15Minutes.0.IRIDIUM-SubSample-RAW', 'GPRO.Stage.Inst.0.0.GOES-RAW', 'COTO.Stage.Inst.0.0.MIXED-REV']:
+              try:
+                  u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&begin=' + b + '&name=' + urllib.parse.quote(n)
+                  j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
+                  vals = [x for x in j.get('values', []) if x[1] is not None]
+                  print(n, len(vals), vals[-1] if vals else None, j.get('units'))
+              except Exception as e:
+                  print(n, 'ERR', e)
+          try:
+              j = json.load(urllib.request.urlopen(urllib.request.Request('https://cwms-data.usace.army.mil/cwms-data/locations/GPRO?office=NWDP', headers={'Accept': 'application/json;version=2', 'User-Agent': 'probe'}), timeout=60))
+              print('GPRO location', json.dumps({k: j.get(k) for k in ['name', 'public-name', 'long-name', 'description', 'latitude', 'longitude', 'nearest-city']}))
+          except Exception as e:
+              print('GPRO location ERR', e)
