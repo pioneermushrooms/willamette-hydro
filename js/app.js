@@ -449,23 +449,24 @@
     var fill = per.filter(function (x) { return x.net > 50; }).slice(0, 2), draft = per.filter(function (x) { return x.net < -50; }).slice(-2).reverse();
     var state0 = Math.abs(net) < 100 ? { cls: 'steady', lab: 'Balanced' } : net > 0 ? { cls: 'fill', lab: 'Filling' } : { cls: 'draft', lab: 'Drafting' };
     var tip = 'Sum of the latest USACE computed inflow and outflow at the ' + n + ' of ' + H.projects.length + ' reservoirs reporting both. Net × 1.98 = acre-feet per day.';
+    var bpa = s.bpa, bl = bpa && bpa.latest, bfr = bl ? H.freshness(bl.epochMs) : 'none';
+    var movers = (fill.length ? '<span class="bal-ml">filling most</span>' + fill.map(chip).join('') : '') + (draft.length ? '<span class="bal-ml">drafting most</span>' + draft.map(chip).join('') : '');
     setHTML(box, '<div class="bal">' +
-      '<div class="bal-head"><span class="bal-t">Basin balance</span><span class="bal-st ' + state0.cls + '">' + state0.lab + '</span><span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + ' reservoirs</span></div>' +
+      '<div class="bal-head"><span class="bal-t">Basin balance</span><span class="bal-st ' + state0.cls + '">' + state0.lab + '</span>' +
+        '<span class="bal-movers">' + movers + '</span><span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + '</span></div>' +
       '<div class="bal-row">' +
-        // Each cell: label · value + unit · up to two plain sub-lines (larger than before).
         '<div class="bal-k"><span class="bal-l">Inflow</span><div class="bal-v"><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
           (fN ? '<div class="bal-s" title="NWRFC inflow forecast, mean of the next 24 h, summed over ' + fN + ' forecast projects; the other ' + (n - fN) + ' held at their current inflow">next 24 h <b class="mono ' + (fIn > inSum * 1.05 ? 'up' : fIn < inSum * 0.95 ? 'dn' : '') + '">' + fmt(Math.round(fIn / 10) * 10) + '</b></div>' : '') + '</div>' +
-        '<div class="bal-k"><span class="bal-l">Release</span><div class="bal-v"><b class="mono">' + (n ? fmt(outSum) : NA) + '</b><i>cfs</i></div>' +
-          '<div class="bal-s">total of ' + n + ' dams</div></div>' +
+        '<div class="bal-k" title="Total release of the ' + n + ' reservoirs reporting"><span class="bal-l">Release</span><div class="bal-v"><b class="mono">' + (n ? fmt(outSum) : NA) + '</b><i>cfs</i></div></div>' +
         '<div class="bal-k bal-net ' + state0.cls + '"><span class="bal-l">Net</span><div class="bal-v"><b class="mono">' + (n ? signed(net, 0) : NA) + '</b><i>cfs</i></div>' +
           (n ? '<div class="bal-s"><b class="mono">' + signed(afd, 0) + '</b> ac-ft/day</div>' : '') +
-          (fNet != null ? '<div class="bal-s" title="Forecast inflow (next 24 h mean) minus today\'s release, if releases hold">next 24 h <b class="mono">' + signed(Math.round(fNet / 10) * 10, 0) + '</b> <span class="bal-q">if release holds</span></div>' : '') + '</div>' +
-        '<div class="bal-k bal-stor" title="Conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i></div>' +
-          '<div class="bal-s">of conservation pool</div>' +
+          (fNet != null ? '<div class="bal-s" title="Forecast inflow (next 24 h mean) minus today\'s release, if releases hold">next 24 h <b class="mono">' + signed(Math.round(fNet / 10) * 10, 0) + '</b></div>' : '') + '</div>' +
+        '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i></div>' +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
-          (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts in 24 h</div>' : '') + '</div>' +
+          (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
+        '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
+          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' +
       '</div>' +
-      (fill.length || draft.length ? '<div class="bal-movers">' + (fill.length ? '<span>filling most</span>' + fill.map(chip).join('') : '') + (draft.length ? '<span>drafting most</span>' + draft.map(chip).join('') : '') + '</div>' : '') +
       '</div>');
   }
 

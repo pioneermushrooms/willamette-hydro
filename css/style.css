@@ -1868,3 +1868,30 @@ html, body { overflow-x: clip; }
 .st-net.up b { color: var(--cyan); } .st-net.dn b { color: var(--amber); }
 /* Gage height below dam: its own colour (green), distinct from outflow (blue) and inflow (orange) */
 .st-gh { --st: #3ec98a; }
+/* Basin balance: five cells, movers in the header, aligned to the status-card stack */
+.bal-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 16px; }
+.bal-head { gap: 8px; min-width: 0; }
+.bal-head .bal-movers { display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 0; border: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.bal-ml { color: var(--muted); margin-left: 6px; } .bal-ml:first-child { margin-left: 0; }
+.bal-head .bal-n { margin-left: 8px; }
+.bal-bar { max-width: 110px; }
+.bal { justify-content: space-between; gap: 6px; padding: 8px 14px; }
+.bal-v b { font-size: 20px; }
+/* status cards stretch so the stack and the balance card share one height */
+.top-row { align-items: stretch; }
+.top-row .status-cards { grid-auto-rows: 1fr; align-content: stretch; }
+.top-row .sc { display: flex; flex-direction: column; justify-content: center; }
+.top-row .sc summary { padding: 9px 12px; }
+.top-row .sc-s { font-size: 12.5px; }
+.top-row .sc-ic { width: 20px; height: 20px; }
+@media (max-width: 1100px) { .bal-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .bal-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bal-head .bal-movers { display: none; } }
+
+/* Project tabs: twice the size */
+.ws-main { margin-top: 50px; }
+.ws-tab { padding: 10px 24px 9px; gap: 9px; font-size: 18px; border-radius: 10px 10px 0 0; }
+.ws-tab.on { padding-top: 13px; }
+.ws-tab-code { font-size: 22px; letter-spacing: 0.08em; }
+.ws-tab .light { width: 10px; height: 10px; }
+.ws-tab.river { font-size: 16px; }
+@media (max-width: 640px) { .ws-main { margin-top: 42px; } .ws-tab { padding: 8px 14px 7px; } .ws-tab-code { font-size: 17px; } }
