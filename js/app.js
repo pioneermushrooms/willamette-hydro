@@ -377,38 +377,7 @@
   }
 
   function renderTotals() {
-    var s = state.snap, tiles = [];
-
-    // BPA-wide hydro (aggregate; not Willamette-specific)
-    var bpa = s && s.bpa, bl = bpa && bpa.latest, bf = bl ? H.freshness(bl.epochMs) : 'none';
-    var bpaSpark = '';
-    if (bpa && bpa.series && bpa.series.length > 1) {
-      var bt = bpa.series.map(function (r) { return Date.parse(r[0]); }), bv = bpa.series.map(function (r) { return r[1]; });
-      bpaSpark = sparkSVG(bt, bv, { h: 18 });
-    }
-    tiles.push({
-      label: 'BPA-wide hydro <span class="hint">all hydro in BPA’s balancing authority (Columbia basin, federal + other), NOT Willamette-specific</span>',
-      value: !s ? LOADING : bl && bf !== 'very-stale' && bf !== 'none' ? fmt(bl.hydroMW) : NA,
-      unit: bl && bf !== 'very-stale' ? 'MW' : '',
-      sub: bl ? stamp(bl.epochMs) + ' · ' + ago(bl.epochMs) + (bf !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') +
-        ' · <a href="' + esc(bpa.source) + '" rel="noopener">BPA</a>' : (s ? 'data/bpa.json unavailable' : ''),
-      extra: bf === 'fresh' ? bpaSpark : ''
-    });
-
-    var rel = s ? H.totalRelease(s) : null;
-    tiles.push({
-      label: 'Total release <span class="hint">derived</span>',
-      value: !s ? LOADING : rel.cfs != null ? fmt(rel.cfs) : NA, unit: rel && rel.cfs != null ? 'cfs' : '',
-      sub: rel ? 'sum of latest outflows · ' + rel.reporting + ' of ' + rel.total + ' reporting' : ''
-    });
-
-    var bs = s ? H.basinStorage(s) : null;
-    tiles.push({
-      label: 'Basin storage <span class="hint">derived (USACE definition)</span>',
-      value: !s ? LOADING : bs.pct != null ? fmt(bs.pct, 1) : NA, unit: bs && bs.pct != null ? '%' : '',
-      sub: bs ? bs.reporting + ' of ' + bs.total + ' projects with storage' : '',
-      bar: bs && bs.pct != null ? bs.pct : null
-    });
+    var s = state.snap;
 
     var c = { normal: 0, watch: 0, low: 0 }, rep = 0, stale = 0, none = 0;
     all.forEach(function (e) {
@@ -417,7 +386,6 @@
       var f = H.freshness(t);
       if (f === 'fresh') rep++; else if (f === 'none') none++; else stale++;
     });
-    // Sites reporting: a small badge in the top bar next to the feed badges (not a tile).
     // Sites reporting: part of the data pill in the top bar (detail line in its popover).
     var sb = $('#sites-badge'), sd = $('#sites-detail');
     if (sb && s) {
@@ -426,17 +394,55 @@
       if (sd) sd.textContent = rep + ' of ' + all.length + ' reservoirs and gauges reported within ' + H.SETTINGS.staleHours + ' h' +
         (stale ? ' · ' + stale + ' stale' : '') + (none ? ' · ' + none + ' no data' : '') + '.';
     }
+    // BPA-wide hydro (not Willamette-specific): one reference line in the data pill's popover.
+    var bpa = s && s.bpa, bl = bpa && bpa.latest, bpl = $('#bpa-line');
+    if (bpl) bpl.innerHTML = !bl ? '' : 'BPA-wide hydro <b class="mono">' + fmt(bl.hydroMW) + ' MW</b> at ' + esc(stamp(bl.epochMs)) +
+      ' <span class="hint">(all hydro in BPA’s area, not Willamette-specific · <a href="' + esc(bpa.source) + '" target="_blank" rel="noopener">BPA ↗</a>)</span>';
+    renderBalance();
+  }
 
-    setHTML($('#totals'), tiles.map(function (x) {
-      var hm = /\s*<span class="hint">([^<]*)<\/span>/.exec(x.label), label = hm ? x.label.replace(hm[0], '') : x.label;
-      var note = (hm ? '<span class="sub-kind">' + hm[1] + '</span>' : '') + (x.sub || '');
-      return '<div class="tile' + (x.cls ? ' ' + x.cls : '') + (note ? ' has-pop' : '') + '" tabindex="0">' +
-        '<div class="tile-label">' + label + '</div>' +
-        '<div class="tile-value"><span>' + x.value + '</span>' + (x.unit ? '<span class="unit">' + x.unit + '</span>' : '') + '</div>' +
-        (note ? '<div class="tile-sub">' + note + '</div>' : '') + (x.extra || '') +
-        (x.bar != null ? '<div class="tile-bar"><span style="width:' + Math.max(0, Math.min(100, x.bar)).toFixed(1) + '%"></span></div>' : '') +
-        '</div>';
-    }).join(''));
+  // Basin balance: total inflow vs total release across the 10 reservoirs, the net (filling / drafting),
+  // conservation storage with its 24 h change, and which projects move most. One compact card.
+  function renderBalance() {
+    var box = $('#totals'), s = state.snap;
+    if (!box) return;
+    if (!s) { setHTML(box, '<div class="bal"><p class="na loading">Loading…</p></div>'); return; }
+    var now = Date.now(), inSum = 0, outSum = 0, n = 0, per = [];
+    H.projects.forEach(function (p) {
+      var d = projData(p), i = d && H.latest(d.inflow), o = d && H.latest(d.out);
+      if (!i || !o || H.freshness(i.t) !== 'fresh' || H.freshness(o.t) !== 'fresh') return;
+      n++; inSum += i.v; outSum += o.v; per.push({ p: p, net: i.v - o.v });
+    });
+    var net = inSum - outSum, afd = net * 1.9835;
+    // Conservation storage now and 24 h ago (same projects both times).
+    var num = 0, num0 = 0, den = 0, sn = 0, stotal = 0;
+    H.projects.forEach(function (p) {
+      if (!p.cons || p.cons.storBottom == null || p.cons.storTop == null) return;
+      stotal++;
+      var d = projData(p), st = d && d.stor, l = st && H.latest(st);
+      if (!l || H.freshness(l.t) === 'none' || H.freshness(l.t) === 'very-stale') return;
+      var v0 = H.interpolate(st, l.t - DAY);
+      if (v0 == null) return;
+      sn++; den += p.cons.storTop - p.cons.storBottom;
+      num += Math.max(0, l.v - p.cons.storBottom); num0 += Math.max(0, v0 - p.cons.storBottom);
+    });
+    var pct = den ? num / den * 100 : null, dPct = den ? (num - num0) / den * 100 : null;
+    per.sort(function (a, b) { return b.net - a.net; });
+    var chip = function (x) { return '<button type="button" class="bal-chip" data-sel="' + x.p.id + '" title="' + esc(x.p.name) + ': inflow − outflow">' + esc(x.p.code) + ' <b class="mono">' + signed(x.net, 0) + '</b></button>'; };
+    var fill = per.filter(function (x) { return x.net > 50; }).slice(0, 2), draft = per.filter(function (x) { return x.net < -50; }).slice(-2).reverse();
+    var state0 = Math.abs(net) < 100 ? { cls: 'steady', lab: 'Balanced' } : net > 0 ? { cls: 'fill', lab: 'Filling' } : { cls: 'draft', lab: 'Drafting' };
+    var tip = 'Sum of the latest USACE computed inflow and outflow at the ' + n + ' of ' + H.projects.length + ' reservoirs reporting both. Net × 1.98 = acre-feet per day.';
+    setHTML(box, '<div class="bal">' +
+      '<div class="bal-head"><span class="bal-t">Basin balance</span><span class="bal-st ' + state0.cls + '">' + state0.lab + '</span><span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + ' reservoirs</span></div>' +
+      '<div class="bal-row">' +
+        '<div class="bal-k"><span>Inflow</span><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
+        '<div class="bal-k"><span>Release</span><b class="mono">' + (n ? fmt(outSum) : NA) + '</b><i>cfs</i></div>' +
+        '<div class="bal-k bal-net ' + state0.cls + '"><span>Net</span><b class="mono">' + (n ? signed(net, 0) : NA) + '</b><i>cfs</i>' + (n ? '<em>' + signed(afd, 0) + ' ac-ft/day</em>' : '') + '</div>' +
+        '<div class="bal-k bal-stor" title="Conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span>Storage</span><b class="mono">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (dPct != null ? '<em>' + signed(dPct, 1) + ' pts in 24 h</em>' : '') +
+          (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') + '</div>' +
+      '</div>' +
+      (fill.length || draft.length ? '<div class="bal-movers">' + (fill.length ? '<span>filling most</span>' + fill.map(chip).join('') : '') + (draft.length ? '<span>drafting most</span>' + draft.map(chip).join('') : '') + '</div>' : '') +
+      '</div>');
   }
 
   function newestStation(st) {
@@ -1719,22 +1725,23 @@
       }
     }
     // Reservoir layers: 30-yr statistics bands, published target, level lines (CWMS location levels).
-    var lv = res ? levelsFor(e) : null, LVm = H.levels, stats = null, target = null, levels = [];
+    var lv = res ? levelsFor(e) : null, LVm = H.levels, stats = null, target = null, tgtTip = null, levels = [];
     if (lv && LVm) {
       if (layerOn('stats')) {
         stats = {};
         ['statsP05', 'statsP25', 'statsAve', 'statsP75', 'statsP95'].forEach(function (k) { stats[k] = LVm.seasonalSeries(LVm.pick(lv, LVm.IDS[k], now), start - DAY, end + DAY).filter(function (p) { return p[1] != null; }); });
         if (!stats.statsAve.length) stats = null;
       }
-      var tg = L && L.targetFor(e.code, lv);
-      if (tg && layerOn('target')) {
-        var te = LVm.pick(lv, tg.id, now);
-        if (te) target = { label: tg.label, pts: LVm.seasonalSeries(te, start - DAY, end + DAY) };
+      var tg = L && L.targetFor(e.code, lv), te = tg && LVm.pick(lv, tg.id, now);
+      if (te) {
+        var tpts = LVm.seasonalSeries(te, start - DAY, end + DAY).filter(function (p) { return p[1] != null; });
+        tgtTip = { label: tg.label, t: tpts.map(function (p) { return p[0]; }), v: tpts.map(function (p) { return p[1]; }) };
+        if (layerOn('target')) target = { label: tg.label, pts: tpts };
       }
       levels = L.levelValues(lv, now).filter(function (l) { return layerOn('lvl:' + l.key); });
     }
     return { e: e, res: res, start: start, end: end, now: now, t: t, v: v, q: q, rt: rt, rv: rv, unit: unit, dec: dec, title: title, src: src,
-      lv: lv, stats: stats, target: target, levels: levels,
+      lv: lv, stats: stats, target: target, tgtTip: tgtTip, levels: levels,
       tt: tt, tv: tv, tLabel: tLabel, tNote: tNote,
       param: param, fc: fc, issued: issued, bands: bands, fcNote: fcNote, peak: g && g.peak, long: long,
       fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz,
@@ -2000,6 +2007,14 @@
     el.style.display = '';
   }
 
+  // Published elevation target (e.g. injunction target) at time t, for the readout box.
+  function tgtLine(M, t) {
+    var g = M.tgtTip;
+    if (!g || g.t.length < 1 || t < g.t[0] || t > g.t[g.t.length - 1]) return '';
+    var v = H.interpolate(g, t);
+    return v == null ? '' : '<br>' + esc(g.label.replace(/ target$/i, ' tgt').toLowerCase()) + ' ' + fmt(v, 1) + ' ft';
+  }
+
   function crossAt(t) {
     var g = state.geom;
     if (!g) return;
@@ -2021,8 +2036,8 @@
       if (g.M.fz && t > g.M.now && Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // Forecast zone: no pool forecast; the rule curve where it is published (rain/inflow on the strips).
         var rf = g.M.rt.length ? H.interpolate({ t: g.M.rt, v: g.M.rv }, t) : null;
-        html = '<span class="fz-tag">FORECAST</span> +' + fmt((t - g.M.now) / HOUR, 0) + ' h' +
-          (rf != null ? '<br>rule curve ' + fmt(rf, 1) + ' ft' : '') + '<br><span class="na">no pool forecast</span>';
+        html = '+' + fmt((t - g.M.now) / HOUR, 0) + ' h ahead' +
+          (rf != null ? '<br>rule curve ' + fmt(rf, 1) + ' ft' : '') + tgtLine(g.M, t) + '<br><span class="na">no pool forecast</span>';
       } else if (Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // No reading near the cursor (e.g. in the future part of the window): cursor only.
         html = '<span class="na">no reading</span>';
@@ -2031,7 +2046,9 @@
         if (g.M.res && g.M.rt.length) {
           var r = H.interpolate({ t: g.M.rt, v: g.M.rv }, g.M.t[i]);
           if (r != null) extra = '<br>rule curve ' + fmt(r, 1) + ' ft';
-        } else if (g.M.q[i]) extra = '<br>' + esc(qualText(g.M.q[i]));
+          extra += tgtLine(g.M, g.M.t[i]);
+        } else if (g.M.res) extra = tgtLine(g.M, g.M.t[i]);
+        else if (g.M.q[i]) extra = '<br>' + esc(qualText(g.M.q[i]));
         if (g.M.param === 'temp') {
           extra = '<br>' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C' + extra;
           if (g.M.tt.length) {
@@ -2341,7 +2358,7 @@
         return (view.sd.lines.length > 1 ? l.label + ' ' : '') + (v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—');
       });
       // Values only (the time is on the main chart's axis): "Outflow 900 cfs · Inflow 640 cfs"
-      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span> ' : '') + vals.map(function (v) { return '<b>' + esc(v.replace(/^Computed inflow /, 'Inflow ').replace(/^Rain per (hour|day) \(model\) /, 'Rain ').replace(/^Forecast \(model\) /, 'Forecast ').replace(/^Inflow forecast \([^)]*\) /, 'Inflow forecast ')) + '</b>'; }).join('<br>');
+      rd.innerHTML = vals.map(function (v) { return '<b>' + esc(v.replace(/^Computed inflow /, 'Inflow ').replace(/^Rain per (hour|day) \(model\) /, 'Rain ').replace(/^Forecast \(model\) /, 'Rain forecast ').replace(/^Inflow forecast \([^)]*\) /, 'Inflow forecast ')) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
         var sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, px = (sr.left - er.left) + x * k;
@@ -2564,6 +2581,11 @@
   }
 
   $('#refresh').addEventListener('click', poll);
+  var tb = $('#totals');
+  if (tb) tb.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sel]');
+    if (b) { select(b.getAttribute('data-sel'), true, false); var t = $('#trends'); if (t) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }
+  });
   var sg = $('#snow-grid');
   if (sg) sg.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sel]');

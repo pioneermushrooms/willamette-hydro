@@ -29,9 +29,9 @@ Willamette Valley, Oregon, built on **live public data** from USGS and USACE.
 | Outflow (cfs) | reservoir cards | USACE CWMS | LOP, GPR: `<P>.Flow-Out.Ave.1Hour.1Hour.CBT-REV` (hourly avg); others: `<P>.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV` | **live** |
 | Computed inflow (cfs) | reservoir cards | USACE CWMS | LOP, GPR: `<P>.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV`; others: `...MIXED-COMPUTED-REV` | **live (computed by USACE)**; can be negative and is shown as reported |
 | Conservation-pool limits | gauge scale, % full | CWMS location levels `<P>.Elev.Inst.0.Top/Bottom of Conservation`, `<P>.Stor.Inst.0.Top/Bottom of Conservation` (Dexter: Bottom/Top of Power, 690–695 ft) | hardcoded constants in `js/data.js`, effective 2026-10-30 | static reference |
-| Total reservoir release | totals bar | this site | sum of latest fresh (≤ 3 h) outflows, "N of 10 reporting" | **derived** |
-| Basin conservation storage % | totals bar | this site | Σ max(0, stor − bottom) ÷ Σ (top − bottom) over the 7 projects with storage | **derived** |
-| BPA-wide hydro (MW) | totals bar | BPA balancing-authority file `baltwg.txt` | "Hydro" column, 5-minute MW | **live, copied every 30 min** by GitHub Actions. All hydro in BPA's balancing authority, **not** Willamette-specific |
+| Basin balance: inflow, release, net | top row | this site | sum of latest fresh (≤ 3 h) outflows, "N of 10 reporting" | **derived** |
+| Basin conservation storage % (+ 24 h change) | top row | this site | Σ max(0, stor − bottom) ÷ Σ (top − bottom) over the 7 projects with storage | **derived** |
+| BPA-wide hydro (MW) | data pill popover | BPA balancing-authority file `baltwg.txt` | "Hydro" column, 5-minute MW | **live, copied every 30 min** by GitHub Actions. All hydro in BPA's balancing authority, **not** Willamette-specific |
 | Hourly Snapshot: forebay elevation (HCR, LOP, DEX, CGR), Dexter tailwater (ft) | Snapshot strip, top of every page | USACE CWMS | `<P>.Elev-Forebay.Inst.0.0.MIXED-REV`, `DEX.Elev-Tailwater.Inst.0.0.MIXED-REV` (15-min) | **live**, refreshed every 5 min |
 | Hourly Snapshot: Hills Creek and Cougar tailwater (ft) | Snapshot strip | USGS NWIS IV | 14145110 (Hills Creek Dam tailwater), 14159410 (Cougar Dam tailwater); 00065 gage height. Gage datum is 0 ft NGVD29, so gage height **is** the elevation (same datum as the CWMS forebays) | **live**, refreshed every 5 min |
 | Hourly Snapshot: HCRO, DEXO, CGRO (cfs + stage ft) | Snapshot strip | USGS NWIS IV | 14145500 (MF Willamette abv Salt Crk = HCRO), 14150000 (MF Willamette nr Dexter = DEXO), 14159500 (SF McKenzie nr Rainbow = CGRO); 00060, 00065 | **live**, refreshed every 5 min |
@@ -98,7 +98,7 @@ The page never moves the view on its own during a refresh. Across a reload (your
 
 ### Page order (Overview)
 
-Top bar (page tabs · one data pill "● LIVE · N/17 sites · HH:MM", click for each source · clock · bell) → top row: wildfire / NWS alerts / power cards stacked (an open card floats over the page) beside small BPA-wide hydro, total release and basin storage tiles → basin map + status board → project panel (tabs by project code) → Snowpack (by basin, with the reservoirs each feeds and the 7-day SWE change). The page opens at the top; only the site's own update reload (tab hidden) returns to the previous scroll position. Hovering the Trend Recorder shows the cursor time on every chart's axis and values in the boxes.
+Top bar (page tabs · one data pill "● LIVE · N/17 sites · HH:MM", click for each source · clock · bell) → top row: wildfire / NWS alerts / power cards stacked (an open card floats over the page) beside one Basin balance card (total inflow, release, net filling/drafting, storage and its 24 h change, the projects moving most) → basin map + status board → project panel (tabs by project code) → Snowpack (by basin, with the reservoirs each feeds and the 7-day SWE change). The page opens at the top; only the site's own update reload (tab hidden) returns to the previous scroll position. Hovering the Trend Recorder shows the cursor time on every chart's axis and values in the boxes.
 
 ### Top bar, project tabs, notifications
 
