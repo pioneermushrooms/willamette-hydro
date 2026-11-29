@@ -611,11 +611,11 @@
           if (dd < bestD) { bestD = dd; best = e.id; }
         });
       }
-      if (best) select(best, true);
+      if (best) select(best, true, true);   // same as the board rows: brings the project panel into view
     });
     svg.addEventListener('keydown', function (ev) {
       var g = ev.target.closest && ev.target.closest('.node');
-      if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); select(g.getAttribute('data-id'), true); }
+      if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); select(g.getAttribute('data-id'), true, true); }
     });
   }
 
