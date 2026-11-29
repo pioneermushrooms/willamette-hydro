@@ -1,0 +1,42 @@
+name: Probe gage height sources (temporary)
+
+# One-off discovery job: which USGS gages below the dams and river gauges publish gage height (00065),
+# and which CWMS stage / tailwater series exist for the Willamette projects. Dev branch only.
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-stage.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse
+          def get(u, h=None):
+              r = urllib.request.Request(u, headers=h or {'User-Agent': 'probe'})
+              return json.load(urllib.request.urlopen(r, timeout=60))
+          sites = '14145500,14150000,14151000,14153500,14155500,14159500,14162200,14169000,14158050,14166000,14162500,14163150,14165500,14152000,14157500,14144800,14148000,14161500,14161100,14159200,14145600'
+          j = get('https://waterservices.usgs.gov/nwis/iv/?format=json&sites=' + sites + '&parameterCd=00065,00060&period=PT6H&siteStatus=all')
+          seen = {}
+          for ts in j['value']['timeSeries']:
+              s = ts['sourceInfo']['siteCode'][0]['value']; p = ts['variable']['variableCode'][0]['value']
+              v = ts['values'][0]['value']
+              seen.setdefault(s, {'name': ts['sourceInfo']['siteName']})[p] = (v[-1]['value'], v[-1]['dateTime']) if v else 'empty'
+          for s in sites.split(','):
+              print('USGS', s, json.dumps(seen.get(s, 'NOT RETURNED')))
+          H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
+          for p in ['HCR','LOP','DEX','FAL','GPR','FOS','CGR','BLU','FRN','COT','DOR']:
+              try:
+                  u = 'https://cwms-data.usace.army.mil/cwms-data/catalog/TIMESERIES?office=NWDP&page-size=200&like=' + urllib.parse.quote('^' + p + '.*(Stage|Tailwater|Elev-Tail).*')
+                  c = get(u, H)
+                  ids = [e.get('name') for e in c.get('entries', [])]
+                  print('CWMS', p, len(ids), ids[:25])
+              except Exception as e:
+                  print('CWMS', p, 'ERR', e)
