@@ -98,7 +98,7 @@ The page never moves the view on its own during a refresh. Across a reload (your
 
 ### Page order (Overview)
 
-Top bar (page tabs · data-feed badges and "N/17 sites" · clock · bell) → status cards (wildfire, NWS alerts, power) → basin map + status board → project panel → Snowpack → basin totals (BPA-wide hydro, total release, conservation storage) at the very bottom. The page opens at the top; only the site's own update reload (tab hidden) returns to the previous scroll position. Hovering the Trend Recorder shows the cursor time on every chart's axis and values in the boxes.
+Top bar (page tabs · one data pill "● LIVE · N/17 sites · HH:MM", click for each source · clock · bell) → status cards (wildfire, NWS alerts, power) → basin map + status board → project panel → Snowpack → basin totals (BPA-wide hydro, total release, conservation storage) at the very bottom. The page opens at the top; only the site's own update reload (tab hidden) returns to the previous scroll position. Hovering the Trend Recorder shows the cursor time on every chart's axis and values in the boxes.
 
 ### Top bar, project tabs, notifications
 

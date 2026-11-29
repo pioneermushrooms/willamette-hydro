@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=43142ba952">
+  <link rel="stylesheet" href="css/style.css?v=cee0c61a94">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -42,17 +42,25 @@
       <a href="#/sources" data-route="sources">Sources</a>
       <a href="#/docs" data-route="docs">Docs</a>
     </nav>
-    <div class="topbar-feed" aria-label="Data feed status">
-      <div class="feed-badges" id="feed-badges" aria-live="polite"><span class="badge pending">Loading…</span></div>
-      <span class="badge sites-badge" id="sites-badge" hidden></span>
+    <!-- Data status: one pill (live state · sites reporting · last check); click for per-source detail -->
+    <div class="topbar-feed data-pill-wrap">
+      <button type="button" class="data-pill mono" id="data-pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="data-pop">
+        <span class="live-dot pending" id="live-dot" aria-hidden="true"></span><span id="live-label">CONNECTING</span>
+        <span class="dp-sep">·</span><span id="sites-badge">–/– sites</span>
+        <span class="dp-sep dp-sep-t">·</span><span id="last-fetch">--:--</span>
+      </button>
       <button type="button" class="btn feed-refresh" id="refresh" title="Fetch now">↻</button>
+      <div class="data-pop" id="data-pop" role="dialog" aria-label="Data sources" hidden>
+        <div class="dp-head">Data sources <span class="dp-next mono" id="next-poll">every 3 min</span></div>
+        <div class="feed-badges" id="feed-badges" aria-live="polite"><span class="badge pending">Loading…</span></div>
+        <p class="dp-sites" id="sites-detail"></p>
+      </div>
     </div>
       <div class="clocks">
         <div class="readout">
           <span class="readout-label">Pacific Time</span>
           <span class="readout-value mono" id="clock">--:--:--</span>
           <span class="readout-sub mono" id="clock-date">---</span>
-          <span class="readout-sub mono readout-live"><span class="live-dot pending" id="live-dot" aria-hidden="true"></span><span id="live-label">CONNECTING</span> · data checked <span id="last-fetch">--:--</span> · <span id="next-poll">every 3 min</span></span>
         </div>
         <!-- Live event feed (js/events.js detects, js/notify.js shows) -->
         <button type="button" class="bell-btn" id="ev-bell" aria-label="Live event feed" aria-haspopup="dialog" aria-expanded="false" aria-controls="ev-panel">
@@ -198,31 +206,31 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=43142ba952"></script>
-  <script src="js/history.js?v=43142ba952"></script>
-  <script src="js/cwms-levels.js?v=43142ba952"></script>
-  <script src="js/nwps.js?v=43142ba952"></script>
-  <script src="js/tdg.js?v=43142ba952"></script>
-  <script src="js/snotel.js?v=43142ba952"></script>
-  <script src="js/weather.js?v=43142ba952"></script>
-  <script src="js/hazards.js?v=43142ba952"></script>
-  <script src="js/outages.js?v=43142ba952"></script>
-  <script src="js/events.js?v=43142ba952"></script>
-  <script src="js/notify.js?v=43142ba952"></script>
-  <script src="js/teacup-core.js?v=43142ba952"></script>
-  <script src="js/zoom.js?v=43142ba952"></script>
-  <script src="js/layers.js?v=43142ba952"></script>
-  <script src="js/inflowfc.js?v=43142ba952"></script>
-  <script src="js/runoff.js?v=43142ba952"></script>
-  <script src="js/pastyears.js?v=43142ba952"></script>
-  <script src="js/ratings.js?v=43142ba952"></script>
-  <script src="js/drawdown.js?v=43142ba952"></script>
-  <script src="js/views/tables.js?v=43142ba952"></script>
-  <script src="js/views/calc.js?v=43142ba952"></script>
-  <script src="js/views/sources.js?v=43142ba952"></script>
-  <script src="js/views/docs.js?v=43142ba952"></script>
-  <script src="js/router.js?v=43142ba952"></script>
-  <script src="js/app.js?v=43142ba952"></script>
-  <script src="js/update-check.js?v=43142ba952"></script>
+  <script src="js/data.js?v=cee0c61a94"></script>
+  <script src="js/history.js?v=cee0c61a94"></script>
+  <script src="js/cwms-levels.js?v=cee0c61a94"></script>
+  <script src="js/nwps.js?v=cee0c61a94"></script>
+  <script src="js/tdg.js?v=cee0c61a94"></script>
+  <script src="js/snotel.js?v=cee0c61a94"></script>
+  <script src="js/weather.js?v=cee0c61a94"></script>
+  <script src="js/hazards.js?v=cee0c61a94"></script>
+  <script src="js/outages.js?v=cee0c61a94"></script>
+  <script src="js/events.js?v=cee0c61a94"></script>
+  <script src="js/notify.js?v=cee0c61a94"></script>
+  <script src="js/teacup-core.js?v=cee0c61a94"></script>
+  <script src="js/zoom.js?v=cee0c61a94"></script>
+  <script src="js/layers.js?v=cee0c61a94"></script>
+  <script src="js/inflowfc.js?v=cee0c61a94"></script>
+  <script src="js/runoff.js?v=cee0c61a94"></script>
+  <script src="js/pastyears.js?v=cee0c61a94"></script>
+  <script src="js/ratings.js?v=cee0c61a94"></script>
+  <script src="js/drawdown.js?v=cee0c61a94"></script>
+  <script src="js/views/tables.js?v=cee0c61a94"></script>
+  <script src="js/views/calc.js?v=cee0c61a94"></script>
+  <script src="js/views/sources.js?v=cee0c61a94"></script>
+  <script src="js/views/docs.js?v=cee0c61a94"></script>
+  <script src="js/router.js?v=cee0c61a94"></script>
+  <script src="js/app.js?v=cee0c61a94"></script>
+  <script src="js/update-check.js?v=cee0c61a94"></script>
 </body>
 </html>

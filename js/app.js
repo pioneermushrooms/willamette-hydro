@@ -347,7 +347,7 @@
       var sn = H.snotel.STATIONS.length, sok = H.snotel.STATIONS.filter(function (x) { return state.snow.stations[x.triplet]; }).length;
       b.push('<span class="badge ' + (sok === sn ? 'ok' : sok ? 'warn' : 'err') + '" title="NRCS SNOTEL daily snowpack">SNOTEL ' + (sok === sn ? '✓ ' : '') + sok + '/' + sn + '</span>');
     }
-    b.push('<span class="badge plain">Fetched ' + stamp(s.fetchedAt) + '</span>');
+    $('#data-pill').title = 'Data checked ' + stamp(s.fetchedAt) + ' · click for each source';
     setHTML($('#feed-badges'), b.join(''));
   }
 
@@ -419,14 +419,13 @@
       if (f === 'fresh') rep++; else if (f === 'none') none++; else stale++;
     });
     // Sites reporting: a small badge in the top bar next to the feed badges (not a tile).
-    var sb = $('#sites-badge');
-    if (sb) {
-      sb.hidden = !s;
-      if (s) {
-        sb.className = 'badge sites-badge ' + (rep === all.length ? 'ok' : rep ? 'warn' : 'err');
-        sb.textContent = rep + '/' + all.length + ' sites';
-        sb.title = rep + ' of ' + all.length + ' reservoirs and gauges reporting within ' + H.SETTINGS.staleHours + ' h · ' + stale + ' stale · ' + none + ' no data';
-      }
+    // Sites reporting: part of the data pill in the top bar (detail line in its popover).
+    var sb = $('#sites-badge'), sd = $('#sites-detail');
+    if (sb && s) {
+      sb.className = rep === all.length ? '' : 'dp-warn';
+      sb.textContent = rep + '/' + all.length + ' sites';
+      if (sd) sd.textContent = rep + ' of ' + all.length + ' reservoirs and gauges reported within ' + H.SETTINGS.staleHours + ' h' +
+        (stale ? ' · ' + stale + ' stale' : '') + (none ? ' · ' + none + ' no data' : '') + '.';
     }
 
     setHTML($('#totals'), tiles.map(function (x) {
@@ -2524,6 +2523,13 @@
   }
 
   $('#refresh').addEventListener('click', poll);
+  (function () {   // data pill popover
+    var pill = $('#data-pill'), pop = $('#data-pop');
+    function show(on) { pop.hidden = !on; pill.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    pill.addEventListener('click', function (e) { e.stopPropagation(); show(pop.hidden); });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target)) show(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') show(false); });
+  })();
   // Back on screen (tab shown, window focused, phone woken): refresh if the data is over 2 minutes old.
   // Hidden tabs have their timers throttled by the browser, so this is what keeps a returning view fresh.
   function wake() {
