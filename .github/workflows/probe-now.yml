@@ -1,4 +1,4 @@
-name: Probe Water Data API size options (temporary)
+name: Verify live site on the Water Data API (temporary)
 on:
   push:
     branches: [claude/hourly-pool-data-retrieval-1m4bt8]
@@ -8,17 +8,30 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
-      - name: Sizes
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && echo ok
+      - name: Load live site
         run: |
-          S='USGS-14158050,USGS-14166000,USGS-14162500,USGS-14163150,USGS-14165500,USGS-14152000,USGS-14157500,USGS-14145500,USGS-14150000,USGS-14151000,USGS-14153500,USGS-14155500,USGS-14159500,USGS-14162200,USGS-14169000,USGS-14145100,USGS-14149000,USGS-14149500,USGS-14150900,USGS-14186100,USGS-14159400,USGS-14168000,USGS-14153000,USGS-14155000'
-          B="https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items?skipGeometry=true&limit=50000&monitoring_location_id=$S&parameter_code=00060,00065,00010,62614&time=P7D"
-          for f in json csv; do
-            for props in 'monitoring_location_id,parameter_code,time,value,approval_status,qualifier' 'monitoring_location_id,parameter_code,time,value'; do
-              curl -s -o /tmp/o -w "f=$f props=$props status=%{http_code} gz_bytes=%{size_download} type=%{content_type}\n" --compressed -H 'Accept-Encoding: gzip' -D /tmp/h "$B&f=$f&properties=$props"
-              grep -i 'content-encoding' /tmp/h | tr -d '\r'
-              echo "  raw bytes: $(wc -c < /tmp/o)"; head -c 400 /tmp/o; echo
-            done
-          done
-          curl -s -o /dev/null -w "gzip transfer only: %{size_download}\n" -H 'Accept-Encoding: gzip' "$B&f=json&properties=monitoring_location_id,parameter_code,time,value,approval_status,qualifier"
+          sleep 75
+          cat > p.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+            const reqs = [];
+            pg.on('response', async (r) => { const u = r.url(); if (/waterdata\.usgs|waterservices/.test(u)) { let n = 0; try { n = (await r.body()).length; } catch (e) {} reqs.push([r.status(), n, (r.headers()['content-encoding'] || ''), u.slice(0, 140)]); } });
+            pg.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+            await pg.goto('https://pioneermushrooms.github.io/willamette-hydro/?nocache=' + Date.now(), { waitUntil: 'domcontentloaded' });
+            await pg.waitForTimeout(40000);
+            console.log('VERSION', await pg.$eval('script[src*="data.js"]', (e) => e.getAttribute('src')));
+            console.log('PILL', await pg.$eval('#data-pill', (e) => e.innerText.replace(/\s+/g, ' ')));
+            console.log('BADGES', JSON.stringify(await pg.$$eval('#feed-badges .badge', (els) => els.map((e) => e.textContent))));
+            const rows = await pg.$$eval('.ws-row', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+            rows.slice(0, 3).concat(rows.slice(10, 13)).forEach((r) => console.log('ROW', r));
+            reqs.forEach((r) => console.log('REQ', r[0], r[1], r[2], r[3]));
+            await b.close();
+          })();
+          JS
+          node p.js
