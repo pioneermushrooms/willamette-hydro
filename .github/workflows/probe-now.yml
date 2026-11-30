@@ -1,0 +1,78 @@
+name: Probe Water Data API and USACE offices (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-now.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: USGS Water Data API
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse, time
+          def get(u, origin=True):
+              h = {'User-Agent': 'probe'}
+              if origin: h['Origin'] = 'https://pioneermushrooms.github.io'
+              r = urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=60)
+              hd = {k.lower(): v for k, v in r.headers.items()}
+              return r.status, hd, r.read().decode('utf-8', 'replace')
+          base = 'https://api.waterdata.usgs.gov/ogcapi/'
+          for ver in ['v0', 'v1']:
+              try:
+                  st, hd, body = get(base + ver + '/collections?f=json')
+                  j = json.loads(body)
+                  print('COLLECTIONS', ver, st, [c.get('id') for c in j.get('collections', [])])
+                  print('  headers', {k: hd.get(k) for k in ['access-control-allow-origin', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'content-type']})
+              except Exception as e:
+                  print('COLLECTIONS', ver, 'ERR', str(e)[:200])
+          now = time.time()
+          tests = [
+            ('latest-continuous', 'monitoring_location_id=USGS-14145100&parameter_code=62614'),
+            ('latest-continuous', 'monitoring_location_id=USGS-14145500&parameter_code=00060'),
+            ('latest-continuous', 'monitoring_location_id=USGS-14166000'),
+            ('continuous', 'monitoring_location_id=USGS-14145100&parameter_code=62614&time=PT3H'),
+            ('continuous', 'monitoring_location_id=USGS-14145500,USGS-14166000&parameter_code=00060&time=PT3H'),
+            ('daily', 'monitoring_location_id=USGS-14145100&parameter_code=62614&time=P7D'),
+          ]
+          for ver in ['v0', 'v1']:
+              for coll, q in tests:
+                  u = base + ver + '/collections/' + coll + '/items?f=json&limit=500&' + q
+                  try:
+                      st, hd, body = get(u)
+                      j = json.loads(body); fs = j.get('features', [])
+                      last = None
+                      if fs:
+                          p = fs[-1]['properties']; last = {k: p.get(k) for k in ['monitoring_location_id', 'parameter_code', 'time', 'value', 'unit_of_measure', 'approval_status', 'qualifier', 'statistic_id']}
+                      print('ITEMS', ver, coll, q, st, len(fs), 'acao=' + str(hd.get('access-control-allow-origin')), 'rl=' + str(hd.get('x-ratelimit-limit')) + '/' + str(hd.get('x-ratelimit-remaining')), json.dumps(last))
+                  except urllib.error.HTTPError as e:
+                      print('ITEMS', ver, coll, q, 'HTTP', e.code, e.read()[:200])
+                  except Exception as e:
+                      print('ITEMS', ver, coll, q, 'ERR', str(e)[:200])
+      - name: USACE offices freshness
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse, datetime, time
+          H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
+          now = time.time()*1000
+          b = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=48)).strftime('%Y-%m-%dT%H:%M:%SZ')
+          for office, n in [('NWDP','HCR.Elev-Forebay.Inst.0.0.MIXED-REV'), ('NWDP','BON.Elev-Forebay.Inst.0.0.MIXED-REV'), ('NWDS','LIB.Elev-Forebay.Inst.0.0.MIXED-REV'), ('NWDW','LWG.Elev-Forebay.Inst.0.0.MIXED-REV'), ('NWDW','DWR.Elev-Forebay.Inst.0.0.MIXED-REV'), ('SPK','FOL.Elev.Inst.15Minutes.0.Combined-rev'), ('SWT','KEYS.Elev.Inst.1Hour.0.Ccp-Rev'), ('MVP','LockDam_02.Elev.Inst.15Minutes.0.CCP-Rev'), ('LRH', 'Summersville_Lake.Elev.Inst.15Minutes.0.OBS')]:
+              u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=' + office + '&unit=EN&page-size=5000&begin=' + b + '&name=' + urllib.parse.quote(n)
+              try:
+                  j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
+                  v = [x for x in j.get('values', []) if x[1] is not None]
+                  print('CWMS', office, n, len(v), ('latest age h %.2f' % ((now - v[-1][0]) / 3600e3)) if v else 'EMPTY')
+              except Exception as e:
+                  print('CWMS', office, n, 'ERR', str(e)[:80])
+          # any recent NWDP series at all? catalog sorted? try a few other NWDP projects
+          for n in ['DET.Flow-Out.Inst.0.0.MIXED-REV', 'FOS.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV', 'TDA.Flow-Out.Ave.1Hour.1Hour.CBT-REV', 'JDA.Elev-Forebay.Inst.0.0.MIXED-REV']:
+              u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&page-size=5000&begin=' + b + '&name=' + urllib.parse.quote(n)
+              try:
+                  j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
+                  v = [x for x in j.get('values', []) if x[1] is not None]
+                  print('CWMS NWDP', n, len(v), ('latest age h %.2f' % ((now - v[-1][0]) / 3600e3)) if v else 'EMPTY')
+              except Exception as e:
+                  print('CWMS NWDP', n, 'ERR', str(e)[:80])
