@@ -1,0 +1,40 @@
+name: Probe current USACE freshness (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-now.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse, datetime, time
+          H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
+          now = time.time()*1000
+          b = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=36)).strftime('%Y-%m-%dT%H:%M:%SZ')
+          for n in ['HCR.Elev-Forebay.Inst.0.0.MIXED-REV','HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV','HCR.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV','LOP.Elev-Forebay.Inst.0.0.MIXED-REV','LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV','GPR.Flow-Out.Ave.1Hour.1Hour.CBT-REV','CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV','COT.Elev-Forebay.Inst.0.0.MIXED-REV','COT.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV','FOS.Elev-Forebay.Inst.0.0.MIXED-REV','BON.Flow-Out.Ave.1Hour.1Hour.CBT-REV','DET.Elev-Forebay.Inst.0.0.MIXED-REV']:
+              try:
+                  u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&page-size=5000&begin=' + b + '&name=' + urllib.parse.quote(n)
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60)
+                  j = json.load(r)
+                  v = [x for x in j.get('values', []) if x[1] is not None]
+                  print('CWMS', r.status, n, len(v), ('latest age h %.2f' % ((now - v[-1][0]) / 3600e3)) if v else 'EMPTY')
+              except Exception as e:
+                  print('CWMS', n, 'ERR', str(e)[:100])
+          # The USACE Northwestern Division public data query (a separate public front end)
+          for u in ['https://www.nwd-wc.usace.army.mil/dd/common/web_service/webexec/getjson?query=%5B%22HCR.Elev-Forebay.Inst.0.0.MIXED-REV%22%2C%22HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV%22%5D&backward=1d',
+                    'https://www.nwd-wc.usace.army.mil/dd/common/web_service/webexec/getjson?query=%5B%22HCR.Elev-Forebay.Inst.0.0.Best%22%2C%22HCR.Flow-Out.Inst.0.0.Best%22%2C%22HCR.Flow-In.Inst.0.0.Best%22%5D&backward=1d']:
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'probe'}), timeout=60)
+                  j = json.load(r)
+                  for k, o in j.items():
+                      for ts, d in (o.get('timeseries') or {}).items():
+                          vals = d.get('values') or []
+                          print('NWD', r.status, ts, len(vals), vals[-1] if vals else 'EMPTY')
+              except Exception as e:
+                  print('NWD', u[-80:], 'ERR', str(e)[:100])
