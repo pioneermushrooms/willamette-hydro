@@ -1,0 +1,50 @@
+name: Probe Water Data API details (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-now.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Details
+        shell: python
+        run: |
+          import json, urllib.request, time
+          B = 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/'
+          def get(u):
+              t0 = time.time()
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'probe', 'Origin': 'https://pioneermushrooms.github.io'}), timeout=90)
+                  b = r.read(); hd = {k.lower(): v for k, v in r.headers.items()}
+                  return r.status, hd, json.loads(b), len(b), time.time() - t0
+              except urllib.error.HTTPError as e:
+                  return e.code, {}, e.read()[:400].decode('utf-8', 'replace'), 0, time.time() - t0
+          sites = 'USGS-14158050,USGS-14166000,USGS-14162500,USGS-14163150,USGS-14165500,USGS-14152000,USGS-14157500,USGS-14145500,USGS-14150000,USGS-14151000,USGS-14153500,USGS-14155500,USGS-14159500,USGS-14162200,USGS-14169000,USGS-14145100,USGS-14149000,USGS-14149500,USGS-14150900,USGS-14186100,USGS-14159400,USGS-14168000,USGS-14153000,USGS-14155000'
+          for lim in [10000, 50000, 100000]:
+              st, hd, j, n, dt = get(B + 'continuous/items?f=json&limit=%d&monitoring_location_id=%s&parameter_code=00060,00065,00010,62614&time=P7D' % (lim, sites))
+              if isinstance(j, dict):
+                  fs = j.get('features', [])
+                  print('P7D limit', lim, st, 'features', len(fs), 'numberMatched', j.get('numberMatched'), 'numberReturned', j.get('numberReturned'), 'bytes', n, 'sec %.1f' % dt, 'links', [l.get('rel') for l in j.get('links', [])], 'rl', hd.get('x-ratelimit-limit'), hd.get('x-ratelimit-remaining'))
+                  if fs: print('  sample', json.dumps(fs[0])[:700])
+                  nxt = [l['href'] for l in j.get('links', []) if l.get('rel') == 'next']
+                  if nxt: print('  next', nxt[0][:300])
+              else: print('P7D limit', lim, st, j)
+          st, hd, j, n, dt = get(B + 'continuous/items?f=json&limit=10000&monitoring_location_id=%s&parameter_code=00060,00065,00010,62614&time=PT3H&properties=monitoring_location_id,parameter_code,time,value,qualifier,approval_status' % sites)
+          print('PT3H', st, len(j.get('features', [])) if isinstance(j, dict) else j, n, 'sec %.1f' % dt)
+          if isinstance(j, dict) and j.get('features'): print('  sample', json.dumps(j['features'][0])[:500])
+          st, hd, j, n, dt = get(B + 'continuous/items?f=json&limit=10000&monitoring_location_id=USGS-14166000&parameter_code=00060&time=2026-11-29T00:00:00Z/2026-11-29T06:00:00Z')
+          print('interval', st, len(j.get('features', [])) if isinstance(j, dict) else j)
+          st, hd, j, n, dt = get(B + 'daily/items?f=json&limit=10000&monitoring_location_id=USGS-14166000,USGS-14145100&parameter_code=00060,62614&time=2025-01-01/2025-12-31')
+          if isinstance(j, dict):
+              fs = j['features']; print('daily', st, len(fs), set((f['properties']['monitoring_location_id'], f['properties']['parameter_code'], f['properties'].get('statistic_id')) for f in fs)); print('  sample', json.dumps(fs[0])[:500])
+          else: print('daily', st, j)
+          st, hd, j, n, dt = get(B + 'monitoring-locations/items?f=json&limit=100&id=' + sites)
+          if isinstance(j, dict):
+              fs = j['features']; print('locations', st, len(fs)); print('  sample', json.dumps(fs[0])[:400])
+          else: print('locations', st, j)
+          st, hd, j, n, dt = get(B + 'monitoring-locations/items?f=json&limit=100&monitoring_location_id=USGS-14166000')
+          print('locations2', st, (json.dumps(j['features'][0])[:300] if isinstance(j, dict) and j.get('features') else j))
