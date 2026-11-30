@@ -441,6 +441,9 @@ console.log('tdg / snotel / odeq');
       /collections\/daily\/items\?.*statistic_id=00003.*time=2025-01-01%2F2025-12-31/.test(D.usgsApiUrl({ sites: ['14166000'], codes: ['00060'], daily: true, stat: '00003', start: Date.UTC(2025, 0, 1, 12), end: Date.UTC(2025, 11, 31, 12) })) &&
       /nwis\/dv\/\?.*statCd=00003&startDT=2025-01-01&endDT=2025-12-31/.test(D.usgsLegacyUrl({ sites: ['14166000'], codes: ['00060'], daily: true, stat: '00003', start: Date.UTC(2025, 0, 1, 12), end: Date.UTC(2025, 11, 31, 12) })), 'usgs: Water Data API and legacy URLs for the same query');
     check(D.usgsState.source === 'api', 'usgs: Water Data API is the default source');
+    const cf = D.usgsCsvFeatures('x,y,monitoring_location_id,parameter_code,time,value,approval_status,qualifier\n,,USGS-14166000,00060,2026-11-30 05:20:00+00:00,7880,Approved,"[\'ICE\']"\n,,USGS-14166000,00060,2026-11-30 05:35:00+00:00,,Provisional,\n');
+    const cl = D.parseUsgs(D.usgsApiToLegacy(cf, {}, null));
+    check(cf.length === 2 && cl['14166000'].flow.v.length === 1 && cl['14166000'].flow.t[0] === Date.UTC(2026, 10, 30, 5, 20) && cl['14166000'].flow.q[0] === 'A,ICE', 'usgs api: CSV rows parse to the same series (quoted fields, blanks dropped, space-separated time)');
     const cot = D.projects.filter((p) => p.code === 'COT')[0], gpr = D.projects.filter((p) => p.code === 'GPR')[0];
     check(cot.gage && cot.gage.site === '14153500' && cot.gage.short === 'COTO' && D.projects.filter((p) => p.code === 'FRN')[0].gage.site === '14169000' && D.projects.filter((p) => p.gage).length === 8 && !gpr.gage && /14153500/.test(D.usgsUrl()) && /14162200/.test(D.usgsUrl(null, 3)), 'below-dam gages: COTO on Cottage Grove, none for Green Peter, included in the USGS request');
   }

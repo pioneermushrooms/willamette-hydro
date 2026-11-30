@@ -325,7 +325,33 @@
       delete ts._pts; return ts;
     }) }, source: 'api' };
   }
-  function fetchApi(q, ms) {
+  // CSV rows -> the same feature objects the JSON response has ({ properties }), for apiToLegacy.
+  function csvFeatures(text) {
+    var lines = String(text || '').split(/\r?\n/), head = null, out = [];
+    var split = function (line) {
+      var r = [], cur = '', q = false;
+      for (var i = 0; i < line.length; i++) {
+        var c = line[i];
+        if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+        else if (c === '"') q = true; else if (c === ',') { r.push(cur); cur = ''; } else cur += c;
+      }
+      r.push(cur); return r;
+    };
+    lines.forEach(function (line) {
+      if (!line) return;
+      var f = split(line);
+      if (!head) { head = f; return; }
+      var p = {};
+      head.forEach(function (h, i) { p[h] = f[i] === '' ? null : f[i]; });
+      if (p.time) p.time = String(p.time).replace(' ', 'T');
+      if (p.qualifier) p.qualifier = String(p.qualifier).replace(/[\[\]'"]/g, '');
+      out.push({ properties: p });
+    });
+    return out;
+  }
+  var CSV_LIMIT = 50000;
+  // JSON with cursor paging (the fallback when a CSV answer reaches the row limit).
+  function fetchApiJson(q, ms) {
     var feats = [], pages = 0;
     var page = function (url) {
       return fetchJson(url, {}, ms || SETTINGS.timeoutMs, 2).then(function (j) {
@@ -334,8 +360,21 @@
         if (next && next.href && ++pages < 20 && (j.features || []).length) return page(next.href);
       });
     };
-    return Promise.all([page(apiUrl(q)), q.withLocations ? apiLocations(q.sites) : Promise.resolve(null)])
-      .then(function (r) { return apiToLegacy(feats, q, r[1]); });
+    return page(apiUrl(q)).then(function () { return feats; });
+  }
+  // CSV is about a tenth of the JSON size (160 KB vs 1.4 MB gzipped for the 7-day load). Large queries are
+  // split by site so each answer stays under the 50,000-row limit; one that reaches it is re-asked as JSON.
+  function fetchApiCsv(q, ms) {
+    return fetchWithTimeout(apiUrl(q).replace('f=json', 'f=csv'), {}, ms || SETTINGS.timeoutMs).then(function (r) { return r.text(); }).then(function (t) {
+      var f = csvFeatures(t);
+      return f.length >= CSV_LIMIT ? fetchApiJson(q, ms) : f;
+    });
+  }
+  function fetchApi(q, ms) {
+    var long = !q.daily && (!q.period || !/^PT/.test(q.period)), chunk = long ? 8 : 40, groups = [];
+    for (var i = 0; i < q.sites.length; i += chunk) groups.push(Object.assign({}, q, { sites: q.sites.slice(i, i + chunk) }));
+    return Promise.all([Promise.all(groups.map(function (g) { return fetchApiCsv(g, ms); })), q.withLocations ? apiLocations(q.sites) : Promise.resolve(null)])
+      .then(function (r) { return apiToLegacy([].concat.apply([], r[0]), q, r[1]); });
   }
   function fetchLegacy(q, ms) { return fetchJson(legacyUrl(q), {}, ms || SETTINGS.timeoutMs, 2).then(function (j) { if (j) j.source = 'legacy'; return j; }); }
   function usgsFetch(q, ms) {
@@ -732,7 +771,7 @@
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
     spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,
-    usgsFetch: usgsFetch, usgsState: usgsState, setUsgsSource: setUsgsSource, USGS_SOURCES: USGS_SOURCES, usgsApiUrl: apiUrl, usgsLegacyUrl: legacyUrl, usgsApiToLegacy: apiToLegacy,
+    usgsFetch: usgsFetch, usgsState: usgsState, setUsgsSource: setUsgsSource, USGS_SOURCES: USGS_SOURCES, usgsApiUrl: apiUrl, usgsLegacyUrl: legacyUrl, usgsApiToLegacy: apiToLegacy, usgsCsvFeatures: csvFeatures,
     cwmsSeriesPage: cwmsSeriesPage,
     usgsSitePage: usgsSitePage,
     srcLink: srcLink,
