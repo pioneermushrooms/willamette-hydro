@@ -1,0 +1,38 @@
+name: Verify live site on the Water Data API (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-now.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && echo ok
+      - name: Load live site
+        run: |
+          sleep 60
+          cat > p.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+            const reqs = [];
+            pg.on('response', async (r) => { const u = r.url(); if (/waterdata\.usgs|waterservices/.test(u)) { let n = 0; try { n = (await r.body()).length; } catch (e) {} reqs.push([r.status(), n, u.slice(0, 160)]); } });
+            pg.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+            await pg.goto('https://pioneermushrooms.github.io/willamette-hydro/?nocache=' + Date.now(), { waitUntil: 'domcontentloaded' });
+            await pg.waitForTimeout(50000);
+            console.log('PILL', await pg.$eval('#data-pill', (e) => e.innerText.replace(/\s+/g, ' ')));
+            console.log('BADGES', JSON.stringify(await pg.$$eval('#feed-badges .badge', (els) => els.map((e) => e.textContent))));
+            console.log('SITES', await pg.$eval('#sites-detail', (e) => e.textContent));
+            const rows = await pg.$$eval('.ws-row', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+            rows.forEach((r) => console.log('ROW', r));
+            console.log('HCR pool title', await pg.$eval('.ws-row[data-id="hills-creek"] .ws-v', (e) => e.getAttribute('title')));
+            reqs.forEach((r) => console.log('REQ', r[0], r[1], r[2]));
+            await b.close();
+          })();
+          JS
+          node p.js
