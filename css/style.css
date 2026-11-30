@@ -1899,3 +1899,20 @@ html, body { overflow-x: clip; }
 .ws-v.usgs-fill { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .dp-src { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .dp-src span { margin-right: auto; text-transform: uppercase; letter-spacing: 0.08em; font: 600 10px var(--mono); }
+/* ==== Stale data: obvious markers ========================================================== */
+.age-chip { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 3px; font: 700 9.5px/1.5 var(--mono); letter-spacing: 0.02em; vertical-align: 2px;
+  color: #1a1200; background: var(--warn); text-transform: none; white-space: nowrap; }
+.age-chip.red { color: #fff; background: var(--crit); }
+.ws-v .age-chip { font-size: 8.5px; margin-left: 3px; padding: 0 3px; vertical-align: 1px; }
+.ws-v.is-stale, dd.is-stale { color: var(--warn) !important; }
+.ws-head .kv > div:has(> dd.is-stale) { border-color: rgba(255,176,0,0.55); box-shadow: inset 0 0 0 1px rgba(255,176,0,0.25); background: rgba(255,176,0,0.05); }
+.stale-banner { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border: 1px solid rgba(255,176,0,0.6); border-left: 4px solid var(--warn);
+  border-radius: var(--radius); background: repeating-linear-gradient(135deg, rgba(255,176,0,0.10) 0 12px, rgba(255,176,0,0.05) 12px 24px); color: var(--text); font-size: 13px; line-height: 1.45; }
+.stale-banner[hidden] { display: none; }
+.stale-banner b { color: var(--warn); }
+.stale-banner .sb-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--warn); color: #000; font: 800 13px var(--mono); }
+.stale-banner .sb-u { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.stale-banner .age-chip { margin-left: 0; }
+.st-gap rect { fill: url(#gap-hatch); fill: rgba(255,176,0,0.10); stroke: rgba(255,176,0,0.45); stroke-dasharray: 3 3; }
+.st-gap text { fill: var(--warn); font: 700 10.5px var(--mono); paint-order: stroke; stroke: #0a0c0e; stroke-width: 3px; }
+.st-sv.is-stale b, .bal-v b.is-stale { color: var(--warn) !important; }

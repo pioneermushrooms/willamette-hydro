@@ -129,6 +129,15 @@
     return Math.floor(h / 24) + ' d ago';
   }
 
+  // Age of a reading as a short amber/red chip ("10 h old") when it is past the stale threshold, else ''.
+  function ageText(t) { var h = (Date.now() - t) / HOUR; return h >= 48 ? Math.round(h / 24) + ' d' : h >= 10 ? Math.round(h) + ' h' : (Math.round(h * 10) / 10) + ' h'; }
+  function ageChip(t, short) {
+    var f = t == null ? 'none' : H.freshness(t);
+    if (f !== 'stale' && f !== 'very-stale') return '';
+    return '<span class="age-chip' + (f === 'very-stale' ? ' red' : '') + '" title="Last reading ' + esc(stamp(t)) + ' — ' + ageText(t) + ' old (source has published nothing newer)">' + (short ? ageText(t) : ageText(t) + ' old') + '</span>';
+  }
+  function isStale(t) { var f = t == null ? 'none' : H.freshness(t); return f === 'stale' || f === 'very-stale'; }
+
   function staleTag(t) {
     var f = H.freshness(t);
     if (f === 'stale') return ' <span class="tag watch">STALE</span>';
@@ -161,7 +170,8 @@
   function val(point, d, unit, cls, sub) {
     if (!state.snap) return { html: LOADING, unit: '', cls: '', sub: '' };
     if (!point) return { html: NA, unit: '', cls: '', sub: sub || '' };
-    return { html: fmt(point.v, d), unit: unit, cls: cls || '', sub: sub || '' };
+    var st = isStale(point.t);
+    return { html: fmt(point.v, d) + (st ? ageChip(point.t) : ''), unit: unit, cls: (cls || '') + (st ? ' is-stale' : ''), sub: sub || '' };
   }
 
   function kvVal(label, v) { return kv(label, v.html, v.unit, v.cls, v.sub); }
@@ -358,6 +368,12 @@
     var cwNew = null;
     H.projects.forEach(function (p) { var l = H.latest((s.projects[p.id] || {}).elev); if (l && (cwNew == null || l.t > cwNew)) cwNew = l.t; });
     var behind = cwNew != null ? (Date.now() - cwNew) / HOUR : null, lag = behind != null && behind > H.SETTINGS.staleHours;
+    var bn = $('#stale-banner');
+    if (bn) {
+      bn.hidden = !lag;
+      if (lag) setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data delayed ' + ageText(cwNew) + '</b> — USACE\'s public feed has published nothing since ' + esc(stamp(cwNew)) + '. ' +
+        'Pool levels (and outflow where a gage is below the dam) are carried on from USGS gages and shown <u class="sb-u">dotted</u>; values marked <span class="age-chip">old</span> are USACE\'s last readings (inflow, storage, % full, Lookout Point and Green Peter outflow, Blue River pool).</div>');
+    }
     b.push('<span class="badge ' + (lag ? 'warn' : cw.ok === cwTotal ? 'ok' : cw.ok ? 'warn' : 'err') + '" title="' + esc((lag ? 'USACE has published nothing newer than ' + stamp(cwNew) + '; pool and outflow are carried on from the USGS lake and below-dam gages where they exist.\n' : '') + cw.errors.join('\n')) + '">USACE CWMS ' +
       (lag ? fmt(behind, 1) + ' h behind' : (cw.ok === cwTotal ? '✓ ' : '') + cw.ok + '/' + cwTotal + ' series') + '</span>');
     if (src.bpa.ok && bpaAge === 'fresh') b.push('<span class="badge ok">BPA file ✓ ' + ago(s.bpa.latest.epochMs) + '</span>');
@@ -456,7 +472,7 @@
     });
     var fNet = fN ? fIn - outSum : null;
     // Conservation storage now and 24 h ago (same projects both times).
-    var num = 0, num0 = 0, den = 0, sn = 0, stotal = 0;
+    var num = 0, num0 = 0, den = 0, sn = 0, stotal = 0, stNew = null;
     H.projects.forEach(function (p) {
       if (!p.cons || p.cons.storBottom == null || p.cons.storTop == null) return;
       stotal++;
@@ -466,6 +482,7 @@
       if (v0 == null) return;
       sn++; den += p.cons.storTop - p.cons.storBottom;
       num += Math.max(0, l.v - p.cons.storBottom); num0 += Math.max(0, v0 - p.cons.storBottom);
+      if (stNew == null || l.t > stNew) stNew = l.t;
     });
     var pct = den ? num / den * 100 : null, dPct = den ? (num - num0) / den * 100 : null;
     per.sort(function (a, b) { return b.net - a.net; });
@@ -476,7 +493,7 @@
     var bpa = s.bpa, bl = bpa && bpa.latest, bfr = bl ? H.freshness(bl.epochMs) : 'none';
     var movers = (fill.length ? '<span class="bal-ml">filling most</span>' + fill.map(chip).join('') : '') + (draft.length ? '<span class="bal-ml">drafting most</span>' + draft.map(chip).join('') : '');
     setHTML(box, '<div class="bal">' +
-      '<div class="bal-head"><span class="bal-t">Basin balance</span><span class="bal-st ' + state0.cls + '">' + state0.lab + '</span>' +
+      '<div class="bal-head"><span class="bal-t">Basin balance</span>' + (n ? '<span class="bal-st ' + state0.cls + '">' + state0.lab + '</span>' : '<span class="age-chip" title="Needs current USACE computed inflow and outflow">USACE data delayed</span>') +
         '<span class="bal-movers">' + movers + '</span><span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + '</span></div>' +
       '<div class="bal-row">' +
         '<div class="bal-k"><span class="bal-l">Inflow</span><div class="bal-v"><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
@@ -931,13 +948,14 @@
     var fromUsgs = function (s, pt, what) { return s && s.usgsFrom && pt && pt.t >= s.usgsFrom ? 'USGS ' + what + ' · USACE last ' + (s.cwmsLast ? fmtClock.format(s.cwmsLast).replace(/^24/, '00').slice(0, 5) : '—') : ''; };
     var poolNote = fromUsgs(d && d.pool, e, 'lake gage ' + (p.lake || '')), outNote = fromUsgs(d && d.outNow, out, 'gage ' + (p.gage ? p.gage.site : ''));
     var S = function (k) { return p.series[k] ? H.srcLink({ cwms: p.series[k].name, unit: p.series[k].unit }) : ''; };
-    var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote || (e ? staleTag(e.t).trim() : '')));
+    var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote));
     var dev = e && r ? e.v - r.v : null;
     h += kv('vs rule' + S('rule'), !d ? LOADING : dev == null ? NA : signed(dev, 1), dev == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
     if (p.cons) {
       var pf = st ? H.percentFull(p, st.v) : null;
-      h += kv('% full <span class="hint">derived</span>', !d ? LOADING : !pf ? NA : pf.below ? 'Below cons. pool' : fmt(pf.clamped, 1),
-        pf && !pf.below ? '%' : '', pf && pf.below ? 'watchtext' : '', pf ? '(storage − bottom) ÷ conservation capacity' : '');
+      var stS = st && isStale(st.t);
+      h += kv('% full <span class="hint">derived</span>', !d ? LOADING : !pf ? NA : (pf.below ? 'Below cons. pool' : fmt(pf.clamped, 1)) + (stS ? ageChip(st.t) : ''),
+        pf && !pf.below ? '%' : '', (pf && pf.below ? 'watchtext' : '') + (stS ? ' is-stale' : ''), pf ? '(storage − bottom) ÷ conservation capacity' + (stS ? ' · from USACE storage, ' + ageText(st.t) + ' old' : '') : '');
     } else if (p.powerPool) {
       h += kv('% full', 'n/a', '', 'na', 'No conservation pool (run-of-river). Band ' + p.powerPool.elevBottom + '–' + p.powerPool.elevTop + ' ft');
     } else {
@@ -1191,10 +1209,10 @@
       var dev = el && r ? el.v - r.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
-        cell(el ? fmt(el.v, 1) : none, 'hl' + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
+        cell(el ? fmt(el.v, 1) + ageChip(el.t, true) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
-        cell(inn ? fmt(inn.v, 0) : none, inn && inn.v < 0 ? 'neg' : '', 'Inflow (computed by USACE)') +
-        cell(out ? fmt(out.v, 0) : none) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
+        cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
+        cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1202,7 +1220,7 @@
       var g = nwpsGauge(s), cat = g && (g.observed.category || (N && N.categoryFor(l && !flow ? l.v : g.observed.stage, g.thresholds)));
       return listRow(s,
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
-        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl') +
+        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' + ageChip(l.t, true) : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '')) +
         cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
         (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
         wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
@@ -2374,13 +2392,14 @@
     }
     var cells = obs.map(function (l) {
       var i = l.t.length - 1;
-      return i < 0 ? '' : cell(l.label.replace(/^Computed inflow$/, 'Inflow'), fmt(l.v[i], def.dec) + ' ' + esc(def.unit) + ' <span class="st-at">' + esc(fmtClock.format(l.t[i]).replace(/^24/, '00').slice(0, 5)) + '</span>');
+      return i < 0 ? '' : cell(l.label.replace(/^Computed inflow$/, 'Inflow'), fmt(l.v[i], def.dec) + ' ' + esc(def.unit) + ' <span class="st-at">' + esc(fmtClock.format(l.t[i]).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(l.t[i]));
     }).join('');
     if (def.key === 'flows') {   // net = latest inflow − latest outflow (+ filling, − drafting)
       var lo = obs.filter(function (l) { return l.cls === 'st-out'; })[0], li = obs.filter(function (l) { return l.cls === 'st-in'; })[0];
       if (lo && li && lo.t.length && li.t.length) {
         var nt = li.v[li.v.length - 1] - lo.v[lo.v.length - 1];
-        cells += '<span class="st-sv st-net ' + (nt > 0 ? 'up' : nt < 0 ? 'dn' : '') + '" title="Latest inflow − latest outflow; × 1.98 = ac-ft/day"><span class="st-sl">Net</span> <b class="mono">' + signed(nt, 0) + ' cfs</b> <span class="st-at">' + signed(nt * 1.9835, 0) + ' ac-ft/d · ' + (nt > 0 ? 'filling' : nt < 0 ? 'drafting' : 'balanced') + '</span></span>';
+        var oldest = Math.min(li.t[li.t.length - 1], lo.t[lo.t.length - 1]);
+        cells += '<span class="st-sv st-net ' + (nt > 0 ? 'up' : nt < 0 ? 'dn' : '') + (isStale(oldest) ? ' is-stale' : '') + '" title="Latest inflow − latest outflow; × 1.98 = ac-ft/day"><span class="st-sl">Net</span> <b class="mono">' + signed(nt, 0) + ' cfs</b> <span class="st-at">' + signed(nt * 1.9835, 0) + ' ac-ft/d · ' + (nt > 0 ? 'filling' : nt < 0 ? 'drafting' : 'balanced') + '</span>' + ageChip(oldest) + '</span>';
       }
     }
     return cells;
@@ -2393,7 +2412,7 @@
       sd = Object.assign({}, sd, { lines: sd.lines.map(function (l) { if (l.fc) return l; var lv = l.cls === 'st-out' ? dl.out : dl.inflow, r = withLive(l, lv); return r === l ? l : Object.assign({}, l, { t: r.t, v: r.v }); }) });
     }
     // Each line's newest reading, so a series that reports later (hourly vs 15-min) is visible as such.
-    var lastOf = function (l) { return !l.fc && l.t.length ? ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(l.t[l.t.length - 1]).replace(/^24/, '00').slice(0, 5)) + '</span>' : ''; };
+    var lastOf = function (l) { if (l.fc || !l.t.length) return ''; var lt = l.t[l.t.length - 1]; return ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(lt); };
     // Forecast lines name their issue time and link to the forecaster's page.
     var keyLabel = function (l) {
       if (!l.fc || !l.issued) return esc(l.label);
@@ -2436,6 +2455,14 @@
     svg += '<line class="st-xaxis" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + (mt + ph) + '" y2="' + (mt + ph) + '"/>';
     svg += '</g><g clip-path="url(#st-clip-' + def.key + ')">';
     var xn = x(M.now), fzOn = M.fz && M.end > M.now;
+    // Missing hours: from the newest observed reading to now, when it is stale — hatched amber with its age.
+    var obsLast = null;
+    sd.lines.forEach(function (l) { if (!l.fc && l.t.length && (obsLast == null || l.t[l.t.length - 1] > obsLast)) obsLast = l.t[l.t.length - 1]; });
+    if (obsLast != null && isStale(obsLast) && M.end > obsLast) {
+      var g0 = Math.max(ml, x(obsLast)), g1 = Math.min(ml + pw, x(Math.min(Date.now(), M.end)));
+      if (g1 - g0 > 4) svg += '<g class="st-gap"><rect x="' + g0.toFixed(1) + '" y="' + mt + '" width="' + (g1 - g0).toFixed(1) + '" height="' + ph + '"/>' +
+        (g1 - g0 > 140 ? '<text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 4).toFixed(1) + '" text-anchor="middle">no new data · ' + ageText(obsLast) + '</text>' : '') + '</g>';
+    }
     if (fzOn) svg += fzZone(xn, ml, pw, mt, ph, 'st-hatch-' + def.key, false);
     if (def.ref) svg += '<line class="st-ref" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(def.ref).toFixed(1) + '" y2="' + y(def.ref).toFixed(1) + '"/><text class="st-ref-lab" x="' + (ml + pw - 4) + '" y="' + (y(def.ref) - mt < 12 ? y(def.ref) + 11 : y(def.ref) - 3).toFixed(1) + '" text-anchor="end">' + esc(def.refLabel) + '</text>';
     sd.lines.forEach(function (l) {
