@@ -502,7 +502,7 @@
         '<div class="bal-k bal-net ' + state0.cls + '"><span class="bal-l">Net</span><div class="bal-v"><b class="mono">' + (n ? signed(net, 0) : NA) + '</b><i>cfs</i></div>' +
           (n ? '<div class="bal-s"><b class="mono">' + signed(afd, 0) + '</b> ac-ft/day</div>' : '') +
           (fNet != null ? '<div class="bal-s" title="Forecast inflow (next 24 h mean) minus today\'s release, if releases hold">next 24 h <b class="mono">' + signed(Math.round(fNet / 10) * 10, 0) + '</b></div>' : '') + '</div>' +
-        '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i></div>' +
+        '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono' + (stNew != null && isStale(stNew) ? ' is-stale' : '') + '">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (stNew != null ? ageChip(stNew, true) : '') + '</div>' +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
         '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
@@ -1985,6 +1985,13 @@
       }
     }
     s += layerSVG(M, x, y, ml, pw, mt, ph);
+    // No new data: from the newest reading to now when it is stale (USACE delay with no USGS lake gage to carry on).
+    var pLast = M.t[n - 1];
+    if (pLast != null && isStale(pLast) && M.end > pLast) {
+      var q0 = Math.max(ml, x(pLast)), q1 = Math.min(ml + pw, x(Math.min(Date.now(), M.end)));
+      if (q1 - q0 > 4) s += '<g class="st-gap" clip-path="url(#plot-clip)"><rect x="' + q0.toFixed(1) + '" y="' + mt + '" width="' + (q1 - q0).toFixed(1) + '" height="' + ph + '"/>' +
+        (q1 - q0 > 64 ? '<text x="' + ((q0 + q1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 - 2).toFixed(1) + '" text-anchor="middle">no new data</text><text x="' + ((q0 + q1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 11).toFixed(1) + '" text-anchor="middle">' + ageText(pLast) + '</text>' : '') + '</g>';
+    }
     s += '<g id="chart-ov" clip-path="url(#plot-clip)"></g><g id="chart-ov-ax"></g>';   // strips pushed onto the chart (renderStrips fills these)
     s += '<path class="series' + (animate && !REDUCED ? ' draw' : '') + '" id="chart-line" d="' + d + '"/>';
     if (M.fc.t.length > 1) {
@@ -2461,7 +2468,7 @@
     if (obsLast != null && isStale(obsLast) && M.end > obsLast) {
       var g0 = Math.max(ml, x(obsLast)), g1 = Math.min(ml + pw, x(Math.min(Date.now(), M.end)));
       if (g1 - g0 > 4) svg += '<g class="st-gap"><rect x="' + g0.toFixed(1) + '" y="' + mt + '" width="' + (g1 - g0).toFixed(1) + '" height="' + ph + '"/>' +
-        (g1 - g0 > 140 ? '<text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 4).toFixed(1) + '" text-anchor="middle">no new data · ' + ageText(obsLast) + '</text>' : '') + '</g>';
+        (g1 - g0 > 64 ? '<text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 - 2).toFixed(1) + '" text-anchor="middle">no new data</text><text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 11).toFixed(1) + '" text-anchor="middle">' + ageText(obsLast) + '</text>' : '') + '</g>';
     }
     if (fzOn) svg += fzZone(xn, ml, pw, mt, ph, 'st-hatch-' + def.key, false);
     if (def.ref) svg += '<line class="st-ref" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(def.ref).toFixed(1) + '" y2="' + y(def.ref).toFixed(1) + '"/><text class="st-ref-lab" x="' + (ml + pw - 4) + '" y="' + (y(def.ref) - mt < 12 ? y(def.ref) + 11 : y(def.ref) - 3).toFixed(1) + '" text-anchor="end">' + esc(def.refLabel) + '</text>';

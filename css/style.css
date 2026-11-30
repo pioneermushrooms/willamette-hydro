@@ -3,6 +3,7 @@
 :root {
   color-scheme: dark;
   --bg: #0e1012;
+  --stale: #b9a2ff;          /* delayed / old data (distinct from amber values, warnings and red alerts) */
   --bg-2: #15181b;
   --panel: #1a1d21;
   --panel-2: #20242a;
@@ -1916,3 +1917,14 @@ html, body { overflow-x: clip; }
 .st-gap rect { fill: url(#gap-hatch); fill: rgba(255,176,0,0.10); stroke: rgba(255,176,0,0.45); stroke-dasharray: 3 3; }
 .st-gap text { fill: var(--warn); font: 700 10.5px var(--mono); paint-order: stroke; stroke: #0a0c0e; stroke-width: 3px; }
 .st-sv.is-stale b, .bal-v b.is-stale { color: var(--warn) !important; }
+/* Delayed data: its own colour (lavender), not the amber used for values and warnings */
+.age-chip { color: #120a2a; background: var(--stale); }
+.age-chip.red { color: #fff; background: #8a5cf0; }
+.ws-v.is-stale, dd.is-stale, .st-sv.is-stale b, .bal-v b.is-stale { color: var(--stale) !important; }
+.ws-head .kv > div:has(> dd.is-stale) { border-color: rgba(185,162,255,0.55); box-shadow: inset 0 0 0 1px rgba(185,162,255,0.22); background: rgba(185,162,255,0.06); }
+.stale-banner { border-color: rgba(185,162,255,0.55); border-left-color: var(--stale); background: repeating-linear-gradient(135deg, rgba(185,162,255,0.10) 0 12px, rgba(185,162,255,0.04) 12px 24px); }
+.stale-banner b { color: var(--stale); }
+.stale-banner .sb-ic { background: var(--stale); color: #120a2a; }
+.st-gap rect { fill: rgba(185,162,255,0.10); stroke: rgba(185,162,255,0.5); }
+.st-gap text { fill: var(--stale); }
+.bal-k .age-chip { text-transform: none; letter-spacing: 0.02em; font: 700 9.5px/1.5 var(--mono); grid-column: auto; color: #120a2a; }
