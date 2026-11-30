@@ -41,7 +41,7 @@
   var USACE_PORTAL = 'https://water.sec.usace.army.mil/';
 
   // USGS parameter codes.
-  var PARAM = { flow: '00060', stage: '00065', tempC: '00010' };
+  var PARAM = { flow: '00060', stage: '00065', tempC: '00010', lake: '62614' };
 
   // ---- USGS river gauges ---------------------------------------------------
 
@@ -144,6 +144,11 @@
     LOP: { series: 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Dexter pool', short: 'Dexter pool' },
     GPR: { series: 'FOS.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Foster pool', short: 'Foster pool' }
   };
+  // USGS lake gage at each reservoir: water-surface elevation (62614, NGVD29, the datum of the CWMS
+  // forebay series), every 15 min. Used to keep the pool current when USACE's public feed falls behind
+  // (on 2026-11-29 every CWMS series stopped ~9.5 h while these stayed current). No gage at Blue River.
+  var LAKE_GAGE = { HCR: '14145100', LOP: '14149000', DEX: '14149500', FAL: '14150900', GPR: '14186100',
+    CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000' };
   var BELOW_GAGE = {
     HCR: { site: '14145500', short: 'HCRO', name: 'MF Willamette abv Salt Crk nr Oakridge' },
     DEX: { site: '14150000', short: 'DEXO', name: 'Middle Fork Willamette nr Dexter' },
@@ -160,6 +165,7 @@
     p.kind = 'reservoir';
     p.gage = BELOW_GAGE[c] || null;
     p.tail = TAILWATER[c] || null;
+    p.lake = LAKE_GAGE[c] || null;
     // Only series verified to return public data are listed.
     p.series = {
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
@@ -269,8 +275,9 @@
 
   // hours (optional): only the last N hours (incremental refresh).
   function usgsUrl(days, hours) {
-    var sites = stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; })).join(',');
-    return USGS_IV + '?format=json&sites=' + sites + '&parameterCd=00060,00065,00010&period=' + (hours ? 'PT' + Math.ceil(hours) + 'H' : 'P' + (days || SETTINGS.historyDays) + 'D');
+    var sites = stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
+      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; })).join(',');
+    return USGS_IV + '?format=json&sites=' + sites + '&parameterCd=00060,00065,00010,62614&period=' + (hours ? 'PT' + Math.ceil(hours) + 'H' : 'P' + (days || SETTINGS.historyDays) + 'D');
   }
 
   /*
@@ -278,6 +285,21 @@
    * fresh fetch `b`. Points of `a` at or after b's first stamp are replaced by b (revisions win);
    * points older than keepFrom are dropped. An empty or missing `b` keeps `a`.
    */
+  /*
+   * A USACE series continued with a USGS series' readings newer than USACE's last one (more than 20 min
+   * newer), for when USACE's public feed falls behind. Returns the USACE series itself when USGS adds
+   * nothing; otherwise a new series with .usgsFrom (first USGS time) and .cwmsLast (USACE's last time).
+   */
+  function continueWith(cwms, usgs) {
+    if (!usgs || !usgs.t || !usgs.t.length) return cwms;
+    var last = cwms && cwms.t && cwms.t.length ? cwms.t[cwms.t.length - 1] : -Infinity, i = 0;
+    while (i < usgs.t.length && usgs.t[i] <= last + 20 * 60000) i++;
+    if (i >= usgs.t.length) return cwms;
+    var out = Object.assign({}, cwms || {}, { t: (cwms && cwms.t ? cwms.t : []).concat(usgs.t.slice(i)), v: (cwms && cwms.v ? cwms.v : []).concat(usgs.v.slice(i)), q: null });
+    out.usgsFrom = usgs.t[i]; out.cwmsLast = isFinite(last) ? last : null;
+    return out;
+  }
+
   function spliceSeries(a, b, keepFrom) {
     if (!b || !b.t || !b.t.length) return a || b;
     if (!a || !a.t || !a.t.length) return b;
@@ -424,6 +446,7 @@
       });
       // Below-dam gage discharge on each project (same request).
       projects.forEach(function (p) {
+        if (p.lake && snap.projects[p.id]) snap.projects[p.id].lake = (parsed[p.lake] || {}).lake || null;   // USGS lake elevation
         if (!p.gage || !snap.projects[p.id]) return;
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
         snap.projects[p.id].gageHt = (parsed[p.gage.site] || {}).stage || null;   // gage height (ft), same gage
@@ -441,11 +464,15 @@
         var spec = p.series[key];
         if (!spec) return;
         // Rule curve: daily values including the next several days.
-        var b = key === 'rule' ? now - 8 * DAY : begin;
+        // Incremental polls: each series from just before its newest held reading (opts.cwmsSince), so a
+        // USACE publishing delay longer than the poll window still picks up the backlog when it lands.
+        var cs = opts.cwmsSince && key !== 'rule' ? opts.cwmsSince(p, key) : null;
+        var b = key === 'rule' ? now - 8 * DAY : cs ? Math.max(now - SETTINGS.historyDays * DAY, Math.min(begin, cs)) : opts.cwmsSince ? now - SETTINGS.historyDays * DAY : begin;
         var e = key === 'rule' ? now + 8 * DAY : now;
         jobs.push(run(function () { return fetchCwms(spec, b, e); }).then(function (s) {
           snap.projects[p.id][key] = s;
           if (s.t.length) snap.sources.cwms.ok++;
+          else if (cs) snap.sources.cwms.ok++;   // incremental: nothing newer published yet (the held series stays)
           else { snap.sources.cwms.empty++; snap.sources.cwms.errors.push(spec.name + ': empty'); }
         }, function (err) {
           snap.projects[p.id][key] = null;
@@ -525,11 +552,14 @@
   // level: 'normal' (green) | 'watch' (amber) | 'low' (red) | 'pending' (grey)
   function reservoirStatus(p, d, now) {
     if (!d) return { level: 'pending', label: 'LOADING' };
-    var e = latest(d.elev);
+    var e = latest(d.pool || d.elev);   // pool: USACE continued with the USGS lake gage when USACE is behind
     var f = freshness(e && e.t, now);
     if (f === 'none') return { level: 'low', label: 'NO DATA', reason: 'No pool elevation reading returned.' };
-    if (f === 'very-stale') return { level: 'low', label: 'STALE >12H', reason: 'Latest pool elevation is more than ' + SETTINGS.veryStaleHours + ' h old.' };
-    if (f === 'stale') return { level: 'watch', label: 'STALE', reason: 'Latest pool elevation is more than ' + SETTINGS.staleHours + ' h old.' };
+    // Stale here means USACE has not published newer readings (a delay in its CWMS feed, often all
+    // projects at once), not that the dam stopped reporting: the age says how far behind it is.
+    var age = Math.round(ageHours(e.t, now) * 10) / 10;
+    if (f === 'very-stale') return { level: 'low', label: 'STALE >12H', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
+    if (f === 'stale') return { level: 'watch', label: 'STALE', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
     var r = ruleToday(d.rule, now);
     if (!r) return { level: 'normal', label: 'REPORTING', reason: 'Rule curve unavailable; elevation reporting.' };
     var dev = e.v - r.v;
@@ -602,7 +632,7 @@
     basinMap: basinMap,
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
-    spliceSeries: spliceSeries,
+    spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,
     cwmsSeriesPage: cwmsSeriesPage,
     usgsSitePage: usgsSitePage,
     srcLink: srcLink,

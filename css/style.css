@@ -1895,3 +1895,5 @@ html, body { overflow-x: clip; }
 .ws-tab .light { width: 10px; height: 10px; }
 .ws-tab.river { font-size: 16px; }
 @media (max-width: 640px) { .ws-main { margin-top: 42px; } .ws-tab { padding: 8px 14px 7px; } .ws-tab-code { font-size: 17px; } }
+/* Pool carried on from the USGS lake gage while USACE is behind */
+.ws-v.usgs-fill { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }

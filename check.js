@@ -110,6 +110,14 @@ check(H.reservoirStatus(lop, mk(860, 0.2), now).label === 'BELOW RULE CURVE', 's
 check(H.reservoirStatus(lop, mk(883, 0.2), now).label === 'ABOVE RULE CURVE', 'status: >2 ft above rule');
 check(H.reservoirStatus(lop, mk(879, 0.2), now).level === 'normal', 'status: near rule');
 check(H.reservoirStatus(lop, mk(879, 5), now).label === 'STALE', 'status: stale >3 h');
+{
+  const cw = { t: [now - 10 * 3600e3, now - 9.5 * 3600e3], v: [800, 799] }, us = { t: [now - 9.5 * 3600e3 + 5 * 60000, now - 2 * 3600e3, now - 15 * 60000], v: [799, 797, 796] };
+  const c = H.continueWith(cw, us);
+  check(c.t.length === 4 && c.v[3] === 796 && c.usgsFrom === now - 2 * 3600e3 && c.cwmsLast === now - 9.5 * 3600e3 && H.continueWith(cw, null) === cw, 'continueWith: USACE series continued with USGS readings > 20 min newer');
+  const d = { elev: cw, pool: c, rule: { t: [now - 3600e3], v: 796 } };
+  check(H.reservoirStatus(lop, d, now).label !== 'STALE', 'status: pool carried on by the USGS lake gage is not stale');
+  check(Object.keys(H.LAKE_GAGE).length === 9 && !H.LAKE_GAGE.BLU, 'lake gages for 9 reservoirs (none at Blue River)');
+}
 check(H.reservoirStatus(lop, mk(879, 13), now).level === 'low', 'status: red when >12 h');
 check(H.reservoirStatus(lop, { elev: { t: [], v: [] } }, now).label === 'NO DATA', 'status: no data');
 const usgsFixture = { value: { timeSeries: [

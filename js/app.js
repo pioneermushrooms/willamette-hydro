@@ -217,9 +217,9 @@
       });
     });
     H.projects.forEach(function (p) {
-      if (!p.gage) return;
+      if (!p.gage && !p.lake) return;
       var a = prev.projects[p.id] || {}, b = next.projects[p.id] || (next.projects[p.id] = {});
-      ['gage', 'gageHt'].forEach(function (k) {
+      ['gage', 'gageHt', 'lake'].forEach(function (k) {
         if (!next.sources.usgs.ok || b[k] == null) { if (a[k]) b[k] = a[k]; }
         else if (next.since) b[k] = H.spliceSeries(a[k], b[k], keepFrom);
       });
@@ -232,6 +232,22 @@
     if (!next.sources.bpa.ok && prev.bpa) next.bpa = prev.bpa;
     return next;
   }
+
+  // Pool and outflow kept current from USGS when USACE's feed is behind: d.pool = CWMS forebay continued
+  // with the USGS lake gage; d.outNow = CWMS outflow continued with the below-dam gage (which USACE's
+  // outflow equals reading for reading). The raw CWMS series stay in d.elev / d.out.
+  function withUsgsFill(snap) {
+    if (!snap) return snap;
+    H.projects.forEach(function (p) {
+      var d = snap.projects[p.id];
+      if (!d) return;
+      d.pool = H.continueWith(d.elev, p.lake ? d.lake : null);
+      d.outNow = H.continueWith(d.out, p.gage ? d.gage : null);
+    });
+    return snap;
+  }
+  function poolOf(d) { return d && (d.pool || d.elev); }
+  function outOf(d) { return d && (d.outNow || d.out); }
 
   // Keep the last good NWS gauge when a later request fails (its forecast keeps its issued time).
   function mergeNwps(prev, next) {
@@ -275,12 +291,13 @@
     // 3 hours, spliced onto what is already loaded, so frequent polls stay light.
     var full = !state.snap || !state.fullAt || Date.now() - state.fullAt > FULL_MS;
     var started = Date.now();
-    Promise.all([H.loadAll({ bpaUrl: BPA_URL, since: full ? null : started - 3 * HOUR }), nwpsP, tdgP, snowP]).then(function (res) {
+    Promise.all([H.loadAll({ bpaUrl: BPA_URL, since: full ? null : started - 3 * HOUR,
+      cwmsSince: full ? null : function (p, key) { var l = H.latest((projData(p) || {})[key]); return l ? l.t - 2 * HOUR : null; } }), nwpsP, tdgP, snowP]).then(function (res) {
       if (full && res[0].sources.cwms.ok) state.fullAt = started;
       if (res[2]) state.tdg = mergeTdg(state.tdg, res[2]);
       if (res[3]) state.snow = res[3].error && state.snow && !state.snow.error ? state.snow : res[3];
       var snap = res[0];
-      state.snap = merge(state.snap, snap);
+      state.snap = withUsgsFill(merge(state.snap, snap));
       if (!state.wxSt) setTimeout(loadGaugeWeather, 0);
       // Strips drawn from the live series (inflow/outflow) must pick up the new points.
       Object.keys(state.strips).forEach(function (k) { if (/\|flows\|(24h|7d)$/.test(k) && state.strips[k] && !state.strips[k].loading) state.strips[k].at = 0; });
@@ -334,8 +351,12 @@
     b.push(src.usgs.ok
       ? '<span class="badge ok" title="USGS NWIS Instantaneous Values">USGS NWIS ✓ ' + src.usgs.series + ' series</span>'
       : '<span class="badge err" title="' + esc(src.usgs.error || '') + '">USGS NWIS ✕ ' + esc(src.usgs.error || 'failed') + '</span>');
-    b.push('<span class="badge ' + (cw.ok === cwTotal ? 'ok' : cw.ok ? 'warn' : 'err') + '" title="' + esc(cw.errors.join('\n')) + '">USACE CWMS ' +
-      (cw.ok === cwTotal ? '✓ ' : '') + cw.ok + '/' + cwTotal + ' series</span>');
+    // How far behind USACE's public feed is: newest forebay reading across the projects.
+    var cwNew = null;
+    H.projects.forEach(function (p) { var l = H.latest((s.projects[p.id] || {}).elev); if (l && (cwNew == null || l.t > cwNew)) cwNew = l.t; });
+    var behind = cwNew != null ? (Date.now() - cwNew) / HOUR : null, lag = behind != null && behind > H.SETTINGS.staleHours;
+    b.push('<span class="badge ' + (lag ? 'warn' : cw.ok === cwTotal ? 'ok' : cw.ok ? 'warn' : 'err') + '" title="' + esc((lag ? 'USACE has published nothing newer than ' + stamp(cwNew) + '; pool and outflow are carried on from the USGS lake and below-dam gages where they exist.\n' : '') + cw.errors.join('\n')) + '">USACE CWMS ' +
+      (lag ? fmt(behind, 1) + ' h behind' : (cw.ok === cwTotal ? '✓ ' : '') + cw.ok + '/' + cwTotal + ' series') + '</span>');
     if (src.bpa.ok && bpaAge === 'fresh') b.push('<span class="badge ok">BPA file ✓ ' + ago(s.bpa.latest.epochMs) + '</span>');
     else if (s.bpa) b.push('<span class="badge warn">BPA file stale · ' + ago(s.bpa.latest.epochMs) + '</span>');
     else b.push('<span class="badge err" title="' + esc(src.bpa.error || '') + '">BPA file ✕ ' + esc(src.bpa.error || 'missing') + '</span>');
@@ -388,7 +409,7 @@
     var c = { normal: 0, watch: 0, low: 0 }, rep = 0, stale = 0, none = 0;
     all.forEach(function (e) {
       if (!s) return;
-      var t = e.kind === 'reservoir' ? (H.latest(projData(e).elev) || {}).t : newestStation(e);
+      var t = e.kind === 'reservoir' ? (H.latest(poolOf(projData(e))) || {}).t : newestStation(e);
       var f = H.freshness(t);
       if (f === 'fresh') rep++; else if (f === 'none') none++; else stale++;
     });
@@ -415,7 +436,7 @@
     if (!s) { setHTML(box, '<div class="bal"><p class="na loading">Loading…</p></div>'); return; }
     var now = Date.now(), inSum = 0, outSum = 0, n = 0, per = [];
     H.projects.forEach(function (p) {
-      var d = projData(p), i = d && H.latest(d.inflow), o = d && H.latest(d.out);
+      var d = projData(p), i = d && H.latest(d.inflow), o = d && H.latest(outOf(d));
       if (!i || !o || H.freshness(i.t) !== 'fresh' || H.freshness(o.t) !== 'fresh') return;
       n++; inSum += i.v; outSum += o.v; per.push({ p: p, net: i.v - o.v });
     });
@@ -537,11 +558,11 @@
   }
 
   function reservoirGauge(p, key) {
-    var d = projData(p), e = d && H.latest(d.elev), r = d && H.ruleToday(d.rule);
+    var d = projData(p), e = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule);
     if (!p.cons && !p.powerPool) {
       // Conservation limits not loaded yet (or not published): scale on recent pool and rule values.
       var vals = [];
-      if (d && d.elev) vals = vals.concat(d.elev.v);
+      if (d && poolOf(d)) vals = vals.concat(poolOf(d).v);
       if (r) vals.push(r.v);
       var lo = vals.length ? Math.floor(Math.min.apply(null, vals) - 5) : 0, hi = vals.length ? Math.ceil(Math.max.apply(null, vals) + 5) : 1;
       return gaugeSVG(key, {
@@ -902,9 +923,12 @@
 
   function reservoirReadouts(p, full, extra) {
     var d = projData(p), L = function (k) { return d && H.latest(d[k]); };
-    var e = L('elev'), r = d && H.ruleToday(d.rule), st = L('stor'), out = L('out'), inn = L('inflow');
+    var e = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), st = L('stor'), out = d && H.latest(outOf(d)), inn = L('inflow');
+    // Readings carried on from USGS while USACE is behind: say so under the value.
+    var fromUsgs = function (s, pt, what) { return s && s.usgsFrom && pt && pt.t >= s.usgsFrom ? 'USGS ' + what + ' · USACE last ' + (s.cwmsLast ? fmtClock.format(s.cwmsLast).replace(/^24/, '00').slice(0, 5) : '—') : ''; };
+    var poolNote = fromUsgs(d && d.pool, e, 'lake gage ' + (p.lake || '')), outNote = fromUsgs(d && d.outNow, out, 'gage ' + (p.gage ? p.gage.site : ''));
     var S = function (k) { return p.series[k] ? H.srcLink({ cwms: p.series[k].name, unit: p.series[k].unit }) : ''; };
-    var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', e ? staleTag(e.t).trim() : ''));
+    var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote || (e ? staleTag(e.t).trim() : '')));
     var dev = e && r ? e.v - r.v : null;
     h += kv('vs rule' + S('rule'), !d ? LOADING : dev == null ? NA : signed(dev, 1), dev == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
     if (p.cons) {
@@ -916,7 +940,7 @@
     } else {
       h += kv('% full', p.consFromLevels && p.consTried !== true ? LOADING : NA, '', 'na', 'needs CWMS conservation limits');
     }
-    h += kvVal('Outflow' + S('out'), val(out, 0, 'cfs', '', p.cbt ? 'hourly average' : ''));
+    h += kvVal('Outflow' + S('out'), val(out, 0, 'cfs', '', outNote || (p.cbt ? 'hourly average' : '')));
     h += kvVal('<span title="Computed by USACE from outflow and the change in storage">Inflow</span>' + S('inflow'), val(inn, 0, 'cfs', inn && inn.v < 0 ? 'neg' : '', inn && inn.v < 0 ? 'computed from storage change; negative as reported' : ''));
     if (full) {
       h += kvVal('Storage' + S('stor'), p.noStorage ? { html: 'n/a', unit: '', cls: 'na', sub: 'not published' } : val(st, 0, 'ac-ft'));
@@ -1062,7 +1086,7 @@
     var head = '<section class="ws-sec"><h3>Levels and targets <span class="hint">published CWMS location levels</span></h3>';
     if (!LVm || !L) return '';
     if (!lv) return head + '<p class="na loading">Loading levels…</p></section>';
-    var d = projData(e), el = d && H.latest(d.elev), h = head;
+    var d = projData(e), el = d && H.latest(poolOf(d)), h = head;
     var tgt = L.targetFor(e.code, lv), te = tgt && LVm.pick(lv, tgt.id, now), tv = te ? LVm.evalSeasonal(te, now) : null;
     h += '<dl class="ws-facts">';
     if (tgt && te) {
@@ -1160,11 +1184,11 @@
   function renderList() {
     var none = '<span class="na">—</span>';
     setHTML($('#res-list'), H.projects.map(function (p) {
-      var d = projData(p), el = d && H.latest(d.elev), r = d && H.ruleToday(d.rule), out = d && H.latest(d.out), inn = d && H.latest(d.inflow);
+      var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
       var dev = el && r ? el.v - r.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
-        cell(el ? fmt(el.v, 1) : none, 'hl') +
+        cell(el ? fmt(el.v, 1) : none, 'hl' + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
         cell(inn ? fmt(inn.v, 0) : none, inn && inn.v < 0 ? 'neg' : '', 'Inflow (computed by USACE)') +
         cell(out ? fmt(out.v, 0) : none) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
@@ -1634,8 +1658,8 @@
       if (prevH) prevH.refreshing = true; else state.hist[key] = { loading: true };
       var d = e.kind === 'reservoir' ? projData(e) : null;
       // Calendar YEAR: reservoirs read the year's lake record (plus live readings); rivers use the 1-yr history.
-      var pr = state.range !== 'year' ? H.history.load(e, state.range, d && d.elev)
-        : e.kind === 'reservoir' ? H.history.loadYear(e, curYear()).then(function (r) { if (r.pool && d && d.elev) r.pool = H.history.appendLive(r.pool, d.elev); return r; })
+      var pr = state.range !== 'year' ? H.history.load(e, state.range, poolOf(d))
+        : e.kind === 'reservoir' ? H.history.loadYear(e, curYear()).then(function (r) { if (r.pool && poolOf(d)) r.pool = H.history.appendLive(r.pool, poolOf(d)); return r; })
           : H.history.load(e, '1y', null);
       pr.then(function (r) {
         // A failed background refresh keeps the history already on screen.
@@ -1668,7 +1692,7 @@
     var s, ref = null, unit, dec, title, src, param = null, g = null;
     if (res) {
       var d = projData(e);
-      s = long ? withLive(hist && hist.pool, d && d.elev) : d && d.elev; ref = long ? hist && hist.rule : d && d.rule; unit = 'ft'; dec = 2;
+      s = long ? withLive(hist && hist.pool, poolOf(d)) : poolOf(d); ref = long ? hist && hist.rule : d && d.rule; unit = 'ft'; dec = 2;
       title = e.name + ' · pool elevation (ft)';
       src = long
         ? (hist && hist.src ? hist.src + (hist.pool && hist.pool.liveFrom ? stamp(hist.pool.liveFrom) + ' (hourly)' : '') : 'loading history…') +
@@ -2533,7 +2557,7 @@
     var from = r.from != null ? r.from : prSel.a, to = r.to != null ? r.to : prSel.b;
     var dd = function (label, v, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><dt>' + label + '</dt><dd>' + v + '</dd></div>'; };
     var rise;
-    var el = H.latest((projData(e) || {}).elev);
+    var el = H.latest(poolOf(projData(e) || {}));
     if (rt.none) rise = '<span class="na">n/a (' + esc(rt.none) + ')</span>';
     else if (rt.loading) rise = '<span class="na loading">loading rating…</span>';
     else if (rt.error) rise = '<span class="na">rating unavailable (' + esc(rt.error) + ')</span>';
