@@ -96,6 +96,10 @@ The page never moves the view on its own during a refresh. Across a reload (your
 
 `scripts/fetch-inflow-fcst.js` copies the NW River Forecast Center's reservoir inflow forecast (text summary page `textPlot.cgi?id=<LID>&pe=QI`: observed inflow plus the ~6-hourly forecast for ~10 days, with its issue time, PST) into `data/inflow-fcst.json` every 30 minutes from `update-bpa.yml` (nwrfc.noaa.gov sends no CORS). The CWMS forecast series (`<P>.Flow-In.Inst.~6Hours.0.RFC-FCST`) are catalogued but publicly empty (checked 2026-11-28).
 
+### USGS data source
+
+USGS data come from the **USGS Water Data API** (`api.waterdata.usgs.gov/ogcapi/v0/collections/continuous|daily/items`, CORS, no key) by default, through `usgsFetch()` in `js/data.js`, which returns the legacy WaterServices JSON shape so the parsers are unchanged. The data pill has a switch to the legacy **WaterServices** (`waterservices.usgs.gov`, retired by USGS on 2027-02-22); if the chosen source fails, the other is tried once. Remove the legacy path after February 2027.
+
 ### Page order (Overview)
 
 Top bar (page tabs · one data pill "● LIVE · N/17 sites · HH:MM", click for each source · clock · bell) → top row: wildfire / NWS alerts / power cards stacked (an open card floats over the page) beside one Basin balance card (total inflow, release, net filling/drafting, storage and its 24 h change, the projects moving most) → basin map + status board → project panel (tabs by project code) → Snowpack (by basin, with the reservoirs each feeds and the 7-day SWE change). The page opens at the top; only the site's own update reload (tab hidden) returns to the previous scroll position. Hovering the Trend Recorder shows the cursor time on every chart's axis and values in the boxes.

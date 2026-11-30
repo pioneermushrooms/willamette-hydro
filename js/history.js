@@ -24,8 +24,6 @@
 
   var HOUR = 3600 * 1000, DAY = 24 * HOUR;
   var TZ = 'America/Los_Angeles';
-  var USGS_IV = 'https://waterservices.usgs.gov/nwis/iv/';
-  var USGS_DV = 'https://waterservices.usgs.gov/nwis/dv/';
   var RANGES = { '30d': 30, '6m': 182, '1y': 365 };
   var LAKE_SITE = { HCR: '14145100', LOP: '14149000', DEX: '14149500', GPR: '14186100', CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000' };
   var TTL = 30 * 60 * 1000;
@@ -172,7 +170,7 @@
           ? H.fetchCwms(e.series.elev, start, now).then(function (s) { out.pool = s; out.src = 'USACE CWMS ' + e.series.elev.name + ' (15-min)'; })
           : cwmsChunks(e.series.elev, start, now).then(function (s) { out.pool = s; out.src = 'USACE CWMS ' + e.series.elev.name + ' (6-hour means)'; });
       } else {
-        poolP = H.http.fetchJson(USGS_DV + '?format=json&sites=' + site + '&parameterCd=62614&startDT=' + new Date(start - DAY).toISOString().slice(0, 10) + '&siteStatus=all', {}, 30000, 2)
+        poolP = H.usgsFetch({ sites: [site], codes: ['62614'], daily: true, start: start - DAY, end: now }, 30000)
           .then(function (j) {
             var s = parseUsgs(j, true)['62614'];
             if (!s || s.t.length < 10) throw new Error('USGS daily values empty');
@@ -187,10 +185,9 @@
       var ruleP = H.fetchCwms(e.series.rule, start - DAY, now + DAY).then(function (s) { out.rule = s; }, function (err) { out.ruleError = err.message; });
       p = Promise.all([poolP, ruleP]).catch(function (err) { out.error = err.message || 'failed'; });
     } else {
-      var url = range === '30d'
-        ? USGS_IV + '?format=json&sites=' + e.site + '&parameterCd=00060,00065,00010&period=P30D&siteStatus=all'
-        : USGS_DV + '?format=json&sites=' + e.site + '&parameterCd=00060,00065,00010&statCd=00003&startDT=' + new Date(start - DAY).toISOString().slice(0, 10) + '&siteStatus=all';
-      p = H.http.fetchJson(url, {}, 45000, 2).then(function (j) {
+      var q = range === '30d' ? { sites: [e.site], codes: ['00060', '00065', '00010'], period: 'P30D' }
+        : { sites: [e.site], codes: ['00060', '00065', '00010'], daily: true, stat: '00003', start: start - DAY, end: now };
+      p = H.usgsFetch(q, 45000).then(function (j) {
         var r = parseUsgs(j, range !== '30d');
         out.flow = r['00060'] || null; out.stage = r['00065'] || null; out.tempC = r['00010'] || null;
         out.src = range === '30d' ? 'USGS IV (as reported)' : 'USGS daily means (statCd 00003)';
@@ -223,7 +220,7 @@
     var cwms = function () {
       return cwmsChunks(e.series.elev, start, end).then(function (s) { out.pool = s; out.src = 'USACE CWMS ' + e.series.elev.name + ' (6-hour means)'; });
     };
-    var poolP = !site ? cwms() : H.http.fetchJson(USGS_DV + '?format=json&sites=' + site + '&parameterCd=62614&startDT=' + year + '-01-01&endDT=' + year + '-12-31&siteStatus=all', {}, 30000, 2)
+    var poolP = !site ? cwms() : H.usgsFetch({ sites: [site], codes: ['62614'], daily: true, start: Date.UTC(year, 0, 1, 12), end: Date.UTC(year, 11, 31, 12) }, 30000)
       .then(function (j) {
         var s = parseUsgs(j, true)['62614'];
         if (!s || s.t.length < 10) throw new Error('USGS daily values empty');
@@ -270,7 +267,7 @@
     var end = Math.min(now, yEnd), out = { year: year, errors: [] };
     var daily = function (s) { return bucketMean(s, DAY); };
     var inP = cwmsChunks(e.series.inflow, start, end).then(function (s) { out.inflow = daily(s); }, function (err) { out.errors.push('inflow: ' + err.message); });
-    var outP = (e.gage ? H.http.fetchJson(USGS_DV + '?format=json&sites=' + e.gage.site + '&parameterCd=00060&statCd=00003&startDT=' + year + '-01-01&endDT=' + year + '-12-31&siteStatus=all', {}, 30000, 2)
+    var outP = (e.gage ? H.usgsFetch({ sites: [e.gage.site], codes: ['00060'], daily: true, stat: '00003', start: Date.UTC(year, 0, 1, 12), end: Date.UTC(year, 11, 31, 12) }, 30000)
       .then(function (j) { var g = parseUsgs(j, true)['00060']; if (!g || g.t.length < 10) throw new Error('USGS daily values empty'); out.outflow = g; out.outSrc = 'USGS ' + e.gage.site; })
       : Promise.reject(new Error('no gage')))
       .catch(function () { return cwmsChunks(e.series.out, start, end).then(function (s) { out.outflow = daily(s); out.outSrc = 'USACE CWMS'; }); })

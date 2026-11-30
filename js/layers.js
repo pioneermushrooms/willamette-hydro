@@ -31,8 +31,6 @@
   'use strict';
 
   var HOUR = 3600 * 1000, DAY = 24 * HOUR;
-  var USGS_IV = 'https://waterservices.usgs.gov/nwis/iv/';
-  var USGS_DV = 'https://waterservices.usgs.gov/nwis/dv/';
   var TTL = 10 * 60 * 1000;
 
   // Structural level lines (keys of HYDRO.levels.IDS), top to bottom.
@@ -125,10 +123,8 @@
   var cache = {};
 
   function usgs(site, param, start, end) {
-    var dv = end - start > 120 * DAY, d = function (t) { return new Date(t).toISOString().slice(0, dv ? 10 : 19) + (dv ? '' : 'Z'); };
-    var url = (dv ? USGS_DV : USGS_IV) + '?format=json&sites=' + site + '&parameterCd=' + PCODE[param] + (dv ? '&statCd=00003' : '') +
-      '&startDT=' + d(start) + '&endDT=' + d(end) + '&siteStatus=all';
-    return H.http.fetchJson(url, {}, 45000, 2).then(function (j) {
+    var dv = end - start > 120 * DAY;
+    return H.usgsFetch({ sites: [site], codes: [PCODE[param]], daily: dv, stat: dv ? '00003' : null, start: start, end: end }, 45000).then(function (j) {
       var s = H.history.parseUsgs(j, dv)[PCODE[param]];
       if (s && param === 'temp') s = { t: s.t, v: s.v.map(H.cToF) };
       return { s: s || null, how: dv ? 'USGS daily means' : 'USGS instantaneous' };

@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=bc17b979a9">
+  <link rel="stylesheet" href="css/style.css?v=091395943c">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,6 +55,9 @@
         <div class="feed-badges" id="feed-badges" aria-live="polite"><span class="badge pending">Loading…</span></div>
         <p class="dp-sites" id="sites-detail"></p>
         <p class="dp-sites" id="bpa-line"></p>
+        <div class="dp-src" id="usgs-src" role="group" aria-label="USGS data source"><span>USGS source</span>
+          <button type="button" class="chip small" data-usgs-source="api" aria-pressed="true" title="api.waterdata.usgs.gov (the replacement service)">Water Data API</button>
+          <button type="button" class="chip small" data-usgs-source="legacy" aria-pressed="false" title="waterservices.usgs.gov (retired by USGS on 2027-02-22)">Legacy</button></div>
       </div>
     </div>
       <div class="clocks">
@@ -208,31 +211,31 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=bc17b979a9"></script>
-  <script src="js/history.js?v=bc17b979a9"></script>
-  <script src="js/cwms-levels.js?v=bc17b979a9"></script>
-  <script src="js/nwps.js?v=bc17b979a9"></script>
-  <script src="js/tdg.js?v=bc17b979a9"></script>
-  <script src="js/snotel.js?v=bc17b979a9"></script>
-  <script src="js/weather.js?v=bc17b979a9"></script>
-  <script src="js/hazards.js?v=bc17b979a9"></script>
-  <script src="js/outages.js?v=bc17b979a9"></script>
-  <script src="js/events.js?v=bc17b979a9"></script>
-  <script src="js/notify.js?v=bc17b979a9"></script>
-  <script src="js/teacup-core.js?v=bc17b979a9"></script>
-  <script src="js/zoom.js?v=bc17b979a9"></script>
-  <script src="js/layers.js?v=bc17b979a9"></script>
-  <script src="js/inflowfc.js?v=bc17b979a9"></script>
-  <script src="js/runoff.js?v=bc17b979a9"></script>
-  <script src="js/pastyears.js?v=bc17b979a9"></script>
-  <script src="js/ratings.js?v=bc17b979a9"></script>
-  <script src="js/drawdown.js?v=bc17b979a9"></script>
-  <script src="js/views/tables.js?v=bc17b979a9"></script>
-  <script src="js/views/calc.js?v=bc17b979a9"></script>
-  <script src="js/views/sources.js?v=bc17b979a9"></script>
-  <script src="js/views/docs.js?v=bc17b979a9"></script>
-  <script src="js/router.js?v=bc17b979a9"></script>
-  <script src="js/app.js?v=bc17b979a9"></script>
-  <script src="js/update-check.js?v=bc17b979a9"></script>
+  <script src="js/data.js?v=091395943c"></script>
+  <script src="js/history.js?v=091395943c"></script>
+  <script src="js/cwms-levels.js?v=091395943c"></script>
+  <script src="js/nwps.js?v=091395943c"></script>
+  <script src="js/tdg.js?v=091395943c"></script>
+  <script src="js/snotel.js?v=091395943c"></script>
+  <script src="js/weather.js?v=091395943c"></script>
+  <script src="js/hazards.js?v=091395943c"></script>
+  <script src="js/outages.js?v=091395943c"></script>
+  <script src="js/events.js?v=091395943c"></script>
+  <script src="js/notify.js?v=091395943c"></script>
+  <script src="js/teacup-core.js?v=091395943c"></script>
+  <script src="js/zoom.js?v=091395943c"></script>
+  <script src="js/layers.js?v=091395943c"></script>
+  <script src="js/inflowfc.js?v=091395943c"></script>
+  <script src="js/runoff.js?v=091395943c"></script>
+  <script src="js/pastyears.js?v=091395943c"></script>
+  <script src="js/ratings.js?v=091395943c"></script>
+  <script src="js/drawdown.js?v=091395943c"></script>
+  <script src="js/views/tables.js?v=091395943c"></script>
+  <script src="js/views/calc.js?v=091395943c"></script>
+  <script src="js/views/sources.js?v=091395943c"></script>
+  <script src="js/views/docs.js?v=091395943c"></script>
+  <script src="js/router.js?v=091395943c"></script>
+  <script src="js/app.js?v=091395943c"></script>
+  <script src="js/update-check.js?v=091395943c"></script>
 </body>
 </html>

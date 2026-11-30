@@ -348,9 +348,12 @@
     $('#last-fetch').textContent = fmtClock.format(s.fetchedAt).replace(/^24/, '00').slice(0, 5);
 
     var b = [];
+    var us = H.usgsState || {}, via = src.usgs.via || us.lastUsed, viaName = via === 'legacy' ? 'legacy' : 'Water Data API';
     b.push(src.usgs.ok
-      ? '<span class="badge ok" title="USGS NWIS Instantaneous Values">USGS NWIS ✓ ' + src.usgs.series + ' series</span>'
-      : '<span class="badge err" title="' + esc(src.usgs.error || '') + '">USGS NWIS ✕ ' + esc(src.usgs.error || 'failed') + '</span>');
+      ? '<span class="badge ' + (us.fellBack ? 'warn' : 'ok') + '" title="' + esc((H.USGS_SOURCES || {})[via] || '') + (us.fellBack ? ' (the chosen source failed: ' + (us.error || '') + ')' : '') + '">USGS ✓ ' + src.usgs.series + ' series · ' + viaName + (us.fellBack ? ' (fallback)' : '') + '</span>'
+      : '<span class="badge err" title="' + esc(src.usgs.error || '') + '">USGS ✕ ' + esc(src.usgs.error || 'failed') + '</span>');
+    var sw = $('#usgs-src');
+    if (sw) sw.querySelectorAll('[data-usgs-source]').forEach(function (bt) { bt.setAttribute('aria-pressed', bt.getAttribute('data-usgs-source') === (us.source || 'api') ? 'true' : 'false'); });
     // How far behind USACE's public feed is: newest forebay reading across the projects.
     var cwNew = null;
     H.projects.forEach(function (p) { var l = H.latest((s.projects[p.id] || {}).elev); if (l && (cwNew == null || l.t > cwNew)) cwNew = l.t; });
@@ -2727,6 +2730,17 @@
   }
 
   $('#refresh').addEventListener('click', poll);
+  // USGS data source: Water Data API (default) or legacy WaterServices (until it is retired, Feb 2027).
+  var usw = $('#usgs-src');
+  if (usw && H.setUsgsSource) usw.addEventListener('click', function (e) {
+    var bt = e.target.closest && e.target.closest('[data-usgs-source]');
+    if (!bt) return;
+    e.stopPropagation();
+    H.setUsgsSource(bt.getAttribute('data-usgs-source'));
+    state.strips = {}; state.hist = {}; state.fullAt = 0;   // reload everything from the chosen source
+    if (H.history && H.history._cache) Object.keys(H.history._cache).forEach(function (k) { delete H.history._cache[k]; });
+    renderFeed(); poll();
+  });
   var tb = $('#totals');
   if (tb) tb.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sel]');

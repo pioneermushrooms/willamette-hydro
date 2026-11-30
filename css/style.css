@@ -1897,3 +1897,5 @@ html, body { overflow-x: clip; }
 @media (max-width: 640px) { .ws-main { margin-top: 42px; } .ws-tab { padding: 8px 14px 7px; } .ws-tab-code { font-size: 17px; } }
 /* Pool carried on from the USGS lake gage while USACE is behind */
 .ws-v.usgs-fill { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.dp-src { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.dp-src span { margin-right: auto; text-transform: uppercase; letter-spacing: 0.08em; font: 600 10px var(--mono); }

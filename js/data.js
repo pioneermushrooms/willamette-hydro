@@ -253,6 +253,99 @@
     return attempt();
   }
 
+  // ---- USGS: Water Data API (default) or the legacy WaterServices, one interface ---------------
+  //
+  // USGS retires waterservices.usgs.gov on 2027-02-22 (intentional slowdowns and outages from January 2027).
+  // Its replacement is the Water Data API (api.waterdata.usgs.gov, OGC API; CORS *, no key needed;
+  // continuous = instantaneous values, daily = daily values; ≤ 50,000 features per page, cursor paging).
+  // usgsFetch(q) asks the chosen source and returns the legacy WaterServices JSON shape
+  // ({ value: { timeSeries: [...] } }), so every parser stays the same. If the chosen source fails it
+  // tries the other one once (until February). The choice is remembered per browser (localStorage).
+  //   q: { sites: [site...], codes: [param...], period: 'PT3H'|'P7D'..., or start/end (ms),
+  //        daily: bool, stat: '00003' (daily mean) | null, withLocations: bool (adds coordinates) }
+  var USGS_API = 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/';
+  var USGS_DV = 'https://waterservices.usgs.gov/nwis/dv/';
+  var USGS_SOURCES = { api: 'USGS Water Data API', legacy: 'USGS WaterServices (legacy)' };
+  var usgsState = { source: 'api', lastUsed: null, fellBack: false, error: null };
+  try { if (typeof localStorage !== 'undefined' && localStorage.getItem('wvhd:usgs-src') === 'legacy') usgsState.source = 'legacy'; } catch (e) { /* storage blocked */ }
+  function setUsgsSource(src) {
+    usgsState.source = src === 'legacy' ? 'legacy' : 'api';
+    try { localStorage.setItem('wvhd:usgs-src', usgsState.source); } catch (e) { /* storage blocked */ }
+  }
+  var STAT_OPTION = { '00003': 'Mean', '32400': 'Observation at 24:00', '00001': 'Maximum', '00002': 'Minimum' };
+  function isoDate(t) { return new Date(t).toISOString().slice(0, 10); }
+
+  function legacyUrl(q) {
+    var base = q.daily ? USGS_DV : USGS_IV;
+    var when = q.period ? '&period=' + q.period
+      : q.daily ? '&startDT=' + isoDate(q.start) + (q.end ? '&endDT=' + isoDate(q.end) : '')
+        : '&startDT=' + new Date(q.start).toISOString().slice(0, 19) + 'Z' + (q.end ? '&endDT=' + new Date(q.end).toISOString().slice(0, 19) + 'Z' : '');
+    return base + '?format=json&sites=' + q.sites.join(',') + '&parameterCd=' + q.codes.join(',') + (q.daily && q.stat ? '&statCd=' + q.stat : '') + when + '&siteStatus=all';
+  }
+  function apiUrl(q) {
+    var when = q.period ? q.period : q.daily ? isoDate(q.start) + '/' + isoDate(q.end || Date.now())
+      : new Date(q.start).toISOString().slice(0, 19) + 'Z/' + new Date(q.end || Date.now()).toISOString().slice(0, 19) + 'Z';
+    return USGS_API + (q.daily ? 'daily' : 'continuous') + '/items?f=json&skipGeometry=true&limit=50000' +
+      '&monitoring_location_id=' + q.sites.map(function (x) { return 'USGS-' + x; }).join(',') + '&parameter_code=' + q.codes.join(',') +
+      (q.daily && q.stat ? '&statistic_id=' + q.stat : '') + '&time=' + encodeURIComponent(when) +
+      '&properties=monitoring_location_id,parameter_code,statistic_id,time,value,unit_of_measure,approval_status,qualifier';
+  }
+  var locCache = {};
+  function apiLocations(sites) {
+    var need = sites.filter(function (x) { return !locCache[x]; });
+    if (!need.length) return Promise.resolve(locCache);
+    return fetchJson(USGS_API + 'monitoring-locations/items?f=json&limit=200&id=' + need.map(function (x) { return 'USGS-' + x; }).join(','), {}, 30000, 1).then(function (j) {
+      ((j && j.features) || []).forEach(function (f) {
+        var id = String((f.properties && (f.properties.monitoring_location_number || f.properties.id)) || f.id || '').replace(/^USGS-/, ''), c = f.geometry && f.geometry.coordinates;
+        if (id) locCache[id] = { name: f.properties && f.properties.monitoring_location_name, lat: c ? +c[1] : null, lon: c ? +c[0] : null };
+      });
+      return locCache;
+    }, function () { return locCache; });
+  }
+  // Water Data API features -> legacy JSON shape (one timeSeries per site × parameter × statistic).
+  function apiToLegacy(features, q, locs) {
+    var by = {};
+    features.forEach(function (f) {
+      var p = f.properties || {}, site = String(p.monitoring_location_id || '').replace(/^USGS-/, '');
+      if (!site || p.value == null || p.value === '') return;
+      var key = site + '|' + p.parameter_code + '|' + (p.statistic_id || '');
+      var ts = by[key];
+      if (!ts) {
+        var lc = locs && locs[site];
+        ts = by[key] = { sourceInfo: { siteName: lc && lc.name || site, siteCode: [{ value: site }], geoLocation: lc && lc.lat != null ? { geogLocation: { latitude: lc.lat, longitude: lc.lon } } : null },
+          variable: { variableCode: [{ value: p.parameter_code }], noDataValue: -999999, unit: { unitCode: p.unit_of_measure || '' },
+            options: { option: [{ value: STAT_OPTION[p.statistic_id] || p.statistic_id || '' }] } }, values: [{ value: [] }], _pts: [] };
+      }
+      var ql = [p.approval_status === 'Approved' ? 'A' : 'P'].concat(p.qualifier ? (Array.isArray(p.qualifier) ? p.qualifier : String(p.qualifier).split(/[,\s]+/)) : []).filter(Boolean);
+      ts._pts.push({ value: String(p.value), dateTime: q.daily ? String(p.time).slice(0, 10) + 'T00:00:00.000' : p.time, qualifiers: ql, _t: Date.parse(p.time) });
+    });
+    return { value: { timeSeries: Object.keys(by).map(function (k) {
+      var ts = by[k]; ts._pts.sort(function (a, b) { return a._t - b._t; });
+      ts.values[0].value = ts._pts.map(function (x) { return { value: x.value, dateTime: x.dateTime, qualifiers: x.qualifiers }; });
+      delete ts._pts; return ts;
+    }) }, source: 'api' };
+  }
+  function fetchApi(q, ms) {
+    var feats = [], pages = 0;
+    var page = function (url) {
+      return fetchJson(url, {}, ms || SETTINGS.timeoutMs, 2).then(function (j) {
+        feats = feats.concat((j && j.features) || []);
+        var next = ((j && j.links) || []).filter(function (l) { return l.rel === 'next'; })[0];
+        if (next && next.href && ++pages < 20 && (j.features || []).length) return page(next.href);
+      });
+    };
+    return Promise.all([page(apiUrl(q)), q.withLocations ? apiLocations(q.sites) : Promise.resolve(null)])
+      .then(function (r) { return apiToLegacy(feats, q, r[1]); });
+  }
+  function fetchLegacy(q, ms) { return fetchJson(legacyUrl(q), {}, ms || SETTINGS.timeoutMs, 2).then(function (j) { if (j) j.source = 'legacy'; return j; }); }
+  function usgsFetch(q, ms) {
+    var first = usgsState.source, other = first === 'api' ? 'legacy' : 'api', go = function (src) { return src === 'api' ? fetchApi(q, ms) : fetchLegacy(q, ms); };
+    return go(first).then(function (j) { usgsState.lastUsed = first; usgsState.fellBack = false; usgsState.error = null; return j; }, function (err) {
+      usgsState.error = (USGS_SOURCES[first] || first) + ': ' + err.message;
+      return go(other).then(function (j) { usgsState.lastUsed = other; usgsState.fellBack = true; return j; });
+    });
+  }
+
   // Runs promise-returning tasks with at most `n` in flight.
   function limit(n) {
     var active = 0, queue = [];
@@ -274,9 +367,13 @@
   // ---- USGS ----------------------------------------------------------------
 
   // hours (optional): only the last N hours (incremental refresh).
+  function usgsSites() {
+    return stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
+      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }));
+  }
+  // Legacy WaterServices URL for the live request (kept for the toggle, the tests and the Sources page).
   function usgsUrl(days, hours) {
-    var sites = stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
-      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; })).join(',');
+    var sites = usgsSites().join(',');
     return USGS_IV + '?format=json&sites=' + sites + '&parameterCd=00060,00065,00010,62614&period=' + (hours ? 'PT' + Math.ceil(hours) + 'H' : 'P' + (days || SETTINGS.historyDays) + 'D');
   }
 
@@ -432,7 +529,9 @@
       }
     };
 
-    var usgsP = fetchJson(opts.since ? usgsUrl(null, (now - begin) / HOUR) : usgsUrl(), {}, SETTINGS.timeoutMs).then(function (j) {
+    var usgsP = usgsFetch({ sites: usgsSites(), codes: ['00060', '00065', '00010', '62614'], withLocations: true,
+      period: opts.since ? 'PT' + Math.ceil((now - begin) / HOUR) + 'H' : 'P' + SETTINGS.historyDays + 'D' }, 45000).then(function (j) {
+      snap.sources.usgs.via = j && j.source;
       var parsed = parseUsgs(j);
       // Gauge coordinates from the same response (used for each gauge's local weather).
       ((j && j.value && j.value.timeSeries) || []).forEach(function (ts) {
@@ -633,6 +732,7 @@
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
     spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,
+    usgsFetch: usgsFetch, usgsState: usgsState, setUsgsSource: setUsgsSource, USGS_SOURCES: USGS_SOURCES, usgsApiUrl: apiUrl, usgsLegacyUrl: legacyUrl, usgsApiToLegacy: apiToLegacy,
     cwmsSeriesPage: cwmsSeriesPage,
     usgsSitePage: usgsSitePage,
     srcLink: srcLink,

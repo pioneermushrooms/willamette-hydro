@@ -425,6 +425,22 @@ console.log('tdg / snotel / odeq');
     check(qa.q.join() === 'A,P,P' && qa.v.join() === '1,9,9', 'splice: USGS qualifiers kept in step');
     check(/period=PT3H$/.test(D.usgsUrl(null, 3)) && /period=P7D$/.test(D.usgsUrl()), 'usgs: incremental URL asks for the last N hours');
     check(D.SETTINGS.pollMinutes === 3, 'poll every 3 minutes');
+    // USGS Water Data API adapter: features -> legacy JSON shape, parsed by the same parsers.
+    const feats = [
+      { properties: { monitoring_location_id: 'USGS-14145100', parameter_code: '62614', statistic_id: '00011', time: '2026-11-30T05:20:00+00:00', value: '1445.10', unit_of_measure: 'ft', approval_status: 'Provisional', qualifier: null } },
+      { properties: { monitoring_location_id: 'USGS-14145100', parameter_code: '62614', statistic_id: '00011', time: '2026-11-30T05:05:00+00:00', value: '1445.09', unit_of_measure: 'ft', approval_status: 'Provisional', qualifier: null } },
+      { properties: { monitoring_location_id: 'USGS-14166000', parameter_code: '00060', statistic_id: '00011', time: '2026-11-30T05:20:00+00:00', value: '7880', unit_of_measure: 'ft^3/s', approval_status: 'Approved', qualifier: ['ICE'] } },
+      { properties: { monitoring_location_id: 'USGS-14166000', parameter_code: '00060', statistic_id: '00011', time: '2026-11-30T05:35:00+00:00', value: null } }];
+    const lj = D.usgsApiToLegacy(feats, {}, { '14166000': { name: 'WILLAMETTE R AT HARRISBURG', lat: 44.27, lon: -123.17 } });
+    const lp = D.parseUsgs(lj);
+    check(lp['14145100'].lake.v.join() === '1445.09,1445.1' && lp['14166000'].flow.v[0] === 7880 && lp['14166000'].flow.q[0] === 'A,ICE' && lp['14145100'].lake.q[0] === 'P', 'usgs api: features become legacy series (sorted, nulls dropped, approval + qualifiers)');
+    check(lj.value.timeSeries.filter((t) => t.sourceInfo.siteCode[0].value === '14166000')[0].sourceInfo.geoLocation.geogLocation.latitude === 44.27, 'usgs api: coordinates from monitoring-locations');
+    const dl = D.usgsApiToLegacy([{ properties: { monitoring_location_id: 'USGS-14145100', parameter_code: '62614', statistic_id: '32400', time: '2025-09-08', value: '1476.33', approval_status: 'Approved' } }], { daily: true });
+    check(dl.value.timeSeries[0].values[0].value[0].dateTime === '2025-09-08T00:00:00.000' && dl.value.timeSeries[0].variable.options.option[0].value === 'Observation at 24:00', 'usgs api: daily values keep the legacy date stamp and 24:00 option');
+    check(/collections\/continuous\/items\?.*monitoring_location_id=USGS-14145100,USGS-14166000&parameter_code=00060,62614.*time=PT3H/.test(D.usgsApiUrl({ sites: ['14145100', '14166000'], codes: ['00060', '62614'], period: 'PT3H' })) &&
+      /collections\/daily\/items\?.*statistic_id=00003.*time=2025-01-01%2F2025-12-31/.test(D.usgsApiUrl({ sites: ['14166000'], codes: ['00060'], daily: true, stat: '00003', start: Date.UTC(2025, 0, 1, 12), end: Date.UTC(2025, 11, 31, 12) })) &&
+      /nwis\/dv\/\?.*statCd=00003&startDT=2025-01-01&endDT=2025-12-31/.test(D.usgsLegacyUrl({ sites: ['14166000'], codes: ['00060'], daily: true, stat: '00003', start: Date.UTC(2025, 0, 1, 12), end: Date.UTC(2025, 11, 31, 12) })), 'usgs: Water Data API and legacy URLs for the same query');
+    check(D.usgsState.source === 'api', 'usgs: Water Data API is the default source');
     const cot = D.projects.filter((p) => p.code === 'COT')[0], gpr = D.projects.filter((p) => p.code === 'GPR')[0];
     check(cot.gage && cot.gage.site === '14153500' && cot.gage.short === 'COTO' && D.projects.filter((p) => p.code === 'FRN')[0].gage.site === '14169000' && D.projects.filter((p) => p.gage).length === 8 && !gpr.gage && /14153500/.test(D.usgsUrl()) && /14162200/.test(D.usgsUrl(null, 3)), 'below-dam gages: COTO on Cottage Grove, none for Green Peter, included in the USGS request');
   }
