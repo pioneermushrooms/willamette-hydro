@@ -1,0 +1,64 @@
+name: Probe stale data on the live site (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-stale.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Install Playwright
+        run: npm i playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && echo ok
+      - name: Load the live site and report
+        run: |
+          cat > p.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+            const reqs = [];
+            pg.on('response', (r) => { const u = r.url(); if (/cwms-data|waterservices|open-meteo|nwps|nrcs|usda|data\//.test(u)) reqs.push([Date.now(), r.status(), u.slice(0, 230)]); });
+            pg.on('requestfailed', (r) => reqs.push([Date.now(), 'FAILED ' + (r.failure() || {}).errorText, r.url().slice(0, 230)]));
+            pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('CONSOLE', m.type(), m.text().slice(0, 300)); });
+            pg.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+            await pg.goto('https://pioneermushrooms.github.io/willamette-hydro/', { waitUntil: 'domcontentloaded' });
+            const dump = async (tag) => {
+              const rows = await pg.$$eval('.ws-row', (els) => els.map((e) => (e.getAttribute('title') || '') + ' || ' + e.innerText.replace(/\s+/g, ' ')));
+              console.log('==== ' + tag + ' ' + new Date().toISOString());
+              console.log('PILL', await pg.$eval('#data-pill', (e) => e.innerText.replace(/\s+/g, ' ')));
+              console.log('POP', await pg.$eval('#data-pop', (e) => e.textContent.replace(/\s+/g, ' ')));
+              console.log('BADGES', JSON.stringify(await pg.$$eval('#feed-badges .badge', (els) => els.map((e) => e.className + ' | ' + e.textContent + ' | ' + (e.getAttribute('title') || '').slice(0, 400)))));
+              rows.forEach((r) => console.log('ROW', r));
+            };
+            await pg.waitForTimeout(45000); await dump('after 45 s');
+            await pg.waitForTimeout(200000); await dump('after ~4 min (one incremental poll)');
+            const bad = reqs.filter((r) => r[1] !== 200);
+            console.log('REQUESTS', reqs.length, 'non-200:', bad.length);
+            bad.slice(0, 60).forEach((r) => console.log('BAD', r[1], r[2]));
+            const cw = reqs.filter((r) => /cwms-data/.test(r[2])); console.log('CWMS sample:'); cw.slice(-15).forEach((r) => console.log('  ', r[1], r[2]));
+            await b.close();
+          })();
+          JS
+          node p.js
+      - name: Raw CWMS / USGS freshness
+        shell: python
+        run: |
+          import json, urllib.request, urllib.parse, datetime, time
+          H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
+          now = time.time()*1000
+          b = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
+          for p in ['HCR','LOP','DEX','FAL','GPR','CGR','BLU','FRN','COT','DOR']:
+              for v in ['Elev-Forebay.Inst.0.0.MIXED-REV', 'Flow-Out.Inst.0.0.MIXED-COMPUTED-REV', 'Flow-Out.Ave.1Hour.1Hour.CBT-REV', 'Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV', 'Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV', 'Stor.Inst.0.0.MIXED-COMPUTED-REV']:
+                  n = p + '.' + v
+                  try:
+                      u = 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&begin=' + b + '&name=' + urllib.parse.quote(n)
+                      j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
+                      vals = [x for x in j.get('values', []) if x[1] is not None]
+                      if vals: print('CWMS', n, len(vals), 'latest age h = %.2f' % ((now - vals[-1][0]) / 3600e3))
+                      else: print('CWMS', n, 'EMPTY')
+                  except Exception as e:
+                      print('CWMS', n, 'ERR', str(e)[:120])
