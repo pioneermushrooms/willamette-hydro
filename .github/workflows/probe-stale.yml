@@ -10,26 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Raw vs revised freshness
+      - name: USGS lake gages (instantaneous)
         shell: python
         run: |
-          import json, urllib.request, urllib.parse, datetime, time, re
-          H = {'Accept': 'application/json;version=2', 'User-Agent': 'probe'}
+          import json, urllib.request, time
           now = time.time()*1000
-          b = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=30)).strftime('%Y-%m-%dT%H:%M:%SZ')
-          def get(u): return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=60))
-          for p in ['HCR','LOP','DEX','GPR','CGR','COT']:
-              for par in ['Elev-Forebay', 'Flow-Out', 'Flow-In', 'Stor']:
-                  try:
-                      c = get('https://cwms-data.usace.army.mil/cwms-data/catalog/TIMESERIES?office=NWDP&page-size=100&like=' + urllib.parse.quote('^' + p + '\\.' + par + '\\..*'))
-                      ids = [e.get('name') for e in c.get('entries', [])]
-                  except Exception as e:
-                      print('CAT', p, par, 'ERR', e); continue
-                  for n in ids:
-                      if re.search(r'FCST|Fcst|Max|Min|~1Day|1Day|Daily', n): continue
-                      try:
-                          j = get('https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&unit=EN&page-size=5000&begin=' + b + '&name=' + urllib.parse.quote(n))
-                          v = [x for x in j.get('values', []) if x[1] is not None]
-                          print('TS', n, len(v), ('age h %.2f' % ((now - v[-1][0]) / 3600e3)) if v else 'EMPTY', v[-1][1] if v else '')
-                      except Exception as e:
-                          print('TS', n, 'ERR', str(e)[:60])
+          sites = '14145100,14149000,14149500,14186100,14159400,14168000,14153000,14155000,14150900,14161400,14151500'
+          u = 'https://waterservices.usgs.gov/nwis/iv/?format=json&sites=' + sites + '&period=PT12H&siteStatus=all'
+          j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'probe'}), timeout=60))
+          import datetime
+          for ts in j['value']['timeSeries']:
+              s = ts['sourceInfo']['siteCode'][0]['value']; nm = ts['sourceInfo']['siteName']; p = ts['variable']['variableCode'][0]['value']; vn = ts['variable']['variableName']
+              v = ts['values'][0]['value']
+              if v:
+                  t = datetime.datetime.fromisoformat(v[-1]['dateTime']).timestamp()*1000
+                  print(s, nm[:45], p, vn[:50], len(v), v[-1]['value'], 'age h %.2f' % ((now - t)/3600e3))
+              else: print(s, nm[:45], p, vn[:50], 'EMPTY')
