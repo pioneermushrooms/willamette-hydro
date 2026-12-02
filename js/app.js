@@ -285,7 +285,11 @@
     var snowP = H.snotel ? H.snotel.load().catch(function () { return null; }) : Promise.resolve(null);
     // Weather loads on its own so a slow forecast service never holds up the agency data.
     if (H.weather) {
-      H.weather.load().then(function (r) { if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r; renderWx(); trackEvents(); });
+      H.weather.load().then(function (r) {
+        state.wxErr = r && r.error && state.wx && !state.wx.error ? r.error : null;   // a failed refresh keeps the last good weather, and says so
+        if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r;
+        renderWx(); renderFeed(); trackEvents();
+      });
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
       loadGaugeWeather();
     }
@@ -389,6 +393,11 @@
       var tk = Object.keys(state.tdg), tok = tk.filter(function (k) { return state.tdg[k].series && state.tdg[k].series.t.length; }).length;
       b.push('<span class="badge ' + (tok === tk.length ? 'ok' : tok ? 'warn' : 'err') + '" title="CWMS TDG % saturation, Dexter + Cougar tailwater">CWMS TDG ' + (tok === tk.length ? '✓ ' : '') + tok + '/' + tk.length + '</span>');
     }
+    // Weather model (Open-Meteo): rain, wind and the precipitation strips depend on it.
+    if (state.wx) b.push(state.wx.error
+      ? '<span class="badge err" title="' + esc(state.wx.error) + '">Weather ✕ ' + esc(String(state.wx.error).slice(0, 40)) + '</span>'
+      : state.wxErr ? '<span class="badge warn" title="' + esc('Last refresh failed: ' + state.wxErr + ' — showing the weather from ' + stamp(state.wx.fetchedAt)) + '">Weather: refresh failed</span>'
+        : '<span class="badge ok" title="Open-Meteo weather model: basin rain, wind, forecasts">Weather ✓</span>');
     if (state.snow) {
       var sn = H.snotel.STATIONS.length, sok = H.snotel.STATIONS.filter(function (x) { return state.snow.stations[x.triplet]; }).length;
       b.push('<span class="badge ' + (sok === sn ? 'ok' : sok ? 'warn' : 'err') + '" title="NRCS SNOTEL daily snowpack">SNOTEL ' + (sok === sn ? '✓ ' : '') + sok + '/' + sn + '</span>');
@@ -1212,7 +1221,8 @@
         cell(el ? fmt(el.v, 1) + ageChip(el.t, true) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
         cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
-        cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
+        cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') +
+        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1225,6 +1235,16 @@
         (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
         wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
     }).join(''));
+  }
+
+  function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
+  // Net = inflow − outflow (+ filling, − drafting); coloured past the divergence threshold; old when inflow or outflow is.
+  function netCell(inn, out) {
+    if (!inn || !out) return cell('<span class="na">—</span>');
+    var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit();
+    var cls = old ? 'is-stale' : Math.abs(n) >= lim ? (n > 0 ? 'net-up' : 'net-dn') : '';
+    return cell(signed(n, 0) + (old ? ageChip(Math.min(inn.t, out.t), true) : ''), cls,
+      'Inflow ' + fmt(inn.v, 0) + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
   }
 
   function belowCell(p) {
@@ -2299,7 +2319,7 @@
     if (state.range !== 'years') {
       var defs = L.stripsFor(e, M ? M.param : null);
       h += '<div class="tl-group" role="group" aria-label="Charts below"><span class="tl-h">Below chart</span>' +
-        defs.map(function (d) { return chip(stripItem(e, d), d.label, M ? stripOff(stripData(e, d, M)) : L.unavailable(e, d.key)); }).join('') + '</div>';
+        defs.map(function (d) { var sd = M ? stripData(e, d, M) : null; return chip(stripItem(e, d), d.label, sd ? (sd.static || null) : L.unavailable(e, d.key)); }).join('') + '</div>';
     }
     setHTML(el, h);
   }
@@ -2328,7 +2348,8 @@
     if (!box || !L) return;
     if (state.range === 'years' || !g) { box.innerHTML = ''; return; }
     var M = g.M, e = M.e;
-    var defs = L.stripsFor(e, M.param).filter(function (d) { return L.isOn(stripItem(e, d)) && !stripOff(stripData(e, d, M)); });
+    // Strips known not to exist here are left out; one whose data failed or came back empty stays, with the reason.
+    var defs = L.stripsFor(e, M.param).filter(function (d) { var sd = stripData(e, d, M); return L.isOn(stripItem(e, d)) && !(sd && sd.static); });
     state.stripView = []; state.ovView = [];
     setHTML(box, defs.filter(function (d) { return !trOv[d.key]; }).map(function (def) { return stripHTML(def, stripData(e, def, M), g); }).join(''));
     renderOverlays(defs.filter(function (d) { return trOv[d.key]; }), g);
@@ -2419,7 +2440,8 @@
       sd = Object.assign({}, sd, { lines: sd.lines.map(function (l) { if (l.fc) return l; var lv = l.cls === 'st-out' ? dl.out : dl.inflow, r = withLive(l, lv); return r === l ? l : Object.assign({}, l, { t: r.t, v: r.v }); }) });
     }
     // Each line's newest reading, so a series that reports later (hourly vs 15-min) is visible as such.
-    var lastOf = function (l) { if (l.fc || !l.t.length) return ''; var lt = l.t[l.t.length - 1]; return ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(lt); };
+    var lastOf = function (l) { if (l.fc || !l.t.length) return ''; var lt = l.t[l.t.length - 1];
+      if (l.usgsFrom && lt >= l.usgsFrom) return ' <span class="st-last mono" title="USACE outflow stopped at ' + esc(stamp(l.cwmsLast)) + '; continued from the USGS gage below the dam">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + ' · USGS gage</span>'; return ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(lt); };
     // Forecast lines name their issue time and link to the forecaster's page.
     var keyLabel = function (l) {
       if (!l.fc || !l.issued) return esc(l.label);
@@ -2431,7 +2453,9 @@
     var head = '<div class="st-head"><b' + (sd.src ? ' title="Source: ' + esc(sd.src) + '"' : '') + '>' + esc(def.label) + '</b> <span class="st-unit">' + unit + '</span>' + keys + note + hint + '<button type="button" class="py-move st-up" data-trup="' + def.key + '" title="Draw ' + esc(def.label.toLowerCase()) + ' on the chart above">⤒ onto chart</button><span class="st-read mono"></span></div>';
     var wrap = function (inner, src, extra) { var sm = stripSummary(def, sd); return '<div class="strip" data-strip="' + def.key + '">' + head + inner + (sm ? '<p class="st-sum">' + sm + '</p>' : '') + (extra || '') + '</div>'; };
     if (sd.loading) return wrap('<p class="na loading st-msg">loading…</p>');
-    if (sd.empty) return wrap('<p class="na st-msg">' + (sd.error ? 'unavailable (' + esc(sd.error) + ')' : 'not reported for this window') + '</p>', sd.src);
+    if (sd.empty) return wrap(sd.error
+      ? '<p class="st-msg st-err">Couldn’t load ' + esc(def.label.toLowerCase()) + ': ' + esc(sd.error) + '. <button type="button" class="py-move" data-strip-retry="' + def.key + '">Retry</button></p>'
+      : '<p class="na st-msg">not reported for this window</p>', sd.src);
     var vals = [];
     sd.lines.forEach(function (l) { l.t.forEach(function (t, i) { if (t >= M.start && t <= M.end) vals.push(l.v[i]); }); });
     if (!vals.length) return wrap('<p class="na st-msg">no readings in this window</p>', sd.src);
@@ -2463,12 +2487,16 @@
     svg += '</g><g clip-path="url(#st-clip-' + def.key + ')">';
     var xn = x(M.now), fzOn = M.fz && M.end > M.now;
     // Missing hours: from the newest observed reading to now, when it is stale — hatched amber with its age.
-    var obsLast = null;
-    sd.lines.forEach(function (l) { if (!l.fc && l.t.length && (obsLast == null || l.t[l.t.length - 1] > obsLast)) obsLast = l.t[l.t.length - 1]; });
-    if (obsLast != null && isStale(obsLast) && M.end > obsLast) {
+    var obsLast = null, staleNames = [];
+    sd.lines.forEach(function (l) {
+      if (l.fc || !l.t.length) return;
+      var lt = l.t[l.t.length - 1];
+      if (isStale(lt)) { staleNames.push(l.label.replace(/^Computed inflow$/, 'inflow').toLowerCase()); if (obsLast == null || lt < obsLast) obsLast = lt; }
+    });
+    if (obsLast != null && M.end > obsLast) {
       var g0 = Math.max(ml, x(obsLast)), g1 = Math.min(ml + pw, x(Math.min(Date.now(), M.end)));
       if (g1 - g0 > 4) svg += '<g class="st-gap"><rect x="' + g0.toFixed(1) + '" y="' + mt + '" width="' + (g1 - g0).toFixed(1) + '" height="' + ph + '"/>' +
-        (g1 - g0 > 64 ? '<text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 - 2).toFixed(1) + '" text-anchor="middle">no new data</text><text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 11).toFixed(1) + '" text-anchor="middle">' + ageText(obsLast) + '</text>' : '') + '</g>';
+        (g1 - g0 > 64 ? '<text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 - 2).toFixed(1) + '" text-anchor="middle">no new ' + (staleNames.length && staleNames.length < sd.lines.filter(function (l) { return !l.fc; }).length ? esc(staleNames.join(', ')) : 'data') + '</text><text x="' + ((g0 + g1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 11).toFixed(1) + '" text-anchor="middle">' + ageText(obsLast) + '</text>' : '') + '</g>';
     }
     if (fzOn) svg += fzZone(xn, ml, pw, mt, ph, 'st-hatch-' + def.key, false);
     if (def.ref) svg += '<line class="st-ref" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(def.ref).toFixed(1) + '" y2="' + y(def.ref).toFixed(1) + '"/><text class="st-ref-lab" x="' + (ml + pw - 4) + '" y="' + (y(def.ref) - mt < 12 ? y(def.ref) + 11 : y(def.ref) - 3).toFixed(1) + '" text-anchor="end">' + esc(def.refLabel) + '</text>';
@@ -2780,8 +2808,18 @@
     var b = e.target.closest && e.target.closest('[data-sel]');
     if (b) { select(b.getAttribute('data-sel'), true, false); var t = $('#trends'); if (t) t.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }
   });
-  $('#trend-strips').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-trup]'); if (b) setTrOv(b.getAttribute('data-trup'), true); });
+  $('#trend-strips').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-trup]');
+    if (b) { setTrOv(b.getAttribute('data-trup'), true); return; }
+    var rt = e.target.closest && e.target.closest('[data-strip-retry]');
+    if (rt && state.geom) { var ck = state.geom.M.e.id + '|' + rt.getAttribute('data-strip-retry') + '|' + state.range; delete state.strips[ck]; if (L && L._clear) L._clear(); renderStrips(); }
+  });
   $('#chart-head').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-trdown]'); if (b) setTrOv(b.getAttribute('data-trdown'), false); });
+  var nl = $('#ev-net-limit');
+  if (nl && H.events && H.events.netLimit) {
+    nl.value = H.events.netLimit();
+    nl.addEventListener('change', function () { H.events.setNetLimit(nl.value); nl.value = H.events.netLimit(); renderList(); });
+  }
   var sg = $('#snow-grid');
   if (sg) sg.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sel]');

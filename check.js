@@ -557,6 +557,15 @@ console.log('events');
   const dry = wxSeries(() => 0), raining = wxSeries((i) => (i >= -1 && i <= 8 ? 0.12 : 0));
   check(EV.detect(null, snapOf({ wx: wx(raining) }), NOW).length === 0, 'events: no events on the first load (no previous snapshot)');
   check(EV.detect(snapOf({}), snapOf({ wx: wx(raining) }), NOW).length === 0, 'events: a source seen for the first time is seeded silently');
+  {
+    const pj = (i, o) => ({ projects: { 'cougar': { inflow: { t: [NOW - 900e3], v: [i] }, out: { t: [NOW - 900e3], v: [o] } } } });
+    const up = EV.detect(snapOf({ snap: pj(800, 700) }), snapOf({ snap: pj(1400, 700) }), NOW).filter((e) => e.kind === 'net');
+    const back = EV.detect(snapOf({ snap: pj(1400, 700) }), snapOf({ snap: pj(900, 700) }), NOW).filter((e) => e.kind === 'net');
+    const quiet = EV.detect(snapOf({ snap: pj(800, 700) }), snapOf({ snap: pj(900, 700) }), NOW).filter((e) => e.kind === 'net');
+    const old = EV.detect(snapOf({ snap: { projects: { cougar: { inflow: { t: [NOW - 10 * Hr], v: [800] }, out: { t: [NOW - 900e3], v: [700] } } } } }), snapOf({ snap: { projects: { cougar: { inflow: { t: [NOW - 10 * Hr], v: [2000] }, out: { t: [NOW - 900e3], v: [700] } } } } }), NOW).filter((e) => e.kind === 'net');
+    check(EV.netLimit() === 500 && up.length === 1 && up[0].level === 'watch' && /filling: net \+700/.test(up[0].title) && back.length === 1 && back[0].level === 'info' && !quiet.length && !old.length,
+      'events: net flow crossing ±500 cfs alerts (filling/drafting), back in balance is info, small or stale changes are quiet');
+  }
   const st = EV.detect(snapOf({ wx: wx(dry) }), snapOf({ wx: wx(raining) }), NOW);
   const rs = st.filter((e) => e.kind === 'rain' && /^rain:start:BLU:/.test(e.id))[0];
   check(rs && rs.title === 'Rain started above Blue River' && /0\.12 in last hour/.test(rs.detail) && /forecast 0\.96 in next 24 h/.test(rs.detail) && rs.entityId === 'blue-river' && rs.time === NOW, 'events: rain started (amount last hour, next-24-h forecast, where)' + (rs ? ' — ' + rs.detail : ''));

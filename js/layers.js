@@ -156,12 +156,19 @@
       var useLive = live && liveCovers(live.out, start) && liveCovers(live.inflow, start);
       p = (useLive ? Promise.resolve([{ s: live.out }, { s: live.inflow }]) : Promise.all([cwms(e.series.out, start, end), cwms(e.series.inflow, start, end)]))
         .then(function (r) {
-          var lines = [];
-          if (r[0].s && r[0].s.t.length) lines.push({ label: 'Outflow', t: r[0].s.t, v: r[0].s.v, cls: 'st-out' });
+          var lines = [], gageNote = '';
+          // USACE outflow continued with the below-dam USGS gage (its outflow equals that gage reading for
+          // reading) when USACE is behind, so a release change the gage shows is on the chart too.
+          var outS = r[0].s;
+          if (e.gage && live && live.gage && H.continueWith) {
+            var c = H.continueWith(outS, live.gage);
+            if (c !== outS && c.usgsFrom) { gageNote = '; outflow after ' + new Date(c.usgsFrom).toISOString().slice(11, 16) + ' UTC from USGS ' + e.gage.site + ' (USACE behind)'; outS = c; }
+          }
+          if (outS && outS.t.length) lines.push({ label: 'Outflow', t: outS.t, v: outS.v, cls: 'st-out', usgsFrom: outS.usgsFrom || null, cwmsLast: outS.cwmsLast || null });
           if (r[1].s && r[1].s.t.length) lines.push({ label: 'Computed inflow', t: r[1].s.t, v: r[1].s.v, cls: 'st-in' });
           // (The below-dam USGS gage is not drawn here: USACE's outflow is that gage reading, so the two lines
           // coincide; the gage is in the project header, where it shows a release change sooner.)
-          return { lines: lines, src: 'USACE CWMS ' + e.series.out.name + ', ' + e.series.inflow.name + (useLive ? '' : ' (' + (r[0].how || '') + ')') };
+          return { lines: lines, src: 'USACE CWMS ' + e.series.out.name + ', ' + e.series.inflow.name + (useLive ? '' : ' (' + (r[0].how || '') + ')') + gageNote };
         });
       if (fcTo && H.inflowFc) p = p.then(function (r) { return H.inflowFc.load().then(function (f) { return withInflowFc(e, r, f, start, fcTo); }); });
     } else if (res && key === 'gageht') {
@@ -236,7 +243,7 @@
 
   return {
     LEVELS: LEVELS, TARGETS: TARGETS, BELOW_DAM: BELOW_DAM, TDG: TDG, PCODE: PCODE,
-    CHART_TOGGLES: CHART_TOGGLES, STRIPS: STRIPS,
+    CHART_TOGGLES: CHART_TOGGLES, STRIPS: STRIPS, _clear: function () { Object.keys(cache).forEach(function (k) { delete cache[k]; }); },
     isOn: isOn, setOn: setOn, levelValues: levelValues, targetFor: targetFor, unavailable: unavailable, stripsFor: stripsFor, load: load, withInflowFc: withInflowFc, _cache: cache
   };
 });

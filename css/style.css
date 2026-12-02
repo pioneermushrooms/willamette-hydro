@@ -1928,3 +1928,12 @@ html, body { overflow-x: clip; }
 .st-gap rect { fill: rgba(185,162,255,0.10); stroke: rgba(185,162,255,0.5); }
 .st-gap text { fill: var(--stale); }
 .bal-k .age-chip { text-transform: none; letter-spacing: 0.02em; font: 700 9.5px/1.5 var(--mono); grid-column: auto; color: #120a2a; }
+.st-msg.st-err { color: var(--crit); font-size: 12px; padding: 6px 10px; }
+.st-msg.st-err .py-move { margin-left: 6px; color: var(--text); }
+/* Board: Net column */
+.ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
+.ws-board .ws-group { min-width: 800px; }
+.ws-v.net-up { color: var(--cyan); } .ws-v.net-dn { color: var(--warn); }
+@media (max-width: 420px) { .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 50px 50px 54px 56px 124px 100px; } }
+.ev-net { display: block; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.ev-net input { width: 70px; padding: 2px 4px; background: #0b0c0e; color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: 12px var(--mono); }

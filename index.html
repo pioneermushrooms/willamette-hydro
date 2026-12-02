@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=5f5218f108">
+  <link rel="stylesheet" href="css/style.css?v=ac79f9ff11">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -82,6 +82,7 @@
         <ul class="ev-list"></ul>
         <div class="ev-foot">
           <label class="ev-desk"><input type="checkbox" id="ev-desktop"> Desktop notifications</label> <button type="button" class="ev-desk-test" id="ev-desk-test" hidden>Send test</button>
+          <label class="ev-net" title="Alert when inflow − outflow at a reservoir passes this, either way">Net flow alert at ± <input type="number" id="ev-net-limit" min="50" step="50" value="500"> cfs</label>
           <span class="ev-desk-note hint"></span>
           <p class="hint">Detected by this page from the data it already loads (weather model rain and wind, NIFC fires, NWS alerts and river forecasts, utility outage maps, BPA, USGS gages below the dams), every 3 min while it is open. Thresholds are this site’s, not agency criteria.</p>
         </div>
@@ -119,7 +120,7 @@
       </div>
       <div class="panel ws-board" aria-label="Projects and gauges">
         <div class="ws-group">
-          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc">vs rule</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
+          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc">vs rule</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Inflow − outflow, cfs (+ filling, − drafting)">Net cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
           <ul class="ws-list" id="res-list" role="listbox" aria-label="Reservoirs"></ul>
         </div>
         <div class="ws-group">
@@ -212,31 +213,31 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=5f5218f108"></script>
-  <script src="js/history.js?v=5f5218f108"></script>
-  <script src="js/cwms-levels.js?v=5f5218f108"></script>
-  <script src="js/nwps.js?v=5f5218f108"></script>
-  <script src="js/tdg.js?v=5f5218f108"></script>
-  <script src="js/snotel.js?v=5f5218f108"></script>
-  <script src="js/weather.js?v=5f5218f108"></script>
-  <script src="js/hazards.js?v=5f5218f108"></script>
-  <script src="js/outages.js?v=5f5218f108"></script>
-  <script src="js/events.js?v=5f5218f108"></script>
-  <script src="js/notify.js?v=5f5218f108"></script>
-  <script src="js/teacup-core.js?v=5f5218f108"></script>
-  <script src="js/zoom.js?v=5f5218f108"></script>
-  <script src="js/layers.js?v=5f5218f108"></script>
-  <script src="js/inflowfc.js?v=5f5218f108"></script>
-  <script src="js/runoff.js?v=5f5218f108"></script>
-  <script src="js/pastyears.js?v=5f5218f108"></script>
-  <script src="js/ratings.js?v=5f5218f108"></script>
-  <script src="js/drawdown.js?v=5f5218f108"></script>
-  <script src="js/views/tables.js?v=5f5218f108"></script>
-  <script src="js/views/calc.js?v=5f5218f108"></script>
-  <script src="js/views/sources.js?v=5f5218f108"></script>
-  <script src="js/views/docs.js?v=5f5218f108"></script>
-  <script src="js/router.js?v=5f5218f108"></script>
-  <script src="js/app.js?v=5f5218f108"></script>
-  <script src="js/update-check.js?v=5f5218f108"></script>
+  <script src="js/data.js?v=ac79f9ff11"></script>
+  <script src="js/history.js?v=ac79f9ff11"></script>
+  <script src="js/cwms-levels.js?v=ac79f9ff11"></script>
+  <script src="js/nwps.js?v=ac79f9ff11"></script>
+  <script src="js/tdg.js?v=ac79f9ff11"></script>
+  <script src="js/snotel.js?v=ac79f9ff11"></script>
+  <script src="js/weather.js?v=ac79f9ff11"></script>
+  <script src="js/hazards.js?v=ac79f9ff11"></script>
+  <script src="js/outages.js?v=ac79f9ff11"></script>
+  <script src="js/events.js?v=ac79f9ff11"></script>
+  <script src="js/notify.js?v=ac79f9ff11"></script>
+  <script src="js/teacup-core.js?v=ac79f9ff11"></script>
+  <script src="js/zoom.js?v=ac79f9ff11"></script>
+  <script src="js/layers.js?v=ac79f9ff11"></script>
+  <script src="js/inflowfc.js?v=ac79f9ff11"></script>
+  <script src="js/runoff.js?v=ac79f9ff11"></script>
+  <script src="js/pastyears.js?v=ac79f9ff11"></script>
+  <script src="js/ratings.js?v=ac79f9ff11"></script>
+  <script src="js/drawdown.js?v=ac79f9ff11"></script>
+  <script src="js/views/tables.js?v=ac79f9ff11"></script>
+  <script src="js/views/calc.js?v=ac79f9ff11"></script>
+  <script src="js/views/sources.js?v=ac79f9ff11"></script>
+  <script src="js/views/docs.js?v=ac79f9ff11"></script>
+  <script src="js/router.js?v=ac79f9ff11"></script>
+  <script src="js/app.js?v=ac79f9ff11"></script>
+  <script src="js/update-check.js?v=ac79f9ff11"></script>
 </body>
 </html>

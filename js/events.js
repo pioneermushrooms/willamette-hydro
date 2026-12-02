@@ -26,7 +26,7 @@
   var TZ = 'America/Los_Angeles';
   var KINDS = [
     { key: 'rain', label: 'Rain' }, { key: 'wind', label: 'Wind' }, { key: 'fire', label: 'Fire' }, { key: 'alert', label: 'Alerts' },
-    { key: 'power', label: 'Power' }, { key: 'forecast', label: 'Forecasts' }, { key: 'release', label: 'Releases' }
+    { key: 'power', label: 'Power' }, { key: 'forecast', label: 'Forecasts' }, { key: 'release', label: 'Releases' }, { key: 'net', label: 'Net flow' }
   ];
   var T = {
     rainP6: [0.5, 1],          // in: past-6-h milestones
@@ -34,8 +34,14 @@
     outageMin: 10,             // customers: a new / restored outage worth a line
     utilTotals: [100, 500],    // customers out at one utility
     releasePct: 0.2, releaseCfs: 50, releaseLag: 30 * MIN, // below-dam gage change vs ~30 min earlier
-    fireGrow: 2, fireGrowMinAcres: 10, containStep: 25
+    fireGrow: 2, fireGrowMinAcres: 10, containStep: 25,
+    netCfs: 500                // |inflow − outflow| that counts as diverging (user setting: localStorage wvhd:net-limit)
   };
+  function netLimit() {
+    try { var v = +localStorage.getItem('wvhd:net-limit'); if (v > 0) return v; } catch (e) { /* storage blocked */ }
+    return T.netCfs;
+  }
+  function setNetLimit(v) { v = Math.round(+v); if (!(v > 0)) return; try { localStorage.setItem('wvhd:net-limit', String(v)); } catch (e) { /* storage blocked */ } }
 
   var fT = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
   var fDH = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric' });
@@ -248,6 +254,30 @@
     });
   }
 
+  // Inflow and outflow diverging: |net| crosses the threshold (either way), from current readings only
+  // (USACE computed inflow and outflow, outflow carried on by the below-dam gage). Back within it: an info line.
+  function netOf(d, now) {
+    if (!d) return null;
+    var lat = function (s) { return s && s.t && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; };
+    var i = lat(d.inflow), o = lat(d.outNow || d.out);
+    if (!i || !o || now - i.t > 3 * HOUR || now - o.t > 3 * HOUR) return null;
+    return { n: i.v - o.v, i: i.v, o: o.v, t: Math.max(i.t, o.t) };
+  }
+  function netEvents(prev, next, now, out) {
+    var a = prev.snap, z = next.snap, lim = netLimit();
+    if (!a || !z || !a.projects || !z.projects) return;
+    (H.projects || []).forEach(function (p) {
+      var na = netOf(a.projects[p.id], now), nz = netOf(z.projects[p.id], now);
+      if (!na || !nz) return;
+      var wasOut = Math.abs(na.n) >= lim, isOut = Math.abs(nz.n) >= lim, flip = wasOut && isOut && (na.n > 0) !== (nz.n > 0);
+      var desc = 'inflow ' + n0(nz.i) + ' · outflow ' + n0(nz.o) + ' cfs · ' + (nz.n > 0 ? '+' : '−') + n0(Math.abs(nz.n * 1.9835)) + ' ac-ft/day';
+      if ((!wasOut && isOut) || flip) out.push({ id: 'net:' + p.code + ':' + (nz.n > 0 ? 'up' : 'dn') + ':' + Math.floor(now / (6 * HOUR)), kind: 'net', level: Math.abs(nz.n) >= 2 * lim ? 'alert' : 'watch', entityId: p.id,
+        title: p.name + ' ' + (nz.n > 0 ? 'filling' : 'drafting') + ': net ' + (nz.n > 0 ? '+' : '−') + n0(Math.abs(nz.n)) + ' cfs', detail: desc + ' · threshold ±' + n0(lim) + ' cfs' });
+      else if (wasOut && !isOut) out.push({ id: 'net:' + p.code + ':ok:' + Math.floor(now / (6 * HOUR)), kind: 'net', level: 'info', entityId: p.id,
+        title: p.name + ' back in balance: net ' + (nz.n >= 0 ? '+' : '−') + n0(Math.abs(nz.n)) + ' cfs', detail: desc });
+    });
+  }
+
   /*
    * New events between two snapshots, newest-first order not implied. prev null -> [] (first load).
    */
@@ -255,7 +285,7 @@
     var out = [];
     if (!prev || !next) return out;
     now = now || Date.now();
-    [rainEvents, fireEvents, alertEvents, powerEvents, forecastEvents, releaseEvents].forEach(function (f) {
+    [rainEvents, fireEvents, alertEvents, powerEvents, forecastEvents, releaseEvents, netEvents].forEach(function (f) {
       try { f(prev, next, now, out); } catch (e) { /* one bad source never stops the others */ }
     });
     var ids = {};
@@ -286,5 +316,5 @@
     return fresh;
   }
 
-  return { KINDS: KINDS, T: T, detect: detect, basins: basins, releaseChange: change, loadStore: loadStore, saveStore: saveStore, remember: remember, KEY: KEY };
+  return { KINDS: KINDS, T: T, detect: detect, netLimit: netLimit, setNetLimit: setNetLimit, basins: basins, releaseChange: change, loadStore: loadStore, saveStore: saveStore, remember: remember, KEY: KEY };
 });
