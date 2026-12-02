@@ -1,9 +1,33 @@
 {
- "fetchedAt": "2026-12-02T03:10:26.482Z",
+ "fetchedAt": "2026-12-02T16:42:32.316Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 216,
+ "rowsParsed": 228,
  "errors": [],
  "items": [
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Jefferson-Westmoreland 115kV line",
+   "kv": 115,
+   "out": "2026-12-02T01:13:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Forced",
+   "district": "EUG",
+   "id": "236264"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Jefferson-Monroe (EWEB) 115kV line",
+   "kv": 115,
+   "out": "2026-12-02T01:12:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Forced",
+   "district": "EUG",
+   "id": "236263"
+  },
   {
    "table": "Transmission Line Interruptions",
    "name": "Delta-River Road (EWEB) 115kV line",
@@ -45,10 +69,10 @@
    "name": "Toledo-Wendson No 1 230kV line",
    "kv": 230,
    "out": "2026-11-30T12:33:00.000Z",
-   "in": null,
-   "stillOut": true,
+   "in": "2026-12-01T23:21:00.000Z",
+   "stillOut": false,
    "type": "Auto",
-   "cause": "Weather",
+   "cause": "Tree Blown",
    "district": "EUG",
    "id": "236244"
   },
