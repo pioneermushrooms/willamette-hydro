@@ -830,6 +830,23 @@ console.log('past years');
   const sm = HS.yearSummary(pool, y);
   check(sm.min === 1502.07 && sm.minT === pool.t[2] && sm.max === 1690 && sm.fallMean === (1505 + 1502.07) / 2 && sm.fallN === 2, 'years: summary low/high with dates, Nov 15–Dec 15 mean');
   check(HS.yearSummary(null, y) === null && typeof HS.loadYear === 'function', 'years: empty summary; loader exported');
+  {
+    // CWMS chunked fetch: begin and end are inclusive, so each chunk boundary reading comes back twice, and a
+    // 6-hour bucket can straddle a boundary (start not on a 6-hour mark). 70 days of 15-min readings, v = hour index.
+    const Q = 15 * 60e3, D = 864e5, s0 = Date.UTC(2026, 0, 3, 16, 17), e0 = s0 + 70 * D, t0 = Math.ceil(s0 / Q) * Q;
+    const all = { t: [], v: [] }; for (let t = t0; t <= e0; t += Q) { all.t.push(t); all.v.push((t - t0) / 36e5); }
+    const chunks = []; for (let b = s0; b < e0; b += 31 * D) chunks.push([b, Math.min(e0, b + 31 * D)]);
+    const parts = chunks.map((c) => { const p = { t: [], v: [] }; all.t.forEach((t, i) => { if (t >= c[0] && t <= c[1]) { p.t.push(t); p.v.push(all.v[i]); } }); return p; });
+    const dupes = (s) => s.t.filter((t, i) => i && t <= s.t[i - 1]).length;
+    const old = { t: [], v: [] }; parts.forEach((p) => { const m = HS.bucketMean(p, 6 * 36e5); old.t.push(...m.t); old.v.push(...m.v); });
+    const j = HS.joinChunks(parts, chunks, 6 * 36e5), ref = HS.bucketMean(all, 6 * 36e5);
+    check(dupes(old) === 2, 'cwms chunks: joining per-chunk means (old way) repeats the boundary bucket (2 in 70 days)');
+    check(dupes(j) === 0 && j.t.length === ref.t.length && j.v.every((v, i) => Math.abs(v - ref.v[i]) < 1e-9 && j.t[i] === ref.t[i]), 'cwms chunks: joined readings bucketed once = 6-hour means of the whole series, no repeated times');
+    // Overlapping / out-of-order chunk content and an empty chunk are tolerated; the last chunk keeps its end reading.
+    const odd = HS.joinChunks([{ t: [1, 2, 3], v: [1, 2, 3] }, { t: [], v: [] }, { t: [3, 3, 4, 5], v: [30, 31, 4, 5] }], [[0, 3], [3, 3], [3, 5]], 1);
+    check(odd.t.join() === '1.5,2.5,3.5,4.5,5.5' && odd.v.join() === '1,2,31,4,5', 'cwms chunks: chunk end exclusive, repeated time keeps the later reading, final end kept');
+    check(/joinChunks\(parts, chunks, 6 \* HOUR\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'history.js'), 'utf8')), 'cwms chunks: cwmsChunks joins raw readings before taking 6-hour means');
+  }
   const tc = fs.readFileSync(path.join(__dirname, 'js', 'pastyears.js'), 'utf8'), idxY = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   check(idxY.includes('data-range="years"') && idxY.includes('data-range="year"') && /MAX_YEARS = 6/.test(tc), 'years: YEAR and PAST YEARS ranges on the Trend Recorder, up to 6 years');
   const TCZ = require('./js/teacup-core.js'), eq = (z, a, b) => Math.abs(z[0] - a) < 1e-9 && Math.abs(z[1] - b) < 1e-9;
