@@ -10,3 +10,4 @@ const fs = require('fs'), H = require('../../js/data.js'), SC = require('../../s
   const g = SC.gradeSchedule(s, A, Date.now());
   console.log(JSON.stringify(g, null, 1));
 })().catch((e) => { console.error(e.stack); process.exit(1); });
+// rerun

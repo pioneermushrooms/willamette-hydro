@@ -36,9 +36,9 @@ const mean = (a) => { const v = a.filter((x) => x != null && isFinite(x)); retur
 function gradeSchedule(s, A, now) {
   const t0 = s.t0, t24 = t0 + DAY, projects = {}, points = {};
   s.projects.forEach((p) => {
-    if (p.error || !p.expect || !p.profile) return;
+    if (p.error || !p.expect || !p.expect.E) return;
     const rt = A.rt(p.code), band = p.band || SS.bands(p.code, { rt, pool: p.pool, release: p.release24 });
-    const sugMean = mean(p.profile.slice(0, 24));
+    const sugMean = mean((p.profile || p.expect.O || []).slice(0, 24));   // schedules issued before 2026-12-04: expect.O only
     // Model skill: the schedule's own inflow (for a re-regulating dam: the actual upstream release + the schedule's
     // local inflow) with USACE's actual releases, from the actual pool at 00:00.
     let predE = null;
