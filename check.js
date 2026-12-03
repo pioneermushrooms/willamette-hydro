@@ -613,6 +613,25 @@ console.log('map dams');
     'map: legend in two rows below the map (symbols, then status), separated by a rule, with the dam, re-regulating dam and gauge glyphs and the status lights (OK · off rule curve · stale data · no data); stale is purple everywhere status shows');
 }
 
+console.log('schedule view (compact)');
+{
+  const vmS = require('vm'), srcS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), D0 = require('./js/data.js');
+  const sb = { views: {}, freshness: D0.freshness, SETTINGS: D0.SETTINGS, http: {} };
+  vmS.runInNewContext(srcS, { self: { HYDRO: sb }, Intl, Date, Math, document: { addEventListener() {} }, localStorage: { getItem() { return null; } } });
+  const V = sb.views.schedule, now = Date.now();
+  const p = { code: 'LOP', name: 'Lookout Point', pool: 753.0, poolT: now - 3600e3, target: 750, targetWhy: 'Injunction target', release24: 1370, floor: 1350, Q0: 3000 };
+  check(V._shortWhy(p) === 'Draft to 750.0 (injunction)' && V._shortWhy(Object.assign({}, p, { pool: 745, target: 750, targetWhy: 'rule curve', release24: 1350 })) === 'Fill to 750.0 (rule) · at minimum',
+    'schedule: one short “why” per project (draft / fill / hold to target, at minimum)');
+  const pts = [{ id: 'salem', name: 'Willamette at Salem', codes: ['LOP'], projected: 18000, minimum: 6500, flag: '' }, { id: 'albany', name: 'Willamette at Albany', codes: ['LOP'], projected: 4000, minimum: 5000, flag: 'below minimum' }, { id: 'harrisburg', name: 'Willamette at Harrisburg', codes: ['LOP'], projected: 5000, flag: '' }];
+  const rc = V._riverCell(p, pts);
+  check(/Salem ✓/.test(rc) && /sc3-pt risk[^>]*>Albany ⚠/.test(rc) && !/Harrisburg/.test(rc), 'schedule: river column = Salem / Albany / Mehama / Jefferson met (✓) or at risk (⚠ below minimum / above action)');
+  sb.boardStatus = (c) => (c === 'LOP' ? { level: 'watch', label: 'BELOW INJUNCTION', reason: 'x' } : null);
+  check(V._statusOf(p).level === 'watch' && V._statusOf(Object.assign({}, p, { code: 'HCR', poolT: now - 5 * 3600e3 })).level === 'stale' && V._statusOf(Object.assign({}, p, { code: 'HCR' })).level === 'pending' && V._statusOf({ error: 'x' }).level === 'low',
+    'schedule: status light is the board’s (same colours); before live data only stale / no data from the schedule’s pool time');
+  check(/data-sc3-row/.test(srcS) && /<details class="sc2-sec"[^>]*><summary>Options · recompute from live data/.test(srcS) && /methodsHTML\(\)/.test(srcS) && /backtestHTML\(\)/.test(srcS) && !/function scheduleHTML|function checkHTML/.test(srcS),
+    'schedule: answer-first summary table with rows that expand to the detail; options, methods and backtest collapsed; no second full table');
+}
+
 console.log('events');
 {
   const EV = require('./js/events.js'), Hr = 3600e3, NOW = Date.UTC(2026, 10, 28, 18);

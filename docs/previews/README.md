@@ -1,5 +1,30 @@
 # Previews
 
+## Schedule, compact (branch `claude/ui-schedule-compact`, for review)
+
+Mock: today's issued schedule (real data) plus Detroit, Big Cliff and Foster, the Mehama and Jefferson checkpoints and
+a 12:00 check. Board data is mocked with Detroit stale and Cougar off its rule curve.
+
+| | Desktop (1280 px) | Phone (390 px) |
+|---|---|---|
+| Before | ![](schedule-before-desktop.png) | ![](schedule-before-phone.png) |
+| After | ![](schedule-after-desktop.png) | ![](schedule-after-phone.png) |
+| After, a row opened (Green Peter) | ![](schedule-after-desktop-expanded.png) | ![](schedule-after-phone-expanded.png) |
+
+- **Answer first:** one dense row per project. Columns:
+  - the board's status light (OK, off rule in amber, stale in purple, no data);
+  - project;
+  - now → suggested by 24:00 (cfs);
+  - change;
+  - a short why (draft / fill / hold to target, "at minimum", the noon re-plan when there is one);
+  - river checkpoints: Salem, Albany, Mehama, Jefferson, met ✓ or at risk ⚠.
+- **Header, one line:** date, issue time, the 12:00 check ("1 change") and Confirm.
+- **Detail on demand:** click a row to open its steps, pool → target, inflow, minimum (with its source), ramp limits,
+  notes and its 12:00 check.
+- **Below the table:** the basin projections once, in one line, then collapsed Options · recompute, Methods and
+  Backtest. The old second full table (the noon check) and the long "Why" list are folded into the rows.
+- **Phone:** the table scrolls inside its box, the page never scrolls sideways, and an opened row stays on screen.
+
 ## Stale data in purple; one age chip per row; two-row legend (branch `claude/ui-stale-purple`)
 
 Mocked data: Detroit and Harrisburg are 6 h behind (stale), Cougar is off its rule curve, and the gauges report OK.

@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the compact Schedule page (branch `claude/ui-schedule-compact`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Review the basin-map dam glyphs (branch `claude/ui-map-dams`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Review the estimated Dexter inflow beside USACE's (branch `claude/ui-dex-inflow-est`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Review the estimated Lookout Point release beside the reported one (branch `claude/ui-outflow-est`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)

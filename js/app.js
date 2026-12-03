@@ -198,6 +198,11 @@
   function statusOf(e) {
     return e.kind === 'reservoir' ? H.reservoirStatus(e, projData(e), undefined, govTarget(e)) : H.stationStatus(e, stData(e));
   }
+  // The board's status for a project code (same lights everywhere, e.g. the Schedule summary); null before data.
+  H.boardStatus = function (code) {
+    var e = H.projects.filter(function (p) { return p.code === code; })[0];
+    return e && state.snap ? statusOf(e) : null;
+  };
 
   // What the pool is judged against today: the published injunction / IRRM target when it is lower than the
   // rule curve (deep drawdowns at LOP, GPR, CGR, HCR, DET, ...: the published target supersedes), else the rule

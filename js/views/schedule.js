@@ -17,7 +17,7 @@
   var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
-  var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null };
+  var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {} };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -31,52 +31,94 @@
   function stamp(t) { return t == null ? '—' : fStamp.format(new Date(t)); }
   function today() { return fDate.format(new Date()); }
 
-  // ---- The schedule table + reasons (issued or live) -------------------------------------------
+  // ---- Summary (answer first) + detail on demand (issued or live) -------------------------------
 
-  function scheduleHTML(s) {
-    var rows = [];
-    s.projects.forEach(function (p) {
-      if (p.error) { rows.push('<tr class="sc2-first"><th>' + esc(p.name) + '</th><td colspan="3" class="na">' + esc(p.error) + '</td></tr>'); return; }
-      p.steps.forEach(function (x, i) {
-        var q = x.q0 === x.q1 ? fmt(x.q0) : fmt(x.q0) + ' → ' + fmt(x.q1);
-        rows.push('<tr' + (i === 0 ? ' class="sc2-first"' : '') + '><th>' + (i === 0 ? esc(p.name) : '') + '</th><td class="mono">' + hm(x.from) + '</td><td class="mono">' + hm(x.to, s.t0) + '</td><td class="mono sc2-q' + (x.q0 !== x.q1 ? ' ramp' : '') + '">' + q + '</td></tr>');
-      });
+  // Status light: the board's own (H.boardStatus: today's governing target, stale wins, same colours). Before live
+  // data has loaded, only what the schedule itself knows: no data / stale from its pool reading time, else pending.
+  function statusOf(p) {
+    if (p.error || p.pool == null) return { level: 'low', label: 'No data' };
+    var b = H.boardStatus ? H.boardStatus(p.code) : null;
+    if (b && b.level !== 'pending') return { level: b.level, label: b.label + (b.reason ? ': ' + b.reason : '') };
+    var f = H.freshness ? H.freshness(p.poolT) : 'fresh';
+    if (f === 'very-stale' || f === 'none') return { level: 'low', label: 'No pool reading for more than 12 h' };
+    if (f === 'stale') return { level: 'stale', label: 'Stale: last pool reading ' + stamp(p.poolT) };
+    return { level: 'pending', label: 'Status loads with the live data' };
+  }
+  // The four mainstem checkpoints the summary reports, with short names.
+  var KEY_PTS = [['salem', 'Salem'], ['albany', 'Albany'], ['mehama', 'Mehama'], ['jefferson', 'Jefferson']];
+  function riskOf(x) { return x.flag === 'below minimum' || x.flag === 'above action'; }
+  function riverCell(p, pts) {
+    var out = [];
+    KEY_PTS.forEach(function (k) {
+      var x = pts.filter(function (y) { return y.id === k[0] && (y.codes || []).indexOf(p.code) >= 0 && y.projected != null; })[0];
+      if (!x) return;
+      var r = riskOf(x);
+      out.push('<span class="sc3-pt' + (r ? ' risk' : '') + '" title="' + esc(x.name + ': ' + fmt(x.projected) + ' cfs once today’s releases arrive' + (x.minimum ? '; minimum ' + fmt(x.minimum) : '') + (x.action ? '; NWS action ' + fmt(x.action) : '') + (x.flag ? ' — ' + x.flag : '')) + '">' + k[1] + (r ? ' ⚠' : ' ✓') + '</span>');
     });
-    var h = '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>From</th><th>To</th><th>Outflow cfs</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
-    // Reasons, concise: one line per project, then the basin.
-    var lines = s.projects.filter(function (p) { return !p.error; }).map(function (p) {
-      var why = (p.target < p.pool - 0.05 ? 'Draft ' : p.target > p.pool + 0.05 ? 'Fill ' : 'Hold ') + fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + day(s.t1) +
-        '; inflow ' + fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + '); minimum ' + fmt(p.floor) + ' cfs' +
-        (p.ramp ? '; ramp ' + esc(p.ramp.text) : '') + '.';
-      var extra = (p.reasons || []).join(' ');
-      return '<li><b>' + esc(p.name) + '</b> — ' + why + (extra ? ' <span class="sc2-x">' + esc(extra) + '</span>' : '') + '</li>';
-    });
-    var b = s.basin || {}, pts = (b.points || []).filter(function (x) { return x.projected != null; });
-    var river = pts.map(function (x) { return esc(x.name.replace('Willamette at ', '').replace('Middle Fork at ', '').replace('Coast Fork near ', '').replace('McKenzie near ', '')) + ' ' + fmt(x.projected) + (x.minimum ? ' (min ' + fmt(x.minimum) + ')' : '') + (x.arrives ? ' <span class="hint">by ' + esc(day(x.arrives)) + ' ' + hm(x.arrives) + '</span>' : '') + (x.flag ? ' <span class="badge warn">' + esc(x.flag) + '</span>' : ''); }).join(' · ');
-    h += '<div class="sc2-why"><h4>Why</h4><ul>' + lines.join('') + ((b.notes || []).length ? b.notes.map(function (n) { return '<li class="sc2-basin">' + esc(n) + '</li>'; }).join('') : '<li class="sc2-basin">Basin: river checkpoints stay above their minimums and below NWS action flows with these releases.</li>') + '</ul>' +
-      (river ? '<p class="sc2-river"><b>Rivers once today’s releases arrive (cfs):</b> ' + river + '</p>' : '') + '</div>';
+    return out.length ? out.join(' ') : '<span class="na">—</span>';
+  }
+  function shortWhy(p) {
+    var dir = p.target < p.pool - 0.05 ? 'Draft' : p.target > p.pool + 0.05 ? 'Fill' : 'Hold', tw = /inj/i.test(p.targetWhy) ? 'injunction' : /irrm/i.test(p.targetWhy) ? 'IRRM' : 'rule';
+    var atMin = p.release24 != null && p.floor != null && p.release24 <= p.floor + 1;
+    return dir + ' to ' + fmt(p.target, 1) + ' (' + tw + ')' + (atMin ? ' · at minimum' : '');
+  }
+  function checkFor(doc, p) { var c = doc && doc.check; return c ? c.projects.filter(function (x) { return x.code ? x.code === p.code : x.name === p.name; })[0] || null : null; }
+  function actionOf(x) { return x.action || (x.onTrack ? 'on track' : 'change'); }
+
+  function detailHTML(s, p, ck) {
+    var steps = p.steps.map(function (x) { return '<span class="mono">' + hm(x.from) + '–' + hm(x.to, s.t0) + '</span> ' + (x.q0 === x.q1 ? '<b>' + fmt(x.q0) + '</b>' : fmt(x.q0) + ' → <b>' + fmt(x.q1) + '</b>'); }).join(' · ');
+    var kv = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
+    var h = '<dl class="sc3-kv">' +
+      kv('Steps (cfs)', steps) +
+      kv('Pool → target', fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + esc(day(s.t1)) + (p.Efinal != null ? '; ends ' + fmt(p.Efinal, 1) + ' ft' : '')) +
+      kv('Inflow', fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + ')') +
+      kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + '</span>') +
+      (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
+      ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
+      (ck ? kv('12:00 check', 'pool ' + fmt(ck.expectE, 1) + ' expected / ' + fmt(ck.pool, 1) + ' now (' + signed(ck.dE, 1) + ' ft) · outflow ' + fmt(ck.expectQ) + ' / ' + fmt(ck.Q) + ' (' + signed(ck.dQ, 0) + ')') : '') +
+      '</dl>';
     return h;
   }
 
-  function checkHTML(doc) {
-    var c = doc.check;
-    if (!c) return '<p class="sc2-note">12:00 check: not run yet (the daily job checks the schedule against live data at noon).</p>';
-    var rows = c.projects.map(function (x) {
-      var a = x.action || (x.onTrack ? 'on track' : 'change');
-      var act = a === 'on track' ? '<span class="badge ok">On track</span>' : a === 'hold' ? '<span class="badge plain" title="Off the expected path, but the re-plan is within the dead band: recent changes are still taking effect">Hold — effects arriving</span>' : '<span class="badge warn">Change to ' + fmt(x.newRelease) + ' cfs</span>';
-      return '<tr><th>' + esc(x.name) + '</th><td class="mono">' + fmt(x.expectE, 1) + ' / ' + fmt(x.pool, 1) + ' <span class="hint">' + signed(x.dE, 1) + '</span></td><td class="mono">' + fmt(x.expectQ) + ' / ' + fmt(x.Q) + ' <span class="hint">' + signed(x.dQ, 0) + '</span></td><td>' + act + '</td></tr>';
+  // One dense row per project: status · project · now → by 24:00 · change · why · river checkpoints. Click a row
+  // for its hourly steps, the full reasoning, the minimum, ramp limits and the 12:00 check.
+  function summaryHTML(s, doc, key) {
+    var pts = (s.basin && s.basin.points) || [];
+    var rows = s.projects.map(function (p) {
+      var stt = statusOf(p), id = key + ':' + p.code;
+      if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="4" class="na">' + esc(p.error) + '</td></tr>';
+      var d = p.release24 - p.Q0, ck = checkFor(doc, p), a = ck ? actionOf(ck) : null;
+      var act = a === 'change' ? ' <span class="badge warn" title="12:00 check: off track; re-planned release">noon: ' + fmt(ck.newRelease) + '</span>' : a === 'hold' ? ' <span class="badge plain" title="12:00 check: off the expected path, but the re-plan is within the dead band; recent changes are still taking effect">noon: hold</span>' : '';
+      var op = !!st.open[id];
+      return '<tr class="sc3-row' + (op ? ' open' : '') + '" data-sc3-row="' + esc(id) + '" tabindex="0" aria-expanded="' + op + '"><td><span class="light ' + stt.level + '" title="' + esc(stt.label) + '"></span></td>' +
+        '<th>' + esc(p.name) + '</th><td class="mono num">' + fmt(p.Q0) + ' → <b class="sc3-sug">' + fmt(p.release24) + '</b></td>' +
+        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
+        '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="5">' + detailHTML(s, p, ck) + '</td></tr>';
     }).join('');
-    var off = c.projects.filter(function (x) { return (x.action || (x.onTrack ? 'on track' : 'change')) === 'change'; }).length;
-    return '<h4 class="sc2-h">12:00 check — ' + esc(stamp(c.at)) + ' · ' + (off ? off + ' project' + (off > 1 ? 's' : '') + ' need a change' : 'no changes needed') + '</h4>' +
-      '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>Pool ft expected / now</th><th>Outflow cfs scheduled / now</th><th>Action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="hint">On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. Off track but the re-plan is within 100 cfs / 10% of the schedule: hold — the effects of recent changes take hours to days to show. Otherwise “Change to” the release re-planned from noon to the same targets.</p>';
+    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    // The basin once, in one line: each checkpoint's projected flow (minimum, risk).
+    var b = s.basin || {}, river = pts.filter(function (x) { return x.projected != null; }).map(function (x) {
+      return '<span class="sc3-bp' + (riskOf(x) ? ' risk' : '') + '">' + esc(x.name.replace(/^(Willamette at|Middle Fork at|Coast Fork near|McKenzie near|North Santiam at|Santiam at) /, '')) + ' ' + fmt(x.projected) + (x.minimum ? ' <span class="hint">min ' + fmt(x.minimum) + '</span>' : '') + (x.flag ? ' <span class="badge ' + (riskOf(x) ? 'warn' : 'plain') + '">' + esc(x.flag) + '</span>' : '') + '</span>';
+    }).join(' · ');
+    if (river) h += '<p class="sc3-basin"><b>Rivers once today’s releases arrive, cfs:</b> ' + river + '</p>';
+    if ((b.notes || []).length) h += '<ul class="sc3-notes">' + b.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+    return h;
+  }
+
+  // Header line for the 12:00 check (details per project are in each row).
+  function checkLine(doc) {
+    var c = doc.check;
+    if (!c) return '<span class="hint" title="The daily job checks the schedule against live data at noon">12:00 check not run yet</span>';
+    var off = c.projects.filter(function (x) { return actionOf(x) === 'change'; }).length;
+    return '<span title="On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. Off track but the re-plan is within 100 cfs / 10%: hold — recent changes take hours to days to show. Otherwise the release is re-planned from noon (noon: cfs in the row).">12:00 check ' + esc(hm(c.at)) + ': ' +
+      (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
 
   function confirmHTML(doc) {
     var k = 'wvhd:sched-confirm:' + doc.date, v = null;
     try { v = localStorage.getItem(k); } catch (e) { /* blocked */ }
-    return '<div class="sc2-confirm">' + (v ? '<span class="badge ok">Confirmed by you ' + esc(stamp(+v)) + '</span> <button type="button" class="btn small" data-sc2="unconfirm">Undo</button>'
-      : '<button type="button" class="btn" data-sc2="confirm">Confirm this schedule</button> <span class="hint">recorded in this browser</span>') + '</div>';
+    return v ? '<span class="badge ok" title="Recorded in this browser">Confirmed ' + esc(hm(+v)) + '</span> <button type="button" class="btn small" data-sc2="unconfirm">Undo</button>'
+      : '<button type="button" class="btn small" data-sc2="confirm" title="Recorded in this browser">Confirm</button>';
   }
 
   function methodsHTML() {
@@ -140,18 +182,19 @@
   function render() {
     if (!st.el) return;
     var body = st.el.querySelector('.view-body'), h = '';
-    h += '<p class="sch-note"><b>Planning aid, not an operating schedule.</b> Suggested outflow for each project from the targets, published minimum flows, the forecast, and the river downstream. Verify with the USACE Reservoir Control Center.</p>';
     var doc = st.issued;
-    if (st.issuedErr && !doc) h += '<p class="na">No issued schedule yet (' + esc(st.issuedErr) + '). The daily job publishes one at 00:00 Pacific; meanwhile use “Recompute now” below.</p>';
+    if (st.issuedErr && !doc) h += '<p class="na">No issued schedule yet (' + esc(st.issuedErr) + '). The daily job publishes one at 00:00 Pacific; meanwhile open “Options · recompute from live data”.</p>';
     else if (!doc) h += '<p class="na loading">Loading today’s schedule…</p>';
     else {
       var s = doc.schedule, isToday = doc.date === today();
-      h += '<h3 class="sc2-title">Schedule for ' + esc(day(s.t0)) + ' <span class="hint">issued ' + esc(stamp(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span></h3>';
-      h += scheduleHTML(s) + checkHTML(doc) + confirmHTML(doc);
+      h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
+        '<span class="sc3-sep">·</span>' + checkLine(doc) + '<span class="sc3-conf">' + confirmHTML(doc) + '</span></div>';
+      h += summaryHTML(s, doc, 'i');
     }
+    h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
+    h += '<details class="sc2-sec"' + (st.live || st.liveBusy ? ' open' : '') + '><summary>Options · recompute from live data</summary>' + liveControls() +
+      (st.liveBusy ? '<p class="na loading">Gathering ratings, rule curves, targets, forecasts, river flows and 10 years of history…</p>' : st.live ? (st.live.error ? '<p class="na">' + esc(st.live.error) + '</p>' : '<p class="hint">Computed ' + esc(stamp(st.live.at)) + ' from ' + esc(stamp(st.live.s.t0)) + '.</p>' + summaryHTML(st.live.s, null, 'l')) : '') + '</details>';
     h += methodsHTML();
-    h += '<details class="sc2-sec"' + (st.live || st.liveBusy ? ' open' : '') + '><summary>Recompute now from live data</summary>' + liveControls() +
-      (st.liveBusy ? '<p class="na loading">Gathering ratings, rule curves, targets, forecasts, river flows and 10 years of history…</p>' : st.live ? (st.live.error ? '<p class="na">' + esc(st.live.error) + '</p>' : '<p class="hint">Computed ' + esc(stamp(st.live.at)) + ' from ' + esc(stamp(st.live.s.t0)) + '.</p>' + scheduleHTML(st.live.s)) : '') + '</details>';
     h += '<details class="sc2-sec"><summary>Backtest: last year, day by day</summary>' + backtestHTML() + '</details>';
     body.innerHTML = h;
   }
@@ -164,14 +207,29 @@
       .then(function (j) { st.back = j; }, function () { st.back = null; }).then(render);
   }
 
+  function toggleRow(row) {
+    var id = row.getAttribute('data-sc3-row'), d = st.el.querySelector('[data-sc3-detail="' + id + '"]');
+    if (!d) return;
+    d.hidden = !d.hidden;
+    st.open[id] = !d.hidden;
+    row.setAttribute('aria-expanded', String(!d.hidden));
+    row.classList.toggle('open', !d.hidden);
+  }
+
   function bind() {
     st.el.addEventListener('click', function (e) {
+      var row = e.target.closest && e.target.closest('[data-sc3-row]');
+      if (row) { toggleRow(row); return; }
       var b = e.target.closest && e.target.closest('[data-sc2]');
       if (!b) return;
       var a = b.getAttribute('data-sc2'), k = st.issued ? 'wvhd:sched-confirm:' + st.issued.date : null;
       if (a === 'live') runLive();
       else if (a === 'confirm' && k) { try { localStorage.setItem(k, String(Date.now())); } catch (x) { /* blocked */ } render(); }
       else if (a === 'unconfirm' && k) { try { localStorage.removeItem(k); } catch (x) { /* blocked */ } render(); }
+    });
+    st.el.addEventListener('keydown', function (e) {
+      var row = e.target.closest && e.target.closest('[data-sc3-row]');
+      if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleRow(row); }
     });
     st.el.addEventListener('change', function (e) {
       var k = e.target.getAttribute && e.target.getAttribute('data-cfg');
@@ -180,7 +238,8 @@
       saveCfg();
     });
     document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'schedule') load(); });
+    document.addEventListener('hydro:data', function () { if (st.el && st.issued && !st.el.closest('[hidden]')) render(); });   // lights follow the board
   }
 
-  H.views.schedule = { title: 'Automatic Schedule', render: function (el) { st.el = el; bind(); render(); load(); } };
+  H.views.schedule = { title: 'Automatic Schedule', render: function (el) { st.el = el; bind(); render(); load(); }, _statusOf: statusOf, _shortWhy: shortWhy, _riverCell: riverCell };
 })(typeof self !== 'undefined' ? self : this);
