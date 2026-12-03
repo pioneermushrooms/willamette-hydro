@@ -171,7 +171,10 @@
     BLU: { site: '14162200', name: 'BLUO · Blue River blw Blue River Dam', note: 'immediately below Blue River Dam' },
     GPR: { site: '14187200', name: 'FOSO · South Santiam at Foster', note: 'Green Peter releases into Foster Lake; first gage is below Foster Dam' },
     COT: { site: '14153500', name: 'COTO · Coast Fork Willamette blw Cottage Grove Dam', note: 'immediately below Cottage Grove Dam' },
-    DOR: { site: '14155500', name: 'DORO · Row River nr Cottage Grove', note: 'immediately below Dorena Dam' }
+    DOR: { site: '14155500', name: 'DORO · Row River nr Cottage Grove', note: 'immediately below Dorena Dam' },
+    DET: { site: '14181500', name: 'NIAO · North Santiam at Niagara', note: 'Detroit releases into Big Cliff; first gage is below Big Cliff Dam' },
+    BCL: { site: '14181500', name: 'NIAO · North Santiam at Niagara', note: 'a few miles below Big Cliff Dam' },
+    FOS: { site: '14187200', name: 'FOSO · South Santiam at Foster', note: 'immediately below Foster Dam' }
   };
   function stageFields() {
     var g = RAMP_GAGE[st.code];

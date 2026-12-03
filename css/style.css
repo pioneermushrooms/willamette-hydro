@@ -1975,3 +1975,6 @@ html, body { overflow-x: clip; }
 /* Pool rate (ft/hr) on the board and the trend card */
 .rate-up { color: var(--cyan); }
 .rate-dn { color: var(--amber); }
+
+/* 13 project tabs (with the Santiam): share the strip's width at the 2x size; narrow screens scroll */
+.ws-tab { flex: 1 0 max-content; justify-content: center; padding-left: 10px; padding-right: 10px; }

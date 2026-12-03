@@ -49,13 +49,14 @@ const eug = H.stations.find((s) => s.id === 'willamette-eugene');
 check(!eug.params.includes('flow') && eug.primary === 'stage', 'Eugene has no discharge; charts stage');
 check(H.stations.find((s) => s.id === 'mckenzie-coburg').name === 'McKenzie near Coburg', 'Coburg label');
 
-const expectProjects = { 'lookout-point': 'LOP', 'hills-creek': 'HCR', dexter: 'DEX', 'green-peter': 'GPR', cougar: 'CGR', 'fern-ridge': 'FRN', 'cottage-grove': 'COT', dorena: 'DOR', 'fall-creek': 'FAL', 'blue-river': 'BLU' };
-const hydro = ['LOP', 'HCR', 'DEX', 'GPR', 'CGR'];
+const expectProjects = { 'lookout-point': 'LOP', 'hills-creek': 'HCR', dexter: 'DEX', 'green-peter': 'GPR', cougar: 'CGR', 'fern-ridge': 'FRN', 'cottage-grove': 'COT', dorena: 'DOR', 'fall-creek': 'FAL', 'blue-river': 'BLU', detroit: 'DET', 'big-cliff': 'BCL', foster: 'FOS' };
+const hydro = ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'DET', 'BCL', 'FOS'];
 const consLimits = {
   LOP: [825.0, 926.0, 113619, 438179], HCR: [1448.0, 1541.0, 155400, 350000], GPR: [922.0, 1010.0, 165628, 424402],
-  CGR: [1532.0, 1690.0, 52200, 189000], COT: [750.0, 790.0, 3140, 31780], DOR: [770.5, 832.0, 7100, 72100], FRN: [353.0, 373.5, 2800, 97280]
+  CGR: [1532.0, 1690.0, 52200, 189000], COT: [750.0, 790.0, 3140, 31780], DOR: [770.5, 832.0, 7100, 72100], FRN: [353.0, 373.5, 2800, 97280],
+  DET: [1450.0, 1563.5, 148267, 428754], FOS: [613.0, 637.0, 31100, 55901]
 };
-check(H.projects.length === 10, '10 USACE projects');
+check(H.projects.length === 13, '13 USACE projects (10 + the Santiam: Detroit, Big Cliff, Foster)');
 ['FAL', 'COT', 'DOR', 'FRN', 'BLU', 'CGR', 'LOP', 'DEX', 'HCR'].forEach((c) => check(H.projects.some((p) => p.code === c), 'required project present: ' + c));
 H.projects.forEach((p) => {
   const pre = 'project ' + p.code + ': ';
@@ -66,13 +67,13 @@ H.projects.forEach((p) => {
     .forEach((k) => check(!(k in p), pre + 'no invented field "' + k + '"'));
   check(p.series.elev.name === p.code + '.Elev-Forebay.Inst.0.0.MIXED-REV', pre + 'elevation series name');
   check(p.series.rule.name === p.code + '.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC', pre + 'rule-curve series name');
-  const cbt = p.code === 'LOP' || p.code === 'GPR';
+  const cbt = p.code === 'LOP' || p.code === 'GPR' || p.code === 'DET';
   check(p.series.out.name === (cbt ? p.code + '.Flow-Out.Ave.1Hour.1Hour.CBT-REV' : p.code + '.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV'), pre + 'outflow series name');
-  check(p.series.inflow.name === p.code + (cbt ? '.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV' : '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV'), pre + 'inflow series name');
+  check(p.series.inflow.name === (p.code === 'DET' ? 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV' : p.code + (cbt ? '.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV' : '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV')), pre + 'inflow series name');
   Object.values(p.series).forEach((sp) => { if (sp) check(!/Power|%-Full|Stor-Filled/.test(sp.name), pre + 'no restricted series ' + sp.name); });
-  if (p.code === 'DEX') {
-    check(p.cons === null && p.series.stor === null, 'DEX: no conservation pool / no storage series');
-    check(p.powerPool.elevBottom === 690 && p.powerPool.elevTop === 695, 'DEX: power pool band 690-695');
+  if (p.code === 'DEX' || p.code === 'BCL') {
+    check(p.cons === null && p.series.stor === null, pre + 'no conservation pool / no storage series (re-regulating)');
+    check(p.code === 'DEX' ? p.powerPool.elevBottom === 690 && p.powerPool.elevTop === 695 : p.powerPool.elevBottom === 1182 && p.powerPool.elevTop === 1206, pre + 'power pool band');
   } else if (p.consFromLevels) {
     check(p.cons === null && !p.powerPool, pre + 'conservation limits read from CWMS levels at runtime');
     check(p.series.stor.name === p.code + '.Stor.Inst.0.0.MIXED-COMPUTED-REV', pre + 'storage series name');
@@ -116,7 +117,7 @@ check(H.reservoirStatus(lop, mk(879, 5), now).label === 'STALE', 'status: stale 
   check(c.t.length === 4 && c.v[3] === 796 && c.usgsFrom === now - 2 * 3600e3 && c.cwmsLast === now - 9.5 * 3600e3 && H.continueWith(cw, null) === cw, 'continueWith: USACE series continued with USGS readings > 20 min newer');
   const d = { elev: cw, pool: c, rule: { t: [now - 3600e3], v: 796 } };
   check(H.reservoirStatus(lop, d, now).label !== 'STALE', 'status: pool carried on by the USGS lake gage is not stale');
-  check(Object.keys(H.LAKE_GAGE).length === 9 && !H.LAKE_GAGE.BLU, 'lake gages for 9 reservoirs (none at Blue River)');
+  check(Object.keys(H.LAKE_GAGE).length === 11 && !H.LAKE_GAGE.BLU && !H.LAKE_GAGE.BCL, 'lake gages for 11 reservoirs (none at Blue River or Big Cliff)');
 }
 check(H.reservoirStatus(lop, mk(879, 13), now).level === 'low', 'status: red when >12 h');
 check(H.reservoirStatus(lop, { elev: { t: [], v: [] } }, now).label === 'NO DATA', 'status: no data');
@@ -320,8 +321,8 @@ console.log('ratings');
     RT.cwmsUrl('LOP-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP').includes('Opening%2CElev-Forebay%3BFlow'), 'ratings: ids URL-encoded (; and ,)');
   check(RT.cwmsDefs('area', 'DEX').length === 0 && RT.cwmsDefs('area', 'LOP').length === 1 && RT.cwmsDefs('storage', 'DEX').length === 1, 'ratings: catalog (no DEX area)');
   const allR = RT.allDefs();
-  check(allR.filter((d) => d.group === 'storage').length === 10 && allR.filter((d) => d.group === 'area').length === 9 &&
-    allR.filter((d) => d.key === 'spillway').length === 8 && allR.filter((d) => d.group === 'usgs').length === 15, 'ratings: catalog counts storage 10 / area 9 / spillway 8 / USGS 15 (7 river gauges + 8 below-dam gages)');
+  check(allR.filter((d) => d.group === 'storage').length === 13 && allR.filter((d) => d.group === 'area').length === 12 &&
+    allR.filter((d) => d.key === 'spillway').length === 8 && allR.filter((d) => d.group === 'usgs').length === 16, 'ratings: catalog counts storage 13 / area 12 / spillway 8 / USGS 16 (7 river gauges + 9 below-dam gages)');
 }
 
 // ---- 2f. TDG, SNOTEL, ODEQ (fixtures) -----------------------------------------------------
@@ -363,10 +364,10 @@ console.log('tdg / snotel / odeq');
     check(al.length === 2 && al[0].fire && !al[1].fire, 'hazards: NWS alerts kept only for the basin; fire weather flagged');
     check(HZ.fireStatus([], []).level === 'ok' && HZ.fireStatus(fires, []).level === 'alert' && HZ.fireStatus([], [al[0]]).level === 'alert' && HZ.fireStatus([Object.assign({}, fires[0], { near: { mi: 40 } })], []).level === 'watch', 'hazards: fire card level');
     check(/WFIGS_Incident_Locations_Current\/FeatureServer\/0\/query\?/.test(HZ.fireUrl()) && /geometry=-124\.1%2C43%2C-121\.4%2C44\.9/.test(HZ.fireUrl()), 'hazards: WFIGS query URL with the basin box');
-    // Lat/lon -> Basin Schematic: least-squares affine fit through the 10 dams (+ local correction near them)
+    // Lat/lon -> Basin Schematic: least-squares affine fit through the 13 dams (+ local correction near them)
     const WX = require('./js/weather.js'), F = HZ.schematicFit();
     const damPt = (code) => WX.BASINS[code].pts[0], node = (code) => H.projects.find((p) => p.code === code).map;
-    check(F && F.residuals.length === 10 && F.rms < 40 && F.residuals.every((r) => r.d < 60), 'hazards: schematic affine fit through all 10 dams, RMS residual ' + (F ? F.rms.toFixed(1) : '?') + ' (schematic is not to scale)');
+    check(F && F.residuals.length === 13 && F.rms < 50 && F.residuals.every((r) => r.d < 75), 'hazards: schematic affine fit through all 13 dams, RMS residual ' + (F ? F.rms.toFixed(1) : '?') + ' (schematic is not to scale)');
     check(H.projects.filter((p) => p.code !== 'LOP' && p.code !== 'DEX').every((p) => { const q = HZ.toSchematic(damPt(p.code)[0], damPt(p.code)[1]); return Math.hypot(q.x - p.map.x, q.y - p.map.y) < 3; }), 'hazards: toSchematic puts each dam on its node (corrected)');
     const ld = HZ.toSchematic(damPt('LOP')[0], damPt('LOP')[1]), lop2 = node('LOP'), dex2 = node('DEX');
     check(Math.hypot(ld.x - (lop2.x + dex2.x) / 2, ld.y - (lop2.y + dex2.y) / 2) < 3, 'hazards: shared LOP/DEX lat/lon lands between their two nodes');
@@ -445,13 +446,13 @@ console.log('tdg / snotel / odeq');
     const cl = D.parseUsgs(D.usgsApiToLegacy(cf, {}, null));
     check(cf.length === 2 && cl['14166000'].flow.v.length === 1 && cl['14166000'].flow.t[0] === Date.UTC(2026, 10, 30, 5, 20) && cl['14166000'].flow.q[0] === 'A,ICE', 'usgs api: CSV rows parse to the same series (quoted fields, blanks dropped, space-separated time)');
     const cot = D.projects.filter((p) => p.code === 'COT')[0], gpr = D.projects.filter((p) => p.code === 'GPR')[0];
-    check(cot.gage && cot.gage.site === '14153500' && cot.gage.short === 'COTO' && D.projects.filter((p) => p.code === 'FRN')[0].gage.site === '14169000' && D.projects.filter((p) => p.gage).length === 8 && !gpr.gage && /14153500/.test(D.usgsUrl()) && /14162200/.test(D.usgsUrl(null, 3)), 'below-dam gages: COTO on Cottage Grove, none for Green Peter, included in the USGS request');
+    check(cot.gage && cot.gage.site === '14153500' && cot.gage.short === 'COTO' && D.projects.filter((p) => p.code === 'FRN')[0].gage.site === '14169000' && D.projects.filter((p) => p.gage).length === 10 && !gpr.gage && /14153500/.test(D.usgsUrl()) && /14162200/.test(D.usgsUrl(null, 3)), 'below-dam gages: COTO on Cottage Grove, none for Green Peter, included in the USGS request');
   }
 
   // Basin precipitation (js/weather.js)
   {
     const WX = require('./js/weather.js'), Hr = 3600e3, T0 = Date.UTC(2026, 10, 27, 0);
-    check(WX.CODES.length === 10 && WX.CODES.every((c) => WX.BASINS[c].area > 0 && WX.BASINS[c].pts.length === 2), 'weather: 10 projects with area and 2 points');
+    check(WX.CODES.length === 13 && WX.CODES.every((c) => WX.BASINS[c].area > 0 && WX.BASINS[c].pts.length === 2), 'weather: 13 projects with area and 2 points');
     const u = WX.url(['BLU', 'CGR'], 3, 3);
     check(/latitude=44\.17,44\.23,44\.13,43\.98&/.test(u) && /past_days=3&forecast_days=3/.test(u) && /precipitation_unit=inch/.test(u), 'weather: request URL lists both points per project');
     // two points per project, averaged; negative values floored
@@ -677,7 +678,7 @@ console.log('snapshot / history');
   check(/sites=14145100,14145500|parameterCd=/.test(SN.usgsUrl()) && /period=PT3H/.test(SN.usgsUrl()), 'snapshot: one USGS request, last 3 h');
   // history
   check(HI.RANGES['30d'] === 30 && HI.RANGES['6m'] === 182 && HI.RANGES['1y'] === 365, 'history: ranges 30 D / 6 MO / 1 YR');
-  check(Object.keys(HI.LAKE_SITE).length === 8 && HI.LAKE_SITE.LOP === '14149000' && HI.LAKE_SITE.FRN === '14168000', 'history: USGS lake gage for all 8 projects');
+  check(Object.keys(HI.LAKE_SITE).length === 10 && HI.LAKE_SITE.LOP === '14149000' && HI.LAKE_SITE.FRN === '14168000', 'history: USGS lake gage for the 10 projects that have one');
   check(HI.pacificMidnight(2026, 11, 1) === Date.parse('2026-11-01T07:00:00Z') && HI.pacificMidnight(2026, 12, 1) === Date.parse('2026-12-01T08:00:00Z'), 'history: Pacific midnight (PDT and PST)');
   check(HI.dvTime('2026-10-29T00:00:00.000', true) === Date.parse('2026-10-30T07:00:00Z'), 'history: USGS 24:00 observation stamped at end of day');
   const mt = HI.monthTicks(Date.parse('2026-05-01T00:00:00Z'), Date.parse('2026-10-31T00:00:00Z'));
@@ -886,7 +887,7 @@ console.log('layers');
   check(LY.TARGETS.CGR.idKey === 'injunctionTarget' && LY.TARGETS.HCR.idKey === 'interimRisk' && !LY.TARGETS.DEX, 'layers: published targets for LOP/GPR/CGR (injunction) and HCR (IRRM)');
   const res = H0.projects.find((p) => p.code === 'CGR'), riv = H0.stations.find((s) => s.id === 'middle-fork-jasper'), eug = H0.stations.find((s) => s.id === 'willamette-eugene');
   check(LY.stripsFor(res).map((x) => x.key).join() === 'flows,gageht,temp,turb,tdg,precip', 'layers: reservoir strips = inflow/outflow, gage height, temp, turbidity, TDG, basin precipitation');
-  check(H0.projects.filter((p) => p.gage || p.tail).length === 10 && H0.projects.find((p) => p.code === 'LOP').series.tail.name === 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV' && H0.projects.find((p) => p.code === 'GPR').tail.name === 'Foster pool', 'data: every project has a below-dam level (USGS gage height, or tailwater pool for LOP/GPR)');
+  check(H0.projects.filter((p) => p.gage || p.tail).length === 13 && H0.projects.find((p) => p.code === 'LOP').series.tail.name === 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV' && H0.projects.find((p) => p.code === 'GPR').tail.name === 'Foster pool', 'data: every project has a below-dam level (USGS gage height, or tailwater pool for LOP/GPR)');
   check(LY.stripsFor(riv, 'flow').map((x) => x.key).join() === 'stage,temp,turb' && LY.stripsFor(eug, 'stage').map((x) => x.key).join() === 'temp,turb', 'layers: river strips exclude the main parameter (and flow where none is published)');
   check(LY.PCODE.turb === '63680' && LY.PCODE.temp === '00010' && LY.TDG.DEX && LY.TDG.CGR && LY.BELOW_DAM.CGR.site === '14159500', 'layers: USGS turbidity 63680 / temp 00010; TDG for DEX, CGR; CGR downstream gage 14159500');
   check(LY.CHART_TOGGLES.filter((t) => t.on).map((t) => t.key).join() === 'rule,target' && LY.STRIPS.reservoir.filter((t) => t.on).map((t) => t.key).join() === 'flows,gageht,precip', 'layers: defaults (rule curve, target; 30-yr bands off; inflow/outflow, gage height and precipitation strips)');
@@ -1219,41 +1220,57 @@ async function links() {
   const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
   const inp = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
     projects: { HCR: { name: 'Hills Creek', rating: rat, pool: { v: 760, t: t0 }, Q0: 500, inflowMean: 500, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null },
-      GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
+      FRN: { name: 'Fern Ridge', rating: rat, consBottom: 0, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
     gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
-  const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'GPR')[0];
+  const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'FRN')[0];
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
   check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 === 1300 && Math.round(salem.projected) === 8000 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
-    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Green Peter here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
   // Same shortfall in early June: the stored water must last to 1 Nov, so the raise is limited to the season's share.
-  const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.GPR.consBottom = 30000;
-  inpJ.projects.GPR.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;
-  const gJ = EN.build(inpJ).projects.filter((p) => p.code === 'GPR')[0], capJ = (45000 - 30000) / ((Date.UTC(2026, 10, 1) - tj) / 3600e3 * 3600 / 43560);
+  const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.FRN.consBottom = 30000;
+  inpJ.projects.FRN.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;
+  const gJ = EN.build(inpJ).projects.filter((p) => p.code === 'FRN')[0], capJ = (45000 - 30000) / ((Date.UTC(2026, 10, 1) - tj) / 3600e3 * 3600 / 43560);
   check(gJ.release24 - 300 > 0 && gJ.release24 - 300 <= capJ + 60 && gJ.Efinal > 744, 'engine: in June a Salem shortfall draws only the season’s share of stored water (it has to last to 1 Nov)');
   check(hcr.steps.length >= 1 && hcr.steps.every((x) => (x.from - t0) % 3600e3 === 0 && (x.to - t0) % 3600e3 === 0) && hcr.steps[0].from === t0 && hcr.steps[hcr.steps.length - 1].to === t0 + 24 * 3600e3,
     'engine: the daily table covers 00:00–24:00 in whole hours');
   const ck = EN.check(s, { HCR: { pool: { v: hcr.expect.E[12] + 0.1 }, Q0: hcr.expect.O[12] }, GPR: { pool: { v: gpr.expect.E[12] - 1 }, Q0: 300 } }, t0 + 12 * 3600e3);
-  check(ck.hour === 12 && ck.projects.filter((p) => p.code === 'HCR')[0].onTrack && !ck.projects.filter((p) => p.code === 'GPR')[0].onTrack, 'engine: 12:00 check flags a project off its expected pool / outflow');
+  check(ck.hour === 12 && ck.projects.filter((p) => p.code === 'HCR')[0].onTrack && !ck.projects.filter((p) => p.code === 'FRN')[0].onTrack, 'engine: 12:00 check flags a project off its expected pool / outflow');
   const tb = EN.table({ out: [1000, 900, 800, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 800, 800] }, 0, 24);
   check(tb.length === 3 && tb[0].q0 === 1000 && tb[0].q1 === 700 && tb[0].to === 3 * 3600e3 && tb[1].q0 === 700 && tb[1].to === 23 * 3600e3 && tb[2].q0 === 800, 'engine: ramps collapse to one row, holds to another');
+}
+
+// ---- Schedule engine: the Santiam (Detroit -> Big Cliff, Green Peter -> Foster) ----
+{
+  const EN = require('./js/schedule-engine.js'), t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [0, 2000], ys: [0, 2000000] }, small = { xs: [0, 2000], ys: [0, 20000] };
+  const P = (name, r, pool, q, inflow, rule) => ({ name, rating: r, consBottom: 0, pool: { v: pool, t: t0 }, Q0: q, inflowMean: inflow, fc: null, ruleNow: rule, ruleEnd: rule, pubEnd: null, hist: null });
+  const inp = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
+    projects: { DET: P('Detroit', rat, 1500, 1200, 1200, 1500), BCL: P('Big Cliff', small, 1190, 1250, 1250, 1190), GPR: P('Green Peter', rat, 1000, 1200, 1200, 1000), FOS: P('Foster', small, 620, 1500, 1500, 620) },
+    gauges: { salem: { name: 'Salem', now: 6000, action: 90000 }, albany: { name: 'Albany', now: 6000, action: 90000 } } };
+  const s = EN.build(inp), g = (c) => s.projects.filter((p) => p.code === c)[0];
+  const det = g('DET'), bcl = g('BCL'), gpr = g('GPR'), fos = g('FOS'), salem = s.basin.points.filter((p) => p.id === 'salem')[0];
+  check(det.release24 > 1200 && gpr.release24 > 1200 && bcl.reasons.some((r) => /from Detroit/.test(r)) && fos.reasons.some((r) => /from Green Peter/.test(r)) &&
+    Math.round(bcl.release24 - 1250) === Math.round(det.release24 - 1200) && Math.round(salem.projected) >= 8000 && /Detroit’s schedule/.test(bcl.inflowSrc),
+    'engine: a Salem shortfall is met from Detroit and Green Peter storage, passing through Big Cliff and Foster hour by hour');
+  check(EN.POINTS.filter((p) => p.id === 'salem')[0].codes.join() === 'DEX,FAL,COT,DOR,CGR,BLU,FRN,BCL,FOS' && EN.POINTS.some((p) => p.id === 'jefferson' && p.site === '14189000'),
+    'engine: Salem counts the Santiam (Big Cliff, Foster releases); Santiam at Jefferson is a control point');
 }
 
 // ---- Schedule engine: travel time and dead band ----
 {
   const EN = require('./js/schedule-engine.js'), t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
   const base = (extra) => Object.assign({ t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
-    projects: { GPR: { name: 'Green Peter', rating: rat, pool: { v: 745, t: t0 }, Q0: 1300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null,
+    projects: { FRN: { name: 'Fern Ridge', rating: rat, pool: { v: 745, t: t0 }, Q0: 1300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null,
       outHist: { t: [t0 - 48 * 3600e3, t0 - 6 * 3600e3], v: [300, 1300] } } },
     gauges: { salem: { name: 'Salem', now: 7000, action: 90000 }, albany: { name: 'Albany', now: 6000, action: 90000 } } }, extra || {});
-  // Green Peter went 300 -> 1,300 cfs 6 h ago; Salem (30 h away) has not seen it yet: the projection counts it in transit.
+  // Fern Ridge went 300 -> 1,300 cfs 6 h ago; Salem (30 h away) has not seen it yet: the projection counts it in transit.
   const hi = { salem: { name: 'Salem', now: 20000, action: 90000 }, albany: { name: 'Albany', now: 15000, action: 90000 } };
-  const withH = EN.build(base({ gauges: hi })), noHist = base({ gauges: hi }); delete noHist.projects.GPR.outHist;
+  const withH = EN.build(base({ gauges: hi })), noHist = base({ gauges: hi }); delete noHist.projects.FRN.outHist;
   const without = EN.build(noHist), sw = withH.basin.points.filter((p) => p.id === 'salem')[0], so = without.basin.points.filter((p) => p.id === 'salem')[0];
-  check(Math.round(sw.delta - so.delta) === 1000 && sw.arrives === t0 + 54 * 3600e3, 'schedule: a release change still in transit (made 6 h ago, Salem 30 h away) counts toward the river point');
+  check(Math.round(sw.delta - so.delta) === 1000 && sw.arrives === t0 + 52 * 3600e3, 'schedule: a release change still in transit (made 6 h ago, Salem 28 h away) counts toward the river point');
   // Dead band: yesterday planned a release close to today's plan -> keep yesterday's.
   const plain = EN.build(base({ gauges: {} })).projects[0].release24;
-  const s2 = EN.build(base({ prev: { GPR: plain + 60 }, deadband: 100, gauges: {} })), g2 = s2.projects[0];
-  const s3 = EN.build(base({ prev: { GPR: plain + 400 }, deadband: 100, gauges: {} })).projects[0];
+  const s2 = EN.build(base({ prev: { FRN: plain + 60 }, deadband: 100, gauges: {} })), g2 = s2.projects[0];
+  const s3 = EN.build(base({ prev: { FRN: plain + 400 }, deadband: 100, gauges: {} })).projects[0];
   check(g2.held && g2.release24 === plain + 60 && g2.reasons.some((r) => /Held at yesterday/.test(r)) && !s3.held && s3.release24 === plain, 'schedule: within the dead band yesterday’s planned release is kept; beyond it, the new plan');
   const c = EN.decide({ projects: [{ code: 'A', onTrack: false, expectQ: 1000 }, { code: 'B', onTrack: false, expectQ: 1000 }, { code: 'C', onTrack: true, expectQ: 500 }] }, { A: 1060, B: 1500, C: 400 }, 100);
   check(c.projects[0].action === 'hold' && c.projects[1].action === 'change' && c.projects[2].action === 'on track', 'schedule: 12:00 check holds small differences (effects still arriving), changes large ones');
