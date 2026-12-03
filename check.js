@@ -1315,3 +1315,55 @@ async function links() {
   const c = EN.decide({ projects: [{ code: 'A', onTrack: false, expectQ: 1000 }, { code: 'B', onTrack: false, expectQ: 1000 }, { code: 'C', onTrack: true, expectQ: 500 }] }, { A: 1060, B: 1500, C: 400 }, 100);
   check(c.projects[0].action === 'hold' && c.projects[1].action === 'change' && c.projects[2].action === 'on track', 'schedule: 12:00 check holds small differences (effects still arriving), changes large ones');
 }
+
+// ---- Schedule: real-data regression (data/schedule/fixtures/backtest-inputs.json.gz) ----
+// One year of real CWMS / USGS inputs (2025-11 to 2026-12, scripts/schedule-fixture.js), replayed offline over three
+// three-week windows: the December 2025 flood, the May refill (Foster fills to 637 ft), the August drawdown.
+// The thresholds fail on the phantom-water bugs fixed in Dec 2026 (Big Cliff / Foster pools drifting 10–25 ft).
+{
+  const FX = require('./scripts/schedule-fixture.js'), BT = require('./scripts/schedule-backtest.js'), { pacificMidnight } = require('./scripts/schedule.js');
+  const fx = FX.load(), f = fx.packed, H6 = 6 * 3600e3, CODES = Object.keys(f.projects);
+  // Data quality of the fixture itself.
+  const q = [];
+  CODES.forEach((c) => {
+    const p = f.projects[c], xs = p.rating && p.rating.xs, ys = p.rating && p.rating.ys;
+    if (!xs || !xs.every((x, i) => !i || x > xs[i - 1]) || !ys.every((y, i) => !i || y >= ys[i - 1])) q.push(c + ' rating not monotonic');
+    ['elev', 'out', 'inflow'].forEach((k) => {
+      const s = p[k], v = s.v, n = v.length;
+      let nul = 0, gap = 0, maxGap = 0, run = 1, maxRun = 1;
+      for (let i = 0; i < n; i++) {
+        if (v[i] == null) { nul++; maxGap = Math.max(maxGap, ++gap); continue; }
+        gap = 0; if (i && v[i] === v[i - 1]) maxRun = Math.max(maxRun, ++run); else run = 1;
+        if (!isFinite(v[i])) q.push(c + ' ' + k + ' not finite');
+      }
+      if (s.dt !== H6 || n < 1400) q.push(c + ' ' + k + ' not 6-hourly for a year');
+      if (nul / n > 0.03) q.push(c + ' ' + k + ' ' + nul + ' gaps');
+      if (maxGap * 6 > 7 * 24) q.push(c + ' ' + k + ' gap of ' + maxGap * 6 + ' h');
+      if (k === 'inflow' && maxRun * 6 > 48) q.push(c + ' inflow flat for ' + maxRun * 6 + ' h');
+      const vv = v.filter((x) => x != null), lo = Math.min.apply(null, vv), hi = Math.max.apply(null, vv);
+      if (k === 'elev' && (lo < xs[0] || hi > xs[xs.length - 1])) q.push(c + ' pool ' + lo + '–' + hi + ' ft outside its rating ' + xs[0] + '–' + xs[xs.length - 1]);
+      if (k === 'out' && (lo < 0 || hi > 100000)) q.push(c + ' release ' + lo + '–' + hi + ' cfs');
+      if (k === 'inflow' && (lo < -1000 || hi > 100000 || vv.filter((x) => x < 0).length / vv.length > 0.35)) q.push(c + ' inflow ' + lo + '–' + hi + ' cfs');
+    });
+    const r = p.rule.v.filter((x) => x != null);
+    if (!r.length || Math.min.apply(null, r) < xs[0] || Math.max.apply(null, r) > xs[xs.length - 1]) q.push(c + ' rule curve outside its rating');
+  });
+  ['salem', 'albany'].forEach((k) => { const s = fx.ms[k]; if (s.t.length < 360 || !s.t.every((t, i) => !i || t > s.t[i - 1]) || Math.min.apply(null, s.v) < 1000 || Math.max.apply(null, s.v) > 500000) q.push(k + ' daily flows'); });
+  const sal = {}; fx.ms.salem.t.forEach((t, i) => { sal[t] = fx.ms.salem.v[i]; });
+  const both = fx.ms.albany.t.filter((t) => sal[t] != null), salemBelow = both.filter((t, i) => sal[t] < fx.ms.albany.v[fx.ms.albany.t.indexOf(t)]).length;
+  if (salemBelow > 0.05 * both.length) q.push('Salem below Albany (upstream) on ' + salemBelow + ' days');
+  check(CODES.length === 13 && q.length === 0, 'schedule fixture: 13 projects, 6-hourly year, gaps ≤ 7 days and ≤ 3%, no flat inflow, pools/rules inside their ratings, flows in range, Salem ≥ Albany' + (q.length ? ' — ' + q.join('; ') : ''));
+  const inp = BT.fromDoc(fx);
+  check(CODES.every((c) => ['elev', 'out', 'inflow', 'rule'].every((k) => inp.data[c][k].t.every((t, i, a) => !i || t > a[i - 1]))), 'schedule fixture: times strictly increasing after load (no repeated chunk-boundary readings)');
+  // Replay.
+  const w = (a, b) => [pacificMidnight(Date.parse(a + 'T12:00:00Z')), pacificMidnight(Date.parse(b + 'T12:00:00Z'))];
+  const r = BT.replay(inp, { windows: [w('2025-12-01', '2025-12-21'), w('2026-05-07', '2026-05-27'), w('2026-08-01', '2026-08-21')] });
+  const P = (c) => r.projects.filter((p) => p.code === c)[0], dg = r.diag;
+  const miss = ['DEX', 'BCL', 'FOS'].map((c) => c + ' ' + P(c).simTargetErr.toFixed(1) + '/' + P(c).actTargetErr.toFixed(1) + ' ft');
+  check(['DEX', 'BCL', 'FOS'].every((c) => P(c).days >= 60 && P(c).simTargetErr <= 2 * P(c).actTargetErr), 'schedule replay: re-regulating / downstream pools (Dexter, Big Cliff, Foster) stay within 2× the actual miss from target (' + miss.join(', ') + ')');
+  check(EN_CODES_ALL(r).every((c) => dg[c].pinnedHours <= 24), 'schedule replay: no simulated pool at an end of its storage table for more than 24 h per window set (' + EN_CODES_ALL(r).filter((c) => dg[c].pinnedHours).map((c) => c + ' ' + dg[c].pinnedHours + ' h').join(', ') + ')');
+  check(['DEX', 'BCL', 'FOS'].every((c) => dg[c].localAF > 0 && dg[c].phantomAF / dg[c].inflowAF <= 0.01), 'schedule replay: local inflow is clipped only as daily totals — water not in the record ≤ 1% of inflow (' + ['DEX', 'BCL', 'FOS'].map((c) => c + ' ' + (100 * dg[c].phantomAF / dg[c].inflowAF).toFixed(2) + '%').join(', ') + ')');
+  check(['salem', 'albany'].every((k) => r.basin[k].days >= 40 && r.basin[k].suggested >= r.basin[k].actual - 0.05), 'schedule replay: Salem / Albany minimum met with the suggested releases no worse than actual less 5 points (Salem ' + Math.round(100 * r.basin.salem.suggested) + '% vs ' + Math.round(100 * r.basin.salem.actual) + '%, Albany ' + Math.round(100 * r.basin.albany.suggested) + '% vs ' + Math.round(100 * r.basin.albany.actual) + '%)');
+  check(EN_CODES_ALL(r).every((c) => dg[c].belowFloor === 0), 'schedule replay: suggested daily release never below the engine’s own floor (days still ramping up to it excepted: ' + EN_CODES_ALL(r).filter((c) => dg[c].rampDays).map((c) => c + ' ' + dg[c].rampDays).join(', ') + ')');
+  function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
+}

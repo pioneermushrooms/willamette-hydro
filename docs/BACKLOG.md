@@ -8,6 +8,8 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 - [ ] Phone notifications via ntfy for alerts (offered, not yet decided) — (area: data)
 - [ ] Santiam modeling, remaining (BCL/FOS drift fixed on `claude/schedule-santiam`): DET release MAE still 658 cfs (3,445 in Dec: persistence inflow cannot see storms); DET's simulated pool runs ~10 ft below the actual pool in summer (draws for Salem) — (area: schedule)
 - [ ] Backtest "min met" for DEX/BCL/FOS always uses the BiOp high level; score against the level in force (storage ≥ 90% of rule) instead — (area: schedule)
+- [ ] CWMS chunked fetch (js/history.js cwmsChunks) repeats the reading at each chunk boundary: 12 duplicate times per series per year. The backtest now drops them (scripts/schedule-backtest.js dedupe); the site's own history charts may double-count them too — (area: data)
+- [ ] Computed inflow is often negative in 6-h means for small or shallow pools (Fern Ridge 29% of periods, down to −538 cfs; Cottage Grove 15%; Big Cliff 9%): storage-change noise. The engine clips the 24-h mean at zero; worth a note on the board's inflow display — (area: data)
 - [ ] Delete the temporary branch `claude/schedule-santiam-cache` (backtest input cache; the session proxy cannot delete branches) — (area: coordinator)
 - [ ] Confirm the 00:00 / 12:00 Pacific schedule runs keep landing on main — (area: data)
 - [ ] Cloud environment that allows cwms-data.usace.army.mil and api.waterdata.usgs.gov, so sessions can test live APIs without the probe workflow (owner approves from the app) — (area: coordinator)
@@ -15,6 +17,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 
 ## Done
 - 2026-12-03 Santiam schedule fixes (`claude/schedule-santiam`, awaiting merge): local inflow above a re-regulating dam from matching 24-h periods; Green Peter covers Foster's refill; the backtest clips local inflow per day, not per hour. Backtest BCL drift 23.7 → 2.9 ft, FOS 17.0 → 2.2 ft (actual 5.1 / 2.6), DET MAE 930 → 658 cfs. Salem 75% → 64% suggested (actual 66%): the old 75% counted water the hourly clip created. `--cache FILE` / `--out FILE` replay one fetched year offline.
+- 2026-12-03 Real-data schedule regression test: data/schedule/fixtures/backtest-inputs.json.gz (217 KB; one year, 13 projects, Salem/Albany; scripts/schedule-fixture.js builds it from a backtest cache), replayed in check.js over the Dec 2025 flood, May refill and Aug drawdown (~1.3 s), plus data-quality checks on the fixture.
 - 2026-12-03 CI check workflow, CLAUDE.md, this backlog.
 - 2026-12-03 Calculator auto-fills empty current conditions and waits for the storage table instead of failing.
 - 2026-12-03 Basin-wide rain outlook column (24 h with icon, 72/96 h, past 24 h) in the basin balance card.

@@ -86,6 +86,13 @@
     return { E: E, S: S };
   }
 
+  // Storage at the last hour of simulate() without the elevation lookups (same unclamped water balance).
+  function endStorage(S0, inflow, out) {
+    var S = S0;
+    for (var h = 0; h < out.length - 1; h++) S += ((inflow[h] || 0) - out[h]) * AF;
+    return S;
+  }
+
   // Step from a to b at most `ramp` per hour, then hold: hourly profile of n + 1 values.
   function rampTo(a, b, ramp, n) {
     var o = [], q = a;
@@ -240,7 +247,7 @@
       codes.forEach(function (c) { var u = FEEDS[c] && rows[FEEDS[c]] && rows[FEEDS[c]].out ? FEEDS[c] : c; if (list.indexOf(u) < 0) list.push(u); });
       var can = list.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
       if (!can.length) return 0;
-      var hours = inp.hours, endS = function (r) { return simulate(r.rt, r.S0, r.inflow, r.out).S[r.out.length - 1]; };
+      var hours = inp.hours, endS = function (r) { return endStorage(r.S0, r.inflow, r.out); };
       var room = can.map(function (r) {
         if (amount < 0) return Math.max(0, day1(r) - r.floor);
         // Stored water above the conservation-pool bottom is spread over the rest of the dry season (to 1 Nov),

@@ -45,13 +45,22 @@ H.projects.forEach((p) => { byCode[p.code] = p; });
 function at(s, t) { return s && s.t && s.t.length ? H.interpolate(s, t) : null; }
 function meanOver(s, a, b) { if (!s || !s.t) return null; let sum = 0, k = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b) { sum += s.v[i]; k++; } return k ? sum / k : null; }
 function hourly(s, t0, n) { const o = []; for (let h = 0; h <= n; h++) { const v = at(s, t0 + h * HOUR); o.push(v == null ? null : Math.max(0, v)); } return o; }
+// One value per time: the chunked CWMS fetch repeats the reading at each chunk boundary (keep the later one).
+function dedupe(s) {
+  if (!s || !s.t || !s.t.length) return s;
+  const t = [], v = [];
+  for (let i = 0; i < s.t.length; i++) { if (t.length && s.t[i] === t[t.length - 1]) { v[v.length - 1] = s.v[i]; continue; } t.push(s.t[i]); v.push(s.v[i]); }
+  return Object.assign({}, s, { t, v });
+}
 
 const DEBUG = (() => { const i = process.argv.indexOf('--debug'); return i > 0 ? process.argv[i + 1].split(',') : []; })();
 async function retry(fn, n) { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= (n || 3)) throw e; await new Promise((r) => setTimeout(r, 3000 * (i + 1))); } } }
-// Published target from the raw location levels (kept separate so a cached run can rebuild it).
-function withPub(p, raw) {
-  const lv = raw.lv, tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, Date.now()) : null;
-  return Object.assign({}, raw, { pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null });
+// Inputs for one project from the raw fetch: series without repeated times, and the published target picked
+// as of `asOf` (the fetch date, so a cached or fixture replay gives the same result on any later day).
+function withPub(p, raw, asOf) {
+  const lv = raw.lv, tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, asOf == null ? Date.now() : asOf) : null;
+  return Object.assign({}, raw, { elev: dedupe(raw.elev), out: dedupe(raw.out), inflow: dedupe(raw.inflow), rule: dedupe(raw.rule),
+    pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null });
 }
 async function seriesRaw(p, start, end) {
   const get = (spec) => spec ? retry(() => H.history.cwmsChunks(spec, start, end).then((s) => { if (!s.t.length) throw new Error('empty ' + spec.name); return s; }), 3).catch((e) => { console.log('  ' + p.code + ' fetch failed: ' + e.message); return { t: [], v: [] }; }) : Promise.resolve({ t: [], v: [] });
@@ -62,6 +71,14 @@ async function seriesRaw(p, start, end) {
   return { elev, out, inflow, rule, rating: rt, lv };
 }
 
+// Inputs from a cache / fixture document { today, raw: { CODE: raw }, ms }.
+function fromDoc(c) {
+  const data = {};
+  EN.ORDER.forEach((code) => { if (c.raw[code]) data[code] = withPub(byCode[code], c.raw[code], c.today); });
+  const ms = { salem: dedupe(c.ms && c.ms.salem), albany: dedupe(c.ms && c.ms.albany) };
+  return { today: c.today, data, ms };
+}
+
 // --cache FILE (gzipped JSON): read the fetched inputs from FILE when it exists, else fetch and write it.
 // Lets the engine be tuned offline against one fixed year of data.
 const CACHE = (() => { const i = process.argv.indexOf('--cache'); return i > 0 ? process.argv[i + 1] : null; })();
@@ -69,21 +86,17 @@ async function loadInputs(today) {
   const zlib = require('zlib');
   if (CACHE && fs.existsSync(CACHE)) {
     const c = JSON.parse(zlib.gunzipSync(fs.readFileSync(CACHE)).toString());
-    const data = {};
-    EN.ORDER.forEach((code) => { if (c.raw[code]) data[code] = withPub(byCode[code], c.raw[code]); });
     console.log('inputs from cache ' + CACHE + ' (fetched ' + new Date(c.fetchedAt).toISOString() + ')');
-    return { today: c.today, data, ms: c.ms };
+    return fromDoc(c);
   }
   const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY, fetchStart = dStart - 3 * DAY, fetchEnd = dEnd + 9 * DAY;
   console.log('fetching ' + new Date(fetchStart).toISOString().slice(0, 10) + ' .. ' + new Date(fetchEnd).toISOString().slice(0, 10) + '…');
-  const raw = {}, data = {};
-  for (const code of EN.ORDER) {
-    raw[code] = await seriesRaw(byCode[code], fetchStart, fetchEnd);
-    data[code] = withPub(byCode[code], raw[code]);
-  }
+  const raw = {};
+  for (const code of EN.ORDER) raw[code] = await seriesRaw(byCode[code], fetchStart, fetchEnd);
   const ms = await mainstem(fetchStart, fetchEnd).catch(() => ({ salem: null, albany: null }));
-  if (CACHE) { fs.writeFileSync(CACHE, zlib.gzipSync(JSON.stringify({ fetchedAt: Date.now(), today, days: argDays, raw, ms }))); console.log('wrote cache ' + CACHE); }
-  return { today, data, ms };
+  const doc = { fetchedAt: Date.now(), today, days: argDays, raw, ms };
+  if (CACHE) { fs.writeFileSync(CACHE, zlib.gzipSync(JSON.stringify(doc))); console.log('wrote cache ' + CACHE); }
+  return fromDoc(doc);
 }
 
 async function mainstem(start, end) {
@@ -93,17 +106,30 @@ async function mainstem(start, end) {
   return { salem: by['14191000'] || null, albany: by['14174000'] || null };
 }
 
-async function main() {
-  const inputs = await loadInputs(pacificMidnight(Date.now())), today = inputs.today, data = inputs.data, ms = inputs.ms;
-  const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
-  console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10));
-  for (const code of EN.ORDER) console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : ''));
+/*
+ * Replays the schedule day by day over each window [dStart, dEnd] (Pacific midnights; the simulated pools start
+ * from the actual pools at each window's start). inputs: { data, ms } from fromDoc(). opts: { windows, debug, log }.
+ * -> { projects, basin, diag } — projects/basin as in backtest.json; diag per project (regression checks):
+ *    pinnedHours   hours the simulated pool sat at an end of its elevation–storage table (water appears or
+ *                  vanishes there, so the simulation is no longer a water balance);
+ *    inflowAF      inflow into the simulated pool (ac-ft); localAF the local part above a re-regulating dam;
+ *                  phantomAF water the simulation adds that is not in the record (days whose recorded inflow was
+ *                  below the upstream release, local clipped to zero);
+ *    belowFloor    days the suggested daily mean release was below the engine's own floor, not counting days
+ *                  that start below it (the release is still ramping up to it); rampDays those flagged days;
+ *    days, minLocal (lowest daily local inflow before clipping, cfs).
+ */
+function replay(inputs, opts) {
+  const data = inputs.data, ms = inputs.ms, log = (opts && opts.log) || (() => {}), debug = (opts && opts.debug) || [];
   const rts = {};
-  EN.ORDER.forEach((c) => { if (data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
-
-  const stat = {};
-  EN.ORDER.forEach((c) => { stat[c] = { days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} }; });
+  EN.ORDER.forEach((c) => { if (data[c] && data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
+  const stat = {}, diag = {};
+  EN.ORDER.forEach((c) => {
+    stat[c] = { days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} };
+    diag[c] = { days: 0, pinnedHours: 0, inflowAF: 0, localAF: 0, phantomAF: 0, minLocal: null, belowFloor: 0, rampDays: 0 };
+  });
   const basin = { salem: { n: 0, act: 0, sug: 0 }, albany: { n: 0, act: 0, sug: 0 } };
+  opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
   let prevPlan = null;   // yesterday's planned release for today (dead band)
   for (let d = dStart; d <= dEnd; d += DAY) {
@@ -124,27 +150,36 @@ async function main() {
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
     let s;
-    try { s = EN.build(inp); } catch (e) { console.log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
+    try { s = EN.build(inp); } catch (e) { log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
     prevPlan = {};
     s.projects.forEach((p) => { if (p.profile && p.profile.length > 48) prevPlan[p.code] = p.profile[48]; });
     const sug = {}, act = {};
     s.projects.forEach((p) => {
       if (p.error || !p.profile) return;
-      const c = p.code, x = data[c], rt = rts[c], st = stat[c];
+      const c = p.code, x = data[c], rt = rts[c], st = stat[c], dg = diag[c];
       const q24 = p.profile.slice(0, 24), sugMean = q24.reduce((a, b) => a + b, 0) / 24, actMean = meanOver(x.out, t0, t0 + DAY);
       sug[c] = sugMean; act[c] = actMean;
-      // advance the simulated pool one day with the inflow that actually came
-      const inflowH = hourly(x.inflow, t0, 24);
-      let S = sim[c].S;
+      // advance the simulated pool one day, hour by hour, with the inflow that actually came
       const uc = EN.FEEDS[c];
+      let inH;
       if (uc && sim[uc] && sim[uc].day && data[uc]) {   // a re-regulating dam's real inflow = upstream release + local; use the simulated upstream release
         // Local inflow = the day's (inflow − upstream release), clipped at zero only as a daily total: clipping hour
         // by hour adds a false surplus wherever the two records are out of phase (lag, peaking), which a
         // re-regulating pool (Big Cliff: ~115 ac-ft per ft) turns into feet of drift.
-        const local = Math.max(0, (meanOver(x.inflow, t0, t0 + DAY) || 0) - (meanOver(data[uc].out, t0, t0 + DAY) || 0));
-        for (let h = 0; h < 24; h++) S += ((sim[uc].day[h] || 0) + local - q24[h]) * AF;
-      } else for (let h = 0; h < 24; h++) S += ((inflowH[h] || 0) - q24[h]) * AF;
-      sim[c] = { S: Math.max(rt.storMin, Math.min(rt.storMax, S)), Q: q24[23], day: q24 };
+        const raw = (meanOver(x.inflow, t0, t0 + DAY) || 0) - (meanOver(data[uc].out, t0, t0 + DAY) || 0), local = Math.max(0, raw);
+        dg.localAF += local * 24 * AF; dg.phantomAF += (local - raw) * 24 * AF;
+        if (dg.minLocal == null || raw < dg.minLocal) dg.minLocal = raw;
+        inH = q24.map((q, h) => (sim[uc].day[h] || 0) + local);
+      } else { const ih = hourly(x.inflow, t0, 24); inH = q24.map((q, h) => ih[h] || 0); }
+      let S = sim[c].S;
+      dg.inflowAF += inH.reduce((a, b) => a + b, 0) * AF;
+      for (let h = 0; h < 24; h++) {
+        S += (inH[h] - q24[h]) * AF;
+        if (S <= rt.storMin || S >= rt.storMax) { dg.pinnedHours++; S = Math.max(rt.storMin, Math.min(rt.storMax, S)); }
+      }
+      sim[c] = { S, Q: q24[23], day: q24 };
+      dg.days++;
+      if (sugMean < p.floor - 1) { if (inp.projects[c].Q0 < p.floor - 1) dg.rampDays++; else dg.belowFloor++; }
       // scores
       const m = st.monthly[month] || (st.monthly[month] = { n: 0, absErr: 0, simMiss: 0, actMiss: 0 });
       if (actMean != null) { st.days++; st.absErr += Math.abs(sugMean - actMean); st.err += sugMean - actMean; if (Math.abs(sugMean - actMean) <= 0.15 * Math.max(actMean, 100)) st.within++; m.n++; m.absErr += Math.abs(sugMean - actMean); }
@@ -153,7 +188,7 @@ async function main() {
         const sp = inp.projects[c].pool.v;   // simulated pool at 00:00 (before this day's releases)
         st.simMiss += Math.abs(sp - tgtNow.v); st.actMiss += Math.abs(actPool - tgtNow.v); st.missN++; m.simMiss += Math.abs(sp - tgtNow.v); m.actMiss += Math.abs(actPool - tgtNow.v);
       }
-      if (DEBUG.indexOf(c) >= 0 && ((t0 - dStart) / DAY) % 7 < 1) console.log('DBG ' + c + ' ' + new Date(t0).toISOString().slice(0, 10) + ' actPool ' + (actPool == null ? '-' : actPool.toFixed(1)) + ' simPool ' + inp.projects[c].pool.v.toFixed(1) + ' rule ' + (at(x.rule, t0) || 0).toFixed(1) + ' pub ' + (x.pub ? (x.pub.at(t0) || 0).toFixed(1) : '-') + ' tgt7 ' + (p.target || 0).toFixed(1) + ' Q0 ' + Math.round(inp.projects[c].Q0) + ' sug ' + Math.round(sugMean) + ' act ' + Math.round(actMean || 0) + ' inPers ' + Math.round(inp.projects[c].inflowMean) + ' inAct ' + Math.round(meanOver(x.inflow, t0, t0 + DAY) || 0) + ' floor ' + p.floor + ' status ' + p.status + ' ' + (p.reasons || []).join(' | '));
+      if (debug.indexOf(c) >= 0 && ((t0 - dStart) / DAY) % 7 < 1) log('DBG ' + c + ' ' + new Date(t0).toISOString().slice(0, 10) + ' actPool ' + (actPool == null ? '-' : actPool.toFixed(1)) + ' simPool ' + inp.projects[c].pool.v.toFixed(1) + ' rule ' + (at(x.rule, t0) || 0).toFixed(1) + ' pub ' + (x.pub ? (x.pub.at(t0) || 0).toFixed(1) : '-') + ' tgt7 ' + (p.target || 0).toFixed(1) + ' Q0 ' + Math.round(inp.projects[c].Q0) + ' sug ' + Math.round(sugMean) + ' act ' + Math.round(actMean || 0) + ' inPers ' + Math.round(inp.projects[c].inflowMean) + ' inAct ' + Math.round(meanOver(x.inflow, t0, t0 + DAY) || 0) + ' floor ' + p.floor + ' status ' + p.status + ' ' + (p.reasons || []).join(' | '));
       const mf = MF.projectMin(c, t0, null);
       if (mf && actMean != null) { st.minN++; if (sugMean >= mf.cfs - 1) st.minOk++; if (actMean >= mf.cfs - 1) st.actMinOk++; }
     });
@@ -164,8 +199,9 @@ async function main() {
       let delta = 0; codes.forEach((c) => { if (sug[c] != null && act[c] != null) delta += sug[c] - act[c]; });
       basin[k].n++; if (actQ >= min) basin[k].act++; if (actQ + delta >= min) basin[k].sug++;
     });
-    if ((t0 - dStart) % (30 * DAY) < DAY) console.log(new Date(t0).toISOString().slice(0, 10) + ' done');
+    if ((t0 - dStart) % (30 * DAY) < DAY) log(new Date(t0).toISOString().slice(0, 10) + ' done');
   }
+  });
 
   const projects = EN.ORDER.map((c) => {
     const st = stat[c];
@@ -173,12 +209,23 @@ async function main() {
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
+  return { projects, diag,
+    basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
+      albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } } };
+}
+
+async function main() {
+  const inputs = await loadInputs(pacificMidnight(Date.now())), today = inputs.today, data = inputs.data;
+  const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
+  console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10));
+  for (const code of EN.ORDER) console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : ''));
+  const r = replay(inputs, { windows: [[dStart, dEnd]], debug: DEBUG, log: console.log });
+  const projects = r.projects;
   const doc = {
     generatedAt: new Date().toISOString(),
     period: new Date(dStart).toISOString().slice(0, 10) + ' to ' + new Date(dEnd).toISOString().slice(0, 10) + ' (' + argDays + ' days)',
     projects,
-    basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
-      albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } },
+    basin: r.basin,
     notes: [
       'Inflow at plan time is the mean of the previous 24 h (persistence); the live schedule uses NWRFC forecasts instead, which were not archived for the past year.',
       'Targets use today’s published IRRM / injunction definitions and the current rule curves; minimum flows use the NMFS 2024 BiOp tables (the season was operated under the 2008 BiOp and the injunction). Mainstem minimums use the 80–100% water-supply tier.',
@@ -192,6 +239,9 @@ async function main() {
   console.log('wrote ' + OUT);
   projects.forEach((p) => console.log(p.code.padEnd(4) + ' days ' + p.days + ' · release MAE ' + Math.round(p.releaseMAE) + ' bias ' + Math.round(p.releaseBias) + ' · within15 ' + Math.round(p.within15 * 100) + '% · target miss sim ' + (p.simTargetErr || 0).toFixed(1) + ' ft vs actual ' + (p.actTargetErr || 0).toFixed(1) + ' ft · min met ' + Math.round((p.minMet || 0) * 100) + '% vs ' + Math.round((p.actMinMet || 0) * 100) + '%'));
   console.log('Salem min met: actual ' + Math.round(doc.basin.salem.actual * 100) + '% · suggested ' + Math.round(doc.basin.salem.suggested * 100) + '%; Albany: ' + Math.round(doc.basin.albany.actual * 100) + '% · ' + Math.round(doc.basin.albany.suggested * 100) + '%');
+  const dg = r.diag;
+  console.log('diag: ' + EN.ORDER.map((c) => c + ' pinned ' + dg[c].pinnedHours + 'h belowFloor ' + dg[c].belowFloor + ' (+' + dg[c].rampDays + ' ramping)' + (dg[c].localAF ? ' phantom ' + (100 * dg[c].phantomAF / dg[c].inflowAF).toFixed(2) + '% of inflow' : '')).join('; '));
 }
 
-main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
+module.exports = { replay, fromDoc, dedupe, withPub, HOUR, DAY };
