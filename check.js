@@ -817,6 +817,7 @@ console.log('drawdown calculator');
   check(/^no minimum at this dam: Detroit releases into Big Cliff/.test(CV._minSrcText(MFc.projectMin('DET', dec5, null), dec5)) && MFc.projectMin('DET', dec5, null).cfs === 0, 'calc2: notes-only project (Detroit) shows the note and leaves the min blank');
   check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
     'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
+  check(/put\('c2-qmin', m\.cfs/.test(calcSrc.slice(calcSrc.indexOf('function fillEmpty'), calcSrc.indexOf('function ready'))) && /!st\.qminEdited && H\.minflows/.test(calcSrc), 'calc2: auto-fill of empty fields also fills the min outflow (not when the user cleared it)');
   check(/2 · Target Drawdown \/ Fill Planner/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner named for drawdown and fill; button label follows the target');
   const rd0 = CV._rampDefaults('LOP', 'cfs');
   sbH.ramps = { get: (c) => (c === 'LOP' ? { up: 50, down: 75, unit: 'cfs', src: 'test table' } : null) };

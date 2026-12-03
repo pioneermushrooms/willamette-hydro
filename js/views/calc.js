@@ -43,7 +43,8 @@
   function live(code) {
     var p = byCode[code], snap = H.live && H.live.snap, d = snap && snap.projects[p.id];
     var L = function (k) { return d && H.latest(d[k]); };
-    return { elev: L('elev'), out: L('out'), inflow: L('inflow'), inflowEst: inflowEstimate(d && d.inflow), rule: d && d.rule };
+    var pool = d && H.latest(d.pool || d.elev), out = d && H.latest(d.outNow || d.out);   // USACE, carried on by USGS gages when it lags
+    return { elev: pool, out: out, inflow: L('inflow'), inflowEst: inflowEstimate(d && d.inflow), rule: d && d.rule };
   }
 
   // "<name> now: pool … · outflow … · computed inflow …", each value followed by its source link.
@@ -71,7 +72,7 @@
     var tok = ++st.token, def = R.cwmsDefs('storage', st.code)[0];
     st.rating = null; st.ratingErr = null; st.ratingInfo = null;
     renderRating();
-    R.load(def).then(function (e) {
+    st.ratingP = R.load(def).then(function (e) {
       if (tok !== st.token) return;
       var d = e.data;
       if (d.kind !== '1d') throw new Error('unexpected rating shape');
@@ -222,6 +223,7 @@
     if (force) st.qminEdited = false;
     minLevel(code, t).then(function (high) {
       if (tok !== st.qminTok || code !== st.code || !st.el) return;
+      st.qminLevel = { code: code, high: high };
       var m = M.projectMin(code, t, high), el = st.el.querySelector('#c2-qmin'), hint = st.el.querySelector('#c2-qmin-src');
       if (!el) return;
       var text = minSrcText(m, t);
@@ -665,6 +667,38 @@
     return '<div class="dd-chart"><svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="' + (kind === 'elev' ? 'Planned elevation' : 'Planned outflow and inflow') + ' over time">' + s + '</svg></div><div class="rt-legend">' + legend + '</div>';
   }
 
+  /*
+   * Before a calculation: fill any empty current-condition field from the live readings (and say which), then
+   * wait for the elevation–storage table if it is still downloading instead of failing.
+   *   c1: starting elevation only (the other inputs are "any two" and stay the user's choice).
+   *   c2: current elevation, current outflow and constant inflow.
+   */
+  function fillEmpty(which) {
+    var lv = live(st.code), filled = [];
+    var put = function (id, v, label) { var el = st.el.querySelector('#' + id); if (el && !el.closest('[hidden]') && el.value.trim() === '' && v != null) { el.value = v; filled.push(label); } };
+    if (which === 'c1') put('c1-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
+    else {
+      put('c2-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
+      put('c2-q0', lv.out && Math.round(lv.out.v), 'outflow ' + (lv.out ? fmt(lv.out.v) + ' cfs' : ''));
+      if (val('c2-im') !== 'series') put('c2-ic', lv.inflowEst && lv.inflowEst.v, 'inflow ' + (lv.inflowEst ? fmt(lv.inflowEst.v) + ' cfs (24-h mean)' : ''));
+      // Min outflow from the BiOp table, unless the user cleared it on purpose (blank = no minimum).
+      var m = !st.qminEdited && H.minflows ? H.minflows.projectMin(st.code, pacific(val('c2-t0')) || Date.now(), st.qminLevel && st.qminLevel.code === st.code ? st.qminLevel.high : null) : null;
+      if (m && m.cfs) put('c2-qmin', m.cfs, 'min outflow ' + fmt(m.cfs) + ' cfs (' + (m.biop != null ? 'BiOp' : 'operating min') + ')');
+      updateDir();
+    }
+    return { filled: filled, t: lv.elev ? lv.elev.t : lv.out ? lv.out.t : null };
+  }
+  function ready(which, run) {
+    var f = fillEmpty(which), msg = st.el.querySelector('#' + which + '-cur-msg');
+    if (msg) msg.textContent = f.filled.length ? 'Empty fields filled with current conditions' + (f.t ? ' (' + stamp(f.t) + ')' : '') + ': ' + f.filled.join(' · ') + '.'
+      : !H.live ? 'Live readings not loaded yet — enter values, or wait a moment and try again.' : '';
+    if (st.rating || st.ratingErr || !st.ratingP) return run();
+    var box = st.el.querySelector('#' + which + '-out-box');
+    if (box) box.innerHTML = '<p class="na loading">Loading the elevation–storage table…</p>';
+    var code = st.code;
+    st.ratingP.then(function () { if (st.code === code) run(); }, function () { if (st.code === code) run(); });
+  }
+
   // ---- Wiring --------------------------------------------------------------------
 
   function bind() {
@@ -677,10 +711,10 @@
         loadRating(); loadTarget(); return;
       }
       if (e.target.id === 'c2-qmin-reset') { fillQmin(true); return; }
-      if (e.target.id === 'c1-go') runC1();
-      else if (e.target.id === 'c2-go') runC2();
+      if (e.target.id === 'c1-go') ready('c1', runC1);
+      else if (e.target.id === 'c2-go') ready('c2', runC2);
       else if (e.target.id === 'c2-rule') useRule();
-      else if (e.target.id === 'c2-when') runWhen();
+      else if (e.target.id === 'c2-when') ready('c2', runWhen);
       else if (e.target.id === 'c1-cur' || e.target.id === 'c2-cur') useCurrent(e.target.id.slice(0, 2));
       else if (e.target.closest('[data-open-rating]') && H.tables) { e.preventDefault(); H.tables.openUsgs(e.target.closest('[data-open-rating]').getAttribute('data-open-rating')); }
       else if (e.target.id === 'c2-csv') csv();
