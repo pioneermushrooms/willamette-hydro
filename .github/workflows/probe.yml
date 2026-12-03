@@ -1,0 +1,40 @@
+name: probe (temporary) — ramping-rate sources
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sudo apt-get install -y poppler-utils >/dev/null 2>&1 || true
+      - name: Download and extract ramping passages
+        run: |
+          set +e
+          B=https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP
+          cat > urls.txt <<'U'
+          ns24 https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2024/final/2024%20WFOP%20Chapter%202%20North%20Santiam.pdf
+          mf22 https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2022/final/2022%20WFOP%20Chapter%205%20MF%20Willamette.pdf
+          seisA https://www.bpa.gov/-/media/Aep/efw/nepa/active/willamette-valley-system-eis/final-supp/WVS_Final_SEIS_Appendix-A.pdf
+          biop24 https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf
+          biop08 https://www.nwcouncil.org/sites/default/files/willamette_biop_final_part1_july_2008.pdf
+          U
+          for y in 2024 2025; do for n in 1 2 3 4 5 6 7; do for nm in "South%20Santiam" "McKenzie" "Coast%20Fork" "Long%20Tom" "MF%20Willamette" "North%20Santiam" "Middle%20Fork"; do
+            echo "wfop${y}c${n}-${nm} $B/${y}/final/${y}%20WFOP%20Chapter%20${n}%20${nm}.pdf" >> urls.txt; done; done; done
+          while read -r k u; do
+            code=$(curl -sL -A "Mozilla/5.0" -o "$k.pdf" -w '%{http_code}' "$u")
+            if [ "$code" = 200 ] && head -c 4 "$k.pdf" | grep -q '%PDF'; then
+              pdftotext -layout "$k.pdf" "$k.txt"; echo "### OK $k $u pages=$(pdfinfo "$k.pdf" | awk '/Pages/{print $2}')"
+            else rm -f "$k.pdf"; case "$k" in wfop*) ;; *) echo "### FAIL $k $code $u";; esac; fi
+          done < urls.txt
+          for f in *.txt; do [ "$f" = urls.txt ] && continue
+            echo "=================== $f"
+            # page numbers: count form feeds before each match
+            awk 'BEGIN{p=1} {n=gsub(/\f/,""); p+=n} tolower($0) ~ /ramp/ {print "p" p ": " $0}' "$f" | head -150
+          done
+          for f in *.txt; do [ "$f" = urls.txt ] && continue
+            echo "################### CONTEXT $f"
+            grep -n -i -B3 -A28 -E 'ramp(ing)? rate|ramping (rate )?(table|requirement|guideline)|ft/hr|feet per hour|foot per hour|ft per hour' "$f" | head -900
+          done
