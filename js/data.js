@@ -729,7 +729,9 @@
 
   // Status lights are derived by THIS SITE from data freshness and the USACE rule curve.
   // level: 'normal' (green) | 'watch' (amber) | 'low' (red) | 'pending' (grey)
-  function reservoirStatus(p, d, now) {
+  // gov (optional): the governing target when it is lower than the rule curve — a published injunction / IRRM
+  // target { v, label } (deep drawdowns). Then the pool is judged against it instead of the rule curve.
+  function reservoirStatus(p, d, now, gov) {
     if (!d) return { level: 'pending', label: 'LOADING' };
     var e = latest(d.pool || d.elev);   // pool: USACE continued with the USGS lake gage when USACE is behind
     var f = freshness(e && e.t, now);
@@ -741,6 +743,12 @@
     if (f === 'stale') return { level: 'watch', label: 'STALE', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
     var r = ruleToday(d.rule, now);
     if (!r) return { level: 'normal', label: 'REPORTING', reason: 'Rule curve unavailable; elevation reporting.' };
+    if (gov && gov.kind === 'target' && gov.v != null && gov.v < r.v) {
+      var dt = e.v - gov.v, L = gov.label.replace(/ target$/i, ' tgt').toUpperCase(), why = ' (published; it supersedes the rule curve, ' + (r.v - gov.v).toFixed(1) + ' ft above it)';
+      if (dt < -SETTINGS.ruleBelowFt) return { level: 'watch', label: 'BELOW ' + L, reason: 'Pool is ' + Math.abs(dt).toFixed(1) + ' ft below the ' + gov.label + why + '.' };
+      if (dt > SETTINGS.ruleAboveFt) return { level: 'watch', label: 'ABOVE ' + L, reason: 'Pool is ' + dt.toFixed(1) + ' ft above the ' + gov.label + why + '.' };
+      return { level: 'normal', label: 'NEAR ' + L, reason: 'Pool within the site band of the ' + gov.label + why + '.' };
+    }
     var dev = e.v - r.v;
     if (dev < -SETTINGS.ruleBelowFt) return { level: 'watch', label: 'BELOW RULE CURVE', reason: 'Pool is ' + Math.abs(dev).toFixed(1) + ' ft below the USACE rule curve (site threshold ' + SETTINGS.ruleBelowFt + ' ft).' };
     if (dev > SETTINGS.ruleAboveFt) return { level: 'watch', label: 'ABOVE RULE CURVE', reason: 'Pool is ' + dev.toFixed(1) + ' ft above the USACE rule curve (site threshold ' + SETTINGS.ruleAboveFt + ' ft).' };
