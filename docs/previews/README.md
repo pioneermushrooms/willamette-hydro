@@ -1,5 +1,21 @@
 # Previews
 
+## Estimated Dexter inflow beside USACE's (branch `claude/ui-dex-inflow-est`, for review)
+
+Mocked board: USACE's Dexter inflow is 2,480 cfs. The estimate is stubbed for three cases, each with a usual
+offset of +96 cfs and ±110 cfs.
+
+| Case | Board row (desktop) | Readout (desktop) | Board row (phone) | Readout (phone) |
+|---|---|---|---|---|
+| Near-identical (est. 2,474) | ![](dex-inflow-est-near-desktop-board.png) | ![](dex-inflow-est-near-desktop-readout.png) | ![](dex-inflow-est-near-phone-board.png) | ![](dex-inflow-est-near-phone-readout.png) |
+| ~150 cfs (est. 2,330) | ![](dex-inflow-est-150cfs-desktop-board.png) | ![](dex-inflow-est-150cfs-desktop-readout.png) | ![](dex-inflow-est-150cfs-phone-board.png) | ![](dex-inflow-est-150cfs-phone-readout.png) |
+| Abnormal (est. 2,080) | ![](dex-inflow-est-abnormal-desktop-board.png) | ![](dex-inflow-est-abnormal-desktop-readout.png) | ![](dex-inflow-est-abnormal-phone-board.png) | ![](dex-inflow-est-abnormal-phone-readout.png) |
+
+- **Estimate:** best DEX inflow = best Lookout Point release + local inflow between the dams. It is compared with
+  USACE's computed DEX inflow averaged over the same 6 h (that series is a 6-h trailing mean, shifted 3 h).
+- **Display:** the same as the Lookout Point pair. Text colour only: amber up to 200 cfs, red when it departs from
+  its own 30-day usual offset beyond the flag threshold. The tooltip is two lines.
+
 ## Estimated Lookout Point release beside the reported one (branch `claude/ui-outflow-est`, for review)
 
 Mocked board: Lookout Point reports 2,400 cfs. The estimate is stubbed for three cases, each with a usual offset of

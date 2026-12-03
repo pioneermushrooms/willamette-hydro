@@ -1065,17 +1065,25 @@
     var cw = function (name, unit) { return H.fetchCwms({ name: name, unit: unit }, start, now); };
     var def = Object.assign({ group: 'storage', code: 'DEX', source: 'cwms' }, H.ratings.cwmsDefs('storage', 'DEX')[0]);
     var iv = H.usgsFetch({ sites: sites, codes: ['00060'], start: start, end: now }, 60000).then(function (j) { return H.parseUsgs(j); });
-    Promise.all([cw(C.series.reported, 'cfs'), cw(C.series.dexElev, 'ft'), iv, H.ratings.load(def)]).then(function (r) {
+    var dexIn = cw(C.series.dexIn, 'cfs').then(null, function () { return null; });   // optional: only the Dexter pair needs it
+    Promise.all([cw(C.series.reported, 'cfs'), cw(C.series.dexElev, 'ft'), iv, H.ratings.load(def), dexIn]).then(function (r) {
       var f = function (site) { return r[2] && r[2][site] && r[2][site].flow || null; };
-      oest.r = E.latest({ reported: r[0], dexElev: r[1], dexo: f(sites[0]), mf: f(sites[1]), hc: f(sites[2]), dexRating: r[3].data }, Date.now());
+      oest.r = E.latest({ reported: r[0], dexElev: r[1], dexo: f(sites[0]), mf: f(sites[1]), hc: f(sites[2]), dexRating: r[3].data, dexIn: r[4] }, Date.now());
     }, function () { oest.r = null; }).then(function () {
       oest.busy = false; oest.at = Date.now();
       renderList();
       var e = byId[state.selectedId];
-      if (e && e.code === 'LOP') renderDetails();
+      if (e && (e.code === 'LOP' || e.code === 'DEX')) renderDetails();
     });
   }
   function oestFor(p) { return p && p.code === 'LOP' && oest.r && oest.r.est != null ? oest.r : null; }
+  // Dexter inflow estimate (same windows): best LOP release + local inflow between the dams, vs USACE's computed DEX inflow.
+  function oestDex(p) { return p && p.code === 'DEX' && oest.r && oest.r.dex && oest.r.dex.est != null ? oest.r.dex : null; }
+  function oestDexTip(r) {
+    var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
+    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs, 6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + ': estimated Lookout Point release + ' + fmt(r.local, 0) + ' cfs local inflow.\n' +
+      'USACE ' + fmt(r.rep, 0) + ' (' + signed(r.diff, 0) + ')' + (r.usual != null ? '; usually ' + signed(r.usual, 0) + (r.abnormal ? ', now ' + signed(r.dev, 0) + ' off that (flag > ' + fmt(r.lim, 0) + ')' : '') : '') + '.';
+  }
   // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two 6-h means differ.
   // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
   function oestPair(out, r, small) {
@@ -1120,7 +1128,9 @@
     var oe = oestFor(p);
     if (oe && out) h += kv('Outflow' + S('out'), oestPair(out, oe, false), '', isStale(out.t) ? 'is-stale' : '', esc(oestTip(oe)) + ' <a href="#/x-outflow">Outflow check ▸</a>');
     else h += kvVal('Outflow' + S('out'), val(out, 0, 'cfs', '', outNote || (p.cbt ? 'hourly average' : '')));
-    h += kvVal('<span title="Computed by USACE from outflow and the change in storage">Inflow</span>' + S('inflow'), val(inn, 0, 'cfs', inn && inn.v < 0 ? 'neg' : '', inn && inn.v < 0 ? 'computed from storage change; negative as reported' : ''));
+    var od = oestDex(p);
+    if (od && inn) h += kv('<span title="Computed by USACE from outflow and the change in storage">Inflow</span>' + S('inflow'), oestPair(inn, od, false), '', isStale(inn.t) ? 'is-stale' : '', esc(oestDexTip(od)).replace(/\n/g, '<br>'));
+    else h += kvVal('<span title="Computed by USACE from outflow and the change in storage">Inflow</span>' + S('inflow'), val(inn, 0, 'cfs', inn && inn.v < 0 ? 'neg' : '', inn && inn.v < 0 ? 'computed from storage change; negative as reported' : ''));
     if (full) {
       h += kvVal('Storage' + S('stor'), p.noStorage ? { html: 'n/a', unit: '', cls: 'na', sub: 'not published' } : val(st, 0, 'ac-ft'));
       if (p.cons) h += kv('Conservation pool', fmt(p.cons.elevBottom, 1) + '–' + fmt(p.cons.elevTop, 1), 'ft', '', 'CWMS bottom/top of conservation' + (p.consFromLevels ? ' (read at runtime)' : ''));
@@ -1373,7 +1383,8 @@
         cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
           gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt(r.v, 1) + ' ft today') : '') +
         rateCell(d && poolOf(d)) +
-        cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
+        (oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
+          cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
         netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip);
