@@ -1608,13 +1608,33 @@ async function links() {
   const caught = (f) => { let hit = 0, n = 0; for (let k = 40; k < rows.length; k += 7) { if (rows[k].reported == null) continue; const e = f(rows[k].reported), rr = rows.map((r, i) => (i === k ? { day: r.day, reported: r.reported + e, ra: r.ra == null ? null : r.ra + e, rb: r.rb == null ? null : r.rb + e } : r)), dd = OC.debias(rr); n++; if (OC.flag({ reported: rr[k].reported, ra: dd[k].raDev, rb: dd[k].rbDev }, OC.THRESHOLD)) hit++; } return hit / n; };
   const c500 = caught(() => 500), c0 = caught((q) => -q);
   check(c500 >= 0.95 && c0 === 1, 'outflow check (real year): injected +500 cfs errors caught ' + Math.round(100 * c500) + '%, a reported zero 100%');
+  // Estimated release beside the reported one (js/outflowest.js on the outflow check's math).
+  {
+    const OE = require('./js/outflowest.js'), H1 = 3600e3, now0 = Date.UTC(2026, 11, 3, 20, 10), t0 = now0 - 31 * 864e5;
+    const ser = (step, f) => { const t = [], v = []; for (let x = t0; x <= now0; x += step) { t.push(x); v.push(f(x)); } return { t, v }; };
+    const base = (rep) => ({ reported: ser(H1, rep), dexo: ser(H1 / 4, () => 2000), mf: ser(H1 / 4, () => 900), hc: ser(H1 / 4, () => 900), dexElev: ser(H1 / 4, () => 690), dexRating: { xs: [600, 700], ys: [0, 100000] } });
+    const steady = OE.latest(base(() => 2080), now0);
+    check(steady && steady.est === 2000 && Math.abs(steady.rep - 2080) < 1e-9 && Math.abs(steady.diff - 80) < 1e-9 && Math.abs(steady.usual - 80) < 1e-9 && Math.abs(steady.dev) < 1e-9 && !steady.abnormal && steady.t1 <= now0 && (steady.t0 - 8 * H1) % (6 * H1) === 0 && steady.n > 100,
+      'outflow est.: 6-h best estimate (DEXO + ΔS Dexter − local) vs the reported mean over the same PST-aligned window; usual 30-day offset; no flag at the usual offset');
+    const jump = OE.latest(base((t) => (t > now0 - 14 * H1 ? 2480 : 2080)), now0);
+    check(jump.abnormal && Math.abs(jump.dev - 400) < 1 && jump.lim === 250 && jump.tint === 1, 'outflow est.: a 400 cfs departure from the usual offset (> 250 cfs flag threshold) is abnormal');
+    check(OE.tint(0) === 0 && OE.tint(50) === 0.0625 && OE.tint(100) === 0.25 && OE.tint(-200) === 1 && OE.tint(350) === 1 && OE.tint(null) === 0,
+      'outflow est.: colour weight (|d|/200)²: quiet at the usual 0–100 cfs, full amber at 200 cfs');
+    check(OE.latest({ reported: null, dexo: null, dexElev: null, dexRating: null }, now0) === null, 'outflow est.: nothing when the data is missing');
+    const appE = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+    check(/p\.code === 'LOP' && oest\.r/.test(appE) && /if \(state\.snap\) loadOest\(\);/.test(appE) && /30 \* 60000/.test(appE) && /<i>USACE<\/i>/.test(appE) && /<i>Est\.<\/i>/.test(appE) && /'≈' \+ fmt\(r\.est, 0\)/.test(appE),
+      'outflow est.: Lookout Point only; loaded lazily every 30 min without blocking the board; USACE over Est. in the same cell');
+  }
   // Unlinked route: exact hash only; no link, menu entry or public mention.
   const rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  const pub = ['README.md', 'js/views/sources.js', 'js/views/docs.js', 'js/app.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+  const pub = ['README.md', 'js/views/sources.js', 'js/views/docs.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+  // Owner decision (2026-12-03): the Lookout Point outflow readout links to the check; that is the only link.
+  const appO = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  check((appO.match(/#\/x-outflow/g) || []).length === 1 && /<a href="#\/x-outflow">Outflow check ▸<\/a>/.test(appO), 'outflow check: linked once, from the Lookout Point outflow readout (estimate tooltip) only');
   check(/var HIDDEN = \{ '#\/x-outflow': 'x-outflow' \}/.test(rt) && /HIDDEN\.hasOwnProperty\(location\.hash\)/.test(rt) && !/x-outflow/.test(rt.split('var HIDDEN')[0]),
     'outflow check: router renders #/x-outflow only for that exact hash and keeps it out of ROUTES');
   check(!/x-outflow|outflow check/i.test(idx.replace(/<script src="js\/(views\/)?outflowcheck\.js\?v=[0-9a-f]+"><\/script>/g, '')) && !/x-outflow|outflowcheck|outflow check/i.test(pub),
-    'outflow check: no link, nav tab, section or text in index.html, README, Sources, Docs or the board (only its two script tags)');
+    'outflow check: no link, nav tab, section or text in index.html, README, Sources or Docs (only its two script tags)');
   const vw = fs.readFileSync(path.join(__dirname, 'js', 'views', 'outflowcheck.js'), 'utf8');
   check(/unlisted, not secret/.test(vw) && /data-view', 'x-outflow'/.test(vw), 'outflow check: the page creates its own section and says “unlisted, not secret”');
 }

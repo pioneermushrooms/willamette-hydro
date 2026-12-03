@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the estimated Lookout Point release beside the reported one (branch `claude/ui-outflow-est`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Lookout Point's reported release (LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV) runs ~90–110 cfs below every mass balance all year (DEXO + ΔS Dexter; gauged inflow − ΔS; USACE's own DEX computed inflow is 110 cfs above it). Likely unmetered leakage / fish or station water; ask USACE or check against BPA generation. Unverified lead: USGS SIR 2023-5085 (CE-QUAL-W2 Lookout Point water balance) — read it when pubs.usgs.gov is reachable — (area: data)
 - [ ] CWMS lists DEX.Stor.* and DEX.Flow-Out.Ave.1Hour.1Hour.CBT-REV but they return no values; DEX.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV equals USGS 14150000 (±5 cfs) — (area: data)
 - [ ] Review the calculator redesign + “Level at a time” (branch `claude/ui-calc-whatif`; before/after screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)

@@ -2097,3 +2097,17 @@ html, body { overflow-x: clip; }
 .oc-chart .oc-band { fill: var(--cyan); opacity: 0.14; stroke: none; }
 .oc-k.oc-din { border-color: var(--ok); }
 .oc-unc { color: var(--muted); }
+
+/* Estimated Lookout Point release beside the reported one (board row and readout; js/outflowest.js) */
+.oe-pair { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.15; vertical-align: middle; }
+.kv .oe-pair { align-items: flex-start; }
+.oe-l { white-space: nowrap; }
+.oe-l i { margin-left: 4px; font: normal 9.5px var(--mono); letter-spacing: 0.04em; color: var(--muted); }
+@media (max-width: 640px) { .kv .oe-l i { margin-left: 3px; font-size: 8.5px; letter-spacing: 0; } }
+.oe-est { font-size: 0.86em; padding: 0 3px; margin-right: -3px; border-radius: 3px; color: color-mix(in srgb, var(--amber) calc(var(--oe, 0) * 100%), var(--text-2));
+  background: rgba(255, 176, 0, calc(var(--oe, 0) * 0.22)); }
+.kv .oe-est { margin: 1px 0 0 -3px; }
+.oe-est.oe-bad { color: var(--crit); background: rgba(255, 82, 82, 0.2); }
+.oe-est.oe-bad i { color: var(--crit); }
+.oe-sm .oe-est { font-size: 0.82em; }
+

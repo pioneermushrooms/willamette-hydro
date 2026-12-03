@@ -1,5 +1,28 @@
 # Previews
 
+## Estimated Lookout Point release beside the reported one (branch `claude/ui-outflow-est`, for review)
+
+Mocked board: Lookout Point reports 2,400 cfs. The estimate is stubbed for three cases, each with a usual offset of
++82 cfs (30-day median) and ±95 cfs.
+
+| Case | Board row (desktop) | Readout (desktop) | Board row (phone) | Readout (phone) |
+|---|---|---|---|---|
+| Near-identical (est. 2,398) | ![](outflow-est-near-desktop-board.png) | ![](outflow-est-near-desktop-readout.png) | ![](outflow-est-near-phone-board.png) | ![](outflow-est-near-phone-readout.png) |
+| ~150 cfs (est. 2,250) | ![](outflow-est-150cfs-desktop-board.png) | ![](outflow-est-150cfs-desktop-readout.png) | ![](outflow-est-150cfs-phone-board.png) | ![](outflow-est-150cfs-phone-readout.png) |
+| Abnormal (est. 2,050: 268 cfs off the usual offset) | ![](outflow-est-abnormal-desktop-board.png) | ![](outflow-est-abnormal-desktop-readout.png) | ![](outflow-est-abnormal-phone-board.png) | ![](outflow-est-abnormal-phone-readout.png) |
+
+- **Readout** (above the trend chart): "2,400 cfs USACE" with "2,250 Est." stacked below it.
+- **Board row:** the outflow column is narrow, so it shows 2,400 over "≈2,250". The labels are in the row tooltip.
+- **Estimate:** the outflow check's 6-hour best estimate (USGS DEXO below Dexter + Dexter storage change − local
+  inflow). It is compared with USACE's reported mean over the same 6 hours, not the instantaneous value.
+- **Colour:** weight (|difference| / 200 cfs)², so the usual 0–100 cfs stays quiet, 150 cfs is tinted, and 200 cfs or
+  more is full amber. It turns red when the window departs from the 30-day usual offset by more than the outflow
+  check's flag threshold (250 cfs or 10%).
+- **Tooltip:** the window, ± (90% of the last 30 days' 6-h windows), the usual offset, and in the readout a link to
+  the outflow check (#/x-outflow).
+- **Loading:** lazy (30 days of 15-min and hourly data), refreshed every 30 min, and never blocks the board. Nothing
+  extra is shown when the data is missing. Other projects are unchanged.
+
 ## Calculator redesign + "Level at a time" (branch `claude/ui-calc-whatif`, for review)
 
 Mocked data: Lookout Point at 830.4 ft, 2,400 cfs out, 1,900 cfs in, falling rule curve.

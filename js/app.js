@@ -1053,6 +1053,44 @@
     return { cfg: cfg, entry: LV.pick(lv, LV.IDS.odeqTemp, Date.now()) };
   }
 
+  // ---- Estimated Lookout Point release (js/outflowest.js on js/outflowcheck.js) ----------------------
+  // Loaded lazily (30 days of USACE hourly outflow and Dexter forebay, 15-min USGS DEXO and the two upstream
+  // gauges, the Dexter rating), refreshed every 30 min, never blocking the board. Shown only for Lookout Point.
+  var oest = { at: 0, busy: false, r: null };
+  function loadOest() {
+    var E = H.outflowEst, OC = H.outflowCheck;
+    if (!E || !OC || !H.ratings || !H.usgsFetch || oest.busy || Date.now() - oest.at < 30 * 60000) return;
+    oest.busy = true;
+    var now = Date.now(), start = now - (E.BACK_DAYS + 1) * DAY, C = OC.CONFIG, sites = [C.dexo.site, C.upstream[0].site, C.upstream[1].site];
+    var cw = function (name, unit) { return H.fetchCwms({ name: name, unit: unit }, start, now); };
+    var def = Object.assign({ group: 'storage', code: 'DEX', source: 'cwms' }, H.ratings.cwmsDefs('storage', 'DEX')[0]);
+    var iv = H.usgsFetch({ sites: sites, codes: ['00060'], start: start, end: now }, 60000).then(function (j) { return H.parseUsgs(j); });
+    Promise.all([cw(C.series.reported, 'cfs'), cw(C.series.dexElev, 'ft'), iv, H.ratings.load(def)]).then(function (r) {
+      var f = function (site) { return r[2] && r[2][site] && r[2][site].flow || null; };
+      oest.r = E.latest({ reported: r[0], dexElev: r[1], dexo: f(sites[0]), mf: f(sites[1]), hc: f(sites[2]), dexRating: r[3].data }, Date.now());
+    }, function () { oest.r = null; }).then(function () {
+      oest.busy = false; oest.at = Date.now();
+      renderList();
+      var e = byId[state.selectedId];
+      if (e && e.code === 'LOP') renderDetails();
+    });
+  }
+  function oestFor(p) { return p && p.code === 'LOP' && oest.r && oest.r.est != null ? oest.r : null; }
+  // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two 6-h means differ.
+  // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
+  function oestPair(out, r, small) {
+    var est = '<span class="oe-l oe-est' + (r.abnormal ? ' oe-bad' : '') + '" style="--oe:' + r.tint.toFixed(2) + '">';
+    return small ? '<span class="oe-pair oe-sm"><span class="oe-l">' + fmt(out.v, 0) + ageChip(out.t, true) + '</span>' + est + '≈' + fmt(r.est, 0) + '</span></span>'
+      : '<span class="oe-pair"><span class="oe-l">' + fmt(out.v, 0) + '<span class="unit">cfs</span>' + ageChip(out.t) + '<i>USACE</i></span>' + est + fmt(r.est, 0) + '<i>Est.</i></span></span>';
+  }
+  function oestTip(r) {
+    var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
+    return 'Est. ' + fmt(r.est, 0) + ' cfs' + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ': best estimate of the Lookout Point release, 6-h mean ' + stamp(r.t0) + '–' + hm(r.t1) +
+      ' (USGS DEXO below Dexter + Dexter storage change − local inflow; ± = 90% of the last 30 days’ 6-h windows). USACE reported ' + fmt(r.rep, 0) + ' cfs over the same 6 h: ' + signed(r.diff, 0) + ' cfs.' +
+      (r.usual != null ? ' It usually runs ' + signed(r.usual, 0) + ' cfs from the estimate (30-day median)' + (r.abnormal ? '; this window departs from that by ' + signed(r.dev, 0) + ' cfs, beyond the outflow check’s ' + fmt(r.lim, 0) + ' cfs flag threshold.' : '.') : '') +
+      ' Top line (USACE): latest reported hourly value; second line (Est., ≈ on the board): the estimate.';
+  }
+
   // ---- Readouts ------------------------------------------------------------
 
   function reservoirReadouts(p, full, extra) {
@@ -1079,7 +1117,9 @@
     } else {
       h += kv('% full', p.consFromLevels && p.consTried !== true ? LOADING : NA, '', 'na', 'needs CWMS conservation limits');
     }
-    h += kvVal('Outflow' + S('out'), val(out, 0, 'cfs', '', outNote || (p.cbt ? 'hourly average' : '')));
+    var oe = oestFor(p);
+    if (oe && out) h += kv('Outflow' + S('out'), oestPair(out, oe, false), '', isStale(out.t) ? 'is-stale' : '', esc(oestTip(oe)) + ' <a href="#/x-outflow">Outflow check ▸</a>');
+    else h += kvVal('Outflow' + S('out'), val(out, 0, 'cfs', '', outNote || (p.cbt ? 'hourly average' : '')));
     h += kvVal('<span title="Computed by USACE from outflow and the change in storage">Inflow</span>' + S('inflow'), val(inn, 0, 'cfs', inn && inn.v < 0 ? 'neg' : '', inn && inn.v < 0 ? 'computed from storage change; negative as reported' : ''));
     if (full) {
       h += kvVal('Storage' + S('stor'), p.noStorage ? { html: 'n/a', unit: '', cls: 'na', sub: 'not published' } : val(st, 0, 'ac-ft'));
@@ -1323,6 +1363,7 @@
 
   function renderList() {
     var none = '<span class="na">—</span>';
+    if (state.snap) loadOest();
     setHTML($('#res-list'), H.projects.map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
@@ -1333,7 +1374,8 @@
           gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt(r.v, 1) + ' ft today') : '') +
         rateCell(d && poolOf(d)) +
         cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
-        cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') +
+        (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
+          cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
         netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
