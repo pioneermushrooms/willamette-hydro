@@ -1,10 +1,11 @@
 /*
  * Automatic Schedule view (#/schedule).
  *   1. Today's schedule, issued at 00:00 Pacific by the daily job (data/schedule/latest.json, written by
- *      scripts/schedule.js): project · from · to · outflow, whole hours; reasons beneath; the 12:00 check;
- *      Confirm (remembered in this browser).
- *   2. Recompute now from live data (same engine, in the browser).
- *   3. Backtest of last year (data/schedule/backtest.json, written by scripts/schedule-backtest.js).
+ *      scripts/schedule.js), answer first: one dense row per project (status, now → by 24:00, change, why, river
+ *      checkpoints); a row opens its hourly steps, reasons, minimum, ramp limits and 12:00 check. Reference only,
+ *      no sign-off.
+ *   2. Options · recompute now from live data (same engine, in the browser), collapsed.
+ *   3. Backtest of last year (data/schedule/backtest.json, written by scripts/schedule-backtest.js), collapsed.
  * Engine: js/schedule-engine.js; inputs: js/schedule-inputs.js; minimum flows: js/minflows.js.
  * PLANNING AID — not an operating schedule.
  */
@@ -114,13 +115,6 @@
       (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
 
-  function confirmHTML(doc) {
-    var k = 'wvhd:sched-confirm:' + doc.date, v = null;
-    try { v = localStorage.getItem(k); } catch (e) { /* blocked */ }
-    return v ? '<span class="badge ok" title="Recorded in this browser">Confirmed ' + esc(hm(+v)) + '</span> <button type="button" class="btn small" data-sc2="unconfirm">Undo</button>'
-      : '<button type="button" class="btn small" data-sc2="confirm" title="Recorded in this browser">Confirm</button>';
-  }
-
   function methodsHTML() {
     var M = H.minflows;
     return '<details class="sc2-method"><summary>Methods</summary><ul>' +
@@ -188,7 +182,7 @@
     else {
       var s = doc.schedule, isToday = doc.date === today();
       h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
-        '<span class="sc3-sep">·</span>' + checkLine(doc) + '<span class="sc3-conf">' + confirmHTML(doc) + '</span></div>';
+        '<span class="sc3-sep">·</span>' + checkLine(doc) + '</div>';
       h += summaryHTML(s, doc, 'i');
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
@@ -222,10 +216,7 @@
       if (row) { toggleRow(row); return; }
       var b = e.target.closest && e.target.closest('[data-sc2]');
       if (!b) return;
-      var a = b.getAttribute('data-sc2'), k = st.issued ? 'wvhd:sched-confirm:' + st.issued.date : null;
-      if (a === 'live') runLive();
-      else if (a === 'confirm' && k) { try { localStorage.setItem(k, String(Date.now())); } catch (x) { /* blocked */ } render(); }
-      else if (a === 'unconfirm' && k) { try { localStorage.removeItem(k); } catch (x) { /* blocked */ } render(); }
+      if (b.getAttribute('data-sc2') === 'live') runLive();
     });
     st.el.addEventListener('keydown', function (e) {
       var row = e.target.closest && e.target.closest('[data-sc3-row]');

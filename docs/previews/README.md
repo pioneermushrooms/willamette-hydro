@@ -18,7 +18,7 @@ a 12:00 check. Board data is mocked with Detroit stale and Cougar off its rule c
   - change;
   - a short why (draft / fill / hold to target, "at minimum", the noon re-plan when there is one);
   - river checkpoints: Salem, Albany, Mehama, Jefferson, met ✓ or at risk ⚠.
-- **Header, one line:** date, issue time, the 12:00 check ("1 change") and Confirm.
+- **Header, one line:** date, issue time and the 12:00 check ("1 change"). The schedules are reference only, so there is no Confirm button.
 - **Detail on demand:** click a row to open its steps, pool → target, inflow, minimum (with its source), ramp limits,
   notes and its 12:00 check.
 - **Below the table:** the basin projections once, in one line, then collapsed Options · recompute, Methods and

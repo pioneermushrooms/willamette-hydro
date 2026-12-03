@@ -628,8 +628,8 @@ console.log('schedule view (compact)');
   sb.boardStatus = (c) => (c === 'LOP' ? { level: 'watch', label: 'BELOW INJUNCTION', reason: 'x' } : null);
   check(V._statusOf(p).level === 'watch' && V._statusOf(Object.assign({}, p, { code: 'HCR', poolT: now - 5 * 3600e3 })).level === 'stale' && V._statusOf(Object.assign({}, p, { code: 'HCR' })).level === 'pending' && V._statusOf({ error: 'x' }).level === 'low',
     'schedule: status light is the board’s (same colours); before live data only stale / no data from the schedule’s pool time');
-  check(/data-sc3-row/.test(srcS) && /<details class="sc2-sec"[^>]*><summary>Options · recompute from live data/.test(srcS) && /methodsHTML\(\)/.test(srcS) && /backtestHTML\(\)/.test(srcS) && !/function scheduleHTML|function checkHTML/.test(srcS),
-    'schedule: answer-first summary table with rows that expand to the detail; options, methods and backtest collapsed; no second full table');
+  check(/data-sc3-row/.test(srcS) && /<details class="sc2-sec"[^>]*><summary>Options · recompute from live data/.test(srcS) && /methodsHTML\(\)/.test(srcS) && /backtestHTML\(\)/.test(srcS) && !/function scheduleHTML|function checkHTML/.test(srcS) && !/data-sc2="(un)?confirm"|sched-confirm|>Confirm</.test(srcS),
+    'schedule: answer-first summary table with rows that expand to the detail; options, methods and backtest collapsed; no second full table; no Confirm (reference only)');
 }
 
 console.log('events');
