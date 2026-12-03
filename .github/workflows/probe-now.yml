@@ -1,0 +1,40 @@
+name: Schedule tab on live data (temporary)
+on:
+  push:
+    branches: [claude/hourly-pool-data-retrieval-1m4bt8]
+    paths: ['.github/workflows/probe-now.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && echo ok
+      - name: Live schedule
+        run: |
+          sleep 70
+          cat > p.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+            pg.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+            pg.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url().slice(0, 150)); });
+            await pg.goto('https://pioneermushrooms.github.io/willamette-hydro/?n=' + Date.now() + '#/schedule', { waitUntil: 'domcontentloaded' });
+            for (let i = 0; i < 18; i++) { await pg.waitForTimeout(10000); if (!(await pg.locator('.view-schedule .loading').count())) break; }
+            console.log('WINDOW', await pg.locator('.view-schedule .hint >> nth=0').innerText().catch(() => '-'));
+            const rows = await pg.$$eval('.view-schedule .sch-table >> nth=0 >> tbody tr', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+            rows.forEach((r) => console.log('ROW', r));
+            const rv = await pg.$$eval('.view-schedule .sch-table', (t) => t[1] ? Array.from(t[1].querySelectorAll('tbody tr')).map((e) => e.innerText.replace(/\s+/g, ' ')) : []);
+            rv.forEach((r) => console.log('RIVER', r));
+            for (const c of ['HCR', 'LOP', 'CGR', 'DEX', 'GPR']) {
+              await pg.click('[data-sch-row="' + c + '"]').catch(() => {}); await pg.waitForTimeout(300);
+              console.log('DETAIL', c, (await pg.locator('.sch-detail').innerText().catch(() => '-')).replace(/\s+/g, ' ').slice(0, 700));
+              await pg.click('[data-sch-row="' + c + '"]').catch(() => {});
+            }
+            await b.close();
+          })();
+          JS
+          node p.js
