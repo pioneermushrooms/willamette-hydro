@@ -1701,3 +1701,52 @@ async function links() {
   check(OC.CONFIG.areas.betweenDams === 9 && OC.CONFIG.areas.betweenToDexo === 10 && OC.CONFIG.dexInShift === -3 * HR && OC.CONFIG.series.dexIn === 'DEX.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV',
     'outflow check: 9 sq mi between the dams (10 to the DEXO gauge); USACE DEX inflow (6-h trailing mean) centred by −3 h');
 }
+
+// ---- Schedule accuracy: bands, noon check, outcome grades (js/schedule-score.js, scripts/schedule-score.js) ----
+{
+  const SS = require('./js/schedule-score.js'), EN = require('./js/schedule-engine.js'), D = require('./js/drawdown.js');
+  // Bands: flow max(200, 15%); pool max(0.5 ft, one day of the flow band over the area), at most 2 ft; power pools.
+  const bBlu = SS.bands('BLU', { area: 400, release: 213 }), bBig = SS.bands('DET', { area: 2561, release: 1317 }), bFlood = SS.bands('FOS', { area: 913, release: 15000 }), bDex = SS.bands('DEX', { release: 1500 });
+  check(SS.flowBand(500) === 200 && SS.flowBand(4000) === 600 && Math.abs(bBlu.pool - 0.99) < 0.01 && bBig.pool === 0.5 && bFlood.pool === 2 && bFlood.flow === 2250 && bDex.kind === 'power' && bDex.power[0] === 690 && SS.bands('BCL', {}).power[1] === 1206,
+    'scores: flow band max(200 cfs, 15%); pool band max(0.5 ft, a day of the flow band over the area) capped at 2 ft (Blue River ≈ 1 ft, Detroit 0.5 ft); Dexter / Big Cliff on their power pool');
+  // Grades: within the band hit, twice it close, beyond miss; ended closer to the target than planned = on plan;
+  // a release disagreement alone is never a miss; power pool.
+  const e = { code: 'CGR', band: { flow: 200, pool: 0.7, kind: 'pool' }, expectE: 1531.35, target: 1520, sugMean: 1108 };
+  const gMiss = SS.grade(e, { pool: 1534.02, outMean: 365 }), gClose = SS.grade(e, { pool: 1532.5, outMean: 1100 }), gHit = SS.grade(e, { pool: 1531.8, outMean: 400 }), gBetter = SS.grade(e, { pool: 1529.0, outMean: 3000 });
+  const gPow = SS.grade({ code: 'BCL', band: SS.bands('BCL', {}), expectE: 1190 }, { pool: 1206.6 }), gPowMiss = SS.grade({ code: 'BCL', band: SS.bands('BCL', {}), expectE: 1190 }, { pool: 1208 });
+  check(gMiss.g === 'miss' && gClose.g === 'close' && gHit.g === 'hit' && gHit.agree === false && gBetter.g === 'hit' && gBetter.dev === 0 && gPow.g === 'close' && gPowMiss.g === 'miss' && SS.grade(e, { pool: 1531.4, outMean: 1150, poolT1: 1520.4 }).tg === 'hit',
+    'scores: Cougar 8 Apr 2026 (expected 1531.35, actual 1534.02, band 0.7) is a miss; within the band a hit even with releases 700 cfs apart; ending closer to the target than planned is on plan; Big Cliff graded on its power pool; target date graded apart');
+  const pt = SS.gradePoint({ projected: 6000, minimum: 6500 }, 6800);
+  check(pt.met === true && pt.predMet === false && pt.right === false && pt.err === -12 && SS.gradePoint({ projected: 9000 }, null) === null, 'scores: river point — minimum met, our projection’s call right or wrong, % error');
+  const days = [{ date: '2026-01-01', projects: { HCR: { g: 'hit', err: 0.1, agree: true, model: 0.05 } } }, { date: '2026-01-02', projects: { HCR: { g: 'miss', err: -1.2, agree: false, model: 0.2, tg: 'hit' } } }, { date: '2026-01-03', projects: { HCR: { g: 'close', err: 0.6, agree: true } } }];
+  const sm = SS.summarize(days, 2);
+  check(sm.days === 2 && sm.from === '2026-01-02' && sm.projects.HCR.n === 2 && sm.projects.HCR.miss === 0.5 && sm.projects.HCR.close === 0.5 && sm.projects.HCR.agree === 0.5 && sm.projects.HCR.thit === 1, 'scores: rolling summary over the last n days (shares, median errors, target-date hits)');
+  // Engine: the issued schedule carries its band, inflow and local inflow; the noon check judges the pool band only.
+  const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
+  const inp = { t0, hours: 72, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag', gauges: {},
+    projects: { FRN: { name: 'Fern Ridge', rating: rat, pool: { v: 745, t: t0 }, Q0: 800, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 744, pubEnd: null, hist: null } } };
+  const s = EN.build(inp), fr = s.projects[0];
+  const ck = EN.check(s, { FRN: { pool: { v: fr.expect.E[12] + 0.4 }, Q0: fr.expect.O[12] + 500 } }, t0 + 12 * 3600e3), ck2 = EN.check(s, { FRN: { pool: { v: fr.expect.E[12] + 0.8 }, Q0: fr.expect.O[12] } }, t0 + 12 * 3600e3);
+  check(fr.band && fr.band.pool === 0.5 && fr.band.flow === 200 && fr.expect.I.length === 25 && ck.projects[0].onTrack && !ck2.projects[0].onTrack,
+    'schedule check: on track when the pool is inside its band (0.4 ft off with outflow 500 cfs off is on track; 0.8 ft off is not)');
+  const inpH = JSON.parse(JSON.stringify(inp)); inpH.hold = { FRN: fr.expect.O[12] };
+  const keep = EN.build(inpH).projects[0];
+  const mk = (holdE, Efinal, nr) => EN.decide({ projects: [{ code: 'FRN', onTrack: false, expectQ: 1000, target: 744, band: { flow: 200, pool: 0.5, kind: 'pool' } }] }, { FRN: { release24: nr, Efinal, holdE } }).projects[0];
+  check(keep.holdE != null && Math.abs(keep.holdE - keep.Efinal) < 2 && mk(744.3, 744.0, 1600).action === 'hold' && mk(746, 744.1, 1600).action === 'change' && mk(746, 744.1, 1150).action === 'hold' && mk(746, 746.2, 1600).action === 'hold',
+    'schedule decide: change only when keeping the issued release misses the target by more than the band and the re-plan does better; within the flow band of the re-plan: hold (dead band)');
+  // Grading an issued schedule with actuals: model skill uses the actual releases with the schedule's own inflow.
+  const SC = require('./scripts/schedule-score.js'), rt = D.makeRating(rat.xs, rat.ys), DAY = 864e5;
+  const flatOut = (q) => () => Array(24).fill(q);
+  const sugMean = fr.profile.slice(0, 24).reduce((a, b) => a + b, 0) / 24;
+  const A = { pool: (c, t) => (t === t0 ? 745 : t === t0 + DAY ? fr.expect.E[24] + 0.2 : null), outMean: () => sugMean + 150, outHourly: flatOut(fr.expect.O[0]), rt: () => rt, point: () => null };
+  const gs = SC.gradeSchedule(s, A, t0 + 2 * DAY), gf = gs.projects.FRN;
+  const predE = rt.elev(rt.stor(745) + fr.expect.I.slice(0, 24).reduce((a, b) => a + b, 0) * 3600 / 43560 - 24 * fr.expect.O[0] * 3600 / 43560);
+  check(gs.date === '2026-10-10' && gf.g === 'hit' && gf.b === 0.5 && gf.bf === 200 && Math.abs(gf.model - (predE - (fr.expect.E[24] + 0.2))) < 0.011 && gf.agree === true && gf.dq === -150,
+    'scores: an issued schedule graded from actuals (outcome, flow agreement, model skill from the actual releases and the planned inflow)');
+  // The backfilled history (data/schedule/scores.json) and the browser loader.
+  const doc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), last = doc.days[doc.days.length - 1];
+  const html = fs.readFileSync('index.html', 'utf8');
+  check(doc.days.length >= 360 && doc.days.every((d, i, a) => !i || d.date > a[i - 1].date) && doc.summary.d30.projects.DET && doc.summary.d365.days >= 360 && last.projects.HCR && /hit|close|miss/.test(last.projects.HCR.g) && doc.days.some((d) => d.points && d.points.salem) &&
+    typeof SS.load === 'function' && html.indexOf('js/schedule-score.js') > 0 && html.indexOf('js/schedule-score.js') < html.indexOf('js/schedule-engine.js'),
+    'scores: a year of backfilled grades (sorted, rolling 7/30/365-day summaries, Salem/Albany) in data/schedule/scores.json; HYDRO.scheduleScores.load() loaded before the engine');
+}

@@ -69,7 +69,7 @@
     var off = c.projects.filter(function (x) { return (x.action || (x.onTrack ? 'on track' : 'change')) === 'change'; }).length;
     return '<h4 class="sc2-h">12:00 check — ' + esc(stamp(c.at)) + ' · ' + (off ? off + ' project' + (off > 1 ? 's' : '') + ' need a change' : 'no changes needed') + '</h4>' +
       '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>Pool ft expected / now</th><th>Outflow cfs scheduled / now</th><th>Action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="hint">On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. Off track but the re-plan is within 100 cfs / 10% of the schedule: hold — the effects of recent changes take hours to days to show. Otherwise “Change to” the release re-planned from noon to the same targets.</p>';
+      '<p class="hint">On track = pool inside its band around where the schedule expected it at noon: max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; Dexter and Big Cliff inside their power pool. The outflow difference is shown but never decides. Off its band: hold if keeping the scheduled release still ends within the band of the target (or the re-plan is within the flow band, max(200 cfs, 15%), of it); “Change to” only when keeping it would miss the target by more than the band and the re-plan does better.</p>';
   }
 
   function confirmHTML(doc) {

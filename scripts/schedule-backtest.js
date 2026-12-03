@@ -124,7 +124,9 @@ async function mainstem(start, end) {
 /*
  * Replays the schedule day by day over each window [dStart, dEnd] (Pacific midnights; the simulated pools start
  * from the actual pools at each window's start). inputs: { data, ms, gages } from fromDoc(). opts: { windows, debug, log,
- * ramps ('rules' (default): each dam's published ramping limits | 'flat': 100 cfs/hr everywhere) }.
+ * ramps ('rules' (default): each dam's published ramping limits | 'flat': 100 cfs/hr everywhere), fromActual (plan each
+ * day from the actual pool and release, as the live job does, instead of the simulated "if followed" pool),
+ * onDay(t0, schedule, inp) (called with each day's schedule) }.
  * -> { projects, basin, diag } — projects/basin as in backtest.json; diag per project (regression checks):
  *    pinnedHours   hours the simulated pool sat at an end of its elevation–storage table (water appears or
  *                  vanishes there, so the simulation is no longer a water balance);
@@ -156,7 +158,7 @@ function replay(inputs, opts) {
       if (!rt) return;
       const actPool = at(x.elev, t0), actQ = at(x.out, t0);
       if (actPool == null || actQ == null) return;
-      if (!sim[c]) { try { sim[c] = { S: rt.stor(actPool), Q: actQ }; } catch (e) { return; } }
+      if (!sim[c] || opts.fromActual) { try { sim[c] = Object.assign({}, sim[c], { S: rt.stor(actPool), Q: actQ }); } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
@@ -170,6 +172,7 @@ function replay(inputs, opts) {
     try { s = EN.build(inp); } catch (e) { log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
     prevPlan = {};
     s.projects.forEach((p) => { if (p.profile && p.profile.length > 48) prevPlan[p.code] = p.profile[48]; });
+    if (opts.onDay) opts.onDay(t0, s, inp);
     const sug = {}, act = {};
     s.projects.forEach((p) => {
       if (p.error || !p.profile) return;
@@ -262,4 +265,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { replay, fromDoc, dedupe, withPub, HOUR, DAY };
+module.exports = { replay, fromDoc, dedupe, withPub, at, meanOver, hourly, HOUR, DAY };
