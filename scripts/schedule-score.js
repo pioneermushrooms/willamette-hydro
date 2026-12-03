@@ -169,4 +169,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { gradeSchedule, fixtureActuals, backfill, summaries, METHOD, _liveActuals: liveActuals };
+module.exports = { gradeSchedule, fixtureActuals, backfill, summaries, METHOD, liveActuals };
