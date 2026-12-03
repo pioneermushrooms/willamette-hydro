@@ -774,6 +774,23 @@ console.log('drawdown calculator');
   const pNo = D.plan(Object.assign({}, base, { Qmin: undefined, Qmax: undefined }));
   const pFill = D.plan(Object.assign({}, base, { Qmin: undefined, Qmax: undefined, Q0: 1500, inflow: 900, St: 50300 }));
   check(pNo.status === 'ok' && Math.abs(pNo.Qp - 1000) < 1 && pFill.status === 'ok' && pFill.Qp < 900 && /^Ramp down from 1,500/.test(pFill.plain), 'calc2: min/max outflow optional (drawdown and fill)');
+  // Direction-aware planner: drawdown vs fill decides which infeasible status is "not reachable" and which "overshoots".
+  check(D.direction(50000, 49000, 1) === 'drawdown' && D.direction(50000, 51000, 1) === 'fill' && D.direction(50000, 50000.5, 1) === 'hold', 'calc2: direction from start and target storage');
+  check(D.statusText('infeasible-max', 'drawdown').join() === 'err,NOT REACHABLE BY DEADLINE,true' && D.statusText('infeasible-min', 'drawdown')[1] === 'OVERSHOOTS BELOW TARGET' &&
+    D.statusText('infeasible-min', 'fill').join() === 'err,NOT REACHABLE BY DEADLINE,true' && D.statusText('infeasible-max', 'fill')[1] === 'OVERSHOOTS ABOVE TARGET' &&
+    D.statusText('infeasible-max', 'hold')[1] === 'ENDS ABOVE TARGET' && D.statusText('ok', 'fill')[1] === 'FEASIBLE', 'calc2: status badges are direction-aware');
+  check(p1.dir === 'drawdown' && p2.badge[1] === 'NOT REACHABLE BY DEADLINE' && pOver.badge[1] === 'OVERSHOOTS BELOW TARGET' && pFill.dir === 'fill' && pFill.badge[1] === 'FEASIBLE', 'calc2: plan reports its direction and badge');
+  // Fill, hand-checked: inflow 1,500, Q0 1,000, ramps 100 cfs/hr, min 600, 24 h. Plateau 600: ramp 1,000 -> 600 (4 h),
+  // hold, ramp 600 -> 1,500 (9 h) = Q_end (inflow at target).
+  const fillBase = Object.assign({}, base, { Q0: 1000, inflow: 1500, Qmin: 600, Qmax: 3000 });
+  const pF = D.plan(Object.assign({}, fillBase, { St: 50000 + 12000 * D.AF_PER_CFS_HR }));
+  check(pF.dir === 'fill' && pF.status === 'ok' && close(pF.Sfinal, pF.St, 1) && pF.Qp >= 600 && pF.Qp < 1000 && pF.belowMin.length === 0 && /^Ramp down from 1,000 to [\d,]+ cfs .*ramp up to 1,500 cfs/.test(pF.plain), 'calc2: fill plan holds water back, respects min outflow and ramps up to inflow — ' + pF.plain);
+  const pFU = D.plan(Object.assign({}, fillBase, { St: 50000 + 30000 * D.AF_PER_CFS_HR }));
+  const reachF = pFU.earliest && D.plan(Object.assign({}, fillBase, { St: pFU.St, tEnd: pFU.earliest }));
+  check(pFU.status === 'infeasible-min' && pFU.badge[2] && Math.round(pFU.Qp) === 600 && pFU.messages.some((m) => /not reachable by the deadline: even a 600 cfs plateau \(min outflow\)/.test(m)) &&
+    pFU.earliest > t0 + 24 * HR && reachF.status === 'ok', 'calc2: fill blocked by the min outflow is NOT REACHABLE, with the earliest time it is');
+  const pFO = D.plan(Object.assign({}, fillBase, { inflow: 3000, Q0: 1000, Qmax: 1200, St: 50100 }));
+  check(pFO.status === 'infeasible-max' && pFO.badge[1] === 'OVERSHOOTS ABOVE TARGET' && pFO.tPass > t0 && pFO.messages.some((m) => /above it by the deadline: the maximum outflow \(1,200 cfs\) is below inflow/.test(m)), 'calc2: fill overshoot above the target is reported, with when it is passed');
   // Ramp limits in gage height: rating q = 100·h² (h 0–10 ft), 0.2 ft/hr from 400 cfs (h = 2 ft).
   const rxs = [], rys = [];
   for (let h = 0; h <= 10.001; h += 0.1) { rxs.push(+h.toFixed(1)); rys.push(Math.round(100 * h * h)); }
@@ -790,6 +807,21 @@ console.log('drawdown calculator');
   try { D.plan(Object.assign({}, base, { Q0: 20000, ru: 0.2, rd: 0.2, stage: sgm })); } catch (e) { outErr = e.message; }
   check(/outside the stage–discharge rating/.test(outErr), 'stage ramp: flows outside the rating are reported');
   const calcSrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'calc.js'), 'utf8');
+  // The view in a sandbox (no DOM is touched at load) for its pure helpers.
+  const vmC = require('vm'), MFc = require('./js/minflows.js'), sbH = { projects: H.projects, ratings: RT, drawdown: D, minflows: MFc };
+  vmC.runInNewContext(calcSrc, { self: { HYDRO: sbH }, Intl, Date, Math, Promise });
+  const CV = sbH.views.calc, dec5 = Date.UTC(2026, 11, 5, 20);
+  check(CV._minSrcText(MFc.projectMin('DEX', dec5, true), dec5) === 'BiOp min · Dec · pool ≥ 90% of rule · 1,440 cfs' &&
+    CV._minSrcText(MFc.projectMin('DEX', dec5, false), dec5) === 'BiOp min · Dec · pool < 90% of rule · 1,350 cfs (project operating min; BiOp 1,200)' &&
+    CV._minSrcText(MFc.projectMin('HCR', dec5, null), dec5) === 'BiOp min · Dec · 400 cfs' && CV._minSrcText(MFc.projectMin('LOP', dec5, null), dec5) === 'Operating min · Dec · 1,350 cfs', 'calc2: min outflow source line (BiOp row, level, project operating minimum)');
+  check(/^no minimum at this dam: Detroit releases into Big Cliff/.test(CV._minSrcText(MFc.projectMin('DET', dec5, null), dec5)) && MFc.projectMin('DET', dec5, null).cfs === 0, 'calc2: notes-only project (Detroit) shows the note and leaves the min blank');
+  check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
+    'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
+  check(/put\('c2-qmin', m\.cfs/.test(calcSrc.slice(calcSrc.indexOf('function fillEmpty'), calcSrc.indexOf('function ready'))) && /!st\.qminEdited && H\.minflows/.test(calcSrc), 'calc2: auto-fill of empty fields also fills the min outflow (not when the user cleared it)');
+  check(/2 · Target Drawdown \/ Fill Planner/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner named for drawdown and fill; button label follows the target');
+  const rd0 = CV._rampDefaults('LOP', 'cfs');
+  sbH.ramps = { get: (c) => (c === 'LOP' ? { up: 50, down: 75, unit: 'cfs', src: 'test table' } : null) };
+  check(rd0.up === 100 && rd0.down === 100 && CV._rampDefaults('LOP', 'cfs').down === 75 && CV._rampDefaults('LOP', 'ft').up === 0.2 && CV._rampDefaults('HCR', 'cfs').up === 100, 'calc2: ramp defaults come from HYDRO.ramps.get(code) when present, else 100 cfs/hr / 0.2 ft/hr');
   const RTs = require('./js/ratings.js'), belowSites = RTs.SITES.filter((x) => x.below);
   check(/id="c1-t1"|'c1-t1'/.test(calcSrc) && /hrs = \(t1 - t0\) \/ HOUR/.test(calcSrc) && /not both/.test(calcSrc), 'calc1: target date gives the duration (start → target); duration and target date are exclusive');
   check(/function inflowEstimate/.test(calcSrc) && /Math\.max\(0, Math\.round\(sum \/ n\)\)/.test(calcSrc) && !/set\('c1-in', lv\.inflow/.test(calcSrc), 'calc: current inflow = 24-h mean of computed inflow, never below 0 (no raw negative values)');
