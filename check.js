@@ -548,6 +548,39 @@ console.log('tdg / snotel / odeq');
 }
 
 // ---- 2f. Live event feed: detect(prev, next, now) (js/events.js) ---------------------------
+console.log('snow and runoff outlook');
+{
+  const SM = require('./js/snowmelt.js'), WXs = require('./js/weather.js'), SNs = require('./js/snotel.js'), Hr = 3600e3;
+  const ser = (n, p, fz, T) => ({ t: Array.from({ length: n }, (_, i) => (i + 1) * Hr), p: Array(n).fill(p), fz: Array(n).fill(fz), temp: Array(n).fill(T) });
+  // Late-Nov 2026 McKenzie storm: ~6 in of rain over 3 days at 36–43 °F at the stations (~4,700 ft): freezing level
+  // ≈ 6,700 ft. Stations lost 0.7–0.9 in SWE. The model's melt at the pack must be the same order (0.3–3 in).
+  const ros = SM.outlook(ser(72, 6 / 72, 6700, 45), 0, 72, { code: 'CGR', area: 208, pack: { swe: 10, lo: 4770 } });
+  check(ros.kind === 'ros' && ros.meltIn > 0.3 && ros.meltIn < 3 && ros.meltAcft > 0 && ros.rainIn > 4 && ros.snowIn > 0 && ros.rainIn + ros.snowIn > 5.99,
+    'snowmelt: late-Nov McKenzie rain-on-snow case gives ' + ros.meltIn.toFixed(2) + ' in of melt at the pack (observed SWE loss 0.7–0.9 in): right order of magnitude');
+  const cap = SM.outlook(ser(72, 6 / 72, 6700, 45), 0, 72, { code: 'CGR', area: 208, pack: { swe: 0.3, lo: 4770 } });
+  check(Math.abs(cap.meltIn - 0.3) < 1e-9, 'snowmelt: melt capped at the SWE on the ground');
+  // Cold storm: freezing level 2,500 ft -> snow level 1,500 ft, below Cougar's pool: everything is stored as snow.
+  const cold = SM.outlook(ser(72, 1.5 / 72, 2500, 30), 0, 72, { code: 'CGR', area: 208, pack: { swe: 10, lo: 3740 } });
+  check(cold.kind === 'snow' && cold.rainIn === 0 && cold.runoffAcft === 0 && cold.meltIn === 0 && Math.abs(cold.storedAcft - 1.5 * 208 * 53.33) < 1,
+    'snowmelt: cold storm (snow level below the basin) is all held as snow: ' + Math.round(cold.storedAcft) + ' ac-ft, no runoff');
+  // Split: snow level in the middle of the basin's elevation range -> half rain, half snow; runoff = rain × ratio × area.
+  const half = SM.outlook(ser(24, 0.1, (1700 + 7000) / 2 + 1000, 40), 0, 24, { code: 'CGR', area: 100, ratio: 0.5, pack: null });
+  check(Math.abs(half.rainIn - 1.2) < 1e-9 && Math.abs(half.snowIn - 1.2) < 1e-9 && Math.abs(half.runoffAcft - 1.2 * 100 * 53.33 * 0.5) < 1e-6 && half.kind === 'rain',
+    'snowmelt: rain below / snow above the snow level (1,000 ft under the freezing level), linear elevation split; runoff = rain × ratio × area');
+  const dry = SM.outlook(ser(72, 0, 8000, 50), 0, 72, { code: 'CGR', area: 208, pack: { swe: 10, lo: 4770 } });
+  const outside = SM.outlook(ser(72, 0.2, 8000, 50), 72 * Hr, 24, { code: 'CGR', area: 208 });
+  check(dry.kind === 'dry' && dry.runoffAcft === 0 && outside.precipIn === 0, 'snowmelt: dry forecast (and hours outside the window) give no runoff');
+  const pk = SM.pack(SNs.STATIONS.filter((x) => x.basin === 'McKenzie'), { '619:OR:SNTL': { swe: { v: [3, 4] } }, '733:OR:SNTL': { swe: { v: [0] } }, '719:OR:SNTL': { swe: { v: [6] } } });
+  check(pk.n === 2 && pk.swe === 5 && pk.lo === 4770 && SM.pack([], {}) === null, 'snowmelt: snowpack from SNOTEL (mean SWE of stations with snow; pack bottom = lowest of them)');
+  const tot = SM.total([{ area: 100, o: half }, { area: 300, o: cold }]);
+  check(Math.abs(tot.rainIn - 0.3) < 1e-9 && tot.runoffAcft === half.runoffAcft && tot.storedAcft === half.storedAcft + cold.storedAcft, 'snowmelt: totals sum volumes and area-weight the inches');
+  check(WXs.CODES.every((c) => SM.HYPSO[c] && SM.HYPSO[c][1] > SM.HYPSO[c][0] && c in SM.PACK_BASIN) && Object.values(SM.PACK_BASIN).every((b) => b === null || SNs.STATIONS.some((x) => x.basin === b)),
+    'snowmelt: an elevation range and a snowpack basin for each of the 13 basins');
+  const appS = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), htmlS = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  check(/runoffLine\(\) \+ '<\/div>'/.test(appS) && /snowOutlook\(feeds\.map/.test(appS) && !/class="ro-chip|bal-ro-card/.test(appS) && htmlS.indexOf('js/snowmelt.js') > 0 && htmlS.indexOf('js/snowmelt.js') < htmlS.indexOf('js/app.js'),
+    'snowmelt: one runoff line in the basin rain column and a forward line in the snow card (no new card or chips); script loads before app.js');
+}
+
 console.log('events');
 {
   const EV = require('./js/events.js'), Hr = 3600e3, NOW = Date.UTC(2026, 10, 28, 18);
