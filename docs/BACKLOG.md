@@ -15,7 +15,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 - [ ] Project permissions in .claude/settings.json (owner to add) — (area: coordinator)
 - [ ] Ramping (`claude/schedule-ramps`): the published limits raise the backtest release MAE in flood months (Dec: DET 3,432 → 4,636 cfs, GPR 752 → 1,995) — the faster flood-season rates let the plan chase persistence inflow; forecasts in the backtest, or a flood-season planning cap, would help — (area: schedule)
 - [ ] WFOP 2025 Table MFW-2 (Hills Creek) repeats Big Cliff's Table NS-3 word for word (winter-steelhead dates, 2,000 cfs split); the SEIS gives Hills Creek 1,500 cfs. js/ramps.js uses the SEIS threshold; worth asking USACE which is meant — (area: schedule)
-- [ ] Calculator: `HYDRO.ramps.get(code)` gives the hour's default, but where up and down are published in different units (Foster, Fall Creek: down ft/hr, up cfs/hr) `up` is null and the up limit is in `upAlt`; `rampDefaults` then falls back for both. It could use `down` alone and `upAlt` when the units differ, and could plan with the full per-flow limits (drawdown.js plan() accepts opts.rampModel; js/ramps.js model()) — (area: ui)
+- [ ] Calculator: `HYDRO.ramps.get(code)` now supplies the ramp defaults (night rate; Foster / Fall Creek up as an approximate ft/hr). It could also plan with the full per-flow, day/night and daily limits (drawdown.js plan() accepts opts.rampModel; js/ramps.js model() / profile()), and show `downDay`. Cottage Grove, Dorena and Fern Ridge publish no up limit (`up` null → the calculator keeps its defaults) — (area: ui)
 - [ ] Delete branch `claude/schedule-santiam-cache` on GitHub (Branches page, trash icon): cloud sessions cannot delete branches — (area: owner)
 
 ## Done

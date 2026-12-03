@@ -20,6 +20,8 @@
  * (fish-protection) limits; per direction a list of [from cfs, value, unit] bands chosen by the current release,
  * unit 'cfs' (cfs/hr), 'ft' (ft/hr of gage height at the gage below the dam, converted through its USGS
  * stage–discharge rating) or 'frac' (share of the release per hour); daily limits in ft or share per 24 h.
+ * upFtApprox: a cfs/hr up limit expressed at the gage (USGS rating 2026: Foster 300 cfs/hr ≈ 0.25 ft/hr at
+ * FOSO near 1,000–1,500 cfs; Fall Creek 200 cfs/hr ≈ 0.4 ft/hr at FALO near 500 cfs), only for get() defaults.
  * A missing direction means no published limit (the caller's default applies). unrestricted: the release goes
  * into a re-regulating reservoir and the limits apply below the next dam.
  * Day/night: sunrise to sunset over the basin (44.5° N, 122.5° W); the sources do not define the hours.
@@ -40,44 +42,44 @@
   var HIGH_UP = [[0, 500, 'cfs'], [1000, 1000, 'cfs'], [3000, 1500, 'cfs']];
 
   var RULES = {
-    HCR: { gage: '14145500', gageName: 'HCRO · MF Willamette abv Salt Crk nr Oakridge', threshold: 1500,
+    HCR: { cite: 'WFOP 2025 MFW-2; SEIS 2-15', gage: '14145500', gageName: 'HCRO · MF Willamette abv Salt Crk nr Oakridge', threshold: 1500,
       high: { up: HIGH_UP.concat([[17000, 2000, 'cfs']]), down: [[0, 0.2, 'frac']] },
       low: { up: [[0, 0.3, 'ft']], upDayFt: 0.5, downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0 },
       src: WFOP + ' Table MFW-2; ' + SEIS, note: 'WFOP Table MFW-2 repeats Big Cliff’s Table NS-3 (its high/low split is 2,000 cfs); the SEIS sets 1,500 cfs for Hills Creek' },
     LOP: { unrestricted: true, below: 'DEX', src: WFOP + ' (Middle Fork, 3.1.1)', note: 'Lookout Point peaks into Dexter Reservoir (0–8,100 cfs); its outflows are referenced at Dexter' },
-    DEX: { gage: '14150000', gageName: 'DEXO · MF Willamette nr Dexter', threshold: 3000,
+    DEX: { cite: 'WFOP 2025 MFW-4', gage: '14150000', gageName: 'DEXO · MF Willamette nr Dexter', threshold: 3000,
       high: { up: [[0, 500, 'cfs'], [1000, 1000, 'cfs'], [4000, 1500, 'cfs'], [15000, 2500, 'cfs']], down: [[0, 700, 'cfs'], [2000, 1500, 'cfs'], [5000, 2500, 'cfs'], [10000, 5000, 'cfs']] },
       low: { up: [[0, 0.2, 'ft']], upDayFt: 0.5, downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 0.5 },
       src: WFOP + ' Table MFW-4; ' + SEIS + '; NMFS 2024 BiOp' },
-    FAL: { gage: '14151000', gageName: 'FALO · Fall Creek blw Winberry Crk', threshold: 700,
+    FAL: { cite: 'WFOP 2025 MFW-3', gage: '14151000', gageName: 'FALO · Fall Creek blw Winberry Crk', threshold: 700,
       high: { up: [[0, 300, 'cfs'], [1000, 500, 'cfs'], [4000, 800, 'cfs']], down: [[0, 0.2, 'frac']] },
-      low: { up: [[0, 200, 'cfs']], downNight: [[0, 50, 'cfs'], [500, 0.1, 'ft']], downDay: [[0, 50, 'cfs'], [300, 0.2, 'ft']], downDayFt: 1.0, downDayFrac: 0.5 },
+      low: { up: [[0, 200, 'cfs']], upFtApprox: 0.4, downNight: [[0, 50, 'cfs'], [500, 0.1, 'ft']], downDay: [[0, 50, 'cfs'], [300, 0.2, 'ft']], downDayFt: 1.0, downDayFrac: 0.5 },
       src: WFOP + ' Table MFW-3; ' + SEIS },
-    COT: { gage: '14153500', gageName: 'COTO · Coast Fork blw Cottage Grove Dam', threshold: 800,
+    COT: { cite: 'SEIS App. A 2-15–2-17', gage: '14153500', gageName: 'COTO · Coast Fork blw Cottage Grove Dam', threshold: 800,
       low: { downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
       src: SEIS, note: 'no WFOP chapter; no published up-ramp limit' },
-    DOR: { gage: '14155500', gageName: 'DORO · Row River nr Cottage Grove', threshold: 1000,
+    DOR: { cite: 'SEIS App. A 2-15–2-17', gage: '14155500', gageName: 'DORO · Row River nr Cottage Grove', threshold: 1000,
       low: { downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
       src: SEIS, note: 'no WFOP chapter; no published up-ramp limit' },
-    CGR: { gage: '14159500', gageName: 'CGRO · SF McKenzie nr Rainbow', threshold: 1200,
+    CGR: { cite: 'WFOP 2025 MCK-2', gage: '14159500', gageName: 'CGRO · SF McKenzie nr Rainbow', threshold: 1200,
       high: { up: [[0, 250, 'cfs'], [500, 500, 'cfs'], [6500, 750, 'cfs']], down: [[0, 0.2, 'frac']] },
       low: { up: [[0, 200, 'cfs']], downNight: [[0, 150, 'cfs'], [2400, 0.1, 'ft']], downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
       src: WFOP + ' Table MCK-2; ' + SEIS },
-    BLU: { gage: '14162200', gageName: 'BLUO · Blue River blw Blue River Dam', threshold: 700,
+    BLU: { cite: 'WFOP 2025 MCK-3', gage: '14162200', gageName: 'BLUO · Blue River blw Blue River Dam', threshold: 700,
       high: { up: [[0, 50, 'cfs'], [100, 100, 'cfs'], [500, 200, 'cfs'], [1000, 400, 'cfs'], [2000, 600, 'cfs']], down: [[0, 0.2, 'frac']] },
       low: { up: [[0, 200, 'cfs']], downNight: [[0, 100, 'cfs'], [2300, 0.1, 'ft']], downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
       src: WFOP + ' Table MCK-3; ' + SEIS },
     // Fern Ridge: no gage rating below the dam; the SEIS cfs decrements for 0.1 / 0.2 ft/hr (Tables 2-16 / 2-17).
-    FRN: { gage: null, threshold: 300,
+    FRN: { cite: 'SEIS App. A 2-15–2-17', gage: null, threshold: 300,
       low: { downNight: [[0, 20, 'cfs'], [150, 30, 'cfs'], [300, 40, 'cfs']], downDay: [[0, 40, 'cfs'], [150, 60, 'cfs'], [300, 80, 'cfs']], downDayFrac: 0.5 },
       src: SEIS, note: 'no WFOP chapter; no published up-ramp limit; cfs decrements from the SEIS tables (no gage rating below the dam)' },
     GPR: { unrestricted: true, below: 'FOS', src: WFOP + ' (South Santiam, 3.1.2)', note: '“Ramping rates below Green Peter are unrestricted” (it peaks into Foster Reservoir)' },
-    FOS: { gage: '14187200', gageName: 'FOSO · South Santiam at Foster', threshold: 2000,
+    FOS: { cite: 'WFOP 2025 SS-3', gage: '14187200', gageName: 'FOSO · South Santiam at Foster', threshold: 2000,
       high: { up: HIGH_UP, down: [[0, 0.2, 'frac']] },
-      low: { up: [[0, 300, 'cfs']], downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
+      low: { up: [[0, 300, 'cfs']], upFtApprox: 0.25, downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0, downDayFrac: 0.5 },
       src: WFOP + ' Table SS-3; ' + SEIS + '; NMFS 2024 BiOp' },
     DET: { unrestricted: true, below: 'BCL', src: WFOP + ' (North Santiam, 3.1)', note: 'Detroit releases into Big Cliff, which re-regulates them; the limits apply below Big Cliff' },
-    BCL: { gage: '14181500', gageName: 'NIAO · North Santiam at Niagara', threshold: 2000,
+    BCL: { cite: 'WFOP 2025 NS-3', gage: '14181500', gageName: 'NIAO · North Santiam at Niagara', threshold: 2000,
       high: { up: HIGH_UP.concat([[17000, 2000, 'cfs']]), down: [[0, 0.2, 'frac']] },
       low: { up: [[0, 0.3, 'ft']], upDayFt: 0.5, downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0 },
       src: WFOP + ' Table NS-3; ' + SEIS + '; NMFS 2024 BiOp' }
@@ -240,27 +242,29 @@
   }
 
   /*
-   * Default ramp limits for a project at time t (default now), for the Calculator:
-   *   { up, down, unit: 'cfs' | 'ft', src, night, threshold, gage, gageName, upAlt, daily, high, note }
-   * The normal-operation (fish-protection) limits just below the project's threshold flow, at the rate for the
-   * hour (night 0.1 / day 0.2 ft/hr; the night rate all day 1 Jan–31 Mar). unit is the unit of the down limit;
-   * up is given only when published in the same unit, otherwise null with upAlt { value, unit } (e.g. Foster:
-   * down 0.1 ft/hr, up 300 cfs/hr) or upAlt null (nothing published). high: the flood-season limits above the
-   * threshold ({ up: [[from cfs, value, unit]...], down: [...] }). A peaking dam above a re-regulating one:
-   * { up: null, down: null, unit: null, unrestricted: true, below }. null for an unknown code.
+   * Default ramp limits for the Calculator: get(code[, t]) -> { up, down, unit: 'cfs' | 'ft', src } or null.
+   * The normal-operation (fish-protection) limits just below the project's threshold flow; down = the night
+   * rate (the binding one for a ramp that runs through a night), downDay the daytime rate. unit 'ft' where the
+   * rule is in gage height at the gage below the dam (the Calculator's RAMP_GAGE sites); cfs otherwise. Where
+   * up is published in cfs but down in ft (Foster, Fall Creek) up is the approximate ft equivalent and src says
+   * so. up null: no up limit published (Cottage Grove, Dorena, Fern Ridge). src: short citation. Extra fields:
+   * downDay, threshold, gage, daily { downFt, downFrac, upFt }, upCfs, note. null for an unknown code and for the
+   * peaking dams (Lookout Point, Green Peter, Detroit): no limit of their own; the schedule plans them at the
+   * re-regulating dam's limits (Dexter, Foster, Big Cliff). t is accepted for later seasonal rules.
    */
   function get(code, t) {
     var r = RULES[code];
-    if (!r) return null;
-    if (r.unrestricted) return { up: null, down: null, unit: null, unrestricted: true, below: r.below, src: r.src, note: r.note || null };
-    t = t == null ? Date.now() : t;
-    var night = frySeason(t) || !isDay(t), q = r.threshold - 1, low = r.low || {};
-    var dList = night ? low.downNight : low.downDay, d = dList ? band(dList, q) : null, u = low.up ? band(low.up, q) : null;
-    var unit = d ? (d[2] === 'ft' ? 'ft' : 'cfs') : null, same = u && d && (u[2] === 'ft') === (d[2] === 'ft');
-    return { up: same ? u[1] : null, down: d ? d[1] : null, unit: unit, upAlt: u && !same ? { value: u[1], unit: u[2] === 'ft' ? 'ft' : 'cfs' } : null,
-      night: night, threshold: r.threshold, gage: r.gage || null, gageName: r.gageName || null,
-      daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null },
-      high: r.high || null, src: r.src, note: r.note || null };
+    if (!r || r.unrestricted) return null;
+    var q = r.threshold - 1, low = r.low || {};
+    var dn = low.downNight ? band(low.downNight, q) : null, dd = low.downDay ? band(low.downDay, q) : null, u = low.up ? band(low.up, q) : null;
+    if (!dn) return null;
+    var unit = dn[2] === 'ft' && r.gage ? 'ft' : 'cfs', up = null, upNote = '';
+    if (u && (u[2] === 'ft') === (unit === 'ft')) up = u[1];
+    else if (u && unit === 'ft' && low.upFtApprox) { up = low.upFtApprox; upNote = '; up ' + u[1] + ' cfs/hr ≈ ' + low.upFtApprox + ' ft/hr'; }
+    var downDay = dd && (dd[2] === 'ft') === (unit === 'ft') ? dd[1] : null;
+    return { up: up, down: dn[1], unit: unit, src: r.cite + (unit === 'ft' ? ' · night rate at ' + r.gageName.split(' · ')[0] : ' · night rate') + upNote + (up == null ? '; no published up limit' : ''),
+      downDay: downDay, threshold: r.threshold, gage: r.gage || null, upCfs: u && u[2] === 'cfs' ? u[1] : null,
+      daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null }, note: r.note || null };
   }
 
   return { RULES: RULES, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe, get: get,
