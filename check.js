@@ -553,12 +553,12 @@ console.log('snow and runoff outlook');
   const SM = require('./js/snowmelt.js'), WXs = require('./js/weather.js'), SNs = require('./js/snotel.js'), Hr = 3600e3;
   const ser = (n, p, fz, T) => ({ t: Array.from({ length: n }, (_, i) => (i + 1) * Hr), p: Array(n).fill(p), fz: Array(n).fill(fz), temp: Array(n).fill(T) });
   // Late-Nov 2026 McKenzie storm: ~6 in of rain over 3 days at 36–43 °F at the stations (~4,700 ft): freezing level
-  // ≈ 6,700 ft. Stations lost 0.7–0.9 in SWE. The model's melt at the pack must be the same order (0.3–3 in).
+  // ≈ 6,700 ft. Stations lost 0.7–0.9 in SWE: the released melt (after the pack's liquid-water holding) must land there.
   const ros = SM.outlook(ser(72, 6 / 72, 6700, 45), 0, 72, { code: 'CGR', area: 208, pack: { swe: 10, lo: 4770 } });
-  check(ros.kind === 'ros' && ros.meltIn > 0.3 && ros.meltIn < 3 && ros.meltAcft > 0 && ros.rainIn > 4 && ros.snowIn > 0 && ros.rainIn + ros.snowIn > 5.99,
-    'snowmelt: late-Nov McKenzie rain-on-snow case gives ' + ros.meltIn.toFixed(2) + ' in of melt at the pack (observed SWE loss 0.7–0.9 in): right order of magnitude');
+  check(ros.kind === 'ros' && ros.meltIn >= 0.7 && ros.meltIn <= 0.9 && ros.meltGrossIn > ros.meltIn && Math.abs(ros.meltGrossIn - ros.meltIn - SM.RETAIN * 10) < 1e-9 && ros.meltAcft > 0 && ros.rainIn > 4 && ros.snowIn > 0 && ros.rainIn + ros.snowIn > 5.99,
+    'snowmelt: late-Nov McKenzie rain-on-snow case releases ' + ros.meltIn.toFixed(2) + ' in of melt (gross ' + ros.meltGrossIn.toFixed(2) + ' in less 5% of SWE held as liquid; observed SWE loss 0.7–0.9 in)');
   const cap = SM.outlook(ser(72, 6 / 72, 6700, 45), 0, 72, { code: 'CGR', area: 208, pack: { swe: 0.3, lo: 4770 } });
-  check(Math.abs(cap.meltIn - 0.3) < 1e-9, 'snowmelt: melt capped at the SWE on the ground');
+  check(Math.abs(cap.meltGrossIn - 0.3) < 1e-9 && Math.abs(cap.meltIn - 0.3 * (1 - SM.RETAIN)) < 1e-9, 'snowmelt: melt capped at the SWE on the ground (less the liquid the pack holds)');
   // Cold storm: freezing level 2,500 ft -> snow level 1,500 ft, below Cougar's pool: everything is stored as snow.
   const cold = SM.outlook(ser(72, 1.5 / 72, 2500, 30), 0, 72, { code: 'CGR', area: 208, pack: { swe: 10, lo: 3740 } });
   check(cold.kind === 'snow' && cold.rainIn === 0 && cold.runoffAcft === 0 && cold.meltIn === 0 && Math.abs(cold.storedAcft - 1.5 * 208 * 53.33) < 1,

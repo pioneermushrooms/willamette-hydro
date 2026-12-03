@@ -12,9 +12,11 @@
  *     Hydrology" rain-on-snow equation for forested basins, per day:
  *         M = (0.074 + 0.007 · P) · (T − 32) + 0.05   in, with P rain (in/day), T air temperature (°F),
  *     applied hour by hour without the constant, with T at the middle of the rained-on pack from the freezing
- *     level and a 3.5 °F / 1,000 ft lapse rate, capped at the SWE on the ground. Check against the late-Nov 2026
- *     McKenzie storm (5–7.5 in of rain at 36–43 °F; stations lost 0.7–0.9 in SWE): the equation gives about
- *     1.4 in at the pack (check.js), i.e. the right size but on the high side — the pack also soaks up rain.
+ *     level and a 3.5 °F / 1,000 ft lapse rate, capped at the SWE on the ground. The pack holds the first 5 % of
+ *     its SWE of that water as liquid before any drains (liquid-water holding capacity: USACE 1956, "Snow
+ *     Hydrology", ch. 5, 2–5 %; Colbeck 1972, J. Glaciology 11(63), ~3–5 % by mass), so only the rest runs off.
+ *     Check against the late-Nov 2026 McKenzie storm (5–7.5 in of rain at 36–43 °F; stations lost 0.7–0.9 in
+ *     SWE): about 1.35 in gross melt, 0.85 in released at a 10-in pack (check.js).
  *   Runoff = (rain + melt) × the basin's runoff ratio (js/runoff.js, default 0.4) over the LOCAL drainage area
  *     (js/weather.js localArea: water from above an upstream dam is that dam's).
  *
@@ -34,6 +36,7 @@
   var LAPSE = 3.5;            // °F per 1,000 ft
   var WET = 0.01;             // in/hr
   var DEFAULT_RATIO = 0.4;
+  var RETAIN = 0.05;          // liquid water held in the pack, share of SWE (USACE 1956: 2–5 %; Colbeck 1972)
   // Elevation range of each basin's drainage area, ft (low = about the full pool, high = the upper ridges).
   var HYPSO = {
     HCR: [1550, 7000], LOP: [930, 6000], DEX: [700, 2500], FAL: [830, 4500], CGR: [1700, 7000], BLU: [1350, 5500],
@@ -98,6 +101,12 @@
         }
       }
     }
+    // Liquid-water holding capacity: the pack keeps the first RETAIN × SWE of melt as liquid before any drains out.
+    r.meltGrossIn = r.meltIn;
+    if (pk && r.meltIn > 0) {
+      var out = Math.max(0, r.meltIn - RETAIN * pk.swe), k = out / r.meltIn;
+      r.meltIn = out; r.meltBasinIn *= k;
+    }
     var v = area * ACFT_PER_IN_SQMI;
     r.rainRunoffAcft = r.rainIn * v * ratio;
     r.meltAcft = r.meltBasinIn * v * ratio;
@@ -124,6 +133,6 @@
     return t;
   }
 
-  return { HYPSO: HYPSO, PACK_BASIN: PACK_BASIN, SNOW_BELOW_FZ: SNOW_BELOW_FZ, LAPSE: LAPSE, DEFAULT_RATIO: DEFAULT_RATIO, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
+  return { RETAIN: RETAIN, HYPSO: HYPSO, PACK_BASIN: PACK_BASIN, SNOW_BELOW_FZ: SNOW_BELOW_FZ, LAPSE: LAPSE, DEFAULT_RATIO: DEFAULT_RATIO, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
     pack: pack, outlook: outlook, total: total };
 });
