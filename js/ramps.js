@@ -239,6 +239,30 @@
       src: r.src, note: r.note || null, gage: r.gage || null, isDayNow: t != null ? isDay(t) : null };
   }
 
-  return { RULES: RULES, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe,
+  /*
+   * Default ramp limits for a project at time t (default now), for the Calculator:
+   *   { up, down, unit: 'cfs' | 'ft', src, night, threshold, gage, gageName, upAlt, daily, high, note }
+   * The normal-operation (fish-protection) limits just below the project's threshold flow, at the rate for the
+   * hour (night 0.1 / day 0.2 ft/hr; the night rate all day 1 Jan–31 Mar). unit is the unit of the down limit;
+   * up is given only when published in the same unit, otherwise null with upAlt { value, unit } (e.g. Foster:
+   * down 0.1 ft/hr, up 300 cfs/hr) or upAlt null (nothing published). high: the flood-season limits above the
+   * threshold ({ up: [[from cfs, value, unit]...], down: [...] }). A peaking dam above a re-regulating one:
+   * { up: null, down: null, unit: null, unrestricted: true, below }. null for an unknown code.
+   */
+  function get(code, t) {
+    var r = RULES[code];
+    if (!r) return null;
+    if (r.unrestricted) return { up: null, down: null, unit: null, unrestricted: true, below: r.below, src: r.src, note: r.note || null };
+    t = t == null ? Date.now() : t;
+    var night = frySeason(t) || !isDay(t), q = r.threshold - 1, low = r.low || {};
+    var dList = night ? low.downNight : low.downDay, d = dList ? band(dList, q) : null, u = low.up ? band(low.up, q) : null;
+    var unit = d ? (d[2] === 'ft' ? 'ft' : 'cfs') : null, same = u && d && (u[2] === 'ft') === (d[2] === 'ft');
+    return { up: same ? u[1] : null, down: d ? d[1] : null, unit: unit, upAlt: u && !same ? { value: u[1], unit: u[2] === 'ft' ? 'ft' : 'cfs' } : null,
+      night: night, threshold: r.threshold, gage: r.gage || null, gageName: r.gageName || null,
+      daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null },
+      high: r.high || null, src: r.src, note: r.note || null };
+  }
+
+  return { RULES: RULES, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe, get: get,
     stage: stageModel };
 });

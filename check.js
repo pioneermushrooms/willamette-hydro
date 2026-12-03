@@ -1406,3 +1406,11 @@ async function links() {
     g(sf, 'BCL').profile.slice(0, 25).every((q, h, a) => !h || Math.abs(q - a[h - 1]) <= 100.01) && /flat/.test(g(sf, 'BCL').ramp.text),
     'engine: Big Cliff’s first day within its published limits (20%/hr down from 3,000 cfs, then 0.1/0.2 ft/hr at Niagara); Detroit planned at Big Cliff’s limits; ramps “flat” = one rate');
 }
+// Calculator interface: HYDRO.ramps.get(code[, t]) -> { up, down, unit, src } (the normal-operation default for the hour).
+{
+  const RA = require('./js/ramps.js'), n = Date.UTC(2026, 6, 1, 9), d = Date.UTC(2026, 6, 1, 20);
+  const b = RA.get('BCL', n), bd = RA.get('BCL', d), f = RA.get('FOS', n), c = RA.get('CGR', n), g = RA.get('GPR', n);
+  check(b.unit === 'ft' && b.up === 0.3 && b.down === 0.1 && bd.down === 0.2 && /NS-3/.test(b.src) && f.unit === 'ft' && f.up === null && f.upAlt.value === 300 && f.upAlt.unit === 'cfs' &&
+    c.unit === 'cfs' && c.down === 150 && c.up === 200 && g.unrestricted && g.up === null && RA.get('XXX') === null && RA.get('DEX', Date.UTC(2026, 1, 10, 20)).down === 0.1,
+    'ramps.get: Big Cliff 0.3 up / 0.1 (night) 0.2 (day) ft/hr with its source; Foster up only as cfs (upAlt); Cougar 150 cfs/hr at night; Green Peter unrestricted; night rate all day in Feb');
+}
