@@ -91,13 +91,13 @@
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
         var pool = H.latest(d.pool || d.elev), out = H.latest(d.outNow || d.out), rl = r[1];
         projects[code] = {
-          name: p.name, rating: r[0], pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null,
+          name: p.name, rating: r[0], pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null, outHist: d.outNow || d.out || null,
           inflowMean: C.recentMean(d.inflow), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3]
         };
       });
-      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, tier: env.tier || 'mid', bounds: env.bounds || 'flag', projects: projects, gauges: res[1] };
+      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, tier: env.tier || 'mid', bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
     });
   }
 

@@ -67,10 +67,23 @@ function write(doc, stdout) {
   fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f) && days.indexOf(f.slice(0, 10)) < 0).forEach((f) => fs.unlinkSync(path.join(DIR, f)));
 }
 
+// Yesterday's planned release for each project during the first 24 h of `t0` (for the dead band).
+function prevPlan(t0) {
+  const y = read(pacific(t0 - 12 * 3600e3).date === pacific(t0).date ? pacific(t0 - 36 * 3600e3).date : pacific(t0 - 12 * 3600e3).date);
+  if (!y || !y.schedule) return null;
+  const out = {}, off = Math.round((t0 - y.schedule.t0) / 3600e3);
+  y.schedule.projects.forEach((p) => {
+    if (!p.profile || off < 0 || off + 24 > p.profile.length) return;
+    out[p.code] = p.profile[Math.min(p.profile.length - 1, off + 24)];
+  });
+  return out;
+}
+
 async function issue(stdout) {
   const now = Date.now(), date = pacific(now).date, start = pacificMidnight(now);
   const snap = await live();
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG));
+  const t0guess = now - start < 4 * 3600e3 ? start : Math.ceil(now / 3600e3) * 3600e3;
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: prevPlan(t0guess), deadband: 100 }, CFG));
   // The schedule starts at 00:00 Pacific when the job runs within 4 h of midnight (GitHub runs scheduled jobs
   // late), else at the next whole hour.
   inp.t0 = now - start < 4 * 3600e3 ? start : Math.ceil(now / 3600e3) * 3600e3;
@@ -94,14 +107,13 @@ async function check(stdout) {
   // What must change: re-plan from now to the same end of window.
   const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG, { hours: Math.max(24, Math.round((doc.schedule.t1 - now) / 3600e3)) }));
   const re = H.scheduleEngine.build(inp);
-  c.projects.forEach((x) => {
-    const r = re.projects.filter((p) => p.code === x.code)[0];
-    if (r && !r.error) { x.newRelease = r.release24; x.newSteps = H.scheduleEngine.table ? r.steps : null; x.wasRelease = (doc.schedule.projects.filter((p) => p.code === x.code)[0] || {}).release24; }
-  });
-  c.replan = re;
+  const replan = {};
+  re.projects.forEach((p) => { if (!p.error) replan[p.code] = p.release24; });
+  H.scheduleEngine.decide(c, replan, 100);
+  c.projects.forEach((x) => { const r = re.projects.filter((p) => p.code === x.code)[0]; if (r && !r.error && x.action === 'change') x.newSteps = r.steps; });
   doc.check = c;
   write(doc, stdout);
-  console.log('checked ' + date + ': ' + c.projects.map((p) => p.code + (p.onTrack ? ' ok' : ' CHANGE→' + p.newRelease)).join(' · '));
+  console.log('checked ' + date + ': ' + c.projects.map((p) => p.code + ' ' + p.action + (p.action === 'change' ? ' →' + p.newRelease : '')).join(' · '));
 }
 
 async function main() {

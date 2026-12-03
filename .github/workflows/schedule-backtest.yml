@@ -10,6 +10,9 @@ on:
       days:
         description: 'days to replay'
         default: '365'
+      debug:
+        description: 'project codes to trace (comma separated), or blank'
+        default: ''
 
 permissions:
   contents: write
@@ -28,7 +31,7 @@ jobs:
         with:
           node-version: 20
       - name: Replay the past year
-        run: node scripts/schedule-backtest.js --days "${{ github.event.inputs.days || '365' }}"
+        run: node scripts/schedule-backtest.js --days "${{ github.event.inputs.days || '365' }}" ${{ github.event.inputs.debug && format('--debug {0}', github.event.inputs.debug) || '' }}
       - name: Commit and push
         run: |
           if [ -z "$(git status --porcelain -- data/schedule)" ]; then echo "no change"; exit 0; fi

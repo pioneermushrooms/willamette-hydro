@@ -51,9 +51,9 @@
       return '<li><b>' + esc(p.name) + '</b> — ' + why + (extra ? ' <span class="sc2-x">' + esc(extra) + '</span>' : '') + '</li>';
     });
     var b = s.basin || {}, pts = (b.points || []).filter(function (x) { return x.projected != null; });
-    var river = pts.map(function (x) { return esc(x.name.replace('Willamette at ', '').replace('Middle Fork at ', '').replace('Coast Fork near ', '').replace('McKenzie near ', '')) + ' ' + fmt(x.projected) + (x.minimum ? ' (min ' + fmt(x.minimum) + ')' : '') + (x.flag ? ' <span class="badge warn">' + esc(x.flag) + '</span>' : ''); }).join(' · ');
+    var river = pts.map(function (x) { return esc(x.name.replace('Willamette at ', '').replace('Middle Fork at ', '').replace('Coast Fork near ', '').replace('McKenzie near ', '')) + ' ' + fmt(x.projected) + (x.minimum ? ' (min ' + fmt(x.minimum) + ')' : '') + (x.arrives ? ' <span class="hint">by ' + esc(day(x.arrives)) + ' ' + hm(x.arrives) + '</span>' : '') + (x.flag ? ' <span class="badge warn">' + esc(x.flag) + '</span>' : ''); }).join(' · ');
     h += '<div class="sc2-why"><h4>Why</h4><ul>' + lines.join('') + ((b.notes || []).length ? b.notes.map(function (n) { return '<li class="sc2-basin">' + esc(n) + '</li>'; }).join('') : '<li class="sc2-basin">Basin: river checkpoints stay above their minimums and below NWS action flows with these releases.</li>') + '</ul>' +
-      (river ? '<p class="sc2-river"><b>Rivers by 24:00 (cfs):</b> ' + river + '</p>' : '') + '</div>';
+      (river ? '<p class="sc2-river"><b>Rivers once today’s releases arrive (cfs):</b> ' + river + '</p>' : '') + '</div>';
     return h;
   }
 
@@ -61,13 +61,14 @@
     var c = doc.check;
     if (!c) return '<p class="sc2-note">12:00 check: not run yet (the daily job checks the schedule against live data at noon).</p>';
     var rows = c.projects.map(function (x) {
-      var act = x.onTrack ? '<span class="badge ok">On track</span>' : '<span class="badge warn">Change to ' + fmt(x.newRelease) + ' cfs</span>';
+      var a = x.action || (x.onTrack ? 'on track' : 'change');
+      var act = a === 'on track' ? '<span class="badge ok">On track</span>' : a === 'hold' ? '<span class="badge plain" title="Off the expected path, but the re-plan is within the dead band: recent changes are still taking effect">Hold — effects arriving</span>' : '<span class="badge warn">Change to ' + fmt(x.newRelease) + ' cfs</span>';
       return '<tr><th>' + esc(x.name) + '</th><td class="mono">' + fmt(x.expectE, 1) + ' / ' + fmt(x.pool, 1) + ' <span class="hint">' + signed(x.dE, 1) + '</span></td><td class="mono">' + fmt(x.expectQ) + ' / ' + fmt(x.Q) + ' <span class="hint">' + signed(x.dQ, 0) + '</span></td><td>' + act + '</td></tr>';
     }).join('');
-    var off = c.projects.filter(function (x) { return !x.onTrack; }).length;
-    return '<h4 class="sc2-h">12:00 check — ' + esc(stamp(c.at)) + ' · ' + (off ? off + ' project' + (off > 1 ? 's' : '') + ' need a change' : 'all on track') + '</h4>' +
+    var off = c.projects.filter(function (x) { return (x.action || (x.onTrack ? 'on track' : 'change')) === 'change'; }).length;
+    return '<h4 class="sc2-h">12:00 check — ' + esc(stamp(c.at)) + ' · ' + (off ? off + ' project' + (off > 1 ? 's' : '') + ' need a change' : 'no changes needed') + '</h4>' +
       '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>Pool ft expected / now</th><th>Outflow cfs scheduled / now</th><th>Action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="hint">On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. “Change to” is the release re-planned from noon to the same targets.</p>';
+      '<p class="hint">On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. Off track but the re-plan is within 100 cfs / 10% of the schedule: hold — the effects of recent changes take hours to days to show. Otherwise “Change to” the release re-planned from noon to the same targets.</p>';
   }
 
   function confirmHTML(doc) {
@@ -85,7 +86,8 @@
       '<li><b>Minimum release</b>: ' + esc(M.SRC_TRIB) + ' (semi-monthly; two levels where the pool is above or below 90% of the rule curve), and project operating minimums (1,350 cfs Lookout Point/Dexter; 50 cfs Green Peter dam discharge). Where none is published, the lowest release on record for the date.</li>' +
       '<li><b>Inflow</b>: NWRFC inflow forecast hour by hour (held past its end); else the last 24 h. Dexter gets Lookout Point’s schedule plus local inflow. Hills Creek → Lookout Point is not chained (Lookout Point uses the NWRFC forecast).</li>' +
       '<li><b>Release</b>: ramp-limited (100 cfs/hr) steady release that brings the pool to the target by the end of the window (the Calculator’s planner, js/drawdown.js), not below the minimum.</li>' +
-      '<li><b>Basin</b>: Jasper, Goshen, Vida, Coburg, Harrisburg, Albany and Salem projected as current flow + release changes above them (no travel time). Albany and Salem minimums: ' + esc(M.SRC_MAIN) + ' (Apr–Oct, by water-supply forecast; the 80–100% tier unless set otherwise) and ' + esc(M.SRC_NAV) + ' (Nov–Mar). If short, releases are raised where storage is spare (pools may end below target); above the NWS action flow, releases are cut where they can be.</li>' +
+      '<li><b>Response time</b>: a release change reaches the river points hours to days later (estimated from river distance at about 3 mph: Jasper ~3 h from Dexter, Harrisburg ~14 h, Albany ~30 h, Salem ~40 h). Each point is projected from the release that is reaching it now, so changes already on their way are not corrected twice. The schedule plans over 7 days, ramps at most 100 cfs/hr, and keeps yesterday’s planned release when today’s plan is within 100 cfs / 10% of it, so it does not chase effects that have not arrived yet; minimum flows and flood limits override immediately.</li>' +
+      '<li><b>Basin</b>: Jasper, Goshen, Vida, Coburg, Harrisburg, Albany and Salem projected as current flow + release changes above them once they arrive. Albany and Salem minimums: ' + esc(M.SRC_MAIN) + ' (Apr–Oct, by water-supply forecast; the 80–100% tier unless set otherwise) and ' + esc(M.SRC_NAV) + ' (Nov–Mar). If short, releases are raised where storage is spare (pools may end below target); above the NWS action flow, releases are cut where they can be.</li>' +
       '<li><b>Not modeled</b>: Detroit/Big Cliff and Foster releases, flood-control evacuation rules, travel time, hydropower, maintenance, Sep 1–Oct 15 spawning maximums, the BiOp’s 7-day averaging and every-two-weeks level selection. Planning aid — confirm with the USACE Reservoir Control Center.</li></ul></details>';
   }
 

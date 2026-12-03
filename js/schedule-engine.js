@@ -37,14 +37,16 @@
   var NAMES = { HCR: 'Hills Creek', LOP: 'Lookout Point', DEX: 'Dexter', FAL: 'Fall Creek', COT: 'Cottage Grove', DOR: 'Dorena', CGR: 'Cougar', BLU: 'Blue River', FRN: 'Fern Ridge', GPR: 'Green Peter' };
   // River control points: USGS site, NWS gauge, projects above. Long Tom (FRN) joins above Albany;
   // the Santiam (GPR) joins between Albany and Salem.
+  // lag: approximate travel time (hours) from each project's release to the point, from river distance at
+  // roughly 3 mph — an estimate, used so a point is judged against the release that reaches it now.
   var POINTS = [
-    { id: 'jasper', name: 'Middle Fork at Jasper', site: '14152000', lid: 'JASO3', codes: ['DEX', 'FAL'] },
-    { id: 'goshen', name: 'Coast Fork near Goshen', site: '14157500', lid: 'GOSO3', codes: ['COT', 'DOR'] },
-    { id: 'vida', name: 'McKenzie near Vida', site: '14162500', lid: 'VIDO3', codes: ['CGR', 'BLU'] },
-    { id: 'coburg', name: 'McKenzie near Coburg', site: '14165500', lid: null, codes: ['CGR', 'BLU'] },
-    { id: 'harrisburg', name: 'Willamette at Harrisburg', site: '14166000', lid: 'HARO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU'] },
-    { id: 'albany', name: 'Willamette at Albany', site: '14174000', lid: 'ALBO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'], min: 'albany' },
-    { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'], min: 'salem' }
+    { id: 'jasper', name: 'Middle Fork at Jasper', site: '14152000', lid: 'JASO3', codes: ['DEX', 'FAL'], lag: { DEX: 3, FAL: 4 } },
+    { id: 'goshen', name: 'Coast Fork near Goshen', site: '14157500', lid: 'GOSO3', codes: ['COT', 'DOR'], lag: { COT: 6, DOR: 7 } },
+    { id: 'vida', name: 'McKenzie near Vida', site: '14162500', lid: 'VIDO3', codes: ['CGR', 'BLU'], lag: { CGR: 4, BLU: 2 } },
+    { id: 'coburg', name: 'McKenzie near Coburg', site: '14165500', lid: null, codes: ['CGR', 'BLU'], lag: { CGR: 10, BLU: 8 } },
+    { id: 'harrisburg', name: 'Willamette at Harrisburg', site: '14166000', lid: 'HARO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU'], lag: { DEX: 14, FAL: 15, COT: 14, DOR: 15, CGR: 16, BLU: 14 } },
+    { id: 'albany', name: 'Willamette at Albany', site: '14174000', lid: 'ALBO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'], lag: { DEX: 30, FAL: 31, COT: 30, DOR: 31, CGR: 32, BLU: 30, FRN: 18 }, min: 'albany' },
+    { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'], lag: { DEX: 40, FAL: 41, COT: 40, DOR: 41, CGR: 42, BLU: 40, FRN: 28, GPR: 30 }, min: 'salem' }
   ];
 
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
@@ -72,6 +74,13 @@
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
     row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
+    // Release at a past time (from the release record), for travel-time-aware river projections.
+    var oh = p.outHist;
+    row.relAt = oh && oh.t && oh.t.length ? function (t) {
+      if (t >= oh.t[oh.t.length - 1]) return oh.v[oh.v.length - 1];
+      var v = null; for (var i = oh.t.length - 1; i >= 0; i--) if (oh.t[i] <= t) { v = oh.v[i]; break; }
+      return v;
+    } : null;
     var tgt = C.targetElev(p.ruleEnd, p.pubEnd, inp.mode);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
     row.target = tgt.v; row.targetWhy = tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
@@ -107,6 +116,17 @@
       row.out = row.out.slice(0, n + 1);
     } catch (e) { row.error = e.message; return row; }
     row.hist = p.hist || null;
+    // Dead band: when yesterday's schedule already planned a release for today and today's plan is within
+    // max(100 cfs, 10%) of it, keep yesterday's — the effects of recent changes take hours to days to show.
+    var prev = inp.prev && inp.prev[code];
+    if (prev != null && isFinite(prev) && row.out) {
+      var planned = row.out[Math.min(24, row.out.length - 1)], band = Math.max(inp.deadband == null ? 100 : inp.deadband, 0.1 * prev);
+      if (Math.abs(planned - prev) <= band && prev >= row.floor) {
+        row.out = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
+        row.held = { prev: prev, planned: planned };
+        row.reasons.push('Held at yesterday’s planned ' + fmt(prev) + ' cfs (today’s plan ' + fmt(planned) + ' cfs is within ' + fmt(band) + ' cfs; recent changes are still taking effect).');
+      }
+    }
     return row;
   }
 
@@ -115,10 +135,18 @@
 
   function basin(rows, inp) {
     var g = inp.gauges || {}, mm = MF.mainstemMin(inp.t0, inp.tier), notes = [];
+    // Projected flow once today's releases have arrived: the gauge now + (each release by 24:00 − the release
+    // that is reaching the gauge now, i.e. the one made `lag` hours ago). Changes already in transit count.
     var project = function (pt) {
-      var gg = g[pt.id] || {}, delta = 0;
-      pt.codes.forEach(function (c) { var r = rows[c]; if (r && r.out) delta += day1(r) - r.Q0; });
-      return { now: gg.now == null ? null : gg.now, delta: delta, projected: gg.now == null ? null : Math.max(0, gg.now + delta) };
+      var gg = g[pt.id] || {}, delta = 0, maxLag = 0;
+      pt.codes.forEach(function (c) {
+        var r = rows[c];
+        if (!r || !r.out) return;
+        var lag = (pt.lag && pt.lag[c]) || 0, seen = r.relAt ? r.relAt(inp.t0 - lag * HOUR) : null;
+        delta += day1(r) - (seen == null ? r.Q0 : seen);
+        if (lag > maxLag) maxLag = lag;
+      });
+      return { now: gg.now == null ? null : gg.now, delta: delta, projected: gg.now == null ? null : Math.max(0, gg.now + delta), arrives: inp.t0 + (24 + maxLag) * HOUR };
     };
     var adjust = function (codes, amount, why) {
       // amount > 0: raise, weighted by storage above target (spare water), else by current release;
@@ -150,7 +178,7 @@
     ['albany', 'salem'].forEach(function (id) {
       var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
       if (pt.minimum != null && pr.projected != null && pr.projected < pt.minimum) {
-        var moved = adjust(pt.codes, pt.minimum - pr.projected, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs');
+        var moved = adjust(pt.codes, pt.minimum - pr.projected, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
         notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it.');
       }
     });
@@ -199,7 +227,7 @@
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
         basinShift: r.basin || 0, reasons: r.reasons,
         steps: table(r, inp.t0, 24),
-        profile: inp.keepProfile ? r.out.map(function (x) { return Math.round(x * 10) / 10; }) : undefined,
+        profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).
         expect: { E: sim.E.slice(0, 25).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, 25).map(function (x) { return Math.round(x); }) }
       });
@@ -222,5 +250,20 @@
     }) };
   }
 
-  return { ORDER: ORDER, NAMES: NAMES, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check };
+  /*
+   * Action for each checked project given the re-plan from noon (replan: { CODE: release by 24:00 }).
+   * 'on track'; 'hold' when off track but the re-plan is within the dead band of the scheduled release
+   * (effects of recent changes still arriving); 'change' otherwise.
+   */
+  function decide(c, replan, deadband) {
+    c.projects.forEach(function (x) {
+      var nr = replan[x.code];
+      x.newRelease = nr == null ? null : nr;
+      var band = Math.max(deadband == null ? 100 : deadband, 0.1 * (x.expectQ || 0));
+      x.action = x.onTrack ? 'on track' : nr != null && x.expectQ != null && Math.abs(nr - x.expectQ) <= band ? 'hold' : nr == null ? 'check' : 'change';
+    });
+    return c;
+  }
+
+  return { ORDER: ORDER, NAMES: NAMES, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide };
 });

@@ -43,8 +43,10 @@ function at(s, t) { return s && s.t && s.t.length ? H.interpolate(s, t) : null; 
 function meanOver(s, a, b) { if (!s || !s.t) return null; let sum = 0, k = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b) { sum += s.v[i]; k++; } return k ? sum / k : null; }
 function hourly(s, t0, n) { const o = []; for (let h = 0; h <= n; h++) { const v = at(s, t0 + h * HOUR); o.push(v == null ? null : Math.max(0, v)); } return o; }
 
+const DEBUG = (() => { const i = process.argv.indexOf('--debug'); return i > 0 ? process.argv[i + 1].split(',') : []; })();
+async function retry(fn, n) { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= (n || 3)) throw e; await new Promise((r) => setTimeout(r, 3000 * (i + 1))); } } }
 async function series(p, start, end) {
-  const get = (spec) => spec ? H.history.cwmsChunks(spec, start, end).catch(() => ({ t: [], v: [] })) : Promise.resolve({ t: [], v: [] });
+  const get = (spec) => spec ? retry(() => H.history.cwmsChunks(spec, start, end).then((s) => { if (!s.t.length) throw new Error('empty ' + spec.name); return s; }), 3).catch((e) => { console.log('  ' + p.code + ' fetch failed: ' + e.message); return { t: [], v: [] }; }) : Promise.resolve({ t: [], v: [] });
   const [elev, out, inflow, rule, rt, lv] = await Promise.all([get(p.series.elev), get(p.series.out), get(p.series.inflow),
     H.fetchCwms(p.series.rule, start, end + 10 * DAY).catch(() => ({ t: [], v: [] })),
     H.ratings.load(H.ratings.cwmsDefs('storage', p.code)[0]).then((e) => e.data.kind === '1d' ? { xs: e.data.xs, ys: e.data.ys } : null).catch(() => null),
@@ -74,9 +76,10 @@ async function main() {
   EN.ORDER.forEach((c) => { stat[c] = { days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} }; });
   const basin = { salem: { n: 0, act: 0, sug: 0 }, albany: { n: 0, act: 0, sug: 0 } };
   const sim = {};   // simulated state per project: { S, Q }
+  let prevPlan = null;   // yesterday's planned release for today (dead band)
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
-    const inp = { t0, hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'none', keepProfile: true, projects: {}, gauges: {} };
+    const inp = { t0, hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -85,7 +88,7 @@ async function main() {
       if (!sim[c]) { try { sim[c] = { S: rt.stor(actPool), Q: actQ }; } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
-      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null };
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
@@ -93,6 +96,8 @@ async function main() {
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
     let s;
     try { s = EN.build(inp); } catch (e) { console.log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
+    prevPlan = {};
+    s.projects.forEach((p) => { if (p.profile && p.profile.length > 48) prevPlan[p.code] = p.profile[48]; });
     const sug = {}, act = {};
     s.projects.forEach((p) => {
       if (p.error || !p.profile) return;
@@ -115,6 +120,7 @@ async function main() {
         const sp = inp.projects[c].pool.v;   // simulated pool at 00:00 (before this day's releases)
         st.simMiss += Math.abs(sp - tgtNow.v); st.actMiss += Math.abs(actPool - tgtNow.v); st.missN++; m.simMiss += Math.abs(sp - tgtNow.v); m.actMiss += Math.abs(actPool - tgtNow.v);
       }
+      if (DEBUG.indexOf(c) >= 0 && ((t0 - dStart) / DAY) % 7 < 1) console.log('DBG ' + c + ' ' + new Date(t0).toISOString().slice(0, 10) + ' actPool ' + (actPool == null ? '-' : actPool.toFixed(1)) + ' simPool ' + inp.projects[c].pool.v.toFixed(1) + ' rule ' + (at(x.rule, t0) || 0).toFixed(1) + ' pub ' + (x.pub ? (x.pub.at(t0) || 0).toFixed(1) : '-') + ' tgt7 ' + (p.target || 0).toFixed(1) + ' Q0 ' + Math.round(inp.projects[c].Q0) + ' sug ' + Math.round(sugMean) + ' act ' + Math.round(actMean || 0) + ' inPers ' + Math.round(inp.projects[c].inflowMean) + ' inAct ' + Math.round(meanOver(x.inflow, t0, t0 + DAY) || 0) + ' floor ' + p.floor + ' status ' + p.status + ' ' + (p.reasons || []).join(' | '));
       const mf = MF.projectMin(c, t0, null);
       if (mf && actMean != null) { st.minN++; if (sugMean >= mf.cfs - 1) st.minOk++; if (actMean >= mf.cfs - 1) st.actMinOk++; }
     });

@@ -1224,3 +1224,24 @@ async function links() {
   const tb = EN.table({ out: [1000, 900, 800, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 800, 800] }, 0, 24);
   check(tb.length === 3 && tb[0].q0 === 1000 && tb[0].q1 === 700 && tb[0].to === 3 * 3600e3 && tb[1].q0 === 700 && tb[1].to === 23 * 3600e3 && tb[2].q0 === 800, 'engine: ramps collapse to one row, holds to another');
 }
+
+// ---- Schedule engine: travel time and dead band ----
+{
+  const EN = require('./js/schedule-engine.js'), t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
+  const base = (extra) => Object.assign({ t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
+    projects: { GPR: { name: 'Green Peter', rating: rat, pool: { v: 745, t: t0 }, Q0: 1300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null,
+      outHist: { t: [t0 - 48 * 3600e3, t0 - 6 * 3600e3], v: [300, 1300] } } },
+    gauges: { salem: { name: 'Salem', now: 7000, action: 90000 }, albany: { name: 'Albany', now: 6000, action: 90000 } } }, extra || {});
+  // Green Peter went 300 -> 1,300 cfs 6 h ago; Salem (30 h away) has not seen it yet: the projection counts it in transit.
+  const hi = { salem: { name: 'Salem', now: 20000, action: 90000 }, albany: { name: 'Albany', now: 15000, action: 90000 } };
+  const withH = EN.build(base({ gauges: hi })), noHist = base({ gauges: hi }); delete noHist.projects.GPR.outHist;
+  const without = EN.build(noHist), sw = withH.basin.points.filter((p) => p.id === 'salem')[0], so = without.basin.points.filter((p) => p.id === 'salem')[0];
+  check(Math.round(sw.delta - so.delta) === 1000 && sw.arrives === t0 + 54 * 3600e3, 'schedule: a release change still in transit (made 6 h ago, Salem 30 h away) counts toward the river point');
+  // Dead band: yesterday planned a release close to today's plan -> keep yesterday's.
+  const plain = EN.build(base({ gauges: {} })).projects[0].release24;
+  const s2 = EN.build(base({ prev: { GPR: plain + 60 }, deadband: 100, gauges: {} })), g2 = s2.projects[0];
+  const s3 = EN.build(base({ prev: { GPR: plain + 400 }, deadband: 100, gauges: {} })).projects[0];
+  check(g2.held && g2.release24 === plain + 60 && g2.reasons.some((r) => /Held at yesterday/.test(r)) && !s3.held && s3.release24 === plain, 'schedule: within the dead band yesterday’s planned release is kept; beyond it, the new plan');
+  const c = EN.decide({ projects: [{ code: 'A', onTrack: false, expectQ: 1000 }, { code: 'B', onTrack: false, expectQ: 1000 }, { code: 'C', onTrack: true, expectQ: 500 }] }, { A: 1060, B: 1500, C: 400 }, 100);
+  check(c.projects[0].action === 'hold' && c.projects[1].action === 'change' && c.projects[2].action === 'on track', 'schedule: 12:00 check holds small differences (effects still arriving), changes large ones');
+}
