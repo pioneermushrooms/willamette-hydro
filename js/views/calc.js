@@ -152,7 +152,7 @@
       '<label class="field dd-f"><span class="field-label">Time step</span><select id="c2-dt"><option value="1">1 hr</option><option value="0.5">30 min</option><option value="0.25">15 min</option></select></label>' +
       '<label class="field dd-f"><span class="field-label">Round plateau to</span><select id="c2-rt"><option value="">No rounding</option><option value="25">25 cfs</option><option value="50">50 cfs</option><option value="100">100 cfs</option></select></label>' +
       '</div>' + gateFields() +
-      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">Plan drawdown</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
+      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">Plan drawdown</button> <button type="button" class="btn" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">At current rate: when is the target reached?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
       '<div class="dd-out" id="c2-out-box" aria-live="polite"></div></section>';
     renderRating();
   }
@@ -419,6 +419,69 @@
     });
   }
 
+  /*
+   * "At the current rate": nothing changes — outflow stays at Q0, inflow as entered — so when does the pool reach
+   * the target? The target is the Target value field if filled, otherwise the moving target picked in "Target from"
+   * (rule curve, published target, or the lower of the two). Steps hourly for up to 120 days through the
+   * elevation–storage table. Also gives the straight-line answer from the pool's observed ft/hr trend.
+   */
+  var WHEN_DAYS = 120;
+  function runWhen() {
+    var box = st.el.querySelector('#c2-out-box'), fail = function (m) { box.innerHTML = '<p class="dd-err">' + esc(m) + '</p>'; };
+    if (!st.rating) return fail(st.ratingErr ? 'Elevation–storage table unavailable: ' + st.ratingErr : 'Elevation–storage table still loading.');
+    var t0 = pacific(val('c2-t0')) || Math.ceil(Date.now() / HOUR) * HOUR, e0 = numv('c2-e0'), q0 = numv('c2-q0'), tv = numv('c2-tv');
+    if (e0 == null) return fail('Enter the current elevation (or press Use current conditions).');
+    if (q0 == null) return fail('Enter the current outflow Q0 (or press Use current conditions).');
+    var inflow;
+    try {
+      if (val('c2-im') === 'series') { inflow = D.parseSeries(val('c2-is')); if (!inflow.length) throw new Error('Paste at least one hourly inflow value.'); }
+      else { inflow = numv('c2-ic'); if (inflow == null) throw new Error('Enter the inflow.'); }
+    } catch (err) { return fail(err.message); }
+    var fixed = null;
+    try { if (tv != null) fixed = val('c2-tk') === 'stor' ? st.rating.elev(tv) : tv; } catch (err) { return fail(err.message); }
+    var src = val('c2-tsrc') || 'rule', t1 = t0 + WHEN_DAYS * DAY, label = st.tgt && st.tgt.label ? st.tgt.label : 'Published target';
+    box.innerHTML = '<p class="na loading">Working it out…</p>';
+    var ruleP = fixed != null ? Promise.resolve(null) : ruleFor(t0, t1).then(function (s) { return s; }, function () { return null; });
+    ruleP.then(function (rule) {
+      var tgtAt = function (t) {
+        if (fixed != null) return fixed;
+        var rv = rule && rule.t.length ? H.interpolate(rule, t) : null, pv = targetAt(t);
+        return src === 'rule' ? rv : src === 'interim' ? pv : rv != null && pv != null ? Math.min(rv, pv) : rv != null ? rv : pv;
+      };
+      var what = fixed != null ? 'target ' + fmt(fixed, 2) + ' ft' : src === 'rule' ? 'the rule curve' : src === 'interim' ? label.toLowerCase() : 'the lower of the rule curve and ' + label.toLowerCase();
+      var g0 = tgtAt(t0);
+      if (g0 == null) return fail('No ' + what + ' available for this project; enter a Target value.');
+      var AFH = 3600 / 43560, S = st.rating.stor(e0), side = e0 >= g0 ? 1 : -1, hit = null, end = null, daily = [], E = e0;
+      for (var h = 0; h <= WHEN_DAYS * 24; h++) {
+        var t = t0 + h * HOUR, g = tgtAt(t);
+        if (h % 24 === 0) daily.push({ t: t, E: E, g: g });
+        if (g != null && (E - g) * side <= 0) { hit = { t: t, E: E, g: g }; break; }
+        var I = typeof inflow === 'number' ? inflow : inflow[Math.min(h, inflow.length - 1)];
+        S += (I - q0) * AFH;
+        try { E = st.rating.elev(S); } catch (err) { end = { t: t + HOUR, why: S < st.rating.storMin ? 'the bottom' : 'the top' }; break; }
+      }
+      var Ilab = typeof inflow === 'number' ? fmt(inflow) + ' cfs' : 'the pasted hourly series (last value held)', net = typeof inflow === 'number' ? inflow - q0 : null;
+      var d = H.live && H.live.snap && H.live.snap.projects[byCode[st.code].id], pr = d && H.poolRate && H.poolRate(d.pool || d.elev);
+      var trend = '';
+      if (pr && Math.abs(pr.v) > 0.0005) {
+        var hrs = (fixed != null ? fixed : g0) - e0, th = hrs / pr.v;
+        trend = '<div><dt>Observed trend</dt><dd>' + (pr.v > 0 ? '+' : '−') + fmt(Math.abs(pr.v), 3) + ' ft/hr' + (th > 0 && th < WHEN_DAYS * 24 ? ' → ' + esc(stamp(t0 + th * HOUR)) + ' (straight line' + (fixed == null ? ', to today’s value' : '') + ')' : ' → moving away from the target') + '</dd></div>';
+      }
+      var head = hit
+        ? '<p class="dd-status"><span class="badge ok">REACHED ' + esc(stamp(hit.t)) + '</span></p><p class="dd-plain">Holding ' + fmt(q0) + ' cfs out with ' + esc(Ilab) + ' in, the pool reaches ' + esc(what) + ' in ' + fmt((hit.t - t0) / HOUR, 0) + ' h (' + fmt((hit.t - t0) / DAY, 1) + ' days), at ' + fmt(hit.E, 2) + ' ft.</p>'
+        : end ? '<p class="dd-status"><span class="badge err">HITS ' + end.why.toUpperCase() + ' OF THE TABLE</span></p><p class="dd-plain">The pool reaches ' + end.why + ' of the elevation–storage table at ' + esc(stamp(end.t)) + ' before it meets ' + esc(what) + '.</p>'
+        : '<p class="dd-status"><span class="badge warn">NOT WITHIN ' + WHEN_DAYS + ' DAYS</span></p><p class="dd-plain">At ' + fmt(q0) + ' cfs out and ' + esc(Ilab) + ' in, the pool ' + (net == null ? 'does not reach' : net === 0 ? 'holds and never reaches' : (net > 0 ? 'rises' : 'falls') + ' but does not reach') + ' ' + esc(what) + ' within ' + WHEN_DAYS + ' days' + (fixed == null ? ' (the target moves too)' : '') + '.</p>';
+      var h2 = head + '<dl class="dd-sum mono">' +
+        '<div><dt>Held outflow</dt><dd>' + fmt(q0) + ' cfs</dd></div><div><dt>Inflow</dt><dd>' + esc(Ilab) + '</dd></div>' +
+        (net != null ? '<div><dt>Net</dt><dd>' + (net > 0 ? '+' : net < 0 ? '−' : '±') + fmt(Math.abs(net)) + ' cfs · ' + (net > 0 ? '+' : net < 0 ? '−' : '±') + fmt(Math.abs(net) * 1.9835) + ' ac-ft/day</dd></div>' : '') +
+        '<div><dt>Target</dt><dd>' + esc(what) + (fixed == null ? ' (now ' + fmt(g0, 2) + ' ft)' : '') + '</dd></div>' + trend + '</dl>';
+      h2 += '<div class="table-scroll dd-table"><table><thead><tr><th>Day (PT)</th><th>Elev ft</th><th>Target ft</th><th>Pool − target</th></tr></thead><tbody>' +
+        daily.concat(hit ? [hit] : []).map(function (x) { return '<tr><td>' + esc(stamp(x.t)) + '</td><td>' + fmt(x.E, 2) + '</td><td>' + fmt(x.g, 2) + '</td><td>' + (x.g == null ? '—' : (x.E - x.g >= 0 ? '+' : '−') + fmt(Math.abs(x.E - x.g), 2)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      h2 += '<p class="hint">Nothing changes: the outflow stays at Q0 and the inflow as entered; storage steps hourly through the CWMS elevation–storage table. No target time is needed. ' + (fixed == null ? 'With no Target value entered, the moving target from “Target from” is used. ' : '') + 'The observed trend is the straight-line slope of the last 6 h of pool readings.</p>' + labelLine();
+      box.innerHTML = h2;
+    });
+  }
+
   var STATUS = {
     ok: ['ok', 'FEASIBLE'], 'infeasible-max': ['err', 'NOT REACHABLE BY DEADLINE'],
     'infeasible-min': ['warn', 'OVERSHOOTS BELOW TARGET'], 'ramp-window': ['err', 'RAMPS EXCEED WINDOW']
@@ -532,6 +595,7 @@
       if (e.target.id === 'c1-go') runC1();
       else if (e.target.id === 'c2-go') runC2();
       else if (e.target.id === 'c2-rule') useRule();
+      else if (e.target.id === 'c2-when') runWhen();
       else if (e.target.id === 'c1-cur' || e.target.id === 'c2-cur') useCurrent(e.target.id.slice(0, 2));
       else if (e.target.closest('[data-open-rating]') && H.tables) { e.preventDefault(); H.tables.openUsgs(e.target.closest('[data-open-rating]').getAttribute('data-open-rating')); }
       else if (e.target.id === 'c2-csv') csv();

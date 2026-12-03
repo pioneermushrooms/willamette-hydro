@@ -644,6 +644,24 @@
     return { t: s.t[i], v: s.v[i], q: s.q ? s.q[i] : null };
   }
 
+  /*
+   * Rate of change of a pool (ft/hr): least-squares slope of the readings in the last `hours` (default 6) up to
+   * the latest one. A fitted slope rather than last-minus-previous, because pool readings move in 0.01 ft steps
+   * and single differences jump. Needs at least 3 readings spanning 1.5 h. Returns { v, hours, n, t } or null.
+   */
+  function poolRate(s, hours) {
+    if (!s || !s.t || s.t.length < 3) return null;
+    var n = s.t.length, tEnd = s.t[n - 1], t0 = tEnd - (hours || 6) * 3600e3, xs = [], ys = [];
+    for (var i = n - 1; i >= 0 && s.t[i] >= t0; i--) if (s.v[i] != null && isFinite(s.v[i])) { xs.push((s.t[i] - tEnd) / 3600e3); ys.push(s.v[i]); }
+    if (xs.length < 3 || -xs[xs.length - 1] < 1.5) return null;
+    var mx = 0, my = 0, k;
+    for (k = 0; k < xs.length; k++) { mx += xs[k]; my += ys[k]; }
+    mx /= xs.length; my /= xs.length;
+    var sxy = 0, sxx = 0;
+    for (k = 0; k < xs.length; k++) { sxy += (xs[k] - mx) * (ys[k] - my); sxx += (xs[k] - mx) * (xs[k] - mx); }
+    return sxx > 0 ? { v: sxy / sxx, hours: -xs[xs.length - 1], n: xs.length, t: tEnd } : null;
+  }
+
   // Latest point with time <= t.
   function atOrBefore(s, t) {
     if (!s || !s.t || !s.t.length || s.t[0] > t) return null;
@@ -779,7 +797,7 @@
     parseUsgs: parseUsgs,
     fetchCwms: fetchCwms,
     loadAll: loadAll,
-    latest: latest,
+    latest: latest, poolRate: poolRate,
     atOrBefore: atOrBefore,
     interpolate: interpolate,
     freshness: freshness,

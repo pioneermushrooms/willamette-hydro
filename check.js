@@ -1196,6 +1196,14 @@ async function links() {
   check(r.status === 'ok' && r.Qp > 500 && Math.abs(r.Efinal - 704) < 0.05, 'schedule: plan drops the pool to the target with a release above inflow');
 }
 
+// ---- Pool rate (js/data.js poolRate) ----
+{
+  const D0 = require('./js/data.js'), T = Date.UTC(2026, 11, 3, 12), s = { t: [], v: [] };
+  for (let i = 0; i <= 24; i++) { s.t.push(T - (24 - i) * 15 * 60e3); s.v.push(+(1445 - 0.04 * (24 - i) / 4 + (i % 2 ? 0.01 : 0)).toFixed(2)); }
+  const pr = D0.poolRate(s);
+  check(pr && Math.abs(pr.v - 0.04) < 0.005 && pr.n === 25 && !D0.poolRate({ t: [T - 36e5, T], v: [1, 2] }), 'poolRate: least-squares ft/hr over the last 6 h, ignores 0.01 ft jitter; needs 3+ readings over 1.5 h');
+}
+
 // ---- Minimum flows (js/minflows.js) and the schedule engine (js/schedule-engine.js) ----
 {
   const MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
