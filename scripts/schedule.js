@@ -27,7 +27,8 @@ H.scheduleEngine = require('../js/schedule-engine.js');
 const IN = require('../js/schedule-inputs.js');
 const FC = require('../js/inflowfc.js');
 
-const CFG = { hours: 7 * 24, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
+// ramps 'rules': each project's published ramping limits (js/ramps.js); ramp: cfs/hr where none is published.
+const CFG = { hours: 7 * 24, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
 
 const fPart = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
 function pacific(t) { const o = {}; fPart.formatToParts(new Date(t)).forEach((p) => { o[p.type] = p.value; }); return { date: o.year + '-' + o.month + '-' + o.day, hour: +o.hour % 24 }; }

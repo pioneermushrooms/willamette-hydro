@@ -1298,7 +1298,7 @@ async function links() {
 // ---- Schedule engine: travel time and dead band ----
 {
   const EN = require('./js/schedule-engine.js'), t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
-  const base = (extra) => Object.assign({ t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
+  const base = (extra) => Object.assign({ t0, hours: 72, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag',
     projects: { FRN: { name: 'Fern Ridge', rating: rat, pool: { v: 745, t: t0 }, Q0: 1300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null,
       outHist: { t: [t0 - 48 * 3600e3, t0 - 6 * 3600e3], v: [300, 1300] } } },
     gauges: { salem: { name: 'Salem', now: 7000, action: 90000 }, albany: { name: 'Albany', now: 6000, action: 90000 } } }, extra || {});
@@ -1366,4 +1366,43 @@ async function links() {
   check(['salem', 'albany'].every((k) => r.basin[k].days >= 40 && r.basin[k].suggested >= r.basin[k].actual - 0.05), 'schedule replay: Salem / Albany minimum met with the suggested releases no worse than actual less 5 points (Salem ' + Math.round(100 * r.basin.salem.suggested) + '% vs ' + Math.round(100 * r.basin.salem.actual) + '%, Albany ' + Math.round(100 * r.basin.albany.suggested) + '% vs ' + Math.round(100 * r.basin.albany.actual) + '%)');
   check(EN_CODES_ALL(r).every((c) => dg[c].belowFloor === 0), 'schedule replay: suggested daily release never below the engine’s own floor (days still ramping up to it excepted: ' + EN_CODES_ALL(r).filter((c) => dg[c].rampDays).map((c) => c + ' ' + dg[c].rampDays).join(', ') + ')');
   function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
+}
+
+// ---- Ramping limits below the dams (js/ramps.js) ----
+// Gage ratings from the real-data fixture (USGS stage–discharge, current ratings).
+{
+  const RA = require('./js/ramps.js'), EN = require('./js/schedule-engine.js'), FX = require('./scripts/schedule-fixture.js'), G = FX.load().gages;
+  const st = (c) => RA.stage(G[RA.RULES[c].gage]), night = Date.UTC(2026, 6, 1, 9), noon = Date.UTC(2026, 6, 1, 20);
+  check(Object.keys(RA.RULES).length === 13 && Object.keys(RA.RULES).every((c) => { const r = RA.RULES[c]; return r.src && (r.unrestricted ? !!r.below : r.threshold > 0 && (!r.gage || (G[r.gage] && G[r.gage].xs.length > 100 && G[r.gage].ys.every((y, i, a) => !i || y >= a[i - 1])))); }),
+    'ramps: a sourced rule for each of the 13 projects; every gage-height limit has its USGS rating in the fixture');
+  // The gage conversion reproduces the SEIS / 2008 BiOp cfs decrements for 0.1 ft/hr (night, Table 2-16) within 15%.
+  const seis = [['BCL', 1200, 100], ['BCL', 1500, 110], ['HCR', 1000, 75], ['FOS', 900, 100], ['FOS', 1900, 150]];
+  const conv = seis.map(([c, q, e]) => [c, q, e, RA.limit(c, q, 'down', night, st(c)).cfs]);
+  check(conv.every(([c, q, e, v]) => Math.abs(v - e) <= 0.15 * e), 'ramps: 0.1 ft/hr at the gage below the dam ≈ the SEIS Table 2-16 decrements (' + conv.map(([c, q, e, v]) => c + ' ' + q + ': ' + Math.round(v) + ' vs ' + e).join(', ') + ' cfs/hr)');
+  const bD = RA.limit('BCL', 1200, 'down', noon, st('BCL')).cfs, bN = RA.limit('BCL', 1200, 'down', night, st('BCL')).cfs, bW = RA.limit('BCL', 1200, 'down', Date.UTC(2026, 1, 10, 20), st('BCL')).cfs;
+  check(bD > 1.7 * bN && Math.abs(bW - RA.limit('BCL', 1200, 'down', Date.UTC(2026, 1, 10, 9), st('BCL')).cfs) < 1 && RA.limit('BCL', 5000, 'down', noon, st('BCL')).cfs === 1000 && RA.limit('BCL', 5000, 'up', noon, st('BCL')).cfs === 1500 &&
+    RA.limit('DEX', 6000, 'down', night).cfs === 2500 && RA.limit('CGR', 1000, 'down', night, st('CGR')).cfs === 150 && RA.limit('GPR', 1000, 'down', night).unrestricted && RA.limit('COT', 500, 'up', noon, st('COT')).cfs === null,
+    'ramps: day 0.2 / night 0.1 ft/hr (night rate all day 1 Jan–31 Mar); above the threshold 20%/hr down and banded cfs up (Big Cliff), Dexter’s sliding scale, Cougar 150 cfs/hr at night, Green Peter unrestricted, no published up-ramp at Cottage Grove');
+  const s0 = RA.sun(Date.UTC(2026, 11, 3, 20)), s1 = RA.sun(Date.UTC(2026, 5, 21, 20));
+  check(Math.abs(s0.rise - Date.UTC(2026, 11, 3, 15, 30)) < 20 * 60e3 && Math.abs(s0.set - Date.UTC(2026, 11, 4, 0, 30)) < 20 * 60e3 && Math.abs(s1.rise - Date.UTC(2026, 5, 21, 12, 25)) < 20 * 60e3 && RA.isDay(noon) && !RA.isDay(night),
+    'ramps: daytime = sunrise to sunset over the basin (3 Dec 07:30–16:30 PST, 21 Jun from 05:25 PDT)');
+  // Owner's question: 1,000 -> 250 cfs. Within the limits it takes many hours (and the daily limits) — never one step.
+  const t7 = Date.UTC(2026, 6, 1, 7), dx = st('DEX'), pd = RA.profile('DEX', 1000, 250, t7, 72, dx, 100), hrs = (p) => p.findIndex((x) => x <= 250);
+  const okHourly = pd.every((q, h) => !h || pd[h - 1] - q <= RA.limit('DEX', pd[h - 1], 'down', t7 + (h - 1) * 3600e3, dx).cfs + 1e-6);
+  const okDaily = pd.every((q, h) => h < 24 || dx.stage(Math.max.apply(null, pd.slice(h - 24, h))) - dx.stage(q) <= 0.5 + 1e-6);
+  const pb = RA.profile('BCL', 1000, 250, t7, 72, st('BCL'), 100);
+  check(okHourly && okDaily && hrs(pd) >= 24 && hrs(pb) >= 24 && RA.profile('GPR', 1000, 250, t7, 3, null, 100)[1] === 250,
+    'ramps: 1,000 → 250 cfs takes ' + hrs(pd) + ' h at Dexter (0.1/0.2 ft/hr, 0.5 ft/day) and ' + hrs(pb) + ' h at Big Cliff (1 ft/day); Green Peter (peaking into Foster) in one step');
+  // Engine: Detroit -> Big Cliff with the published limits: Big Cliff's first day stays within its hourly limits;
+  // Detroit is planned at Big Cliff's limits; 'flat' restores one rate.
+  const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [0, 2000], ys: [0, 2000000] }, small = { xs: [1160, 1220], ys: [1650, 8550] };
+  const P = (name, r, pool, q, inflow, rule, gage) => ({ name, rating: r, consBottom: 0, pool: { v: pool, t: t0 }, Q0: q, inflowMean: inflow, fc: null, ruleNow: rule, ruleEnd: rule, pubEnd: null, hist: null, gage });
+  const inp = (ramps) => ({ t0, hours: 72, mode: 'limit', ramps, ramp: 100, tier: 'mid', bounds: 'flag', gauges: { salem: { name: 'Salem', now: 20000, action: 90000 }, albany: { name: 'Albany', now: 20000, action: 90000 } },
+    projects: { DET: P('Detroit', rat, 1500, 3000, 1500, 1500, null), BCL: P('Big Cliff', small, 1205, 3000, 1600, 1193, G['14181500']) } });
+  const sr = EN.build(inp('rules')), sf = EN.build(inp('flat')), g = (s, c) => s.projects.filter((p) => p.code === c)[0];
+  const bcl = g(sr, 'BCL'), prof = bcl.profile.slice(0, 25), bs = RA.stage(G['14181500']);
+  const within = prof.every((q, h) => !h || Math.abs(q - prof[h - 1]) <= RA.limit('BCL', prof[h - 1], q < prof[h - 1] ? 'down' : 'up', t0 + (h - 1) * 3600e3, bs).cfs + 1);
+  check(sr.ramps === 'rules' && sf.ramps === 'flat' && within && /20%\/hr/.test(bcl.ramp.text) && prof[4] < 2000 && /Big Cliff’s limits/.test(g(sr, 'DET').ramp.text) &&
+    g(sf, 'BCL').profile.slice(0, 25).every((q, h, a) => !h || Math.abs(q - a[h - 1]) <= 100.01) && /flat/.test(g(sf, 'BCL').ramp.text),
+    'engine: Big Cliff’s first day within its published limits (20%/hr down from 3,000 cfs, then 0.1/0.2 ft/hr at Niagara); Detroit planned at Big Cliff’s limits; ramps “flat” = one rate');
 }

@@ -5,7 +5,7 @@
  * + layers.js (published IRRM / injunction targets), NWPS gauge metadata (NWS action flows).
  *
  * gather(H, env) -> Promise<inp>. env: { now, snap (live snapshot: projects[id].{elev,pool,out,outNow,inflow,rule}),
- *   fc (parsed NWRFC inflow forecasts: { projects: { CODE: { t, v } } }), hours, mode, ramp, tier, bounds, years,
+ *   fc (parsed NWRFC inflow forecasts: { projects: { CODE: { t, v } } }), hours, mode, ramp, ramps, tier, bounds, years,
  *   cache: { get(k), set(k, v) } (optional; history is cached per day) }
  *
  * Browser: window.HYDRO.scheduleInputs. Node: module.exports.
@@ -32,6 +32,12 @@
     function rating(p) {
       var def = H.ratings.cwmsDefs('storage', p.code)[0];
       return H.ratings.load(def).then(function (e) { var d = e.data; return d.kind === '1d' ? { xs: d.xs, ys: d.ys } : null; }, function () { return null; });
+    }
+    // USGS stage–discharge rating of the gage below the dam (ramp limits given in ft/hr, js/ramps.js).
+    function gage(p) {
+      var RA = E.ramps, g = RA && RA.RULES[p.code] && RA.RULES[p.code].gage;
+      if (!g || !H.ratings.usgsDef) return Promise.resolve(null);
+      return H.ratings.load(H.ratings.usgsDef(g)).then(function (e) { var d = e.data; return d && d.xs && d.xs.length > 1 ? { xs: d.xs, ys: d.ys, site: g } : null; }, function () { return null; });
     }
     function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, t1 + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
     function target(p) {
@@ -83,7 +89,7 @@
     var codes = E.ORDER.filter(function (c) { return byCode[c]; });
     var perProject = codes.map(function (code) {
       var p = byCode[code];
-      return Promise.all([rating(p), rule(p), target(p), env.bounds === 'none' ? Promise.resolve(null) : hist(p)]);
+      return Promise.all([rating(p), rule(p), target(p), env.bounds === 'none' ? Promise.resolve(null) : hist(p), env.ramps === 'flat' ? Promise.resolve(null) : gage(p)]);
     });
     return Promise.all([Promise.all(perProject), gauges()]).then(function (res) {
       var projects = {};
@@ -94,10 +100,10 @@
           name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null, outHist: d.outNow || d.out || null,
           inflowMean: C.recentMean(d.inflow), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
-          pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3]
+          pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
       });
-      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, tier: env.tier || 'mid', bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
+      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier || 'mid', bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
     });
   }
 

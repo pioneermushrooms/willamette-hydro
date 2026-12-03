@@ -14,7 +14,7 @@
   H.views = H.views || {};
   var TZ = 'America/Los_Angeles', HOUR = 3600 * 1000;
 
-  var cfg = { hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
+  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
   var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null };
@@ -46,7 +46,8 @@
     // Reasons, concise: one line per project, then the basin.
     var lines = s.projects.filter(function (p) { return !p.error; }).map(function (p) {
       var why = (p.target < p.pool - 0.05 ? 'Draft ' : p.target > p.pool + 0.05 ? 'Fill ' : 'Hold ') + fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + day(s.t1) +
-        '; inflow ' + fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + '); minimum ' + fmt(p.floor) + ' cfs.';
+        '; inflow ' + fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + '); minimum ' + fmt(p.floor) + ' cfs' +
+        (p.ramp ? '; ramp ' + esc(p.ramp.text) : '') + '.';
       var extra = (p.reasons || []).join(' ');
       return '<li><b>' + esc(p.name) + '</b> — ' + why + (extra ? ' <span class="sc2-x">' + esc(extra) + '</span>' : '') + '</li>';
     });
@@ -85,8 +86,9 @@
       '<li><b>Target</b>: the lower of the CWMS rule curve and the published IRRM / injunction target at the end of a 7-day window (the deep-drawdown targets govern when they exist).</li>' +
       '<li><b>Minimum release</b>: ' + esc(M.SRC_TRIB) + ' (semi-monthly; two levels where the storage reservoir is above or below 90% of its rule curve; the Detroit/Big Cliff level applies to the Big Cliff release, Green Peter/Foster to the Foster release), and project operating minimums (1,350 cfs Lookout Point/Dexter; 50 cfs Green Peter dam discharge). Where none is published, the lowest release on record for the date.</li>' +
       '<li><b>Inflow</b>: NWRFC inflow forecast hour by hour (held past its end); else the last 24 h. Dexter, Big Cliff and Foster get the schedule of the reservoir above them (Lookout Point, Detroit, Green Peter) plus local inflow; water for the river is taken from that reservoir’s storage and passes through them. Hills Creek → Lookout Point is not chained (Lookout Point uses the NWRFC forecast).</li>' +
-      '<li><b>Release</b>: ramp-limited (100 cfs/hr) steady release that brings the pool to the target by the end of the window (the Calculator’s planner, js/drawdown.js), not below the minimum.</li>' +
-      '<li><b>Response time</b>: a release change reaches the river points hours to days later (estimated from river distance at about 3 mph: Jasper ~3 h from Dexter, Harrisburg ~14 h, Albany ~30 h, Salem ~40 h; Mehama ~5 h from Big Cliff, Jefferson ~14 h and Salem ~20 h from Big Cliff and Foster). Each point is projected from the release that is reaching it now, so changes already on their way are not corrected twice. The schedule plans over 7 days, ramps at most 100 cfs/hr, and keeps yesterday’s planned release when today’s plan is within 100 cfs / 10% of it, so it does not chase effects that have not arrived yet; minimum flows and flood limits override immediately.</li>' +
+      '<li><b>Release</b>: ramp-limited steady release that brings the pool to the target by the end of the window (the Calculator’s planner, js/drawdown.js), not below the minimum.</li>' +
+      '<li><b>Ramping</b>: the published limits below each dam — 2025 Willamette Fish Operations Plan tables (Big Cliff NS-3, Foster SS-3, Cougar MCK-2, Blue River MCK-3, Hills Creek MFW-2, Fall Creek MFW-3, Dexter MFW-4) and the WVS SEIS / 2008 BiOp down-ramping goal of 0.1 ft/hr at night and 0.2 ft/hr by day at the gage below the dam (0.1 ft/hr all day 1 Jan–31 Mar), at most 1 ft (Dexter 0.5 ft) or 50% of the flow per 24 h, below each project’s threshold flow; faster flood-season rates above it (NMFS 2024 BiOp RPA 2.2 keeps these). Gage-height limits are converted to cfs through the USGS stage–discharge rating of that gage. Lookout Point, Green Peter and Detroit peak into re-regulating reservoirs and have no limit of their own. The plan ramps at the night rate; where nothing is published (up-ramps at Cottage Grove, Dorena, Fern Ridge) the Ramp setting applies. Flood operations and emergencies may ramp faster.</li>' +
+      '<li><b>Response time</b>: a release change reaches the river points hours to days later (estimated from river distance at about 3 mph: Jasper ~3 h from Dexter, Harrisburg ~14 h, Albany ~30 h, Salem ~40 h; Mehama ~5 h from Big Cliff, Jefferson ~14 h and Salem ~20 h from Big Cliff and Foster). Each point is projected from the release that is reaching it now, so changes already on their way are not corrected twice. The schedule plans over 7 days, ramps within each dam’s limits, and keeps yesterday’s planned release when today’s plan is within 100 cfs / 10% of it, so it does not chase effects that have not arrived yet; minimum flows and flood limits override immediately.</li>' +
       '<li><b>Basin</b>: Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Mehama, Jefferson and Salem projected as current flow + release changes above them once they arrive. Albany and Salem minimums: ' + esc(M.SRC_MAIN) + ' (Apr–Oct, by water-supply forecast; the 80–100% tier unless set otherwise) and ' + esc(M.SRC_NAV) + ' (Nov–Mar). If short, releases are raised where storage is spare, each reservoir giving only its share of stored water to last until 1 Nov (pools may end below target); the Santiam joins below Albany, so it helps Salem only; above the NWS action flow, releases are cut where they can be.</li>' +
       '<li><b>Not modeled</b>: flood-control evacuation rules, travel time within reservoirs, hydropower, maintenance, Sep 1–Oct 15 spawning maximums, the BiOp’s 7-day averaging and every-two-weeks level selection. Planning aid — confirm with the USACE Reservoir Control Center.</li></ul></details>';
   }
@@ -99,7 +101,8 @@
       '<label>Window <select data-cfg="hours">' + opt(72, '3 days', cfg.hours) + opt(168, '7 days', cfg.hours) + opt(336, '14 days', cfg.hours) + '</select></label>' +
       '<label>Target <select data-cfg="mode">' + opt('limit', 'Lower of rule curve and IRRM / injunction', cfg.mode) + opt('rule', 'Rule curve only', cfg.mode) + '</select></label>' +
       '<label>Water-supply forecast <select data-cfg="tier">' + opt('low', '< 80% of average', cfg.tier) + opt('mid', '80–100%', cfg.tier) + opt('high', '> 100%', cfg.tier) + '</select></label>' +
-      '<label>Ramp <input type="number" min="10" step="10" data-cfg="ramp" value="' + cfg.ramp + '"> cfs/hr</label>' +
+      '<label>Ramping <select data-cfg="ramps">' + opt('rules', 'Published limits per dam', cfg.ramps) + opt('flat', 'One rate for all', cfg.ramps) + '</select></label>' +
+      '<label title="The rate for all projects with “One rate for all”; otherwise only where no limit is published">Ramp <input type="number" min="10" step="10" data-cfg="ramp" value="' + cfg.ramp + '"> cfs/hr</label>' +
       '<button type="button" class="btn" data-sc2="live">Recompute now</button></div>';
   }
   function runLive() {

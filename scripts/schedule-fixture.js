@@ -8,7 +8,7 @@
  *
  * Keeps what the backtest replay reads: per project the pool, release and inflow records (6-hour means), the
  * rule curve, the elevation–storage table and only the location level used as the published target; Salem and
- * Albany daily flows. Regular series are stored as { t0, dt, v } (null = gap); values are rounded to 0.01 ft /
+ * Albany daily flows; the USGS stage–discharge ratings of the gages below the dams (ramp limits). Regular series are stored as { t0, dt, v } (null = gap); values are rounded to 0.01 ft /
  * 1 cfs / 1 ac-ft. Repeated times (chunk boundaries of the CWMS fetch) are dropped.
  * load(file) returns the same shape as the cache ({ today, fetchedAt, raw, ms }).
  */
@@ -56,7 +56,9 @@ function build(cache) {
     projects[code] = { elev: pack(r.elev, 2), out: pack(r.out, 0), inflow: pack(r.inflow, 0), rule: pack(r.rule, 2),
       rating: r.rating ? { xs: r.rating.xs.map((x) => round(x, 2)), ys: r.rating.ys.map((y) => round(y, 0)) } : null, lv };
   });
-  return { format: 1, fetchedAt: cache.fetchedAt, today: cache.today, days: cache.days, projects,
+  const gages = {};
+  Object.keys(cache.gages || {}).forEach((site) => { const g = cache.gages[site]; gages[site] = { xs: g.xs.map((x) => round(x, 2)), ys: g.ys.map((y) => round(y, 1)), ratingId: g.ratingId || null }; });
+  return { format: 1, fetchedAt: cache.fetchedAt, today: cache.today, days: cache.days, projects, gages,
     ms: { salem: pack(cache.ms && cache.ms.salem, 0), albany: pack(cache.ms && cache.ms.albany, 0) } };
 }
 
@@ -67,7 +69,7 @@ function load(file) {
     const p = f.projects[code];
     raw[code] = { elev: unpack(p.elev), out: unpack(p.out), inflow: unpack(p.inflow), rule: unpack(p.rule), rating: p.rating, lv: p.lv };
   });
-  return { today: f.today, fetchedAt: f.fetchedAt, days: f.days, raw, ms: { salem: unpack(f.ms.salem), albany: unpack(f.ms.albany) }, packed: f };
+  return { today: f.today, fetchedAt: f.fetchedAt, days: f.days, raw, gages: f.gages || {}, ms: { salem: unpack(f.ms.salem), albany: unpack(f.ms.albany) }, packed: f };
 }
 
 if (require.main === module) {

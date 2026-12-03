@@ -4,17 +4,25 @@
  * PLANNING AID — not an operating schedule.
  *
  * build(inp) -> schedule. inp:
- *   t0 (ms, whole hour), hours (planning window, e.g. 168), mode ('limit' | 'rule'), ramp (cfs/hr),
+ *   t0 (ms, whole hour), hours (planning window, e.g. 168), mode ('limit' | 'rule'),
+ *   ramps ('rules' (default): each project's published ramping limits, js/ramps.js | 'flat': `ramp` for all),
+ *   ramp (cfs/hr: the flat rate, and the rate where no limit is published),
  *   tier ('low' | 'mid' | 'high': NWRFC water-supply forecast class for the mainstem thresholds),
  *   projects: { CODE: { name, rating: { xs, ys } (elev ft -> storage ac-ft), pool: { v, t }, Q0 (cfs),
  *               inflowMean (cfs, last 24 h), fc: { t, v } | null (NWRFC inflow forecast),
- *               ruleNow, ruleEnd, pubEnd, pubLabel (ft / text), hist: { p10, p50, p90, min, max } | null } },
+ *               ruleNow, ruleEnd, pubEnd, pubLabel (ft / text), hist: { p10, p50, p90, min, max } | null,
+ *               gage: { xs, ys } | null (USGS stage–discharge rating of the gage below the dam, for ramp limits
+ *               given in ft/hr) } },
  *   gauges:   { id: { name, now (cfs), action (cfs, NWS action flow) | null, hist | null } }
  *
  * Per project: target = rule curve at the end of the window, or the lower of it and the published
  * IRRM / injunction target (mode 'limit'); minimum release = the published minimum (js/minflows.js:
  * NMFS 2024 BiOp tributary thresholds and project operating minimums), else the lowest release on record
- * for the date; release = js/drawdown.js plan() (ramp-limited) so the pool reaches the target.
+ * for the date; release = js/drawdown.js plan() (ramp-limited) so the pool reaches the target. Ramping: the
+ * published limits below each dam (js/ramps.js: 2025 WFOP tables, SEIS / 2008 BiOp 0.1 ft/hr night, 0.2 ft/hr
+ * day); the plan uses the night rate (time-invariant), hourly re-ramps (dead band, basin changes) use the rate
+ * for the hour and the daily limits. A peaking dam above a re-regulating one (Lookout Point, Green Peter,
+ * Detroit) has no limit of its own; basin changes passed through the re-regulating dam follow its limits.
  * Basin: river control points (Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Salem) are projected as
  * their current flow plus the release changes above them (no travel time). Where Albany or Salem would fall
  * below its BiOp mainstem minimum, releases are raised at the projects above it with the most storage to
@@ -26,10 +34,11 @@
  */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
-  var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore);
+  var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore,
+    node ? require('./ramps.js') : root.HYDRO.ramps || null);
   if (node) module.exports = api;
   else root.HYDRO.scheduleEngine = api;
-})(typeof self !== 'undefined' ? self : this, function (D, MF, C) {
+})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA) {
   'use strict';
 
   var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
@@ -140,6 +149,18 @@
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
     row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
+    // Ramping: the published limits (js/ramps.js) or one flat rate.
+    // A peaking dam above a re-regulating one has no limit of its own, but its daily schedule is planned at the
+    // re-regulating dam's limits (what can reach the river; the re-regulating pool only smooths within the day).
+    var rules = inp.ramps !== 'flat' && RA && RA.RULES[code] ? RA.RULES[code] : null;
+    var rc = rules && rules.unrestricted && rules.below && RA.RULES[rules.below] ? rules.below : code, rp = inp.projects[rc] || {};
+    var stage = rules && rp.gage ? RA.stage(rp.gage) : null;
+    row.rampRule = rules; row.stage = stage; row.rampCode = rc;
+    row.rampFn = rules ? function (a, b, n) { return RA.profile(rc, a, b, t0, n, stage, inp.ramp); } : function (a, b, n) { return rampTo(a, b, inp.ramp, n); };
+    row.rm = rules ? RA.model(rc, stage, inp.ramp) : null;
+    row.ramp = rules ? RA.describe(code, p.Q0, stage, t0) : { text: fmt(inp.ramp) + ' cfs/hr up and down (flat)', src: null };
+    if (rules && rc !== code) row.ramp.text += '; planned at ' + (inp.projects[rc] && inp.projects[rc].name || NAMES[rc]) + '’s limits';
+    if (rules && RA.RULES[rc].gage && !stage) row.ramp.text += ' (no gage rating: ft/hr limits not applied)';
     // Release at a past time (from the release record), for travel-time-aware river projections.
     var oh = p.outHist;
     row.relAt = oh && oh.t && oh.t.length ? function (t) {
@@ -190,7 +211,7 @@
     row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);
     var Qmax = inp.bounds === 'hist' && p.hist ? Math.max(p.hist.p90, row.floor + 50) : null;
     try {
-      var r = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, Qmin: row.floor, Qmax: Qmax, dtHr: 1 });
+      var r = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qmax, dtHr: 1 });
       row.status = r.status; row.plain = r.plain;
       row.out = r.schedule.map(function (x) { return x.O; });
       while (row.out.length < n + 1) row.out.push(row.out[row.out.length - 1]);
@@ -203,7 +224,7 @@
     if (prev != null && isFinite(prev) && row.out) {
       var planned = row.out[Math.min(24, row.out.length - 1)], band = Math.max(inp.deadband == null ? 100 : inp.deadband, 0.1 * prev);
       if (Math.abs(planned - prev) <= band && prev >= row.floor) {
-        var held = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
+        var held = row.rampFn(p.Q0, prev, row.out.length - 1);
         var eHeld = simulate(rt, S0, inflow, held).E, ePlan = simulate(rt, S0, inflow, row.out).E;
         var missHeld = Math.abs(eHeld[eHeld.length - 1] - tgt.v), missPlan = Math.abs(ePlan[ePlan.length - 1] - tgt.v);
         if (missHeld <= missPlan + 0.5) {   // a hold that misses the target by another half foot or more is not kept
@@ -263,11 +284,16 @@
       can.forEach(function (r, i) {
         var share = want * room[i] / sw;
         if (Math.abs(share) < 1) return;
-        var before = r.out, target = day1(r) + share;
-        r.out = rampTo(r.Q0, target, inp.ramp, r.out.length - 1);
+        var before = r.out, target = day1(r) + share, n1 = r.out.length - 1;
+        var d = FEEDS_INTO[r.code] && rows[FEEDS_INTO[r.code]];
+        if (d && d.out && r.rampRule && r.rampRule.unrestricted) {
+          // A peaking dam above a re-regulating one: the change reaches the river through the re-regulating dam,
+          // so it follows that dam's limits (its new release ramps there; the upstream release moves with it).
+          var dNew = d.rampFn(d.Q0, day1(d) + share, n1).map(function (q) { return Math.max(d.floor, q); });
+          r.out = before.map(function (q, h) { return Math.max(0, q + dNew[h] - d.out[h]); });
+        } else r.out = r.rampFn(r.Q0, target, n1);
         r.basin = (r.basin || 0) + share; moved += share;
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
-        var d = FEEDS_INTO[r.code] && rows[FEEDS_INTO[r.code]];
         if (d && d.out) {   // the change passes through the downstream dam, hour by hour
           d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
           d.inflow = d.inflow.map(function (q, h) { return h < r.out.length ? q + r.out[h] - before[h] : q; });
@@ -323,7 +349,7 @@
     var rows = {};
     ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
     var b = basin(rows, inp), n = inp.hours;
-    var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, tier: inp.tier, basin: b, projects: [] };
+    var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
       var r = rows[code];
       if (!r) return;
@@ -336,7 +362,7 @@
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
-        basinShift: r.basin || 0, reasons: r.reasons,
+        basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null } : null,
         steps: table(r, inp.t0, 24),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).
@@ -376,5 +402,5 @@
     return c;
   }
 
-  return { ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide };
+  return { ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
 });

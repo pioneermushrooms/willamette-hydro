@@ -216,7 +216,9 @@
    *          no limit), Qend (optional; default inflow at tEnd),
    *          stage (optional: { stage(q), flow(h), qMin, qMax, label, src } — ramp limits in gage
    *          height per hour at a downstream gage, from its stage–discharge rating; see stageFromRating),
-   *          dtHr (1, 0.5 or 0.25), roundTo (optional cfs), tol (ac-ft, default 1) }
+   *          rampModel (optional: { linear: false, time(f, t), along(f, t, tau), stage: { qMin, qMax } } in place of
+ *          ru / rd / stage — e.g. flow-dependent published limits, js/ramps.js model()),
+ *          dtHr (1, 0.5 or 0.25), roundTo (optional cfs), tol (ac-ft, default 1) }
    * Returns { status, messages[], Qp, ... schedule[] } — see README "Storage / Drawdown Calculator".
    */
   function plan(opts) {
@@ -251,7 +253,7 @@
       if (Qmax > sg.qMax) { if (isFinite(Qmax)) messages.push('Max outflow limited to ' + fmt(sg.qMax) + ' cfs, the top of the stage–discharge rating at ' + sg.label + '.'); Qmax = sg.qMax; }
       if (Qmin < sg.qMin) Qmin = Math.max(Qmin, sg.qMin);
     }
-    var rm = rampModel(ru, rd, sg);
+    var rm = opts.rampModel || rampModel(ru, rd, sg);   // opts.rampModel: a caller's own model (js/ramps.js model())
 
     var endFor = function (prof) { var s = simulate(S0, prof, inflowAt, n, dt); return { sim: s, Send: s.S[n] }; };
     var range = plateauRange(Q0, Qend, rm, Hh);

@@ -10,12 +10,16 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 - [ ] Backtest "min met" for DEX/BCL/FOS always uses the BiOp high level; score against the level in force (storage ≥ 90% of rule) instead — (area: schedule)
 - [ ] CWMS chunked fetch (js/history.js cwmsChunks) repeats the reading at each chunk boundary: 12 duplicate times per series per year. The backtest now drops them (scripts/schedule-backtest.js dedupe); the site's own history charts may double-count them too — (area: data)
 - [ ] Computed inflow is often negative in 6-h means for small or shallow pools (Fern Ridge 29% of periods, down to −538 cfs; Cottage Grove 15%; Big Cliff 9%): storage-change noise. The engine clips the 24-h mean at zero; worth a note on the board's inflow display — (area: data)
+- [ ] Ramping (`claude/schedule-ramps`, built on `claude/schedule-santiam`): the published limits raise the backtest release MAE in flood months (Dec: DET 3,432 → 4,636 cfs, GPR 752 → 1,995) — the faster flood-season rates let the plan chase persistence inflow; forecasts in the backtest, or a flood-season planning cap, would help — (area: schedule)
+- [ ] WFOP 2025 Table MFW-2 (Hills Creek) repeats Big Cliff's Table NS-3 word for word (winter-steelhead dates, 2,000 cfs split); the SEIS gives Hills Creek 1,500 cfs. js/ramps.js uses the SEIS threshold; worth asking USACE which is meant — (area: schedule)
+- [ ] Calculator could take its ramp limits from js/ramps.js (per dam, day/night, daily caps) instead of typed-in rates; drawdown.js plan() already accepts opts.rampModel — (area: ui)
 - [ ] Delete the temporary branch `claude/schedule-santiam-cache` (backtest input cache; the session proxy cannot delete branches) — (area: coordinator)
 - [ ] Confirm the 00:00 / 12:00 Pacific schedule runs keep landing on main — (area: data)
 - [ ] Cloud environment that allows cwms-data.usace.army.mil and api.waterdata.usgs.gov, so sessions can test live APIs without the probe workflow (owner approves from the app) — (area: coordinator)
 - [ ] Project permissions in .claude/settings.json (owner to add) — (area: coordinator)
 
 ## Done
+- 2026-12-03 Per-project ramping limits (`claude/schedule-ramps`, awaiting merge): js/ramps.js (2025 WFOP tables, SEIS 2-15–2-17 / 2008 BiOp, NMFS 2024 BiOp RPA 2.2; ft/hr converted through the USGS rating of the gage below each dam), used by the schedule engine; schedule view shows each dam's limit; gage ratings in the fixture.
 - 2026-12-03 Santiam schedule fixes (`claude/schedule-santiam`, awaiting merge): local inflow above a re-regulating dam from matching 24-h periods; Green Peter covers Foster's refill; the backtest clips local inflow per day, not per hour. Backtest BCL drift 23.7 → 2.9 ft, FOS 17.0 → 2.2 ft (actual 5.1 / 2.6), DET MAE 930 → 658 cfs. Salem 75% → 64% suggested (actual 66%): the old 75% counted water the hourly clip created. `--cache FILE` / `--out FILE` replay one fetched year offline.
 - 2026-12-03 Real-data schedule regression test: data/schedule/fixtures/backtest-inputs.json.gz (217 KB; one year, 13 projects, Salem/Albany; scripts/schedule-fixture.js builds it from a backtest cache), replayed in check.js over the Dec 2025 flood, May refill and Aug drawdown (~1.3 s), plus data-quality checks on the fixture.
 - 2026-12-03 CI check workflow, CLAUDE.md, this backlog.

@@ -6,6 +6,7 @@
  *     --cache FILE   read the fetched inputs from FILE (gzipped JSON) if it exists, else fetch and write it there
  *     --out FILE     write the result to FILE instead of data/schedule/backtest.json
  *     --debug CODES  weekly trace lines for these projects (comma separated)
+ *     --ramps flat   one 100 cfs/hr ramp for all projects instead of the published limits (js/ramps.js)
  *
  * No look-ahead: each day at 00:00 Pacific the engine (js/schedule-engine.js) is given only what was known
  * then — the pool, the latest outflow, the mean inflow of the previous 24 h (inflow forecasts issued at the
@@ -33,6 +34,7 @@ const MF = require('../js/minflows.js');
 const C = require('../js/schedule-core.js');
 const EN = require('../js/schedule-engine.js');
 const D = require('../js/drawdown.js');
+const RA = require('../js/ramps.js');
 const { pacificMidnight } = require('./schedule.js');
 
 const HOUR = 3600e3, DAY = 24 * HOUR, AF = 3600 / 43560;
@@ -76,7 +78,7 @@ function fromDoc(c) {
   const data = {};
   EN.ORDER.forEach((code) => { if (c.raw[code]) data[code] = withPub(byCode[code], c.raw[code], c.today); });
   const ms = { salem: dedupe(c.ms && c.ms.salem), albany: dedupe(c.ms && c.ms.albany) };
-  return { today: c.today, data, ms };
+  return { today: c.today, data, ms, gages: c.gages || {} };
 }
 
 // --cache FILE (gzipped JSON): read the fetched inputs from FILE when it exists, else fetch and write it.
@@ -94,9 +96,22 @@ async function loadInputs(today) {
   const raw = {};
   for (const code of EN.ORDER) raw[code] = await seriesRaw(byCode[code], fetchStart, fetchEnd);
   const ms = await mainstem(fetchStart, fetchEnd).catch(() => ({ salem: null, albany: null }));
-  const doc = { fetchedAt: Date.now(), today, days: argDays, raw, ms };
+  const gages = await gageRatings();
+  const doc = { fetchedAt: Date.now(), today, days: argDays, raw, ms, gages };
   if (CACHE) { fs.writeFileSync(CACHE, zlib.gzipSync(JSON.stringify(doc))); console.log('wrote cache ' + CACHE); }
   return fromDoc(doc);
+}
+
+// USGS stage–discharge ratings of the gages below the dams (ramp limits in ft/hr, js/ramps.js), current ones.
+async function gageRatings() {
+  const out = {};
+  for (const code of Object.keys(RA.RULES)) {
+    const site = RA.RULES[code].gage;
+    if (!site || out[site]) continue;
+    try { const e = await H.ratings.load(H.ratings.usgsDef(site)); out[site] = { xs: e.data.xs, ys: e.data.ys, ratingId: e.data.ratingId || null }; }
+    catch (e) { console.log('  gage rating ' + site + ' failed: ' + e.message); }
+  }
+  return out;
 }
 
 async function mainstem(start, end) {
@@ -108,7 +123,8 @@ async function mainstem(start, end) {
 
 /*
  * Replays the schedule day by day over each window [dStart, dEnd] (Pacific midnights; the simulated pools start
- * from the actual pools at each window's start). inputs: { data, ms } from fromDoc(). opts: { windows, debug, log }.
+ * from the actual pools at each window's start). inputs: { data, ms, gages } from fromDoc(). opts: { windows, debug, log,
+ * ramps ('rules' (default): each dam's published ramping limits | 'flat': 100 cfs/hr everywhere) }.
  * -> { projects, basin, diag } — projects/basin as in backtest.json; diag per project (regression checks):
  *    pinnedHours   hours the simulated pool sat at an end of its elevation–storage table (water appears or
  *                  vanishes there, so the simulation is no longer a water balance);
@@ -134,7 +150,7 @@ function replay(inputs, opts) {
   let prevPlan = null;   // yesterday's planned release for today (dead band)
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
-    const inp = { t0, hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: 'mid', bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -144,7 +160,8 @@ function replay(inputs, opts) {
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
-        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null };
+        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
+        gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
@@ -219,7 +236,8 @@ async function main() {
   const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
   console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10));
   for (const code of EN.ORDER) console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : ''));
-  const r = replay(inputs, { windows: [[dStart, dEnd]], debug: DEBUG, log: console.log });
+  const RAMPS = (() => { const i = process.argv.indexOf('--ramps'); return i > 0 ? process.argv[i + 1] : 'rules'; })();
+  const r = replay(inputs, { windows: [[dStart, dEnd]], debug: DEBUG, log: console.log, ramps: RAMPS });
   const projects = r.projects;
   const doc = {
     generatedAt: new Date().toISOString(),
