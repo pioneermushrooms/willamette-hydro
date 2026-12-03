@@ -277,7 +277,7 @@ main > * { min-width: 0; }
 
 .map-legend { margin: 10px 0 0; padding: 0 4px; font-size: 11.5px; line-height: 1.35; color: var(--text-2); }
 /* Two groups: map symbols, then status; each wraps on its own, a rule between them. */
-.lg-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.lg-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 6px 16px; }
 .lg-row + .lg-row { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
 .map-legend li { display: flex; align-items: center; gap: 9px; min-height: 20px; }
 .map-legend li > :first-child { flex: none; }
