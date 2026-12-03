@@ -532,33 +532,22 @@
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
         '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
           (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' +
-      '</div>' + rainStrip() +
+      rainCol() + '</div>' +
       '</div>');
   }
 
-  // Rain at a glance (in the basin balance card): one chip per reservoir basin that is wet (past or next 24 h),
-  // wettest first, coloured on the rain impact scale; a pulsing dot where it is raining now; ▲ where the next
-  // 24 h is markedly wetter than the past 24 h. Dry basins are counted, not listed.
-  function rainStrip() {
-    if (!H.weather) return '';
-    if (!state.wx) return '<div class="bal-rain"><span class="bal-l">Rain</span><span class="na">' + (state.wxErr ? 'weather model unavailable' : 'loading…') + '</span></div>';
-    var rows = [];
-    H.projects.forEach(function (p) { var w = wxSummary(p); if (w) rows.push({ p: p, w: w }); });
-    if (!rows.length) return '';
-    var wet = rows.filter(function (x) { return x.w.past24 >= RAIN_TIERS[0] || x.w.next24 >= RAIN_TIERS[0] || x.w.raining; });
-    var now = rows.filter(function (x) { return x.w.raining; }).length, dry = rows.length - wet.length;
-    wet.sort(function (a, b) { return Math.max(b.w.next24, b.w.past24) - Math.max(a.w.next24, a.w.past24); });
-    var top = rows.slice().sort(function (a, b) { return b.w.next24 - a.w.next24; })[0];
-    var mean = function (k) { return rows.reduce(function (a, x) { return a + x.w[k]; }, 0) / rows.length; };
-    var chips = wet.map(function (x) {
-      var w = x.w, t = rainTier(Math.max(w.past24, w.next24)), j = rainJump(w.past24, w.next24);
-      return '<button type="button" class="rain-chip rb-' + t + (j ? ' rj-' + j : '') + '" data-sel="' + x.p.id + '" title="' + esc(x.p.name + ' basin (model): past 24 h ' + inch(w.past24) + ' in → next 24 h ' + inch(w.next24) + ' in' + (w.raining ? ' · raining now (' + fmt(w.rateNow, 2) + ' in/h)' : '')) + '">' +
-        (w.raining ? '<i class="rain-now" aria-label="raining now"></i>' : '') + '<span class="rc-code">' + esc(x.p.code) + '</span> ' + rainAmt(w.past24) + rainArrow(w.past24, w.next24) + rainAmt(w.next24) + '</button>';
-    }).join('');
-    return '<div class="bal-rain"><span class="bal-l" title="Basin rain from the weather model (two points per basin): past 24 h → next 24 h, inches. Colour scale: trace < 0.05, light < 0.25, moderate < 0.75, heavy < 1.5, very heavy ≥ 1.5 in">Rain</span>' +
-      '<span class="rain-sum">' + (now ? '<b>raining at ' + now + '/' + rows.length + '</b>' : 'dry now') + ' · basin mean ' + rainAmt(mean('past24')) + rainArrow(mean('past24'), mean('next24')) + rainAmt(mean('next24')) + ' in' +
-      (top && top.w.next24 >= RAIN_TIERS[0] ? ' · most ahead ' + esc(top.p.code) + ' ' + rainAmt(top.w.next24) : '') + '</span>' +
-      '<span class="rain-chips">' + (chips || '<span class="na">no rain in the last or next 24 h</span>') + (dry && chips ? '<span class="rain-dry">' + dry + ' dry</span>' : '') + '</span></div>';
+  // Basin rain (a column of the basin balance card): rain expected over the whole basin, next 24 h, with the
+  // 72 h / 96 h totals and the past 24 h beneath, and one weather icon for the next 24 h (js/weather.js basinOutlook).
+  function rainCol() {
+    var W = H.weather, o = W && state.wx && state.wx.basins ? W.basinOutlook(state.wx.basins, Date.now()) : null;
+    var head = '<span class="bal-l">Rain · next 24 h</span>';
+    if (!o) return '<div class="bal-k bal-rain">' + head + '<div class="bal-v"><b class="mono">' + (W && !state.wx ? '…' : NA) + '</b></div></div>';
+    var tip = 'Expected rain over the whole basin (weather model; ' + o.n + ' reservoir basins, averaged by drainage area, each counted once). Next 24 h ' + inch(o.next24) + ' in · 72 h ' + inch(o.next72) + ' in · 96 h ' + inch(o.next96) + ' in' + (o.horizon < 95 ? ' (forecast reaches ' + Math.round(o.horizon) + ' h)' : '') + ' · past 24 h ' + inch(o.past24) + ' in' + (o.raining ? ' · raining now at ' + o.raining + ' of ' + o.n + ' basins' : '') + '.';
+    var big = rainJump(o.past24, o.next24);
+    return '<div class="bal-k bal-rain' + (big ? ' rj-' + big : '') + '" title="' + esc(tip) + '">' + head +
+      '<div class="bal-v">' + (o.cond ? '<span class="bal-wx" title="' + esc(o.cond.label + ', next 24 h') + '">' + wxIcon(o.cond) + '</span>' : '') + '<b class="mono">' + rainAmt(o.next24) + '</b><i>in</i></div>' +
+      '<div class="bal-s">72 h ' + rainAmt(o.next72) + ' · 96 h ' + rainAmt(o.horizon >= 90 ? o.next96 : null) + '</div>' +
+      '<div class="bal-s">past 24 h ' + rainAmt(o.past24) + (o.raining ? ' · <span class="rain-on">raining ' + o.raining + '/' + o.n + '</span>' : '') + '</div></div>';
   }
 
   function newestStation(st) {
