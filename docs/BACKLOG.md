@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the calculator what-if panel (branch `claude/ui-calc-whatif`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Phone notifications via ntfy for alerts (offered, not yet decided) — (area: data)
 - [ ] Santiam modeling, remaining (BCL/FOS drift fixed, merged): DET release MAE still 658 cfs (3,445 in Dec: persistence inflow cannot see storms); DET's simulated pool runs ~10 ft below the actual pool in summer (draws for Salem) — (area: schedule)
 - [ ] Backtest "min met" for DEX/BCL/FOS always uses the BiOp high level; score against the level in force (storage ≥ 90% of rule) instead — (area: schedule)

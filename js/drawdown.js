@@ -398,6 +398,71 @@
     return +opts.t0 + hi * dt * HOUR;
   }
 
+  // ---- What-if: pool level at a time ----------------------------------------------
+
+  /*
+   * Project the pool to time t1 for every outflow × inflow combination, without planning a schedule.
+   * opts = { rating, S0 (ac-ft), t0, t1 (ms), outflows: [cfs], inflows: [cfs | { label, at(t) -> cfs }],
+   *          Q0 (current outflow; with rampModel the release ramps from it to each outflow),
+   *          rampModel (optional: { along(from, to, tau h) } — e.g. js/ramps.js model(); omitted = step change),
+   *          targetAt (optional: t -> governing target elevation ft | null), dtHr (default 0.25) }
+   * Constant flows integrate exactly (storage is linear in time); ramps and changing inflows step at dtHr
+   * (midpoint values). -> { hours, steps, scenarios: [{ O, I (cfs or label), Iconst, E0, E1, dE, S1, g0, g1,
+   *   vs (E1 − g1), cross: { t, E, dir: 'below' | 'above' } | null (first time the pool crosses the target),
+   *   pts: [{ t, E }] (about hourly, for a chart), outOfTable: t | null }] }
+   */
+  function whatIf(opts) {
+    var rt = opts.rating, S0 = num(opts.S0), t0 = num(opts.t0), t1 = num(opts.t1);
+    if (!rt) throw new Error('No elevation–storage table.');
+    if (S0 == null || t0 == null || t1 == null) throw new Error('Missing start storage or times.');
+    if (t1 <= t0) throw new Error('The target time must be after the start.');
+    var outs = (opts.outflows || []).filter(function (v) { return v != null && isFinite(v); });
+    var ins = (opts.inflows || []).filter(function (v) { return v != null && (typeof v === 'object' || isFinite(v)); });
+    if (!outs.length) throw new Error('Enter at least one outflow.');
+    if (!ins.length) throw new Error('Enter at least one inflow.');
+    if (outs.concat(ins.filter(function (v) { return typeof v !== 'object'; })).some(function (v) { return v < 0; })) throw new Error('Flows cannot be negative.');
+    var Hh = (t1 - t0) / HOUR, dt0 = num(opts.dtHr) || 0.25, n = Math.max(1, Math.ceil(Hh / dt0 - 1e-9)), dt = Hh / n;
+    var rm = opts.rampModel || null, Q0 = num(opts.Q0), tg = typeof opts.targetAt === 'function' ? opts.targetAt : function () { return null; };
+    if (rm && Q0 == null) throw new Error('Enter the current outflow to ramp from.');
+    var every = Math.max(1, Math.round(1 / dt)), E0 = rt.elev(S0), g0 = tg(t0);
+    var scen = [];
+    ins.forEach(function (inf) {
+      var Iat = typeof inf === 'object' ? inf.at : function () { return inf; }, Ilab = typeof inf === 'object' ? inf.label : inf;
+      outs.forEach(function (O) {
+        var S = S0, E = E0, prevE = E0, prevG = g0, cross = null, oot = null, pts = [{ t: t0, E: E0 }];
+        for (var i = 0; i < n; i++) {
+          var tauM = (i + 0.5) * dt, tm = t0 + tauM * HOUR, q = rm ? rm.along(Q0, O, tauM) : O;
+          S += (Iat(tm) - q) * AF_PER_CFS_HR * dt;
+          var t = t0 + (i + 1) * dt * HOUR;
+          try { E = rt.elev(S); } catch (e) { oot = t; E = null; break; }
+          var g = tg(t);
+          if (!cross && g != null && prevG != null && (prevE - prevG) * (E - g) < 0) {
+            var f = (prevE - prevG) / ((prevE - prevG) - (E - g)), tc = t - dt * HOUR * (1 - f);
+            cross = { t: tc, E: prevE + (E - prevE) * f, dir: E < g ? 'below' : 'above' };
+          }
+          prevE = E; prevG = g;
+          if ((i + 1) % every === 0 || i === n - 1) pts.push({ t: t, E: E });
+        }
+        var g1 = tg(t1);
+        scen.push({ O: O, I: Ilab, Iconst: typeof inf !== 'object', E0: E0, E1: E, dE: E == null ? null : E - E0, S1: S, g0: g0, g1: g1,
+          vs: E == null || g1 == null ? null : E - g1, cross: cross, pts: pts, outOfTable: oot });
+      });
+    });
+    return { hours: Hh, steps: n, dtHr: dt, scenarios: scen, ramped: !!rm };
+  }
+
+  // Comma / space / newline separated flows ("1500, 2,000 2500") -> [cfs]; thousands commas inside a number kept.
+  function parseList(text) {
+    var out = [];
+    String(text || '').replace(/(\d),(\d{3})(?!\d)/g, '$1$2').split(/[\s,;]+/).forEach(function (x) {
+      if (x === '') return;
+      var v = parseFloat(x);
+      if (!isFinite(v) || !/^-?\d*\.?\d+$/.test(x)) throw new Error('“' + x + '” is not a flow.');
+      out.push(v);
+    });
+    return out;
+  }
+
   // ---- Plain-language summary ---------------------------------------------------
 
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -507,6 +572,6 @@
     FT3_PER_AF: FT3_PER_AF, AF_PER_CFS_HR: AF_PER_CFS_HR, LABEL: LABEL,
     makeRating: makeRating, convert: convert, profile: profile, plateauRange: plateauRange, direction: direction, statusText: statusText,
     parseSeries: parseSeries, plan: plan, fmtClock: fmtClock, rampModel: rampModel, stageFromRating: stageFromRating,
-    gateOpening: gateOpening, gateSchedule: gateSchedule
+    gateOpening: gateOpening, gateSchedule: gateSchedule, whatIf: whatIf, parseList: parseList
   };
 });

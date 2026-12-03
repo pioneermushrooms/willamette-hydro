@@ -160,7 +160,24 @@
       '<label class="field dd-f"><span class="field-label">Round plateau to</span><select id="c2-rt"><option value="">No rounding</option><option value="25">25 cfs</option><option value="50">50 cfs</option><option value="100">100 cfs</option></select></label>' +
       '</div>' + gateFields() +
       '<div class="dd-actions"><button type="button" class="btn" id="c2-go">' + PLAN_LABEL[null] + '</button> <button type="button" class="btn" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">At current rate: when is the target reached?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
-      '<div class="dd-out" id="c2-out-box" aria-live="polite"></div></section>';
+      '<div class="dd-out" id="c2-out-box" aria-live="polite"></div></section>' +
+
+      // Calculator 3
+      '<section class="panel dd-panel"><div class="panel-head"><h2>3 · What-if: pool level at a time</h2><span class="panel-tag mono">NO SCHEDULE</span></div>' +
+      '<div class="dd-grid">' +
+      field('w-e0', 'Start pool (ft)', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', 'blank: current pool') +
+      field('w-t0', 'Start (Pacific)', 'type="datetime-local" step="900" value="' + wall(Math.floor(now / (15 * 60000)) * 15 * 60000) + '"', 'default: now') +
+      field('w-t1', 'At time (Pacific)', 'type="datetime-local" step="900" value="' + wall(start + 2 * DAY) + '"', 'or enter a duration') +
+      field('w-hr', 'Duration (hr, optional)', 'inputmode="decimal" placeholder="instead of a time"') +
+      field('w-out', 'Outflow(s) (cfs)', 'inputmode="decimal" placeholder="e.g. 1500, 2000, 2500"', 'one value or a list') +
+      field('w-in', 'Inflow(s) (cfs)', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', 'blank: 24-h mean of USACE computed inflow') +
+      '<label class="field dd-f dd-chk"><span class="field-label">Release change</span><span><input type="checkbox" id="w-ramp"> ramp from Q0 at the published limits</span>' +
+        '<span class="dd-hint" id="w-ramp-src">' + (rulesFor(st.code) ? esc(rulesFor(st.code).cite) + ', night rate' : FEEDS_INTO[st.code] ? 'no limit of its own: step change' : 'no published rule: step change') + '</span></label>' +
+      field('w-q0', 'Current outflow Q0 (cfs)', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"', 'for the ramp') +
+      '<label class="field dd-f dd-chk"><span class="field-label">Inflow trend</span><span><input type="checkbox" id="w-fc"> move toward the NWRFC forecast</span>' +
+        '<span class="dd-hint">over 12 h from each inflow above, then follow the forecast</span></label>' +
+      '</div><div class="dd-actions"><button type="button" class="btn" id="w-go">Project pool</button> <button type="button" class="btn dd-cur" id="w-cur">Use current conditions</button> <span class="dd-hint" id="w-cur-msg"></span></div>' +
+      '<div class="dd-out" id="w-out-box" aria-live="polite"></div></section>';
     renderRating();
     updateDir();
     fillQmin(false);
@@ -382,7 +399,10 @@
     var set = function (id, v) { var el = st.el.querySelector('#' + id); if (el && v != null) el.value = v; };
     if (!lv.elev && !lv.out && !lv.inflow) { msg.textContent = H.live ? 'No live readings for ' + byCode[st.code].name + '.' : 'Live data not loaded yet; try again in a moment.'; return; }
     var e = lv.elev && lv.elev.v.toFixed(2), o = lv.out && Math.round(lv.out.v), ie = lv.inflowEst, i = ie ? ie.v : null;
-    if (which === 'c1') {
+    if (which === 'w') {
+      set('w-e0', e); set('w-q0', o); set('w-in', i);
+      set('w-t0', wall(Math.floor(Date.now() / (15 * 60000)) * 15 * 60000));
+    } else if (which === 'c1') {
       set('c1-e0', e); set('c1-out', o); set('c1-in', i);
       set('c1-t0', wall(Math.floor(Date.now() / (15 * 60000)) * 15 * 60000));
       set('c1-net', '');   // net flow now comes from outflow − inflow
@@ -674,6 +694,114 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
+  // ---- Calculator 3: what-if pool level at a time -----------------------------------
+
+  // Inflow that starts at I0 and moves to the NWRFC forecast over 12 h, then follows it (last value held).
+  function fcInflow(I0, fc, t0) {
+    var at = function (t) {
+      var f = t >= fc.t[fc.t.length - 1] ? fc.v[fc.v.length - 1] : t <= fc.t[0] ? fc.v[0] : H.interpolate(fc, t);
+      var w = Math.min(1, Math.max(0, (t - t0) / (12 * HOUR)));
+      return (1 - w) * I0 + w * f;
+    };
+    return { label: fmt(I0) + ' → NWRFC', at: at };
+  }
+
+  function runWhatIf() {
+    var box = st.el.querySelector('#w-out-box'), fail = function (m) { box.innerHTML = '<p class="dd-err">' + esc(m) + '</p>'; };
+    if (!st.rating) return fail(st.ratingErr ? 'Elevation–storage table unavailable: ' + st.ratingErr : 'Elevation–storage table still loading.');
+    var t0 = pacific(val('w-t0')), t1 = pacific(val('w-t1')), hrs = numv('w-hr'), e0 = numv('w-e0'), outs, ins;
+    try {
+      if (t0 == null) throw new Error('Enter the start time.');
+      if (hrs != null) { if (!(hrs > 0)) throw new Error('The duration must be more than 0 h.'); t1 = t0 + hrs * HOUR; }
+      if (t1 == null) throw new Error('Enter the time to project to, or a duration.');
+      if (e0 == null) throw new Error('Enter the start pool (or press Use current conditions).');
+      outs = D.parseList(val('w-out')); ins = D.parseList(val('w-in'));
+      if (!outs.length) throw new Error('Enter one or more outflows, e.g. 1500, 2000, 2500.');
+      if (!ins.length) throw new Error('Enter the inflow (or press Use current conditions).');
+      if (outs.length * ins.length > 12) throw new Error('At most 12 combinations (outflows × inflows).');
+      st.rating.stor(e0);
+    } catch (err) { return fail(err.message); }
+    var code = st.code, ramp = st.el.querySelector('#w-ramp').checked, useFc = st.el.querySelector('#w-fc').checked;
+    box.innerHTML = '<p class="na loading">Working it out…</p>';
+    var tok = st.wTok = (st.wTok || 0) + 1;
+    var rmP = ramp && rulesFor(code) ? rulesModel().then(function (m) { return m; }, function () { return null; }) : Promise.resolve(null);
+    var fcP = useFc && H.inflowFc ? H.inflowFc.load().then(function (r) { return r && r.projects && r.projects[code] || null; }, function () { return null; }) : Promise.resolve(null);
+    var ruleP = ruleFor(t0, t1).then(function (x) { return x && x.t && x.t.length ? x : null; }, function () { return null; });
+    Promise.all([rmP, fcP, ruleP]).then(function (res) {
+      if (tok !== st.wTok || code !== st.code) return;
+      var rm = res[0], fc = res[1], rule = res[2], notes = [];
+      if (ramp && !rm) notes.push(rulesFor(code) ? 'Published ramp rule unavailable; step change used.' : FEEDS_INTO[code] ? byCode[code].name + ' has no ramp limit of its own (re-regulated by ' + byCode[FEEDS_INTO[code]].name + '); step change used.' : 'No published ramp rule; step change used.');
+      if (useFc && !fc) notes.push('No NWRFC inflow forecast for ' + byCode[code].name + '; constant inflow used.');
+      var q0 = numv('w-q0');
+      if (rm && q0 == null) { rm = null; notes.push('No current outflow Q0 to ramp from; step change used.'); }
+      var inflows = fc ? ins.map(function (I0) { return fcInflow(I0, fc, t0); }) : ins;
+      var tgtLabel = st.tgt && st.tgt.code === code && st.tgt.label ? st.tgt.label : null;
+      var gov = function (t) {
+        var rv = rule ? H.interpolate(rule, t) : null, pv = targetAt(t);
+        return rv != null && pv != null ? Math.min(rv, pv) : rv != null ? rv : pv;
+      };
+      var r;
+      try { r = D.whatIf({ rating: st.rating, S0: st.rating.stor(e0), t0: t0, t1: t1, outflows: outs, inflows: inflows, Q0: q0, rampModel: rm, targetAt: gov }); }
+      catch (err) { return fail(err.message); }
+      r.tgtName = rule && tgtLabel ? 'lower of rule curve and ' + tgtLabel.toLowerCase() : rule ? 'rule curve' : tgtLabel ? tgtLabel.toLowerCase() : null;
+      r.notes = notes; r.ramp = rm ? rulesFor(code).cite : null; r.fc = !!fc; r.gov = gov; r.t0 = t0; r.t1 = t1;
+      renderWhatIf(r, ins.length > 1 || !!fc);
+    });
+  }
+
+  function renderWhatIf(r, byInflow) {
+    var box = st.el.querySelector('#w-out-box'), sc = r.scenarios;
+    var lab = function (x) { return fmt(x.O) + ' out' + (byInflow ? ' · ' + (typeof x.I === 'number' ? fmt(x.I) + ' in' : esc(x.I)) : ''); };
+    // Answer first: "At Fri 18:00: 1,500 out → 913.4 ft · 2,000 → 911.8 · 2,500 → 910.2" (one group per inflow).
+    var groups = [], seen = {};
+    sc.forEach(function (x) { var k = String(x.I); if (!seen[k]) { seen[k] = []; groups.push({ I: x.I, list: seen[k] }); } seen[k].push(x); });
+    var answer = groups.map(function (g) {
+      return (byInflow ? (typeof g.I === 'number' ? fmt(g.I) + ' in: ' : esc(g.I) + ': ') : '') + g.list.map(function (x, i) { return (i ? fmt(x.O) : fmt(x.O) + ' out') + ' → <b>' + (x.E1 == null ? 'off the table' : fmt(x.E1, 1) + (i ? '' : ' ft')) + '</b>'; }).join(' · ');
+    }).join('<br>');
+    var h = '<p class="dd-answer">At ' + esc(stamp(r.t1)) + ': ' + answer + '</p>';
+    if (r.notes.length) h += '<ul class="dd-msgs">' + r.notes.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>';
+    var sgn = function (v, d) { return v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v), d); };
+    h += '<div class="table-scroll dd-table dd-wtable"><table><thead><tr><th>Scenario</th><th>Elev ft</th><th>Change</th><th>vs target</th><th>Crosses</th></tr></thead><tbody>' +
+      sc.map(function (x, i) {
+        var cr = x.cross ? '<span title="' + (x.cross.dir === 'below' ? 'falls below' : 'rises above') + ' the target at ' + esc(stamp(x.cross.t)) + '">' + (x.cross.dir === 'below' ? '↓ ' : '↑ ') + esc(D.fmtClock(x.cross.t, r.t0)) + '</span>' : x.g0 == null ? '—' : 'no';
+        return '<tr><th><i class="dd-wk dd-w' + (i % 6) + '"></i>' + lab(x) + '</th><td>' + (x.E1 == null ? 'off table ' + esc(stamp(x.outOfTable)) : fmt(x.E1, 2)) + '</td><td>' + sgn(x.dE, 2) + '</td><td>' + sgn(x.vs, 2) + '</td><td>' + cr + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    h += whatIfChart(r);
+    h += '<p class="hint">Nothing is scheduled: each outflow is held' + (r.ramp ? ' after ramping from Q0 at the published limits (' + esc(r.ramp) + ', night rate)' : ' from the start (step change)') +
+      ', inflow ' + (r.fc ? 'moves to the NWRFC forecast over 12 h' : 'is constant') + '; storage through the CWMS elevation–storage table (' + (r.ramped || r.fc ? fmt(r.dtHr * 60) + '-min steps' : 'exact for constant flows') + '). ' +
+      (r.tgtName ? 'Target: ' + esc(r.tgtName) + ' at each time.' : 'No rule curve or published target available for the window.') + '</p>' + labelLine();
+    box.innerHTML = h;
+  }
+
+  function whatIfChart(r) {
+    var W = Math.max(300, Math.min(1100, (st.el.querySelector('#w-out-box').clientWidth || 700) - 4)), Hh = 200, t0 = r.t0, t1 = r.t1;
+    var tg = [];
+    for (var t = t0; t <= t1 + 1; t += Math.max(HOUR, (t1 - t0) / 200)) { var g = r.gov(t); tg.push({ t: t, E: g }); }
+    var all = [];
+    r.scenarios.forEach(function (x) { x.pts.forEach(function (p) { if (p.E != null) all.push(p.E); }); });
+    tg.forEach(function (p) { if (p.E != null) all.push(p.E); });
+    if (!all.length) return '';
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), pad = (hi - lo || 1) * 0.08;
+    lo -= pad; hi += pad;
+    var step = niceStep(hi - lo, 4), dec = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
+    var ml = 12 + 7 * fmt(hi, dec).length, mr = 10, mt = 8, mb = 22, pw = W - ml - mr, ph = Hh - mt - mb;
+    var x = function (tt) { return ml + (tt - t0) / (t1 - t0) * pw; }, y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
+    var s = '<g class="axis">';
+    for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v, dec) + '</text>';
+    var spanH = (t1 - t0) / HOUR, every = spanH <= 36 ? 6 : spanH <= 96 ? 12 : 24 * Math.ceil(spanH / 24 / 8);
+    for (var tt = Math.ceil(t0 / HOUR) * HOUR; tt <= t1; tt += HOUR) {
+      var w = wall(tt), hr = +w.slice(11, 13);
+      if (hr % Math.min(every, 24) || (every > 24 && Math.round((tt - t0) / DAY) % (every / 24))) continue;
+      s += '<text x="' + x(tt).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + (hr === 0 ? w.slice(5, 10).replace('-', '/') : w.slice(11, 16)) + '</text>';
+    }
+    s += '</g>';
+    var path = function (pts) { var d = '', pen = false; pts.forEach(function (p) { if (p.E == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.E).toFixed(1); pen = true; }); return d; };
+    if (tg.some(function (p) { return p.E != null; })) s += '<path class="dd-l-rule" d="' + path(tg) + '"/>';
+    r.scenarios.forEach(function (sc, i) { s += '<path class="dd-wl dd-w' + (i % 6) + '" d="' + path(sc.pts) + '"/>'; });
+    return '<div class="dd-chart"><svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="Projected pool for each scenario">' + s + '</svg></div>' +
+      (r.tgtName ? '<div class="rt-legend"><span><i class="dd-k-rule"></i>Target (' + esc(r.tgtName) + ')</span><span>colours as in the table</span></div>' : '');
+  }
+
   // ---- Charts (inline SVG, same palette as the Trend Recorder) ----------------------
 
   function niceStep(span, n) { var raw = span / n, m = Math.pow(10, Math.floor(Math.log10(raw))), x = raw / m; return (x < 1.5 ? 1 : x < 3 ? 2 : x < 7 ? 5 : 10) * m; }
@@ -724,7 +852,11 @@
     var lv = live(st.code), filled = [];
     var put = function (id, v, label) { var el = st.el.querySelector('#' + id); if (el && !el.closest('[hidden]') && el.value.trim() === '' && v != null) { el.value = v; filled.push(label); } };
     if (which === 'c1') put('c1-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
-    else {
+    else if (which === 'w') {
+      put('w-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
+      put('w-in', lv.inflowEst && lv.inflowEst.v, 'inflow ' + (lv.inflowEst ? fmt(lv.inflowEst.v) + ' cfs (24-h mean)' : ''));
+      if (st.el.querySelector('#w-ramp').checked) put('w-q0', lv.out && Math.round(lv.out.v), 'outflow ' + (lv.out ? fmt(lv.out.v) + ' cfs' : ''));
+    } else {
       put('c2-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
       put('c2-q0', lv.out && Math.round(lv.out.v), 'outflow ' + (lv.out ? fmt(lv.out.v) + ' cfs' : ''));
       if (val('c2-im') !== 'series') put('c2-ic', lv.inflowEst && lv.inflowEst.v, 'inflow ' + (lv.inflowEst ? fmt(lv.inflowEst.v) + ' cfs (24-h mean)' : ''));
@@ -763,6 +895,8 @@
       else if (e.target.id === 'c2-rule') useRule();
       else if (e.target.id === 'c2-when') ready('c2', runWhen);
       else if (e.target.id === 'c1-cur' || e.target.id === 'c2-cur') useCurrent(e.target.id.slice(0, 2));
+      else if (e.target.id === 'w-cur') useCurrent('w');
+      else if (e.target.id === 'w-go') ready('w', runWhatIf);
       else if (e.target.closest('[data-open-rating]') && H.tables) { e.preventDefault(); H.tables.openUsgs(e.target.closest('[data-open-rating]').getAttribute('data-open-rating')); }
       else if (e.target.id === 'c2-csv') csv();
     });
@@ -809,6 +943,7 @@
     _pacific: pacific,
     _minSrcText: minSrcText,
     _rampDefaults: rampDefaults,
-    _rulesFor: rulesFor
+    _rulesFor: rulesFor,
+    _fcInflow: fcInflow
   };
 })(typeof self !== 'undefined' ? self : this);

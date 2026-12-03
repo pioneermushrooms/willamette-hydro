@@ -1488,4 +1488,25 @@ async function links() {
     'calc2: plan with js/ramps.js model() keeps every step within Cougar’s published 200 up / 150 down cfs/hr and names the rule — ' + pr.plain);
   const html = fsx.readFileSync('index.html', 'utf8');
   check(html.indexOf('js/ramps.js') > 0 && html.indexOf('js/ramps.js') < html.indexOf('js/views/calc.js') && html.indexOf('js/ramps.js') < html.indexOf('js/schedule-engine.js'), 'script order: ramps.js before the calc view and the schedule engine');
+  // What-if (calculator 3): pool level at a time for outflow × inflow combinations, no schedule.
+  const W1 = Dd.whatIf({ rating: linR, S0: 50000, t0: tq, t1: tq + 24 * 3600e3, outflows: [1500, 2000, 2500], inflows: [2000], targetAt: () => 850.1 });
+  const w = W1.scenarios;
+  check(w.length === 3 && Math.abs(w[0].E1 - (850 + 500 * 24 * Dd.AF_PER_CFS_HR / 1000)) < 1e-9 && Math.abs(w[1].dE) < 1e-12 && Math.abs(w[2].dE + 0.99174) < 1e-4 && Math.abs(w[2].vs + 1.09174) < 1e-4,
+    'whatIf: constant flows integrate exactly (±500 cfs for 24 h = ±0.99 ft on a 1,000 ac-ft/ft table); change and vs-target columns');
+  check(w[0].cross && w[0].cross.dir === 'above' && Math.abs((w[0].cross.t - tq) / 3600e3 - 0.1 / (500 * Dd.AF_PER_CFS_HR / 1000)) < 0.01 && !w[1].cross && !w[2].cross,
+    'whatIf: time the pool crosses the target (rises above 850.1 ft after 2.42 h at +500 cfs); none when it never does');
+  const W2 = Dd.whatIf({ rating: linR, S0: 50000, t0: tq, t1: tq + 24 * 3600e3, outflows: [500, 2500], inflows: [500, 1500] });
+  check(W2.scenarios.length === 4 && W2.scenarios.map((x) => x.O + '/' + x.I).join() === '500/500,2500/500,500/1500,2500/1500' && W2.scenarios[0].dE === 0 && W2.scenarios[0].g1 === null && W2.scenarios[0].vs === null,
+    'whatIf: one row per outflow × inflow; no target -> no comparison');
+  // Ramp at Cougar's published limits (200 cfs/hr up from 500): the 24-h release is 1,500 less the ramp's shortfall.
+  const W3 = Dd.whatIf({ rating: linR, S0: 50000, t0: tq, t1: tq + 24 * 3600e3, outflows: [1500], inflows: [500], Q0: 500, rampModel: RA.model('CGR', null, 100) });
+  check(W3.ramped && W3.scenarios[0].E1 > w[0].E0 - 1000 * 24 * Dd.AF_PER_CFS_HR / 1000 + 0.05 && W3.scenarios[0].E1 < 850, 'whatIf: ramping from Q0 at the published limits releases less than a step change');
+  let thr = '';
+  try { Dd.whatIf({ rating: linR, S0: 50000, t0: tq, t1: tq, outflows: [1], inflows: [1] }); } catch (e) { thr = e.message; }
+  check(/after the start/.test(thr) && Dd.parseList('1500, 2,000 2500').join() === '1500,2000,2500' && Dd.parseList('1,500,2,000').join() === '1500,2000' && Dd.parseList('').length === 0,
+    'whatIf: target time after the start; flow lists with commas, spaces and thousands separators');
+  sb.interpolate = require('./js/data.js').interpolate;
+  const fcI = sb.views.calc._fcInflow(1000, { t: [tq, tq + 48 * 3600e3], v: [3000, 3000] }, tq);
+  check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /3 · What-if: pool level at a time/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
+    'whatIf: inflow moves to the NWRFC forecast over 12 h; panel 3 with the answer line first, empty fields auto-filled');
 }
