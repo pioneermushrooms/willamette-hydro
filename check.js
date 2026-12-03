@@ -1621,6 +1621,19 @@ async function links() {
     check(OE.tint(0) === 0 && OE.tint(50) === 0.0625 && OE.tint(100) === 0.25 && OE.tint(-200) === 1 && OE.tint(350) === 1 && OE.tint(null) === 0,
       'outflow est.: colour weight (|d|/200)²: quiet at the usual 0–100 cfs, full amber at 200 cfs');
     check(OE.latest({ reported: null, dexo: null, dexElev: null, dexRating: null }, now0) === null, 'outflow est.: nothing when the data is missing');
+    // Dexter inflow: best DEX inflow = best LOP release + local inflow between the dams (unit runoff 1 cfs/sq mi here),
+    // against USACE's DEX computed inflow (6-h trailing mean, end-stamped -> shifted 3 h).
+    const withDex = (din) => Object.assign(base(() => 2080), { mf: ser(H1 / 4, () => 1432), hc: ser(H1 / 4, () => 900), dexIn: ser(H1 / 4, din) });
+    const dq = OE.latest(withDex(() => 2100), now0), C0 = require('./js/outflowcheck.js').CONFIG;
+    check(dq.dex && Math.abs(dq.est - (2000 - C0.areas.betweenToDexo)) < 1e-9 && Math.abs(dq.dex.local - C0.areas.betweenDams) < 1e-9 && Math.abs(dq.dex.est - (dq.est + C0.areas.betweenDams)) < 1e-9 &&
+      Math.abs(dq.dex.est - dq.dex.estDex) < 1e-9 && Math.abs(dq.dex.rep - 2100) < 1e-9 && Math.abs(dq.dex.diff - (2100 - dq.dex.est)) < 1e-9 && Math.abs(dq.dex.dev) < 1e-9 && !dq.dex.abnormal && dq.dex.t0 === dq.t0,
+      'outflow est.: Dexter inflow = LOP release + local inflow between the dams, vs USACE DEX computed inflow over the same 6-h window');
+    const dj = OE.latest(withDex((t) => (t > now0 - 11 * H1 ? 2500 : 2100)), now0);
+    check(dj.dex.abnormal && dj.dex.tint === 1 && !dj.abnormal && OE.latest(base(() => 2080), now0).dex === null,
+      'outflow est.: Dexter inflow judged against its own usual offset (abnormal on a 400 cfs jump; the LOP pair unaffected); no Dexter pair without USACE DEX inflow');
+    const appD = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), tipD = appD.slice(appD.indexOf('function oestDexTip'), appD.indexOf('\n  }', appD.indexOf('function oestDexTip')));
+    check(/p\.code === 'DEX' && oest\.r && oest\.r\.dex/.test(appD) && (tipD.match(/\\n/g) || []).length === 1 && /cw\(C\.series\.dexIn, 'cfs'\)\.then\(null/.test(appD),
+      'outflow est.: Dexter pair on the DEX row and readout only; tooltip of two lines; DEX inflow fetched with the same lazy load (optional)');
     const appE = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
     check(/p\.code === 'LOP' && oest\.r/.test(appE) && /if \(state\.snap\) loadOest\(\);/.test(appE) && /30 \* 60000/.test(appE) && /<i>USACE<\/i>/.test(appE) && /<i>Est\.<\/i>/.test(appE) && /'≈' \+ fmt\(r\.est, 0\)/.test(appE),
       'outflow est.: Lookout Point only; loaded lazily every 30 min without blocking the board; USACE over Est. in the same cell');
