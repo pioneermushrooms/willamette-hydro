@@ -202,6 +202,7 @@ main > * { min-width: 0; }
 }
 .light.watch { background: var(--warn); box-shadow: 0 0 0 2px #0a0b0c, 0 0 8px var(--warn); animation-duration: 1.6s; }
 .light.low { background: var(--crit); box-shadow: 0 0 0 2px #0a0b0c, 0 0 10px var(--crit); animation-duration: 1s; }
+.light.stale { background: var(--stale); box-shadow: 0 0 0 2px #0a0b0c, 0 0 8px var(--stale); animation: none; }
 
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
@@ -215,6 +216,7 @@ main > * { min-width: 0; }
 .status .icon { font-size: 10px; }
 .status.normal .icon { color: var(--ok); }
 .status.watch .icon { color: var(--warn); }
+.status.stale .icon { color: var(--stale); }
 .status.low .icon { color: var(--crit); }
 
 /* ---- Map --------------------------------------------------------------- */
@@ -258,6 +260,7 @@ main > * { min-width: 0; }
 .node .core { stroke: #0a0b0c; stroke-width: 1; }
 .node .core.normal, .node .halo.normal { fill: var(--ok); }
 .node .core.watch, .node .halo.watch { fill: var(--warn); }
+.node .core.stale, .node .halo.stale { fill: var(--stale); }
 .node .core.low, .node .halo.low { fill: var(--crit); }
 .node .halo { opacity: 0; transform-box: fill-box; transform-origin: center; animation: halo 2.4s ease-out infinite; }
 .node .halo.watch { animation-duration: 1.8s; }
@@ -465,6 +468,7 @@ select {
 
 .tag { display: inline-block; padding: 0 5px; border-radius: 3px; font: 700 10px/1.6 var(--mono); letter-spacing: 0.08em; vertical-align: 1px; }
 .tag.watch { color: #000; background: var(--warn); }
+.tag.stale { color: #120a2a; background: var(--stale); }
 .tag.low { color: #fff; background: var(--crit); }
 
 .hint { color: var(--muted); font-size: 0.85em; font-weight: 400; letter-spacing: 0.02em; text-transform: none; }
