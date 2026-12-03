@@ -1,5 +1,5 @@
 /*
- * Storage / drawdown calculator core (pure; no DOM). Used by js/views/calc.js and check.js.
+ * Storage / drawdown / fill calculator core (pure; no DOM). Used by js/views/calc.js and check.js.
  * PLANNING AID — verify against the water control manual and current operating orders.
  *
  * Units: flow cfs, storage ac-ft, elevation ft (project datum), time hours.
@@ -99,7 +99,25 @@
     return res;
   }
 
-  // ---- Calculator 2: ramp-limited drawdown planner ------------------------------
+  // ---- Calculator 2: ramp-limited drawdown / fill planner ------------------------
+
+  // 'drawdown' (target storage below the start), 'fill' (above) or 'hold' (equal within tol).
+  function direction(S0, St, tol) { tol = tol == null ? 0 : tol; return St < S0 - tol ? 'drawdown' : St > S0 + tol ? 'fill' : 'hold'; }
+
+  /*
+   * Badge for a plan result, by status and direction. infeasible-max = storage ends above the target even at the
+   * highest allowed plateau; infeasible-min = below it even at the lowest. Which of the two means "not reachable"
+   * and which "overshoots" depends on whether the pool is being drawn down or filled.
+   * -> [badge class, text, unreachable]
+   */
+  function statusText(status, dir) {
+    if (status === 'ok') return ['ok', 'FEASIBLE', false];
+    if (status === 'ramp-window') return ['err', 'RAMPS EXCEED WINDOW', false];
+    var above = status === 'infeasible-max';
+    if (dir === 'hold') return ['warn', above ? 'ENDS ABOVE TARGET' : 'ENDS BELOW TARGET', false];
+    if ((dir === 'fill') === above) return ['warn', above ? 'OVERSHOOTS ABOVE TARGET' : 'OVERSHOOTS BELOW TARGET', false];
+    return ['err', 'NOT REACHABLE BY DEADLINE', true];
+  }
 
   /*
    * Ramp model: how fast the release may change. Linear in flow (ru / rd in cfs/hr), or, with
@@ -243,7 +261,7 @@
     if (num(opts.Qmin) != null && Qend < num(opts.Qmin)) { QendRaised = Qend; Qend = num(opts.Qmin); }
     // ...and never above the maximum outflow.
     if (num(opts.Qmax) != null && Qend > num(opts.Qmax)) { QendCapped = Qend; Qend = num(opts.Qmax); }
-    var rating = opts.rating, messages = [], sg = opts.stage || null;
+    var rating = opts.rating, messages = [], sg = opts.stage || null, dir = direction(S0, St, tol);
     if (QendCapped != null) messages.push('Ending outflow capped at the ' + fmt(Qend) + ' cfs maximum outflow (' + (QendDefault ? 'inflow at the target time is ' : 'entered ') + fmt(QendCapped) + ' cfs), so the pool keeps rising slightly after the target time.');
     if (QendRaised != null) messages.push('Ending outflow raised to the ' + fmt(Qend) + ' cfs minimum outflow (' + (QendDefault ? 'inflow at the target time is ' : 'entered ') + fmt(QendRaised) + ' cfs), so the pool keeps falling slightly after the target time.');
     if (sg) {
@@ -268,15 +286,22 @@
       var lo = Math.max(Qmin, range.lo), hi = Math.min(Qmax, range.hi);
       if (lo > hi) { lo = hi = Math.min(Math.max(Qmin, range.lo), Qmax); }
       var fHi = endFor(profile(Q0, hi, Qend, rm, Hh)).Send, fLo = endFor(profile(Q0, lo, Qend, rm, Hh)).Send;
+      var hiWhy = hi < Qmax ? 'the most the ramp limits allow in this window' : 'max outflow';
+      var loWhy = lo > Qmin ? 'the least the ramp limits allow in this window' : Qmin > 0 ? 'min outflow' : 'no release';
       if (fHi > St + tol) {
         status = 'infeasible-max';
         Qp = hi;
-        earliest = earliestTime(opts, St, tol, dt, n, Qend, QendDefault, inflowAt, rm, Qmax);
-        messages.push('Target not reachable by the deadline: even a ' + fmt(hi) + ' cfs plateau' + (hi < Qmax ? ' (the most the ramp limits allow in this window)' : ' (max outflow)') + ' leaves storage ' + fmt(fHi - St) + ' ac-ft above target.');
+        if (dir === 'drawdown') {
+          earliest = earliestTime(opts, St, tol, dt, n, Qend, QendDefault, inflowAt, rm, Qmax, false);
+          messages.push('Target not reachable by the deadline: even a ' + fmt(hi) + ' cfs plateau (' + hiWhy + ') leaves storage ' + fmt(fHi - St) + ' ac-ft above target.');
+        } else messages.push('Even the highest allowed plateau (' + fmt(hi) + ' cfs, ' + hiWhy + ') ' + (dir === 'fill' ? 'fills storage ' : 'leaves storage ') + fmt(fHi - St) + ' ac-ft above the target by the deadline.');
       } else if (fLo < St - tol) {
         status = 'infeasible-min';
         Qp = lo;
-        messages.push('Even the lowest allowed plateau (' + fmt(lo) + ' cfs) takes storage ' + fmt(St - fLo) + ' ac-ft below the target by the deadline.');
+        if (dir === 'fill') {
+          earliest = earliestTime(opts, St, tol, dt, n, Qend, QendDefault, inflowAt, rm, Qmax, true);
+          messages.push('Target not reachable by the deadline: even a ' + fmt(lo) + ' cfs plateau (' + loWhy + ') leaves storage ' + fmt(St - fLo) + ' ac-ft below target.');
+        } else messages.push('Even the lowest allowed plateau (' + fmt(lo) + ' cfs, ' + loWhy + ') takes storage ' + fmt(St - fLo) + ' ac-ft below the target by the deadline.');
       } else {
         status = 'ok';
         var a = lo, b = hi;
@@ -314,18 +339,24 @@
     if (belowMin.length) messages.push(belowMin.length + ' step' + (belowMin.length > 1 ? 's' : '') + ' below the ' + fmt(Qmin) + ' cfs minimum outflow (first at ' + fmtClock(t0 + belowMin[0] * dt * HOUR, t0) + ').');
     if (aboveMax.length) messages.push(aboveMax.length + ' step' + (aboveMax.length > 1 ? 's' : '') + ' above the ' + fmt(Qmax) + ' cfs maximum outflow.');
     // Overshoot: say when the pool passes the target and how far it goes by the deadline.
+    // Drawdown: passes below the target; fill: passes above it.
     var tPass = null;
-    if (sim.S[n] < St - tol) {
+    if (dir === 'drawdown' && sim.S[n] < St - tol) {
       for (var k2 = 1; k2 <= n; k2++) if (sim.S[k2] <= St) { tPass = t0 + k2 * dt * HOUR; break; }
       if (tPass != null) messages.push('The pool passes the target at ' + fmtClock(tPass, t0) + ' and is ' + fmt(St - sim.S[n]) + ' ac-ft' +
         (rating && schedule[n].E != null ? ' (' + fmt(rating.elev(St) - schedule[n].E, 2) + ' ft)' : '') + ' below it by the deadline' +
         (QendRaised != null || Qmin > 0 ? ': the minimum outflow (' + fmt(Qmin) + ' cfs) is above inflow, so the pool cannot be held at the target.' : '.'));
+    } else if (dir === 'fill' && sim.S[n] > St + tol) {
+      for (var k3 = 1; k3 <= n; k3++) if (sim.S[k3] >= St) { tPass = t0 + k3 * dt * HOUR; break; }
+      if (tPass != null) messages.push('The pool passes the target at ' + fmtClock(tPass, t0) + ' and is ' + fmt(sim.S[n] - St) + ' ac-ft' +
+        (rating && schedule[n].E != null ? ' (' + fmt(schedule[n].E - rating.elev(St), 2) + ' ft)' : '') + ' above it by the deadline' +
+        (QendCapped != null || isFinite(Qmax) ? ': the maximum outflow (' + fmt(Qmax) + ' cfs) is below inflow, so the pool cannot be held at the target.' : '.'));
     }
     if (outOfTable) messages.push('Some storages fall outside the elevation–storage table; their elevations are not shown.');
 
     var Sfinal = sim.S[n];
     var res = {
-      status: status, ok: status === 'ok', messages: messages, label: LABEL,
+      status: status, ok: status === 'ok', dir: dir, badge: statusText(status, dir), messages: messages, label: LABEL,
       Qp: Qp, Q0: Q0, Qend: Qend, QendDefault: QendDefault, QendRaised: QendRaised, QendCapped: QendCapped, tPass: tPass, ru: ru, rd: rd, dtHr: dt, steps: n, hours: Hh,
       rampUnit: sg ? 'ft/hr at ' + sg.label : 'cfs/hr', stage: sg ? { label: sg.label, src: sg.src } : null,
       tStart: t0, tEnd: t0 + Hh * HOUR,
@@ -340,14 +371,20 @@
     return res;
   }
 
-  // Earliest deadline (ms) at which the max ramp-limited plateau reaches the target; null within 90 days.
-  function earliestTime(opts, St, tol, dt, n0, QendUser, QendDefault, inflowAt, rm, Qmax) {
+  // Earliest deadline (ms) at which the target is reached; null within 90 days. Drawdown: the highest
+  // ramp-limited plateau; fill: the lowest (most water kept).
+  function earliestTime(opts, St, tol, dt, n0, QendUser, QendDefault, inflowAt, rm, Qmax, fill) {
     var Q0 = +opts.Q0, Qmin = num(opts.Qmin) || 0, S0 = +opts.S0, sg = rm.stage;
     var reaches = function (n) {
       var Hh = n * dt, Qend = Math.min(Math.max(QendDefault ? inflowAt(Hh) : QendUser, num(opts.Qmin) || 0), Qmax);
       if (sg && (Qend < sg.qMin || Qend > sg.qMax)) return false;
       var r = plateauRange(Q0, Qend, rm, Hh);
       if (!r) return false;
+      if (fill) {
+        var lo = Math.max(Qmin, r.lo, sg ? sg.qMin : 0);
+        if (lo > Math.min(Qmax, r.hi)) return false;
+        return simulate(S0, profile(Q0, lo, Qend, rm, Hh), inflowAt, n, dt).S[n] >= St - tol;
+      }
       var hi = Math.min(Qmax, r.hi);
       if (hi < Qmin) return false;
       return simulate(S0, profile(Q0, hi, Qend, rm, Hh), inflowAt, n, dt).S[n] <= St + tol;
@@ -466,7 +503,7 @@
 
   return {
     FT3_PER_AF: FT3_PER_AF, AF_PER_CFS_HR: AF_PER_CFS_HR, LABEL: LABEL,
-    makeRating: makeRating, convert: convert, profile: profile, plateauRange: plateauRange,
+    makeRating: makeRating, convert: convert, profile: profile, plateauRange: plateauRange, direction: direction, statusText: statusText,
     parseSeries: parseSeries, plan: plan, fmtClock: fmtClock, rampModel: rampModel, stageFromRating: stageFromRating,
     gateOpening: gateOpening, gateSchedule: gateSchedule
   };

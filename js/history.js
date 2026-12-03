@@ -121,17 +121,35 @@
     return function (fn) { return new Promise(function (ok, no) { queue.push({ fn: fn, ok: ok, no: no }); next(); }); };
   }
 
+  /*
+   * A long CWMS window in 31-day requests (the API pages slowly past a month of 15-min data), reduced to
+   * 6-hour means. CWMS treats begin and end as inclusive, so the reading at each chunk boundary comes back
+   * twice; and a 6-hour bucket can straddle a boundary. So the raw readings are joined first, each chunk
+   * keeping [begin, end) (the last keeps its end), and bucketed once: one value per time, no split buckets.
+   */
   function cwmsChunks(spec, start, end) {
     var run = limit(4), chunks = [];
     for (var b = start; b < end; b += 31 * DAY) chunks.push([b, Math.min(end, b + 31 * DAY)]);
     var parts = [];
     return Promise.all(chunks.map(function (c, i) {
-      return run(function () { return H.fetchCwms(spec, c[0], c[1]); }).then(function (s) { parts[i] = bucketMean(s, 6 * HOUR); });
-    })).then(function () {
-      var s = { t: [], v: [] };
-      parts.forEach(function (p) { s.t = s.t.concat(p.t); s.v = s.v.concat(p.v); });
-      return s;
+      return run(function () { return H.fetchCwms(spec, c[0], c[1]); }).then(function (s) { parts[i] = s; });
+    })).then(function () { return joinChunks(parts, chunks, 6 * HOUR); });
+  }
+
+  // Raw chunk series -> one time-ordered series without repeats, then bucket means of `ms`. Pure (tests).
+  function joinChunks(parts, chunks, ms) {
+    var s = { t: [], v: [] }, last = -Infinity;
+    parts.forEach(function (p, i) {
+      if (!p || !p.t) return;
+      var hi = i < chunks.length - 1 ? chunks[i][1] : Infinity;
+      for (var k = 0; k < p.t.length; k++) {
+        if (p.t[k] >= hi) continue;
+        if (p.t[k] === last) { s.v[s.v.length - 1] = p.v[k]; continue; }
+        if (p.t[k] < last) continue;
+        s.t.push(p.t[k]); s.v.push(p.v[k]); last = p.t[k];
+      }
     });
+    return bucketMean(s, ms);
   }
 
   // Appends live points newer than the history's last point (one per hour).
@@ -283,6 +301,6 @@
     RANGES: RANGES, LAKE_SITE: LAKE_SITE,
     pacificOffset: pacificOffset, pacificMidnight: pacificMidnight, dvTime: dvTime,
     bucketMean: bucketMean, parseUsgs: parseUsgs, monthTicks: monthTicks, dayTicks: dayTicks, appendLive: appendLive,
-    load: load, loadYear: loadYear, yearFrac: yearFrac, yearSummary: yearSummary, cwmsChunks: cwmsChunks, _cache: cache
+    load: load, loadYear: loadYear, yearFrac: yearFrac, yearSummary: yearSummary, cwmsChunks: cwmsChunks, joinChunks: joinChunks, _cache: cache
   };
 });

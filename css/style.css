@@ -932,6 +932,7 @@ i.lg-livept { width: 10px !important; height: 10px !important; border-radius: 50
 .dd-f .btn { min-height: 44px; width: 100%; }
 .dd-wide { grid-column: 1 / -1; }
 .dd-hint { font-size: 11px; color: var(--muted); }
+.dd-linkbtn { padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline; cursor: pointer; }
 .dd-actions { padding: 12px 6px 4px; }
 .dd-actions .btn { min-height: 44px; padding: 0 22px; color: #000; background: var(--amber); font-weight: 700; }
 .dd-out { padding: 8px 6px 0; min-width: 0; }

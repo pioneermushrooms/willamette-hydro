@@ -1,7 +1,8 @@
 /*
- * Storage / Drawdown Calculator view (#/calc). Math in js/drawdown.js; elevation–storage
+ * Storage / Drawdown / Fill Calculator view (#/calc). Math in js/drawdown.js; elevation–storage
  * from the published CWMS rating (js/ratings.js, cached 7 days); current pool, outflow and
- * computed inflow from HYDRO.live; rule curve from CWMS for the planning window.
+ * computed inflow from HYDRO.live; rule curve from CWMS for the planning window; minimum outflow
+ * prefilled from the BiOp table (js/minflows.js).
  * PLANNING AID — verify against the water control manual and current operating orders.
  */
 (function (root) {
@@ -14,7 +15,7 @@
   var byCode = {};
   H.projects.forEach(function (p) { byCode[p.code] = p; });
 
-  var st = { el: null, code: 'LOP', rating: null, ratingInfo: null, ratingErr: null, token: 0, rule: null, plan: null };
+  var st = { el: null, code: 'LOP', rating: null, ratingInfo: null, ratingErr: null, token: 0, rule: null, plan: null, qminEdited: false, qminTok: 0 };
 
   // ---- Formatting ------------------------------------------------------------
 
@@ -79,6 +80,8 @@
       st.rating = D.makeRating(d.xs, d.ys);
       st.ratingInfo = { id: def.id, effective: d.effective, n: d.xs.length, url: e.url };
       renderRating();
+      updateDir();
+      fillQmin(false);   // the high / low level is judged on storage
     }).catch(function (err) {
       if (tok !== st.token) return;
       st.ratingErr = err.message || 'failed';
@@ -129,7 +132,7 @@
       '<div class="dd-out" id="c1-out-box" aria-live="polite"></div></section>' +
 
       // Calculator 2
-      '<section class="panel dd-panel"><div class="panel-head"><h2>2 · Target Drawdown Planner</h2><span class="panel-tag mono">RAMP-LIMITED</span></div>' +
+      '<section class="panel dd-panel"><div class="panel-head"><h2>2 · Target Drawdown / Fill Planner</h2><span class="panel-tag mono">RAMP-LIMITED</span></div>' +
       '<div class="dd-grid">' +
       field('c2-e0', 'Current elevation (ft)', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"') +
       field('c2-t0', 'Start (Pacific)', 'type="datetime-local" step="900" value="' + wall(start) + '"') +
@@ -144,18 +147,94 @@
       field('c2-ic', 'Inflow (cfs, constant)', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', lv.inflowEst ? 'default: 24-h mean of USACE computed inflow (never below 0)' : '') +
       '<label class="field dd-f dd-wide" id="c2-is-wrap" hidden><span class="field-label">Hourly inflow (cfs), one value per line from the start time</span><textarea id="c2-is" rows="4" placeholder="900&#10;920&#10;950"></textarea></label>' +
       '<label class="field dd-f"><span class="field-label">Ramp limits in</span><select id="c2-rmode"><option value="cfs">Flow (cfs per hour)</option><option value="stage"' + (RAMP_GAGE[st.code] ? '' : ' disabled') + '>Gage height (ft per hour)' + (RAMP_GAGE[st.code] ? ' · ' + RAMP_GAGE[st.code].name.split(' · ')[0] : st.code === 'FRN' ? ' · FRNO not published' : ' · no gage set') + '</option></select></label>' +
-      field('c2-ru', '<span class="dd-ru-l">Max ramp-up (cfs/hr)</span>', 'inputmode="decimal" value="100"') +
-      field('c2-rd', '<span class="dd-rd-l">Max ramp-down (cfs/hr)</span>', 'inputmode="decimal" value="100"') +
+      field('c2-ru', '<span class="dd-ru-l">Max ramp-up (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').up + '"', rampDefaults(st.code, 'cfs').src) +
+      field('c2-rd', '<span class="dd-rd-l">Max ramp-down (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').down + '"') +
       stageFields() +
-      field('c2-qmin', 'Min outflow (cfs)', 'inputmode="decimal" placeholder="optional"', 'minimum flow requirement; blank = none') +
+      '<label class="field dd-f"><span class="field-label">Min outflow (cfs)</span><input id="c2-qmin" inputmode="decimal" placeholder="optional">' +
+        '<span class="dd-hint" id="c2-qmin-src">minimum flow requirement; blank = none</span></label>' +
       field('c2-qmax', 'Max outflow (cfs)', 'inputmode="decimal" placeholder="optional"', 'powerhouse + allowed spill; blank = no limit') +
       field('c2-qe', 'Ending outflow Q_end (cfs)', 'inputmode="decimal" placeholder="= inflow at target time"', 'blank: inflow at the target time, so the pool holds (never below the min outflow)') +
       '<label class="field dd-f"><span class="field-label">Time step</span><select id="c2-dt"><option value="1">1 hr</option><option value="0.5">30 min</option><option value="0.25">15 min</option></select></label>' +
       '<label class="field dd-f"><span class="field-label">Round plateau to</span><select id="c2-rt"><option value="">No rounding</option><option value="25">25 cfs</option><option value="50">50 cfs</option><option value="100">100 cfs</option></select></label>' +
       '</div>' + gateFields() +
-      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">Plan drawdown</button> <button type="button" class="btn" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">At current rate: when is the target reached?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
+      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">' + PLAN_LABEL[null] + '</button> <button type="button" class="btn" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">At current rate: when is the target reached?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
       '<div class="dd-out" id="c2-out-box" aria-live="polite"></div></section>';
     renderRating();
+    updateDir();
+    fillQmin(false);
+  }
+
+  // ---- Direction: drawdown or fill (button label follows the entered target) ----------
+
+  var PLAN_LABEL = { drawdown: 'Plan drawdown', fill: 'Plan fill', hold: 'Plan hold', 'null': 'Plan drawdown / fill' };
+  // 'drawdown' | 'fill' | 'hold' from the current elevation and the target, or null when either is missing.
+  function planDir() {
+    var e0 = numv('c2-e0'), tv = numv('c2-tv');
+    if (e0 == null || tv == null) return null;
+    if (val('c2-tk') !== 'stor') return D.direction(e0, tv, 0.005);
+    if (!st.rating) return null;
+    try { return D.direction(st.rating.stor(e0), tv, 1); } catch (e) { return null; }
+  }
+  function updateDir() {
+    var b = st.el && st.el.querySelector('#c2-go');
+    if (b) b.textContent = PLAN_LABEL[planDir()];
+  }
+
+  // ---- Ramp defaults ------------------------------------------------------------------
+  // A per-project ramp-rate table (planned: HYDRO.ramps, schedule area) can supply these through
+  // H.ramps.get(code) -> { up, down, unit: 'cfs' | 'ft', src }. Until then: 100 cfs/hr, 0.2 ft/hr.
+  function rampDefaults(code, unit) {
+    var t = H.ramps && typeof H.ramps.get === 'function' ? H.ramps.get(code) : null;
+    if (t && t.up > 0 && t.down > 0 && (t.unit || 'cfs') === unit) return { up: t.up, down: t.down, src: t.src ? 'default: ' + esc(t.src) : '' };
+    return unit === 'ft' ? { up: 0.2, down: 0.2, src: '' } : { up: 100, down: 100, src: '' };
+  }
+
+  // ---- Minimum outflow from the BiOp table (js/minflows.js) ------------------------------
+
+  // Level (high = pool at or above 90% of the rule curve, in storage) as the schedule decides it: from the
+  // storage project upstream of a re-regulating dam (DEX <- LOP, BCL <- DET, FOS <- GPR). Resolves true / false /
+  // null (unknown: js/minflows.js then uses the higher, conservative level).
+  var FEEDS = { DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+  function minLevel(code, t) {
+    var src = FEEDS[code] || code, p = byCode[src], snap = H.live && H.live.snap, d = p && snap && snap.projects[p.id];
+    var pool = d && H.latest(d.pool || d.elev), rule = d && d.rule && d.rule.t && d.rule.t.length ? H.interpolate(d.rule, t) : null;
+    if (!pool || rule == null) return Promise.resolve(null);
+    var useRt = function (rt) { try { return rt.stor(pool.v) >= 0.9 * rt.stor(rule); } catch (e) { return null; } };
+    if (src === st.code && st.rating) return Promise.resolve(useRt(st.rating));
+    var def = R.cwmsDefs('storage', src)[0];
+    if (!def) return Promise.resolve(null);
+    return R.load(def).then(function (e) { return e.data && e.data.kind === '1d' ? useRt(D.makeRating(e.data.xs, e.data.ys)) : null; }, function () { return null; });
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // Short source line, e.g. "BiOp min · Dec · pool ≥ 90% of rule · 1,440 cfs".
+  function minSrcText(m, t) {
+    if (!m) return 'no published minimum for this project; blank = none';
+    if (!m.cfs) return 'no minimum at this dam: ' + m.note;
+    var mon = MON[+wall(t).slice(5, 7) - 1];
+    var lvl = m.level === 'high' ? ' · pool ≥ 90% of rule' : m.level === 'low' ? ' · pool < 90% of rule' : '';
+    var op = m.op && m.biop != null && m.op > m.biop ? ' (project operating min; BiOp ' + fmt(m.biop) + ')' : '';
+    return (m.biop != null ? 'BiOp min' : 'Operating min') + ' · ' + mon + lvl + ' · ' + fmt(m.cfs) + ' cfs' + op;
+  }
+  // Prefill the min outflow from the BiOp table for the project and the start date. force: overwrite a value the
+  // user typed (Use current conditions).
+  function fillQmin(force) {
+    var M = H.minflows, code = st.code, t = pacific(val('c2-t0')) || Date.now(), tok = ++st.qminTok;
+    if (!M || !st.el) return;
+    if (force) st.qminEdited = false;
+    minLevel(code, t).then(function (high) {
+      if (tok !== st.qminTok || code !== st.code || !st.el) return;
+      st.qminLevel = { code: code, high: high };
+      var m = M.projectMin(code, t, high), el = st.el.querySelector('#c2-qmin'), hint = st.el.querySelector('#c2-qmin-src');
+      if (!el) return;
+      var text = minSrcText(m, t);
+      if (st.qminEdited) {
+        hint.innerHTML = 'your value · ' + esc(text) + (m && m.cfs ? ' <button type="button" class="dd-linkbtn" id="c2-qmin-reset">use it</button>' : '');
+        return;
+      }
+      el.value = m && m.cfs ? m.cfs : '';
+      hint.textContent = text;
+      hint.title = m ? m.src + (m.note ? '. ' + m.note : '') : '';
+    });
   }
 
   // ---- Ramp limits in gage height (USGS stage–discharge ratings, js/ratings.js) ----------
@@ -274,6 +353,8 @@
         set('c2-ic', i);
       }
       set('c2-t0', wall(Math.floor(Date.now() / (15 * 60000)) * 15 * 60000));
+      fillQmin(true);
+      updateDir();
     }
     var t = lv.elev ? lv.elev.t : (lv.out || lv.inflow).t;
     msg.textContent = 'Filled from live readings at ' + stamp(t) + ': pool ' + (e || '—') + ' ft · outflow ' + (o == null ? '—' : fmt(o)) + ' cfs · inflow ' + (i == null ? '—' : fmt(i)) + ' cfs' +
@@ -362,6 +443,7 @@
       if (use == null) { msg.textContent = parts.join(' · ') + '. Nothing to set.'; return; }
       st.el.querySelector('#c2-tk').value = 'elev';
       st.el.querySelector('#c2-tv').value = use.toFixed(2);
+      updateDir();
       msg.textContent = parts.join(' · ') + ' at ' + stamp(t1) + ' → using ' + fmt(use, 2) + ' ft (' + why + ').';
     });
   }
@@ -486,13 +568,8 @@
     });
   }
 
-  var STATUS = {
-    ok: ['ok', 'FEASIBLE'], 'infeasible-max': ['err', 'NOT REACHABLE BY DEADLINE'],
-    'infeasible-min': ['warn', 'OVERSHOOTS BELOW TARGET'], 'ramp-window': ['err', 'RAMPS EXCEED WINDOW']
-  };
-
   function renderPlan(r, hasRule) {
-    var box = st.el.querySelector('#c2-out-box'), s = STATUS[r.status];
+    var box = st.el.querySelector('#c2-out-box'), s = r.badge || D.statusText(r.status, r.dir), net = -r.netReleased;
     var kv = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
     var h = '<p class="dd-status"><span class="badge ' + s[0] + '">' + s[1] + '</span>' + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
     h += '<p class="dd-plain">' + esc(r.plain) + '</p>';
@@ -501,15 +578,15 @@
     h += '<dl class="dd-sum mono">' +
       kv('Plateau flow', r.Qp == null ? '—' : fmt(r.Qp, r.Qp % 1 ? 1 : 0) + ' cfs') +
       kv('Plateau reached', stamp(r.tPlateau)) +
-      kv('Begin ramp-down', stamp(r.tRampDown)) +
+      kv('Begin final ramp', stamp(r.tRampDown) + (r.Qp != null && Math.abs(r.Qp - r.Qend) >= 0.5 ? (r.Qp > r.Qend ? ' (down)' : ' (up)') : '')) +
       kv('Ending outflow', fmt(r.Qend) + ' cfs' + (r.QendRaised != null ? ' (min outflow)' : r.QendCapped != null ? ' (max outflow)' : r.QendDefault ? ' (inflow at target)' : '')) +
       (r.tPass != null ? kv('Target passed', stamp(r.tPass)) : '') +
       kv('Ramp limits', r.stage ? fmt(r.ru, 2) + ' ft/hr up · ' + fmt(r.rd, 2) + ' ft/hr down at ' + esc(r.stage.label) : fmt(r.ru) + ' cfs/hr up · ' + fmt(r.rd) + ' cfs/hr down') +
       kv('Final elevation', fmt(r.Efinal, 2) + ' ft') +
       kv('Final storage', fmt(r.Sfinal) + ' ac-ft (target ' + fmt(r.St) + ')') +
       kv('Total released', fmt(r.released) + ' ac-ft') +
-      kv('Net drawdown', fmt(r.netReleased) + ' ac-ft') +
-      (r.status === 'infeasible-max' ? kv('Elevation at deadline', fmt(r.Efinal, 2) + ' ft') + kv('Earliest time for target', r.earliest ? stamp(r.earliest) : 'not within 90 days') : '') +
+      kv('Net storage change', (net > 0.5 ? '+' : net < -0.5 ? '−' : '±') + fmt(Math.abs(net)) + ' ac-ft' + (r.dir === 'fill' ? ' (fill)' : r.dir === 'drawdown' ? ' (drawdown)' : '')) +
+      (s[2] ? kv('Elevation at deadline', fmt(r.Efinal, 2) + ' ft') + kv('Earliest time for target', r.earliest ? stamp(r.earliest) : 'not within 90 days') : '') +
       '</dl>';
     h += '<h3 class="dd-ch">Elevation' + (hasRule ? ' vs rule curve' : '') + ' (ft)</h3>' + chart(r, 'elev', hasRule);
     h += '<h3 class="dd-ch">Outflow / inflow (cfs)</h3>' + chart(r, 'flow');
@@ -546,7 +623,7 @@
     var text = R.toCSV(['time_pt', 'outflow_cfs', 'inflow_cfs', 'net_cfs', 'storage_acft', 'elev_ft', 'rule_curve_ft', 'gage_height_ft', 'published_target_ft'].concat(gs ? ['gate_opening_' + (r.gate.def.ou || 'ft'), 'gate_change', 'gate_status'] : []), rows);
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-    a.download = st.code + '-drawdown-plan.csv';
+    a.download = st.code + '-' + (r.dir || 'storage') + '-plan.csv';
     document.body.appendChild(a); a.click(); a.remove();
   }
 
@@ -604,6 +681,10 @@
       put('c2-e0', lv.elev && lv.elev.v.toFixed(2), 'pool ' + (lv.elev ? fmt(lv.elev.v, 2) + ' ft' : ''));
       put('c2-q0', lv.out && Math.round(lv.out.v), 'outflow ' + (lv.out ? fmt(lv.out.v) + ' cfs' : ''));
       if (val('c2-im') !== 'series') put('c2-ic', lv.inflowEst && lv.inflowEst.v, 'inflow ' + (lv.inflowEst ? fmt(lv.inflowEst.v) + ' cfs (24-h mean)' : ''));
+      // Min outflow from the BiOp table, unless the user cleared it on purpose (blank = no minimum).
+      var m = !st.qminEdited && H.minflows ? H.minflows.projectMin(st.code, pacific(val('c2-t0')) || Date.now(), st.qminLevel && st.qminLevel.code === st.code ? st.qminLevel.high : null) : null;
+      if (m && m.cfs) put('c2-qmin', m.cfs, 'min outflow ' + fmt(m.cfs) + ' cfs (' + (m.biop != null ? 'BiOp' : 'operating min') + ')');
+      updateDir();
     }
     return { filled: filled, t: lv.elev ? lv.elev.t : lv.out ? lv.out.t : null };
   }
@@ -623,7 +704,13 @@
   function bind() {
     st.el.addEventListener('click', function (e) {
       var c = e.target.closest('[data-code]');
-      if (c) { st.code = c.getAttribute('data-code'); st.plan = null; st.rule = null; render(); loadRating(); loadTarget(); return; }
+      if (c) {
+        var keepMin = st.qminEdited ? val('c2-qmin') : null;
+        st.code = c.getAttribute('data-code'); st.plan = null; st.rule = null; render();
+        if (keepMin != null) st.el.querySelector('#c2-qmin').value = keepMin;
+        loadRating(); loadTarget(); return;
+      }
+      if (e.target.id === 'c2-qmin-reset') { fillQmin(true); return; }
       if (e.target.id === 'c1-go') ready('c1', runC1);
       else if (e.target.id === 'c2-go') ready('c2', runC2);
       else if (e.target.id === 'c2-rule') useRule();
@@ -632,14 +719,20 @@
       else if (e.target.closest('[data-open-rating]') && H.tables) { e.preventDefault(); H.tables.openUsgs(e.target.closest('[data-open-rating]').getAttribute('data-open-rating')); }
       else if (e.target.id === 'c2-csv') csv();
     });
+    st.el.addEventListener('input', function (e) {
+      if (e.target.id === 'c2-qmin') st.qminEdited = true;
+      if (/^c2-(e0|tv|tk)$/.test(e.target.id)) updateDir();
+    });
     st.el.addEventListener('change', function (e) {
+      if (e.target.id === 'c2-tk') updateDir();
+      if (e.target.id === 'c2-t0') fillQmin(false);
       if (e.target.id === 'c2-rmode') {
-        var stg = e.target.value === 'stage';
+        var stg = e.target.value === 'stage', rdf = rampDefaults(st.code, stg ? 'ft' : 'cfs');
         st.el.querySelectorAll('.dd-stage').forEach(function (el) { el.hidden = !stg; });
         st.el.querySelector('.dd-ru-l').textContent = 'Max ramp-up (' + (stg ? 'ft' : 'cfs') + '/hr)';
         st.el.querySelector('.dd-rd-l').textContent = 'Max ramp-down (' + (stg ? 'ft' : 'cfs') + '/hr)';
-        st.el.querySelector('#c2-ru').value = stg ? '0.2' : '100';
-        st.el.querySelector('#c2-rd').value = stg ? '0.2' : '100';
+        st.el.querySelector('#c2-ru').value = rdf.up;
+        st.el.querySelector('#c2-rd').value = rdf.down;
       }
       if (e.target.id === 'c2-im') {
         var series = e.target.value === 'series';
@@ -658,6 +751,8 @@
       });
       var lb = st.el.querySelector('.dd-live');
       if (lb && lv.elev) lb.innerHTML = liveLine(byCode[st.code], lv);
+      fillQmin(false);
+      updateDir();
     });
   }
 
@@ -670,6 +765,8 @@
       loadRating();
       loadTarget();
     },
-    _pacific: pacific
+    _pacific: pacific,
+    _minSrcText: minSrcText,
+    _rampDefaults: rampDefaults
   };
 })(typeof self !== 'undefined' ? self : this);
