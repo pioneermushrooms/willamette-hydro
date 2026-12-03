@@ -2,7 +2,9 @@
 
 ## Basin map: dams stand out (branch `claude/ui-map-dams`, for review)
 
-Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hidden in the shots. The shots include the legend below the map.
+Mocked CWMS and USGS data, with all gauges reporting. Detroit and Harrisburg are 6 h behind (stale), Cougar is 14 ft
+below its rule curve (off rule), and Lookout Point is selected. Status pulses are hidden in the shots, which include the
+legend below the map. "Before" is origin/main as it was.
 
 | | Desktop (1280 px) | Phone (390 px) |
 |---|---|---|
@@ -18,6 +20,11 @@ Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hid
 - **Labels:** the Santiam cluster is untangled. Green Peter is below-right of its dam, Detroit above-left, and the
   SANTIAM river label is moved off the Foster dam. A test now checks that no label overlaps another label or a dam
   glyph.
+- **Status colours:** stale data has its own colour, purple (`--stale`, as the board's stale values already use),
+  split from off rule curve (amber). This covers map cores, board status lights, status pills and STALE tags. When both
+  apply, stale wins: the rule judgement would rest on old data. Data more than 12 h old stays red with "No data".
+
+  ![](map-dams-after-board-lights.png)
 - **Legend:** stays below the map, so it never covers it. One item per line, with the new dam, re-regulating dam and
   gauge glyphs, then the status lights and the fire markers.
 

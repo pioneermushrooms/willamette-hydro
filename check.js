@@ -111,6 +111,8 @@ check(H.reservoirStatus(lop, mk(860, 0.2), now).label === 'BELOW RULE CURVE', 's
 check(H.reservoirStatus(lop, mk(883, 0.2), now).label === 'ABOVE RULE CURVE', 'status: >2 ft above rule');
 check(H.reservoirStatus(lop, mk(879, 0.2), now).level === 'normal', 'status: near rule');
 check(H.reservoirStatus(lop, mk(879, 5), now).label === 'STALE', 'status: stale >3 h');
+check(H.reservoirStatus(lop, mk(879, 5), now).level === 'stale' && H.reservoirStatus(lop, mk(860, 5), now).level === 'stale' && H.reservoirStatus(lop, mk(860, 0.2), now).level === 'watch',
+  'status: stale data is its own level (purple), separate from off-rule (amber); stale wins when both apply');
 {
   const cw = { t: [now - 10 * 3600e3, now - 9.5 * 3600e3], v: [800, 799] }, us = { t: [now - 9.5 * 3600e3 + 5 * 60000, now - 2 * 3600e3, now - 15 * 60000], v: [799, 797, 796] };
   const c = H.continueWith(cw, us);
@@ -602,8 +604,9 @@ console.log('map dams');
   H0.projects.forEach((d) => bx.forEach((b) => { if (b.n !== d.code && hit(b, { x0: d.map.x - 11, x1: d.map.x + 11, y0: d.map.y - 11, y1: d.map.y + 11 })) clash.push(b.n + ' on ' + d.code); }));
   check(clash.length === 0, 'map: no label overlaps another label or sits on a dam glyph' + (clash.length ? ' — ' + clash.join(', ') : ''));
   const idxM = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), lgM = idxM.slice(idxM.indexOf('<ul class="map-legend">'), idxM.indexOf('</ul>', idxM.indexOf('<ul class="map-legend">')));
-  check(/\.map-legend \{[^}]*flex-direction: column/.test(cssM) && /class="lg-dam" x="-11"/.test(lgM) && /class="lg-dam rereg"/.test(lgM) && /class="lg-station"/.test(lgM) && (lgM.match(/<li>/g) || []).length === 6,
-    'map: legend one item per line, below the map, with the dam, re-regulating dam and gauge glyphs and the status lights');
+  check(/\.map-legend \{[^}]*flex-direction: column/.test(cssM) && /class="lg-dam" x="-11"/.test(lgM) && /class="lg-dam rereg"/.test(lgM) && /class="lg-station"/.test(lgM) && (lgM.match(/<li>/g) || []).length === 7 && /light watch[^<]*<\/span>Off rule curve/.test(lgM) && /light stale[^<]*<\/span>Stale data/.test(lgM) &&
+    ['.light.stale', '.status.stale .icon', '.node .core.stale', '.tag.stale'].every((k) => cssM.indexOf(k) >= 0) && /--stale: #/.test(cssM),
+    'map: legend one item per line, below the map, with the dam, re-regulating dam and gauge glyphs and the status lights (OK · off rule curve · stale data · no data); stale is purple everywhere status shows');
 }
 
 console.log('events');

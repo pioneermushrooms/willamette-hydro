@@ -27,7 +27,7 @@
   var SETTINGS = {
     pollMinutes: 3,
     historyDays: 7,
-    staleHours: 3,        // older than this -> STALE (amber)
+    staleHours: 3,        // older than this -> STALE (purple, --stale)
     veryStaleHours: 12,   // older than this -> red
     // Reservoir status thresholds used by THIS SITE (not an agency determination).
     ruleBelowFt: 10,      // pool more than 10 ft below rule curve -> "below rule curve"
@@ -740,7 +740,9 @@
     // projects at once), not that the dam stopped reporting: the age says how far behind it is.
     var age = Math.round(ageHours(e.t, now) * 10) / 10;
     if (f === 'very-stale') return { level: 'low', label: 'STALE >12H', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
-    if (f === 'stale') return { level: 'watch', label: 'STALE', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
+    // Status levels: normal (green) · watch = off the rule curve / governing target (amber) · stale = data delayed (purple)
+    // · low = no data or stale > 12 h (red). Stale wins over off-rule: the rule-curve judgement would rest on old data.
+    if (f === 'stale') return { level: 'stale', label: 'STALE', reason: 'USACE has published no pool reading for ' + age + ' h (feed delay at USACE; the last reading is shown).' };
     var r = ruleToday(d.rule, now);
     if (!r) return { level: 'normal', label: 'REPORTING', reason: 'Rule curve unavailable; elevation reporting.' };
     if (gov && gov.kind === 'target' && gov.v != null && gov.v < r.v) {
@@ -767,7 +769,7 @@
     var f = freshness(newest, now);
     if (f === 'none') return { level: 'low', label: 'NO DATA', reason: 'USGS returned no readings.' };
     if (f === 'very-stale') return { level: 'low', label: 'STALE >12H', reason: 'Latest reading is more than ' + SETTINGS.veryStaleHours + ' h old.' };
-    if (f === 'stale') return { level: 'watch', label: 'STALE', reason: 'Latest reading is more than ' + SETTINGS.staleHours + ' h old.' };
+    if (f === 'stale') return { level: 'stale', label: 'STALE', reason: 'Latest reading is more than ' + SETTINGS.staleHours + ' h old.' };
     return { level: 'normal', label: 'REPORTING', reason: 'Fresh reading from USGS.' };
   }
 

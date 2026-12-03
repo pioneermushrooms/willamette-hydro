@@ -13,7 +13,7 @@
   var BPA_URL = 'data/bpa.json';
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var ICON = { normal: '●', watch: '▲', low: '✕', pending: '○' };
+  var ICON = { normal: '●', watch: '▲', stale: '◷', low: '✕', pending: '○' };
   var NA = '<span class="na">no data</span>';
   var LOADING = '<span class="na loading">loading…</span>';
 
@@ -140,7 +140,7 @@
 
   function staleTag(t) {
     var f = H.freshness(t);
-    if (f === 'stale') return ' <span class="tag watch">STALE</span>';
+    if (f === 'stale') return ' <span class="tag stale">STALE</span>';
     if (f === 'very-stale') return ' <span class="tag low">STALE &gt;12H</span>';
     return '';
   }
