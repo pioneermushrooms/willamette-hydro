@@ -15,7 +15,7 @@ jobs:
       - run: npm i playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && echo ok
       - name: Live schedule
         run: |
-          sleep 70
+          sleep 75 # v2
           cat > p.js <<'JS'
           const { chromium } = require('playwright');
           (async () => {
