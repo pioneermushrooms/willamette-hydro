@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/*
+ * Backtest of the Automatic Schedule over the past year (GitHub Actions; Node 20+, no dependencies).
+ *
+ *   node scripts/schedule-backtest.js [--days 365] [--stdout]   -> data/schedule/backtest.json
+ *
+ * No look-ahead: each day at 00:00 Pacific the engine (js/schedule-engine.js) is given only what was known
+ * then — the pool, the latest outflow, the mean inflow of the previous 24 h (inflow forecasts issued at the
+ * time were not archived, so persistence stands in), the rule curve and published targets (known in advance),
+ * the published minimum flows, and Salem/Albany flows of the previous day. Then it is scored with what
+ * happened afterwards:
+ *   release   suggested release for the day vs USACE's actual mean release that day (MAE, bias, within 15%);
+ *   tracking  "if followed": the pool is simulated hour by hour with the suggested releases and the inflow that
+ *             actually came, re-planned every day from the simulated pool (Dexter's inflow = Lookout Point's
+ *             simulated release + local inflow); scored as mean |pool − operating target| vs the actual pool's;
+ *   minimums  share of days whose release met the published minimum (suggested vs actual), and Salem/Albany:
+ *             actual daily flow + (suggested − actual releases above them), same day, no travel time.
+ * PLANNING AID evaluation — read the notes in the output.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const H = require('../js/data.js');
+H.ratings = require('../js/ratings.js');
+H.levels = require('../js/cwms-levels.js');
+H.layers = require('../js/layers.js');
+H.history = require('../js/history.js');
+const MF = require('../js/minflows.js');
+const C = require('../js/schedule-core.js');
+const EN = require('../js/schedule-engine.js');
+const D = require('../js/drawdown.js');
+const { pacificMidnight } = require('./schedule.js');
+
+const HOUR = 3600e3, DAY = 24 * HOUR, AF = 3600 / 43560;
+const OUT = path.join(__dirname, '..', 'data', 'schedule', 'backtest.json');
+const argDays = (() => { const i = process.argv.indexOf('--days'); return i > 0 ? +process.argv[i + 1] : 365; })();
+const byCode = {};
+H.projects.forEach((p) => { byCode[p.code] = p; });
+
+// Value of a series at t: linear between points (6-hour means); null outside.
+function at(s, t) { return s && s.t && s.t.length ? H.interpolate(s, t) : null; }
+function meanOver(s, a, b) { if (!s || !s.t) return null; let sum = 0, k = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b) { sum += s.v[i]; k++; } return k ? sum / k : null; }
+function hourly(s, t0, n) { const o = []; for (let h = 0; h <= n; h++) { const v = at(s, t0 + h * HOUR); o.push(v == null ? null : Math.max(0, v)); } return o; }
+
+async function series(p, start, end) {
+  const get = (spec) => spec ? H.history.cwmsChunks(spec, start, end).catch(() => ({ t: [], v: [] })) : Promise.resolve({ t: [], v: [] });
+  const [elev, out, inflow, rule, rt, lv] = await Promise.all([get(p.series.elev), get(p.series.out), get(p.series.inflow),
+    H.fetchCwms(p.series.rule, start, end + 10 * DAY).catch(() => ({ t: [], v: [] })),
+    H.ratings.load(H.ratings.cwmsDefs('storage', p.code)[0]).then((e) => e.data.kind === '1d' ? { xs: e.data.xs, ys: e.data.ys } : null).catch(() => null),
+    H.levels.fetchProjectLevels(p.code).catch(() => null)]);
+  const tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, Date.now()) : null;
+  return { elev, out, inflow, rule, rating: rt, pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null };
+}
+
+async function mainstem(start, end) {
+  const j = await H.usgsFetch({ sites: ['14191000', '14174000'], codes: ['00060'], daily: true, stat: '00003', start, end }, 90000);
+  const by = {};
+  ((j && j.value && j.value.timeSeries) || []).forEach((ts) => { by[ts.sourceInfo.siteCode[0].value] = H.history.parseUsgs({ value: { timeSeries: [ts] } }, true)['00060']; });
+  return { salem: by['14191000'] || null, albany: by['14174000'] || null };
+}
+
+async function main() {
+  const today = pacificMidnight(Date.now()), dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
+  const fetchStart = dStart - 3 * DAY, fetchEnd = dEnd + 9 * DAY;
+  console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10) + ', fetching…');
+  const data = {};
+  for (const code of EN.ORDER) { data[code] = await series(byCode[code], fetchStart, fetchEnd); console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : '')); }
+  const ms = await mainstem(fetchStart, fetchEnd).catch(() => ({ salem: null, albany: null }));
+  const rts = {};
+  EN.ORDER.forEach((c) => { if (data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
+
+  const stat = {};
+  EN.ORDER.forEach((c) => { stat[c] = { days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} }; });
+  const basin = { salem: { n: 0, act: 0, sug: 0 }, albany: { n: 0, act: 0, sug: 0 } };
+  const sim = {};   // simulated state per project: { S, Q }
+  for (let d = dStart; d <= dEnd; d += DAY) {
+    const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
+    const inp = { t0, hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'none', keepProfile: true, projects: {}, gauges: {} };
+    EN.ORDER.forEach((c) => {
+      const x = data[c], rt = rts[c];
+      if (!rt) return;
+      const actPool = at(x.elev, t0), actQ = at(x.out, t0);
+      if (actPool == null || actQ == null) return;
+      if (!sim[c]) { try { sim[c] = { S: rt.stor(actPool), Q: actQ }; } catch (e) { return; } }
+      let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
+      const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
+        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null };
+    });
+    const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
+    inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
+    inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
+    let s;
+    try { s = EN.build(inp); } catch (e) { console.log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
+    const sug = {}, act = {};
+    s.projects.forEach((p) => {
+      if (p.error || !p.profile) return;
+      const c = p.code, x = data[c], rt = rts[c], st = stat[c];
+      const q24 = p.profile.slice(0, 24), sugMean = q24.reduce((a, b) => a + b, 0) / 24, actMean = meanOver(x.out, t0, t0 + DAY);
+      sug[c] = sugMean; act[c] = actMean;
+      // advance the simulated pool one day with the inflow that actually came
+      const inflowH = hourly(x.inflow, t0, 24);
+      let S = sim[c].S;
+      if (c === 'DEX' && sim.LOP && sim.LOP.day) {   // Dexter's real inflow = Lookout Point release + local; use the simulated Lookout Point release
+        const lopAct = hourly(data.LOP.out, t0, 24);
+        for (let h = 0; h < 24; h++) { const local = Math.max(0, (inflowH[h] || 0) - (lopAct[h] || 0)); S += ((sim.LOP.day[h] || 0) + local - q24[h]) * AF; }
+      } else for (let h = 0; h < 24; h++) S += ((inflowH[h] || 0) - q24[h]) * AF;
+      sim[c] = { S: Math.max(rt.storMin, Math.min(rt.storMax, S)), Q: q24[23], day: q24 };
+      // scores
+      const m = st.monthly[month] || (st.monthly[month] = { n: 0, absErr: 0, simMiss: 0, actMiss: 0 });
+      if (actMean != null) { st.days++; st.absErr += Math.abs(sugMean - actMean); st.err += sugMean - actMean; if (Math.abs(sugMean - actMean) <= 0.15 * Math.max(actMean, 100)) st.within++; m.n++; m.absErr += Math.abs(sugMean - actMean); }
+      const tgtNow = C.targetElev(at(x.rule, t0), x.pub ? x.pub.at(t0) : null, 'limit'), actPool = at(x.elev, t0);
+      if (tgtNow && actPool != null) {
+        const sp = inp.projects[c].pool.v;   // simulated pool at 00:00 (before this day's releases)
+        st.simMiss += Math.abs(sp - tgtNow.v); st.actMiss += Math.abs(actPool - tgtNow.v); st.missN++; m.simMiss += Math.abs(sp - tgtNow.v); m.actMiss += Math.abs(actPool - tgtNow.v);
+      }
+      const mf = MF.projectMin(c, t0, null);
+      if (mf && actMean != null) { st.minN++; if (sugMean >= mf.cfs - 1) st.minOk++; if (actMean >= mf.cfs - 1) st.actMinOk++; }
+    });
+    const mm = MF.mainstemMin(t0, 'mid');
+    [['salem', ms.salem, mm.salemInst, EN.POINTS.filter((x) => x.id === 'salem')[0].codes], ['albany', ms.albany, mm.albany, EN.POINTS.filter((x) => x.id === 'albany')[0].codes]].forEach(([k, srs, min, codes]) => {
+      const actQ = srs ? meanOver(srs, t0 - 12 * HOUR, t0 + 12 * HOUR + 1) : null;
+      if (actQ == null || min == null) return;
+      let delta = 0; codes.forEach((c) => { if (sug[c] != null && act[c] != null) delta += sug[c] - act[c]; });
+      basin[k].n++; if (actQ >= min) basin[k].act++; if (actQ + delta >= min) basin[k].sug++;
+    });
+    if ((t0 - dStart) % (30 * DAY) < DAY) console.log(new Date(t0).toISOString().slice(0, 10) + ' done');
+  }
+
+  const projects = EN.ORDER.map((c) => {
+    const st = stat[c];
+    return { code: c, name: EN.NAMES[c], days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
+      simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
+      monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
+  });
+  const doc = {
+    generatedAt: new Date().toISOString(),
+    period: new Date(dStart).toISOString().slice(0, 10) + ' to ' + new Date(dEnd).toISOString().slice(0, 10) + ' (' + argDays + ' days)',
+    projects,
+    basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
+      albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } },
+    notes: [
+      'Inflow at plan time is the mean of the previous 24 h (persistence); the live schedule uses NWRFC forecasts instead, which were not archived for the past year.',
+      'Targets use today’s published IRRM / injunction definitions and the current rule curves; minimum flows use the NMFS 2024 BiOp tables (the season was operated under the 2008 BiOp and the injunction). Mainstem minimums use the 80–100% water-supply tier.',
+      '“Target miss if followed” simulates the pools with the suggested releases and the inflow that actually came, re-planning every day from the simulated pool; it ignores operating constraints the schedule does not know (flood rules, maintenance, power).',
+      'Salem/Albany “with the suggested releases” = actual daily flow + (suggested − actual releases above them), same day, no travel time.'
+    ]
+  };
+  if (process.argv.includes('--stdout')) { console.log(JSON.stringify(doc, null, 1).slice(0, 6000)); return; }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(doc) + '\n');
+  console.log('wrote ' + OUT);
+  projects.forEach((p) => console.log(p.code.padEnd(4) + ' days ' + p.days + ' · release MAE ' + Math.round(p.releaseMAE) + ' bias ' + Math.round(p.releaseBias) + ' · within15 ' + Math.round(p.within15 * 100) + '% · target miss sim ' + (p.simTargetErr || 0).toFixed(1) + ' ft vs actual ' + (p.actTargetErr || 0).toFixed(1) + ' ft · min met ' + Math.round((p.minMet || 0) * 100) + '% vs ' + Math.round((p.actMinMet || 0) * 100) + '%'));
+  console.log('Salem min met: actual ' + Math.round(doc.basin.salem.actual * 100) + '% · suggested ' + Math.round(doc.basin.salem.suggested * 100) + '%; Albany: ' + Math.round(doc.basin.albany.actual * 100) + '% · ' + Math.round(doc.basin.albany.suggested * 100) + '%');
+}
+
+main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });

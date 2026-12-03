@@ -1,0 +1,105 @@
+/*
+ * Gathers the inputs of the schedule engine (js/schedule-engine.js) — the same code in the browser
+ * (Schedule tab) and in Node (scripts/schedule.js). Fetching goes through the site's own modules:
+ * CWMS (data.js fetchCwms, history.js cwmsChunks), USGS (data.js usgsFetch), ratings.js, cwms-levels.js
+ * + layers.js (published IRRM / injunction targets), NWPS gauge metadata (NWS action flows).
+ *
+ * gather(H, env) -> Promise<inp>. env: { now, snap (live snapshot: projects[id].{elev,pool,out,outNow,inflow,rule}),
+ *   fc (parsed NWRFC inflow forecasts: { projects: { CODE: { t, v } } }), hours, mode, ramp, tier, bounds, years,
+ *   cache: { get(k), set(k, v) } (optional; history is cached per day) }
+ *
+ * Browser: window.HYDRO.scheduleInputs. Node: module.exports.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.HYDRO.scheduleInputs = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var HOUR = 3600 * 1000, DAY = 24 * HOUR;
+  var NWPS = 'https://api.water.noaa.gov/nwps/v1/gauges/';
+
+  function dkey(t) { return new Date(t).toISOString().slice(0, 10); }
+
+  function gather(H, env) {
+    var C = H.scheduleCore, E = H.scheduleEngine, now = env.now || Date.now(), t0 = Math.ceil(now / HOUR) * HOUR, t1 = t0 + env.hours * HOUR;
+    var cache = env.cache || { get: function () { return undefined; }, set: function () {} };
+    var years = env.years || 10, byCode = {};
+    H.projects.forEach(function (p) { byCode[p.code] = p; });
+    var cached = function (k, make) { var v = cache.get(k); if (v !== undefined) return Promise.resolve(v); return make().then(function (x) { cache.set(k, x); return x; }); };
+
+    function rating(p) {
+      var def = H.ratings.cwmsDefs('storage', p.code)[0];
+      return H.ratings.load(def).then(function (e) { var d = e.data; return d.kind === '1d' ? { xs: d.xs, ys: d.ys } : null; }, function () { return null; });
+    }
+    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, t1 + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
+    function target(p) {
+      if (!H.levels || !H.layers) return Promise.resolve(null);
+      return H.levels.fetchProjectLevels(p.code).then(function (lv) {
+        var tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, now) : null;
+        return entry ? { label: tg.label, end: H.levels.evalSeasonal(entry, t1) } : null;
+      }, function () { return null; });
+    }
+    function hist(p) {
+      return cached('sched-hist:' + p.code + ':' + dkey(t0) + ':' + env.hours + ':' + years, function () {
+        var get = p.gage
+          ? H.usgsFetch({ sites: [p.gage.site], codes: ['00060'], daily: true, stat: '00003', start: now - (years + 1) * 366 * DAY, end: now }, 60000).then(function (j) { return H.history.parseUsgs(j, true)['00060']; })
+          : Promise.all(Array.apply(null, { length: years }).map(function (_, i) {
+            var y = i + 1, a = t0 - 12 * DAY - y * 365.25 * DAY, b = t1 + 12 * DAY - y * 365.25 * DAY;
+            return H.history.cwmsChunks(p.series.out, a, b).then(function (s) { return H.history.bucketMean(s, DAY); }, function () { return { t: [], v: [] }; });
+          })).then(function (parts) { var s = { t: [], v: [] }; parts.forEach(function (x) { s.t = s.t.concat(x.t); s.v = s.v.concat(x.v); }); return s; });
+        return get.then(function (s) { return C.windowStats(s, t0, t1, { years: years, now: now }); }, function () { return null; });
+      });
+    }
+    function gauges() {
+      var pts = E.POINTS, sites = pts.map(function (p) { return p.site; });
+      var nowP = H.usgsFetch({ sites: sites, codes: ['00060'], period: 'PT6H' }, 45000).then(function (j) { return H.parseUsgs(j); }, function () { return {}; });
+      var histP = cached('sched-gauges:' + dkey(t0) + ':' + env.hours + ':' + years, function () {
+        return H.usgsFetch({ sites: sites, codes: ['00060'], daily: true, stat: '00003', start: now - (years + 1) * 366 * DAY, end: now }, 60000).then(function (j) {
+          var by = {};
+          ((j && j.value && j.value.timeSeries) || []).forEach(function (ts) {
+            var site = ts.sourceInfo.siteCode[0].value, s = H.history.parseUsgs({ value: { timeSeries: [ts] } }, true)['00060'];
+            if (s) by[site] = C.windowStats(s, t0, t1, { years: years, now: now });
+          });
+          return by;
+        }, function () { return {}; });
+      });
+      var actP = Promise.all(pts.map(function (p) {
+        if (!p.lid) return Promise.resolve(null);
+        return H.http.fetchJson(NWPS + p.lid, {}, 20000, 2).then(function (j) {
+          var c = j && j.flood && j.flood.categories && j.flood.categories.action, f = c && +c.flow;
+          if (!(f > 0)) return null;
+          return f < 1000 ? f * 1000 : f;   // NWPS gives kcfs for some gauges
+        }, function () { return null; });
+      }));
+      return Promise.all([nowP, histP, actP]).then(function (r) {
+        var out = {};
+        pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i], hist: r[1][p.site] || null }; });
+        return out;
+      });
+    }
+
+    var codes = E.ORDER.filter(function (c) { return byCode[c]; });
+    var perProject = codes.map(function (code) {
+      var p = byCode[code];
+      return Promise.all([rating(p), rule(p), target(p), env.bounds === 'none' ? Promise.resolve(null) : hist(p)]);
+    });
+    return Promise.all([Promise.all(perProject), gauges()]).then(function (res) {
+      var projects = {};
+      codes.forEach(function (code, i) {
+        var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
+        var pool = H.latest(d.pool || d.elev), out = H.latest(d.outNow || d.out), rl = r[1];
+        projects[code] = {
+          name: p.name, rating: r[0], pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null,
+          inflowMean: C.recentMean(d.inflow), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
+          ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
+          pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3]
+        };
+      });
+      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, tier: env.tier || 'mid', bounds: env.bounds || 'flag', projects: projects, gauges: res[1] };
+    });
+  }
+
+  return { gather: gather, NWPS: NWPS };
+});

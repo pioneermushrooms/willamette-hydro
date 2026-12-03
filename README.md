@@ -98,6 +98,10 @@ The page never moves the view on its own during a refresh. Across a reload (your
 
 ### Automatic Schedule (#/schedule)
 
+Daily job `.github/workflows/schedule.yml` → `scripts/schedule.js`: issues `data/schedule/<date>.json` at 00:00 Pacific and adds a 12:00 check. Engine `js/schedule-engine.js` (targets = lower of rule curve and IRRM/injunction; minimum releases from `js/minflows.js` = NMFS 2024 BiOp Tables 2.3-5 / 2.3-3; basin balance at Albany/Salem minimums and NWS action flows; whole-hour table), inputs `js/schedule-inputs.js` (shared by browser and Node). Backtest `scripts/schedule-backtest.js` (`.github/workflows/schedule-backtest.yml`) → `data/schedule/backtest.json`.
+
+Earlier notes:
+
 A suggested release per project for a 3/7/14-day window: target = rule curve (or the lower of it and the published IRRM/injunction target) at the end of the window; storage from the CWMS elevation–storage rating; inflow = NWRFC forecast (else last 24 h); release solved by `js/drawdown.js` `plan()` with a ramp limit; compared with the usual release range for that time of year (p10–p90 of daily releases, same window, past 10 years); river gauges projected as today's flow + upstream release changes. Core in `js/schedule-core.js` (tested in check.js), view in `js/views/schedule.js`. Planning aid, not an operating schedule.
 
 ### USGS data source

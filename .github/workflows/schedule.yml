@@ -1,0 +1,46 @@
+name: Automatic Schedule (00:00 issue, 12:00 check, Pacific)
+
+# Builds the day's suggested release schedule at 00:00 Pacific and checks it against live data at 12:00.
+# GitHub cron is UTC and runs late, so several slots cover PST/PDT; scripts/schedule.js "auto" decides
+# whether to issue, check, or do nothing. Writes data/schedule/*.json. Planning aid, not an operating schedule.
+on:
+  schedule:
+    - cron: '5 7,8,9 * * *'      # 00:05 PDT / 00:05 PST (+ backup)
+    - cron: '5 19,20,21 * * *'   # 12:05 PDT / 12:05 PST (+ backup)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto | issue | check'
+        default: 'auto'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: schedule
+  cancel-in-progress: false
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build / check the schedule
+        run: node scripts/schedule.js "${{ github.event.inputs.mode || 'auto' }}"
+      - name: Commit and push if changed
+        run: |
+          if [ -z "$(git status --porcelain -- data/schedule)" ]; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/schedule
+          git commit -m "Automatic schedule: $(TZ=America/Los_Angeles date +'%Y-%m-%d %H:%M %Z')"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          echo "push failed" >&2
+          exit 1

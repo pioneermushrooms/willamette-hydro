@@ -1195,3 +1195,32 @@ async function links() {
   const r = DD.plan({ rating: rr, S0: rr.stor(706), St: rr.stor(704), t0: now, tEnd: now + 7 * 24 * 3600e3, Q0: 500, inflow: 500, ru: 100, rd: 100, Qmin: 300, Qmax: 2000, dtHr: 1 });
   check(r.status === 'ok' && r.Qp > 500 && Math.abs(r.Efinal - 704) < 0.05, 'schedule: plan drops the pool to the target with a release above inflow');
 }
+
+// ---- Minimum flows (js/minflows.js) and the schedule engine (js/schedule-engine.js) ----
+{
+  const MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
+  const d = (m, dd) => Date.UTC(2026, m - 1, dd, 20);
+  check(MF.projectMin('HCR', d(12, 3)).cfs === 400 && MF.projectMin('DEX', d(12, 3), true).cfs === 1440 && MF.projectMin('DEX', d(12, 3), false).cfs === 1350 && MF.projectMin('LOP', d(12, 3)).cfs === 1350 && MF.projectMin('GPR', d(6, 1)).cfs === 50,
+    'minflows: Dec uses the 15-Nov row; Dexter high/low level with the 1,350 cfs Lookout Point/Dexter operating minimum; Green Peter 50 cfs');
+  check(MF.projectMin('FAL', d(9, 5)).cfs === 200 && MF.projectMin('FAL', d(10, 20)).cfs === 50 && MF.projectMin('CGR', d(5, 20), false).cfs === 300 && MF.projectMin('DOR', d(7, 2)).cfs === 100 && MF.projectMin('COT', d(2, 3)).cfs === 75,
+    'minflows: semi-monthly rows (Fall Creek 200 in Sept, Cougar low level in May, Dorena/Cottage Grove summer values)');
+  const ms = MF.mainstemMin(d(10, 10), 'mid'), mw = MF.mainstemMin(d(12, 10), 'mid'), ma = MF.mainstemMin(d(4, 10), 'high');
+  check(ms.salemInst === 8000 && ms.salem7 === 10000 && ms.albany === 4500 && mw.salemInst === 6500 && mw.albany === 5000 && ma.salem7 === 17800 && ma.albany === null,
+    'minflows: Salem/Albany thresholds by period and water-supply tier; navigation minimums Nov–Mar');
+  // Engine: two projects feeding Salem; Salem short of its minimum -> releases raised where storage is spare.
+  const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
+  const inp = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
+    projects: { HCR: { name: 'Hills Creek', rating: rat, pool: { v: 760, t: t0 }, Q0: 500, inflowMean: 500, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null },
+      GPR: { name: 'Green Peter', rating: rat, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
+    gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
+  const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'GPR')[0];
+  const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
+  check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 === 1300 && Math.round(salem.projected) === 8000 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
+    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Green Peter here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+  check(hcr.steps.length >= 1 && hcr.steps.every((x) => (x.from - t0) % 3600e3 === 0 && (x.to - t0) % 3600e3 === 0) && hcr.steps[0].from === t0 && hcr.steps[hcr.steps.length - 1].to === t0 + 24 * 3600e3,
+    'engine: the daily table covers 00:00–24:00 in whole hours');
+  const ck = EN.check(s, { HCR: { pool: { v: hcr.expect.E[12] + 0.1 }, Q0: hcr.expect.O[12] }, GPR: { pool: { v: gpr.expect.E[12] - 1 }, Q0: 300 } }, t0 + 12 * 3600e3);
+  check(ck.hour === 12 && ck.projects.filter((p) => p.code === 'HCR')[0].onTrack && !ck.projects.filter((p) => p.code === 'GPR')[0].onTrack, 'engine: 12:00 check flags a project off its expected pool / outflow');
+  const tb = EN.table({ out: [1000, 900, 800, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 800, 800] }, 0, 24);
+  check(tb.length === 3 && tb[0].q0 === 1000 && tb[0].q1 === 700 && tb[0].to === 3 * 3600e3 && tb[1].q0 === 700 && tb[1].to === 23 * 3600e3 && tb[2].q0 === 800, 'engine: ramps collapse to one row, holds to another');
+}

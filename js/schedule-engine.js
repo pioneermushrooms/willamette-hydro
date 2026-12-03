@@ -1,0 +1,226 @@
+/*
+ * Automatic Schedule engine (pure; no DOM, no fetching). The same code runs in the browser (Schedule tab),
+ * in the daily job (scripts/schedule.js, 00:00 issue / 12:00 check) and in the backtest.
+ * PLANNING AID — not an operating schedule.
+ *
+ * build(inp) -> schedule. inp:
+ *   t0 (ms, whole hour), hours (planning window, e.g. 168), mode ('limit' | 'rule'), ramp (cfs/hr),
+ *   tier ('low' | 'mid' | 'high': NWRFC water-supply forecast class for the mainstem thresholds),
+ *   projects: { CODE: { name, rating: { xs, ys } (elev ft -> storage ac-ft), pool: { v, t }, Q0 (cfs),
+ *               inflowMean (cfs, last 24 h), fc: { t, v } | null (NWRFC inflow forecast),
+ *               ruleNow, ruleEnd, pubEnd, pubLabel (ft / text), hist: { p10, p50, p90, min, max } | null } },
+ *   gauges:   { id: { name, now (cfs), action (cfs, NWS action flow) | null, hist | null } }
+ *
+ * Per project: target = rule curve at the end of the window, or the lower of it and the published
+ * IRRM / injunction target (mode 'limit'); minimum release = the published minimum (js/minflows.js:
+ * NMFS 2024 BiOp tributary thresholds and project operating minimums), else the lowest release on record
+ * for the date; release = js/drawdown.js plan() (ramp-limited) so the pool reaches the target.
+ * Basin: river control points (Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Salem) are projected as
+ * their current flow plus the release changes above them (no travel time). Where Albany or Salem would fall
+ * below its BiOp mainstem minimum, releases are raised at the projects above it with the most storage to
+ * spare; where a point would exceed its NWS action flow, releases are cut where they can be (not below a
+ * project's minimum). Albany first, then Salem.
+ * Output schedule: whole hours, the first 24 h as a table of (project, from, to, outflow).
+ *
+ * Browser: window.HYDRO.scheduleEngine. Node: module.exports.
+ */
+(function (root, factory) {
+  var node = typeof module === 'object' && module.exports;
+  var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore);
+  if (node) module.exports = api;
+  else root.HYDRO.scheduleEngine = api;
+})(typeof self !== 'undefined' ? self : this, function (D, MF, C) {
+  'use strict';
+
+  var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
+  var ORDER = ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'];
+  var NAMES = { HCR: 'Hills Creek', LOP: 'Lookout Point', DEX: 'Dexter', FAL: 'Fall Creek', COT: 'Cottage Grove', DOR: 'Dorena', CGR: 'Cougar', BLU: 'Blue River', FRN: 'Fern Ridge', GPR: 'Green Peter' };
+  // River control points: USGS site, NWS gauge, projects above. Long Tom (FRN) joins above Albany;
+  // the Santiam (GPR) joins between Albany and Salem.
+  var POINTS = [
+    { id: 'jasper', name: 'Middle Fork at Jasper', site: '14152000', lid: 'JASO3', codes: ['DEX', 'FAL'] },
+    { id: 'goshen', name: 'Coast Fork near Goshen', site: '14157500', lid: 'GOSO3', codes: ['COT', 'DOR'] },
+    { id: 'vida', name: 'McKenzie near Vida', site: '14162500', lid: 'VIDO3', codes: ['CGR', 'BLU'] },
+    { id: 'coburg', name: 'McKenzie near Coburg', site: '14165500', lid: null, codes: ['CGR', 'BLU'] },
+    { id: 'harrisburg', name: 'Willamette at Harrisburg', site: '14166000', lid: 'HARO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU'] },
+    { id: 'albany', name: 'Willamette at Albany', site: '14174000', lid: 'ALBO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'], min: 'albany' },
+    { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'], min: 'salem' }
+  ];
+
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+  // Hourly simulation: S[h+1] = S[h] + (I[h] - O[h]) * AF. -> { E: [...], S: [...] } (n + 1 values)
+  function simulate(rt, S0, inflow, out) {
+    var S = [S0], E = [];
+    for (var h = 0; h < out.length; h++) {
+      if (h > 0) S.push(S[h - 1] + ((inflow[h - 1] || 0) - out[h - 1]) * AF);
+      var s = Math.max(rt.storMin, Math.min(rt.storMax, S[h]));
+      E.push(rt.elev(s));
+    }
+    return { E: E, S: S };
+  }
+
+  // Step from a to b at most `ramp` per hour, then hold: hourly profile of n + 1 values.
+  function rampTo(a, b, ramp, n) {
+    var o = [], q = a;
+    for (var h = 0; h <= n; h++) { o.push(q); q = q < b ? Math.min(b, q + ramp) : Math.max(b, q - ramp); }
+    return o;
+  }
+
+  function planProject(code, p, inp, done) {
+    var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: [] };
+    if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
+    var rt = D.makeRating(p.rating.xs, p.rating.ys);
+    row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
+    var tgt = C.targetElev(p.ruleEnd, p.pubEnd, inp.mode);
+    if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
+    row.target = tgt.v; row.targetWhy = tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
+    row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
+    var S0, St;
+    try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
+    row.S0 = S0; row.St = St;
+    // Minimum release: published, else the lowest on record for the date.
+    var high = null;
+    if (p.ruleNow != null) { try { high = S0 >= 0.9 * rt.stor(p.ruleNow); } catch (e) { high = null; } }
+    var mf = MF.projectMin(code, t0, high);
+    row.floor = mf ? mf.cfs : p.hist ? p.hist.min : 0;
+    row.floorSrc = mf ? mf.src : p.hist ? 'lowest release on record for this time of year (no published minimum)' : 'none';
+    if (mf && mf.note) row.floorNote = mf.note;
+    // Inflow: Dexter = Lookout Point's schedule + local; else NWRFC forecast, else recent mean.
+    var inflow, src;
+    if (code === 'DEX' && done.LOP && done.LOP.out) {
+      var local = Math.max(0, (p.inflowMean || 0) - (done.LOP.Q0 || 0));
+      inflow = done.LOP.out.map(function (q) { return q + local; });
+      src = 'Lookout Point’s schedule + ' + fmt(local) + ' cfs local';
+    } else {
+      var hi = C.hourlyInflow(p.fc, p.inflowMean, t0, n);
+      inflow = hi.series; src = hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
+    }
+    if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
+    row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);
+    var Qmax = inp.bounds === 'hist' && p.hist ? Math.max(p.hist.p90, row.floor + 50) : null;
+    try {
+      var r = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, Qmin: row.floor, Qmax: Qmax, dtHr: 1 });
+      row.status = r.status; row.plain = r.plain;
+      row.out = r.schedule.map(function (x) { return x.O; });
+      while (row.out.length < n + 1) row.out.push(row.out[row.out.length - 1]);
+      row.out = row.out.slice(0, n + 1);
+    } catch (e) { row.error = e.message; return row; }
+    row.hist = p.hist || null;
+    return row;
+  }
+
+  // Release reached by 24:00 (after the day's ramps): what the river settles at, for the basin balance.
+  function day1(row) { return row.out[Math.min(24, row.out.length - 1)]; }
+
+  function basin(rows, inp) {
+    var g = inp.gauges || {}, mm = MF.mainstemMin(inp.t0, inp.tier), notes = [];
+    var project = function (pt) {
+      var gg = g[pt.id] || {}, delta = 0;
+      pt.codes.forEach(function (c) { var r = rows[c]; if (r && r.out) delta += day1(r) - r.Q0; });
+      return { now: gg.now == null ? null : gg.now, delta: delta, projected: gg.now == null ? null : Math.max(0, gg.now + delta) };
+    };
+    var adjust = function (codes, amount, why) {
+      // amount > 0: raise, weighted by storage above target (spare water), else by current release;
+      // amount < 0: cut, weighted by how far each release is above its minimum.
+      var can = codes.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
+      if (!can.length) return 0;
+      var w = can.map(function (r) { return amount > 0 ? Math.max(0, r.S0 - r.St) : Math.max(0, day1(r) - r.floor); });
+      var sw = w.reduce(function (a, b) { return a + b; }, 0);
+      if (!(sw > 0)) { if (amount < 0) return 0; w = can.map(function (r) { return Math.max(1, r.Q0); }); sw = w.reduce(function (a, b) { return a + b; }, 0); }
+      var moved = 0;
+      can.forEach(function (r, i) {
+        var share = amount * w[i] / sw;
+        if (amount < 0) share = Math.max(share, r.floor - day1(r));
+        if (!share) return;
+        var target = day1(r) + share;
+        r.out = rampTo(r.Q0, target, inp.ramp, r.out.length - 1);
+        r.basin = (r.basin || 0) + share; moved += share;
+        r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
+      });
+      return moved;
+    };
+    var pts = POINTS.map(function (pt) {
+      var o = Object.assign({}, pt, project(pt)), gg = g[pt.id] || {};
+      o.action = gg.action || null; o.hist = gg.hist || null;
+      o.minimum = pt.min === 'albany' ? mm.albany : pt.min === 'salem' ? mm.salemInst : null;
+      return o;
+    });
+    // Mainstem minimums (Albany, then Salem), then NWS action flows everywhere.
+    ['albany', 'salem'].forEach(function (id) {
+      var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
+      if (pt.minimum != null && pr.projected != null && pr.projected < pt.minimum) {
+        var moved = adjust(pt.codes, pt.minimum - pr.projected, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs');
+        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it.');
+      }
+    });
+    pts.forEach(function (pt) {
+      var pr = project(pt);
+      if (pt.action && pr.projected != null && pr.projected > pt.action) {
+        var moved = adjust(pt.codes, pt.action - pr.projected, pt.name + ' NWS action flow ' + fmt(pt.action) + ' cfs');
+        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, above the NWS action flow ' + fmt(pt.action) + ' cfs: releases cut ' + fmt(-moved) + ' cfs above it' + (pr.projected + moved > pt.action ? ' (not enough room above the minimums to stay below it)' : '') + '.');
+      }
+    });
+    return { points: pts.map(function (pt) { var pr = project(pt); return Object.assign(pt, pr, { flag: pr.projected == null ? '' : pt.minimum != null && pr.projected < pt.minimum ? 'below minimum' : pt.action && pr.projected > pt.action ? 'above action' : pt.hist && pr.projected < pt.hist.p10 ? 'below usual' : pt.hist && pr.projected > pt.hist.p90 ? 'above usual' : '' }); }),
+      notes: notes, mainstem: mm };
+  }
+
+  // Whole-hour table for the first `hours` hours: consecutive hours with the same rounded flow merge;
+  // a steady ramp is one row "a → b".
+  function table(row, t0, hours) {
+    var q = row.out.slice(0, hours + 1).map(C.roundFlow), rows = [], h = 0;
+    while (h < hours) {
+      var a = q[h], j = h + 1;
+      if (q[j] === a) { while (j < hours && q[j + 1] === a) j++; rows.push({ from: t0 + h * HOUR, to: t0 + (j + 1 > hours ? hours : j + 1) * HOUR, q0: a, q1: a }); h = j + 1; continue; }
+      var dir = q[j] > a ? 1 : -1;
+      while (j < hours && (q[j + 1] - q[j]) * dir > 0) j++;
+      rows.push({ from: t0 + h * HOUR, to: t0 + j * HOUR, q0: a, q1: q[j] });
+      h = j;
+    }
+    return rows;
+  }
+
+  function build(inp) {
+    var rows = {};
+    ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
+    var b = basin(rows, inp), n = inp.hours;
+    var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, tier: inp.tier, basin: b, projects: [] };
+    ORDER.forEach(function (code) {
+      var r = rows[code];
+      if (!r) return;
+      if (r.error) { out.projects.push({ code: code, name: r.name, error: r.error }); return; }
+      var sim = simulate(r.rt, r.S0, r.inflow, r.out);
+      r.Efinal = sim.E[sim.E.length - 1];
+      var reached = Math.abs(r.Efinal - r.target) <= 0.3;
+      if (!reached) r.reasons.push(r.Efinal > r.target ? 'Ends ' + (r.Efinal - r.target).toFixed(1) + ' ft above target: ' + (r.out[r.out.length - 1] <= r.floor + 1 ? 'inflow is too low to draft further while holding the minimum release' : 'release limited') + '.' : 'Ends ' + (r.target - r.Efinal).toFixed(1) + ' ft below target' + (r.out[24] <= r.floor + 1 ? ': already at the minimum release (' + fmt(r.floor) + ' cfs), inflow too low to fill' : r.basin > 0 ? ': releasing extra water for the river downstream' : '') + '.');
+      out.projects.push({
+        code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
+        Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
+        inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
+        basinShift: r.basin || 0, reasons: r.reasons,
+        steps: table(r, inp.t0, 24),
+        profile: inp.keepProfile ? r.out.map(function (x) { return Math.round(x * 10) / 10; }) : undefined,
+        // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).
+        expect: { E: sim.E.slice(0, 25).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, 25).map(function (x) { return Math.round(x); }) }
+      });
+    });
+    return out;
+  }
+
+  /*
+   * 12:00 check of an issued schedule against the live state. live: { CODE: { pool: {v,t}, Q0 } }.
+   * On track when the pool is within 0.3 ft of the expected pool and the outflow within max(50 cfs, 10%)
+   * of the scheduled outflow for the hour. -> { at, projects: [{ code, expectE, pool, dE, expectQ, Q, dQ, onTrack }] }
+   */
+  function check(sched, live, at) {
+    var h = Math.max(0, Math.min(24, Math.round((at - sched.t0) / HOUR)));
+    return { at: at, hour: h, projects: sched.projects.filter(function (p) { return !p.error; }).map(function (p) {
+      var l = live[p.code] || {}, eE = p.expect.E[h], eQ = p.expect.O[h], pool = l.pool ? l.pool.v : null, q = l.Q0 == null ? null : l.Q0;
+      var dE = pool == null ? null : pool - eE, dQ = q == null ? null : q - eQ;
+      var onTrack = dE != null && dQ != null && Math.abs(dE) <= 0.3 && Math.abs(dQ) <= Math.max(50, 0.1 * eQ);
+      return { code: p.code, name: p.name, expectE: eE, pool: pool, dE: dE, expectQ: eQ, Q: q, dQ: dQ, onTrack: onTrack };
+    }) };
+  }
+
+  return { ORDER: ORDER, NAMES: NAMES, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check };
+});
