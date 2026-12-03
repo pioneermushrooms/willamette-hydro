@@ -1273,6 +1273,26 @@ async function links() {
     'engine: a Salem shortfall is met from Detroit and Green Peter storage, passing through Big Cliff and Foster hour by hour');
   check(EN.POINTS.filter((p) => p.id === 'salem')[0].codes.join() === 'DEX,FAL,COT,DOR,CGR,BLU,FRN,BCL,FOS' && EN.POINTS.some((p) => p.id === 'jefferson' && p.site === '14189000'),
     'engine: Salem counts the Santiam (Big Cliff, Foster releases); Santiam at Jefferson is a control point');
+  // Local inflow between Detroit and Big Cliff: Big Cliff's mean inflow over the last 24 h less Detroit's release
+  // over the same 24 h (its record), not Detroit's current release (it just went 1,000 -> 2,000 cfs).
+  const quiet = { salem: { name: 'Salem', now: 20000, action: 90000 }, albany: { name: 'Albany', now: 20000, action: 90000 } };
+  const inpL = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag', gauges: quiet,
+    projects: { DET: Object.assign(P('Detroit', rat, 1500, 2000, 1200, 1500), { outHist: { t: [t0 - 48 * 3600e3, t0 - 1800e3], v: [1000, 2000] } }), BCL: P('Big Cliff', small, 1190, 1300, 1300, 1190) } };
+  const bL = EN.build(inpL).projects.filter((p) => p.code === 'BCL')[0];
+  const inpL0 = JSON.parse(JSON.stringify(inpL)); delete inpL0.projects.DET.outHist;
+  const bL0 = EN.build(inpL0).projects.filter((p) => p.code === 'BCL')[0];
+  check(/ 300 cfs local/.test(bL.inflowSrc) && / 0 cfs local/.test(bL0.inflowSrc),
+    'engine: local inflow above a re-regulating dam = its 24-h mean inflow less the upstream release over the same 24 h (current release only without a record)');
+  // Foster below its refill target: Green Peter's floor covers Foster's minimum plus the refill over the window.
+  const fosR = { xs: [600, 640], ys: [20000, 60000] };   // 1,000 ac-ft per ft
+  const inpF = (fosPool, gprPool) => ({ t0: Date.UTC(2026, 4, 20, 7), hours: 168, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag', gauges: quiet,
+    projects: { GPR: Object.assign(P('Green Peter', rat, gprPool, 800, 300, 1000), { consBottom: 900000 }), FOS: P('Foster', fosR, fosPool, 900, 1100, 637) } });
+  const fill = (fp, gp) => { const x = inpF(fp, gp); x.projects.GPR.pool.t = x.projects.FOS.pool.t = x.t0; return EN.build(x).projects.filter((p) => p.code === 'GPR')[0]; };
+  const gLow = fill(617, 1000), gAt = fill(637, 1000), gEmpty = fill(617, 880);
+  const fMin = require('./js/minflows.js').projectMin('FOS', Date.UTC(2026, 4, 20, 7), true).cfs, fMinLo = require('./js/minflows.js').projectMin('FOS', Date.UTC(2026, 4, 20, 7), false).cfs, refill = 20 * 1000 / (168 * 3600 / 43560);
+  check(Math.abs(gLow.floor - Math.round(fMin + refill - 300)) <= 1 && /to bring its pool to target/.test(gLow.floorSrc) &&
+    gAt.floor === Math.round(fMin - 300) && !/to bring its pool/.test(gAt.floorSrc) && gEmpty.floor === Math.round(fMinLo - 300) && !/to bring its pool/.test(gEmpty.floorSrc),
+    'engine: Green Peter covers Foster’s minimum less local inflow, plus Foster’s refill to target over the window (not at target; not from below Green Peter’s conservation pool)');
 }
 
 // ---- Schedule engine: travel time and dead band ----

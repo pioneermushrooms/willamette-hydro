@@ -3,6 +3,9 @@
  * Backtest of the Automatic Schedule over the past year (GitHub Actions; Node 20+, no dependencies).
  *
  *   node scripts/schedule-backtest.js [--days 365] [--stdout]   -> data/schedule/backtest.json
+ *     --cache FILE   read the fetched inputs from FILE (gzipped JSON) if it exists, else fetch and write it there
+ *     --out FILE     write the result to FILE instead of data/schedule/backtest.json
+ *     --debug CODES  weekly trace lines for these projects (comma separated)
  *
  * No look-ahead: each day at 00:00 Pacific the engine (js/schedule-engine.js) is given only what was known
  * then — the pool, the latest outflow, the mean inflow of the previous 24 h (inflow forecasts issued at the
@@ -33,7 +36,7 @@ const D = require('../js/drawdown.js');
 const { pacificMidnight } = require('./schedule.js');
 
 const HOUR = 3600e3, DAY = 24 * HOUR, AF = 3600 / 43560;
-const OUT = path.join(__dirname, '..', 'data', 'schedule', 'backtest.json');
+const OUT = (() => { const i = process.argv.indexOf('--out'); return i > 0 ? process.argv[i + 1] : path.join(__dirname, '..', 'data', 'schedule', 'backtest.json'); })();
 const argDays = (() => { const i = process.argv.indexOf('--days'); return i > 0 ? +process.argv[i + 1] : 365; })();
 const byCode = {};
 H.projects.forEach((p) => { byCode[p.code] = p; });
@@ -135,8 +138,11 @@ async function main() {
       let S = sim[c].S;
       const uc = EN.FEEDS[c];
       if (uc && sim[uc] && sim[uc].day && data[uc]) {   // a re-regulating dam's real inflow = upstream release + local; use the simulated upstream release
-        const upAct = hourly(data[uc].out, t0, 24);
-        for (let h = 0; h < 24; h++) { const local = Math.max(0, (inflowH[h] || 0) - (upAct[h] || 0)); S += ((sim[uc].day[h] || 0) + local - q24[h]) * AF; }
+        // Local inflow = the day's (inflow − upstream release), clipped at zero only as a daily total: clipping hour
+        // by hour adds a false surplus wherever the two records are out of phase (lag, peaking), which a
+        // re-regulating pool (Big Cliff: ~115 ac-ft per ft) turns into feet of drift.
+        const local = Math.max(0, (meanOver(x.inflow, t0, t0 + DAY) || 0) - (meanOver(data[uc].out, t0, t0 + DAY) || 0));
+        for (let h = 0; h < 24; h++) S += ((sim[uc].day[h] || 0) + local - q24[h]) * AF;
       } else for (let h = 0; h < 24; h++) S += ((inflowH[h] || 0) - q24[h]) * AF;
       sim[c] = { S: Math.max(rt.storMin, Math.min(rt.storMax, S)), Q: q24[23], day: q24 };
       // scores

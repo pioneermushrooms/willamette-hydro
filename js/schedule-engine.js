@@ -93,6 +93,41 @@
     return o;
   }
 
+  // Mean of a release record over [a, b): hourly samples of the step series (null if it does not cover it).
+  function meanRelease(oh, a, b) {
+    if (!oh || !oh.t || !oh.t.length || oh.t[0] > a) return null;
+    var sum = 0, k = 0, i = 0, v = null;
+    for (var t = a; t < b; t += HOUR) {
+      while (i < oh.t.length && oh.t[i] <= t) { v = oh.v[i]; i++; }
+      if (v != null) { sum += v; k++; }
+    }
+    return k ? sum / k : null;
+  }
+
+  // Local inflow between an upstream project and the re-regulating dam below it: the downstream dam's mean
+  // inflow over the last 24 h less the upstream release over the same 24 h (from its release record; its
+  // current release only when there is no record). Matching the periods matters: after a release change the
+  // current release is not what arrived over the past day.
+  function localInflow(down, up, t0) {
+    var upMean = up ? meanRelease(up.outHist, t0 - 24 * HOUR, t0) : null;
+    if (upMean == null) upMean = up && up.Q0 != null ? up.Q0 : 0;
+    return Math.max(0, (down.inflowMean || 0) - upMean);
+  }
+
+  // Release (cfs, over the planning window) a downstream pool needs on top of its own minimum to reach its
+  // target: (target storage − storage) spread over the window; 0 when at or above target, when this project
+  // is at or below its conservation-pool bottom, or when the downstream pool cannot be read.
+  function downstreamFill(dx, inp, Sup, upBottom) {
+    if (!dx || !dx.rating || !dx.rating.xs || !dx.pool) return 0;
+    if (upBottom != null && Sup <= upBottom) return 0;
+    var tg = C.targetElev(dx.ruleEnd, dx.pubEnd, inp.mode);
+    if (!tg) return 0;
+    try {
+      var rt = D.makeRating(dx.rating.xs, dx.rating.ys), dS = rt.stor(tg.v) - rt.stor(dx.pool.v);
+      return dS > 0 ? dS / (inp.hours * AF) : 0;
+    } catch (e) { return 0; }
+  }
+
   function planProject(code, p, inp, done) {
     var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: [] };
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
@@ -121,15 +156,23 @@
     // the local inflow between them.
     var dc = FEEDS_INTO[code], dx = dc && inp.projects[dc];
     if (dx && dx.pool) {
-      var dmin = MF.projectMin(dc, t0, highLevel(dc, inp.projects)), dlocal = Math.max(0, (dx.inflowMean || 0) - (p.Q0 || 0));
-      if (dmin && dmin.cfs - dlocal > row.floor) { row.floor = Math.round(dmin.cfs - dlocal); row.floorSrc = (dx.name || NAMES[dc]) + '’s minimum (' + dmin.cfs + ' cfs) less its local inflow; ' + row.floorSrc; }
+      var dmin = MF.projectMin(dc, t0, highLevel(dc, inp.projects)), dlocal = localInflow(dx, p, t0);
+      // ...plus what the downstream pool needs to reach its own target over the window (Foster's spring refill
+      // comes from Green Peter's releases; local inflow alone does not fill it). Only from water above this
+      // project's conservation-pool bottom.
+      var fill = downstreamFill(dx, inp, S0, p.consBottom);
+      var need = (dmin ? dmin.cfs : 0) + fill - dlocal;
+      if (need > row.floor) {
+        row.floor = Math.round(need);
+        row.floorSrc = (dx.name || NAMES[dc]) + '’s ' + (dmin ? 'minimum (' + dmin.cfs + ' cfs)' : 'release') + (fill >= 1 ? ' plus ' + fmt(fill) + ' cfs to bring its pool to target' : '') + ' less its local inflow; ' + row.floorSrc;
+      }
     }
     if (mf && mf.note) row.floorNote = mf.note;
     // Inflow: Dexter = Lookout Point's schedule + local; else NWRFC forecast, else recent mean.
     var inflow, src;
     var uc = FEEDS[code], up = uc && done[uc];
     if (up && up.out) {
-      var local = Math.max(0, (p.inflowMean || 0) - (up.Q0 || 0));
+      var local = localInflow(p, inp.projects[uc], t0);
       inflow = up.out.map(function (q) { return q + local; });
       src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
     } else {
