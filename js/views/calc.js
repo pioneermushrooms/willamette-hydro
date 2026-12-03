@@ -101,14 +101,35 @@
 
   // ---- Layout ------------------------------------------------------------------
 
-  function field(id, label, attrs, hint) {
-    return '<label class="field dd-f"><span class="field-label">' + label + '</span><input id="' + id + '" ' + (attrs || 'inputmode="decimal"') + '>' +
+  // sz: 'n' (a number, ~10 ch), 'dt' (date-time), 'list' (a list of flows), 'sel' (a select); none = full width.
+  function field(id, label, attrs, hint, sz) {
+    return '<label class="field dd-f' + (sz ? ' dd-' + sz : '') + '"><span class="field-label">' + label + '</span><input id="' + id + '" ' + (attrs || 'inputmode="decimal"') + '>' +
       (hint ? '<span class="dd-hint">' + hint + '</span>' : '') + '</label>';
+  }
+  function sel(id, label, options, sz) { return '<label class="field dd-f dd-' + (sz || 'sel') + '"><span class="field-label">' + label + '</span><select id="' + id + '">' + options + '</select></label>'; }
+  // A row of fields under one group name (Start, Target, Flows, Limits…).
+  function row(name, inner) { return '<div class="dd-row"><span class="dd-rl">' + name + '</span><div class="dd-fs">' + inner + '</div></div>'; }
+  function more(inner) { return '<details class="dd-more"><summary>More options</summary><div class="dd-rows">' + inner + '</div></details>'; }
+
+  // The calculators, one at a time: [key, question, sub-line]. The choice is remembered in this browser.
+  var TABS = [['whatif', 'Level at a time', 'pool at a chosen time for given flows'], ['plan', 'Hit a target by a time', 'ramp-limited drawdown / fill schedule'], ['vol', 'Volume / flow / time', 'any two give the third']];
+  var TAB_KEY = 'wvhd:calc-tab';
+  function readTab() { var t = null; try { t = localStorage.getItem(TAB_KEY); } catch (e) { /* blocked */ } return TABS.some(function (x) { return x[0] === t; }) ? t : 'whatif'; }
+  function setTab(k) {
+    st.tab = k;
+    try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* blocked */ }
+    TABS.forEach(function (t) {
+      var b = st.el.querySelector('#tab-' + t[0]), sec = st.el.querySelector('#calc-' + t[0]);
+      if (b) b.setAttribute('aria-selected', String(t[0] === k));
+      if (sec) sec.hidden = t[0] !== k;
+    });
   }
 
   function render() {
     var lv = live(st.code), p = byCode[st.code];
     var now = Date.now(), start = Math.ceil(now / HOUR) * HOUR;
+    var tab = st.tab || readTab(), nowQ = wall(Math.floor(now / (15 * 60000)) * 15 * 60000), hid = function (k) { return k === tab ? '' : ' hidden'; };
+    var rd = rampDefaults(st.code, 'cfs'), rf = rulesFor(st.code);
     st.el.querySelector('.view-body').innerHTML =
       '<div class="dd-label" role="note"><span class="notice-icon" aria-hidden="true">!</span>' + esc(D.LABEL) + '</div>' +
       '<div class="tc-chips" role="group" aria-label="Project">' + H.projects.map(function (x) {
@@ -116,68 +137,71 @@
       }).join('') + '</div>' +
       '<p class="dd-rating" id="dd-rating"></p>' +
       '<p class="dd-live mono">' + liveLine(p, lv) + (lv.elev ? '' : H.live ? '' : ' · loading live data…') + '</p>' +
+      // Which question: one calculator at a time.
+      '<div class="dd-tabs" role="tablist" aria-label="Calculator">' + TABS.map(function (t) {
+        return '<button type="button" class="dd-tab" role="tab" id="tab-' + t[0] + '" data-calc-tab="' + t[0] + '" aria-controls="calc-' + t[0] + '" aria-selected="' + (t[0] === tab) + '"><b>' + t[1] + '</b><small>' + t[2] + '</small></button>';
+      }).join('') + '</div>' +
 
-      // Calculator 1
-      '<section class="panel dd-panel"><div class="panel-head"><h2>1 · Volume / Flow / Time</h2><span class="panel-tag mono">ENTER ANY TWO</span></div>' +
-      '<div class="dd-grid">' +
-      field('c1-vol', 'Volume change (ac-ft)', 'inputmode="decimal" placeholder="e.g. 1000"', '+ = net release') +
-      field('c1-net', 'Net flow (cfs)', 'inputmode="decimal" placeholder="outflow − inflow"', 'or enter outflow and inflow') +
-      field('c1-out', 'Outflow (cfs)', 'inputmode="decimal"') +
-      field('c1-in', 'Inflow (cfs)', 'inputmode="decimal"') +
-      field('c1-hr', 'Duration (hr)', 'inputmode="decimal"', 'or set a target date') +
-      field('c1-t0', 'Start (Pacific)', 'type="datetime-local" step="900" value="' + wall(Math.floor(Date.now() / (15 * 60000)) * 15 * 60000) + '"', 'default: now') +
-      field('c1-t1', 'Target date (Pacific, optional)', 'type="datetime-local" step="900"', 'instead of a duration: hours from start to target') +
-      field('c1-e0', 'Starting elevation (ft, optional)', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', 'gives the elevation change') +
-      '</div><div class="dd-actions"><button type="button" class="btn" id="c1-go">Calculate</button> <button type="button" class="btn dd-cur" id="c1-cur">Use current conditions</button> <span class="dd-hint" id="c1-cur-msg"></span></div>' +
-      '<div class="dd-out" id="c1-out-box" aria-live="polite"></div></section>' +
+      // Level at a time (what-if)
+      '<section class="panel dd-panel" id="calc-whatif" role="tabpanel" aria-labelledby="tab-whatif"' + hid('whatif') + '><div class="panel-head"><h2>Level at a time</h2><span class="panel-tag mono">NO SCHEDULE</span></div>' +
+      '<p class="dd-q">What will the pool be at a given time if these flows are held? Lists give one answer per combination.</p>' +
+      '<div class="dd-rows">' +
+      row('Start', field('w-e0', 'Pool ft', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', '', 'n') +
+        field('w-t0', 'Time', 'type="datetime-local" step="900" value="' + nowQ + '"', '', 'dt')) +
+      row('At', field('w-t1', 'Time', 'type="datetime-local" step="900" value="' + wall(start + 2 * DAY) + '"', '', 'dt') +
+        field('w-hr', 'or hours', 'inputmode="decimal" placeholder="—"', '', 'n')) +
+      row('Flows', field('w-out', 'Outflow(s) cfs', 'inputmode="decimal" placeholder="1500, 2000, 2500"', '', 'list') +
+        field('w-in', 'Inflow(s) cfs', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', lv.inflowEst ? '24-h mean now' : '', 'list')) +
+      '</div>' +
+      more(row('Release', '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-ramp"> ramp from the current outflow at the published limits</span>' +
+          '<span class="dd-hint" id="w-ramp-src">' + (rf ? esc(rf.cite) + ', night rate' : FEEDS_INTO[st.code] ? 'no limit of its own: step change' : 'no published rule: step change') + '</span></label>' +
+          field('w-q0', 'Outflow now cfs', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"', '', 'n')) +
+        row('Inflow', '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-fc"> move toward the NWRFC forecast</span><span class="dd-hint">over 12 h from each inflow, then follow the forecast</span></label>')) +
+      '<div class="dd-actions"><button type="button" class="btn" id="w-go">Project pool</button> <button type="button" class="btn dd-cur" id="w-cur">Use current conditions</button> <span class="dd-hint" id="w-cur-msg"></span></div>' +
+      '<div class="dd-out" id="w-out-box" aria-live="polite"></div></section>' +
 
-      // Calculator 2
-      '<section class="panel dd-panel"><div class="panel-head"><h2>2 · Target Drawdown / Fill Planner</h2><span class="panel-tag mono">RAMP-LIMITED</span></div>' +
-      '<div class="dd-grid">' +
-      field('c2-e0', 'Current elevation (ft)', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"') +
-      field('c2-t0', 'Start (Pacific)', 'type="datetime-local" step="900" value="' + wall(start) + '"') +
-      '<label class="field dd-f"><span class="field-label">Target as</span><select id="c2-tk"><option value="elev">Elevation (ft)</option><option value="stor">Storage (ac-ft)</option></select></label>' +
-      field('c2-tv', 'Target value', 'inputmode="decimal"') +
-      field('c2-t1', 'Target time (Pacific)', 'type="datetime-local" step="900" value="' + wall(start + 2 * DAY) + '"') +
-      '<label class="field dd-f"><span class="field-label">Target from</span><select id="c2-tsrc"><option value="rule">Rule curve</option>' +
-        '<option value="interim" disabled>Published interim / injunction target (loading…)</option><option value="limit">Most limiting (lower of the two)</option></select></label>' +
-      '<div class="field dd-f"><span class="field-label">&nbsp;</span><button type="button" class="btn" id="c2-rule">Set target at target time</button><span class="dd-hint" id="c2-rule-msg"></span></div>' +
-      field('c2-q0', 'Current outflow Q0 (cfs)', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"') +
-      '<label class="field dd-f"><span class="field-label">Inflow</span><select id="c2-im"><option value="const">Constant</option><option value="series">Hourly series (paste)</option></select></label>' +
-      field('c2-ic', 'Inflow (cfs, constant)', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', lv.inflowEst ? 'default: 24-h mean of USACE computed inflow (never below 0)' : '') +
-      '<label class="field dd-f dd-wide" id="c2-is-wrap" hidden><span class="field-label">Hourly inflow (cfs), one value per line from the start time</span><textarea id="c2-is" rows="4" placeholder="900&#10;920&#10;950"></textarea></label>' +
-      '<label class="field dd-f"><span class="field-label">Ramp limits in</span><select id="c2-rmode"><option value="cfs">Flow (cfs per hour)</option><option value="stage"' + (RAMP_GAGE[st.code] ? '' : ' disabled') + '>Gage height (ft per hour)' + (RAMP_GAGE[st.code] ? ' · ' + RAMP_GAGE[st.code].name.split(' · ')[0] : st.code === 'FRN' ? ' · FRNO not published' : ' · no gage set') + '</option>' +
-        '<option value="rules"' + (rulesFor(st.code) ? '' : ' disabled') + '>Published rules (flow-dependent)' + (rulesFor(st.code) ? ' · ' + esc(rulesFor(st.code).cite) : ' · none at this dam') + '</option></select></label>' +
-      field('c2-ru', '<span class="dd-ru-l">Max ramp-up (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').up + '"') +
-      field('c2-rd', '<span class="dd-rd-l">Max ramp-down (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').down + '"') +
-      '<div class="field dd-f dd-wide"><span class="dd-hint" id="c2-ramp-src">' + rampDefaults(st.code, 'cfs').src + '</span></div>' +
-      stageFields() +
-      '<label class="field dd-f"><span class="field-label">Min outflow (cfs)</span><input id="c2-qmin" inputmode="decimal" placeholder="optional">' +
-        '<span class="dd-hint" id="c2-qmin-src">minimum flow requirement; blank = none</span></label>' +
-      field('c2-qmax', 'Max outflow (cfs)', 'inputmode="decimal" placeholder="optional"', 'powerhouse + allowed spill; blank = no limit') +
-      field('c2-qe', 'Ending outflow Q_end (cfs)', 'inputmode="decimal" placeholder="= inflow at target time"', 'blank: inflow at the target time, so the pool holds (never below the min outflow)') +
-      '<label class="field dd-f"><span class="field-label">Time step</span><select id="c2-dt"><option value="1">1 hr</option><option value="0.5">30 min</option><option value="0.25">15 min</option></select></label>' +
-      '<label class="field dd-f"><span class="field-label">Round plateau to</span><select id="c2-rt"><option value="">No rounding</option><option value="25">25 cfs</option><option value="50">50 cfs</option><option value="100">100 cfs</option></select></label>' +
-      '</div>' + gateFields() +
-      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">' + PLAN_LABEL[null] + '</button> <button type="button" class="btn" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">At current rate: when is the target reached?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
+      // Hit a target by a time (planner)
+      '<section class="panel dd-panel" id="calc-plan" role="tabpanel" aria-labelledby="tab-plan"' + hid('plan') + '><div class="panel-head"><h2>Hit a target by a time</h2><span class="panel-tag mono">DRAWDOWN / FILL · RAMP-LIMITED</span></div>' +
+      '<p class="dd-q">Which ramp-limited release brings the pool to a target level by a time, drawing down or filling?</p>' +
+      '<div class="dd-rows">' +
+      row('Start', field('c2-e0', 'Pool ft', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', '', 'n') +
+        field('c2-t0', 'Time', 'type="datetime-local" step="900" value="' + wall(start) + '"', '', 'dt') +
+        field('c2-q0', 'Outflow now cfs', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"', '', 'n')) +
+      row('Target', field('c2-tv', 'Level', 'inputmode="decimal"', '', 'n') +
+        sel('c2-tk', 'Unit', '<option value="elev">ft</option><option value="stor">ac-ft</option>', 'sel') +
+        field('c2-t1', 'By', 'type="datetime-local" step="900" value="' + wall(start + 2 * DAY) + '"', '', 'dt') +
+        sel('c2-tsrc', 'From', '<option value="rule">Rule curve</option><option value="interim" disabled>Published interim / injunction target (loading…)</option><option value="limit">Most limiting (lower of the two)</option>', 'selw') +
+        '<div class="field dd-f dd-btnf"><span class="field-label">&nbsp;</span><button type="button" class="btn" id="c2-rule">Set target</button></div>' +
+        '<span class="dd-hint dd-fw" id="c2-rule-msg"></span>') +
+      row('Inflow', sel('c2-im', 'Type', '<option value="const">Constant</option><option value="series">Hourly series (paste)</option>', 'sel') +
+        field('c2-ic', 'cfs', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', lv.inflowEst ? '24-h mean now' : '', 'n') +
+        '<label class="field dd-f dd-fw" id="c2-is-wrap" hidden><span class="field-label">Hourly inflow (cfs), one value per line from the start time</span><textarea id="c2-is" rows="4" placeholder="900&#10;920&#10;950"></textarea></label>') +
+      row('Limits', field('c2-ru', '<span class="dd-ru-l">Ramp up cfs/hr</span>', 'inputmode="decimal" value="' + rd.up + '"', '', 'n') +
+        field('c2-rd', '<span class="dd-rd-l">Ramp down cfs/hr</span>', 'inputmode="decimal" value="' + rd.down + '"', '', 'n') +
+        '<label class="field dd-f dd-n"><span class="field-label">Min out cfs</span><input id="c2-qmin" inputmode="decimal" placeholder="none"><span class="dd-hint" id="c2-qmin-src">blank = none</span></label>' +
+        field('c2-qmax', 'Max out cfs', 'inputmode="decimal" placeholder="none"', '', 'n') +
+        '<span class="dd-hint dd-fw" id="c2-ramp-src">' + rd.src + '</span>') +
+      '</div>' +
+      more(row('Ramps', sel('c2-rmode', 'Ramp limits in', '<option value="cfs">Flow (cfs per hour)</option><option value="stage"' + (RAMP_GAGE[st.code] ? '' : ' disabled') + '>Gage height (ft per hour)' + (RAMP_GAGE[st.code] ? ' · ' + RAMP_GAGE[st.code].name.split(' · ')[0] : st.code === 'FRN' ? ' · FRNO not published' : ' · no gage set') + '</option>' +
+          '<option value="rules"' + (rf ? '' : ' disabled') + '>Published rules (flow-dependent)' + (rf ? ' · ' + esc(rf.cite) : ' · none at this dam') + '</option>', 'sel') + stageFields()) +
+        row('Ending', field('c2-qe', 'Ending outflow cfs', 'inputmode="decimal" placeholder="= inflow"', 'blank: inflow at the target time (not below the min)', 'n')) +
+        row('Steps', sel('c2-dt', 'Time step', '<option value="1">1 hr</option><option value="0.5">30 min</option><option value="0.25">15 min</option>', 'sel') +
+          sel('c2-rt', 'Round plateau to', '<option value="">No rounding</option><option value="25">25 cfs</option><option value="50">50 cfs</option><option value="100">100 cfs</option>', 'sel')) +
+        gateFields()) +
+      '<div class="dd-actions"><button type="button" class="btn" id="c2-go">' + PLAN_LABEL[null] + '</button> <button type="button" class="btn dd-alt" id="c2-when" title="Keep the current outflow and inflow unchanged and find when the pool reaches the target (no target time needed)">When is it reached at the current rate?</button> <button type="button" class="btn dd-cur" id="c2-cur">Use current conditions</button> <span class="dd-hint" id="c2-cur-msg"></span></div>' +
       '<div class="dd-out" id="c2-out-box" aria-live="polite"></div></section>' +
 
-      // Calculator 3
-      '<section class="panel dd-panel"><div class="panel-head"><h2>3 · What-if: pool level at a time</h2><span class="panel-tag mono">NO SCHEDULE</span></div>' +
-      '<div class="dd-grid">' +
-      field('w-e0', 'Start pool (ft)', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', 'blank: current pool') +
-      field('w-t0', 'Start (Pacific)', 'type="datetime-local" step="900" value="' + wall(Math.floor(now / (15 * 60000)) * 15 * 60000) + '"', 'default: now') +
-      field('w-t1', 'At time (Pacific)', 'type="datetime-local" step="900" value="' + wall(start + 2 * DAY) + '"', 'or enter a duration') +
-      field('w-hr', 'Duration (hr, optional)', 'inputmode="decimal" placeholder="instead of a time"') +
-      field('w-out', 'Outflow(s) (cfs)', 'inputmode="decimal" placeholder="e.g. 1500, 2000, 2500"', 'one value or a list') +
-      field('w-in', 'Inflow(s) (cfs)', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', 'blank: 24-h mean of USACE computed inflow') +
-      '<label class="field dd-f dd-chk"><span class="field-label">Release change</span><span><input type="checkbox" id="w-ramp"> ramp from Q0 at the published limits</span>' +
-        '<span class="dd-hint" id="w-ramp-src">' + (rulesFor(st.code) ? esc(rulesFor(st.code).cite) + ', night rate' : FEEDS_INTO[st.code] ? 'no limit of its own: step change' : 'no published rule: step change') + '</span></label>' +
-      field('w-q0', 'Current outflow Q0 (cfs)', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"', 'for the ramp') +
-      '<label class="field dd-f dd-chk"><span class="field-label">Inflow trend</span><span><input type="checkbox" id="w-fc"> move toward the NWRFC forecast</span>' +
-        '<span class="dd-hint">over 12 h from each inflow above, then follow the forecast</span></label>' +
-      '</div><div class="dd-actions"><button type="button" class="btn" id="w-go">Project pool</button> <button type="button" class="btn dd-cur" id="w-cur">Use current conditions</button> <span class="dd-hint" id="w-cur-msg"></span></div>' +
-      '<div class="dd-out" id="w-out-box" aria-live="polite"></div></section>';
+      // Volume / flow / time
+      '<section class="panel dd-panel" id="calc-vol" role="tabpanel" aria-labelledby="tab-vol"' + hid('vol') + '><div class="panel-head"><h2>Volume / flow / time</h2><span class="panel-tag mono">ENTER ANY TWO</span></div>' +
+      '<p class="dd-q">Give any two of volume, net flow and duration; the third is worked out (and the pool change, with a starting level).</p>' +
+      '<div class="dd-rows">' +
+      row('Volume', field('c1-vol', 'ac-ft', 'inputmode="decimal" placeholder="e.g. 1000"', '+ = net release', 'n')) +
+      row('Flow', field('c1-net', 'Net cfs', 'inputmode="decimal" placeholder="out − in"', '', 'n') + field('c1-out', 'or Outflow', 'inputmode="decimal"', '', 'n') + field('c1-in', 'Inflow', 'inputmode="decimal"', '', 'n')) +
+      row('Time', field('c1-hr', 'Duration hr', 'inputmode="decimal"', '', 'n') + field('c1-t1', 'or Until', 'type="datetime-local" step="900"', '', 'dt') +
+        field('c1-t0', 'From', 'type="datetime-local" step="900" value="' + nowQ + '"', '', 'dt')) +
+      row('Pool', field('c1-e0', 'Start ft', 'inputmode="decimal" value="' + (lv.elev ? lv.elev.v.toFixed(2) : '') + '"', 'optional: gives the pool change', 'n')) +
+      '</div><div class="dd-actions"><button type="button" class="btn" id="c1-go">Calculate</button> <button type="button" class="btn dd-cur" id="c1-cur">Use current conditions</button> <span class="dd-hint" id="c1-cur-msg"></span></div>' +
+      '<div class="dd-out" id="c1-out-box" aria-live="polite"></div></section>';
     renderRating();
     updateDir();
     fillQmin(false);
@@ -347,13 +371,13 @@
   function gateFields() {
     var defs = gateDefs();
     var opts = '<option value="">None (flows only)</option>' + defs.map(function (d) { return '<option value="' + d.key + '">' + esc(d.label) + '</option>'; }).join('');
-    return '<div class="dd-gatebox"><h3 class="dd-ch">Gate settings <span class="hint">optional · published CWMS 2-D ratings (opening × pool elevation → flow)</span></h3>' +
-      (defs.length ? '<div class="dd-grid">' +
-        '<label class="field dd-f"><span class="field-label">Release through</span><select id="c2-gk">' + opts + '</select><span class="dd-hint">rating also on the Tables page</span></label>' +
-        field('c2-ph', 'Other release (cfs)', 'inputmode="decimal" value="0"', 'flow not through these gates, e.g. powerhouse') +
-        field('c2-gn', 'Gates opened equally', 'inputmode="numeric" value="1"', 'the rating’s flow is per gate unless its name says otherwise') +
-        '<label class="field dd-f"><span class="field-label">Trim during holds at</span><select id="c2-gt"><option value="0.1">0.1 ft drift</option><option value="0.05">0.05 ft drift</option><option value="0.25">0.25 ft drift</option><option value="0.5">0.5 ft drift</option></select><span class="dd-hint">gate steps while ramping come from the ramp limit</span></label>' +
-        '</div>' : '<p class="na">No gate ratings are catalogued on this site for ' + esc(byCode[st.code].name) + '.</p>') + '</div>';
+    return row('Gates', defs.length ?
+        '<label class="field dd-f dd-sel"><span class="field-label">Release through</span><select id="c2-gk">' + opts + '</select></label>' +
+        field('c2-ph', 'Other release cfs', 'inputmode="decimal" value="0"', 'e.g. powerhouse', 'n') +
+        field('c2-gn', 'Gates opened', 'inputmode="numeric" value="1"', 'equally', 'n') +
+        '<label class="field dd-f dd-sel"><span class="field-label">Trim during holds at</span><select id="c2-gt"><option value="0.1">0.1 ft drift</option><option value="0.05">0.05 ft drift</option><option value="0.25">0.25 ft drift</option><option value="0.5">0.5 ft drift</option></select></label>' +
+        '<span class="dd-hint dd-fw">Published CWMS 2-D ratings (opening × pool elevation → flow); the gate step while ramping comes from the ramp limit; the rating’s flow is per gate unless its name says otherwise.</span>'
+      : '<p class="na dd-fw">No gate ratings are catalogued on this site for ' + esc(byCode[st.code].name) + '.</p>');
   }
 
   // Gate change list under the summary.
@@ -441,7 +465,12 @@
       var r = D.convert({ volume: numv('c1-vol'), netFlow: numv('c1-net'), outflow: numv('c1-out'), inflow: numv('c1-in'), hours: hrs, startElev: e0, rating: st.rating });
       if (fromDate) r.steps.unshift('Duration = ' + stamp(t0) + ' → ' + stamp(t1) + ' = ' + fmt(hrs, 2) + ' hr');
       var tEnd = t0 != null ? t0 + r.hours * HOUR : null;
-      box.innerHTML = '<dl class="dd-sum mono">' +
+      // Answer first: the quantity that was worked out, then the pool change.
+      var solved = numv('c1-vol') == null ? 'Volume <b>' + fmt(r.volume, 0) + ' ac-ft</b>' + (r.volume < 0 ? ' (stored)' : '')
+        : numv('c1-net') == null && (numv('c1-out') == null || numv('c1-in') == null) ? 'Net flow <b>' + fmt(r.netFlow, 0) + ' cfs</b>'
+          : 'Takes <b>' + fmt(r.hours, 2) + ' hr</b>' + (r.hours >= 48 ? ' (' + fmt(r.hours / 24, 1) + ' days)' : '') + (tEnd != null ? ' → ends <b>' + esc(stamp(tEnd)) + '</b>' : '');
+      box.innerHTML = '<p class="dd-answer">' + solved + (r.elev ? ' · pool ' + fmt(r.elev.start, 2) + ' → <b>' + fmt(r.elev.end, 2) + ' ft</b>' : '') + '</p>' +
+        '<dl class="dd-sum mono">' +
         '<div><dt>Volume</dt><dd>' + fmt(r.volume, 1) + ' ac-ft</dd></div>' +
         '<div><dt>Net flow</dt><dd>' + fmt(r.netFlow, 1) + ' cfs</dd></div>' +
         '<div><dt>Duration</dt><dd>' + fmt(r.hours, 2) + ' hr' + (r.hours >= 48 ? ' (' + fmt(r.hours / 24, 2) + ' days)' : '') + '</dd></div>' +
@@ -621,9 +650,9 @@
         trend = '<div><dt>Observed trend</dt><dd>' + (pr.v > 0 ? '+' : '−') + fmt(Math.abs(pr.v), 3) + ' ft/hr' + (th > 0 && th < WHEN_DAYS * 24 ? ' → ' + esc(stamp(t0 + th * HOUR)) + ' (straight line' + (fixed == null ? ', to today’s value' : '') + ')' : ' → moving away from the target') + '</dd></div>';
       }
       var head = hit
-        ? '<p class="dd-status"><span class="badge ok">REACHED ' + esc(stamp(hit.t)) + '</span></p><p class="dd-plain">Holding ' + fmt(q0) + ' cfs out with ' + esc(Ilab) + ' in, the pool reaches ' + esc(what) + ' in ' + fmt((hit.t - t0) / HOUR, 0) + ' h (' + fmt((hit.t - t0) / DAY, 1) + ' days), at ' + fmt(hit.E, 2) + ' ft.</p>'
-        : end ? '<p class="dd-status"><span class="badge err">HITS ' + end.why.toUpperCase() + ' OF THE TABLE</span></p><p class="dd-plain">The pool reaches ' + end.why + ' of the elevation–storage table at ' + esc(stamp(end.t)) + ' before it meets ' + esc(what) + '.</p>'
-        : '<p class="dd-status"><span class="badge warn">NOT WITHIN ' + WHEN_DAYS + ' DAYS</span></p><p class="dd-plain">At ' + fmt(q0) + ' cfs out and ' + esc(Ilab) + ' in, the pool ' + (net == null ? 'does not reach' : net === 0 ? 'holds and never reaches' : (net > 0 ? 'rises' : 'falls') + ' but does not reach') + ' ' + esc(what) + ' within ' + WHEN_DAYS + ' days' + (fixed == null ? ' (the target moves too)' : '') + '.</p>';
+        ? '<p class="dd-answer"><span class="badge ok">REACHED</span> <b>' + esc(stamp(hit.t)) + '</b> at ' + fmt(hit.E, 2) + ' ft</p><p class="dd-plain">Holding ' + fmt(q0) + ' cfs out with ' + esc(Ilab) + ' in, the pool reaches ' + esc(what) + ' in ' + fmt((hit.t - t0) / HOUR, 0) + ' h (' + fmt((hit.t - t0) / DAY, 1) + ' days), at ' + fmt(hit.E, 2) + ' ft.</p>'
+        : end ? '<p class="dd-answer"><span class="badge err">HITS ' + end.why.toUpperCase() + ' OF THE TABLE</span> ' + esc(stamp(end.t)) + '</p><p class="dd-plain">The pool reaches ' + end.why + ' of the elevation–storage table at ' + esc(stamp(end.t)) + ' before it meets ' + esc(what) + '.</p>'
+        : '<p class="dd-answer"><span class="badge warn">NOT WITHIN ' + WHEN_DAYS + ' DAYS</span> at the current rate</p><p class="dd-plain">At ' + fmt(q0) + ' cfs out and ' + esc(Ilab) + ' in, the pool ' + (net == null ? 'does not reach' : net === 0 ? 'holds and never reaches' : (net > 0 ? 'rises' : 'falls') + ' but does not reach') + ' ' + esc(what) + ' within ' + WHEN_DAYS + ' days' + (fixed == null ? ' (the target moves too)' : '') + '.</p>';
       var h2 = head + '<dl class="dd-sum mono">' +
         '<div><dt>Held outflow</dt><dd>' + fmt(q0) + ' cfs</dd></div><div><dt>Inflow</dt><dd>' + esc(Ilab) + '</dd></div>' +
         (net != null ? '<div><dt>Net</dt><dd>' + (net > 0 ? '+' : net < 0 ? '−' : '±') + fmt(Math.abs(net)) + ' cfs · ' + (net > 0 ? '+' : net < 0 ? '−' : '±') + fmt(Math.abs(net) * 1.9835) + ' ac-ft/day</dd></div>' : '') +
@@ -638,7 +667,12 @@
   function renderPlan(r, hasRule) {
     var box = st.el.querySelector('#c2-out-box'), s = r.badge || D.statusText(r.status, r.dir), net = -r.netReleased;
     var kv = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
-    var h = '<p class="dd-status"><span class="badge ' + s[0] + '">' + s[1] + '</span>' + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
+    // Answer first: feasible or not, where the pool ends and when.
+    var tgtE = st.rating.elev(r.St), ans = r.status === 'ok' ? 'Pool reaches <b>' + fmt(r.Efinal, 2) + ' ft</b> by <b>' + esc(stamp(r.tEnd)) + '</b> · plateau ' + fmt(r.Qp, 0) + ' cfs'
+      : r.status === 'ramp-window' ? 'Ramps alone take longer than the window: pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd))
+        : s[2] ? 'Pool only <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ' (target ' + fmt(tgtE, 2) + ')' + (r.earliest ? ' · earliest <b>' + esc(stamp(r.earliest)) + '</b>' : ' · not within 90 days')
+          : 'Pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ', past the ' + fmt(tgtE, 2) + ' ft target';
+    var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
     h += '<p class="dd-plain">' + esc(r.plain) + '</p>';
     if (r.stage) h += '<p class="hint">Ramp limits apply to gage height at ' + esc(r.stage.label) + ', converted to flow with the ' + esc(r.stage.src) + ' (gage flow = release + other flow; travel time not modelled). Rating: <a href="#/tables" data-open-rating="' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '">' + esc(r.stage.label.split(' · ')[0]) + ' stage–discharge table ▸ Tables</a> · <a href="https://waterdata.usgs.gov/monitoring-location/' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '/" target="_blank" rel="noopener">USGS gage page ↗</a>.</p>';
     if (r.messages.length) h += '<ul class="dd-msgs">' + r.messages.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>';
@@ -882,6 +916,8 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      var tb = e.target.closest('[data-calc-tab]');
+      if (tb) { setTab(tb.getAttribute('data-calc-tab')); return; }
       var c = e.target.closest('[data-code]');
       if (c) {
         var keepMin = st.qminEdited ? val('c2-qmin') : null;

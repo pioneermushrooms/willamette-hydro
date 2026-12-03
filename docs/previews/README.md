@@ -1,31 +1,40 @@
 # Previews
 
-## Calculator: what-if pool level at a time (branch `claude/ui-calc-whatif`, for review)
+## Calculator redesign + "Level at a time" (branch `claude/ui-calc-whatif`, for review)
 
-Mocked data: Lookout Point at 830.4 ft, 1,900 cfs inflow, falling rule curve.
+Mocked data: Lookout Point at 830.4 ft, 2,400 cfs out, 1,900 cfs in, falling rule curve.
 
-| Desktop (1280 px) | Phone (390 px) |
-|---|---|
-| ![](calc-whatif-desktop.png) | ![](calc-whatif-phone.png) |
+### Before → after (the planner)
 
-Two inflows with the ramp option ticked (Lookout Point has no ramp limit of its own, so a step change is used, and
-the page says so):
+| | Desktop (1280 px) | Phone (390 px) |
+|---|---|---|
+| Before | ![](calc-before-planner-desktop.png) | ![](calc-before-planner-phone.png) |
+| After | ![](calc-after-planner-desktop.png) | ![](calc-after-planner-phone.png) |
 
-![](calc-whatif-desktop-two-inflows.png)
+### After: the other two calculators
 
-- Panel 3 on the Calculator page. It plans no schedule: each outflow is held, from now to the chosen time.
-- Inputs:
-  - start pool and start time (filled from current conditions);
-  - a time, or a duration;
-  - outflows and inflows as lists ("1500, 2000, 2500").
-- Optional:
-  - ramp from the current outflow at the dam's published limits (js/ramps.js);
-  - inflow moving to the NWRFC forecast over 12 h.
-- Output:
-  - the answer line first;
-  - then one table row per outflow × inflow: elevation, change, distance from the governing target (lower of
-    rule curve and injunction / IRRM target), and when it crosses it (↑ / ↓);
-  - one chart with a line per scenario and the target.
+| | Desktop | Phone |
+|---|---|---|
+| Level at a time (what-if, with the question picker) | ![](calc-after-whatif-desktop.png) | ![](calc-after-whatif-phone.png) |
+| Volume / flow / time | ![](calc-after-volume-desktop.png) | ![](calc-after-volume-phone.png) |
+
+- **Question picker:** "Level at a time" · "Hit a target by a time" · "Volume / flow / time". One calculator is shown
+  at a time, and the page remembers your choice.
+- **Grouped rows:** fields are laid out as Start · Target / At · Flows / Inflow · Limits. Inputs are sized to what
+  goes in them (about 9 characters for cfs and ft, wider for date-times). On a phone they stack two per row,
+  42 px tall, with no sideways scroll.
+- **More options:** ramp mode and gage, ending outflow, time step, rounding and gates are behind a collapsed
+  "More options".
+- **Answer first:** every result opens with one line.
+  - Planner: "FEASIBLE Pool reaches 829.00 ft by Sat 11:00 · plateau 2,498 cfs", or "NOT REACHABLE … · earliest …".
+  - What-if: "At Sat 11:00: 1,500 out → 831.4 ft · 2,000 → 830.2 · 2,500 → 828.9".
+  - Volume / flow / time: "Takes 17.29 hr → ends Fri 04:02 · pool 830.40 → 829.78 ft".
+- **Label contrast:** labels everywhere (calculator and board) now use #8a918a, 5.2:1 on the panel (WCAG AA;
+  was 3.8:1).
+- **Level at a time:**
+  - Inputs: a start pool and time; a target time or a duration; lists of outflows and inflows.
+  - Options: ramp at the published limits; inflow moving to the NWRFC forecast.
+  - Output: a table of elevation, change, distance from the governing target and the crossing time; one chart.
 
 ## Expected runoff from rain and snowpack (branch `claude/ui-snow-runoff`, prototype for review, revision 2)
 

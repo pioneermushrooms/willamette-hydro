@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Review the calculator what-if panel (branch `claude/ui-calc-whatif`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
+- [ ] Review the calculator redesign + “Level at a time” (branch `claude/ui-calc-whatif`; before/after screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Snow runoff model follow-ups: per-basin elevation bands from a DEM instead of the linear HYPSO split; a Santiam SNOTEL station set (McKenzie stands in); melt calibrated on one storm only (late-Nov McKenzie, with 5% liquid retention) — check against the next rain-on-snow event; ratings load only when runoff ≥ 100 ac-ft — (area: ui / data)
 - [ ] Phone notifications via ntfy for alerts (offered, not yet decided) — (area: data)
 - [ ] Santiam modeling, remaining (BCL/FOS drift fixed, merged): DET release MAE still 658 cfs (3,445 in Dec: persistence inflow cannot see storms); DET's simulated pool runs ~10 ft below the actual pool in summer (draws for Salem) — (area: schedule)

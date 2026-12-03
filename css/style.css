@@ -14,7 +14,7 @@
 
   --text: #e3e5df;
   --text-2: #a9aea6;
-  --muted: #737a73;
+  --muted: #8a918a;          /* ≥ 4.8:1 on every panel and background (WCAG AA) */
 
   --amber: #ffb000;
   --amber-dim: #8a6100;
@@ -961,6 +961,52 @@ i.dd-k-target { border-top: 1px dotted #8b939b; } i.dd-k-in { border-top: 2px so
 .dd-table tr.dd-below td { color: var(--warn); }
 .dd-plabel { margin: 10px 0 0; font-size: 12px; color: var(--amber); }
 .dd-f[hidden] { display: none; }
+
+/* Calculator layout: one question at a time, compact rows grouped by meaning, inputs sized to their content */
+.dd-tabs { display: flex; gap: 8px; }
+.dd-tab { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 8px 12px; text-align: left; color: var(--text-2); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; font: inherit; }
+.dd-tab b { display: block; font-size: 14px; font-weight: 700; color: var(--text); }
+.dd-tab small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.dd-tab:hover { border-color: var(--bezel-hi); }
+.dd-tab[aria-selected="true"] { border-color: var(--amber); box-shadow: inset 0 -3px 0 var(--amber); }
+.dd-tab[aria-selected="true"] b { color: var(--amber); }
+.dd-panel[hidden] { display: none; }
+.dd-q { margin: 0 6px 8px; font-size: 13.5px; color: var(--text-2); }
+.dd-rows { padding: 0 6px; }
+.dd-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.dd-rl { padding-top: 23px; font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
+.dd-fs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; min-width: 0; }
+.dd-fs > .field { flex: none; min-width: 0; }
+.dd-fs .field-label { font-size: 11px; letter-spacing: 0.08em; }
+.dd-fs .dd-f input, .dd-fs .dd-f select { min-height: 42px; }
+.dd-n input { width: calc(9ch + 22px); }
+.dd-list input { width: calc(17ch + 22px); }
+.dd-dt input { width: calc(23ch + 22px); }
+.dd-sel select { width: auto; max-width: 24ch; } .dd-selw select { width: auto; max-width: 40ch; }
+.dd-fs .dd-hint { display: block; max-width: 26ch; }
+.dd-fs > .dd-fw, .dd-fs > .dd-wide { flex-basis: 100%; max-width: none; }
+.dd-fs > .dd-fw.dd-hint { max-width: none; margin-top: -2px; }
+.dd-btnf .btn { min-height: 42px; width: auto; padding: 0 14px; }
+.dd-more { margin: 2px 6px 0; border-top: 1px solid var(--line); }
+.dd-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
+.dd-more > summary:hover { color: var(--amber); }
+.dd-more > .dd-rows { padding: 0; }
+.dd-actions .dd-alt { color: var(--text); background: var(--panel-2); border: 1px solid var(--bezel-hi); font-weight: 600; }
+.dd-answer .badge { vertical-align: 2px; margin-right: 4px; }
+@media (max-width: 640px) {
+  .dd-tabs { gap: 6px; }
+  .dd-tab { padding: 6px 8px; min-height: 48px; }
+  .dd-tab b { font-size: 12.5px; }
+  .dd-tab small { display: none; }
+  .dd-row { grid-template-columns: minmax(0, 1fr); padding: 8px 0; }
+  .dd-rl { padding-top: 0; }
+  .dd-fs > .field { flex: 1 1 calc(50% - 7px); }
+  .dd-fs > .dd-dt, .dd-fs > .dd-list, .dd-fs > .dd-selw { flex-basis: 100%; }
+  .dd-n input, .dd-list input, .dd-dt input, .dd-sel select, .dd-selw select { width: 100%; max-width: none; }
+  .dd-fs .dd-hint { max-width: none; }
+  .dd-actions .btn { width: 100%; margin: 0 0 8px !important; }
+}
 
 /* ---- New-deploy banner (js/update-check.js) -------------------------------- */
 .update-banner { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; display: flex; gap: 12px; align-items: center;

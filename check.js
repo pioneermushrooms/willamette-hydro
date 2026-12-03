@@ -851,15 +851,31 @@ console.log('drawdown calculator');
   check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
     'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
   check(/put\('c2-qmin', m\.cfs/.test(calcSrc.slice(calcSrc.indexOf('function fillEmpty'), calcSrc.indexOf('function ready'))) && /!st\.qminEdited && H\.minflows/.test(calcSrc), 'calc2: auto-fill of empty fields also fills the min outflow (not when the user cleared it)');
-  check(/2 · Target Drawdown \/ Fill Planner/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner named for drawdown and fill; button label follows the target');
+  check(/<h2>Hit a target by a time<\/h2>/.test(calcSrc) && /DRAWDOWN \/ FILL/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner named for drawdown and fill; button label follows the target');
   const rd0 = CV._rampDefaults('LOP', 'cfs');
   sbH.ramps = { get: (c) => (c === 'LOP' ? { up: 50, down: 75, unit: 'cfs', src: 'test table' } : null) };
   check(rd0.up === 100 && rd0.down === 100 && CV._rampDefaults('LOP', 'cfs').down === 75 && CV._rampDefaults('LOP', 'ft').up === 0.2 && CV._rampDefaults('HCR', 'cfs').up === 100, 'calc2: ramp defaults come from HYDRO.ramps.get(code) when present, else 100 cfs/hr / 0.2 ft/hr');
   const RTs = require('./js/ratings.js'), belowSites = RTs.SITES.filter((x) => x.below);
+  // Calculator redesign: one question at a time, answer first, readable labels, secondary options folded away.
+  const tabs = (calcSrc.match(/\['(whatif|plan|vol)', '([^']+)'/g) || []).map((x) => /'([^']+)', '([^']+)'/.exec(x)[2]);
+  check(tabs.join(' | ') === 'Level at a time | Hit a target by a time | Volume / flow / time' && /role="tablist"/.test(calcSrc) && /aria-selected/.test(calcSrc) && /localStorage\.setItem\(TAB_KEY/.test(calcSrc),
+    'calc: three questions as tabs (level at a time, hit a target by a time, volume / flow / time), choice remembered');
+  const ansIn = (fn) => { const i = calcSrc.indexOf('function ' + fn + '('), j = calcSrc.indexOf('\n  function ', i + 10); return /class="dd-answer"/.test(calcSrc.slice(i, j)); };
+  check(['runC1', 'renderPlan', 'runWhen', 'renderWhatIf'].every(ansIn), 'calc: every calculator opens its result with a one-line answer');
+  const moreAt = calcSrc.indexOf("more(row('Ramps'");
+  check(moreAt > 0 && calcSrc.indexOf("sel('c2-rmode'", moreAt) > moreAt && calcSrc.indexOf('gateFields()', moreAt) > moreAt && calcSrc.indexOf("sel('c2-dt'", moreAt) > moreAt && /<summary>More options<\/summary>/.test(calcSrc),
+    'calc: ramp mode, gage, ending outflow, time step, rounding and gates behind “More options”');
+  const cssC = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), varOf = (n) => (new RegExp('--' + n + ':\\s*(#[0-9a-f]{6})', 'i').exec(cssC) || [])[1];
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  check(['panel', 'panel-2', 'bg', 'bg-2'].every((bg) => ratio(varOf('muted'), varOf(bg)) >= 4.5) && /\.field-label \{[^}]*color: var\(--muted\)/.test(cssC) && /\.bal-k span \{[^}]*color: var\(--muted\)/.test(cssC),
+    'calc: field labels (and the board labels, same colour) meet WCAG AA 4.5:1 on every panel shade — ' + ratio(varOf('muted'), varOf('panel')).toFixed(2) + ':1');
+  check(/\.dd-n input \{ width: calc\(9ch/.test(cssC) && /\.dd-dt input/.test(cssC) && /@media \(max-width: 640px\) \{\n  \.dd-tabs/.test(cssC) && (calcSrc.match(/, 'n'\)/g) || []).length >= 15,
+    'calc: inputs sized to their content (numbers ~9 ch, date-times wider); full-width fields on phones');
   check(/id="c1-t1"|'c1-t1'/.test(calcSrc) && /hrs = \(t1 - t0\) \/ HOUR/.test(calcSrc) && /not both/.test(calcSrc), 'calc1: target date gives the duration (start → target); duration and target date are exclusive');
   check(/function inflowEstimate/.test(calcSrc) && /Math\.max\(0, Math\.round\(sum \/ n\)\)/.test(calcSrc) && !/set\('c1-in', lv\.inflow/.test(calcSrc), 'calc: current inflow = 24-h mean of computed inflow, never below 0 (no raw negative values)');
   check(/d\.o && \/Opening\/\.test\(d\.id\)/.test(calcSrc), 'gates: only gated structures (2-D opening ratings) offered; free-flow spillway excluded');
-  check(/id="c2-tsrc"/.test(calcSrc) && /value="limit"/.test(calcSrc) && /Math\.min\(rv, tv\)/.test(calcSrc) && /dd-l-pubtgt/.test(calcSrc), 'calc2: target from rule curve, published interim/injunction target, or the lower (more limiting) of the two; target curve on the chart');
+  check(/sel\('c2-tsrc'/.test(calcSrc) && /value="limit"/.test(calcSrc) && /Math\.min\(rv, tv\)/.test(calcSrc) && /dd-l-pubtgt/.test(calcSrc), 'calc2: target from rule curve, published interim/injunction target, or the lower (more limiting) of the two; target curve on the chart');
   const rg = {}; (calcSrc.match(/^\s{4}([A-Z]{3}): \{ site: '(\d{8})'/gm) || []).forEach((l) => { const m = /([A-Z]{3}): \{ site: '(\d{8})'/.exec(l); rg[m[1]] = m[2]; });
   check(['HCR', 'LOP', 'DEX', 'FAL', 'CGR', 'BLU', 'GPR', 'COT', 'DOR'].every((c) => rg[c]) && !rg.FRN && rg.HCR === '14145500' && rg.DEX === '14150000' && rg.CGR === '14159500' && !/c2-rg|gageList/.test(calcSrc),
     'stage ramp: one fixed downstream gage per dam (no gage list); none for Fern Ridge (FRNO not published)');
@@ -1540,6 +1556,6 @@ async function links() {
     'whatIf: target time after the start; flow lists with commas, spaces and thousands separators');
   sb.interpolate = require('./js/data.js').interpolate;
   const fcI = sb.views.calc._fcInflow(1000, { t: [tq, tq + 48 * 3600e3], v: [3000, 3000] }, tq);
-  check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /3 · What-if: pool level at a time/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
+  check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /<h2>Level at a time<\/h2>/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
     'whatIf: inflow moves to the NWRFC forecast over 12 h; panel 3 with the answer line first, empty fields auto-filled');
 }
