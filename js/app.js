@@ -1085,10 +1085,8 @@
   }
   function oestTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
-    return 'Est. ' + fmt(r.est, 0) + ' cfs' + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ': best estimate of the Lookout Point release, 6-h mean ' + stamp(r.t0) + '–' + hm(r.t1) +
-      ' (USGS DEXO below Dexter + Dexter storage change − local inflow; ± = 90% of the last 30 days’ 6-h windows). USACE reported ' + fmt(r.rep, 0) + ' cfs over the same 6 h: ' + signed(r.diff, 0) + ' cfs.' +
-      (r.usual != null ? ' It usually runs ' + signed(r.usual, 0) + ' cfs from the estimate (30-day median)' + (r.abnormal ? '; this window departs from that by ' + signed(r.dev, 0) + ' cfs, beyond the outflow check’s ' + fmt(r.lim, 0) + ' cfs flag threshold.' : '.') : '') +
-      ' Top line (USACE): latest reported hourly value; second line (Est., ≈ on the board): the estimate.';
+    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
+      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usually ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · ABNORMAL' : '');
   }
 
   // ---- Readouts ------------------------------------------------------------
