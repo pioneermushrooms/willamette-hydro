@@ -1518,7 +1518,7 @@ async function links() {
   const r = BT.replay(inp, { windows: [w('2025-12-01', '2025-12-21'), w('2026-05-07', '2026-05-27'), w('2026-08-01', '2026-08-21')] });
   const P = (c) => r.projects.filter((p) => p.code === c)[0], dg = r.diag;
   const miss = ['DEX', 'BCL', 'FOS'].map((c) => c + ' ' + P(c).simTargetErr.toFixed(1) + '/' + P(c).actTargetErr.toFixed(1) + ' ft');
-  check(['DEX', 'BCL', 'FOS'].every((c) => P(c).days >= 60 && P(c).simTargetErr <= 2 * P(c).actTargetErr), 'schedule replay: re-regulating / downstream pools (Dexter, Big Cliff, Foster) stay within 2× the actual miss from target (' + miss.join(', ') + ')');
+  check(['DEX', 'BCL', 'FOS'].every((c) => P(c).days >= 60 && P(c).simTargetErr <= 2 * P(c).actTargetErr + 0.5), 'schedule replay: re-regulating / downstream pools (Dexter, Big Cliff, Foster) stay within 2× the actual miss from target + 0.5 ft (Dexter / Big Cliff: distance from their power pool, actual 0; ' + miss.join(', ') + ')');
   check(EN_CODES_ALL(r).every((c) => dg[c].pinnedHours <= 24), 'schedule replay: no simulated pool at an end of its storage table for more than 24 h per window set (' + EN_CODES_ALL(r).filter((c) => dg[c].pinnedHours).map((c) => c + ' ' + dg[c].pinnedHours + ' h').join(', ') + ')');
   check(['DEX', 'BCL', 'FOS'].every((c) => dg[c].localAF > 0 && dg[c].phantomAF / dg[c].inflowAF <= 0.01), 'schedule replay: local inflow is clipped only as daily totals — water not in the record ≤ 1% of inflow (' + ['DEX', 'BCL', 'FOS'].map((c) => c + ' ' + (100 * dg[c].phantomAF / dg[c].inflowAF).toFixed(2) + '%').join(', ') + ')');
   check(['salem', 'albany'].every((k) => r.basin[k].days >= 40 && r.basin[k].suggested >= r.basin[k].actual - 0.05), 'schedule replay: Salem / Albany minimum met with the suggested releases no worse than actual less 5 points (Salem ' + Math.round(100 * r.basin.salem.suggested) + '% vs ' + Math.round(100 * r.basin.salem.actual) + '%, Albany ' + Math.round(100 * r.basin.albany.suggested) + '% vs ' + Math.round(100 * r.basin.albany.actual) + '%)');
@@ -1777,4 +1777,40 @@ async function links() {
   check(doc.days.length >= 360 && doc.days.every((d, i, a) => !i || d.date > a[i - 1].date) && doc.summary.d30.projects.DET && doc.summary.d365.days >= 360 && last.projects.HCR && /hit|close|miss/.test(last.projects.HCR.g) && doc.days.some((d) => d.points && d.points.salem) &&
     typeof SS.load === 'function' && html.indexOf('js/schedule-score.js') > 0 && html.indexOf('js/schedule-score.js') < html.indexOf('js/schedule-engine.js'),
     'scores: a year of backfilled grades (sorted, rolling 7/30/365-day summaries, Salem/Albany) in data/schedule/scores.json; HYDRO.scheduleScores.load() loaded before the engine');
+}
+
+// ---- Targets: level version in force, power pools, Cougar's WFOP refill, feasible target-date grade, water year ----
+{
+  const C = require('./js/schedule-core.js'), WY = require('./js/wateryear.js'), SS = require('./js/schedule-score.js');
+  const BT = require('./scripts/schedule-backtest.js'), FX = require('./scripts/schedule-fixture.js'), inp = BT.fromDoc(FX.load());
+  // 1. The published target in force on each date: Detroit's 1,425 ft fall target took effect 1 Aug 2026 (not Dec 2025).
+  const det = inp.data.DET.pub, hcr = inp.data.HCR.pub;
+  check(det.at(Date.UTC(2025, 11, 10)) === null && det.at(Date.UTC(2026, 10, 20)) === 1425 && hcr.at(Date.UTC(2026, 3, 15)) === 1511,
+    'targets: the location-level version in force on each date (Detroit 1,425 ft only from its 2026-08-01 version; Hills Creek IRRM 1,511 ft in April)');
+  // 4. Dexter / Big Cliff: their power pool; 3. Cougar 1 Apr – 30 Sep: at least 1,571 ft (WFOP), up to the rule curve.
+  const jul = Date.UTC(2026, 6, 1, 20), mar = Date.UTC(2026, 2, 1, 20);
+  const gd = C.governing('DEX', jul, 690.31, null, 'limit', 692.4), gb = C.governing('BCL', jul, 1193, 1193, 'limit', 1210);
+  const cHi = C.governing('CGR', jul, 1690, null, 'limit', 1576), cLo = C.governing('CGR', jul, 1690, null, 'limit', 1550), cMar = C.governing('CGR', mar, 1600, 1520, 'limit', 1540);
+  check(gd.v === 692.4 && gd.band[1] === 695 && gb.v === 1206 && C.missFrom(gb, 1210) === 4 && C.missFrom(gd, 692) === 0 &&
+    cHi.v === 1576 && cLo.v === 1571 && /WFOP/.test(cHi.why) && C.missFrom(cLo, 1550) === 21 && cMar.v === 1520 && C.governing('CGR', jul, 1690, null, 'rule', 1576).v === 1690,
+    'targets: Dexter / Big Cliff hold inside their power pool; Cougar Apr–Sep refills to at least 1,571 ft (WFOP temperature tower) and holds above it; March and rule-curve mode unchanged');
+  // 6. Conservation-season designation (SEIS App. A Table 2-12) and the 2026 season from the recorded pools.
+  const st = (af) => () => af;
+  const sDec = WY.season(Date.UTC(2026, 11, 3, 20), st(1e6)), sApr = WY.season(Date.UTC(2026, 3, 15, 20), st(800000), () => 0.65), sJun = WY.season(Date.UTC(2026, 5, 15, 20), st(1.3e6));
+  check(WY.designate(850000) === 'deficit' && WY.designate(1.0e6) === 'insufficient' && WY.designate(1.3e6) === 'adequate' && WY.designate(1.5e6) === 'abundant' && WY.tier('insufficient') === 'low' && WY.tier('abundant') === 'high' &&
+    sDec.status === 'none' && sApr.status === 'provisional' && sApr.designation === 'adequate' && sJun.status === 'final' && sJun.designation === 'adequate' &&
+    Math.abs(Object.keys(WY.RULE_RANGE).reduce((s, c) => s + WY.capacity(c, require('./js/drawdown.js').makeRating(inp.data[c].rating.xs, inp.data[c].rating.ys)), 0) - 1.6e6) < 20000,
+    'water year: SEIS Table 2-12 thresholds (0.90 / 1.20 / 1.48 MAF), none Nov–Mar, provisional 1 Apr – 19 May (projected), final from the 10–20 May mean; 11 reservoirs hold 1.60 MAF (authorized 1.59)');
+  const sc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), y26 = sc.waterYear.years['2026'];
+  const julDay = sc.days.filter((d) => d.date === '2026-07-15')[0], decDay = sc.days.filter((d) => d.date === '2025-12-15')[0];
+  check(y26.designation === 'insufficient' && y26.status === 'final' && julDay.wy.d === 'insufficient' && decDay.wy === null && /Table 2-12/.test(sc.waterYear.src),
+    'water year: 2026 graded as an insufficient season (mid-May system storage ≈ 1.07 MAF), shown with each day’s grades in scores.json');
+  // 2. Target date: graded against the feasible target (a fill no higher than reachable at minimum releases); the rule
+  //    curve kept as the ceiling.
+  const e = { code: 'HCR', band: { flow: 200, pool: 0.5, kind: 'pool' }, expectE: 1470, target: 1511, feasT: 1480.2, ceil: 1541, sugMean: 600 };
+  const g = SS.grade(e, { pool: 1470.1, outMean: 620, poolT1: 1480.5 });
+  check(g.tg === 'hit' && g.tf === 1480.2 && g.tc === 'miss' && Math.abs(g.tcdev + 60.5) < 0.01 && sc.summary.d365.projects.FRN.thit > 0.7 && sc.summary.d365.projects.FRN.chit < 0.4 && sc.days.some((d) => d.projects.HCR && d.projects.HCR.tf != null),
+    'scores: target date vs the feasible target (hit), rule curve reported as the ceiling (miss, −60.5 ft); Fern Ridge 84% feasible vs 22% ceiling over the year');
+  check(/tier: 'auto'/.test(fs.readFileSync('scripts/schedule.js', 'utf8')) && /env\.tier !== 'auto'/.test(fs.readFileSync('js/schedule-inputs.js', 'utf8')) && fs.readFileSync('index.html', 'utf8').indexOf('js/wateryear.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/schedule-inputs.js'),
+    'water year: the daily job and the Schedule tab take the mainstem tier from the season designation (tier auto); wateryear.js loads before the inputs');
 }

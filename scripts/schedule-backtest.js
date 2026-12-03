@@ -35,6 +35,7 @@ const C = require('../js/schedule-core.js');
 const EN = require('../js/schedule-engine.js');
 const D = require('../js/drawdown.js');
 const RA = require('../js/ramps.js');
+const WY = require('../js/wateryear.js');
 const { pacificMidnight } = require('./schedule.js');
 
 const HOUR = 3600e3, DAY = 24 * HOUR, AF = 3600 / 43560;
@@ -57,12 +58,13 @@ function dedupe(s) {
 
 const DEBUG = (() => { const i = process.argv.indexOf('--debug'); return i > 0 ? process.argv[i + 1].split(',') : []; })();
 async function retry(fn, n) { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= (n || 3)) throw e; await new Promise((r) => setTimeout(r, 3000 * (i + 1))); } } }
-// Inputs for one project from the raw fetch: series without repeated times, and the published target picked
-// as of `asOf` (the fetch date, so a cached or fixture replay gives the same result on any later day).
+// Inputs for one project from the raw fetch: series without repeated times, and the published target. The target
+// at time t is the location-level version in force at t (e.g. Detroit's 1,425 ft fall target took effect 1 Aug 2026
+// and must not be applied to Dec 2025); none before the first version. `asOf` is kept for callers (unused).
 function withPub(p, raw, asOf) {
-  const lv = raw.lv, tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, asOf == null ? Date.now() : asOf) : null;
+  const lv = raw.lv, tg = lv ? H.layers.targetFor(p.code, lv) : null;
   return Object.assign({}, raw, { elev: dedupe(raw.elev), out: dedupe(raw.out), inflow: dedupe(raw.inflow), rule: dedupe(raw.rule),
-    pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null });
+    pub: tg ? { label: tg.label, id: tg.id, at: (t) => { const e = H.levels.pick(lv, tg.id, t); return e ? H.levels.evalSeasonal(e, t) : null; } } : null });
 }
 async function seriesRaw(p, start, end) {
   const get = (spec) => spec ? retry(() => H.history.cwmsChunks(spec, start, end).then((s) => { if (!s.t.length) throw new Error('empty ' + spec.name); return s; }), 3).catch((e) => { console.log('  ' + p.code + ' fetch failed: ' + e.message); return { t: [], v: [] }; }) : Promise.resolve({ t: [], v: [] });
@@ -126,7 +128,8 @@ async function mainstem(start, end) {
  * from the actual pools at each window's start). inputs: { data, ms, gages } from fromDoc(). opts: { windows, debug, log,
  * ramps ('rules' (default): each dam's published ramping limits | 'flat': 100 cfs/hr everywhere), fromActual (plan each
  * day from the actual pool and release, as the live job does, instead of the simulated "if followed" pool),
- * onDay(t0, schedule, inp) (called with each day's schedule) }.
+ * onDay(t0, schedule, inp) (called with each day's schedule), tier (force a mainstem tier; default: the
+ * conservation-season designation computed from the recorded pools, js/wateryear.js) }.
  * -> { projects, basin, diag } — projects/basin as in backtest.json; diag per project (regression checks):
  *    pinnedHours   hours the simulated pool sat at an end of its elevation–storage table (water appears or
  *                  vanishes there, so the simulation is no longer a water balance);
@@ -147,12 +150,22 @@ function replay(inputs, opts) {
     diag[c] = { days: 0, pinnedHours: 0, inflowAF: 0, localAF: 0, phantomAF: 0, minLocal: null, belowFloor: 0, rampDays: 0 };
   });
   const basin = { salem: { n: 0, act: 0, sug: 0 }, albany: { n: 0, act: 0, sug: 0 } };
+  // Conservation-season designation (js/wateryear.js) from the recorded pools: system storage at a time, and the
+  // share of capacity the rule curves hold then (for the provisional projection before 20 May).
+  const sysAt = (t, rule) => { const pr = {}; Object.keys(WY.RULE_RANGE).forEach((c) => { if (rts[c] && data[c]) pr[c] = { rt: rts[c], pool: at(rule ? data[c].rule : data[c].elev, t) }; }); return WY.systemStorage(pr); };
+  const wyCache = {};
+  const waterYear = (t) => {
+    const k = Math.floor(t / DAY);
+    if (!wyCache[k]) wyCache[k] = WY.season(t, (a) => { const s = sysAt(a, false); return s.n >= 9 ? s.af : null; }, (a) => { const s = sysAt(a, true); return s.n >= 9 && s.cap ? s.af / s.cap : null; });
+    return wyCache[k];
+  };
   opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
   let prevPlan = null;   // yesterday's planned release for today (dead band)
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: 'mid', bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
+    const wy = opts.tier ? null : waterYear(t0);
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -203,16 +216,16 @@ function replay(inputs, opts) {
       // scores
       const m = st.monthly[month] || (st.monthly[month] = { n: 0, absErr: 0, simMiss: 0, actMiss: 0 });
       if (actMean != null) { st.days++; st.absErr += Math.abs(sugMean - actMean); st.err += sugMean - actMean; if (Math.abs(sugMean - actMean) <= 0.15 * Math.max(actMean, 100)) st.within++; m.n++; m.absErr += Math.abs(sugMean - actMean); }
-      const tgtNow = C.targetElev(at(x.rule, t0), x.pub ? x.pub.at(t0) : null, 'limit'), actPool = at(x.elev, t0);
+      const actPool = at(x.elev, t0), tgtNow = C.governing(c, t0, at(x.rule, t0), x.pub ? x.pub.at(t0) : null, 'limit', null);
       if (tgtNow && actPool != null) {
-        const sp = inp.projects[c].pool.v;   // simulated pool at 00:00 (before this day's releases)
-        st.simMiss += Math.abs(sp - tgtNow.v); st.actMiss += Math.abs(actPool - tgtNow.v); st.missN++; m.simMiss += Math.abs(sp - tgtNow.v); m.actMiss += Math.abs(actPool - tgtNow.v);
+        const sp = inp.projects[c].pool.v, ms = C.missFrom(tgtNow, sp), ma = C.missFrom(tgtNow, actPool);   // simulated pool at 00:00 (before this day's releases)
+        st.simMiss += ms; st.actMiss += ma; st.missN++; m.simMiss += ms; m.actMiss += ma;
       }
       if (debug.indexOf(c) >= 0 && ((t0 - dStart) / DAY) % 7 < 1) log('DBG ' + c + ' ' + new Date(t0).toISOString().slice(0, 10) + ' actPool ' + (actPool == null ? '-' : actPool.toFixed(1)) + ' simPool ' + inp.projects[c].pool.v.toFixed(1) + ' rule ' + (at(x.rule, t0) || 0).toFixed(1) + ' pub ' + (x.pub ? (x.pub.at(t0) || 0).toFixed(1) : '-') + ' tgt7 ' + (p.target || 0).toFixed(1) + ' Q0 ' + Math.round(inp.projects[c].Q0) + ' sug ' + Math.round(sugMean) + ' act ' + Math.round(actMean || 0) + ' inPers ' + Math.round(inp.projects[c].inflowMean) + ' inAct ' + Math.round(meanOver(x.inflow, t0, t0 + DAY) || 0) + ' floor ' + p.floor + ' status ' + p.status + ' ' + (p.reasons || []).join(' | '));
       const mf = MF.projectMin(c, t0, null);
       if (mf && actMean != null) { st.minN++; if (sugMean >= mf.cfs - 1) st.minOk++; if (actMean >= mf.cfs - 1) st.actMinOk++; }
     });
-    const mm = MF.mainstemMin(t0, 'mid');
+    const mm = MF.mainstemMin(t0, inp.tier);
     [['salem', ms.salem, mm.salemInst, EN.POINTS.filter((x) => x.id === 'salem')[0].codes], ['albany', ms.albany, mm.albany, EN.POINTS.filter((x) => x.id === 'albany')[0].codes]].forEach(([k, srs, min, codes]) => {
       const actQ = srs ? meanOver(srs, t0 - 12 * HOUR, t0 + 12 * HOUR + 1) : null;
       if (actQ == null || min == null) return;

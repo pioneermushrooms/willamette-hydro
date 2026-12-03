@@ -86,12 +86,45 @@
       });
     }
 
+    // Conservation-season designation (js/wateryear.js): from 20 May the mean system storage 10–20 May (pools fetched
+    // once per year), before that projected from the pools now. Sets the mainstem tier unless env.tier is given.
+    function waterYear(res0) {
+      var WY = H.waterYear, D = H.drawdown;
+      if (!WY || !D) return Promise.resolve(null);
+      var rts = {}, now0 = {}, ruleNow = {};
+      codes.forEach(function (code, i) {
+        var r = res0[i], p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, pool = H.latest(d.pool || d.elev);
+        if (!r[0] || !WY.RULE_RANGE[code]) return;
+        try { rts[code] = D.makeRating(r[0].xs, r[0].ys); } catch (e) { return; }
+        now0[code] = { rt: rts[code], pool: pool ? pool.v : null };
+        ruleNow[code] = { rt: rts[code], pool: r[1] && r[1].t.length ? H.interpolate(r[1], t0) : null };
+      });
+      var y = new Date(t0 - 8 * HOUR).getUTCFullYear(), a = Date.UTC(y, 4, 10, 7), b = Date.UTC(y, 4, 21, 7);
+      var mayP = t0 >= Date.UTC(y, 4, 20, 20) ? cached('sched-wy:' + y, function () {
+        return Promise.all(Object.keys(rts).map(function (code) {
+          return H.fetchCwms(byCode[code].series.elev, a, b).then(function (s) { return [code, s]; }, function () { return [code, null]; });
+        })).then(function (list) { var o = {}; list.forEach(function (x) { if (x[1]) o[x[0]] = x[1]; }); return o; });
+      }) : Promise.resolve(null);
+      return mayP.then(function (may) {
+        var storageAt = function (t) {
+          if (Math.abs(t - t0) < DAY) { var s0 = WY.systemStorage(now0); return s0.n >= 9 ? s0.af : null; }
+          if (!may) return null;
+          var pr = {}; Object.keys(rts).forEach(function (c) { pr[c] = { rt: rts[c], pool: may[c] && may[c].t.length ? H.interpolate(may[c], t) : null }; });
+          var s = WY.systemStorage(pr); return s.n >= 9 ? s.af : null;
+        };
+        var ruleShareAt = function () { var s = WY.systemStorage(ruleNow); return s.n >= 9 && s.cap ? s.af / s.cap : null; };
+        return WY.season(t0, storageAt, ruleShareAt);
+      }, function () { return null; });
+    }
+
     var codes = E.ORDER.filter(function (c) { return byCode[c]; });
     var perProject = codes.map(function (code) {
       var p = byCode[code];
       return Promise.all([rating(p), rule(p), target(p), env.bounds === 'none' ? Promise.resolve(null) : hist(p), env.ramps === 'flat' ? Promise.resolve(null) : gage(p)]);
     });
     return Promise.all([Promise.all(perProject), gauges()]).then(function (res) {
+      return waterYear(res[0]).then(function (wy) { res.wy = wy; return res; });
+    }).then(function (res) {
       var projects = {};
       codes.forEach(function (code, i) {
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
@@ -103,7 +136,7 @@
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
       });
-      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier || 'mid', bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
+      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
     });
   }
 

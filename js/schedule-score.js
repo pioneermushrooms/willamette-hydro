@@ -21,8 +21,10 @@
  *             never a miss by itself).
  *   model     model skill: the pool predicted at 24:00 from USACE's ACTUAL releases and the inflow the schedule
  *             planned with, minus the actual pool (ft) — separates a wrong inflow / model from a different choice.
- *   target    once the window ends: the actual pool at the target date vs the governing target (hit / close /
- *             miss with the same band) — USACE often runs far from the rule curves, so it is reported apart.
+ *   target    once the window ends: the actual pool at the target date vs a FEASIBLE target (tg / tdev): the governing
+ *             target, but when it asks for a fill, no higher than the pool reachable releasing only the minimum with the
+ *             inflow that came (tf) — in a dry year the rule curve cannot be reached. Also vs the ceiling (tc / tcdev):
+ *             the rule curve, an upper limit in the conservation season, not a goal. Reported apart from the outcome.
  *
  * Browser: window.HYDRO.scheduleScores (load() reads data/schedule/scores.json). Node: module.exports.
  */
@@ -67,7 +69,8 @@
 
   /*
    * entry: { code, band, expectE (pool expected at 24:00), target, sugMean (suggested 24-h mean release),
-   *          predE (pool predicted at 24:00 from the actual releases; optional) }
+   *          predE (pool predicted at 24:00 from the actual releases; optional), feasT (feasible target, ft; optional,
+   *          default target), ceil (rule curve at the target date; optional) }
    * actual: { pool (at 24:00), outMean (actual 24-h mean release), poolT1 (actual pool at the target date; optional) }
    * -> { g: outcome, dev, err, agree, dq, model, tg, tdev } (ft / cfs, rounded)
    */
@@ -90,7 +93,10 @@
     }
     if (entry.predE != null) out.model = r2(entry.predE - actual.pool);
     if (actual.poolT1 != null && entry.target != null && b.kind === 'pool') {
-      out.tdev = r2(Math.abs(actual.poolT1 - entry.target)); out.tg = level(out.tdev, b.pool);
+      var ft = entry.feasT != null ? entry.feasT : entry.target;
+      out.tdev = r2(Math.abs(actual.poolT1 - ft)); out.tg = level(out.tdev, b.pool);
+      if (entry.feasT != null) out.tf = r2(entry.feasT);
+      if (entry.ceil != null) { out.tcdev = r2(actual.poolT1 - entry.ceil); out.tc = level(Math.abs(out.tcdev), b.pool); }
     }
     return out;
   }
@@ -111,7 +117,7 @@
   /*
    * Rolling summaries over the last n days (by date string) of days [{ date, projects: { CODE: grade }, points }].
    * -> { CODE: { n, hit, close, miss (shares), poolErr (median |err| ft), agree (share), model (median |model| ft),
-   *              tn, thit (target-date hits) }, points: { id: { n, met, right } } }
+   *              tn, thit (target-date hits vs the feasible target), chit (vs the rule-curve ceiling) }, points: { id: { n, met, right } } }
    */
   function summarize(days, n) {
     var list = days.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(-n), out = { days: list.length, from: list.length ? list[0].date : null, to: list.length ? list[list.length - 1].date : null, projects: {}, points: {} };
@@ -119,13 +125,14 @@
     var acc = {}, pts = {};
     list.forEach(function (d) {
       Object.keys(d.projects || {}).forEach(function (c) {
-        var g = d.projects[c], a = acc[c] || (acc[c] = { n: 0, hit: 0, close: 0, miss: 0, err: [], ag: 0, agn: 0, model: [], tn: 0, thit: 0 });
+        var g = d.projects[c], a = acc[c] || (acc[c] = { n: 0, hit: 0, close: 0, miss: 0, err: [], ag: 0, agn: 0, model: [], tn: 0, thit: 0, cn: 0, chit: 0 });
         if (!g || !g.g) return;
         a.n++; a[g.g]++;
         if (g.err != null) a.err.push(Math.abs(g.err));
         if (g.agree != null) { a.agn++; if (g.agree) a.ag++; }
         if (g.model != null) a.model.push(Math.abs(g.model));
         if (g.tg) { a.tn++; if (g.tg === 'hit') a.thit++; }
+        if (g.tc) { a.cn++; if (g.tc === 'hit') a.chit++; }
       });
       Object.keys(d.points || {}).forEach(function (id) {
         var p = d.points[id], a = pts[id] || (pts[id] = { n: 0, met: 0, rn: 0, right: 0 });
@@ -137,7 +144,7 @@
     var sh = function (x, y) { return y ? Math.round(1000 * x / y) / 1000 : null; };
     Object.keys(acc).forEach(function (c) {
       var a = acc[c];
-      out.projects[c] = { n: a.n, hit: sh(a.hit, a.n), close: sh(a.close, a.n), miss: sh(a.miss, a.n), poolErr: med(a.err), agree: sh(a.ag, a.agn), model: med(a.model), tn: a.tn, thit: sh(a.thit, a.tn) };
+      out.projects[c] = { n: a.n, hit: sh(a.hit, a.n), close: sh(a.close, a.n), miss: sh(a.miss, a.n), poolErr: med(a.err), agree: sh(a.ag, a.agn), model: med(a.model), tn: a.tn, thit: sh(a.thit, a.tn), chit: sh(a.chit, a.cn) };
     });
     Object.keys(pts).forEach(function (id) { var a = pts[id]; out.points[id] = { n: a.n, met: sh(a.met, a.n), right: sh(a.right, a.rn) }; });
     return out;
