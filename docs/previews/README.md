@@ -9,7 +9,7 @@ a 12:00 check. Board data is mocked with Detroit stale and Cougar off its rule c
 |---|---|---|
 | Before | ![](schedule-before-desktop.png) | ![](schedule-before-phone.png) |
 | After | ![](schedule-after-desktop.png) | ![](schedule-after-phone.png) |
-| After, a row opened (Green Peter) | ![](schedule-after-desktop-expanded.png) | ![](schedule-after-phone-expanded.png) |
+| After, a row opened (Detroit, with its 30-day grade strip) | ![](schedule-after-desktop-expanded.png) | ![](schedule-after-phone-expanded.png) |
 
 - **Answer first:** one dense row per project. Columns:
   - the board's status light (OK, off rule in amber, stale in purple, no data);
@@ -18,7 +18,13 @@ a 12:00 check. Board data is mocked with Detroit stale and Cougar off its rule c
   - change;
   - a short why (draft / fill / hold to target, "at minimum", the noon re-plan when there is one);
   - river checkpoints: Salem, Albany, Mehama, Jefferson, met ✓ or at risk ⚠.
-- **Header, one line:** date, issue time and the 12:00 check ("1 change"). The schedules are reference only, so there is no Confirm button.
+- **Header, one line:** date, issue time, the 12:00 check ("1 change") and "30-day: N% hit". The schedules are
+  reference only, so there is no Confirm button.
+- **Accuracy** (scores from the schedule session, data/schedule/scores.json):
+  - A "Last" column shows the latest graded day per project, H / C / M (hit, close, miss: the actual pool at 24:00
+    against the pool the schedule expected).
+  - Its tooltip gives the pool error against the band, whether the release agreed with USACE's, and the model error.
+  - An opened row shows the last 30 days as a strip, with the 30-day shares.
 - **Detail on demand:** click a row to open its steps, pool → target, inflow, minimum (with its source), ramp limits,
   notes and its 12:00 check.
 - **Below the table:** the basin projections once, in one line, then collapsed Options · recompute, Methods and

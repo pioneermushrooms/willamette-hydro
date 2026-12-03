@@ -628,6 +628,15 @@ console.log('schedule view (compact)');
   sb.boardStatus = (c) => (c === 'LOP' ? { level: 'watch', label: 'BELOW INJUNCTION', reason: 'x' } : null);
   check(V._statusOf(p).level === 'watch' && V._statusOf(Object.assign({}, p, { code: 'HCR', poolT: now - 5 * 3600e3 })).level === 'stale' && V._statusOf(Object.assign({}, p, { code: 'HCR' })).level === 'pending' && V._statusOf({ error: 'x' }).level === 'low',
     'schedule: status light is the board’s (same colours); before live data only stale / no data from the schedule’s pool time');
+  // Accuracy: latest grade per row (H/C/M), 30-day hit share in the header, a 30-day strip in the opened row.
+  const g = (x, err, agree) => ({ g: x, dev: Math.abs(err), err, dq: -120, agree, model: 0.1, b: 0.5, bf: 200 });
+  V._setScores({ days: [{ date: '2026-11-24', projects: { LOP: g('hit', 0.1, true) } }, { date: '2026-11-25', projects: { LOP: g('miss', -1.4, false), DEX: { g: 'hit', dev: 0, err: 2, dq: 0, agree: true, model: 0, b: null, bf: 279 } } }],
+    summary: { d30: { from: '2026-10-27', to: '2026-11-25', projects: { LOP: { n: 30, hit: 0.9, close: 0.1, miss: 0, poolErr: 0.2, agree: 0.8, model: 0.1 }, DEX: { n: 10, hit: 0.5, close: 0.2, miss: 0.3, poolErr: 0.3, agree: 1, model: 0.1 } }, points: { salem: { n: 30, met: 0.9 } } } } });
+  const gc = V._gradeCell('LOP'), sl = V._scoreLine(), sp = V._strip('LOP');
+  check(/class="sc3-g miss"[^>]*>M</.test(gc) && /Nov 25: miss — pool ended −1\.40 ft from the expected \(band ±0\.50 ft\) · release differed from USACE’s/.test(gc) && /model error \+0\.10 ft/.test(gc) && /its power pool/.test(V._gradeCell('DEX')) && V._gradeCell('FOS').indexOf('—') > 0,
+    'schedule accuracy: latest grade per row as H/C/M with expected-vs-actual pool, band, agreement and model error in the tooltip');
+  check(/30-day: <b>80% hit<\/b>/.test(sl) && /Salem minimum met 90%/.test(sl) && (sp.match(/sc3-gs /g) || []).length === 2 && /sc3-gs miss/.test(sp) && /hit 90% · close 10% · miss 0%/.test(sp),
+    'schedule accuracy: 30-day hit share over all project-days in the header; 30-day grade strip and shares in the opened row');
   check(/data-sc3-row/.test(srcS) && /<details class="sc2-sec"[^>]*><summary>Options · recompute from live data/.test(srcS) && /methodsHTML\(\)/.test(srcS) && /backtestHTML\(\)/.test(srcS) && !/function scheduleHTML|function checkHTML/.test(srcS) && !/data-sc2="(un)?confirm"|sched-confirm|>Confirm</.test(srcS),
     'schedule: answer-first summary table with rows that expand to the detail; options, methods and backtest collapsed; no second full table; no Confirm (reference only)');
 }

@@ -18,7 +18,7 @@
   var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
-  var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {} };
+  var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {}, scores: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -76,27 +76,70 @@
       kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + '</span>') +
       (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
       ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
+      stripHTML(p.code) +
       (ck ? kv('12:00 check', 'pool ' + fmt(ck.expectE, 1) + ' expected / ' + fmt(ck.pool, 1) + ' now (' + signed(ck.dE, 1) + ' ft) · outflow ' + fmt(ck.expectQ) + ' / ' + fmt(ck.Q) + ' (' + signed(ck.dQ, 0) + ')') : '') +
       '</dl>';
     return h;
   }
 
-  // One dense row per project: status · project · now → by 24:00 · change · why · river checkpoints. Click a row
+  // ---- Accuracy (js/schedule-score.js, data/schedule/scores.json): outcome grades of past issued schedules ------
+
+  var GL = { hit: 'H', close: 'C', miss: 'M' };
+  function lastGrade(code) {
+    var d = st.scores && st.scores.days, i = d ? d.length - 1 : -1;
+    for (; i >= 0; i--) { var g = d[i].projects && d[i].projects[code]; if (g && g.g) return { date: d[i].date, g: g }; }
+    return null;
+  }
+  function md(date) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date || ''); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + +m[3] : date; }
+  function gradeTip(code, x) {
+    var g = x.g, band = g.b != null ? '±' + fmt(g.b, 2) + ' ft' : 'its power pool';
+    return md(x.date) + ': ' + g.g + ' — pool ended ' + signed(g.err, 2) + ' ft from the expected (band ' + band + (g.dev === 0 && g.err ? '; closer to the target than planned counts as on plan' : '') + ')' +
+      ' · release ' + (g.agree ? 'agreed with' : 'differed from') + ' USACE’s (' + signed(g.dq, 0) + ' cfs; band ' + fmt(g.bf) + ')' +
+      (g.model != null ? ' · model error ' + signed(g.model, 2) + ' ft (pool predicted from USACE’s actual releases − actual)' : '');
+  }
+  function gradeCell(code) {
+    var x = lastGrade(code);
+    if (!x) return '<span class="na">—</span>';
+    return '<span class="sc3-g ' + x.g.g + '" title="' + esc(gradeTip(code, x)) + '">' + GL[x.g.g] + '</span>';
+  }
+  // 30-day hit share over all projects (each graded project-day counts once).
+  function hit30() {
+    var s30 = st.scores && st.scores.summary && st.scores.summary.d30, n = 0, h = 0, c = 0, m = 0;
+    if (!s30) return null;
+    Object.keys(s30.projects).forEach(function (k) { var p = s30.projects[k]; n += p.n; h += p.hit * p.n; c += p.close * p.n; m += p.miss * p.n; });
+    return n ? { hit: h / n, close: c / n, miss: m / n, n: n, from: s30.from, to: s30.to, pts: s30.points || {} } : null;
+  }
+  function scoreLine() {
+    var a = hit30();
+    if (!a) return '';
+    var pts = Object.keys(a.pts).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1) + ' minimum met ' + Math.round(100 * a.pts[k].met) + '%'; }).join(', ');
+    return '<span class="sc3-sep">·</span><span class="sc3-acc" title="' + esc('Graded ' + md(a.from) + '–' + md(a.to) + ' (' + a.n + ' project-days): hit ' + Math.round(100 * a.hit) + '%, close ' + Math.round(100 * a.close) + '%, miss ' + Math.round(100 * a.miss) + '%. A grade compares the actual pool at 24:00 with the pool the schedule expected: hit within the pool band (max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; Dexter and Big Cliff inside their power pool), close within twice it.' + (pts ? ' ' + pts + '.' : '')) + '">30-day: <b>' + Math.round(100 * a.hit) + '% hit</b></span>';
+  }
+  // Expanded row: the last 30 graded days as a strip, and the 30-day shares.
+  function stripHTML(code) {
+    var d = st.scores && st.scores.days;
+    if (!d) return '';
+    var cells = d.slice(-30).map(function (x) { var g = x.projects && x.projects[code]; return g && g.g ? '<i class="sc3-gs ' + g.g + '" title="' + esc(gradeTip(code, { date: x.date, g: g })) + '"></i>' : '<i class="sc3-gs none" title="' + esc(md(x.date)) + ': not graded"></i>'; }).join('');
+    var p = st.scores.summary && st.scores.summary.d30 && st.scores.summary.d30.projects[code];
+    return '<div><dt>Last 30 days</dt><dd><span class="sc3-strip">' + cells + '</span>' + (p ? ' <span class="hint">hit ' + Math.round(100 * p.hit) + '% · close ' + Math.round(100 * p.close) + '% · miss ' + Math.round(100 * p.miss) + '% · median pool error ' + fmt(p.poolErr, 2) + ' ft · release agreed ' + Math.round(100 * p.agree) + '% · model ' + fmt(p.model, 2) + ' ft</span>' : '') + '</dd></div>';
+  }
+
+  // One dense row per project: status · project · now → by 24:00 · change · last grade · why · river. Click a row
   // for its hourly steps, the full reasoning, the minimum, ramp limits and the 12:00 check.
   function summaryHTML(s, doc, key) {
     var pts = (s.basin && s.basin.points) || [];
     var rows = s.projects.map(function (p) {
       var stt = statusOf(p), id = key + ':' + p.code;
-      if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="4" class="na">' + esc(p.error) + '</td></tr>';
+      if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="5" class="na">' + esc(p.error) + '</td></tr>';
       var d = p.release24 - p.Q0, ck = checkFor(doc, p), a = ck ? actionOf(ck) : null;
       var act = a === 'change' ? ' <span class="badge warn" title="12:00 check: off track; re-planned release">noon: ' + fmt(ck.newRelease) + '</span>' : a === 'hold' ? ' <span class="badge plain" title="12:00 check: off the expected path, but the re-plan is within the dead band; recent changes are still taking effect">noon: hold</span>' : '';
       var op = !!st.open[id];
       return '<tr class="sc3-row' + (op ? ' open' : '') + '" data-sc3-row="' + esc(id) + '" tabindex="0" aria-expanded="' + op + '"><td><span class="light ' + stt.level + '" title="' + esc(stt.label) + '"></span></td>' +
         '<th>' + esc(p.name) + '</th><td class="mono num">' + fmt(p.Q0) + ' → <b class="sc3-sug">' + fmt(p.release24) + '</b></td>' +
-        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
-        '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="5">' + detailHTML(s, p, ck) + '</td></tr>';
+        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
+        '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="6">' + detailHTML(s, p, ck) + '</td></tr>';
     }).join('');
-    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     // The basin once, in one line: each checkpoint's projected flow (minimum, risk).
     var b = s.basin || {}, river = pts.filter(function (x) { return x.projected != null; }).map(function (x) {
       return '<span class="sc3-bp' + (riskOf(x) ? ' risk' : '') + '">' + esc(x.name.replace(/^(Willamette at|Middle Fork at|Coast Fork near|McKenzie near|North Santiam at|Santiam at) /, '')) + ' ' + fmt(x.projected) + (x.minimum ? ' <span class="hint">min ' + fmt(x.minimum) + '</span>' : '') + (x.flag ? ' <span class="badge ' + (riskOf(x) ? 'warn' : 'plain') + '">' + esc(x.flag) + '</span>' : '') + '</span>';
@@ -182,7 +225,7 @@
     else {
       var s = doc.schedule, isToday = doc.date === today();
       h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
-        '<span class="sc3-sep">·</span>' + checkLine(doc) + '</div>';
+        '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + '</div>';
       h += summaryHTML(s, doc, 'i');
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
@@ -197,6 +240,7 @@
     H.http.fetchJson('data/schedule/latest.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }, 15000, 1)
       .then(function (j) { st.issued = j; st.issuedErr = null; }, function (e) { st.issuedErr = /404/.test(e.message) ? 'not published yet' : e.message; })
       .then(render);
+    if (H.scheduleScores) H.scheduleScores.load().then(function (j) { st.scores = j; }, function () { st.scores = null; }).then(render);
     H.http.fetchJson('data/schedule/backtest.json?t=' + Math.floor(Date.now() / 3600000), {}, 15000, 1)
       .then(function (j) { st.back = j; }, function () { st.back = null; }).then(render);
   }
@@ -232,5 +276,5 @@
     document.addEventListener('hydro:data', function () { if (st.el && st.issued && !st.el.closest('[hidden]')) render(); });   // lights follow the board
   }
 
-  H.views.schedule = { title: 'Automatic Schedule', render: function (el) { st.el = el; bind(); render(); load(); }, _statusOf: statusOf, _shortWhy: shortWhy, _riverCell: riverCell };
+  H.views.schedule = { title: 'Automatic Schedule', render: function (el) { st.el = el; bind(); render(); load(); }, _statusOf: statusOf, _shortWhy: shortWhy, _riverCell: riverCell, _setScores: function (j) { st.scores = j; }, _gradeCell: gradeCell, _scoreLine: scoreLine, _strip: stripHTML };
 })(typeof self !== 'undefined' ? self : this);
