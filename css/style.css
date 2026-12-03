@@ -2092,3 +2092,8 @@ html, body { overflow-x: clip; }
 .oc-table td, .oc-table th { text-align: right; }
 .oc-table th:first-child { text-align: left; }
 .oc-table tr.oc-flagged { background: rgba(255, 82, 82, 0.08); }
+.oc-h { margin: 6px 0 0; font-size: 13px; color: var(--text); font-weight: 600; letter-spacing: 0.02em; }
+.oc-chart .oc-din { stroke: var(--ok); stroke-width: 1.4; }
+.oc-chart .oc-band { fill: var(--cyan); opacity: 0.14; stroke: none; }
+.oc-k.oc-din { border-color: var(--ok); }
+.oc-unc { color: var(--muted); }

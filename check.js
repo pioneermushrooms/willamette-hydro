@@ -1618,3 +1618,21 @@ async function links() {
   const vw = fs.readFileSync(path.join(__dirname, 'js', 'views', 'outflowcheck.js'), 'utf8');
   check(/unlisted, not secret/.test(vw) && /data-view', 'x-outflow'/.test(vw), 'outflow check: the page creates its own section and says “unlisted, not secret”');
 }
+{
+  // Sub-daily: Lookout Point peaks 4,000 cfs 06–18 h and 1,000 otherwise; Dexter passes a steady 2,500 and absorbs the swing.
+  const OC = require('./js/outflowcheck.js'), HR = 3600e3, Q = 15 * 60e3, t0 = OC.dayStart('2026-11-10');
+  const rel = (t) => { const h = ((t - t0) / HR) % 24; return h >= 6 && h < 18 ? 4000 : 1000; };
+  const rating = { xs: [680, 700], ys: [0, 20000] };   // 1,000 ac-ft per ft
+  const elev = { t: [], v: [] }, dexo = { t: [], v: [] }, rep = { t: [], v: [] };
+  let S = 10000;
+  for (let t = t0 - 6 * HR; t <= t0 + 54 * HR; t += Q) { elev.t.push(t); elev.v.push(680 + S / 1000 + ((t / Q) % 2 ? 0.005 : -0.005)); dexo.t.push(t); dexo.v.push(2500); S += (rel(t) - 2500) * (Q / 1000) / 43560; }
+  for (let t = t0 - 6 * HR + HR; t <= t0 + 54 * HR; t += HR) { rep.t.push(t); rep.v.push(rel(t - HR)); }   // hour-ending stamps, as CWMS
+  const hrs = OC.hourly({ dexoIv: dexo, dexElev: elev, dexRating: rating, dv: {}, reported: rep }, t0, t0 + 48 * HR);
+  const err = hrs.filter((x) => x.best != null && x.reported != null).map((x) => Math.abs(x.best - x.reported));
+  check(hrs.length === 48 && err.length >= 46 && err.reduce((s, x) => s + x, 0) / err.length < 120 && Math.abs(hrs[8].best - 4000) < 200 && Math.abs(hrs[20].best - 1000) < 200,
+    'outflow check: hourly reconstruction (15-min DEXO + Dexter level) recovers the Lookout Point peaking pattern (MAE ' + Math.round(err.reduce((s, x) => s + x, 0) / err.length) + ' cfs with ±0.005 ft level jitter)');
+  const r6 = OC.reconstruct({ dexo, dexElev: elev, dexRating: rating }, t0, t0 + 48 * HR, 6 * HR, 0, HR);
+  check(r6.length === 8 && r6.every((x, i) => Math.abs(x.lopOut - (i % 4 === 1 || i % 4 === 2 ? 4000 : 1000)) < 160), 'outflow check: 6-hour reconstruction matches the 6-hour release blocks within 160 cfs (±1 h level smoothing across a sharp step)');
+  check(OC.CONFIG.areas.betweenDams === 9 && OC.CONFIG.areas.betweenToDexo === 10 && OC.CONFIG.dexInShift === -3 * HR && OC.CONFIG.series.dexIn === 'DEX.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV',
+    'outflow check: 9 sq mi between the dams (10 to the DEXO gauge); USACE DEX inflow (6-h trailing mean) centred by −3 h');
+}
