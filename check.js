@@ -1211,12 +1211,17 @@ async function links() {
   const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
   const inp = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
     projects: { HCR: { name: 'Hills Creek', rating: rat, pool: { v: 760, t: t0 }, Q0: 500, inflowMean: 500, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null },
-      GPR: { name: 'Green Peter', rating: rat, consBottom: 30000, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
+      GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
     gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
   const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'GPR')[0];
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
   check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 === 1300 && Math.round(salem.projected) === 8000 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
     'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Green Peter here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+  // Same shortfall in early June: the stored water must last to 1 Nov, so the raise is limited to the season's share.
+  const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.GPR.consBottom = 30000;
+  inpJ.projects.GPR.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;
+  const gJ = EN.build(inpJ).projects.filter((p) => p.code === 'GPR')[0], capJ = (45000 - 30000) / ((Date.UTC(2026, 10, 1) - tj) / 3600e3 * 3600 / 43560);
+  check(gJ.release24 - 300 > 0 && gJ.release24 - 300 <= capJ + 60 && gJ.Efinal > 744, 'engine: in June a Salem shortfall draws only the season’s share of stored water (it has to last to 1 Nov)');
   check(hcr.steps.length >= 1 && hcr.steps.every((x) => (x.from - t0) % 3600e3 === 0 && (x.to - t0) % 3600e3 === 0) && hcr.steps[0].from === t0 && hcr.steps[hcr.steps.length - 1].to === t0 + 24 * 3600e3,
     'engine: the daily table covers 00:00–24:00 in whole hours');
   const ck = EN.check(s, { HCR: { pool: { v: hcr.expect.E[12] + 0.1 }, Q0: hcr.expect.O[12] }, GPR: { pool: { v: gpr.expect.E[12] - 1 }, Q0: 300 } }, t0 + 12 * 3600e3);

@@ -49,6 +49,12 @@
     { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'], lag: { DEX: 40, FAL: 41, COT: 40, DOR: 41, CGR: 42, BLU: 40, FRN: 28, GPR: 30 }, min: 'salem' }
   ];
 
+  // Hours from t to the end of the conservation (dry) season, 1 Nov; 0 from 1 Nov to 31 Jan (flood season).
+  function seasonHours(t) {
+    var d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (m >= 10 || m === 0) return 0;
+    return Math.max(0, (Date.UTC(y, 10, 1) - t) / 3600e3);
+  }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
   function signed0(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)); }
 
@@ -178,8 +184,12 @@
       var hours = inp.hours, endS = function (r) { return simulate(r.rt, r.S0, r.inflow, r.out).S[r.out.length - 1]; };
       var room = can.map(function (r) {
         if (amount < 0) return Math.max(0, day1(r) - r.floor);
-        var bottom = r.consBottom != null ? r.consBottom : r.St;
-        return Math.max(0, (endS(r) - bottom) / (hours * AF));   // cfs that can be added for the whole window
+        // Stored water above the conservation-pool bottom is spread over the rest of the dry season (to 1 Nov),
+        // after keeping back what the project needs to hold its own minimum release that long — so a Salem
+        // shortfall in May does not empty a reservoir that still has to get through September.
+        var bottom = r.consBottom != null ? r.consBottom : r.St, left = Math.max(hours, seasonHours(inp.t0));
+        var reserve = Math.max(0, r.floor - (r.inflowMean || 0)) * left * AF;
+        return Math.max(0, (endS(r) - bottom - reserve) / (left * AF));
       });
       var sw = room.reduce(function (x, y) { return x + y; }, 0);
       if (!(sw > 0)) return 0;
