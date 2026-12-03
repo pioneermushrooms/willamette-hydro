@@ -27,6 +27,7 @@ CI (.github/workflows/check.yml) runs check.js on every push and pull request.
 | Drawdown / fill calculator | js/views/calc.js, js/drawdown.js |
 | Suggested release schedule | js/schedule-engine.js, js/schedule-core.js, js/schedule-inputs.js, js/views/schedule.js, scripts/schedule.js |
 | Schedule backtest | scripts/schedule-backtest.js → data/schedule/backtest.json |
+| Schedule accuracy (bands, noon check, daily grades) | js/schedule-score.js, scripts/schedule-score.js → data/schedule/scores.json |
 | Minimum flows (BiOp) | js/minflows.js |
 | Ramping limits below the dams (WFOP / SEIS / BiOp) | js/ramps.js |
 | Weather / basin rain outlook | js/weather.js (Open-Meteo) |

@@ -107,9 +107,12 @@ async function check(stdout) {
   const c = H.scheduleEngine.check(doc.schedule, liveBy, now);
   // What must change: re-plan from now to the same end of window.
   const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG, { hours: Math.max(24, Math.round((doc.schedule.t1 - now) / 3600e3)) }));
+  // Also project the pool if the issued release is kept (the scheduled outflow for this hour).
+  inp.hold = {};
+  c.projects.forEach((x) => { if (x.expectQ != null) inp.hold[x.code] = x.expectQ; });
   const re = H.scheduleEngine.build(inp);
   const replan = {};
-  re.projects.forEach((p) => { if (!p.error) replan[p.code] = p.release24; });
+  re.projects.forEach((p) => { if (!p.error) replan[p.code] = { release24: p.release24, Efinal: p.Efinal, holdE: p.holdE }; });
   H.scheduleEngine.decide(c, replan, 100);
   c.projects.forEach((x) => { const r = re.projects.filter((p) => p.code === x.code)[0]; if (r && !r.error && x.action === 'change') x.newSteps = r.steps; });
   doc.check = c;

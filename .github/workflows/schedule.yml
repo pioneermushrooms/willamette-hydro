@@ -31,6 +31,8 @@ jobs:
           node-version: 20
       - name: Build / check the schedule
         run: node scripts/schedule.js "${{ github.event.inputs.mode || 'auto' }}"
+      - name: Grade finished schedules (data/schedule/scores.json)
+        run: node scripts/schedule-score.js grade || echo "scoring failed (schedules still committed)"
       - name: Commit and push if changed
         run: |
           if [ -z "$(git status --porcelain -- data/schedule)" ]; then echo "no change"; exit 0; fi

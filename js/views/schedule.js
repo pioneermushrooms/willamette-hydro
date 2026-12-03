@@ -111,7 +111,7 @@
     var c = doc.check;
     if (!c) return '<span class="hint" title="The daily job checks the schedule against live data at noon">12:00 check not run yet</span>';
     var off = c.projects.filter(function (x) { return actionOf(x) === 'change'; }).length;
-    return '<span title="On track = pool within 0.3 ft of where the schedule expected it at noon and outflow within 10% (at least 50 cfs) of the scheduled flow. Off track but the re-plan is within 100 cfs / 10%: hold — recent changes take hours to days to show. Otherwise the release is re-planned from noon (noon: cfs in the row).">12:00 check ' + esc(hm(c.at)) + ': ' +
+    return '<span title="On track = pool inside its band around where the schedule expected it at noon: max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; Dexter and Big Cliff inside their power pool. The outflow difference is shown but never decides. Off its band: hold if keeping the scheduled release still ends within the band of the target (or the re-plan is within the flow band, max(200 cfs, 15%), of it); change (noon: cfs in the row) only when keeping it would miss the target by more than the band and the re-plan does better.">12:00 check ' + esc(hm(c.at)) + ': ' +
       (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
 

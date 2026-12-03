@@ -35,10 +35,10 @@
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
   var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore,
-    node ? require('./ramps.js') : root.HYDRO.ramps || null);
+    node ? require('./ramps.js') : root.HYDRO.ramps || null, node ? require('./schedule-score.js') : root.HYDRO.scheduleScores || null);
   if (node) module.exports = api;
   else root.HYDRO.scheduleEngine = api;
-})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA) {
+})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA, SS) {
   'use strict';
 
   var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
@@ -201,6 +201,7 @@
     var uc = FEEDS[code], up = uc && done[uc];
     if (up && up.out) {
       var local = localInflow(p, inp.projects[uc], t0);
+      row.local = local;
       inflow = up.out.map(function (q) { return q + local; });
       src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
     } else {
@@ -366,7 +367,13 @@
         steps: table(r, inp.t0, 24),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).
-        expect: { E: sim.E.slice(0, 25).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, 25).map(function (x) { return Math.round(x); }) }
+        expect: { E: sim.E.slice(0, 25).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, 25).map(function (x) { return Math.round(x); }),
+          I: r.inflow.slice(0, 25).map(function (x) { return Math.round(x); }), local: r.local == null ? null : Math.round(r.local) },
+        // Tolerances for checking and grading this schedule (js/schedule-score.js), set from the pool and release now.
+        band: SS ? SS.bands(code, { rt: r.rt, pool: r.pool, release: day1(r) }) : null,
+        // Pool at the end of the window if the release were held at inp.hold[code] (the noon check: keep the
+        // schedule as issued?).
+        holdE: inp.hold && inp.hold[code] != null ? Math.round(simulate(r.rt, r.S0, r.inflow, r.rampFn(r.Q0, inp.hold[code], r.out.length - 1)).E[r.out.length - 1] * 100) / 100 : null
       });
     });
     return out;
@@ -374,30 +381,47 @@
 
   /*
    * 12:00 check of an issued schedule against the live state. live: { CODE: { pool: {v,t}, Q0 } }.
-   * On track when the pool is within 0.3 ft of the expected pool and the outflow within max(50 cfs, 10%)
-   * of the scheduled outflow for the hour. -> { at, projects: [{ code, expectE, pool, dE, expectQ, Q, dQ, onTrack }] }
+   * On track when the pool is inside its band around the expected pool (js/schedule-score.js: max(0.5 ft, one day of
+   * the flow band over the pool's area); re-regulating pools: inside their power pool). The outflow difference is
+   * reported but never decides. -> { at, hour, projects: [{ code, expectE, pool, dE, expectQ, Q, dQ, band, onTrack }] }
    */
   function check(sched, live, at) {
     var h = Math.max(0, Math.min(24, Math.round((at - sched.t0) / HOUR)));
     return { at: at, hour: h, projects: sched.projects.filter(function (p) { return !p.error; }).map(function (p) {
       var l = live[p.code] || {}, eE = p.expect.E[h], eQ = p.expect.O[h], pool = l.pool ? l.pool.v : null, q = l.Q0 == null ? null : l.Q0;
       var dE = pool == null ? null : pool - eE, dQ = q == null ? null : q - eQ;
-      var onTrack = dE != null && dQ != null && Math.abs(dE) <= 0.3 && Math.abs(dQ) <= Math.max(50, 0.1 * eQ);
-      return { code: p.code, name: p.name, expectE: eE, pool: pool, dE: dE, expectQ: eQ, Q: q, dQ: dQ, onTrack: onTrack };
+      var band = p.band || (SS ? SS.bands(p.code, { release: p.release24 }) : { flow: 200, pool: 0.5, kind: 'pool' });
+      var on = SS ? SS.onTrack(band, eE, pool) : dE != null && Math.abs(dE) <= 0.5;
+      return { code: p.code, name: p.name, expectE: eE, pool: pool, dE: dE, expectQ: eQ, Q: q, dQ: dQ, band: band, target: p.target, onTrack: on === true };
     }) };
   }
 
   /*
-   * Action for each checked project given the re-plan from noon (replan: { CODE: release by 24:00 }).
-   * 'on track'; 'hold' when off track but the re-plan is within the dead band of the scheduled release
-   * (effects of recent changes still arriving); 'change' otherwise.
+   * Action for each checked project given the re-plan from noon. replan: { CODE: { release24, Efinal, holdE } } —
+   * the re-planned release, the pool it reaches by the end of the window, and the pool reached if the issued
+   * release is kept (build() with inp.hold); a plain number (release only) is accepted too.
+   *   'on track'  the pool is inside its band;
+   *   'hold'      off its band, but keeping the issued release still ends within the band of the target (or the
+   *               re-plan is within the flow band of it: the dead band — effects of recent changes still arriving);
+   *   'change'    keeping the issued release would miss the target by more than the band, and the re-plan does
+   *               better. A flow difference alone never asks for a change.
    */
   function decide(c, replan, deadband) {
     c.projects.forEach(function (x) {
-      var nr = replan[x.code];
+      var rp = replan[x.code], nr = rp == null ? null : typeof rp === 'number' ? rp : rp.release24;
       x.newRelease = nr == null ? null : nr;
-      var band = Math.max(deadband == null ? 100 : deadband, 0.1 * (x.expectQ || 0));
-      x.action = x.onTrack ? 'on track' : nr != null && x.expectQ != null && Math.abs(nr - x.expectQ) <= band ? 'hold' : nr == null ? 'check' : 'change';
+      var b = x.band || { flow: Math.max(deadband == null ? 100 : deadband, 0.1 * (x.expectQ || 0)), pool: 0.5, kind: 'pool' };
+      var flowOk = nr != null && x.expectQ != null && Math.abs(nr - x.expectQ) <= Math.max(b.flow, deadband || 0);
+      if (x.onTrack) { x.action = 'on track'; return; }
+      if (nr == null) { x.action = 'check'; return; }
+      if (rp && typeof rp === 'object' && rp.holdE != null && x.target != null) {
+        var tol = b.kind === 'power' ? Math.max(1, (b.power[1] - b.power[0]) / 2) : b.pool;
+        var missKeep = Math.abs(rp.holdE - x.target), missNew = rp.Efinal == null ? missKeep : Math.abs(rp.Efinal - x.target);
+        x.projMiss = Math.round((missKeep) * 100) / 100;
+        x.action = missKeep <= tol || flowOk || missNew >= missKeep - 0.1 ? 'hold' : 'change';
+        return;
+      }
+      x.action = flowOk ? 'hold' : 'change';
     });
     return c;
   }
