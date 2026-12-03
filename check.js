@@ -1169,3 +1169,29 @@ async function links() {
   console.log('\n' + passes + ' passed, ' + failures + ' failed' + (LIVE ? '' : '  (run with --live to test real APIs)'));
   process.exit(failures ? 1 : 0);
 }, (e) => { console.error(e); process.exit(1); });
+
+// ---- Automatic Schedule core (js/schedule-core.js) ----
+{
+  const SC = require('./js/schedule-core.js'), DAYm = 864e5, now = Date.UTC(2026, 11, 3, 12);
+  // 10 past years of daily flows: 1,000 cfs in early December, 3,000 in June.
+  const t = [], v = [];
+  for (let y = 2015; y <= 2026; y++) for (let d = 0; d < 365; d++) { const tt = Date.UTC(y, 0, 1) + d * DAYm; if (tt > now) break; t.push(tt); v.push(d > 320 ? 1000 + (y % 3) * 100 : d > 140 && d < 200 ? 3000 : 2000); }
+  const w = SC.windowStats({ t, v }, now, now + 7 * DAYm, { years: 10, now });
+  check(w && w.p10 >= 1000 && w.p90 <= 1200 && w.years.length === 10 && w.years.indexOf(2026) < 0, 'schedule: historical range uses the same calendar window in the past 10 years only');
+  const wy = SC.windowStats({ t, v }, Date.UTC(2026, 11, 28), Date.UTC(2027, 0, 4), { years: 10, now: Date.UTC(2026, 11, 28) });
+  check(wy && wy.n > 100, 'schedule: a window across the new year wraps');
+  const fc = { t: [now, now + 6 * 3600e3, now + 12 * 3600e3], v: [100, 160, 220] };
+  const hi = SC.hourlyInflow(fc, 50, now, 24);
+  check(hi.series.length === 25 && hi.series[0] === 100 && hi.series[3] === 130 && hi.series[24] === 220 && hi.source === 'mixed' && hi.fcHours === 12, 'schedule: forecast interpolated hourly, held after its end');
+  check(SC.hourlyInflow(null, 75, now, 6).series.every((x) => x === 75) && SC.hourlyInflow(null, 75, now, 6).source === 'recent', 'schedule: no forecast -> recent mean');
+  check(SC.targetElev(700, 690, 'limit').v === 690 && SC.targetElev(700, 690, 'rule').v === 700 && SC.targetElev(null, 690, 'rule').v === 690 && SC.targetElev(null, null, 'rule') === null, 'schedule: target = rule curve, or the lower of rule and published target');
+  check(SC.roundFlow(1234) === 1230 && SC.roundFlow(5432) === 5450 && SC.roundFlow(12345) === 12300, 'schedule: suggested flows rounded to 10 / 50 / 100 cfs');
+  const cp = SC.controlPoints({ DEX: { now: 2000, suggested: 2500 }, FAL: { now: 100, suggested: 100 }, COT: { now: 300, suggested: 200 } },
+    { 'middle-fork-jasper': { now: 3000, stats: { p10: 3200, p90: 4000 } }, 'coast-fork-goshen': { now: 1500, stats: { p10: 1000, p90: 1300 } } });
+  const jas = cp.filter((c) => c.id === 'middle-fork-jasper')[0], gos = cp.filter((c) => c.id === 'coast-fork-goshen')[0];
+  check(jas.delta === 500 && jas.projected === 3500 && jas.flag === '' && gos.projected === 1400 && gos.flag === 'high', 'schedule: river projection = now + upstream release changes, flagged against its historical range');
+  // A full plan through js/drawdown.js with a linear rating: pool must fall 2 ft with steady inflow.
+  const DD = require('./js/drawdown.js'), rr = DD.makeRating([700, 710], [10000, 20000]);
+  const r = DD.plan({ rating: rr, S0: rr.stor(706), St: rr.stor(704), t0: now, tEnd: now + 7 * 24 * 3600e3, Q0: 500, inflow: 500, ru: 100, rd: 100, Qmin: 300, Qmax: 2000, dtHr: 1 });
+  check(r.status === 'ok' && r.Qp > 500 && Math.abs(r.Efinal - 704) < 0.05, 'schedule: plan drops the pool to the target with a release above inflow');
+}

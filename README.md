@@ -96,6 +96,10 @@ The page never moves the view on its own during a refresh. Across a reload (your
 
 `scripts/fetch-inflow-fcst.js` copies the NW River Forecast Center's reservoir inflow forecast (text summary page `textPlot.cgi?id=<LID>&pe=QI`: observed inflow plus the ~6-hourly forecast for ~10 days, with its issue time, PST) into `data/inflow-fcst.json` every 30 minutes from `update-bpa.yml` (nwrfc.noaa.gov sends no CORS). The CWMS forecast series (`<P>.Flow-In.Inst.~6Hours.0.RFC-FCST`) are catalogued but publicly empty (checked 2026-11-28).
 
+### Automatic Schedule (#/schedule)
+
+A suggested release per project for a 3/7/14-day window: target = rule curve (or the lower of it and the published IRRM/injunction target) at the end of the window; storage from the CWMS elevation–storage rating; inflow = NWRFC forecast (else last 24 h); release solved by `js/drawdown.js` `plan()` with a ramp limit; compared with the usual release range for that time of year (p10–p90 of daily releases, same window, past 10 years); river gauges projected as today's flow + upstream release changes. Core in `js/schedule-core.js` (tested in check.js), view in `js/views/schedule.js`. Planning aid, not an operating schedule.
+
 ### USGS data source
 
 USGS data come from the **USGS Water Data API** (`api.waterdata.usgs.gov/ogcapi/v0/collections/continuous|daily/items`, CORS, no key) by default, through `usgsFetch()` in `js/data.js`, which returns the legacy WaterServices JSON shape so the parsers are unchanged. The data pill has a switch to the legacy **WaterServices** (`waterservices.usgs.gov`, retired by USGS on 2027-02-22); if the chosen source fails, the other is tried once. Remove the legacy path after February 2027.

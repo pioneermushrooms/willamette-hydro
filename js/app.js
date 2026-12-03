@@ -318,6 +318,7 @@
       state.nwps = mergeNwps(state.nwps, res[1]);
       // Share the live snapshot with other views (Teacup) — they must not refetch it.
       H.live = { snap: state.snap, nwps: state.nwps, tdg: state.tdg };
+      try { document.dispatchEvent(new CustomEvent('hydro:data')); } catch (e) { /* old browsers */ }
       document.dispatchEvent(new CustomEvent('hydro:data'));
       loadConsLimits();
       state.fetching = false;
