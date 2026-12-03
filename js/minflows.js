@@ -55,7 +55,10 @@
     CGR: { hi: 'CGR_hi', lo: 'CGR_lo' },
     DEX: { hi: 'LOPDEX_hi', lo: 'LOPDEX_lo', op: 1350 },
     LOP: { op: 1350, note: 'Lookout Point releases into Dexter; the BiOp threshold applies to the Dexter release' },
-    GPR: { op: 50, note: 'Green Peter minimum dam discharge; the Green Peter/Foster threshold applies to the Foster release' }
+    GPR: { op: 50, note: 'Green Peter minimum dam discharge; the Green Peter/Foster threshold applies to the Foster release' },
+    FOS: { hi: 'GPF_hi', lo: 'GPF_lo' },
+    BCL: { hi: 'DET_hi', lo: 'DET_lo' },
+    DET: { note: 'Detroit releases into Big Cliff; the Detroit/Big Cliff threshold applies to the Big Cliff release' }
   };
 
   // Pacific calendar month/day of t (DST-independent enough for half-month rows).
@@ -80,6 +83,7 @@
     var p = PROJECT[code];
     if (!p) return null;
     var i = rowIndex(t), col = p.col || (p.hi ? (high === false ? p.lo : p.hi) : null), biop = col ? T[col][i] : null;
+    if (biop == null && !p.op) return { cfs: 0, biop: null, op: null, level: null, src: 'no minimum at the dam itself (' + p.note + ')', note: p.note || null };
     var cfs = Math.max(biop || 0, p.op || 0);
     return { cfs: cfs, biop: biop, op: p.op || null, level: p.hi ? (high === false ? 'low' : 'high') : null,
       src: biop != null ? SRC_TRIB + ' (row from ' + rowLabel(i) + (p.hi ? ', pool ' + (high === false ? '<' : '≥') + ' 90% of rule curve' : '') + ')' + (p.op && p.op > biop ? '; project operating minimum ' + p.op + ' cfs' : '') : 'Project operating minimum ' + p.op + ' cfs (' + SRC_TRIB + ' notes)',

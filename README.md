@@ -21,7 +21,7 @@ Willamette Valley, Oregon, built on **live public data** from USGS and USACE.
 | Gage height / stage (ft) | river cards, details, Eugene trend | USGS NWIS IV | parameter `00065`, all 6 sites | **live** |
 | Water temperature | river cards | USGS NWIS IV | parameter `00010` (°C), all 6 sites | **live** (converted to °F for display, °C shown too) |
 | 24 h change | river cards | this site | difference over the last 24 h of the series | **derived** |
-| Pool elevation (ft) | reservoir cards, gauge needle, trend | USACE CWMS Data API, office NWDP | `<P>.Elev-Forebay.Inst.0.0.MIXED-REV`, all 10 projects | **live** |
+| Pool elevation (ft) | reservoir cards, gauge needle, trend | USACE CWMS Data API, office NWDP | `<P>.Elev-Forebay.Inst.0.0.MIXED-REV`, all 13 projects (incl. the Santiam: Detroit, Big Cliff, Foster) | **live** |
 | Rule curve (ft) | gauge marker, "vs rule curve", dashed trend line | USACE CWMS | `<P>.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC` (daily values incl. the coming days) | **live** |
 | vs rule curve (ft) | reservoir cards | this site | pool elevation − today's rule-curve value | **derived** |
 | Storage (ac-ft) | details | USACE CWMS | `<P>.Stor.Inst.0.0.MIXED-COMPUTED-REV` (not DEX) | **live**; Dexter **unavailable** |
@@ -115,7 +115,7 @@ Top bar (page tabs · one data pill "● LIVE · N/17 sites · HH:MM", click for
 ### Top bar, project tabs, notifications
 
 - The page tabs, the clock / data-status readout and the live-feed bell sit in one sticky top bar (`#topbar`) that stays at the top while scrolling.
-- The project panel has folder tabs (`#ws-tabs`) for the ten reservoirs (a selected river gauge gets its own tab); the active tab is bright and joins the panel. Arrow keys move between tabs.
+- The project panel has folder tabs (`#ws-tabs`) for the 13 reservoirs (a selected river gauge gets its own tab); the active tab is bright and joins the panel. Arrow keys move between tabs.
 - Toasts stack at the bottom-left (newest at the bottom, at most 5) and fade away on their own (12 s, alerts 25 s; hover pauses). Clicking one opens its project without clearing anything. Opening the bell acknowledges everything: toasts and desktop notifications close and all events are marked read.
 - Desktop notifications (opt-in in the bell panel) show whenever the page is open, with a test notification when turned on; at most 5 per batch and 5 open at once. Some browsers (e.g. Android Chrome without an installed app) do not allow page notifications; the panel says so.
 

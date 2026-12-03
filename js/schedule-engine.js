@@ -33,10 +33,17 @@
   'use strict';
 
   var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
-  var ORDER = ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'];
-  var NAMES = { HCR: 'Hills Creek', LOP: 'Lookout Point', DEX: 'Dexter', FAL: 'Fall Creek', COT: 'Cottage Grove', DOR: 'Dorena', CGR: 'Cougar', BLU: 'Blue River', FRN: 'Fern Ridge', GPR: 'Green Peter' };
-  // River control points: USGS site, NWS gauge, projects above. Long Tom (FRN) joins above Albany;
-  // the Santiam (GPR) joins between Albany and Salem.
+  // Upstream before downstream (a re-regulating project's inflow is its upstream project's schedule).
+  var ORDER = ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR', 'FOS', 'DET', 'BCL'];
+  var NAMES = { HCR: 'Hills Creek', LOP: 'Lookout Point', DEX: 'Dexter', FAL: 'Fall Creek', COT: 'Cottage Grove', DOR: 'Dorena', CGR: 'Cougar', BLU: 'Blue River', FRN: 'Fern Ridge', GPR: 'Green Peter',
+    FOS: 'Foster', DET: 'Detroit', BCL: 'Big Cliff' };
+  // Downstream project -> the storage project releasing into it. A river need is met by changing the upstream
+  // release, which passes through the downstream dam hour by hour; the downstream minimum (BiOp level set by the
+  // upstream reservoir's storage) is the upstream project's floor less the local inflow between them.
+  var FEEDS = { DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+  var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
+  // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
+  // Long Tom (FRN) joins above Albany; the Santiam (Big Cliff, Foster) joins between Albany and Salem.
   // lag: approximate travel time (hours) from each project's release to the point, from river distance at
   // roughly 3 mph — an estimate, used so a point is judged against the release that reaches it now.
   var POINTS = [
@@ -46,10 +53,27 @@
     { id: 'coburg', name: 'McKenzie near Coburg', site: '14165500', lid: null, codes: ['CGR', 'BLU'], lag: { CGR: 10, BLU: 8 } },
     { id: 'harrisburg', name: 'Willamette at Harrisburg', site: '14166000', lid: 'HARO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU'], lag: { DEX: 14, FAL: 15, COT: 14, DOR: 15, CGR: 16, BLU: 14 } },
     { id: 'albany', name: 'Willamette at Albany', site: '14174000', lid: 'ALBO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'], lag: { DEX: 30, FAL: 31, COT: 30, DOR: 31, CGR: 32, BLU: 30, FRN: 18 }, min: 'albany' },
-    { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'GPR'], lag: { DEX: 40, FAL: 41, COT: 40, DOR: 41, CGR: 42, BLU: 40, FRN: 28, GPR: 30 }, min: 'salem' }
+    { id: 'mehama', name: 'North Santiam at Mehama', site: '14183000', lid: 'MEHO3', codes: ['BCL'], lag: { BCL: 5 } },
+    { id: 'jefferson', name: 'Santiam at Jefferson', site: '14189000', lid: 'JFFO3', codes: ['BCL', 'FOS'], lag: { BCL: 14, FOS: 14 } },
+    { id: 'salem', name: 'Willamette at Salem', site: '14191000', lid: 'SLMO3', codes: ['DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'BCL', 'FOS'], lag: { DEX: 40, FAL: 41, COT: 40, DOR: 41, CGR: 42, BLU: 40, FRN: 28, BCL: 20, FOS: 20 }, min: 'salem' }
   ];
 
+  // BiOp high/low level for a project: storage at or above 90% of the rule-curve storage, judged at the storage
+  // reservoir (the upstream one for Dexter, Big Cliff, Foster). null if unknown.
+  function highLevel(code, projects) {
+    var q = projects[FEEDS[code]] || projects[code];
+    if (!q || !q.rating || !q.pool || q.ruleNow == null) return null;
+    try { var rt = D.makeRating(q.rating.xs, q.rating.ys); return rt.stor(q.pool.v) >= 0.9 * rt.stor(q.ruleNow); } catch (e) { return null; }
+  }
+
+  // Hours from t to the end of the conservation (dry) season, 1 Nov; 0 from 1 Nov to 31 Jan (flood season).
+  function seasonHours(t) {
+    var d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (m >= 10 || m === 0) return 0;
+    return Math.max(0, (Date.UTC(y, 10, 1) - t) / 3600e3);
+  }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function signed0(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)); }
 
   // Hourly simulation: S[h+1] = S[h] + (I[h] - O[h]) * AF. -> { E: [...], S: [...] } (n + 1 values)
   function simulate(rt, S0, inflow, out) {
@@ -87,20 +111,27 @@
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
     var S0, St;
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
-    row.S0 = S0; row.St = St;
+    row.S0 = S0; row.St = St; row.consBottom = p.consBottom != null ? p.consBottom : null;
     // Minimum release: published, else the lowest on record for the date.
-    var high = null;
-    if (p.ruleNow != null) { try { high = S0 >= 0.9 * rt.stor(p.ruleNow); } catch (e) { high = null; } }
+    var high = highLevel(code, inp.projects);
     var mf = MF.projectMin(code, t0, high);
     row.floor = mf ? mf.cfs : p.hist ? p.hist.min : 0;
     row.floorSrc = mf ? mf.src : p.hist ? 'lowest release on record for this time of year (no published minimum)' : 'none';
+    // An upstream project (Lookout Point, Detroit, Green Peter) must cover the downstream dam's minimum less
+    // the local inflow between them.
+    var dc = FEEDS_INTO[code], dx = dc && inp.projects[dc];
+    if (dx && dx.pool) {
+      var dmin = MF.projectMin(dc, t0, highLevel(dc, inp.projects)), dlocal = Math.max(0, (dx.inflowMean || 0) - (p.Q0 || 0));
+      if (dmin && dmin.cfs - dlocal > row.floor) { row.floor = Math.round(dmin.cfs - dlocal); row.floorSrc = (dx.name || NAMES[dc]) + '’s minimum (' + dmin.cfs + ' cfs) less its local inflow; ' + row.floorSrc; }
+    }
     if (mf && mf.note) row.floorNote = mf.note;
     // Inflow: Dexter = Lookout Point's schedule + local; else NWRFC forecast, else recent mean.
     var inflow, src;
-    if (code === 'DEX' && done.LOP && done.LOP.out) {
-      var local = Math.max(0, (p.inflowMean || 0) - (done.LOP.Q0 || 0));
-      inflow = done.LOP.out.map(function (q) { return q + local; });
-      src = 'Lookout Point’s schedule + ' + fmt(local) + ' cfs local';
+    var uc = FEEDS[code], up = uc && done[uc];
+    if (up && up.out) {
+      var local = Math.max(0, (p.inflowMean || 0) - (up.Q0 || 0));
+      inflow = up.out.map(function (q) { return q + local; });
+      src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
     } else {
       var hi = C.hourlyInflow(p.fc, p.inflowMean, t0, n);
       inflow = hi.series; src = hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
@@ -122,9 +153,14 @@
     if (prev != null && isFinite(prev) && row.out) {
       var planned = row.out[Math.min(24, row.out.length - 1)], band = Math.max(inp.deadband == null ? 100 : inp.deadband, 0.1 * prev);
       if (Math.abs(planned - prev) <= band && prev >= row.floor) {
-        row.out = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
-        row.held = { prev: prev, planned: planned };
-        row.reasons.push('Held at yesterday’s planned ' + fmt(prev) + ' cfs (today’s plan ' + fmt(planned) + ' cfs is within ' + fmt(band) + ' cfs; recent changes are still taking effect).');
+        var held = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
+        var eHeld = simulate(rt, S0, inflow, held).E, ePlan = simulate(rt, S0, inflow, row.out).E;
+        var missHeld = Math.abs(eHeld[eHeld.length - 1] - tgt.v), missPlan = Math.abs(ePlan[ePlan.length - 1] - tgt.v);
+        if (missHeld <= missPlan + 0.5) {   // a hold that misses the target by another half foot or more is not kept
+          row.out = held;
+          row.held = { prev: prev, planned: planned };
+          row.reasons.push('Held at yesterday’s planned ' + fmt(prev) + ' cfs (today’s plan ' + fmt(planned) + ' cfs is within ' + fmt(band) + ' cfs; recent changes are still taking effect).');
+        }
       }
     }
     return row;
@@ -148,23 +184,46 @@
       });
       return { now: gg.now == null ? null : gg.now, delta: delta, projected: gg.now == null ? null : Math.max(0, gg.now + delta), arrives: inp.t0 + (24 + maxLag) * HOUR };
     };
+    // Raise (amount > 0) or cut (amount < 0) releases above a river point.
+    //  - Dexter re-regulates Lookout Point: water for the river comes from Lookout Point's storage and passes
+    //    through Dexter (Dexter's release moves with it).
+    //  - A raise draws only on storage above each project's conservation-pool bottom (or above its target where
+    //    none is published), spread in proportion to that water and capped so the pool stays above it over the
+    //    window. What cannot be supplied is returned as a shortfall (it would need the Santiam projects, Detroit
+    //    and Foster, which are not modeled).
+    //  - A cut is spread by how far each release is above its minimum, never below it.
     var adjust = function (codes, amount, why) {
-      // amount > 0: raise, weighted by storage above target (spare water), else by current release;
-      // amount < 0: cut, weighted by how far each release is above its minimum.
-      var can = codes.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
+      var list = [];   // a downstream re-regulating project is moved through its upstream reservoir
+      codes.forEach(function (c) { var u = FEEDS[c] && rows[FEEDS[c]] && rows[FEEDS[c]].out ? FEEDS[c] : c; if (list.indexOf(u) < 0) list.push(u); });
+      var can = list.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
       if (!can.length) return 0;
-      var w = can.map(function (r) { return amount > 0 ? Math.max(0, r.S0 - r.St) : Math.max(0, day1(r) - r.floor); });
-      var sw = w.reduce(function (a, b) { return a + b; }, 0);
-      if (!(sw > 0)) { if (amount < 0) return 0; w = can.map(function (r) { return Math.max(1, r.Q0); }); sw = w.reduce(function (a, b) { return a + b; }, 0); }
-      var moved = 0;
+      var hours = inp.hours, endS = function (r) { return simulate(r.rt, r.S0, r.inflow, r.out).S[r.out.length - 1]; };
+      var room = can.map(function (r) {
+        if (amount < 0) return Math.max(0, day1(r) - r.floor);
+        // Stored water above the conservation-pool bottom is spread over the rest of the dry season (to 1 Nov),
+        // after keeping back what the project needs to hold its own minimum release that long — so a Salem
+        // shortfall in May does not empty a reservoir that still has to get through September.
+        var bottom = r.consBottom != null ? r.consBottom : r.St, left = Math.max(hours, seasonHours(inp.t0));
+        var reserve = Math.max(0, r.floor - (r.inflowMean || 0)) * left * AF;
+        return Math.max(0, (endS(r) - bottom - reserve) / (left * AF));
+      });
+      var sw = room.reduce(function (x, y) { return x + y; }, 0);
+      if (!(sw > 0)) return 0;
+      var want = amount > 0 ? Math.min(amount, sw) : Math.max(amount, -sw), moved = 0;
       can.forEach(function (r, i) {
-        var share = amount * w[i] / sw;
-        if (amount < 0) share = Math.max(share, r.floor - day1(r));
-        if (!share) return;
-        var target = day1(r) + share;
+        var share = want * room[i] / sw;
+        if (Math.abs(share) < 1) return;
+        var before = r.out, target = day1(r) + share;
         r.out = rampTo(r.Q0, target, inp.ramp, r.out.length - 1);
         r.basin = (r.basin || 0) + share; moved += share;
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
+        var d = FEEDS_INTO[r.code] && rows[FEEDS_INTO[r.code]];
+        if (d && d.out) {   // the change passes through the downstream dam, hour by hour
+          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
+          d.inflow = d.inflow.map(function (q, h) { return h < r.out.length ? q + r.out[h] - before[h] : q; });
+          d.basin = (d.basin || 0) + share;
+          d.reasons.push('Passes ' + signed0(share) + ' cfs from ' + r.name + ' for ' + why + '.');
+        }
       });
       return moved;
     };
@@ -178,8 +237,10 @@
     ['albany', 'salem'].forEach(function (id) {
       var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
       if (pt.minimum != null && pr.projected != null && pr.projected < pt.minimum) {
-        var moved = adjust(pt.codes, pt.minimum - pr.projected, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
-        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it.');
+        var need = pt.minimum - pr.projected;
+        var moved = adjust(pt.codes, need, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
+        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it' +
+          (need - moved > 50 ? '; ' + fmt(need - moved) + ' cfs short — more would spend these reservoirs’ stored water faster than it has to last (to 1 Nov) or draw them below their conservation pools' : '') + '.');
       }
     });
     pts.forEach(function (pt) {
@@ -265,5 +326,5 @@
     return c;
   }
 
-  return { ORDER: ORDER, NAMES: NAMES, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide };
+  return { ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide };
 });

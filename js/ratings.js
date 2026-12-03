@@ -29,7 +29,7 @@
   var USGS = 'https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=';
   var TTL_MS = 7 * 24 * 3600 * 1000;
   var CACHE_PREFIX = 'wvhd:rating:v1:';
-  var CODES = ['LOP', 'HCR', 'DEX', 'FAL', 'GPR', 'CGR', 'BLU', 'FRN', 'COT', 'DOR'];
+  var CODES = ['LOP', 'HCR', 'DEX', 'FAL', 'GPR', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'BCL', 'FOS'];
   // Spillway ratings verified for these eight; Fall Creek and Blue River list only storage and area
   // (CWMS ids follow the same pattern but were not verified from this environment).
   var SPILLWAY_CODES = ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'FRN', 'COT', 'DOR'];
@@ -82,7 +82,8 @@
     { site: '14151000', name: 'FALO · below Fall Creek', below: 'FAL' },
     { site: '14159500', name: 'CGRO · below Cougar', below: 'CGR' },
     { site: '14162200', name: 'BLUO · below Blue River', below: 'BLU' },
-    { site: '14187200', name: 'FOSO · below Foster (Green Peter)', below: 'GPR' },
+    { site: '14187200', name: 'FOSO · below Foster', below: 'FOS' },
+    { site: '14181500', name: 'NIAO · below Big Cliff (N Santiam at Niagara)', below: 'BCL' },
     { site: '14153500', name: 'COTO · below Cottage Grove', below: 'COT' },
     { site: '14155500', name: 'DORO · below Dorena', below: 'DOR' }
   ];

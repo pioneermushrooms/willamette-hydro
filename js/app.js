@@ -961,6 +961,8 @@
     var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote));
     var dev = e && r ? e.v - r.v : null;
     h += kv('vs rule' + S('rule'), !d ? LOADING : dev == null ? NA : signed(dev, 1), dev == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
+    var pr = d && H.poolRate(poolOf(d));
+    h += kv('Pool rate', !d ? LOADING : pr ? rateText(pr) : NA, pr ? 'ft/hr' : '', pr ? (pr.v > 0.005 ? 'rate-up' : pr.v < -0.005 ? 'rate-dn' : '') + (isStale(pr.t) ? ' is-stale' : '') : '', pr ? rateTip(pr) : 'Not enough recent pool readings for a rate');
     if (p.cons) {
       var pf = st ? H.percentFull(p, st.v) : null;
       var stS = st && isStale(st.t);
@@ -1221,6 +1223,7 @@
       return listRow(p,
         cell(el ? fmt(el.v, 1) + ageChip(el.t, true) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
+        rateCell(d && poolOf(d)) +
         cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
         cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') +
         netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
@@ -1246,6 +1249,17 @@
     var cls = old ? 'is-stale' : Math.abs(n) >= lim ? (n > 0 ? 'net-up' : 'net-dn') : '';
     return cell(signed(n, 0) + (old ? ageChip(Math.min(inn.t, out.t), true) : ''), cls,
       'Inflow ' + fmt(inn.v, 0) + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
+  }
+
+  // Pool rate of change, ft/hr (fitted over the last 6 h; js/data.js poolRate).
+  function rateText(pr) { return (pr.v > 0.005 ? '+' : pr.v < -0.005 ? '−' : '±') + fmt(Math.abs(pr.v), 2); }
+  function rateTip(pr) {
+    return 'Pool ' + (pr.v > 0.005 ? 'rising' : pr.v < -0.005 ? 'falling' : 'steady') + ' ' + fmt(Math.abs(pr.v), 3) + ' ft/hr (' + rateText({ v: pr.v * 24 }) + ' ft/day) · slope of ' + pr.n + ' readings over the last ' + fmt(pr.hours, 1) + ' h, to ' + stamp(pr.t);
+  }
+  function rateCell(s) {
+    var pr = H.poolRate(s);
+    if (!pr) return cell('<span class="na">—</span>', '', 'Not enough recent pool readings for a rate');
+    return cell(rateText(pr), (pr.v > 0.005 ? 'rate-up' : pr.v < -0.005 ? 'rate-dn' : '') + (isStale(pr.t) ? ' is-stale' : ''), rateTip(pr));
   }
 
   function belowCell(p) {
@@ -2056,6 +2070,8 @@
       '<div><dt>Min</dt><dd>' + fmt(lo2, M.dec) + ' ' + M.unit + '</dd></div>' +
       '<div><dt>Max</dt><dd>' + fmt(hi2, M.dec) + ' ' + M.unit + '</dd></div>' +
       '<div><dt>Change in window</dt><dd>' + signed(ch, M.dec) + ' ' + M.unit + '</dd></div>';
+    var mpr = M.res ? H.poolRate({ t: M.t, v: M.v }) : null;
+    if (mpr) stats += '<div title="' + esc(rateTip(mpr)) + '"><dt>Pool rate (6 h)</dt><dd class="' + (mpr.v > 0.005 ? 'rate-up' : mpr.v < -0.005 ? 'rate-dn' : '') + '">' + rateText(mpr) + ' ft/hr</dd></div>';
     if (M.res && M.rt.length) {
       var rNow = H.interpolate({ t: M.rt, v: M.rv }, M.t[n - 1]);
       if (rNow != null) stats += '<div><dt>vs rule curve</dt><dd>' + signed(M.v[n - 1] - rNow, 1) + ' ft</dd></div>';

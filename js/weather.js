@@ -44,7 +44,10 @@
     BLU: { area: 88, pts: [[44.17, -122.33], [44.23, -122.24]], snotel: 'McKenzie' },
     FRN: { area: 252, pts: [[44.12, -123.30], [44.00, -123.38]], snotel: null },
     COT: { area: 104, pts: [[43.72, -123.05], [43.62, -122.98]], snotel: 'Coast Fork Willamette' },
-    DOR: { area: 265, pts: [[43.78, -122.96], [43.70, -122.75]], snotel: 'Coast Fork Willamette' }
+    DOR: { area: 265, pts: [[43.78, -122.96], [43.70, -122.75]], snotel: 'Coast Fork Willamette' },
+    DET: { area: 438, pts: [[44.72, -122.22], [44.66, -121.95]], snotel: null },
+    BCL: { area: 451, pts: [[44.75, -122.28], [44.72, -122.22]], snotel: null },
+    FOS: { area: 494, pts: [[44.41, -122.62], [44.38, -122.40]], snotel: null }
   };
   var CODES = Object.keys(BASINS);
 

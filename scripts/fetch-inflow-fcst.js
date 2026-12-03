@@ -24,7 +24,8 @@ const URL = (lid) => 'https://www.nwrfc.noaa.gov/station/flowplot/textPlot.cgi?i
 // Project -> NWRFC dam IDs to try (first that returns a forecast wins). Verified: COT, LOP, CGR, BLU, FRN.
 const SITES = {
   HCR: ['HCRO3', 'HCDO3'], LOP: ['LOPO3'], DEX: ['DEXO3', 'LDXO3'], FAL: ['FALO3', 'FCLO3'], GPR: ['GPRO3'],
-  CGR: ['CGRO3'], BLU: ['BLUO3'], FRN: ['FRNO3'], COT: ['COTO3'], DOR: ['DORO3']
+  CGR: ['CGRO3'], BLU: ['BLUO3'], FRN: ['FRNO3'], COT: ['COTO3'], DOR: ['DORO3'],
+  DET: ['DETO3'], BCL: ['BCLO3'], FOS: ['FOSO3']
 };
 
 function text(s) { return s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }

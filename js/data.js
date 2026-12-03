@@ -106,6 +106,23 @@
       purpose: 'Flood control · Hydropower', hydro: true, cbt: true,
       cons: { elevBottom: 922.0, elevTop: 1010.0, storBottom: 165628, storTop: 424402 },
       map: { x: 330, y: 82, lx: 0, ly: -14, anchor: 'middle' } },
+    // Santiam projects (they reach the Willamette between Albany and Salem). Detroit releases into Big Cliff
+    // (re-regulating, like Dexter below Lookout Point); Green Peter releases into Foster. Limits are CWMS
+    // location levels checked 2026-12-03 (DET/FOS Elev and FOS Stor "Bottom/Top of Conservation", BCL
+    // "Bottom of Power" / "Top of Operating"). Detroit's 15-min computed inflow series is publicly empty;
+    // its hourly one is used.
+    { id: 'detroit', code: 'DET', name: 'Detroit', river: 'North Santiam',
+      purpose: 'Flood control · Hydropower', hydro: true, cbt: true, inflowSeries: 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV',
+      cons: { elevBottom: 1450.0, elevTop: 1563.5, storBottom: 148267, storTop: 428754 },
+      map: { x: 382, y: 33, lx: 0, ly: -10, anchor: 'middle' } },
+    { id: 'big-cliff', code: 'BCL', name: 'Big Cliff', river: 'North Santiam',
+      purpose: 'Re-regulating · Hydropower', hydro: true, noStorage: true,
+      cons: null, powerPool: { elevBottom: 1182.0, elevTop: 1206.0 },
+      map: { x: 352, y: 40, lx: -9, ly: 14, anchor: 'end' } },
+    { id: 'foster', code: 'FOS', name: 'Foster', river: 'South Santiam',
+      purpose: 'Flood control · Hydropower', hydro: true,
+      cons: { elevBottom: 613.0, elevTop: 637.0, storBottom: 31100, storTop: 55901 },
+      map: { x: 296, y: 74, lx: 0, ly: 17, anchor: 'middle' } },
     { id: 'cougar', code: 'CGR', name: 'Cougar', river: 'South Fork McKenzie',
       purpose: 'Flood control · Hydropower', hydro: true,
       cons: { elevBottom: 1532.0, elevTop: 1690.0, storBottom: 52200, storTop: 189000 },
@@ -142,13 +159,14 @@
   // Elev-Tailwater series and the GPRO stage are catalogued but publicly empty (checked 2026-11-29).
   var TAILWATER = {
     LOP: { series: 'DEX.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Dexter pool', short: 'Dexter pool' },
-    GPR: { series: 'FOS.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Foster pool', short: 'Foster pool' }
+    GPR: { series: 'FOS.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Foster pool', short: 'Foster pool' },
+    DET: { series: 'BCL.Elev-Forebay.Inst.0.0.MIXED-REV', name: 'Big Cliff pool', short: 'Big Cliff pool' }
   };
   // USGS lake gage at each reservoir: water-surface elevation (62614, NGVD29, the datum of the CWMS
   // forebay series), every 15 min. Used to keep the pool current when USACE's public feed falls behind
   // (on 2026-11-29 every CWMS series stopped ~9.5 h while these stayed current). No gage at Blue River.
   var LAKE_GAGE = { HCR: '14145100', LOP: '14149000', DEX: '14149500', FAL: '14150900', GPR: '14186100',
-    CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000' };
+    CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000', DET: '14180500', FOS: '14186600' };
   var BELOW_GAGE = {
     HCR: { site: '14145500', short: 'HCRO', name: 'MF Willamette abv Salt Crk nr Oakridge' },
     DEX: { site: '14150000', short: 'DEXO', name: 'Middle Fork Willamette nr Dexter' },
@@ -157,7 +175,9 @@
     DOR: { site: '14155500', short: 'DORO', name: 'Row River nr Cottage Grove' },
     CGR: { site: '14159500', short: 'CGRO', name: 'South Fork McKenzie nr Rainbow' },
     BLU: { site: '14162200', short: 'BLUO', name: 'Blue River at Blue River' },
-    FRN: { site: '14169000', short: 'Long Tom', name: 'Long Tom River nr Alvadore' }
+    FRN: { site: '14169000', short: 'Long Tom', name: 'Long Tom River nr Alvadore' },
+    BCL: { site: '14181500', short: 'NIAO', name: 'North Santiam River at Niagara' },
+    FOS: { site: '14187200', short: 'FOSO', name: 'South Santiam River nr Foster' }
   };
 
   projects.forEach(function (p) {
@@ -171,7 +191,7 @@
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
       stor: p.noStorage ? null : { name: c + '.Stor.Inst.0.0.MIXED-COMPUTED-REV', unit: 'ac-ft' },
       out: { name: p.cbt ? c + '.Flow-Out.Ave.1Hour.1Hour.CBT-REV' : c + '.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV', unit: 'cfs' },
-      inflow: { name: c + (p.cbt ? '.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV' : '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV'), unit: 'cfs' },
+      inflow: { name: p.inflowSeries || c + (p.cbt ? '.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV' : '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV'), unit: 'cfs' },
       rule: { name: c + '.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC', unit: 'ft' },
       tail: p.tail ? { name: p.tail.series, unit: 'ft' } : null
     };
@@ -213,9 +233,12 @@
       { id: 'long-tom', label: 'LONG TOM',
         points: [[40, 345], [70, 300], [110, 255], [135, 215], [160, 175], [182, 140]],
         labelAt: [68, 332], labelRotate: -52 },
-      { id: 'santiam', label: 'M. SANTIAM / SANTIAM',
-        points: [[428, 106], [360, 90], [330, 82], [280, 70], [230, 63], [192, 60]],
-        labelAt: [262, 56], labelRotate: -6 }
+      { id: 'n-santiam', label: 'N. SANTIAM',
+        points: [[430, 26], [382, 33], [352, 40], [310, 50], [262, 58], [230, 63]],
+        labelAt: [372, 16], labelRotate: -8 },
+      { id: 'santiam', label: 'SANTIAM',
+        points: [[428, 106], [360, 90], [330, 82], [296, 74], [280, 70], [230, 63], [192, 60]],
+        labelAt: [246, 80], labelRotate: -8 }
     ],
     places: [
       { label: 'EUGENE · SPRINGFIELD', x: 228, y: 318, anchor: 'start' },
@@ -644,6 +667,24 @@
     return { t: s.t[i], v: s.v[i], q: s.q ? s.q[i] : null };
   }
 
+  /*
+   * Rate of change of a pool (ft/hr): least-squares slope of the readings in the last `hours` (default 6) up to
+   * the latest one. A fitted slope rather than last-minus-previous, because pool readings move in 0.01 ft steps
+   * and single differences jump. Needs at least 3 readings spanning 1.5 h. Returns { v, hours, n, t } or null.
+   */
+  function poolRate(s, hours) {
+    if (!s || !s.t || s.t.length < 3) return null;
+    var n = s.t.length, tEnd = s.t[n - 1], t0 = tEnd - (hours || 6) * 3600e3, xs = [], ys = [];
+    for (var i = n - 1; i >= 0 && s.t[i] >= t0; i--) if (s.v[i] != null && isFinite(s.v[i])) { xs.push((s.t[i] - tEnd) / 3600e3); ys.push(s.v[i]); }
+    if (xs.length < 3 || -xs[xs.length - 1] < 1.5) return null;
+    var mx = 0, my = 0, k;
+    for (k = 0; k < xs.length; k++) { mx += xs[k]; my += ys[k]; }
+    mx /= xs.length; my /= xs.length;
+    var sxy = 0, sxx = 0;
+    for (k = 0; k < xs.length; k++) { sxy += (xs[k] - mx) * (ys[k] - my); sxx += (xs[k] - mx) * (xs[k] - mx); }
+    return sxx > 0 ? { v: sxy / sxx, hours: -xs[xs.length - 1], n: xs.length, t: tEnd } : null;
+  }
+
   // Latest point with time <= t.
   function atOrBefore(s, t) {
     if (!s || !s.t || !s.t.length || s.t[0] > t) return null;
@@ -779,7 +820,7 @@
     parseUsgs: parseUsgs,
     fetchCwms: fetchCwms,
     loadAll: loadAll,
-    latest: latest,
+    latest: latest, poolRate: poolRate,
     atOrBefore: atOrBefore,
     interpolate: interpolate,
     freshness: freshness,

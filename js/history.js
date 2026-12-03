@@ -25,7 +25,7 @@
   var HOUR = 3600 * 1000, DAY = 24 * HOUR;
   var TZ = 'America/Los_Angeles';
   var RANGES = { '30d': 30, '6m': 182, '1y': 365 };
-  var LAKE_SITE = { HCR: '14145100', LOP: '14149000', DEX: '14149500', GPR: '14186100', CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000' };
+  var LAKE_SITE = { HCR: '14145100', LOP: '14149000', DEX: '14149500', GPR: '14186100', CGR: '14159400', FRN: '14168000', COT: '14153000', DOR: '14155000', DET: '14180500', FOS: '14186600' };
   var TTL = 30 * 60 * 1000;
   var cache = {};
 

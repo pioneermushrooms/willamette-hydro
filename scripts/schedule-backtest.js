@@ -88,7 +88,7 @@ async function main() {
       if (!sim[c]) { try { sim[c] = { S: rt.stor(actPool), Q: actQ }; } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
-      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null };
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
@@ -107,9 +107,10 @@ async function main() {
       // advance the simulated pool one day with the inflow that actually came
       const inflowH = hourly(x.inflow, t0, 24);
       let S = sim[c].S;
-      if (c === 'DEX' && sim.LOP && sim.LOP.day) {   // Dexter's real inflow = Lookout Point release + local; use the simulated Lookout Point release
-        const lopAct = hourly(data.LOP.out, t0, 24);
-        for (let h = 0; h < 24; h++) { const local = Math.max(0, (inflowH[h] || 0) - (lopAct[h] || 0)); S += ((sim.LOP.day[h] || 0) + local - q24[h]) * AF; }
+      const uc = EN.FEEDS[c];
+      if (uc && sim[uc] && sim[uc].day && data[uc]) {   // a re-regulating dam's real inflow = upstream release + local; use the simulated upstream release
+        const upAct = hourly(data[uc].out, t0, 24);
+        for (let h = 0; h < 24; h++) { const local = Math.max(0, (inflowH[h] || 0) - (upAct[h] || 0)); S += ((sim[uc].day[h] || 0) + local - q24[h]) * AF; }
       } else for (let h = 0; h < 24; h++) S += ((inflowH[h] || 0) - q24[h]) * AF;
       sim[c] = { S: Math.max(rt.storMin, Math.min(rt.storMax, S)), Q: q24[23], day: q24 };
       // scores
