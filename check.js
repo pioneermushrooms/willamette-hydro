@@ -591,6 +591,16 @@ console.log('map dams');
   // The glyph angle: across a horizontal river the wall is vertical.
   const H0 = require('./js/data.js'), dams = H0.projects.filter((p) => /Re-regulating/.test(p.purpose || '')).map((p) => p.code).sort().join();
   check(dams === 'BCL,DEX', 'map: the re-regulating dams (smaller glyph) are Big Cliff and Dexter');
+  // Label boxes (approx. 6.4 px per character at 10.5 px mono, 9 px tall above the baseline) must not overlap each
+  // other or sit on a dam glyph (±11 px around the dam).
+  const allN = H0.projects.concat(H0.stations).filter((e) => e.map), box = (e) => {
+    const w = 6.4 * (e.short || e.name).length, x0 = e.map.x + e.map.lx - (e.map.anchor === 'end' ? w : e.map.anchor === 'middle' ? w / 2 : 0), y1 = e.map.y + e.map.ly;
+    return { x0, x1: x0 + w, y0: y1 - 9, y1, n: e.code || e.id };
+  };
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, bx = allN.map(box), clash = [];
+  bx.forEach((a, i) => bx.forEach((b, j) => { if (j > i && hit(a, b)) clash.push(a.n + '/' + b.n); }));
+  H0.projects.forEach((d) => bx.forEach((b) => { if (b.n !== d.code && hit(b, { x0: d.map.x - 11, x1: d.map.x + 11, y0: d.map.y - 11, y1: d.map.y + 11 })) clash.push(b.n + ' on ' + d.code); }));
+  check(clash.length === 0, 'map: no label overlaps another label or sits on a dam glyph' + (clash.length ? ' — ' + clash.join(', ') : ''));
   const idxM = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), lgM = idxM.slice(idxM.indexOf('<ul class="map-legend">'), idxM.indexOf('</ul>', idxM.indexOf('<ul class="map-legend">')));
   check(/\.map-legend \{[^}]*flex-direction: column/.test(cssM) && /class="lg-dam" x="-11"/.test(lgM) && /class="lg-dam rereg"/.test(lgM) && /class="lg-station"/.test(lgM) && (lgM.match(/<li>/g) || []).length === 6,
     'map: legend one item per line, below the map, with the dam, re-regulating dam and gauge glyphs and the status lights');

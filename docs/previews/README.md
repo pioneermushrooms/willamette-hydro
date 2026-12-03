@@ -15,6 +15,9 @@ Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hid
 - **Gauges:** smaller circles (r 5.5), with a thin, darker outline.
 - **Labels:** dams bold and bright, gauges lighter and muted.
 - **Selected, hover and status states:** unchanged. The hover outline now also reaches gauges.
+- **Labels:** the Santiam cluster is untangled. Green Peter is below-right of its dam, Detroit above-left, and the
+  SANTIAM river label is moved off the Foster dam. A test now checks that no label overlaps another label or a dam
+  glyph.
 - **Legend:** stays below the map, so it never covers it. One item per line, with the new dam, re-regulating dam and
   gauge glyphs, then the status lights and the fire markers.
 

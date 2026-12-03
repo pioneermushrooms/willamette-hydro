@@ -105,7 +105,7 @@
     { id: 'green-peter', code: 'GPR', name: 'Green Peter', river: 'Middle Santiam',
       purpose: 'Flood control · Hydropower', hydro: true, cbt: true,
       cons: { elevBottom: 922.0, elevTop: 1010.0, storBottom: 165628, storTop: 424402 },
-      map: { x: 330, y: 82, lx: 0, ly: -14, anchor: 'middle' } },
+      map: { x: 330, y: 82, lx: 10, ly: 19, anchor: 'start' } },
     // Santiam projects (they reach the Willamette between Albany and Salem). Detroit releases into Big Cliff
     // (re-regulating, like Dexter below Lookout Point); Green Peter releases into Foster. Limits are CWMS
     // location levels checked 2026-12-03 (DET/FOS Elev and FOS Stor "Bottom/Top of Conservation", BCL
@@ -114,7 +114,7 @@
     { id: 'detroit', code: 'DET', name: 'Detroit', river: 'North Santiam',
       purpose: 'Flood control · Hydropower', hydro: true, cbt: true, inflowSeries: 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV',
       cons: { elevBottom: 1450.0, elevTop: 1563.5, storBottom: 148267, storTop: 428754 },
-      map: { x: 382, y: 33, lx: 0, ly: -10, anchor: 'middle' } },
+      map: { x: 382, y: 33, lx: -11, ly: -7, anchor: 'end' } },
     { id: 'big-cliff', code: 'BCL', name: 'Big Cliff', river: 'North Santiam',
       purpose: 'Re-regulating · Hydropower', hydro: true, noStorage: true,
       cons: null, powerPool: { elevBottom: 1182.0, elevTop: 1206.0 },
@@ -238,7 +238,7 @@
         labelAt: [372, 16], labelRotate: -8 },
       { id: 'santiam', label: 'SANTIAM',
         points: [[428, 106], [360, 90], [330, 82], [296, 74], [280, 70], [230, 63], [192, 60]],
-        labelAt: [246, 80], labelRotate: -8 }
+        labelAt: [214, 78], labelRotate: -8 }
     ],
     places: [
       { label: 'EUGENE · SPRINGFIELD', x: 228, y: 318, anchor: 'start' },
