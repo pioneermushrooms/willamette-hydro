@@ -581,6 +581,18 @@ console.log('snow and runoff outlook');
     'snowmelt: one runoff line in the basin rain column and a forward line in the snow card (no new card or chips); script loads before app.js');
 }
 
+console.log('map dams');
+{
+  const appM = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cssM = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/function riverAngle\(x, y\)/.test(appM) && /rotate\(' \+ \(damAngle\[e\.id\] \+ 90\)/.test(appM) && /rr \? 16 : 22, T = rr \? 7 : 9/.test(appM) && /<circle class="body" r="5\.5"\/>/.test(appM),
+    'map: dams drawn as a wall across the river (rotated to the nearest river segment), smaller for re-regulating dams; gauges smaller circles');
+  check(/\.node\.dam \.node-label \{[^}]*font-weight: 800/.test(cssM) && /\.node\.station \.node-label \{[^}]*font-weight: 500/.test(cssM) && /\.node\.station \.body \{[^}]*stroke-width: 1\.2/.test(cssM) && /\.node\.station:hover \.body/.test(cssM),
+    'map: dam labels heavier than gauge labels; gauges recede; hover outline reaches gauges too');
+  // The glyph angle: across a horizontal river the wall is vertical.
+  const H0 = require('./js/data.js'), dams = H0.projects.filter((p) => /Re-regulating/.test(p.purpose || '')).map((p) => p.code).sort().join();
+  check(dams === 'BCL,DEX', 'map: the re-regulating dams (smaller glyph) are Big Cliff and Dexter');
+}
+
 console.log('events');
 {
   const EV = require('./js/events.js'), Hr = 3600e3, NOW = Date.UTC(2026, 10, 28, 18);

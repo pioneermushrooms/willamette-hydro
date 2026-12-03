@@ -5,6 +5,8 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the basin-map dam glyphs (branch `claude/ui-map-dams`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
+- [ ] Basin map: the Big Cliff and Green Peter labels overlap (already before the dam redesign) — (area: ui)
 - [ ] Review the estimated Dexter inflow beside USACE's (branch `claude/ui-dex-inflow-est`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Review the estimated Lookout Point release beside the reported one (branch `claude/ui-outflow-est`; screenshots in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Lookout Point's reported release (LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV) runs ~90–110 cfs below every mass balance all year (DEXO + ΔS Dexter; gauged inflow − ΔS; USACE's own DEX computed inflow is 110 cfs above it). Likely unmetered leakage / fish or station water; ask USACE or check against BPA generation. Unverified lead: USGS SIR 2023-5085 (CE-QUAL-W2 Lookout Point water balance) — read it when pubs.usgs.gov is reachable — (area: data)

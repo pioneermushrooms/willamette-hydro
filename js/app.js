@@ -774,19 +774,41 @@
     });
   }
 
+  // Direction of the river at a dam (degrees, from the nearest segment of the map's river polylines), so the dam wall
+  // can be drawn across the flow. Cached per node.
+  var damAngle = {};
+  function riverAngle(x, y) {
+    var best = null, bd = Infinity;
+    H.basinMap.rivers.forEach(function (rv) {
+      for (var i = 1; i < rv.points.length; i++) {
+        var a = rv.points[i - 1], b = rv.points[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+        var u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), px = a[0] + u * dx - x, py = a[1] + u * dy - y, d = px * px + py * py;
+        if (d < bd) { bd = d; best = Math.atan2(dy, dx) * 180 / Math.PI; }
+      }
+    });
+    return best == null ? 0 : best;
+  }
+  // Dam glyph: a wall across the river (bar, long side across the flow), smaller for the re-regulating dams;
+  // the status colour is the core. Gauges stay small circles.
+  function damGlyph(e) {
+    if (damAngle[e.id] == null) damAngle[e.id] = riverAngle(e.map.x, e.map.y);
+    var rr = /Re-regulating/.test(e.purpose || ''), L = rr ? 16 : 22, T = rr ? 7 : 9;
+    return '<g transform="rotate(' + (damAngle[e.id] + 90).toFixed(1) + ')"><rect class="body' + (rr ? ' rereg' : '') + '" x="' + (-L / 2) + '" y="' + (-T / 2) + '" width="' + L + '" height="' + T + '" rx="1.5"/></g>';
+  }
+
   function renderMapNodes() {
     var s = '', focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('.node');
     var focusId = focused ? focused.getAttribute('data-id') : null;
     all.forEach(function (e) {
       var dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId;
       var label = (dam ? 'Dam: ' : 'USGS gauge: ') + e.name + ', ' + st.label.toLowerCase();
-      s += '<g class="node ' + (dam ? 'dam' : 'station') + (sel ? ' selected' : '') + '" data-id="' + e.id + '" tabindex="0" role="button" aria-pressed="' + sel +
+      s += '<g class="node ' + (dam ? 'dam' : 'station') + (dam && /Re-regulating/.test(e.purpose || '') ? ' rereg' : '') + (sel ? ' selected' : '') + '" data-id="' + e.id + '" tabindex="0" role="button" aria-pressed="' + sel +
         '" aria-label="' + esc(label) + '" transform="translate(' + e.map.x + ' ' + e.map.y + ')">';
       s += '<circle class="hit" r="22"/>';
-      s += '<circle class="halo ' + st.level + '" r="7"/>';
-      s += dam ? '<rect class="body" x="-7.5" y="-7.5" width="15" height="15" rx="2"/>' : '<circle class="body" r="7"/>';
-      s += '<circle class="core ' + st.level + '" r="' + (dam ? 3.8 : 3.4) + '"/>';
-      s += '<circle class="ring" r="13"/>';
+      s += '<circle class="halo ' + st.level + '" r="' + (dam ? 7 : 6) + '"/>';
+      s += dam ? damGlyph(e) : '<circle class="body" r="5.5"/>';
+      s += '<circle class="core ' + st.level + '" r="' + (dam ? 3.4 : 2.7) + '"/>';
+      s += '<circle class="ring" r="' + (dam ? 15 : 10) + '"/>';
       s += '<text class="node-label" x="' + e.map.lx + '" y="' + e.map.ly + '" text-anchor="' + e.map.anchor + '">' + esc(e.short || e.name.toUpperCase()) + '</text>';
       s += '</g>';
     });

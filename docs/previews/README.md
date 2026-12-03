@@ -1,5 +1,21 @@
 # Previews
 
+## Basin map: dams stand out (branch `claude/ui-map-dams`, for review)
+
+Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hidden in the shots.
+
+| | Desktop (1280 px) | Phone (390 px) |
+|---|---|---|
+| Before | ![](map-dams-before-desktop.png) | ![](map-dams-before-phone.png) |
+| After | ![](map-dams-after-desktop.png) | ![](map-dams-after-phone.png) |
+
+- **Dams:** a dam wall drawn across the river, rotated to the nearest river segment. It is larger (22 × 9) with a
+  light outline, and the status colour stays as the core.
+- **Re-regulating dams** (Dexter, Big Cliff): the same glyph, smaller (16 × 7).
+- **Gauges:** smaller circles (r 5.5), with a thin, darker outline.
+- **Labels:** dams bold and bright, gauges lighter and muted.
+- **Selected, hover and status states:** unchanged. The hover outline now also reaches gauges.
+
 ## Estimated Dexter inflow beside USACE's (branch `claude/ui-dex-inflow-est`, for review)
 
 Mocked board: USACE's Dexter inflow is 2,480 cfs. The estimate is stubbed for three cases, each with a usual
