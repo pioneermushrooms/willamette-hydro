@@ -12,9 +12,9 @@
   var byCode = {};
   H.projects.forEach(function (p) { byCode[p.code] = p; });
 
-  var cfg = { days: 7, target: 'rule', bounds: 'flag', ramp: 100, years: 10 };
-  try { var saved = JSON.parse(localStorage.getItem('wvhd:schedule') || 'null'); if (saved) Object.keys(cfg).forEach(function (k) { if (saved[k] != null) cfg[k] = saved[k]; }); } catch (e) { /* defaults */ }
-  function saveCfg() { try { localStorage.setItem('wvhd:schedule', JSON.stringify(cfg)); } catch (e) { /* storage blocked */ } }
+  var cfg = { days: 7, target: 'limit', bounds: 'flag', ramp: 100, years: 10 };
+  try { var saved = JSON.parse(localStorage.getItem('wvhd:schedule2') || 'null'); if (saved) Object.keys(cfg).forEach(function (k) { if (saved[k] != null) cfg[k] = saved[k]; }); } catch (e) { /* defaults */ }
+  function saveCfg() { try { localStorage.setItem('wvhd:schedule2', JSON.stringify(cfg)); } catch (e) { /* storage blocked */ } }
 
   var st = { el: null, ratings: {}, rules: {}, targets: {}, hist: {}, gaugeHist: null, fc: null, token: 0, result: null, open: {} };
 
@@ -176,7 +176,10 @@
     if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
     row.inflowMean = C.mean(inflow); row.inflowSrc = src;
     // 'flag' (default): the release the target needs, flagged when outside the usual range; 'hist': limited to it.
-    var lim = cfg.bounds === 'hist' && hist, Qmin = lim ? hist.p10 : 0, Qmax = lim ? hist.p90 : null;
+    // Floor in every mode: never below the lowest release on record for this time of year (past N years),
+    // a stand-in for minimum-flow requirements, which are not published in a machine-readable form.
+    var lim = cfg.bounds === 'hist' && hist, Qmin = lim ? hist.p10 : hist ? hist.min : 0, Qmax = lim ? hist.p90 : null;
+    row.floor = hist ? hist.min : null;
     if (Qmax != null && Qmax <= Qmin) Qmax = Qmin + 50;
     try {
       var rr = rt.r, S0 = rr.stor(lv.pool.v), St = rr.stor(tgt.v);
@@ -187,9 +190,9 @@
       row.sched = r.schedule.map(function (x) { return x.O; });
       if (hist && row.suggested != null) row.range = row.suggested > hist.p90 ? 'high' : row.suggested < hist.p10 ? 'low' : 'in';
       if (row.range === 'high') row.notes.push('The suggested ' + fmt(row.suggested) + ' cfs is above the usual range for this time of year (' + fmt(hist.p10) + '–' + fmt(hist.p90) + ' cfs; highest ' + fmt(hist.max) + ').');
-      if (row.range === 'low') row.notes.push('The suggested ' + fmt(row.suggested) + ' cfs is below the usual range for this time of year (' + fmt(hist.p10) + '–' + fmt(hist.p90) + ' cfs; lowest ' + fmt(hist.min) + '). A minimum-flow requirement may apply.');
+      if (row.range === 'low') row.notes.push('The suggested ' + fmt(row.suggested) + ' cfs is below the usual range for this time of year (' + fmt(hist.p10) + '–' + fmt(hist.p90) + ' cfs) but not below the lowest on record (' + fmt(hist.min) + ' cfs, used as the floor). Check the minimum-flow requirement.');
       if (r.status === 'infeasible-max') row.notes.push(lim ? 'Even at the top of the usual range (' + fmt(Qmax) + ' cfs) the pool only reaches ' + fmt(r.Efinal, 1) + ' ft by ' + day(t1) + '.' : 'At the fastest ramp the pool only reaches ' + fmt(r.Efinal, 1) + ' ft by ' + day(t1) + '.');
-      if (r.status === 'infeasible-min') row.notes.push(lim ? 'Even at the bottom of the usual range (' + fmt(Qmin) + ' cfs) the pool ends at ' + fmt(r.Efinal, 1) + ' ft, below the target.' : 'Inflow is too low to hold the pool up to the target even with the release at zero.');
+      if (r.status === 'infeasible-min') row.notes.push('Inflow is too low to fill to the target in this window: at ' + (lim ? 'the bottom of the usual range' : hist ? 'the lowest release for this time of year' : 'zero release') + ' (' + fmt(Qmin) + ' cfs) the pool reaches ' + fmt(r.Efinal, 1) + ' ft by ' + day(t1) + '.');
       if (r.status === 'ramp-window') row.notes.push('The ramp limit (' + fmt(cfg.ramp) + ' cfs/hr) is too slow for this window.');
     } catch (err) { row.error = err.message || 'plan failed'; }
     return row;
@@ -197,13 +200,13 @@
 
   // ---- Rendering ---------------------------------------------------------------------------
 
-  var STATUS = { ok: ['ok', 'Reaches target'], 'infeasible-max': ['err', 'Can’t draft enough'], 'infeasible-min': ['warn', 'Falls below target'], 'ramp-window': ['err', 'Ramp too slow'] };
+  var STATUS = { ok: ['ok', 'Reaches target'], 'infeasible-max': ['err', 'Can’t draft to target'], 'infeasible-min': ['warn', 'Can’t fill to target'], 'ramp-window': ['err', 'Ramp too slow'] };
 
   function controlsHTML() {
     var opt = function (v, lab, cur) { return '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + lab + '</option>'; };
     return '<div class="sch-ctl">' +
       '<label>Planning window <select data-cfg="days">' + opt(3, '3 days', cfg.days) + opt(7, '7 days', cfg.days) + opt(14, '14 days', cfg.days) + '</select></label>' +
-      '<label>Target <select data-cfg="target">' + opt('rule', 'Rule curve', cfg.target) + opt('limit', 'Lower of rule curve and published target (IRRM / injunction)', cfg.target) + '</select></label>' +
+      '<label>Target <select data-cfg="target">' + opt('limit', 'Operating target: lower of rule curve and published IRRM / injunction target', cfg.target) + opt('rule', 'Rule curve only', cfg.target) + '</select></label>' +
       '<label>Usual release range <select data-cfg="bounds">' + opt('flag', 'Show and flag (don’t limit)', cfg.bounds) + opt('hist', 'Limit releases to it', cfg.bounds) + opt('none', 'Ignore', cfg.bounds) + '</select></label>' +
       '<label>Ramp limit <input type="number" min="10" step="10" data-cfg="ramp" value="' + cfg.ramp + '"> cfs/hr</label>' +
       '<button type="button" class="btn" data-sch="run">Recompute</button></div>';
@@ -267,7 +270,8 @@
     }
     h += controlHTML(res);
     h += '<details class="sch-method"><summary>Method and assumptions</summary><ul>' +
-      '<li><b>Target</b>: the CWMS rule curve at the end of the window' + (cfg.target === 'limit' ? ', or the published IRRM / injunction target where it is lower' : '') + '.</li>' +
+      '<li><b>Target</b>: ' + (cfg.target === 'limit' ? 'the lower of the CWMS rule curve and the published IRRM / injunction target at the end of the window (during the court-ordered deep drawdowns the published target, not the rule curve, is what the projects are run to). Projects in a deep drawdown with no published target (e.g. Fall Creek) will show a refill toward the rule curve.' : 'the CWMS rule curve at the end of the window.') + '</li>' +
+      '<li><b>Floor</b>: the suggestion never goes below the lowest daily release on record for this time of year (past ' + cfg.years + ' years), a stand-in for minimum-flow requirements.</li>' +
       '<li><b>Storage</b>: the published CWMS elevation–storage table for each project (the same one the Calculator uses).</li>' +
       '<li><b>Inflow</b>: the NWRFC inflow forecast hour by hour (held at its last value past its end); projects NWRFC does not forecast use the mean of the last 24 h of USACE computed inflow. Dexter gets Lookout Point’s planned release plus its current local inflow.</li>' +
       '<li><b>Usual release range</b>: p10–p90 of daily mean releases in the same calendar window (±10 days) over the past ' + cfg.years + ' years — the below-dam USGS gage where there is one, otherwise USACE outflow. It reflects how the project has been run, not its legal minimum or maximum. By default the suggestion is the release the target needs and is flagged when outside this range; “Limit releases to it” keeps the suggestion inside.</li>' +
