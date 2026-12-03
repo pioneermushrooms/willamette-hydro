@@ -45,14 +45,42 @@ function hourly(s, t0, n) { const o = []; for (let h = 0; h <= n; h++) { const v
 
 const DEBUG = (() => { const i = process.argv.indexOf('--debug'); return i > 0 ? process.argv[i + 1].split(',') : []; })();
 async function retry(fn, n) { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= (n || 3)) throw e; await new Promise((r) => setTimeout(r, 3000 * (i + 1))); } } }
-async function series(p, start, end) {
+// Published target from the raw location levels (kept separate so a cached run can rebuild it).
+function withPub(p, raw) {
+  const lv = raw.lv, tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, Date.now()) : null;
+  return Object.assign({}, raw, { pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null });
+}
+async function seriesRaw(p, start, end) {
   const get = (spec) => spec ? retry(() => H.history.cwmsChunks(spec, start, end).then((s) => { if (!s.t.length) throw new Error('empty ' + spec.name); return s; }), 3).catch((e) => { console.log('  ' + p.code + ' fetch failed: ' + e.message); return { t: [], v: [] }; }) : Promise.resolve({ t: [], v: [] });
   const [elev, out, inflow, rule, rt, lv] = await Promise.all([get(p.series.elev), get(p.series.out), get(p.series.inflow),
     H.fetchCwms(p.series.rule, start, end + 10 * DAY).catch(() => ({ t: [], v: [] })),
     H.ratings.load(H.ratings.cwmsDefs('storage', p.code)[0]).then((e) => e.data.kind === '1d' ? { xs: e.data.xs, ys: e.data.ys } : null).catch(() => null),
     H.levels.fetchProjectLevels(p.code).catch(() => null)]);
-  const tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, Date.now()) : null;
-  return { elev, out, inflow, rule, rating: rt, pub: entry ? { label: tg.label, at: (t) => H.levels.evalSeasonal(entry, t) } : null };
+  return { elev, out, inflow, rule, rating: rt, lv };
+}
+
+// --cache FILE (gzipped JSON): read the fetched inputs from FILE when it exists, else fetch and write it.
+// Lets the engine be tuned offline against one fixed year of data.
+const CACHE = (() => { const i = process.argv.indexOf('--cache'); return i > 0 ? process.argv[i + 1] : null; })();
+async function loadInputs(today) {
+  const zlib = require('zlib');
+  if (CACHE && fs.existsSync(CACHE)) {
+    const c = JSON.parse(zlib.gunzipSync(fs.readFileSync(CACHE)).toString());
+    const data = {};
+    EN.ORDER.forEach((code) => { if (c.raw[code]) data[code] = withPub(byCode[code], c.raw[code]); });
+    console.log('inputs from cache ' + CACHE + ' (fetched ' + new Date(c.fetchedAt).toISOString() + ')');
+    return { today: c.today, data, ms: c.ms };
+  }
+  const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY, fetchStart = dStart - 3 * DAY, fetchEnd = dEnd + 9 * DAY;
+  console.log('fetching ' + new Date(fetchStart).toISOString().slice(0, 10) + ' .. ' + new Date(fetchEnd).toISOString().slice(0, 10) + '…');
+  const raw = {}, data = {};
+  for (const code of EN.ORDER) {
+    raw[code] = await seriesRaw(byCode[code], fetchStart, fetchEnd);
+    data[code] = withPub(byCode[code], raw[code]);
+  }
+  const ms = await mainstem(fetchStart, fetchEnd).catch(() => ({ salem: null, albany: null }));
+  if (CACHE) { fs.writeFileSync(CACHE, zlib.gzipSync(JSON.stringify({ fetchedAt: Date.now(), today, days: argDays, raw, ms }))); console.log('wrote cache ' + CACHE); }
+  return { today, data, ms };
 }
 
 async function mainstem(start, end) {
@@ -63,12 +91,10 @@ async function mainstem(start, end) {
 }
 
 async function main() {
-  const today = pacificMidnight(Date.now()), dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
-  const fetchStart = dStart - 3 * DAY, fetchEnd = dEnd + 9 * DAY;
-  console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10) + ', fetching…');
-  const data = {};
-  for (const code of EN.ORDER) { data[code] = await series(byCode[code], fetchStart, fetchEnd); console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : '')); }
-  const ms = await mainstem(fetchStart, fetchEnd).catch(() => ({ salem: null, albany: null }));
+  const inputs = await loadInputs(pacificMidnight(Date.now())), today = inputs.today, data = inputs.data, ms = inputs.ms;
+  const dEnd = today - 8 * DAY, dStart = dEnd - (argDays - 1) * DAY;
+  console.log('backtest ' + new Date(dStart).toISOString().slice(0, 10) + ' .. ' + new Date(dEnd).toISOString().slice(0, 10));
+  for (const code of EN.ORDER) console.log(code + ': elev ' + data[code].elev.t.length + ', out ' + data[code].out.t.length + ', inflow ' + data[code].inflow.t.length + ', rule ' + data[code].rule.t.length + (data[code].rating ? '' : ' NO RATING') + (data[code].pub ? ', target ' + data[code].pub.label : ''));
   const rts = {};
   EN.ORDER.forEach((c) => { if (data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
 
