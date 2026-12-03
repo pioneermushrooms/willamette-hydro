@@ -1,0 +1,39 @@
+name: probe
+on: { push: { branches: [claude/hourly-pool-data-retrieval-1m4bt8], paths: ['.github/workflows/probe.yml'] }, workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CWMS catalog and samples
+        run: |
+          set +e
+          A='Accept: application/json;version=2'
+          for P in DET BCL FOS; do
+            echo "=== catalog $P"
+            curl -s -m 60 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/catalog/TIMESERIES?office=NWDP&like=${P}%5C..*&page-size=500" | jq -r '.entries[]? | .name' | grep -Ei 'Elev-Forebay|Stor|Flow-Out|Flow-In|RuleCurve|Elev-Tail|Flow-Gen|Flow-Spill' | head -60
+          done
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ); ago=$(date -u -d '-2 day' +%Y-%m-%dT%H:%M:%SZ)
+          for N in DET.Elev-Forebay.Inst.0.0.MIXED-REV DET.Stor.Inst.0.0.MIXED-COMPUTED-REV DET.Flow-Out.Ave.1Hour.1Hour.CBT-REV DET.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV DET.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV DET.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC \
+                   BCL.Elev-Forebay.Inst.0.0.MIXED-REV BCL.Flow-Out.Ave.1Hour.1Hour.CBT-REV BCL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV BCL.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV \
+                   FOS.Elev-Forebay.Inst.0.0.MIXED-REV FOS.Stor.Inst.0.0.MIXED-COMPUTED-REV FOS.Flow-Out.Ave.1Hour.1Hour.CBT-REV FOS.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV FOS.Flow-In.Ave.15Minutes.6Hours.CBT-COMPUTED-REV FOS.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC; do
+            r=$(curl -s -m 60 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=$N&begin=$ago&end=$now")
+            echo "TS $N n=$(echo "$r" | jq '.values|length' 2>/dev/null) last=$(echo "$r" | jq -c '.values[-1]' 2>/dev/null) unit=$(echo "$r" | jq -r '.units' 2>/dev/null)"
+          done
+          for P in DET BCL FOS; do
+            echo "=== levels $P"
+            curl -s -m 60 -H 'Accept: application/json;version=2' "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=${P}.*&page-size=200" | jq -r '.levels[]? | "\(.["location-level-id"]) \(.["constant-value"] // "seasonal") \(.["level-units-id"] // "")"' | grep -Ei 'Conserv|Power|Target|Interim|Injunction|Minimum|Full' | head -30
+          done
+          echo "=== ratings DET/FOS"
+          curl -s -m 60 -H 'Accept: application/json;version=2' "https://cwms-data.usace.army.mil/cwms-data/ratings/spec?office=NWDP&rating-id-mask=DET.*" | jq -r '.specs[]?["rating-spec-id"]' | head
+          curl -s -m 60 -H 'Accept: application/json;version=2' "https://cwms-data.usace.army.mil/cwms-data/ratings/spec?office=NWDP&rating-id-mask=FOS.*" | jq -r '.specs[]?["rating-spec-id"]' | head
+          curl -s -m 60 -H 'Accept: application/json;version=2' "https://cwms-data.usace.army.mil/cwms-data/ratings/spec?office=NWDP&rating-id-mask=GPR.*" | jq -r '.specs[]?["rating-spec-id"]' | head
+      - name: USGS sites
+        run: |
+          set +e
+          for S in 14180300 14181500 14181750 14182500 14183000 14184100 14186100 14186900 14187200 14187500 14189000 14174000 14191000; do
+            r=$(curl -s -m 60 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items?monitoring_location_id=USGS-$S&time=PT3H&f=json&limit=200")
+            echo "USGS $S name=$(curl -s -m 30 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-$S?f=json" | jq -r '.properties.monitoring_location_name') params=$(echo "$r" | jq -r '[.features[].properties.parameter_code]|unique|join(",")') last=$(echo "$r" | jq -r '[.features[]|select(.properties.parameter_code=="00060" or .properties.parameter_code=="62614")|.properties.value]|last')"
+          done
+      - name: NWPS
+        run: |
+          for L in DETO3 MEHO3 JFFO3 SNTO3 WTRO3 SLMO3 ALBO3 FOSO3; do echo "$L $(curl -s -m 30 https://api.water.noaa.gov/nwps/v1/gauges/$L | jq -c '{name, usgs: .usgsId, action: .flood.categories.action}')"; done
