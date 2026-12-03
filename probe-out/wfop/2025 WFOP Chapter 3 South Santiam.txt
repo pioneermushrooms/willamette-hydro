@@ -1,0 +1,876 @@
+                                                                                    South Santiam Subbasin Fish Operations Plan
+
+
+
+                                                                        2025
+                                            Chapter 3 – South Santiam Subbasin
+                                                             Table of Contents
+1.       SOUTH SANTIAM SUB-BASIN OVERVIEW ......................................................................................... 1
+2.       FACILITIES ........................................................................................................................................ 5
+  2.1.   Foster Dam ....................................................................................................................................... 6
+  2.2.   Green Peter Dam .............................................................................................................................. 6
+  2.3.   Foster Fish Facility .......................................................................................................................... 7
+3.       DAM OPERATIONS ............................................................................................................................ 7
+  3.1.   Flow Management ........................................................................................................................... 7
+  3.2.   Downstream Fish Passage ................................................................................................................ 8
+  3.3.   Water Quality Management ............................................................................................................. 9
+  3.4.   Spill Management .......................................................................................................................... 10
+4.       DAM MAINTENANCE ...................................................................................................................... 10
+5.       FISH FACILITY OPERATIONS .......................................................................................................... 11
+  5.1.   Juvenile Fish .................................................................................................................................. 11
+  5.2.   Adult Fish....................................................................................................................................... 11
+6.       FISH FACILITY MAINTENANCE....................................................................................................... 14
+7.       INSPECTIONS, REPORTING, AND NOTIFICATIONS ........................................................................... 15
+8.       DEWATERING PLAN ........................................................................................................................ 16
+9.       FOREBAY DEBRIS REMOVAL.......................................................................................................... 18
+                                                       South Santiam Subbasin Fish Operations Plan
+
+
+1. SOUTH SANTIAM SUB-BASIN OVERVIEW
+   1.1. The South Santiam River is about 63 miles long and drains an area of about 1,000 square miles
+        (Figure SS-1). The construction of the two U.S. Army Corps of Engineers (USACE) dams in the
+        subbasin, Green Peter and Foster, began in 1961 and was completed in 1968. A third dam was
+        planned but never constructed. Most inflow to Foster Dam comes from a combination of
+        outflows from Green Peter and the unregulated South Santiam River above Foster Lake. The
+        Lebanon Diversion Dam, owned by the city of Albany, is 8 feet high and located at river mile
+        (RM) 21 downstream from Foster Dam. In 2005-2006, this dam was outfitted with new fish
+        ladders and a screened diversion intake.
+
+   1.2. The South Santiam subbasin is inhabited by Upper Willamette River (UWR) winter steelhead,
+        UWR spring Chinook salmon, and Oregon chub.
+
+
+
+
+   Figure SS-1. South Santiam Subbasin
+
+
+
+
+                                                                                                SS-1
+                          South Santiam Subbasin Fish Operations Plan
+
+
+
+
+Figure SS-2. Foster Dam
+
+
+
+
+                                                                SS-2
+                               South Santiam Subbasin Fish Operations Plan
+
+
+
+
+Figure SS-3. Green Peter Dam
+
+
+
+
+                                                                     SS-3
+                                    South Santiam Subbasin Fish Operations Plan
+
+
+
+
+Figure SS-4. Foster Fish Facility
+
+
+
+
+                                                                          SS-4
+                                                                                                                                      South Santiam Subbasin Fish Operations Plan
+
+
+    Table SS-1. Periodicity Table for Spring Chinook in the South Santiam River below Foster Dam
+                 Life Stage/Activity/Species                     Jan      Feb     Mar     Apr     May      Jun      Jul    Aug      Sep     Oct     Nov      Dec Comments
+
+    Upstream Adult Migration                                                                                                                                        based on Foster Dam counts
+
+
+    Adult Spawning
+
+    Adult Holding
+
+    Egg Incubation through Fry Emergence                                                                                                                            incubation & emergence accelerated 2-3 mo. because of warm water dam releases
+                                                                                                                                                                    Emergence based on field observations and TU calculations
+    Juvenile Rearing
+       All life stages
+       Fry                                                                                                                                                          peak period of rearing of fry based on trapping (1998) & field data (2011-2012);
+       Subyearling                                                                                                                                                  subyearling primary rearing period (May-Aug) based on seining data
+       Fall migrant                                                                                                                                                 subyearlings that do not migrate in first summer
+       Yearling                                                                                                                                                     fish that remain through first summer & winter
+
+
+    Downstream Juvenile Migration
+      Dec-Mar = fry                                                                                                                                                 Fry movement based on field data (2011-2012)
+      April-mid July = subyearling
+      Mar-May = yearling smolts;
+      mid-Oct-mid Dec = fall migrants
+                                                                                                                                                                    Migration data based on PIT tag data, except fry movement
+
+
+                                                                    Represents periods of peak use based on professional opinion.
+                                                                    Represents lesser level of use based on professional opinion.
+                                                                    shaded cells represent information based on field data & direct knowledge
+                                                                    red cells represent critical periods when flow fluctuations should be avoided to prevent disruption of spawning,
+                                                                       to minimize disturbance of eggs during early incubation, and to minmize stranding or displacing newly emerged fry
+
+
+
+
+    Based on professional opinion & field studies, 90% of the life-stage activity occurs during the time frame shown as the peak use period.
+    Based on professional opinion & field studies, 10% of the life-stage activity occurs during the time frame shown as the lesser use period.
+
+
+
+
+    Table SS-2. Periodicity Table for winter steelhead in the South Santiam River below Foster Dam
+             Life Stage/Activity/Species                      Jan               Feb              Mar               Apr              May               Jun               Jul                Aug          Sep             Oct             Nov            Dec
+    Upstream Adult Migration
+    Adult Holding
+    Adult Spawning
+    Egg Incubation through Fry Emergence
+    Juvenile Rearing
+    Downstream Juvenile Migration
+
+
+                                                                Represents periods of peak use based on professional opinion
+                                                                Represents lesser level of use based on professional opinion
+                                                                Represents information based on field data & direct knowledge
+                                                                Represents critical periods when flow fluctuations should be avoided to prevent disruption of spawning,
+                                                                to minimize disturbance of eggs during early incubation, and to minimize stranding or displacing newly emerged fry
+
+
+
+
+2. FACILITIES
+       Foster and Green Peter are the two Willamette Valley Project (WVP) dams located in the South
+       Santiam subbasin. Adult fish passage facilities are directly located below Foster Dam on the
+       south bank. Rearing of juvenile salmonids occurs at the South Santiam Hatchery located at the
+       Foster project on the north bank. In 2014, the rebuild of the Foster Fish Facility was completed.
+       Spring Chinook salmon and winter steelhead trapped at this location are transported above
+       Foster Dam, to designated release sites, or used for hatchery brood stock collection.
+
+              The operation and maintenance of the Foster and Green Peter projects can impact downstream
+              habitat conditions. The operations may alter flow conditions, both total flow and rate of change,
+              and water quality, primarily temperature and total dissolved gas (TDG) under some
+              circumstances. To minimize these impacts, the USACE operates the Green Peter and Foster
+              projects to meet specific flow and ramp rate targets (NMFS 2008).
+
+              Both dams are operated from the Foster Dam control room, which relies on the Supervisory
+              Control and Data Acquisition (SCADA) system. Although SCADA allows for remote operation
+              of Foster Dam, it does have some limitations. The precision of SCADA controls are not
+              designed to adjust the amount of water through Foster to meet small flow changes. In addition,
+
+                                                                                                                                                                                                                                              SS-5
+                                                      South Santiam Subbasin Fish Operations Plan
+
+
+     there can be a lag time (30-60 minutes) from when an operational change is made at Foster
+     before the control room observes the change at the nearest downstream U.S. Geological Survey
+     (USGS) gage near Foster, Oregon.
+
+2.1. Foster Dam
+Foster Dam is located on the South Santiam River just downstream from the mouth of the Middle
+Santiam River (Figure SS-2). Foster Dam re-regulates the flow from Green Peter Dam and also acts
+as a storage project. Foster Dam is a rock-fill structure with a concrete-gated spillway.
+
+    2.1.1. Turbines
+Foster has two Kaplan turbines rated at 10.5 MW each with a total hydraulic capacity that ranges
+from 2,700 to 3,400 cfs. The turbines (at both projects) are adjusted by making changes to the wicket
+gate openings. Small flow changes can be difficult due to wicket gate limitations.
+
+     2.1.2. Spillway Gates
+Foster has four radial tainter spillway gates. The spillway crest is at elevation 596.8 feet. The gates
+can be controlled locally via a control panel with a mechanical dial detailing the spillway gate
+position, or through the SCADA system. Currently, spillway gate #4 will automatically open to a set
+point of 3 feet in case the turbine wicket gate opening goes to zero indicating the turbine has tripped
+off. The mechanical dial measures the amount of gate opening locally at the project. The local dial is
+set to 0.5-foot increments. These settings limit the precision that flow changes can be made.
+
+    2.1.3. Regulating Outlets
+Foster does not have any ROs.
+
+2.2. Green Peter Dam
+Green Peter Dam is a multi-purpose storage project that operates to meet the authorized purposes of
+flood damage reduction, irrigation, power generation, recreation, navigation, municipal and industrial
+water supply, and downstream water quality improvement. Green Peter Dam is 380 feet high and is
+located on the Middle Santiam River, a tributary to the South Santiam River (Figure SS-3). The dam
+is a concrete structure with a gated spillway, powerhouse, and two regulating outlets (ROs).
+
+    2.2.1. Turbines
+Green Peter has two Francis turbines each rated at 44.4 megawatts (MW) each and an additional
+smaller unit, called the fish unit. The hydraulic capacity through the turbines ranges from 3,600 to
+4,400 cubic feet per second (cfs) depending on head (the difference between forebay and tailwater
+elevations).
+
+    2.2.2. Spillway Gates
+Green Peter has two radial tainter spillway gates and a spillway crest at elevation 967.8 feet. The
+project cannot spill through the spillway until water has risen above that elevation. The gates can be
+controlled remotely via the Supervisory Control and Data Acquisition (SCADA) system, or locally
+through a control panel with a mechanical dial detailing the spillway gate position. Green Peter does
+not have an automatic system in place that would open a discharge outlet to maintain flow if a unit
+were to trip offline.
+
+    2.2.3. Regulating Outlets
+Green Peter has two ROs that are controlled with vertically sliding gates either locally or from the
+control room at Foster. A staff gage is used to measure the opening locally. Readings on the staff
+
+
+                                                                                                   SS-6
+                                                           South Santiam Subbasin Fish Operations Plan
+
+
+   gage are spaced at 0.1-foot increments and the SCADA dial is set to 0.01-foot increments. The
+   precision of the gate adjustments limit fine-tuning of RO flows.
+
+   2.3. Foster Fish Facility
+   Adult spring Chinook salmon and winter steelhead needed for ongoing fish management activities in
+   the South Santiam subbasin are collected at the Foster Fish Facility located on the South Santiam
+   River (Figure SS-4). The facility is owned by the USACE and operated by ODFW. The Foster Fish
+   Facility consists of a fish ladder, presort pool and crowder, sorting flume, four short-term and five
+   long-term post-sort holding pools, and many other features that accommodates holding adult salmon
+   and steelhead.
+
+3. DAM OPERATIONS
+
+   3.1. Flow Management
+
+       3.1.1. Tributary Flow Targets
+   The 2008 BiOp requires specific flow regimes below Foster Dam. These operations include
+   minimum and maximum flow targets, increasing and decreasing flow rate targets (ramp rates) and
+   recommendations for operations during high flow periods.
+
+   Required minimum and maximum flows for Foster Dam vary by time of year and are shown in Table
+   SS-2. Minimum outflow from Foster Dam is 800 cfs from July 1 to August 31. Spring spawning
+   flows for winter steelhead are 1,500 cfs from March 16 to May 15, followed by incubation flows of
+   1,100 cfs lasting until June 30. Spring Chinook salmon spawning requires flows of 1,500 cfs from
+   September 1 to October 15, followed by incubation flows through January 31. Maximum flows
+   during the spawning are 3,000 cfs if possible. In years when spawning flows exceed targets (i.e.,
+   3,000 cfs), the Flow Management and Water Quality Team should assess both the proportion of redds
+   affected and to what magnitude given available information and evaluate options that could include
+   increased incubation flows to improve survival from some or all redds.
+
+   Table SS-3. Flow Rates and Ramp Rate Requirements for Foster Dam
+                  Time Period or Criterion                                           Target
+  High Flow Period (> 2,000 cfs)
+  Minimum Flow                                           Up to 10,000 cfs
+  Normal Maximum Flow* (for evacuation of stored flood
+                                                         18,000 cfs
+  water)
+  Normal Rate of Increase per hour
+    100-1,000 cfs                                        500 cfs
+    1,000-3,000 cfs                                      1,000 cfs
+    3,000-17,000 cfs                                     1,500 cfs
+  Maximum Rate of Decrease per hour                      20% of flow
+  Low Flow Period (< 2,000 cfs)
+  Minimum Flow
+    February 1 – March 15                                800 cfs
+    March 16 – May 15 (winter steelhead spawning)        1,500 cfs
+    May 16 – June 30 (winter steelhead incubation)       1,100 cfs
+    July 1 – August 31 (rearing)                         800 cfs
+    Sep 1 – Oct 15 (Chinook spawning)                    1,500 cfs
+    Oct 16 – Jan 31 (Chinook incubation)                 1,100 cfs
+  Rate of Change (increase)                              300/hr
+  Rate of Change (decrease)
+  Maximum Rate of Decrease                               0.1 ft/hr nighttime hrs, 0.2 ft/hr daytime hrs
+
+
+                                                                                                          SS-7
+                                                         South Santiam Subbasin Fish Operations Plan
+
+
+                 Time Period or Criterion                                          Target
+  Maximum Daily Decrease                               1.0 ft/day or 50% of flow
+    *Project outflows during major flood events may exceed these levels. Source: USACE 2009.
+
+At higher flow events, Foster Dam passes inflow until an outflow of 10,000 cfs is reached (Table SS-2).
+During this time, Green Peter Dam flows are typically reduced as needed to a minimum of 50 cfs, which
+is maintained at this level throughout the event, unless high storage levels at Green Peter Dam mandate
+higher flows. Once flows at Foster reach 10,000 cfs, this release is held constant and the reservoir is
+allowed to fill. Outflows are not changed unless high storage levels at Foster Dam mandate higher
+releases, or the peak has passed and pool evacuation begins. During evacuation, Foster is drafted first
+with releases as high as 15,000 cfs, but more typically 12,000 cfs. Drafting of stored water from Green
+Peter Dam is achieved by maintaining draft rates from Foster Dam and increasing Green Peter Dam as
+other inflows drop off.
+
+        3.1.2. Rates of Flow Change (24 hour, day and night)
+    Ramping rates below Green Peter are unrestricted and highly variable, causing water levels in Foster
+    reservoir to change by 5 to 15 feet per day (USFWS 1961, USACE 1989). The magnitude and
+    frequency of current flow fluctuations, due to Green Peter power peaking, may have rendered the
+    length of the Middle Santiam River between Green Peter Dam and Foster reservoir unsuitable for fish
+    habitation (USACE 2000). Prior to 2006, the maximum allowable down-ramping rate at Foster Dam
+    was 30% of discharge per half hour. Up-ramping rates varied from 500 cfs per hour at initial flows
+    between 500 and 1,000 cfs, to 2,500 cfs per hour when initial flows are higher than 18,000 cfs.
+    Ramping operations at Foster Dam were modified in 2006 to reduce fishery impacts (Table SS-2).
+    Currently, the USACE attempts to maintain ramping rates of 0.1 foot/hour at night and 0.2 foot/hour
+    during daylight hours, except during active flood damage reduction operations.
+
+    3.2. Downstream Fish Passage and Water Quality
+
+    Foster Dam Operations
+
+    Foster Dam will be operated to provide downstream fish passage in the spring and water temperature
+    management throughout the summer. Downstream fish passage will also occur during fall. During the
+    spring, Foster Reservoir refill will be delayed from February 01 through May 15. Spillway releases
+    will occur at night, while generation will be prioritized during the day unless actively managing
+    floods. Foster Reservoir will refill starting on May 16 and continued nighttime spill will be
+    implemented through June 15.
+
+    During the summer, from approximately June 15 through July 15, the Foster fish weir will be
+    installed to provide downstream water temperature management to support upstream adult migration.
+
+    Foster Reservoir will be drawn down early in the fall (October 1) and spillway operations will be
+    implemented at night from October 1 through December 15 to improve fall downstream fish passage.
+    During high flow events, this operation will be modified to carry out flood risk reduction measures.
+    Spill may also be reduced to prevent elevated downstream Total Dissolved Gas levels.
+
+
+
+
+                                                                                                    SS-8
+                                                           South Santiam Subbasin Fish Operations Plan
+
+
+Green Peter Dam Operations
+
+Green Peter Dam will be operated to provide downstream fish passage in the spring. Downstream fish
+passage will also occur during fall/winter. In the spring, spillway operations will start when the reservoir
+reaches spillway crest elevation (El. 968.7 ft.) and continue for at least 30 days or until May 01,
+whichever is longer. In the fall, Green Peter Reservoir will be drafted below minimum power pool to a
+target elevation of 780 ft. Spill will be prioritized through the ROs during the deep drawdown operation.
+
+    3.3. Water Quality Management
+
+        3.3.1. Operations to Limit Total Dissolved Gas
+
+Both Green Peter and Foster dams generate TDG supersaturation when their spillways are operated. The
+extent of TDG saturation is dependent on the type and duration of operation and the number of spillways
+that are operated simultaneously. While spill primarily occurs involuntarily due to high-flow events
+during winter months, spill also occurs infrequently in other months during powerhouse outages or late
+spring rainstorms when reservoirs are near full or full.
+
+       Special, interim, and other operations to minimize negative impacts from total dissolved gas levels
+       are listed below:
+
+            3.3.1.1.     Green Peter Dam: Spilling at Green Peter Dam can increase downstream total
+                    dissolved gas (TDG) concentrations. In the event that spill operations for juvenile fish
+                    passage at Green Peter Dam are identified as a source of unacceptable levels of TDG
+                    downstream of the dam, spill may have to be reduced or blended with powerhouse
+                    flow to minimize the effect.
+
+            3.3.1.2.    Foster Dam: Spread spill across multiple spillway gates (#1-#4) during times
+                    when turbine capacity is exceeded or when off-line to limit TDG. Minimum gate
+                    openings may restrict this action depending on the desired outflow.
+
+        3.3.1.   Operational Water Temperature Management
+
+Currently, operational water temperature management is not implemented at Green Peter or Foster dams.
+During times of the year when reservoir operations typically impact water temperature (spring through
+fall), generation at Green Peter provides a substantial portion of the releases from Green Peter reservoir.
+This operation, combined with the unregulated flow of the South Santiam upstream of Foster, tends to
+provide adequate summer water temperatures in the South Santiam River. In the future, temperature
+management may be carried out to improve downstream conditions for ESA-listed fish. The USACE CE-
+QUAL W2 models are currently being used to inform future operations for successful downstream water
+temperature management.
+
+      Annual results for operational temperature control are provided in the Willamette Basin Annual
+      Water Quality Report. These annual reports detail periods of non-conformance from the
+      temperature targets, providing the duration and cause of the deviation. This section of the WFOP
+      will be changed in the event that temperature targets, operating period, or the compliance
+      monitoring point are modified.
+
+
+
+
+                                                                                                        SS-9
+                                                             South Santiam Subbasin Fish Operations Plan
+
+
+        Annual results for operational temperature control are provided in the Willamette Basin Annual
+        Water Quality Report. These annual reports detail periods of non-conformance from the
+        temperature targets, providing the duration and cause of the deviation.
+
+      3.3. Spill Management
+
+          3.3.1.   Foster Dam: The configuration and numbering of the spill gates are shown in Figure SS-
+                   2. Use of turbines during adult fish passage from February 1st through October 31st
+                   should be prioritized and operate spillway bay #4 nearest the fish ladder during fish
+                   collection activities if turbine flows are exceeded or offline. Spread spill across multiple
+                   spillway gates (#1-#4) during times when turbine capacity is exceeded or when off-line to
+                   limit TDG (prioritize spillway bay #4 nearest fish ladder) between September 1st and July
+                   31st for spring Chinook and winter steelhead incubation. Minimum gate openings may
+                   restrict this action depending on the desired outflow. The fish weir will be operated for
+                   downstream water temperature improvements (not fish passage) if environmental
+                   conditions are appropriate during the summer months to pass warm surface water from
+                   the reservoir to warm up the river downstream, which will aid in improving the water
+                   temperature to attract adult salmon back to the Foster Fish Facility.
+
+          3.3.2.   Green Peter Dam: No recommendations at this time.
+
+
+4.      DAM MAINTENANCE
+
+        The annual maintenance periods discussed below for Foster and Green Peter dams are provided as
+        applicable for the projects and will be adhered to during annual maintenance planning. Potential
+        effects on ESA-listed fish include temperature, TDG, and flow-related impacts downstream of
+        Foster Dam. Foster Dam has two turbine units and can impact flow during maintenance, so it is
+        important that planned maintenance occur during the time frame shown below.
+
+        4.1. Green Peter
+        Target outage periods:
+        Mar 1-Jun 30: Primary scheduling period.
+        Jul 1-Aug 31: Limited outage scheduling due to power valuation considerations.
+        Sep 1-Oct 31: Secondary scheduling period.
+        Nov 1-Feb 28: Limited outage scheduling due to power valuation considerations.
+
+      4.1.1 Considerations/Rationale for unit outage scheduling:
+        No fish operations currently affect outage scheduling and therefore power valuations and historical
+        stream flows will be the major factors affecting outage scheduling.
+
+     4.2. Foster
+         Target outage periods:
+         Mar 1-Apr 30: Primary scheduling period.
+         May 1-Dec 15: Attempt to schedule one unit at a time.
+         Dec 15-Feb 28: Restricted from outage scheduling.
+
+      4.2.1. Considerations/Rationale for unit outage scheduling:
+        Mar 1-Apr 30: Spring Chinook salmon have mostly emerged and few sac fry are present. There
+        will be steelhead eggs present but are fairly hardy to impacts from excessive TDG.
+
+                                                                                                        SS-10
+                                                              South Santiam Subbasin Fish Operations Plan
+
+
+         May 1- Oct 31: Minimize generation outages in order to maintain fish attraction water to fish
+         ladder. Although, the Foster Fish facility will have functioning AWS pumps.
+         Nov 1-Feb 28: Generation outages restricted to maintain TDG below limit due to impacts on sac
+         fry.
+
+5.       FISH FACILITY OPERATIONS
+         The Foster Fish Facility is a complex system that must be operated carefully to maintain hydraulics
+         for efficient fish passage and holding. Many features of the facility are automated but can also be
+         operated manually. The facility O&M manual (see Appendix) contains specific information
+         regarding startup, normal and manual operations, as facility shutdown as well as how to maintain
+         hydraulic criteria.
+
+         The Foster Fish Facility will operate most of the year except during shutdown if necessary for
+         maintenance or other activities.
+
+     5.1. Juvenile Fish
+
+       Foster Fish Facility does not have acclimation capabilities for juvenile fish.
+
+     5.2. Adult Fish
+
+       Disposition of adult fish will be determined annually through WFPOM, and published or attached in
+       the WFOP upon finalization.
+
+       5.2.1. Fish Collection and Handling
+         5.2.1.1. All adult trapping facilities shall be operated for adult spring Chinook salmon and winter
+                  steelhead in a manner that minimizes the duration of holding and delay.
+         5.2.1.2. All trapping, hatchery, and transport personnel must avoid excessive handling of adult fish
+                  to minimize stress and reduce the chance of injury.
+         5.2.1.3. All transfer of fish shall be completed through water to water transfers, unless logistically
+                  infeasible.
+         5.2.1.4. Sorting of adult spring Chinook salmon and winter steelhead for outplanting shall be
+                  completed in manner that minimizes stress and injury.
+         5.2.1.5. All efforts should be made to minimize sorting adult fish if feasible. Fish used for
+                  broodstock and outplanting purposes will be handled more than once due to current facility
+                  design and infrastructure limitations (inherent with trap and haul operations).
+         5.2.1.6. Healthy fish should be used for both broodstock collection and outplanting efforts (to
+                  support reintroduction) to increase the probability of survival and should be representative
+                  of the run.
+         5.2.1.7. Sorting shall be completed to separate by species or origin (hatchery or natural origin) to
+                  ensure an adequate sex ratio for outplanting and brood production. To the extent possible,
+                  adjust the sex ratio of releases based on known differences in pre-spawning mortality
+                  between males and females to maximize reproductive success. Ensure an adequate number
+                  of females are outplanted to seed available habitat.
+         5.2.1.8. Annual guidelines regarding when to outplant fish from each location and will be vetted
+                  through the WFPOM team. Collect fish on a regular basis throughout the run and outplant
+                  when collected, ensuring temporal outplants are representative of the run. However, pre-
+                  spawning mortality of early-released fish may be high and thus should be monitored to
+                  ensure effectiveness of this strategy. Fish could be held at the Foster Fish Facility if found
+
+
+                                                                                                          SS-11
+                                                      South Santiam Subbasin Fish Operations Plan
+
+
+           beneficial to reduce pre-spawning mortality. Fish will not be held longer than the agreed
+           upon time to be developed through the WATER process.
+  5.2.1.9. During processing/sorting, the anesthetic used will be dependent upon whether a fish will
+           be: for brood, returned to the fishery, outplanted, sampled for RM&E, or surplused (e.g.,
+           sold, food bank). Fish will be moved out of the trap quickly and frequently. Fish will be
+           handled as gently as possible during processing and loading onto the truck, attempting to
+           minimize stress and skin abrasions associated with handling.
+  5.2.1.10. Once fish are sorted, they will spend no longer than the allotted time that will be agreed
+           to through the WATER process within holding tanks prior to being transported to their
+           destination, which is determined by the fish disposition table. Environmental factors such
+           as flow, fish health, and temperature will be considered.
+  5.2.1.11. The presort pool will be checked once daily during periods of normal fish movement.
+  5.2.1.12. Spring Chinook and winter steelhead will be removed and placed in holding tanks with a
+           density approximately 25 gallons of water per fish. Adult holding will reflect IHOT and
+           NMFS recommendations.
+  5.2.1.13. Oxygen levels in the holding tank water should not exceed saturation (100%) or drop
+           below 7 parts per million (7 mg/L), however, spill during the wet and flood risk reduction
+           season may preclude meeting this guideline.
+  5.2.1.14. The fish disposition table, developed collaboratively by WFPOM and approved by
+           NMFS, will be used to guide the management of anadromous and resident fish as they are
+           encountered in adult fish traps.
+  5.2.1.15. MS-222/CO2/AQUI-S 20E. At fish handling facilities in the Willamette Basin operated
+           by ODFW, the ODFW and ODEQ have agreed upon a process of dispersal and evaporation
+           (or volatilization) for the disposal of water treated with anesthetics, which are highly
+           volatile substances. The USACE will continue to use eugenol (clove oil) at USACE-
+           operated adult fish trapping facilities (Cougar and Fall Creek).
+  5.2.1.16. Reduce multiple handling/anesthesia of fish during sorting for outplanting whenever
+           possible.
+  5.2.1.17. During processing/sorting, fin clip samples will be collected for genetic analysis from all
+           natural origin (intact adipose fin) adult UWR spring Chinook salmon and winter steelhead
+           collected. These samples will be preserved, associated with any relevant individual ID
+           information (e.g., floy tag number) and data collected at sorting, and stored at the facility
+           with appropriate records until other disposition is agreed on through the WFPOM or other
+           WATER coordination team.
+
+5.2.2.   Transport and Outplanting
+
+  5.2.2.1. All transport tanks will be treated with NovAqua® or equivalent per manufacturer’s
+           instructions to reduce stress during transport.
+  5.2.2.2. Transport adult spring Chinook at a density of ≥ 25 gallons of water per fish (60 fish/1,500
+           gallon tank).
+  5.2.2.3. Oxygen levels above 100% should be minimized in the transport truck or should not drop
+           below 7 parts per million [7 milligrams per liter (mg/L)].
+  5.2.2.4. All trapping, hatchery, and transport personnel must adhere at all times to existing ODFW
+           policies and procedures to reduce the transfer of pathogens.
+  5.2.2.5. No handling will occur at adult trapping facilities when water temperatures exceed 70°F in
+           the pre-sort pool.
+  5.2.2.6. In certain situations, the transfer of fish for outplanting or to cooler hatchery waters may
+           occur if fish are being held, or may be held, in waters exceeding 70°F for an extended
+
+
+                                                                                                  SS-12
+                                                    South Santiam Subbasin Fish Operations Plan
+
+
+         period of time. Coordination with NMFS prior to transfer and notification to the WFPOM
+         Team is required under these circumstances.
+5.2.2.7. When outplanting adult spring Chinook salmon, receiving water temperature shall be less
+         than 68°F as measured prior to release. If water temperature is greater than 68 degrees F,
+         outplanting should not occur at that site and an alternate should be sought. If an alternate
+         site is not available, hold fish at the collection facility. Attempt to outplant fish during
+         early morning hours during the season when elevated temperatures are observed.
+5.2.2.8. Monitoring of water temperature can be completed using USGS gages or temperature
+         meters, where available.
+5.2.2.9. Drivers will measure the temperature of the water in the transport tank and the receiving
+         water prior to releasing the fish.
+5.2.2.10. If the temperature difference between the receiving water and tank water is > 7°F, the
+         water will be tempered to a difference of < 5°F at a rate of 1°F/6 minutes if possible and
+         equipment is available.
+5.2.2.11. Fish facility personnel are responsible for recording the holding pool water temperature
+         prior to transport, liberation truck water temperatures, and receiving water temperature
+         upon release.
+5.2.2.12. If liberation truck waters require tempering, beginning and end temperature as well as
+         time required for acclimation will also be recorded.
+5.2.2.13. All outplanting shall be completed at designated outplanting sites consistent with the
+         appropriate disposition table for each subbasin. Releases shall be made in a manner to
+         minimize stress and chance of physical injury. In-season variances to either outplant site
+         use, fish disposition, or other outplanting protocols can be completed with agreement from
+         the WFPOM Team with notification provided to the WATER Steering Team. NMFS must
+         agree to any in-season variances proposed by the WFPOM Team before the action is taken.
+5.2.2.14. Release trucks shall have a minimum of a 12-inch opening on all. Set pipes at proper
+         discharge angle and use discharge chutes. Use a water spout to flush fish from the truck.
+         Avoid abrupt changes in temperature. Release fish early in the day whenever possible. If
+         receiving waters are known to be too warm at certain times of year, release fish when or
+         where waters are cooler. Investigate the options to improve survival such as holding fish in
+         a hatchery pond and treating with antibiotics until they are ready to spawn, at which time
+         they would be released. Releasing ripe fish may limit numbers outplanted and potentially
+         reduce pre-spawning mortality. Staff will use best judgment to avoid releasing ripe fish
+         under adverse conditions by using a release site with the most suitable conditions.
+5.2.2.15. Fish liberation truck driver and/or trained volunteer will observe released fish and
+         document any mortality and unusual behavior after release.
+5.2.2.16. All truck drivers will complete an adult salmonid outplant form to document oxygen
+         levels, temperatures in the tank and release stream, immediate mortalities, loading
+         densities, and release method. These data will be used to enable better monitoring of
+         outplanted fish.
+5.2.2.17. Hauling frequency will depend on factors that include run size, stream temperatures, and
+         transport/ holding constraints. Some fish will likely be held prior to outplanting to some
+         extent depending on these constraints. Unless environmental conditions in areas where fish
+         are to be transported are poor, hauling frequency should be such that it minimizes holding
+         times.
+5.2.2.18. It is the intent to reduce holding times and complete outplanting as soon as possible upon
+         a fish’s return to the adult trapping facility. Given the typical adult monthly return timing
+         and abundance observed, expected hauling frequencies are:
+
+
+
+                                                                                                SS-13
+                                                              South Santiam Subbasin Fish Operations Plan
+
+
+
+
+                   M or      Trap                                         Outplant        Outplant         Outplant
+Species            UM     Inspection Trap Frequency                       Location        Criteria         Frequency
+                                                                                                           As collected
+Winter                                   3x/week May 16 - June
+                     UM      daily                                      Above Foster                       (see Trap
+Steelhead                                30. 2x/week other times
+                                                                                                           Frequency)
+                                                                                                           As collected
+Spring                                   3x/week May 16 - June
+                     UM      daily                                      Above Foster   Temp <68oF          (see Trap
+Chinook                                  30. 2x/week other times
+                                                                                                           Frequency)
+     - M: marked, NM: non-marked
+
+     5.2.2.19. The current program involves releasing fish according to the targets identified in Table
+             SS-4 at release locations listed in SS-5. Detailed protocols for the disposition of excess
+             hatchery fish will be contained in the WFOP. These goals will be updated annually by the
+             WFPOM team. When numerical adult abundance recovery goals are established for the
+             North Santiam spring Chinook salmon population through the recovery planning process,
+             these targets will be adjusted accordingly.
+
+   Table SS-4. Number of Adult Spring Chinook to be Outplanted
+                             Target Number                            Origin
+          Location
+                                 of Fish                   Hatchery             Natural
+  Above Foster a                   All                                            X
+
+   Table SS-5. Outplanting Release Sites
+                                            Release Site
+  Gordon Road (15 river miles upstream of Foster Reservoir)
+  River Bend (4 river miles upstream of Foster Reservoir)
+  Caulkins Marina
+
+6. FISH FACILITY MAINTENANCE
+
+ 6.1. The proposed maintenance period where a shutdown is required for the ladder will be from
+      December 1 to March 1. The following will be performed during the maintenance period:
+
+   6.1.1.   All staff gages and water level indicators will be inspected, cleaned, and repaired as
+            necessary.
+
+   6.1.2.   The fish ladder will be dewatered and inspected for debris, projections, or clogged orifices
+            that could injure or impede fish. Necessary repairs will be completed at this time.
+
+ 6.2. The proposed maintenance period where a shutdown is required for the post sort pools will be from
+      March 1 to April 15. The following will be performed during the maintenance period:
+
+   6.2.1.   All staff gages and water level indicators will be inspected, cleaned, and repaired as
+            necessary.
+
+   6.2.2.   The pools will be dewatered and inspected for damage, cracks, debris, or projections that
+            could injure fish. Necessary repairs will be completed at this time.
+
+                                                                                                     SS-14
+                                                            South Santiam Subbasin Fish Operations Plan
+
+
+
+   6.2.3.   Specific maintenance activities listed for monthly, quarterly, and annual actions will be
+            appended to the WFOP.
+
+7. INSPECTIONS, REPORTING, AND NOTIFICATIONS
+
+ 7.1. Fish facility inspections will be performed in accordance with guidelines in the operations and
+      maintenance (O&M) manual.
+
+ 7.2. The results of all inspections and the readiness of the facilities for operation will be reported to the
+      Willamette Fish Passage Operations and Maintenance Team (WFPOM) by March 1.
+
+ 7.3. More frequent inspections will occur as requested by the WFPOM Team or at any time by facility
+      personnel. During the field season, WFPOM members will visit fish facilities to evaluate adherence
+      to protocols and SOPs. The site visit assessment activities include observing fish sorting and
+      handling procedures. A check sheet will be filled out and initialed indicating whether procedures
+      are or are not being performed according to protocol. Protocol drift for any activity must be
+      reported to the immediate supervisor and corrective actions must be implemented immediately.
+
+ 7.4. Fish trapping facilities will be initially inspected prior to being removed from service for the year to
+      assess facility condition and maintenance needs.
+
+ 7.5. Staff gages and other water-level sensors will be installed, cleaned, and/or repaired as required to
+      allow for monitoring facility performance.
+
+ 7.6. Fish facility personnel shall prepare monthly reports throughout the year summarizing project
+      operations. These monthly reports will provide an overview of how the project operated during the
+      prior month.
+
+ 7.7. The reports shall cover a monthly period and they shall be provided to WATER stakeholders at
+     monthly WFPOM Team meetings and recorded in a record of the meeting minutes.
+
+ 7.8. The reports shall include:
+   7.8.1. Any out-of-criteria situations, observed deviations from the WFOP, and subsequent
+            corrective actions taken.
+   7.8.2. Any equipment malfunctions, breakdowns, or damage along with a summary of resulting
+            repair activities.
+   7.8.3. Progress in reaching outplant numbers targeted in the fish disposition table.
+   7.8.4. Mechanical and/or structural issues preventing optimum facility operation.
+   7.8.5. General hatchery operations including trap counts, transfer information, juvenile releases, and
+            updates on hatchery research.
+   7.8.6. Adult outplanting data documenting release locations, numbers released, any observed
+            transport or liberation mortalities, holding, transport and receiving water temperatures, and
+            poaching/harassment issues.
+   7.8.7. Any adult mortality that occurs within the trapping facility during holding or handling prior
+            to transport and must documents species, origin, size, marks/injuries, cause and time of death,
+            and future preventative measures. When mortality occurs, this should also be reported
+            immediately to USACE that will be included in a memorandum to the Services.
+   7.8.8. Adult mortalities should be reported as soon as possible to the Services.
+
+
+                                                                                                         SS-15
+                                                           South Santiam Subbasin Fish Operations Plan
+
+
+ 7.9. The facility operator will produce a report (e.g., bi-annual, annual) summarizing the species,
+      number, origin, and destination of all fish collected at USACE fish facilities in the Willamette
+      Basin, as well as all BiOp deviations. This annual report will be a summary of the monthly or
+      quarterly progress reports. The report shall assist in identifying potential operational changes.
+      Reporting may be included in baseline hatchery monitoring or the annual hatchery operations
+      reports and provided at specified dates (WFOP, contract, cooperative agreement).
+
+ 7.10. Hazardous Spills. Hazardous spill notification will continue to be completed through the Oregon
+     Emergency Response System (OERS). This system provides 24-hour service through Oregon
+     Emergency Management of the Department of State Police. Local public safety agencies such as
+     law enforcement, fire and emergency medical services normally provide the first response to an
+     incident. Access to this local assistance is through 9-1-1. Once notified, local public safety
+     agencies would call OERS at 800-452-0311 or in the Salem area at 503-378-6377. If necessary,
+     responsible parties would then call the National Response Center at 800-424-8802. The USACE
+     operations fisheries biologist will be included as an initial contact to address any immediate
+     fisheries response needs, as well as to provide additional notification directly to the Services.
+     Although the OERS serves to disseminate spill response notification to both the state and federal
+     fisheries agencies, the USACE operations fisheries biologist will notify the Services directly of the
+     incident.
+
+ 7.11. Any poaching, suspicion of poaching activities or observed harassment of outplanted fish shall be
+     reported immediately to the Oregon State Police at 1-800-452-7888.
+
+ 7.12. The annual report will be distributed to the members of the WFPOM Team.
+
+8. DEWATERING PLAN
+
+   Fish facilities and turbines are drained for regularly scheduled maintenance and sometimes for
+   emergency maintenance. These activities may involve handling fish and could cause other adverse
+   effects on juvenile and adult fish in the watershed (e.g., stranding of fish in the reservoir). This plan
+   is subject to change as improvements are developed and will be revised on an annual basis as part of
+   the WFOP. Not all dewatering efforts will require fish salvage; as such, the need will be determined
+   by USACE and ODFW fish biologists.
+
+ 8.1. Coordination
+
+   8.1.1.   Facility outages will be scheduled to minimize impact on fish while accomplishing necessary
+            repairs and maintenance on facilities. Specific outages will be scheduled according to
+            maintenance periods detailed in appendices. Fish facility personnel (either ODFW or
+            USACE) will coordinate these activities with Portland District Operations Division fishery
+            biologists and will ensure that the fisheries agencies, particularly those whose activities may
+            be impacted, are kept informed. Primary points of contact include ODFW, NMFS, and
+            USFWS.
+
+   8.1.2.   The Willamette Project Supervisory Fisheries biologist coordinates fishway dewatering and
+            salvage activities with the project operations and maintenance supervisor. This includes
+            having the appropriate personnel and equipment on site. The designated fish facility lead,
+            likely the Operations Division project biologist for USACE operated facilities, or an ODFW
+            hatchery manager for ODFW operated facilities, directs execution of the drainage plan at
+            least until fish removal is complete. Before or at the beginning of each draining operation, a
+
+                                                                                                       SS-16
+                                                         South Santiam Subbasin Fish Operations Plan
+
+
+           pre-work briefing will be held to explain procedures, responsibilities and safety
+           considerations for all participants. After the salvage activity, lead personnel are responsible
+           for reporting species, number, and condition of fish. The reporting template is attached at the
+           end of the document and will be provided to the WFPOM Team.
+
+8.2. Fish Handling
+
+  8.2.1.   When facilities are drained, a primary objective is to minimize stress and injury to all fish.
+           Generally, the best way to protect fish during facility draining is to avoid having to handle
+           them. Instructions for draining most facilities involve steps, such as operating with low
+           ladder flow just prior to draining, intended to minimize handling fish by encouraging the fish
+           to exit the ladder. When it is necessary to handle fish, they are handled in plenty of fresh
+           water, if possible. Holding fish in nets unnecessarily is avoided (e.g., tank or fish bag not
+           ready). When it is necessary to transport fish in bags, ensure that the salvage bags contain a
+           sufficient amount of water and that fish return to fresh water as soon as possible.
+
+  8.2.2.   Tanks should be large enough to carry plenty of water with the fish. Tanks should be covered
+           to keep fish from leaping out. When large numbers of fish are placed in a tank, supplemental
+           oxygen will be used to increase the level of dissolved oxygen. Reduce fish concentration
+           when river temperature is greater than 65°F. During warm weather, the temperature in tanks
+           will be monitored and kept within 2°F of the river release point temperature. Further, the
+           time fish are kept in tanks will be minimized and not exceed 2 hours.
+
+  8.2.3.   Fish will be released at a predetermined site. However, when the tank contains a mixed load,
+           it can be released into the forebay or tailrace depending upon the recommendation of lead
+           personnel.
+
+  8.2.4.   When it is necessary to prioritize attention to different species, generally ESA-listed species
+           and adult salmonids should be helped first. Lamprey are relatively stress resistant and can be
+           collected as a lower priority. However, their numbers are declining and care should be given
+           to salvage them, as well as the more sensitive fish. All fish are to be salvaged.
+
+8.3. Adult Fish Trap/Ladder
+  The general procedures for draining the adult fish trapping facilities are described below.
+
+  8.3.1. Prior to Dewatering
+    8.3.1.1. 24 to 48 hours before draining, stop attraction flow by minimizing auxiliary water flow.
+
+    8.3.1.2. For at least 24 hours before dewatering, but not longer than 96 hours, operate the ladder at
+             orifice flow.
+
+  8.3.2. On Dewatering Day
+    8.3.2.1. Convene safety meeting before starting activity. Describe the procedure for all participants
+             and assign responsibilities (ensure clearances are in place)
+    8.3.2.2. Stage fish bags or transport tank.
+    8.3.2.3. Place ladder near the pre-sort holding pool.
+    8.3.2.4. The water supply level to the ladder should be reduced to approximately 1” to 2”.
+    8.3.2.5. Begin visual inspection of ladder for stranded fish. Salvage personnel will need to access
+             any pools where fish are stranded and either remove the stranded fish and put into a fish
+
+
+                                                                                                    SS-17
+                                                            South Santiam Subbasin Fish Operations Plan
+
+
+               bag or tank or, if the fish is close to the entrance pool, gently guide fish down the ladder to
+               the entrance pool.
+      8.3.2.6. Drain pre-sort holding pool.
+      8.3.2.7. Salvage fish with a net and put them into a fish bag.
+      8.3.2.8. Place fish from fish bag into post sort holding raceway for transport or into recovery tank
+               for direct release to the river.
+      8.3.2.9. Shut down facility water supply when fish salvage is complete.
+
+    8.3.3. Fish Salvage Equipment
+    The following fish salvage equipment is required.
+
+      8.3.3.1. Dip nets/buckets
+      8.3.3.2. Fish salvage bags
+      8.3.3.3. Seine
+      8.3.3.4. Extension ladder for access into the fish ladder
+      8.3.3.5. Fish truck with oxygen bottle
+      8.3.3.6. Personal protection equipment such as life vests/float coats, fall protection
+               (harness/lanyard), waders w/felt soles, gloves (sealskins), hearing protection, and hardhats
+      8.3.3.7. Communication devices
+      8.3.3.8. Submersible pumps
+
+9. FOREBAY DEBRIS REMOVAL
+  9.1. Debris at projects can adversely impact fish passage conditions. Debris can plug or block
+       trashracks, VBSs, gatewell orifices, dewatering screens, separators, and facility piping resulting in
+       impingement, injuries, and descaling of fish. Removing debris at its source in the forebay is
+       sometimes necessary to maintain safe and efficient fish passage conditions, navigation, and other
+       project activities. Debris can be removed from the forebay by:
+
+  9.2. Using a boat to physically encircle debris with a log boom to pull it to the spillway where operators
+       can spill it or to the shore to be removed by crane;
+  9.3. Removing the debris from the top of the dam using a crane and scoop;
+  9.4. Passing debris through the spillway with special powerhouse and/or spill operations; or
+  9.5. Using a boom, spreader bar or other device, suspended from a crane, to move the debris to the
+       spillway, in coordination with special powerhouse and spill operations (if needed).
+
+
+
+
+                                                                                                         SS-18
+

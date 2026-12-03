@@ -1,0 +1,1133 @@
+                                                                      Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+                                                                        2025
+                                    Chapter 5 – Middle Fork Willamette Subbasin
+                                                             Table of Contents
+1.       MIDDLE FORK WILLAMETTE SUB-BASIN OVERVIEW ...................................................................... 1
+2.       FACILITIES ........................................................................................................................................ 8
+  2.1.   Hills Creek Dam .............................................................................................................................. 8
+  2.2.   Lookout Point Dam .......................................................................................................................... 9
+  2.3.   Dexter Dam ...................................................................................................................................... 9
+  2.4.   Fall Creek Dam .............................................................................................................................. 10
+  2.5.   Dexter Fish Facility........................................................................................................................ 10
+  2.6.   Fall Creek Fish Facility .................................................................................................................. 10
+3.       DAM OPERATIONS .......................................................................................................................... 10
+  3.1.   Flow Management ......................................................................................................................... 10
+  3.2.   Downstream Fish Passage .............................................................................................................. 13
+  3.3.   Water Quality Management ........................................................................................................... 14
+  3.4.   Spill Management .......................................................................................................................... 15
+4.       DAM MAINTENANCE ...................................................................................................................... 16
+5.       FISH FACILITY OPERATIONS .......................................................................................................... 17
+  5.1.   Juvenile Fish .................................................................................................................................. 17
+  5.2.   Adult Fish....................................................................................................................................... 17
+6.       FISH FACILITY MAINTENANCE....................................................................................................... 20
+7.       INSPECTIONS, REPORTING, AND NOTIFICATIONS ........................................................................... 21
+8.       DEWATERING PLAN ........................................................................................................................ 23
+9.       FOREBAY DEBRIS REMOVAL.......................................................................................................... 25
+
+
+
+
+                                                                                                                                                  MFW-i
+                                             Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+1. MIDDLE FORK WILLAMETTE SUB-BASIN OVERVIEW
+   1.1. The Middle Fork Willamette subbasin drains about 1,370 square miles (Figure MFW-1). Four
+        projects were constructed by the U.S. Army Corps of Engineers (USACE) in the subbasin. Hills
+        Creek at river mile (RM) 47.8 on the Middle Fork Willamette River was completed in 1961.
+        Lookout Point at RM 21.3 and Dexter at RM 18 on the Middle Fork Willamette River were
+        completed together in 1955. Fall Creek Dam on Fall Creek (RM 7.2) was completed in 1966.
+
+   1.2. The subbasin is inhabited by Upper Willamette River (UWR) spring Chinook salmon, Oregon
+        chub, and bull trout.
+
+
+
+
+   Figure MFW-1. Middle Fork Willamette Subbasin
+
+
+
+
+                                                                                             MFW-1
+                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-2. Hills Creek Dam
+
+
+
+
+                                                                            MFW-2
+                                  Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-3. Lookout Point Dam
+
+
+
+
+                                                                              MFW-3
+                           Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-4. Dexter Dam
+
+
+
+
+                                                                       MFW-4
+                                     Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-5. Dexter Fish Facility
+
+
+
+
+                                                                                 MFW-5
+                               Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-6. Fall Creek Dam
+
+
+
+
+                                                                           MFW-6
+                                                                                                                    Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+Figure MFW-7. Fall Creek Fish Facility
+
+Table MFW-1. Periodicity Table for Spring Chinook in the Middle Fork Willamette below Dexter
+Dam
+                Life Stage/Activity/Species                     Jan      Feb     Mar     Apr     May      Jun      Jul    Aug      Sep     Oct     Nov     Dec Comments
+
+   Upstream Adult Migration                                                                                                                                       based on Dexter captures
+
+
+   Adult Spawning
+
+   Adult Holding                                                                                                                                                  based on Dexter captures
+
+
+   Egg Incubation through Fry Emergence                                                                                                                           incubation & emergence accelerated 2-3 mo. because of warm water dam releases
+                                                                                                                                                                  Emergence based on field observations and TU calculations; often high egg mortality below Dexter
+   Juvenile Rearing
+      All life stages
+      Fry                                                                                                                                                         peak period of rearing of fry based on trapping field data (2011-2013)
+      Subyearling                                                                                                                                                 subyearling primary rearing period (May-Aug) based on seining data; however catch rates are low
+      Fall migrant                                                                                                                                                subyearlings that do not migrate in first summer; not documented
+      Yearling                                                                                                                                                    fish that remain through first summer & winter; not documented
+
+
+   Downstream Juvenile Migration
+     Dec-Mar = fry                                                                                                                                                Fry movement based on field data (2011-2013)
+     April-mid July = subyearling                                                                                                                                 Juvenile migration data based on PIT tag data, limited for MF Willamette
+     mid-Oct-mid Dec = fall migrants
+     Mar-May = yearling smolts;
+
+
+
+                                                                  Represents periods of peak use based on professional opinion.
+                                                                  Represents lesser level of use based on professional opinion.
+                                                                  shaded cells represent information based on field data & direct knowledge
+                                                                  red cells represent critical periods when flow fluctuations should be avoided to prevent disruption of spawning,
+                                                                      to minimize disturbance of eggs during early incubation, and to minmize stranding or displacing newly emerged fry
+
+
+
+
+   Based on professional opinion & field studies, 90% of the life-stage activity occurs during the time frame shown as the peak use period.
+   Based on professional opinion & field studies, 10% of the life-stage activity occurs during the time frame shown as the lesser use period.
+
+
+
+
+                                                                                                                                                                                                                                             MFW-7
+                                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+2. FACILITIES
+       Fall Creek enters the Middle Fork Willamette River below Dexter Dam, while releases from
+       Hills Creek and Lookout Point are reregulated by Dexter Dam on the Middle Fork Willamette.
+       Current conditions below Dexter constrain potential Chinook salmon in-river production due to
+       inadequate spawning and incubation temperatures, a result of water management operations in
+       the subbasin. Fall Creek Dam is operated to assist with juvenile outmigration in the winter
+       months through an enhanced reservoir draw-down.
+
+        Hills Creek, Dexter, and Fall Creek are all operated remotely via the Supervisory Control and
+        Data Acquisition (SCADA) system. Lookout Point does not use the SCADA system and all
+        control is handled locally. The precision of the SCADA controls or equipment are not finely
+        tuned enough to adjust the amount of water to meet small flow changes as required by the
+        project schedule. Additionally, there can be a lag time (30-60 minutes) from when an
+        operational change is made at and when the control can verify the change recorded at the nearest
+        downstream U.S. Geological Survey (USGS) gages (Dexter gage #14150000, Fall Creek gage
+        #14151000).
+
+   2.1. Hills Creek Dam
+   Hills Creek is a multi-purpose storage project that operates to meet the authorized purposes of flood
+   damage reduction, irrigation, hydropower generation, recreation, navigation, municipal and industrial
+   water supply, and improved downstream water quality. The dam is an earthfill structure with gated
+   concrete spillway containing three tainter gates. Maximum dam height is about 300 feet with the top
+   of dam at elevation 1,548 feet. There are two slide regulating gates and two emergency regulating
+   gates. The powerhouse has two turbines that can produce a total of 36 megawatts (MW). The project
+   is operated using turbines and regulating outlets (RO), if needed. The spillway is only for
+   emergencies. Hills Creek operates as a base load project, conforming to flow limits and ramping
+   rates as described in Table MFW-2. Flow and power generation are primarily functions of reservoir
+   levels and the amount of storage in Lookout Point, other streamflow requirements, and special project
+   considerations.
+
+       2.1.1. Turbines
+   Hills Creek Dam has two Francis turbines rated at 18 MW each. The combined hydraulic capacity
+   through the turbines at Hills Creek Dam ranges from 1,500 to 1,700 cubic feet per second (cfs)
+   depending on head. Turbines are adjusted by making changes to the wicket gate openings. Small
+   flow changes can be difficult due to wicket gate limitations.
+
+       2.1.2. Spillway Gates
+   Hills Creek Dam has two radial tainter spillway gates and a spillway crest at elevation 1,495.5 feet.
+   The spillway is used only for emergencies.
+
+       2.1.3. Regulating Outlets
+   Hills Creek Dam has two ROs that are controlled with vertically sliding gates either locally or from
+   the control room at Lookout Point. At Hills Creek, an RO gate currently has a set point of 1 foot in
+   case the turbine wicket gate openings go to zero indicating the turbines have tripped off. There is
+   only one speed that the RO gates can be opened or closed. A staff gage is used to measure the
+   opening locally. Readings on the staff gage are spaced at 0.1 foot and the SCADA system dial is set
+   to 0.01-foot increments. The precision of the gate adjustments limits the fine-tuning of RO flows
+   which increases the probability of missing a target flow.
+
+
+                                                                                                  MFW-8
+                                             Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+2.2. Lookout Point Dam
+Lookout Point is a multi-purpose storage project that operates with Dexter to meet the same
+authorized purposes as Hills Creek Dam. The dam is earth and gravel-fill with a concrete-gated
+spillway. The spillway has five spillbays and four regulating outlets.
+
+    2.2.1. Turbines
+Lookout Point has three Francis turbines rated at 40 MW each. The combined hydraulic capacity
+through the turbines ranges from 7,200 to 8,100 cfs depending on head. Turbines are adjusted by
+making changes to the wicket gate openings. Small flow changes can be difficult due to wicket gate
+limitations.
+
+     2.2.2. Spillway Gates
+Lookout Point Dam has five radial tainter spillway gates. The spillway crest is at elevation 887.5
+feet. The gates can be controlled locally via a control panel with a mechanical dial detailing the
+spillway gate position. Lookout Point has no set point for the spillway because it is staffed 24 hours a
+day so the operator on duty takes any necessary actions.
+
+    2.2.3. Regulating Outlets
+Lookout Point Dam has four ROs. The ROs are not used when the pool level is above 915 ft. There
+is only one speed that the RO gates can be opened or closed. A staff gage is used to measure the
+opening locally. Readings on the staff gage are spaced at 0.1 foot. The precision of the gate
+adjustments limit the fine-tuning of RO flows. The dial used to make RO changes at Lookout Point is
+highly inaccurate.
+
+2.3. Dexter Dam
+Dexter Dam is a re-regulation project located downstream of Lookout Point (Figure D-1). Dexter is
+used to control water levels created by peak hydropower generation at Lookout Point. By holding
+back water released from Lookout Point then releasing it slowly, Dexter regulates downstream river
+fluctuations. Dexter Dam is earth and gravel-fill with one turbine and a concrete gated spillway that
+has seven tainter gate operated spillbays.
+
+    2.3.1. Turbines
+Dexter Dam has one Kaplan turbine rated at 17.3 MW. Dexter pool maintains a relatively steady
+range; thus, the hydraulic capacity is typically 4,200 cfs. Turbines are adjusted by making changes to
+the wicket gate openings. Small flow changes can be difficult due to wicket gate limitations.
+
+     2.3.2. Spillway Gates
+Dexter Dam has seven radial tainter spillway gates. The spillway crest is at elevation 702.5 feet. The
+gates can be controlled locally via a control panel with a mechanical dial detailing the spillway gate
+position, or through the SCADA system. Spillbay #1 currently has a set point of 1 foot in case the
+turbine wicket gate opening goes to zero indicating the turbine as tripped off. At Dexter Dam, there
+is only one speed that the spillway gate can be opened or closed, (there is no variable frequency
+drive). The mechanical dial measures the amount of gate opening locally at the projects. The
+mechanical dial for each gate indicates the opening of the respective gate. The dial is read in situ [at
+the top of the spillway]. They are inscribed only in 1-foot increments, which limits the precision with
+which flow changes can be set.
+
+   2.3.3. Regulating Outlets
+Dexter Dam does not have ROs.
+
+
+                                                                                                MFW-9
+                                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+  2.4. Fall Creek Dam
+  Fall Creek Dam is a multi-purpose storage project that operates to meet the authorized purposes of
+  flood damage reduction, irrigation, recreation, navigation, municipal and industrial water supply, and
+  improved downstream water quality. Fall Creek Dam is primarily a rockfill structure but also has two
+  gated concrete spillways. In addition, the dam utilizes two ROs and a special selective elevation
+  outflow structure collectively called the fish horns. The fish horns consist of 9 horns total (intakes)
+  located in the forebay at elevations 720’, 765’ and 800’ on the upstream side of the dam. Within each
+  of the three tiers of fish horns, there is a small, medium and large horn. These horns or intakes are the
+  only source for supplying water to the adult fish collection facility at the base of the dam. There is no
+  power generation at Fall Creek Dam and no other dams immediately downstream.
+
+      2.4.1. Turbines
+  Fall Creek does not have turbines.
+
+       2.4.2. Spillway Gates
+  Fall Creek has two radial tainter spillway gates and a spillway crest at elevation 791.5 feet. The
+  spillway is used only for emergencies.
+
+     2.4.3. Regulating Outlets
+  There are two ROs and a special regulating outflow structure collectively called the fish horn.
+
+  2.5. Dexter Fish Facility
+  The Dexter Fish Facility consists of a fish ladder, adult holding pond, fish lock, and a sorting area.
+  The facility also has 4 raceways and an asphalt pond used for rearing juvenile salmonids.
+
+  2.6. Fall Creek Fish Facility
+  The Fall Creek Fish Facility consists of a fish ladder, presort holding pool, fish crowder, sorting area
+  and 2 post sort pools.
+
+
+3. DAM OPERATIONS
+
+  3.1. Flow Management
+
+      3.1.1. Tributary Flow Targets
+  Hills Creek operates as a base load project, conforming to flow limits and ramping rates shown in
+  Table MFW-2. Flow and power generation is primarily a function of reservoir levels and amount of
+  storage in Lookout Point, other streamflow requirements, and any special project considerations.
+  Minimum outflows are set at 400 cfs year-round. The normal high evacuation rate is 6,000 cfs and
+  the maximum evacuation rate is 8,000 cfs (Table MFW-2). For unusual and sustained storm events,
+  project outflow may be increased gradually above the maximum evacuation rate using a prescribed
+  formula to avoid passing inflow at the storm peak due to a full reservoir. Outflow above about
+  12,000 cfs (assuming both turbines and ROs are available) would require use of the spillway, which
+  could impact the powerhouse.
+
+  Table MFW-2. Flow Rates and Ramp Rate Requirements for Hills Creek Dam
+    Time Period or Criterion                      Target
+    High Flow (> 2,000 cfs)
+    Minimum Flow                                  1,000 cfs
+
+
+                                                                                                  MFW-10
+                                                 Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+       Time Period or Criterion                               Target
+       Normal Maximum Flow* (for evacuation of
+                                                              17,000 cfs
+       stored flood water)
+       Normal Rate of Increase per hour
+            100-1,000 cfs                                     500 cfs
+            1,000-3,000 cfs                                   1,000 cfs
+            3,000-17,000 cfs                                  1,500 cfs
+       Maximum Rate of Increase per hour                      2,000 cfs
+       Maximum Rate of Decrease per hour                      20% of flow
+       Low Flow (< 2,000 cfs)
+            February 1 – March 15                             1,000 cfs
+            March 16 – May 31 (winter steelhead
+                                                              1,500 cfs
+            spawning)
+            June 1 – July 15 (winter steelhead
+                                                              1,200 cfs
+            incubation)
+            July 16 – Sept 4 (rearing)                        1,000 cfs
+            Sep 5 – Oct 30 (Chinook spawning)                 1,500 cfs
+            Nov 1 – Jan 31 (Chinook incubation)               1,200 cfs
+       Rate of Change (increase)
+                                                              based on a tailwater change of 0.3
+            Normal
+                                                              feet/hour (ft/hr) and 0.5 ft/day
+                                                              use when there is an emergency – power
+                                                              requirements, boating accident; based on
+            Special
+                                                              a tailwater change of 0.3 ft/hr and 0.5
+                                                              ft/day
+       Rate of Change (decrease)
+                                                           - 0.1 ft/hr nighttime hrs, -0.2 ft/hr
+            Maximum Rate
+                                                           daytime hrs
+           Maximum Daily                                   -1.0 ft/day
+    *Project outflows during major flood events may exceed these levels. Source: USACE 2009.
+
+Fall Creek has a variable seasonal minimum flow. From October to March, the minimum outflow is 50
+cfs. It then increases to 80 cfs during April to August and is set at 200 cfs from September 1 through
+October 15 (Table MFW-3). The normal evacuation rate during associated with high water events is
+3,800 cfs with a maximum evacuation rate of 4,500 cfs. In cases of unusual and sustained storm events,
+the project outflow at Lookout Point may be increased gradually above the maximum evacuation rate
+using a prescribed formula to avoid passing inflow at the peak of the storm due to a full reservoir. During
+the summer flow augmentation season, project maximum outflow is usually capped in order to balance
+flow from the various projects. For example, in 2009 the recommended cap was no greater than 1,000 cfs
+with a full pool and was gradually reduced to 50 cfs based on the amount in storage.
+
+Lookout Point has three turbines that are used for power peaking that can result in rapid changes in
+discharge rates ranging from zero to 8,100 cfs. Dexter re-regulates the discharge fluctuations from load-
+following operations at Lookout Point. This re-regulating operation causes the elevation of Dexter Lake
+to fluctuate up to 5 feet daily, while keeping discharge rates to the Middle Fork Willamette much more
+constant with flow limits and ramping rates. Outflows from Lookout Point are referenced at the Dexter
+re-regulation dam. The minimum flow from Dexter year-round is 1,200 cfs. During flow augmentation,
+the maximum flow is set at 2,700 cfs. Under high water conditions, the maximum flow through Dexter is
+
+                                                                                                 MFW-11
+                                                         Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+12,000 cfs (normal evacuation conditions) and 15,000 cfs as a maximum evacuation rate (Table MFW-4).
+In cases of unusual and sustained storm events, the project outflow at Lookout Point may be increased
+gradually above the maximum evacuation rate using a prescribed formula to avoid passing inflow at the
+peak of the storm due to a full reservoir. This water is then passed through Dexter reservoir.
+
+    Table MFW-3. Flow Rates and Ramp Rate Requirements for Fall Creek Dam
+                     Time Period or Criterion                                                Target
+   Evacuation of Stored Flood Water
+   Normal                                                          3,800 cfs
+   Maximum*                                                        4,500 cfs
+   High Flow Period (> 700 cfs)
+   Minimum Flow                                                    50 cfs
+   Rate of Increase per hour
+      Normal
+         50-1,000 cfs                                              300 cfs
+         1,000-4,000 cfs                                           500 cfs
+      Maximum Rate of Increase per hour                            800 cfs
+      Rate of Decrease per hour                                    20% of flow
+   Low Flow Period (< 700 cfs)
+   February 1-March 31                                             50
+   April 1-August 31                                               80
+   September 1-October 15                                          200
+   October 16-January 31                                           50
+   Rate of Increase
+      Normal                                                       200 cfs/hr
+      Maximum                                                      200 cfs/ ½ hr
+   Rate of Decrease
+      Nighttime Decrease
+         50-500 cfs                                                50 cfs/hr
+         > 500 cfs                                                 0.1 ft/hr
+      Daytime Decrease
+         50-300 cfs                                                50 cfs/hr
+         > 300 cfs                                                 0.2 ft/hr
+      Maximum Total Daily Decrease                                 1.0 ft/day or 50% of flow
+* Project outflows during major flood events may exceed these levels.
+
+    Table MFW-4. Flow Rates and Ramp Rate Requirements for Dexter Dam
+                     Time Period or Criterion                                               Target
+   High Flow Period (> 3,000 cfs)
+   Minimum Flow                                                  500 cfs
+   Maximum Flow*                                                 15,000
+   Rate of Increase per hour
+     500-1,000 cfs                                               500 cfs
+     1,000-4,000 cfs                                             1,000 cfs
+     4,000-15,000 cfs                                            1,500 cfs
+     Maximum Rate of Increase per hour                           2,500 cfs
+   Rate of Decrease per hour
+     Normal
+        500-2,000 cfs                                            700 cfs
+        2,000-5,000 cfs                                          1,500 cfs
+        5,000-10,000 cfs                                         2,500 cfs
+        10,000-20,000 cfs                                        5,000 cfs
+   Low Flow Period (< 3,000 cfs)
+     Minimum                                                     1,200 cfs/hr
+     Rate of Change
+        Increase                                                 0.2 ft/hr and 0.5 ft/day
+
+                                                                                                      MFW-12
+                                                          Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+                      Time Period or Criterion                                      Target
+         Daytime Decrease                                          0.2 ft/hr
+         Nighttime Decrease                                        0.1 ft/hr
+         Total daily Decrease                                      0.5 ft/day
+* Project outflows during major flood events may exceed these levels.
+
+
+
+        3.1.2. Rates of Flow Change (24 hour, day and night)
+    Since 2006, the USACE has limited the maximum down-ramping at all three projects on the Middle
+    Fork Willamette River to follow general ramping rate guidelines of 0.1 foot/hour during nighttime
+    and to 0.2 foot/hour during daytime unless such restriction has been infeasible with existing
+    equipment at the dam (Tables MFW-2 to MFW-4; USACE et al. 2007). The result has been
+    adherence to these down-ramp rates at designated flow rates. During the winter high inflow period,
+    the projects may ramp down at rates higher than the recommended 0.1- to 0.2-foot/hour guidance.
+    The allowance is for those cases where unanticipated conditions require flow reductions in order to
+    control downstream control points for human health and safety considerations.
+
+    Hills Creek Dam may ramp down at 4,000 cfs per half hour with a recommended reduction rate of
+    20% of the previous hours outflow. Dexter Dam maximum ramp downs are based on a sliding scale.
+    With initial outflows between 1,200 and 2,000 cfs, the maximum ramp down is 700 cfs/hour. From
+    2,000 to 5,000 cfs, the ramp down is 1,500 cfs/hour, and at 5,000 to 10,000 cfs, the ramp down may
+    be 2,500 cfs. Above 10,000 cfs with a limit to 20,000 cfs, the ramp down is 5,000 cfs/hour. At Fall
+    Creek, there is no set ramp down limit but 20% per hour is the recommended ramp down rate during
+    high flow periods.
+
+    Ramp up rates at the projects would generally follow the general ramping guidelines but during the
+    wet season, higher ramp ups are allowed and needed to control reservoir storage for flood damage
+    reduction operations.
+
+    3.2. Downstream Fish Passage and Water Quality
+
+         3.2.1. Hills Creek Dam: Downstream fish passage operations will be implemented each year
+               when the reservoir is below El. 1460 ft. The regulating outlets will be prioritized at night
+               from 6:00 PM to 10:00 PM from approximately December through March (although these
+               timeframes are variable).
+
+                During high flow events, this operation will be modified to carry out flood risk reduction
+                measures. Spill may also be reduced to prevent elevated downstream TDG levels.
+
+
+         3.2.2. Lookout Point/Dexter Dam: Lookout Point Dam will be operated to provide downstream
+               fish passage in the spring and water temperature management the summer. Downstream fish
+               passage will also occur during winter. Ungated spillway operations will start when the
+               reservoir reaches spillway crest elevation and continue for 30 days. After 30 days, gated
+               spill will be implemented for an additional 30 days. Dexter Dam’s spillway will be
+               operated while Lookout Point Dam is spilling.
+
+                During the summer, the ROs will be used to manage downstream water temperatures when
+                the river begins to warm above 60°F, as measured at the Jasper gage.
+
+
+
+                                                                                                     MFW-13
+                                                 Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+             In the fall, Lookout Point Reservoir will be drafted below minimum power pool to a target
+             elevation of 780 ft. Spill will be prioritized through the ROs during the deep drawdown
+             operation.
+
+             During high flow events, this operation will be modified to carry out flood risk reduction
+             measures. Spill may also be reduced to prevent elevated downstream TDG levels.
+
+
+        3.2.3. Fall Creek Dam: Fall Creek Dam will be operated to provide downstream fish passage in
+              the spring and winter. During the spring, Fall Creek Reservoir refill will be delayed until
+              15-March; the reservoir will be held at El. 700 ft. The ROs will be prioritized during this
+              delayed refill operation.
+
+             Downstream fish passage will also occur during winter through implementation of two
+             drawdown operations. The first drawdown will occur in late October/early November,
+             while the second will occur from December 01 through January 15. For the first drawdown,
+             the reservoir will be drawdown to an elevation between El. 695-690 ft. During the
+             drawdown process, a single-gate will be opened fully (10 ft.). The reservoir will be held
+             down for 3-5 days, after which the reservoir will be refilled to El. 700 ft. and held at this
+             elevation (+/- 3 ft.) except as needed to provide downstream flood damage reduction or
+             other purposes (e.g., sediment management).
+
+             For the second drawdown, the reservoir will be lowered to ensure that Fall Creek Reservoir
+             hits streambed by December 01. This elevation will be held through January 15. During the
+             drawdown process, a single-gate will be opened to 10 ft.
+
+             The reservoir will be refilled back to El. 700 ft. and held at this elevation through spring.
+
+             During high flow events, this operation will be modified to carry out flood risk reduction
+             measures. Spill may also be reduced to prevent elevated downstream TDG levels.
+
+
+    3.3. Water Quality Management
+
+        3.3.1. Operations to Limit Total Dissolved Gas
+
+Dams in the Middle Fork Willamette River generate TDG supersaturation when their spillways are
+operated. The extent of TDG saturation is dependent on the type and duration of operations. While spill
+primarily occurs involuntarily due to high-flow events during winter months, spill also occurs
+infrequently in other months during powerhouse outages or late spring rainstorms.
+
+       Special, interim, and other operations to minimize negative impacts from total dissolved gas levels
+       are listed below:
+
+            3.3.1.1.    Hills Creek Dam: Spill will be spread across bays or other outlets to control
+                    TDG when not generating or when flows exceed turbine capacity. Minimum gate
+                    openings may restrict this action depending on the desired outflow.
+
+            3.3.1.2.   Lookout Point Dam: Spill will be spread across bays or other outlets to control
+                    TDG when not generating or when flows exceed turbine capacity. Minimum gate
+
+                                                                                                    MFW-14
+                                           Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+               openings may restrict this action depending on the desired outflow. Further, when
+               water temperatures downstream of Dexter Dam near 60°F, the ROs at Lookout Point
+               Dam will be operated in coordination with the WATER Flow Management and Water
+               Quality Team as needed to reduce downstream water temperatures. The result will
+               include spill rates that avoid producing excessive TDG.
+
+       3.3.1.3.    Dexter Dam: Spill will be spread across bays or other outlets to control TDG
+               when not generating or when flows exceed turbine capacity. Minimum gate openings
+               may restrict this action depending on the desired outflow.
+
+       3.3.1.4.    Fall Creek Dam: Spill will be spread across bays or other outlets to control TDG
+               when not generating or when flows exceed turbine capacity. Minimum gate openings
+               may restrict this action depending on the desired outflow.
+
+   3.3.1.   Operational Water Temperature Management
+
+  Special, interim, and other operations to minimize negative impacts from total dissolved gas levels
+  are listed below:
+
+       1.1.1.1.     Hills Creek Dam: Currently, Hills Creek Dam is not designed to be operated for
+               downstream water temperature management, as there are no available surface outlets
+               to discharge warm epilimnetic water from the reservoir.
+
+       1.1.1.2.     Lookout Point Dam: Currently, Lookout Point Dam is not designed to be
+               operated for downstream water temperature management verified by attempts at
+               during previous years.
+
+       1.1.1.3.     Fall Creek Dam: The WVP operates the fish horns combined with the deeper
+               elevation ROs to provide some water temperature management downstream of the
+               dam. Inflow temperatures measured upstream of the reservoir are used as the target
+               temperatures, and operators adjust outflows from the varying outlets to try and
+               achieve similar water temperatures downstream.
+
+ Interim temperature control operations may be modified annually based on water availability,
+ meteorological conditions, project constraints/limitations, and from information gathered from prior
+ operating years.
+
+ Annual results for operational temperature control are provided in the Willamette Basin Annual
+ Water Quality Report. These annual reports detail periods of non-conformance from the
+ temperature targets, providing the duration and cause of the deviation.
+
+3.4. Spill Management
+
+   3.4.1.   Hills Creek Dam: Spill will be spread across bays or other outlets to control TDG when
+            not generating or when flows exceed turbine capacity. Minimum gate openings may
+            restrict this action depending on the desired outflow.
+
+   3.4.2.   Lookout Point Dam: Spill will be spread across bays or other outlets to control TDG
+            when not generating or when flows exceed turbine capacity. Minimum gate openings
+            may restrict this action depending on the desired outflow.
+
+                                                                                            MFW-15
+                                                  Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+          3.4.3.   Dexter Dam: Spill will be spread across bays or other outlets to control TDG when not
+                   generating or when flows exceed turbine capacity. Minimum gate openings may restrict
+                   this action depending on the desired outflow.
+
+          3.4.4.   Fall Creek Dam: Spill will be spread across bays or other outlets to control TDG when
+                   not generating or when flows exceed turbine capacity. Minimum gate openings may
+                   restrict this action depending on the desired outflow.
+
+
+4.      DAM MAINTENANCE
+
+        The annual maintenance periods discussed below for Hills Creek, Lookout Point, or Dexter dams
+        are provided as applicable for the projects and will be adhered to during annual maintenance
+        planning. Potential effects on ESA-listed fish include temperature, TDG, and flow-related impacts.
+        No specified turbine unit maintenance period is needed for Fall Creek as there are no turbine units
+        at the project.
+
+        4.1. Hills Creek
+        Target outage periods:
+        Mar 1-Jun 30: Primary scheduling period.
+        Jul 1-Aug 31: Limited outage scheduling due to power valuation considerations.
+        Sep 1-Oct 31: Secondary scheduling period.
+        Nov 1-Feb 28: Limited outage scheduling due to power valuation considerations.
+
+      4.1.1 Considerations/Rationale for unit outage scheduling:
+        No fish operations currently affect outage scheduling and therefore power valuations and historical
+        stream flows will be the major factors affecting outage scheduling.
+
+     4.2. Lookout Point
+         Target outage periods:
+         Mar 1-Apr 30: No limit on number of units simultaneously under outage.
+         May 1-Sep 30: Limited to one unit at a time in outage status.
+         Oct 1- Oct 31: No limit to number of units simultaneously under outage.
+         Nov 1-Feb 28: Limit outages for power demand considerations.
+
+      4.2.1. Considerations/Rationale for unit outage scheduling:
+        May 1-Sep 30: At least one unit is required for temperature management. If all units must be taken
+        offline during this period, the month of May is preferred if temperature management operations are
+        being implemented. However, it has been determined these operations have limited efficacy.
+        Nov 1-Feb 28: Minimize spill in order to maintain low TDG for sac fry. Spillway gates 1 and 2 are
+        preferred due to TDG concerns. Experience has shown that less TDG flows through Dexter
+        reservoir when spillway gates 1 and 2 at Lookout Point are used.
+
+     4.3. Dexter
+         Target outage periods:
+         Feb 1-Feb 28: Limit scheduled outages for power demand considerations.
+         Mar 1-Apr 30: Primary target period.
+         May 1-May 31: Secondary target period.
+         Jun 1-Jun 30: Restricted from outage scheduling.
+
+                                                                                                  MFW-16
+                                                    Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+         Jul 1-Oct 31: Limit scheduled outages as much as possible in consideration for adult fish facility
+         operations.
+         Nov 1-Jan 31: Restricted from outage scheduling.
+
+       4.3.1. Considerations/Rationale for unit outage scheduling:
+         Jun 1-Oct 31: Minimize generation outages as much as possible in order to maintain attraction flow
+         to the Dexter fish facility provided by unit flow. If generation outage cannot be avoided, use
+         closest available spillway gate to the unit as possible.
+         Nov 1-Jan 31: Generation outages are restricted in order to prevent high levels of TDG that has
+         negative impacts on sac fry. Outages may be scheduled after proper coordination as there is limited
+         fish production in the reach below Dexter Dam due to high temperatures causing high mortality of
+         incubating spring Chinook embryos.
+
+
+5.       FISH FACILITY OPERATIONS
+
+         The target operational period for the Dexter Fish Facility will be from June 1 to September 1.
+
+         The Fall Creek Fish Facility will operate from March 15 to October 15.
+
+     5.1. Juvenile Fish
+
+       Juvenile hatchery fish will be acclimated at the Dexter Fish Facility for a minimum of 30 days prior
+       to release. Fish may be held less than 30 days due to biological/environmental factors (e.g., elevated
+       TDG).
+
+     5.2. Adult Fish
+
+       Disposition of adult fish will be determined annually through WFPOM, and published or attached in
+       the WFOP upon finalization.
+
+       5.2.1. Fish Collection and Handling
+         5.2.1.1. All adult trapping facilities shall be operated for adult spring Chinook salmon in a manner
+                  that minimizes the duration of holding and delay.
+         5.2.1.2. All trapping, hatchery, and transport personnel must avoid excessive handling of adult fish
+                  to minimize stress and reduce the chance of injury.
+         5.2.1.3. All transfer of fish shall be completed through water to water transfers, unless logistically
+                  infeasible.
+         5.2.1.4. Sorting of adult spring Chinook salmon and winter steelhead (Fall Creek only) for
+                  outplanting shall be completed in manner that minimizes stress and injury.
+         5.2.1.5. All efforts should be made to minimize sorting adult fish if feasible. Fish used for
+                  broodstock and outplanting purposes will be handled more than once due to current facility
+                  design and infrastructure limitations (inherent with trap and haul operations).
+         5.2.1.6. Healthy fish should be used for both broodstock collection and outplanting efforts (to
+                  support reintroduction) to increase the probability of survival and should be representative
+                  of the run.
+         5.2.1.7. Sorting shall be completed to separate by species or origin (hatchery or natural origin) to
+                  ensure an adequate sex ratio for outplanting and brood production. To the extent possible,
+                  adjust the sex ratio of releases based on known differences in pre-spawning mortality
+
+
+                                                                                                      MFW-17
+                                             Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+           between males and females to maximize reproductive success. Ensure an adequate number
+           of females are outplanted to seed available habitat after broodstock goals are met.
+  5.2.1.8. Annual guidelines regarding when to outplant fish from each location and will be vetted
+           through the WFPOM team. Collect fish on a regular basis throughout the run and outplant
+           when collected, ensuring temporal outplants are representative of the run. However, pre-
+           spawning mortality of early-released fish may be high and thus should be monitored to
+           ensure effectiveness of this strategy. Fish will not be held longer than the agreed upon time
+           to be developed through the WATER process.
+  5.2.1.9. During processing/sorting, the anesthetic used will be dependent upon whether a fish will
+           be: for brood, returned to the fishery, outplanted, sampled for RM&E, or surplused (e.g.
+           sold, food bank). Fish will be moved out of the trap quickly and frequently. Fish will be
+           handled as gently as possible during processing and loading onto the truck, attempting to
+           minimize stress and skin abrasions associated with handling.
+
+  5.2.1.10. The presort pool will be checked once daily during periods of normal fish movement.
+          During peak migration periods the trap will be checked throughout the day to ensure the
+          presort pool is not exceeded.
+  5.2.1.11. Fish will be removed and placed in holding tanks with a density approximately 25 gallons
+          of water per fish. Adult holding will reflect IHOT and NMFS recommendations.
+  5.2.1.12. Oxygen levels in the holding tank water should not exceed saturation (100%) or drop
+          below 7 parts per million (7 mg/L), however, spill during the wet and flood risk reduction
+          season may preclude meeting this guideline.
+  5.2.1.13. The fish disposition table, developed collaboratively by WFPOM and approved by
+          NMFS, will be used to guide the management of anadromous and resident fish as they are
+          encountered in adult fish traps.
+  5.2.1.14. MS-222/CO2/AQUI-S 20E. At fish handling facilities in the Willamette Basin operated
+          by ODFW, the ODFW and ODEQ have agreed upon a process of dispersal and evaporation
+          (or volatilization) for the disposal of water treated with anesthetics, which are highly
+          volatile substances. The USACE will continue to use eugenol (clove oil) at USACE-
+          operated adult fish trapping facilities (Cougar and Fall Creek).
+  5.2.1.15. Reduce multiple handling/anesthesia of fish during sorting for outplanting or brood
+          production whenever possible.
+  5.2.1.16. During processing/sorting, fin clip samples will be collected for genetic analysis from all
+          natural origin (intact adipose fin) adult UWR spring Chinook salmon collected (excluding
+          Dexter). These samples will be preserved, associated with any relevant individual ID
+          information (e.g., floy tag number) and data collected at sorting, and stored at the facility
+          with appropriate records until other disposition is agreed on through the WFPOM or other
+          WATER coordination team.
+
+5.2.2.   Transport and Outplanting
+
+  5.2.2.1. All transport tanks will be treated with NovAqua® or equivalent per manufacturer’s
+           instructions to reduce stress during transport.
+  5.2.2.2. Transport adult spring Chinook at a density of ≥ 25 gallons of water per fish (60 fish/1,500
+           gallon tank).
+  5.2.2.3. Oxygen levels above 100% should be minimized in the transport truck or should not drop
+           below 7 parts per million [7 milligrams per liter (mg/L)].
+  5.2.2.4. All trapping, hatchery, and transport personnel must adhere at all times to existing ODFW
+           policies and procedures to reduce the transfer of pathogens.
+
+
+                                                                                              MFW-18
+                                             Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+5.2.2.5. In certain situations, the transfer of fish for outplanting or to cooler hatchery waters may
+         occur if fish are being held, or may be held, in waters exceeding 70°F for an extended
+         period of time. Coordination with NMFS prior to transfer and notification to the WFPOM
+         Team is required under these circumstances.
+5.2.2.6. When outplanting adult spring Chinook salmon, receiving water temperature shall be less
+         than 68°F as measured prior to release. If water temperature is greater than 68 degrees F,
+         outplanting should not occur at that site and an alternate should be sought. If an alternate
+         site is not available, hold fish at the collection facility if feasible. Attempt to outplant fish
+         during early morning hours during the season when elevated temperatures are observed.
+5.2.2.7. Monitoring of water temperature can be completed using USGS gages or temperature
+         meters, where available.
+5.2.2.8. Drivers will measure the temperature of the water in the transport tank and the receiving
+         water prior to releasing the fish.
+5.2.2.9. If the temperature difference between the receiving water and tank water is > 7°F, the water
+         will be tempered to a difference of < 5°F at a rate of 1°F/6 minutes if possible and
+         equipment is available.
+5.2.2.10. Fish facility personnel are responsible for recording the holding pool water temperature
+         prior to transport, liberation truck water temperatures, and receiving water temperature
+         upon release.
+5.2.2.11. If liberation truck waters require tempering, beginning and end temperature as well as
+         time required for acclimation will also be recorded.
+5.2.2.12. All outplanting shall be completed at designated outplanting sites consistent with the
+         appropriate disposition table for each subbasin. Releases shall be made in a manner to
+         minimize stress and chance of physical injury. In-season variances to either outplant site
+         use, fish disposition, or other outplanting protocols can be completed with agreement from
+         the WFPOM Team with notification provided to the WATER Steering Team. NMFS must
+         agree to any in-season variances proposed by the WFPOM Team before the action is taken.
+5.2.2.13. Release trucks shall have a minimum of a 12-inch opening on all. Set pipes at proper
+         discharge angle and use discharge chutes. Use a water spout to flush fish from the truck.
+         Avoid abrupt changes in temperature. Release fish early in the day whenever possible. If
+         receiving waters are known to be too warm at certain times of year, release fish when or
+         where waters are cooler. Investigate the options to improve survival such as holding fish in
+         a hatchery pond and treating with antibiotics until they are ready to spawn, at which time
+         they would be released. Releasing ripe fish may limit numbers outplanted and potentially
+         reduce pre-spawning mortality. Staff will use best judgment to avoid releasing ripe fish
+         under adverse conditions by using a release site with the most suitable conditions.
+5.2.2.14. Fish liberation truck driver and/or trained volunteer will observe released fish and
+         document any mortality and unusual behavior after release.
+5.2.2.15. All truck drivers will complete an adult salmonid outplant form to document oxygen
+         levels, temperatures in the tank and release stream, immediate mortalities, loading
+         densities, and release method. These data will be used to enable better monitoring of
+         outplanted fish.
+5.2.2.16. Hauling frequency will depend on factors that include run size, stream temperatures, and
+         transport/ holding constraints. Some fish will likely be held prior to outplanting to some
+         extent depending on these constraints. Unless environmental conditions in areas where fish
+         are to be transported are poor, hauling frequency should be such that it minimizes holding
+         times.
+5.2.2.17. It is the intent to reduce holding times and complete outplanting as soon as possible upon
+         a fish’s return to the adult trapping facility. Given the typical adult monthly return timing
+         and abundance observed, expected hauling frequencies are:
+
+                                                                                                MFW-19
+                                                 Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+
+                          Transport Period                 Hauling Frequency
+                          Fall Creek
+                                                           2 times per week
+                          March 15 – October 15
+                          Dexter
+                                                           2 times per week
+                          July 1 – September 1
+
+     5.2.2.18. The current program involves releasing fish according to the targets identified in Table
+             MFW-4. Detailed protocols for the disposition of fish will be contained in the WFOP.
+             These goals will be updated annually through WFPOM team. When numerical adult
+             abundance recovery goals are established for the Middle Fork Willamette spring Chinook
+             salmon population through the recovery planning process, these targets will be adjusted
+             accordingly.
+
+   Table MFW-5. Number of Adult Spring Chinook to be Outplanted
+                                                     Target Number                 Origin
+                      Location                           of Fish        Hatchery         Natural
+  Middle Fork Willamette,
+                                                          1,100             X                0
+  upstream of Hills Creek Reservoir
+  North Fork Middle Fork Willamette,
+                                                          1,350             X                0
+  upstream of Lookout Point Reservoir
+  Fall Creek, upstream of Fall Creek Reservoir             All              0               X
+
+   Table MFW-6. Outplanting Release Sites
+                                             Release Site
+  Middle Fork Willamette (upstream of Hills Creek reservoir)
+  North Fork Middle Fork (15 river miles upstream of Lookout Point Reservoir)
+  Fall Creek, Site C (8 river miles upstream of Fall Creek Reservoir)
+
+6. FISH FACILITY MAINTENANCE
+
+ 6.1. Fall Creek Fish Facility
+
+   6.1.1.   The proposed maintenance period where a shutdown is required for the entire facility will be
+            from October 16 to March 14. The following will be performed during the maintenance
+            period:
+
+     6.1.1.1. All staff gages and water level indicators will be inspected, cleaned, and repaired as
+              necessary.
+
+     6.1.1.2. The fish ladder, pre-sort and post-sort pools will be dewatered and inspected for debris,
+              projections, or clogged orifices that could injure or impede fish. Necessary repairs will be
+              completed at this time.
+
+
+     6.1.1.3. Specific maintenance activities listed for monthly, quarterly, and annual actions will be
+              appended to the WFOP.
+
+
+                                                                                                   MFW-20
+                                                  Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+ 6.2. Dexter Fish Facility
+
+   6.2.1.   The proposed maintenance period where a shutdown is required for the ladder will be from
+            May 1 to May 31. The following will be performed during the maintenance period: Lower
+            bulkhead into facility water supply pipe intake via USACE crane and LOP Dam Maintenance
+            Crew. Fish screen will be raised, pressure washed and inspected. Once complete, crane will
+            lower into slots and then remove bulkhead. Historically, this entire operation only takes a few
+            hours.
+
+     6.2.1.1. All staff gages and water level indicators will be inspected, cleaned, and repaired as
+              necessary.
+
+     6.2.1.2. The fish ladder will be dewatered and inspected for debris, projections, or clogged orifices
+              that could injure or impede fish. Necessary repairs will be completed at this time.
+
+     6.2.1.3. All staff gages and water level indicators will be inspected, cleaned, and repaired as
+              necessary.
+
+     6.2.1.4. The pools will be dewatered and inspected for damage, cracks, debris, or projections that
+              could injure fish. Necessary repairs will be completed at this time.
+
+     6.2.1.5. Specific maintenance activities listed for monthly, quarterly, and annual actions will be
+              appended to the WFOP.
+
+
+7. INSPECTIONS, REPORTING, AND NOTIFICATIONS
+
+ 7.1. Fish facility inspections will be performed in accordance with guidelines in the operations and
+      maintenance (O&M) manual. These will be developed after construction of new facilities are
+      complete.
+
+ 7.2. The results of all inspections and the readiness of the facilities for operation will be reported to the
+      Willamette Fish Passage Operations and Maintenance Team (WFPOM) by March 31 for the Fall
+      Creek Fish Facility and May 31 for Dexter Fish Facility.
+
+ 7.3. More frequent inspections will occur as requested by the WFPOM Team or at any time by facility
+      personnel. During the field season, WFPOM members will visit fish facilities to evaluate adherence
+      to protocols and SOPs. The site visit assessment activities include observing fish sorting and
+      handling procedures. A check sheet will be filled out and initialed indicating whether procedures
+      are or are not being performed according to protocol. Protocol drift for any activity must be
+      reported to the immediate supervisor and corrective actions must be implemented immediately.
+
+ 7.4. Fish trapping facilities will be initially inspected prior to being removed from service for the year to
+      assess facility condition and maintenance needs.
+
+ 7.5. Staff gages and other water-level sensors will be installed, cleaned, and/or repaired as required to
+      allow for monitoring facility performance.
+
+
+
+
+                                                                                                     MFW-21
+                                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+7.6. Fish facility personnel shall prepare monthly reports throughout the year summarizing project
+     operations. These monthly reports will provide an overview of how the project operated during the
+     prior month.
+
+7.7. The reports shall cover a monthly period and they shall be provided to WATER stakeholders at
+    monthly WFPOM Team meetings and recorded in a record of the meeting minutes.
+
+
+7.8. The reports shall include:
+  7.8.1. Any out-of-criteria situations, observed deviations from the WFOP, and subsequent
+           corrective actions taken.
+  7.8.2. Any equipment malfunctions, breakdowns, or damage along with a summary of resulting
+           repair activities.
+  7.8.3. Progress in reaching outplant numbers targeted in the fish disposition table.
+  7.8.4. Mechanical and/or structural issues preventing optimum facility operation.
+  7.8.5. General hatchery operations including trap counts, transfer information, juvenile releases, and
+           updates on hatchery research.
+  7.8.6. Adult outplanting data documenting release locations, numbers released, any observed
+           transport or liberation mortalities, holding, transport and receiving water temperatures, and
+           poaching/harassment issues.
+  7.8.7. Any adult mortality that occurs within the trapping facility during holding or handling prior
+           to transport and must documents species, origin, size, marks/injuries, cause and time of death,
+           and future preventative measures. When mortality occurs, this should also be reported
+           immediately to USACE that will be included in a memorandum to the Services.
+  7.8.8. Adult mortalities should be reported as soon as possible to the Services.
+
+7.9. The facility operator will produce an annual report summarizing the species, number, origin, and
+     destination of all fish collected at USACE fish facilities in the Willamette Basin, as well as all BiOp
+     deviations. This annual report will be a summary of the monthly or quarterly progress reports. The
+     report shall assist in identifying potential operational changes. Reporting may be included in
+     baseline hatchery monitoring or the annual hatchery operations reports and provided at specified
+     dates (WFOP, contract, cooperative agreement).
+
+7.10. Hazardous Spills. Hazardous spill notification will continue to be completed through the Oregon
+    Emergency Response System (OERS). This system provides 24-hour service through Oregon
+    Emergency Management of the Department of State Police. Local public safety agencies such as
+    law enforcement, fire and emergency medical services normally provide the first response to an
+    incident. Access to this local assistance is through 9-1-1. Once notified, local public safety
+    agencies would call OERS at 800-452-0311 or in the Salem area at 503-378-6377. If necessary,
+    responsible parties would then call the National Response Center at 800-424-8802. The USACE
+    operations fisheries biologist will be included as an initial contact to address any immediate
+    fisheries response needs, as well as to provide additional notification directly to the Services.
+    Although the OERS serves to disseminate spill response notification to both the state and federal
+    fisheries agencies, the USACE operations fisheries biologist will notify the Services directly of the
+    incident.
+
+7.11. Any poaching, suspicion of poaching activities or observed harassment of outplanted fish shall be
+    reported immediately to the Oregon State Police at 1-800-452-7888.
+
+7.12. The annual report will be distributed to the members of the WFPOM Team.
+
+                                                                                                  MFW-22
+                                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+
+8. DEWATERING PLAN
+
+  Fish facilities and turbines are drained for regularly scheduled maintenance and sometimes for
+  emergency maintenance. These activities may involve handling fish and could cause other adverse
+  effects on juvenile and adult fish in the watershed (e.g., stranding of fish in the reservoir). This plan
+  is subject to change as improvements are developed and will be revised on an annual basis as part of
+  the WFOP. Not all dewatering efforts will require fish salvage; as such, the need will be determined
+  by USACE and ODFW fish biologists.
+
+ 8.1. Coordination
+
+  8.1.1.   Facility outages will be scheduled to minimize impact on fish while accomplishing necessary
+           repairs and maintenance on facilities. Specific outages will be scheduled according to
+           maintenance periods detailed in appendices. Fish facility personnel (either ODFW or
+           USACE) will coordinate these activities with Portland District Operations Division fishery
+           biologists and will ensure that the fisheries agencies, particularly those whose activities may
+           be impacted, are kept informed. Primary points of contact include ODFW, NMFS, and
+           USFWS.
+
+  8.1.2.   The Willamette Project Supervisory Fisheries biologist coordinates fishway dewatering and
+           salvage activities with the project operations and maintenance supervisor. This includes
+           having the appropriate personnel and equipment on site. The designated fish facility lead,
+           likely the Operations Division project biologist for USACE operated facilities, or an ODFW
+           hatchery manager for ODFW operated facilities, directs execution of the drainage plan at
+           least until fish removal is complete. Before or at the beginning of each draining operation, a
+           pre-work briefing will be held to explain procedures, responsibilities and safety
+           considerations for all participants. After the salvage activity, lead personnel are responsible
+           for reporting species, number, and condition of fish. The reporting template is attached at the
+           end of the document and will be provided to the WFPOM Team.
+
+ 8.2. Fish Handling
+
+  8.2.1.   When facilities are drained, a primary objective is to minimize stress and injury to all fish.
+           Generally, the best way to protect fish during facility draining is to avoid having to handle
+           them. Instructions for draining most facilities involve steps, such as operating with low
+           ladder flow just prior to draining, intended to minimize handling fish by encouraging the fish
+           to exit the ladder. When it is necessary to handle fish, they are handled in plenty of fresh
+           water, if possible. Holding fish in nets unnecessarily is avoided (e.g., tank or fish bag not
+           ready). When it is necessary to transport fish in bags, ensure that the salvage bags contain a
+           sufficient amount of water and that fish return to fresh water as soon as possible.
+
+  8.2.2.   Tanks should be large enough to carry plenty of water with the fish. Tanks should be covered
+           to keep fish from leaping out. When large numbers of fish are placed in a tank, supplemental
+           oxygen will be used to increase the level of dissolved oxygen. Reduce fish concentration
+           when river temperature is greater than 65°F. During warm weather, the temperature in tanks
+           will be monitored and kept within 2°F of the river release point temperature. Further, the
+           time fish are kept in tanks will be minimized and not exceed 2 hours.
+
+
+
+                                                                                                   MFW-23
+                                                Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+  8.2.3.   Fish will be released at a predetermined site. However, when the tank contains a mixed load,
+           it can be released into the forebay or tailrace depending upon the recommendation of lead
+           personnel.
+
+  8.2.4.   When it is necessary to prioritize attention to different species, generally ESA-listed species
+           and adult salmonids should be helped first. Lamprey are relatively stress resistant and can be
+           collected as a lower priority. However, their numbers are declining and care should be given
+           to salvage them, as well as the more sensitive fish. All fish are to be salvaged.
+
+8.3. Adult Fish Trap/Ladder
+  The general procedures for draining the adult fish trapping facilities are described below.
+
+  8.3.1. Prior to Dewatering
+    8.3.1.1. 24 to 48 hours before draining, stop attraction flow by minimizing auxiliary water flow.
+
+    8.3.1.2. For at least 24 hours before dewatering, but not longer than 96 hours, operate the ladder at
+             orifice flow.
+
+  8.3.2. On Dewatering Day
+    8.3.2.1. Convene safety meeting before starting activity. Describe the procedure for all participants
+             and assign responsibilities (ensure clearances are in place)
+    8.3.2.2. Stage fish bags or transport tank.
+    8.3.2.3. Place ladder near the pre-sort holding pool
+    8.3.2.4. The water supply level to the ladder should be reduced to approximately 1” to 2”.
+    8.3.2.5. Begin visual inspection of ladder for stranded fish. Salvage personnel will need to access
+             any pools where fish are stranded and either remove the stranded fish and put into a fish
+             bag or tank or, if the fish is close to the entrance pool, gently guide fish down the ladder to
+             the entrance pool.
+    8.3.2.6. Drain pre-sort holding pool.
+    8.3.2.7. Salvage fish with a net and put them into a fish bag.
+    8.3.2.8. Place fish from fish bag into post sort holding raceway for transport or into recovery tank
+             for direct release to the river.
+    8.3.2.9. Shut down facility water supply when fish salvage is complete.
+
+  8.3.3. Fish Salvage Equipment
+  The following fish salvage equipment is required.
+
+    8.3.3.1. Dip nets/buckets
+    8.3.3.2. Fish salvage bags
+    8.3.3.3. Seine
+    8.3.3.4. Extension ladder for access into the fish ladder
+    8.3.3.5. Fish truck with oxygen bottle
+    8.3.3.6. Personal protection equipment such as life vests/float coats, fall protection
+             (harness/lanyard), waders w/felt soles, gloves (sealskins), hearing protection, and hardhats
+    8.3.3.7. Communication devices
+    8.3.3.8. Submersible pumps
+
+
+
+
+                                                                                                  MFW-24
+                                                 Middle Fork Willamette Subbasin Fish Operations Plan
+
+
+9. FOREBAY DEBRIS REMOVAL
+  9.1. Debris at projects can adversely impact fish passage conditions. Debris can plug or block
+       trashracks, VBSs, gatewell orifices, dewatering screens, separators, and facility piping resulting in
+       impingement, injuries, and descaling of fish. Removing debris at its source in the forebay is
+       sometimes necessary to maintain safe and efficient fish passage conditions, navigation, and other
+       project activities. Debris can be removed from the forebay by:
+  9.2. Using a boat to physically encircle debris with a log boom to pull it to the spillway where operators
+       can spill it or to the shore to be removed by crane;
+  9.3. Removing the debris from the top of the dam using a crane and scoop;
+  9.4. Passing debris through the spillway with special powerhouse and/or spill operations; or
+  9.5. Using a boom, spreader bar or other device, suspended from a crane, to move the debris to the
+       spillway, in coordination with special powerhouse and spill operations (if needed).
+
+
+
+
+                                                                                                   MFW-25
+
