@@ -1197,6 +1197,16 @@ async function links() {
   check(r.status === 'ok' && r.Qp > 500 && Math.abs(r.Efinal - 704) < 0.05, 'schedule: plan drops the pool to the target with a release above inflow');
 }
 
+// ---- Status against the governing target (published injunction / IRRM target below the rule curve) ----
+{
+  const D0 = require('./js/data.js'), T = Date.now(), lop = D0.projects.find((p) => p.code === 'LOP');
+  const d = { elev: { t: [T - 600e3], v: [826] }, rule: { t: [T - 3600e3], v: [898] } };
+  const plain = D0.reservoirStatus(lop, d, T), gov = D0.reservoirStatus(lop, d, T, { v: 825, label: 'Injunction target', kind: 'target' });
+  const below = D0.reservoirStatus(lop, d, T, { v: 840, label: 'Injunction target', kind: 'target' }), higher = D0.reservoirStatus(lop, d, T, { v: 905, label: 'Injunction target', kind: 'target' });
+  check(plain.label === 'BELOW RULE CURVE' && gov.level === 'normal' && gov.label === 'NEAR INJUNCTION TGT' && below.label === 'BELOW INJUNCTION TGT' && higher.label === 'BELOW RULE CURVE',
+    'status: a published injunction target lower than the rule curve supersedes it (pool 72 ft below rule but at the target is not flagged); a target above the rule curve does not');
+}
+
 // ---- Pool rate (js/data.js poolRate) ----
 {
   const D0 = require('./js/data.js'), T = Date.UTC(2026, 11, 3, 12), s = { t: [], v: [] };

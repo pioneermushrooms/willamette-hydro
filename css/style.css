@@ -1978,3 +1978,36 @@ html, body { overflow-x: clip; }
 
 /* 13 project tabs (with the Santiam): share the strip's width at the 2x size; narrow screens scroll */
 .ws-tab { flex: 1 0 max-content; justify-content: center; padding-left: 10px; padding-right: 10px; }
+.gov-t { font-size: 8.5px; letter-spacing: 0.05em; margin-left: 2px; color: var(--muted); }
+
+/* Rain impact scale: trace / light / moderate / heavy / very heavy (24 h, in) — bigger amounts stand out */
+.rt { font-variant-numeric: tabular-nums; }
+.rt-0 { color: var(--muted); opacity: 0.75; }
+.rt-1 { color: var(--text-2); }
+.rt-2 { color: #8fd4ff; font-weight: 600; }
+.rt-3 { color: #4fb3ff; font-weight: 700; }
+.rt-4 { color: #fff; font-weight: 800; background: #2f6fd6; border-radius: 3px; padding: 0 3px; box-shadow: 0 0 8px rgba(79, 179, 255, 0.55); }
+.ws-arr.rj-up { color: #4fb3ff; font-weight: 700; }
+.ws-arr.rj-up2 { color: #fff; font-weight: 800; text-shadow: 0 0 6px rgba(79, 179, 255, 0.9); }
+.ws-arr.rj-dn { color: var(--muted); }
+.ws-wx.wx-up2 { background: rgba(47, 111, 214, 0.22); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(79, 179, 255, 0.55); }
+.ws-wx.wx-up { background: rgba(47, 111, 214, 0.12); border-radius: 4px; }
+.ws-wx .ws-arr { margin: 0 2px; }
+
+/* Rain at a glance in the basin balance card */
+.bal-rain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--bezel-lo, #2a3036); }
+.bal-rain .bal-l { font: 600 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); cursor: help; }
+.rain-sum { font: 11.5px var(--mono); color: var(--text-2); }
+.rain-sum b { color: #8fd4ff; }
+.rain-chips { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.rain-chip { position: relative; display: inline-flex; align-items: center; gap: 2px; font: 11px var(--mono); color: var(--text-2); background: #171b20; border: 1px solid #2a3036; border-radius: 6px; padding: 2px 7px; min-height: 0; cursor: pointer; }
+.rain-chip:hover { border-color: var(--cyan); }
+.rain-chip .rc-code { color: var(--text); font-weight: 700; margin-right: 2px; }
+.rain-chip.rb-2 { border-color: #2d5f86; background: #15222e; }
+.rain-chip.rb-3 { border-color: #3f8fd0; background: #142a40; }
+.rain-chip.rb-4 { border-color: #7cc4ff; background: #17365a; box-shadow: 0 0 10px rgba(79, 179, 255, 0.45); }
+.rain-chip.rj-up, .rain-chip.rj-up2 { box-shadow: inset 0 -2px 0 #4fb3ff; }
+.rain-now { width: 7px; height: 7px; border-radius: 50%; background: #4fb3ff; margin-right: 3px; animation: rain-pulse 1.6s ease-in-out infinite; }
+@keyframes rain-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .rain-now { animation: none; } }
+.rain-dry { font: 10.5px var(--mono); color: var(--muted); align-self: center; }

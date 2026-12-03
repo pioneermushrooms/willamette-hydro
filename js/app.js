@@ -189,7 +189,21 @@
   function stData(s) { return state.snap ? state.snap.stations[s.id] || {} : null; }
 
   function statusOf(e) {
-    return e.kind === 'reservoir' ? H.reservoirStatus(e, projData(e)) : H.stationStatus(e, stData(e));
+    return e.kind === 'reservoir' ? H.reservoirStatus(e, projData(e), undefined, govTarget(e)) : H.stationStatus(e, stData(e));
+  }
+
+  // What the pool is judged against today: the published injunction / IRRM target when it is lower than the
+  // rule curve (deep drawdowns at LOP, GPR, CGR, HCR, DET, ...: the published target supersedes), else the rule
+  // curve. -> { v, label, kind: 'target'|'rule', rule: { t, v } | null } or null. Levels come from the cache
+  // filled by loadConsLimits (all reservoirs, once per load).
+  function govTarget(p) {
+    var d = projData(p), r = d && H.ruleToday(d.rule), now = Date.now(), tv = null, tg = null;
+    var lv = H.levels && H.layers ? H.levels.peekProjectLevels(p.code) : null;
+    if (lv) { tg = H.layers.targetFor(p.code, lv); var en = tg ? H.levels.pick(lv, tg.id, now) : null; tv = en ? H.levels.evalSeasonal(en, now) : null; }
+    if (tv != null && (!r || tv < r.v)) return { v: tv, label: tg.label, kind: 'target', rule: r || null };
+    return r ? { v: r.v, label: 'rule curve', kind: 'rule', rule: r } : null;
+  }
+  function govShort(g) { return g.kind === 'rule' ? 'rule' : /^[A-Z]{3,}$/.test(g.label) ? g.label : g.label.replace(/ target$/i, ' tgt').toLowerCase();
   }
 
   function lastIndexBefore(t, arr) {
@@ -288,7 +302,7 @@
       H.weather.load().then(function (r) {
         state.wxErr = r && r.error && state.wx && !state.wx.error ? r.error : null;   // a failed refresh keeps the last good weather, and says so
         if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r;
-        renderWx(); renderFeed(); trackEvents();
+        renderWx(); renderFeed(); renderBalance(); trackEvents();
       });
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
       loadGaugeWeather();
@@ -333,9 +347,10 @@
   function loadConsLimits() {
     if (!H.levels || !H.teacupCore) return;
     H.projects.forEach(function (p) {
-      if (!p.consFromLevels || p.consTried) return;
+      if (p.consTried) return;   // every reservoir: published targets (govTarget); FAL/BLU: conservation limits
       p.consTried = 'loading';
       H.levels.fetchProjectLevels(p.code).then(function (lv) {
+        if (!p.consFromLevels) return;
         var c = H.teacupCore.consLimits(lv, null, Date.now());
         if (c.elevBottom != null && c.elevTop != null && c.elevTop > c.elevBottom) p.cons = c;
       }, function () {}).then(function () { p.consTried = true; renderAll(false); });
@@ -517,8 +532,33 @@
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
         '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
           (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' +
-      '</div>' +
+      '</div>' + rainStrip() +
       '</div>');
+  }
+
+  // Rain at a glance (in the basin balance card): one chip per reservoir basin that is wet (past or next 24 h),
+  // wettest first, coloured on the rain impact scale; a pulsing dot where it is raining now; ▲ where the next
+  // 24 h is markedly wetter than the past 24 h. Dry basins are counted, not listed.
+  function rainStrip() {
+    if (!H.weather) return '';
+    if (!state.wx) return '<div class="bal-rain"><span class="bal-l">Rain</span><span class="na">' + (state.wxErr ? 'weather model unavailable' : 'loading…') + '</span></div>';
+    var rows = [];
+    H.projects.forEach(function (p) { var w = wxSummary(p); if (w) rows.push({ p: p, w: w }); });
+    if (!rows.length) return '';
+    var wet = rows.filter(function (x) { return x.w.past24 >= RAIN_TIERS[0] || x.w.next24 >= RAIN_TIERS[0] || x.w.raining; });
+    var now = rows.filter(function (x) { return x.w.raining; }).length, dry = rows.length - wet.length;
+    wet.sort(function (a, b) { return Math.max(b.w.next24, b.w.past24) - Math.max(a.w.next24, a.w.past24); });
+    var top = rows.slice().sort(function (a, b) { return b.w.next24 - a.w.next24; })[0];
+    var mean = function (k) { return rows.reduce(function (a, x) { return a + x.w[k]; }, 0) / rows.length; };
+    var chips = wet.map(function (x) {
+      var w = x.w, t = rainTier(Math.max(w.past24, w.next24)), j = rainJump(w.past24, w.next24);
+      return '<button type="button" class="rain-chip rb-' + t + (j ? ' rj-' + j : '') + '" data-sel="' + x.p.id + '" title="' + esc(x.p.name + ' basin (model): past 24 h ' + inch(w.past24) + ' in → next 24 h ' + inch(w.next24) + ' in' + (w.raining ? ' · raining now (' + fmt(w.rateNow, 2) + ' in/h)' : '')) + '">' +
+        (w.raining ? '<i class="rain-now" aria-label="raining now"></i>' : '') + '<span class="rc-code">' + esc(x.p.code) + '</span> ' + rainAmt(w.past24) + rainArrow(w.past24, w.next24) + rainAmt(w.next24) + '</button>';
+    }).join('');
+    return '<div class="bal-rain"><span class="bal-l" title="Basin rain from the weather model (two points per basin): past 24 h → next 24 h, inches. Colour scale: trace < 0.05, light < 0.25, moderate < 0.75, heavy < 1.5, very heavy ≥ 1.5 in">Rain</span>' +
+      '<span class="rain-sum">' + (now ? '<b>raining at ' + now + '/' + rows.length + '</b>' : 'dry now') + ' · basin mean ' + rainAmt(mean('past24')) + rainArrow(mean('past24'), mean('next24')) + rainAmt(mean('next24')) + ' in' +
+      (top && top.w.next24 >= RAIN_TIERS[0] ? ' · most ahead ' + esc(top.p.code) + ' ' + rainAmt(top.w.next24) : '') + '</span>' +
+      '<span class="rain-chips">' + (chips || '<span class="na">no rain in the last or next 24 h</span>') + (dry && chips ? '<span class="rain-dry">' + dry + ' dry</span>' : '') + '</span></div>';
   }
 
   function newestStation(st) {
@@ -959,8 +999,10 @@
     var poolNote = fromUsgs(d && d.pool, e, 'lake gage ' + (p.lake || '')), outNote = fromUsgs(d && d.outNow, out, 'gage ' + (p.gage ? p.gage.site : ''));
     var S = function (k) { return p.series[k] ? H.srcLink({ cwms: p.series[k].name, unit: p.series[k].unit }) : ''; };
     var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote));
-    var dev = e && r ? e.v - r.v : null;
-    h += kv('vs rule' + S('rule'), !d ? LOADING : dev == null ? NA : signed(dev, 1), dev == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
+    var gv = d && govTarget(p), dev = e && gv ? e.v - gv.v : null, devR = e && r ? e.v - r.v : null;
+    if (gv && gv.kind === 'target') {
+      h += kv('vs ' + esc(govShort(gv)), signed(dev, 1), 'ft', Math.abs(dev) > H.SETTINGS.ruleBelowFt ? 'watchtext' : '', 'Pool minus the published ' + esc(gv.label) + ' (' + fmt(gv.v, 1) + ' ft today); it supersedes the rule curve while lower than it' + (devR != null ? '. vs rule curve (' + fmt(r.v, 1) + ' ft): ' + signed(devR, 1) + ' ft' : ''));
+    } else h += kv('vs rule' + S('rule'), !d ? LOADING : devR == null ? NA : signed(devR, 1), devR == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
     var pr = d && H.poolRate(poolOf(d));
     h += kv('Pool rate', !d ? LOADING : pr ? rateText(pr) : NA, pr ? 'ft/hr' : '', pr ? (pr.v > 0.005 ? 'rate-up' : pr.v < -0.005 ? 'rate-dn' : '') + (isStale(pr.t) ? ' is-stale' : '') : '', pr ? rateTip(pr) : 'Not enough recent pool readings for a rate');
     if (p.cons) {
@@ -1195,7 +1237,8 @@
     var ev = w.event, now = ev && !ev.end ? (c && c.wet ? c.label : 'Rain on and off') : c ? c.label : '';
     var tip = (now ? now + ' · ' : '') + 'rain past 24 h ' + inch(w.past24) + ' in, next 24 h ' + inch(w.next24) + ' in (model)' + (ev && !ev.end && !ev.openStart ? ' · since ' + wxT(ev.start) : ev && ev.end ? ' · dry since ' + wxT(ev.end) : '');
     var wet = w.past24 >= 0.01 || w.next24 >= 0.01;
-    var cell = '<span class="ws-wx" title="' + esc(tip) + '">' + wxIcon(c) + '<span class="mono' + (wet ? '' : ' dim') + '">' + inch(w.past24) + '<span class="ws-arr">→</span>' + inch(w.next24) + '</span></span>';
+    var jmp = rainJump(w.past24, w.next24);
+    var cell = '<span class="ws-wx' + (jmp ? ' wx-' + jmp : '') + '" title="' + esc(tip) + '">' + wxIcon(c) + '<span class="mono' + (wet ? '' : ' dim') + '">' + rainAmt(w.past24) + rainArrow(w.past24, w.next24) + rainAmt(w.next24) + '</span></span>';
     var wind = !x ? '<span class="ws-wind"></span>' : '<span class="ws-wind wind-' + x.level + '" title="' + esc('Wind ' + x.from + ' ' + fmt(x.speed, 0) + ' mph, gusts ' + fmt(x.gust, 0) + (x.next24 ? '; next 24 h gusts to ' + fmt(x.next24.gust, 0) + ' mph ~' + wxT(x.next24.t) : '')) + '">' +
       windArrow(x.dir) + '<span class="mono">' + esc(x.from) + ' ' + fmt(x.speed, 0) + '<span class="ws-g">g' + fmt(x.gust, 0) + '</span></span></span>';
     return cell + wind;
@@ -1218,15 +1261,16 @@
     var none = '<span class="na">—</span>';
     setHTML($('#res-list'), H.projects.map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
-      var dev = el && r ? el.v - r.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
+      var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
         cell(el ? fmt(el.v, 1) + ageChip(el.t, true) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
-        cell(dev == null ? none : signed(dev, 1), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '', r ? 'Rule curve ' + fmt(r.v, 1) + ' ft today' : '') +
+        cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
+          gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt(r.v, 1) + ' ft today') : '') +
         rateCell(d && poolOf(d)) +
         cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : '')) +
         cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '') +
-        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, r), tip);
+        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip);
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1309,6 +1353,26 @@
   var fWx = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric' });
   function wxT(t) { return fWx.format(new Date(t)); }
   function inch(v) { return v == null ? '—' : v < 0.005 ? '0' : fmt(v, 2); }
+
+  // Rain impact scale: an amount (in, 24 h) -> tier 0..4, drawn bolder and brighter as it grows, so 1.2 in
+  // stands out from 0.2 in. Thresholds roughly: trace, light, moderate, heavy, very heavy for a Cascade basin day.
+  var RAIN_TIERS = [0.05, 0.25, 0.75, 1.5];
+  function rainTier(v) { if (v == null) return 0; var k = 0; while (k < RAIN_TIERS.length && v >= RAIN_TIERS[k]) k++; return k; }
+  function rainAmt(v) { return '<span class="rt rt-' + rainTier(v) + '">' + inch(v) + '</span>'; }
+  // Change between the past and next 24 h: 'up' when the next day is markedly wetter (≥ +0.5 in and at least
+  // double), 'up2' when ≥ +1 in; 'dn' when a wet day (≥ 0.5 in) is followed by under a third of it.
+  function rainJump(past, next) {
+    if (past == null || next == null) return '';
+    var d = next - past;
+    if (d >= 1 && next >= 2 * past) return 'up2';
+    if (d >= 0.5 && next >= 2 * past) return 'up';
+    if (past >= 0.5 && next <= past / 3) return 'dn';
+    return '';
+  }
+  function rainArrow(past, next) {
+    var j = rainJump(past, next);
+    return '<span class="ws-arr' + (j ? ' rj-' + j : '') + '"' + (j ? ' title="' + (j === 'dn' ? 'drying: next 24 h well below the past 24 h' : 'much wetter ahead: next 24 h ' + signed(next - past, 2) + ' in vs the past 24 h') + '"' : '') + '>' + (j === 'up' || j === 'up2' ? '▲' : j === 'dn' ? '▼' : '→') + '</span>';
+  }
 
   function wxSummary(p) {
     var W = H.weather, s = state.wx && state.wx.basins[p.code], b = W && W.BASINS[p.code];
