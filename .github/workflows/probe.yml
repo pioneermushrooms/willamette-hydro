@@ -4,19 +4,23 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: probe 3b
+      - uses: actions/checkout@v4
+        with: { ref: claude/hourly-pool-data-retrieval-1m4bt8 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: probe 4
         run: |
-          set +e
-          A='Accept: application/json;version=2'
-          for P in DET BCL FOS; do
-            curl -s -m 400 --retry 3 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/ratings/$(printf %s "$P.Elev-Forebay;Stor.Standard.CENWP" | jq -sRr @uri)?office=NWDP" > r$P.json
-          done
-          node -e '
-            for (const [P, es] of [["DET",[1450,1563.5]],["BCL",[1182,1206]],["FOS",[613,637]],["DET",[1443.87]]]) {
-              const j = require("./r"+P+".json"); let r = j["simple-rating"]; if (Array.isArray(r)) r = r[r.length-1];
-              const pts = (r["rating-points"]||r["rating-points"]).point.map(p=>[+p.ind,+p.dep]);
-              const f = e => { for (let i=1;i<pts.length;i++) if (pts[i][0]>=e) { const [a,b]=pts[i-1],[c,d]=pts[i]; return b+(d-b)*(e-a)/(c-a);} return null; };
-              console.log("STOR", P, r["units-id"], pts[0], pts[pts.length-1], es.map(e=>e+"="+Math.round(f(e))).join(" "));
-            }' || head -c 1500 rDET.json
-          for P in BCL DET; do curl -s -m 60 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=${P}.*&page-size=300&unit=EN" | jq -r '.levels[]? | "LVL \(.["location-level-id"]) \(.["constant-value"] // "seasonal") \(.["level-units-id"] // "")"' | grep -i "elev" | head -30; done
-          for L in DETO3 BCLO3 FOSO3 GPRO3; do echo "NWRFC $L $(curl -s -m 30 -o /dev/null -w '%{http_code}' "https://www.nwrfc.noaa.gov/station/flowplot/textPlot.cgi?id=$L&pe=QI")"; done
+          cat > p.js <<'JS'
+          const H = require('./js/data.js'); H.ratings = require('./js/ratings.js');
+          (async () => {
+            for (const [c, es] of [['DET', [1450, 1563.5, 1443.87]], ['BCL', [1182, 1206]], ['FOS', [613, 637, 617.89]]]) {
+              const t = Date.now();
+              try {
+                const e = await H.ratings.load(H.ratings.cwmsDefs('storage', c)[0]);
+                const d = e.data;
+                console.log('STOR', c, (Date.now() - t) + 'ms', d.kind, d.units, d.xs[0], d.xs[d.xs.length - 1], es.map((x) => x + '=' + Math.round(H.ratings.interp(d.xs, d.ys, x).y)).join(' '));
+              } catch (err) { console.log('STOR', c, 'FAILED', (Date.now() - t) + 'ms', err.message); }
+            }
+          })();
+          JS
+          node p.js
