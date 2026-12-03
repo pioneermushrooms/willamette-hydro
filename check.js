@@ -1207,6 +1207,16 @@ async function links() {
     'status: a published injunction target lower than the rule curve supersedes it (pool 72 ft below rule but at the target is not flagged); a target above the rule curve does not');
 }
 
+// ---- Basin rain outlook (js/weather.js basinOutlook) ----
+{
+  const WX = require('./js/weather.js'), T = Date.UTC(2026, 11, 3, 12), ser = {};
+  WX.CODES.forEach((c) => { const s = { t: [], p: [], temp: [], wc: [], cc: [] }; for (let h = -48; h <= 100; h++) { s.t.push(T + h * 3600e3); s.p.push(h > 0 ? (c === 'DET' ? 0.05 : 0.01) : 0); s.temp.push(40); s.wc.push(61); s.cc.push(90); } ser[c] = s; });
+  const o = WX.basinOutlook(ser, T), wDet = WX.localArea('DET'), wAll = WX.CODES.reduce((a, c) => a + WX.localArea(c), 0);
+  const exp24 = (24 * 0.01 * (wAll - wDet) + 24 * 0.05 * wDet) / wAll;
+  check(o && Math.abs(o.next24 - exp24) < 1e-9 && Math.abs(o.next96 - 4 * exp24) < 1e-9 && o.past24 === 0 && o.cond.key === 'rain' && WX.localArea('LOP') === 991 - 389 && WX.localArea('DEX') === 5,
+    'weather: basin rain outlook = area-weighted over local drainage areas (nested basins counted once), next 24/72/96 h, one condition for the icon');
+}
+
 // ---- Pool rate (js/data.js poolRate) ----
 {
   const D0 = require('./js/data.js'), T = Date.UTC(2026, 11, 3, 12), s = { t: [], v: [] };

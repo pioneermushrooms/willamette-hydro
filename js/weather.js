@@ -107,6 +107,46 @@
     return out;
   }
 
+  /*
+   * Whole-basin outlook: rain past 24 h and next 24 / 72 / 96 h (in), averaged over the reservoir basins by
+   * their LOCAL drainage area (Lookout Point's area includes Hills Creek's, Dexter's Lookout Point's, Big Cliff's
+   * Detroit's, Foster's Green Peter's — each counted once), and one condition for the next 24 h for the icon.
+   * -> { past24, next24, next72, next96, horizon (h of forecast left), raining (basins wet now), n, cond } or null.
+   */
+  var UPSTREAM = { LOP: 'HCR', DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+  function localArea(c) { var a = BASINS[c].area, u = UPSTREAM[c]; return Math.max(1, a - (u && BASINS[u] ? BASINS[u].area : 0)); }
+  function basinOutlook(series, now) {
+    var W = 0, acc = { past24: 0, next24: 0, next72: 0, next96: 0 }, n = 0, raining = 0, horizon = Infinity;
+    var thunder = false, snowP = 0, wetP = 0, cc = 0, ccN = 0;
+    CODES.forEach(function (c) {
+      var s = series && series[c];
+      if (!s || !s.t.length || s.t[0] > now) return;
+      var w = localArea(c);
+      W += w; n++;
+      acc.past24 += w * sumBetween(s, now - DAY, now);
+      acc.next24 += w * sumBetween(s, now, now + DAY);
+      acc.next72 += w * sumBetween(s, now, now + 3 * DAY);
+      acc.next96 += w * sumBetween(s, now, now + 4 * DAY);
+      horizon = Math.min(horizon, (s.t[s.t.length - 1] - now) / HOUR);
+      var iNow = -1;
+      for (var i = 0; i < s.t.length; i++) {
+        if (s.t[i] <= now) { iNow = i; continue; }
+        if (s.t[i] > now + DAY) break;
+        if (s.wc && s.wc[i] >= 95) thunder = true;
+        if (s.p[i] >= WET) { wetP += w * s.p[i]; if (s.temp[i] != null && s.temp[i] <= 32) snowP += w * s.p[i]; }
+        if (s.cc && s.cc[i] != null) { cc += s.cc[i]; ccN++; }
+      }
+      if (iNow >= 0 && (s.p[iNow] >= WET || (iNow > 0 && s.p[iNow - 1] >= WET))) raining++;
+    });
+    if (!W) return null;
+    var r = { past24: acc.past24 / W, next24: acc.next24 / W, next72: acc.next72 / W, next96: acc.next96 / W, horizon: horizon, raining: raining, n: n };
+    var k = thunder && r.next24 >= 0.05 ? 'thunder' : r.next24 >= 0.05 ? (snowP > wetP / 2 ? 'snow' : 'rain') : r.next24 >= 0.01 ? 'drizzle'
+      : ccN ? (cc / ccN > 80 ? 'cloudy' : cc / ccN > 30 ? 'partly' : 'clear') : null;
+    var LABEL = { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', drizzle: 'Showers', rain: 'Rain', snow: 'Snow', thunder: 'Thunderstorms' };
+    r.cond = k ? { key: k, label: LABEL[k], night: false, wet: /drizzle|rain|snow|thunder/.test(k) } : null;
+    return r;
+  }
+
   function sumBetween(s, a, b) {   // hours stamped in (a, b]
     var x = 0;
     for (var i = 0; i < s.t.length; i++) if (s.t[i] > a && s.t[i] <= b) x += s.p[i];
@@ -262,7 +302,7 @@
   function load(opts) {
     opts = opts || {};
     if (!opts.force && cache && (cache.then || Date.now() - cache.fetchedAt < TTL)) return cache.then ? cache : Promise.resolve(cache);
-    var p = H.http.fetchJson(url(CODES, 3, 3), {}, 30000, 2).then(function (j) {
+    var p = H.http.fetchJson(url(CODES, 3, 5), {}, 30000, 2).then(function (j) {
       cache = { fetchedAt: Date.now(), basins: parse(j, CODES), error: null };
       return cache;
     }, function (err) { cache = null; return { fetchedAt: Date.now(), basins: {}, error: err.message || 'failed' }; });
@@ -340,7 +380,7 @@
 
   return {
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
-    url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, condition: condition, windLevel: windLevel, compass: compass,
+    url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, basinOutlook: basinOutlook, localArea: localArea, condition: condition, windLevel: windLevel, compass: compass,
     snotelUrl: snotelUrl, parseSnotel: parseSnotel, accumDiff: accumDiff, stationsFor: stationsFor, pstMs: pstMs,
     load: load, loadSnotel: loadSnotel, loadRange: loadRange, loadPoints: loadPoints, fcDaysFor: fcDaysFor, pageUrl: pageUrl, nwsUrl: nwsUrl,
     _clear: function () { cache = null; snoCache = null; }
