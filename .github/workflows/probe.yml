@@ -1,0 +1,18 @@
+name: probe (temporary)
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/probe-temp.js
+      - name: commit data to this branch (temporary)
+        run: |
+          git config user.name probe-bot && git config user.email probe-bot@users.noreply.github.com
+          git add -f probe-out && git commit -m "Temporary probe data temp (to be removed)" && git push
