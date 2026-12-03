@@ -17,18 +17,16 @@ jobs:
           UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
           get() { curl -sSL -m 120 -A "$UA" -o "$1" "$2"; echo "$1: $(wc -c < $1) bytes $(file -b $1 | cut -c1-40)"; }
           get wrd.pdf 'https://www.oregon.gov/owrd/WRDReports/report%20(final%20Dec%202019).pdf'
-          get biop08.pdf 'https://www.nwcouncil.org/sites/default/files/willamette_biop_final_part1_july_2008.pdf'
-          get biop24.pdf 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf'
+                    get biop24.pdf 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf'
           get peis2.pdf 'https://www.bpa.gov/-/media/Aep/efw/nepa/active/willamette-valley-system-eis/Final/WVS-Final-PEIS-Ch2.pdf'
-          for f in wrd biop08 biop24 peis2; do pdftotext -layout $f.pdf $f.txt 2>/dev/null; echo "$f.txt lines: $(wc -l < $f.txt)"; done
-          echo "=================== WRD ES-2 / ES-3"
-          grep -n -i -E "Table ES-2|Table ES-3" wrd.txt | head
-          L=$(grep -n -i "Table ES-2" wrd.txt | head -1 | cut -d: -f1); [ -n "$L" ] && sed -n "$((L)),$((L+75))p" wrd.txt
-          echo "=================== BiOp 2008: flow objective tables"
-          grep -n -i -E "Table 2-10|Table 2-11|Table 2\.4-1|Table 2\.4-2|minimum flow objectives|Flow objectives" biop08.txt | head -20
-          for pat in "Table 2-10" "Table 2-11"; do L=$(grep -n "$pat" biop08.txt | sed -n 2p | cut -d: -f1); [ -z "$L" ] && L=$(grep -n "$pat" biop08.txt | head -1 | cut -d: -f1); [ -n "$L" ] && { echo "---- $pat @ $L"; sed -n "$L,$((L+60))p" biop08.txt; }; done
-          echo "=================== PEIS Ch2 Table 2.8-6 / minimum flows"
-          grep -n -i -E "Table 2\.8-6|minimum flow" peis2.txt | head -20
-          L=$(grep -n "Table 2.8-6" peis2.txt | sed -n 2p | cut -d: -f1); [ -z "$L" ] && L=$(grep -n "Table 2.8-6" peis2.txt | head -1 | cut -d: -f1); [ -n "$L" ] && sed -n "$L,$((L+70))p" peis2.txt
-          echo "=================== BiOp 2024: minimum flow tables"
-          grep -n -i -E "minimum flow|flow objective" biop24.txt | head -30
+          for f in wrd biop24 peis2; do pdftotext -layout $f.pdf $f.txt 2>/dev/null; echo "$f.txt lines: $(wc -l < $f.txt)"; done
+          echo "=================== WRD ES-3 (tributary)"
+          L=$(grep -n "Table ES-3" wrd.txt | sed -n 2p | cut -d: -f1); sed -n "$L,$((L+70))p" wrd.txt
+          echo "=================== BiOp24 Table 2.3-3 mainstem"
+          L=$(grep -n "Table 2.3-3. Mainstem Minimum Flow Thresholds" biop24.txt | sed -n 2p | cut -d: -f1); sed -n "$((L-25)),$((L+45))p" biop24.txt
+          echo "=================== BiOp24 Table 2.3-5 tributary"
+          L=$(grep -n "Table 2.3-5" biop24.txt | sed -n 2p | cut -d: -f1); sed -n "$((L-10)),$((L+80))p" biop24.txt
+          echo "=================== PEIS Table 2.8-6 interim operations"
+          L=$(grep -n "Table 2.8-6.     Interim Operations" peis2.txt | head -1 | cut -d: -f1); sed -n "$L,$((L+110))p" peis2.txt
+          echo "=================== PEIS min/max table"
+          L=$(grep -n "Minimum Flow1 (cfs)" peis2.txt | head -1 | cut -d: -f1); sed -n "$((L-6)),$((L+16))p" peis2.txt
