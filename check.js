@@ -1559,3 +1559,62 @@ async function links() {
   check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /<h2>Level at a time<\/h2>/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
     'whatIf: inflow moves to the NWRFC forecast over 12 h; panel 3 with the answer line first, empty fields auto-filled');
 }
+
+// ---- Lookout Point outflow check (js/outflowcheck.js; hidden route #/x-outflow) ----
+{
+  const OC = require('./js/outflowcheck.js'), HR = 3600e3, D = 864e5;
+  const days = ['2026-11-01', '2026-11-02', '2026-11-03'], t0 = OC.dayStart(days[0]);
+  check(t0 === Date.UTC(2026, 10, 1, 8) && OC.dayKey(t0 + 23 * HR) === '2026-11-01' && OC.dayKey(t0 + D) === '2026-11-02', 'outflow check: days are USGS daily-value days, 00:00–24:00 PST (UTC−8 all year)');
+  // Synthetic mass balance. Linear ratings: Dexter 1,000 ac-ft per ft, Lookout Point 5,000 ac-ft per ft.
+  // LOP releases 3,000 cfs (peaking: 4,000 for 12 h, 2,000 for 12 h); Dexter fills 0.5 ft/day (500 ac-ft = +252 cfs);
+  // 100 cfs enters between the dams, so the gauge below Dexter reads 3,000 + 100 − 252 = 2,848.
+  // Upstream inflow 3,500 cfs; Lookout Point stores 500 cfs. Records start a day early; the release record stops mid-day 3.
+  const hourly = (f, n) => { const s = { t: [], v: [] }; for (let h = -24; h <= (n || 3 * 24); h++) { s.t.push(t0 + h * HR); s.v.push(f(h)); } return s; };
+  const fill = 500 / OC.CFS_PER_ACFT_DAY, dexRate = { xs: [680, 700], ys: [0, 20000] }, lopRate = { xs: [800, 900], ys: [0, 500000] };
+  const dexS = 0.5 * 1000 * OC.CFS_PER_ACFT_DAY;
+  const inp = {
+    reported: hourly((h) => ((h + 24) % 24 < 12 ? 4000 : 2000), 60),
+    dexo: { '2026-11-01': 3100 - dexS, '2026-11-02': 3100 - dexS, '2026-11-03': 3100 - dexS },
+    dex: { elev: (() => { const s = { t: [], v: [] }; for (let q = -96; q <= 4 * 96; q++) { s.t.push(t0 + q * 9e5); s.v.push(690 + 0.5 * q / 96 + (q % 2 ? 0.04 : -0.04)); } return s; })(), rating: dexRate },
+    lop: { elev: hourly((h) => 850 + (fill / 5000) * h / 24, 4 * 24), rating: lopRate },
+    local: () => 100, upstream: () => 3500
+  };
+  const rows = OC.dailyRows(days, inp);
+  check(rows.length === 3 && rows.slice(0, 2).every((r) => Math.abs(r.reported - 3000) < 1e-6), 'outflow check: reported daily mean is time-weighted over the PST day (peaking 4,000/2,000 → 3,000)');
+  check(rows.slice(0, 2).every((r) => Math.abs(r.dsDex - dexS) < 3 && Math.abs(r.a - 3000) < 3 && Math.abs(r.ra) < 3), 'outflow check: estimate A = DEXO + ΔS Dexter − local inflow recovers the release (15-min level jitter averaged out)');
+  check(rows.slice(0, 2).every((r) => Math.abs(r.dsLop - 500) < 1 && Math.abs(r.b - 3000) < 1 && Math.abs(r.rb) < 1), 'outflow check: estimate B = upstream inflow − ΔS Lookout Point recovers the release');
+  check(rows[2].reported === null && rows[2].ra === null, 'outflow check: a day without a full record gives no residual');
+  // A reporting error: the reported series reads 15% high on day 2.
+  const bad = Object.assign({}, inp, { reported: hourly((h) => ((h + 24) % 24 < 12 ? 4000 : 2000) * (h >= 24 && h < 48 ? 1.15 : 1), 60) });
+  const br = OC.dailyRows(days, bad), th = { abs: 250, rel: 0.1 };
+  check(OC.flag(br[0], th) === null && OC.flag(br[1], th) === 'high' && Math.abs(br[1].ra - 450) < 20, 'outflow check: a 15% over-report is flagged when both estimates agree; normal days are not');
+  check(OC.flag({ reported: 3000, ra: 400, rb: -400 }, th) === null && OC.flag({ reported: 3000, ra: 700, rb: null }, th) === 'high?' && OC.flag({ reported: 3000, ra: 500, rb: null }, th) === null,
+    'outflow check: estimates that disagree with each other do not flag; one estimate alone needs twice the threshold');
+  const st = OC.stats([{ ra: 100, reported: 1000 }, { ra: -300, reported: 1000 }, { ra: 200, reported: 1000 }, { ra: null }], 'ra');
+  check(st.n === 3 && st.bias === 0 && Math.abs(st.mae - 200) < 1e-9 && Math.abs(st.p90 - 280) < 1e-9 && Math.abs(st.relMae - 0.2) < 1e-9, 'outflow check: residual stats (bias, MAE, p90 of |r|, relative MAE)');
+  check(OC.rate(dexRate, 690) === 10000 && OC.rate(dexRate, 701) === null && OC.windowMean({ t: [t0, t0 + 10 * HR], v: [1, 1] }, t0, t0 + D) === null, 'outflow check: rating null outside the table; no bridging of gaps over 3 h');
+}
+{
+  const OC = require('./js/outflowcheck.js');
+  // Real year (Dec 2025 – Nov 2026), daily: the flag pipeline on the residuals reported − A / − B.
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'outflowcheck', 'year-2026.json'), 'utf8'));
+  const rows = fx.days.map((d, i) => ({ day: d, reported: fx.reported[i], ra: fx.reported[i] == null || fx.a[i] == null ? null : fx.reported[i] - fx.a[i], rb: fx.reported[i] == null || fx.b[i] == null ? null : fx.reported[i] - fx.b[i] }));
+  const dev = OC.debias(rows), flagged = rows.filter((r, i) => OC.flag({ reported: r.reported, ra: dev[i].raDev, rb: dev[i].rbDev }, OC.THRESHOLD)).map((r) => r.day);
+  const sa = OC.stats(rows, 'ra'), sb = OC.stats(rows, 'rb'), da = OC.stats(dev, 'raDev');
+  check(fx.days.length === 365 && sa.n >= 350 && sa.bias < -60 && sa.bias > -120 && sa.mae < 120 && sb.n >= 350 && da.mae < 60,
+    'outflow check (real year): A = DEXO + ΔS Dexter − local sits ~' + Math.round(-sa.bias) + ' cfs above the reported release (MAE ' + Math.round(sa.mae) + '), ' + Math.round(da.mae) + ' cfs about its 30-day usual offset');
+  check(flagged.length === 3 && flagged.join() === '2025-12-18,2025-12-19,2026-05-06', 'outflow check (real year): 3 flagged days in 345 at 250 cfs / 10% (' + flagged.join(', ') + ')');
+  // Injected one-day reporting errors on every 7th day: a 500 cfs over-report and a dropout to zero are caught.
+  const caught = (f) => { let hit = 0, n = 0; for (let k = 40; k < rows.length; k += 7) { if (rows[k].reported == null) continue; const e = f(rows[k].reported), rr = rows.map((r, i) => (i === k ? { day: r.day, reported: r.reported + e, ra: r.ra == null ? null : r.ra + e, rb: r.rb == null ? null : r.rb + e } : r)), dd = OC.debias(rr); n++; if (OC.flag({ reported: rr[k].reported, ra: dd[k].raDev, rb: dd[k].rbDev }, OC.THRESHOLD)) hit++; } return hit / n; };
+  const c500 = caught(() => 500), c0 = caught((q) => -q);
+  check(c500 >= 0.95 && c0 === 1, 'outflow check (real year): injected +500 cfs errors caught ' + Math.round(100 * c500) + '%, a reported zero 100%');
+  // Unlinked route: exact hash only; no link, menu entry or public mention.
+  const rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const pub = ['README.md', 'js/views/sources.js', 'js/views/docs.js', 'js/app.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+  check(/var HIDDEN = \{ '#\/x-outflow': 'x-outflow' \}/.test(rt) && /HIDDEN\.hasOwnProperty\(location\.hash\)/.test(rt) && !/x-outflow/.test(rt.split('var HIDDEN')[0]),
+    'outflow check: router renders #/x-outflow only for that exact hash and keeps it out of ROUTES');
+  check(!/x-outflow|outflow check/i.test(idx.replace(/<script src="js\/(views\/)?outflowcheck\.js\?v=[0-9a-f]+"><\/script>/g, '')) && !/x-outflow|outflowcheck|outflow check/i.test(pub),
+    'outflow check: no link, nav tab, section or text in index.html, README, Sources, Docs or the board (only its two script tags)');
+  const vw = fs.readFileSync(path.join(__dirname, 'js', 'views', 'outflowcheck.js'), 'utf8');
+  check(/unlisted, not secret/.test(vw) && /data-view', 'x-outflow'/.test(vw), 'outflow check: the page creates its own section and says “unlisted, not secret”');
+}

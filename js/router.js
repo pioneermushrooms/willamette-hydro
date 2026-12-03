@@ -7,6 +7,8 @@
   'use strict';
   var H = root.HYDRO;
   var ROUTES = ['overview', 'tables', 'calc', 'schedule', 'sources', 'docs'];   // #/teacup (retired) falls back to Overview
+  // Unlinked diagnostic views: rendered only for their exact hash, never listed in a menu.
+  var HIDDEN = { '#/x-outflow': 'x-outflow' };
   var TITLES = { overview: 'Overview', tables: 'Reports & Tables', calc: 'Storage / Drawdown Calculator', schedule: 'Automatic Schedule', sources: 'Derivation & Sources', docs: 'Docs' };
   var BASE_TITLE = document.title;
   var rendered = {};
@@ -15,6 +17,7 @@
   H.views = H.views || {};
 
   function current() {
+    if (HIDDEN.hasOwnProperty(location.hash)) return HIDDEN[location.hash];
     var m = /^#\/([a-z]+)/.exec(location.hash);
     return m && ROUTES.indexOf(m[1]) >= 0 ? m[1] : 'overview';
   }
@@ -26,7 +29,7 @@
       if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
-    document.title = (r === 'overview' ? '' : TITLES[r] + ' · ') + BASE_TITLE;
+    document.title = (r === 'overview' ? '' : (TITLES[r] || (H.views[r] && H.views[r].title) || r) + ' · ') + BASE_TITLE;
     var v = H.views[r], el = document.querySelector('[data-view="' + r + '"]');
     if (v && el && !rendered[r]) {
       rendered[r] = true;
