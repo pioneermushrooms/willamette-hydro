@@ -1470,6 +1470,22 @@ async function links() {
   const gagesMatch = Object.keys(RA.RULES).filter((k) => RA.RULES[k].gage).every((k) => gageSrc.indexOf(k + ": { site: '" + RA.RULES[k].gage + "'") >= 0);
   check(ft.up === 0.3 && ft.down === 0.1 && /NS-3/.test(ft.src) && cf.up === 200 && cf.down === 150 && fo.up === 0.25 && fo.down === 0.1 && lop.up === 100 && bclCfs.up === 100 && gagesMatch,
     'calc2: rampDefaults takes the published limits from js/ramps.js (Big Cliff ft/hr, Cougar cfs/hr, Foster ft/hr), keeps 100 cfs/hr for the peaking dams and for a unit the rule is not in; ramps.js gages = the Calculator’s RAMP_GAGE sites');
+  // Messages under the ramp fields: day/night rule, unpublished up limits, peaking dams, a unit the rule is not in.
+  const cot = rd('COT', 'ft'), frn = rd('FRN', 'cfs');
+  check(/re-regulated by Dexter/.test(lop.src) && /re-regulated by Foster/.test(rd('GPR', 'cfs').src) && /re-regulated by Big Cliff/.test(rd('DET', 'ft').src) &&
+    /down 0\.1 ft\/hr at night, 0\.2 by day/.test(ft.src) && cot.up === 0.2 && cot.down === 0.1 && /up 0\.2 ft\/hr is this site’s default, not a published limit/.test(cot.src) &&
+    frn.up === 100 && /not a published limit/.test(frn.src) && /choose “Gage height”/.test(bclCfs.src),
+    'calc2: ramp line names the source, the day/night rule, an up limit that is only the site default (Cottage Grove, Fern Ridge), the re-regulating dam below a peaking dam, and a rule in other units');
+  const rf = sb.views.calc._rulesFor;
+  check(!rf('LOP') && !rf('GPR') && !rf('DET') && rf('BCL') && rf('FRN') && /value="rules"/.test(gageSrc), 'calc2: “Published rules” ramp mode offered where the dam has its own rule');
+  // The planner with the published (flow-dependent) model: Cougar below 1,200 cfs: up 200 cfs/hr, down 150 cfs/hr at night.
+  const Dd = require('./js/drawdown.js'), linR = Dd.makeRating([800, 900], [0, 100000]), tq = Date.UTC(2026, 10, 10, 8);
+  const pr = Dd.plan({ rating: linR, S0: 50000, St: 49200, t0: tq, tEnd: tq + 24 * 3600e3, Q0: 500, inflow: 500, ru: 1, rd: 1, dtHr: 1,
+    rampModel: RA.model('CGR', null, 100), rampLabel: 'the published limits (WFOP 2025 MCK-2, night rate)' });
+  const st0 = pr.schedule.map((x) => Math.round(x.O)), ups = st0.slice(1, 3).map((v, i) => v - st0[i]);
+  check(pr.status === 'ok' && ups[0] === 200 && pr.rampLabel && /at the published limits \(WFOP 2025 MCK-2, night rate\)/.test(pr.plain) &&
+    pr.schedule.slice(1).every((x, i) => x.O - pr.schedule[i].O <= 200 + 1e-6 && pr.schedule[i].O - x.O <= 150 + 1e-6),
+    'calc2: plan with js/ramps.js model() keeps every step within Cougar’s published 200 up / 150 down cfs/hr and names the rule — ' + pr.plain);
   const html = fsx.readFileSync('index.html', 'utf8');
   check(html.indexOf('js/ramps.js') > 0 && html.indexOf('js/ramps.js') < html.indexOf('js/views/calc.js') && html.indexOf('js/ramps.js') < html.indexOf('js/schedule-engine.js'), 'script order: ramps.js before the calc view and the schedule engine');
 }

@@ -234,6 +234,7 @@
    *          no limit), Qend (optional; default inflow at tEnd),
    *          stage (optional: { stage(q), flow(h), qMin, qMax, label, src } — ramp limits in gage
    *          height per hour at a downstream gage, from its stage–discharge rating; see stageFromRating),
+   *          rampLabel (optional: how to name a rampModel's limits in the summary, e.g. "the published limits"),
    *          rampModel (optional: { linear: false, time(f, t), along(f, t, tau), stage: { qMin, qMax } } in place of
  *          ru / rd / stage — e.g. flow-dependent published limits, js/ramps.js model()),
  *          dtHr (1, 0.5 or 0.25), roundTo (optional cfs), tol (ac-ft, default 1) }
@@ -359,6 +360,7 @@
       status: status, ok: status === 'ok', dir: dir, badge: statusText(status, dir), messages: messages, label: LABEL,
       Qp: Qp, Q0: Q0, Qend: Qend, QendDefault: QendDefault, QendRaised: QendRaised, QendCapped: QendCapped, tPass: tPass, ru: ru, rd: rd, dtHr: dt, steps: n, hours: Hh,
       rampUnit: sg ? 'ft/hr at ' + sg.label : 'cfs/hr', stage: sg ? { label: sg.label, src: sg.src } : null,
+      rampLabel: opts.rampModel && opts.rampLabel ? String(opts.rampLabel) : null,
       tStart: t0, tEnd: t0 + Hh * HOUR,
       tPlateau: prof.a != null ? t0 + prof.a * HOUR : null,
       tRampDown: prof.a != null ? t0 + (prof.a + prof.c) * HOUR : null,
@@ -410,7 +412,7 @@
   }
 
   // "100 cfs/hr" or "0.20 ft/hr at <gage>".
-  function rateTxt(r, up) { var v = up ? r.ru : r.rd; return r.stage ? fmt(v, 2) + ' ft/hr at ' + r.stage.label : fmt(v) + ' cfs/hr'; }
+  function rateTxt(r, up) { if (r.rampLabel) return r.rampLabel; var v = up ? r.ru : r.rd; return r.stage ? fmt(v, 2) + ' ft/hr at ' + r.stage.label : fmt(v) + ' cfs/hr'; }
 
   function plainLine(r) {
     var s = [], t0 = r.tStart, end = fmtClock(r.tEnd, t0);

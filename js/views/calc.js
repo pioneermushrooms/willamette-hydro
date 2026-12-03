@@ -146,9 +146,11 @@
       '<label class="field dd-f"><span class="field-label">Inflow</span><select id="c2-im"><option value="const">Constant</option><option value="series">Hourly series (paste)</option></select></label>' +
       field('c2-ic', 'Inflow (cfs, constant)', 'inputmode="decimal" value="' + (lv.inflowEst ? lv.inflowEst.v : '') + '"', lv.inflowEst ? 'default: 24-h mean of USACE computed inflow (never below 0)' : '') +
       '<label class="field dd-f dd-wide" id="c2-is-wrap" hidden><span class="field-label">Hourly inflow (cfs), one value per line from the start time</span><textarea id="c2-is" rows="4" placeholder="900&#10;920&#10;950"></textarea></label>' +
-      '<label class="field dd-f"><span class="field-label">Ramp limits in</span><select id="c2-rmode"><option value="cfs">Flow (cfs per hour)</option><option value="stage"' + (RAMP_GAGE[st.code] ? '' : ' disabled') + '>Gage height (ft per hour)' + (RAMP_GAGE[st.code] ? ' · ' + RAMP_GAGE[st.code].name.split(' · ')[0] : st.code === 'FRN' ? ' · FRNO not published' : ' · no gage set') + '</option></select></label>' +
-      field('c2-ru', '<span class="dd-ru-l">Max ramp-up (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').up + '"', rampDefaults(st.code, 'cfs').src) +
+      '<label class="field dd-f"><span class="field-label">Ramp limits in</span><select id="c2-rmode"><option value="cfs">Flow (cfs per hour)</option><option value="stage"' + (RAMP_GAGE[st.code] ? '' : ' disabled') + '>Gage height (ft per hour)' + (RAMP_GAGE[st.code] ? ' · ' + RAMP_GAGE[st.code].name.split(' · ')[0] : st.code === 'FRN' ? ' · FRNO not published' : ' · no gage set') + '</option>' +
+        '<option value="rules"' + (rulesFor(st.code) ? '' : ' disabled') + '>Published rules (flow-dependent)' + (rulesFor(st.code) ? ' · ' + esc(rulesFor(st.code).cite) : ' · none at this dam') + '</option></select></label>' +
+      field('c2-ru', '<span class="dd-ru-l">Max ramp-up (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').up + '"') +
       field('c2-rd', '<span class="dd-rd-l">Max ramp-down (cfs/hr)</span>', 'inputmode="decimal" value="' + rampDefaults(st.code, 'cfs').down + '"') +
+      '<div class="field dd-f dd-wide"><span class="dd-hint" id="c2-ramp-src">' + rampDefaults(st.code, 'cfs').src + '</span></div>' +
       stageFields() +
       '<label class="field dd-f"><span class="field-label">Min outflow (cfs)</span><input id="c2-qmin" inputmode="decimal" placeholder="optional">' +
         '<span class="dd-hint" id="c2-qmin-src">minimum flow requirement; blank = none</span></label>' +
@@ -180,13 +182,53 @@
     if (b) b.textContent = PLAN_LABEL[planDir()];
   }
 
-  // ---- Ramp defaults ------------------------------------------------------------------
-  // A per-project ramp-rate table (planned: HYDRO.ramps, schedule area) can supply these through
-  // H.ramps.get(code) -> { up, down, unit: 'cfs' | 'ft', src }. Until then: 100 cfs/hr, 0.2 ft/hr.
+  // ---- Ramp defaults (js/ramps.js) ----------------------------------------------------
+  // H.ramps.get(code) -> { up, down, unit: 'cfs' | 'ft', src, downDay, ... } or null (peaking dams, which release
+  // into a re-regulating reservoir). Defaults where nothing applies: 100 cfs/hr, 0.2 ft/hr. src is HTML for the
+  // line under the ramp fields: the citation, the day/night rule, and what is this site's default rather than a
+  // published limit.
+  var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
   function rampDefaults(code, unit) {
     var t = H.ramps && typeof H.ramps.get === 'function' ? H.ramps.get(code) : null;
-    if (t && t.up > 0 && t.down > 0 && (t.unit || 'cfs') === unit) return { up: t.up, down: t.down, src: t.src ? 'default: ' + esc(t.src) : '' };
-    return unit === 'ft' ? { up: 0.2, down: 0.2, src: '' } : { up: 100, down: 100, src: '' };
+    var def = unit === 'ft' ? 0.2 : 100, u = unit === 'ft' ? 'ft/hr' : 'cfs/hr', below = FEEDS_INTO[code];
+    if (!t) return { up: def, down: def, src: below && byCode[below] ? 'No ramp limit of its own; re-regulated by ' + esc(byCode[below].name) + ' (its limits apply below it) · ' + def + ' ' + u + ' is this site’s default' : '' };
+    var tu = t.unit || 'cfs';
+    if (tu !== unit) return { up: def, down: def, src: 'Published limits are in ' + (tu === 'ft' ? 'ft/hr of gage height' : 'cfs/hr') + ' (' + esc(t.src || '') + '): choose ' + (tu === 'ft' ? '“Gage height”' : '“Flow”') + ' or “Published rules” to use them · ' + def + ' ' + u + ' is this site’s default' };
+    var dn = t.downDay != null && t.downDay !== t.down ? 'down ' + t.down + ' ' + u + ' at night, ' + t.downDay + ' by day (the night rate is used; NMFS asks for it all day 1 Jan–31 Mar)' : '';
+    return { up: t.up > 0 ? t.up : def, down: t.down > 0 ? t.down : def,
+      src: 'Default: ' + esc(t.up > 0 ? t.src || '' : (t.src || '').replace(/; no published up limit/, '')) + (dn ? ' · ' + esc(dn) : '') + (t.up > 0 ? '' : ' · up ' + def + ' ' + u + ' is this site’s default, not a published limit') };
+  }
+  // Flow-dependent published rules for "Ramp limits in: Published rules" (js/ramps.js model()); null where the dam
+  // has none of its own.
+  function rulesFor(code) {
+    var r = H.ramps && H.ramps.RULES && H.ramps.RULES[code];
+    return r && !r.unrestricted && typeof H.ramps.model === 'function' ? r : null;
+  }
+  function rulesText(code) {
+    var r = rulesFor(code), d = r && H.ramps.describe ? H.ramps.describe(code, numv('c2-q0') || 0, null, null) : null;
+    if (!r) return '';
+    var dl = r.low || {}, daily = [dl.downDayFt ? 'down ≤ ' + dl.downDayFt + ' ft/day' : '', dl.downDayFrac ? 'down ≤ ' + Math.round(dl.downDayFrac * 100) + '%/day' : '', dl.upDayFt ? 'up ≤ ' + dl.upDayFt + ' ft/day' : ''].filter(Boolean);
+    return 'Published rules: ' + esc(d ? d.text : '') + ' · planned at the night rate at all hours' + (daily.length ? '; daily limits (' + daily.join(', ') + ') not applied' : '') + ' · ' + esc(r.src) + (r.note ? ' · ' + esc(r.note) : '');
+  }
+  // Resolves the js/ramps.js ramp model for the selected dam, with its gage's USGS rating where the rule is in ft.
+  function rulesModel() {
+    var code = st.code, r = rulesFor(code);
+    if (!r) return Promise.reject(new Error('no published ramp rule of its own at ' + byCode[code].name));
+    var mk = function (stage) { return H.ramps.model(code, stage, 100); };
+    if (!r.gage) return Promise.resolve(mk(null));
+    return R.load(R.usgsDef(r.gage)).then(function (e) {
+      var sm = H.ramps.stage({ xs: e.data.xs, ys: e.data.ys }, numv('c2-ro') || 0);
+      if (!sm) throw new Error('no rating points for USGS ' + r.gage);
+      return mk(sm);
+    });
+  }
+  function setRampMode(mode) {
+    var stg = mode === 'stage', rules = mode === 'rules', rdf = rampDefaults(st.code, stg ? 'ft' : 'cfs');
+    st.el.querySelectorAll('.dd-stage').forEach(function (el) { el.hidden = !(stg || (rules && rulesFor(st.code).gage)); });
+    st.el.querySelector('.dd-ru-l').textContent = 'Max ramp-up (' + (stg ? 'ft' : 'cfs') + '/hr)';
+    st.el.querySelector('.dd-rd-l').textContent = 'Max ramp-down (' + (stg ? 'ft' : 'cfs') + '/hr)';
+    ['c2-ru', 'c2-rd'].forEach(function (id) { var el = st.el.querySelector('#' + id); el.disabled = rules; el.value = id === 'c2-ru' ? rdf.up : rdf.down; });
+    st.el.querySelector('#c2-ramp-src').innerHTML = rules ? rulesText(st.code) : rdf.src;
   }
 
   // ---- Minimum outflow from the BiOp table (js/minflows.js) ------------------------------
@@ -307,7 +349,7 @@
     var sgn = function (v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v), d); };
     var span = function (a, b, d) { return Math.abs(a - b) < 0.005 ? fmt(a, d) : fmt(a, d) + '–' + fmt(b, d); };
     // The gate step is set by the ramp limit, not chosen: report it.
-    var rate = function (up) { var v = up ? r.ru : r.rd; return r.stage ? fmt(v, 2) + ' ft/hr gage height at ' + esc(r.stage.label.split(' (')[0]) : fmt(v) + ' cfs/hr'; };
+    var rate = function (up) { var v = up ? r.ru : r.rd; if (r.rampLabel) return esc(r.rampLabel); return r.stage ? fmt(v, 2) + ' ft/hr gage height at ' + esc(r.stage.label.split(' (')[0]) : fmt(v) + ' cfs/hr'; };
     var stepLine = function (st2, up) {
       return st2 ? '<li>Ramping ' + (up ? 'up' : 'down') + ' at ' + rate(up) + ': <b>' + (up ? '+' : '−') + span(st2.min, st2.max, 2) + ' ' + u + '</b> of gate per ' + per +
         ' (pool ' + span(st2.eMin, st2.eMax, 2) + ' ft)</li>' : '';
@@ -476,13 +518,18 @@
         dtHr: +val('c2-dt'), roundTo: numv('c2-rt')
       };
     } catch (err) { return fail(err.message); }
-    box.innerHTML = '<p class="na loading">' + (val('c2-rmode') === 'stage' ? 'Loading the stage–discharge rating…' : 'Planning…') + '</p>';
+    var rules = val('c2-rmode') === 'rules';
+    box.innerHTML = '<p class="na loading">' + (val('c2-rmode') !== 'cfs' ? 'Loading the stage–discharge rating…' : 'Planning…') + '</p>';
     var token = st.runToken = (st.runToken || 0) + 1;
-    stageRating().then(function (sg) {
+    (rules ? rulesModel() : stageRating()).then(function (m) {
       if (token !== st.runToken) return;
-      try { opts.stage = sg; st.plan = D.plan(opts); } catch (err) { return fail(err.message); }
+      try {
+        if (rules) { opts.rampModel = m; opts.rampLabel = 'the published limits (' + rulesFor(st.code).cite + ', night rate)'; opts.ru = opts.rd = 1; }
+        else opts.stage = m;
+        st.plan = D.plan(opts);
+      } catch (err) { return fail(err.message); }
       finishC2(t0, t1);
-    }, function (err) { if (token === st.runToken) fail('Stage–discharge rating unavailable: ' + (err.message || 'failed')); });
+    }, function (err) { if (token === st.runToken) fail((rules ? 'Published ramp rule unavailable: ' : 'Stage–discharge rating unavailable: ') + (err.message || 'failed')); });
   }
 
   function finishC2(t0, t1) {
@@ -581,7 +628,7 @@
       kv('Begin final ramp', stamp(r.tRampDown) + (r.Qp != null && Math.abs(r.Qp - r.Qend) >= 0.5 ? (r.Qp > r.Qend ? ' (down)' : ' (up)') : '')) +
       kv('Ending outflow', fmt(r.Qend) + ' cfs' + (r.QendRaised != null ? ' (min outflow)' : r.QendCapped != null ? ' (max outflow)' : r.QendDefault ? ' (inflow at target)' : '')) +
       (r.tPass != null ? kv('Target passed', stamp(r.tPass)) : '') +
-      kv('Ramp limits', r.stage ? fmt(r.ru, 2) + ' ft/hr up · ' + fmt(r.rd, 2) + ' ft/hr down at ' + esc(r.stage.label) : fmt(r.ru) + ' cfs/hr up · ' + fmt(r.rd) + ' cfs/hr down') +
+      kv('Ramp limits', r.rampLabel ? esc(r.rampLabel) : r.stage ? fmt(r.ru, 2) + ' ft/hr up · ' + fmt(r.rd, 2) + ' ft/hr down at ' + esc(r.stage.label) : fmt(r.ru) + ' cfs/hr up · ' + fmt(r.rd) + ' cfs/hr down') +
       kv('Final elevation', fmt(r.Efinal, 2) + ' ft') +
       kv('Final storage', fmt(r.Sfinal) + ' ac-ft (target ' + fmt(r.St) + ')') +
       kv('Total released', fmt(r.released) + ' ac-ft') +
@@ -726,14 +773,8 @@
     st.el.addEventListener('change', function (e) {
       if (e.target.id === 'c2-tk') updateDir();
       if (e.target.id === 'c2-t0') fillQmin(false);
-      if (e.target.id === 'c2-rmode') {
-        var stg = e.target.value === 'stage', rdf = rampDefaults(st.code, stg ? 'ft' : 'cfs');
-        st.el.querySelectorAll('.dd-stage').forEach(function (el) { el.hidden = !stg; });
-        st.el.querySelector('.dd-ru-l').textContent = 'Max ramp-up (' + (stg ? 'ft' : 'cfs') + '/hr)';
-        st.el.querySelector('.dd-rd-l').textContent = 'Max ramp-down (' + (stg ? 'ft' : 'cfs') + '/hr)';
-        st.el.querySelector('#c2-ru').value = rdf.up;
-        st.el.querySelector('#c2-rd').value = rdf.down;
-      }
+      if (e.target.id === 'c2-rmode') setRampMode(e.target.value);
+      if (e.target.id === 'c2-q0' && val('c2-rmode') === 'rules') st.el.querySelector('#c2-ramp-src').innerHTML = rulesText(st.code);
       if (e.target.id === 'c2-im') {
         var series = e.target.value === 'series';
         st.el.querySelector('#c2-is-wrap').hidden = !series;
@@ -767,6 +808,7 @@
     },
     _pacific: pacific,
     _minSrcText: minSrcText,
-    _rampDefaults: rampDefaults
+    _rampDefaults: rampDefaults,
+    _rulesFor: rulesFor
   };
 })(typeof self !== 'undefined' ? self : this);
