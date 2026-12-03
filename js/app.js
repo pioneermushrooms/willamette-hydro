@@ -137,6 +137,13 @@
     return '<span class="age-chip' + (f === 'very-stale' ? ' red' : '') + '" title="Last reading ' + esc(stamp(t)) + ' — ' + ageText(t) + ' old (source has published nothing newer)">' + (short ? ageText(t) : ageText(t) + ' old') + '</span>';
   }
   function isStale(t) { var f = t == null ? 'none' : H.freshness(t); return f === 'stale' || f === 'very-stale'; }
+  // Board rows: one age chip per row, after the name (the oldest stale reading among the given points); the stale
+  // cells themselves stay purple and carry their own time in the tooltip.
+  function rowAge(pts) {
+    var t = null;
+    pts.forEach(function (x) { if (x && isStale(x.t) && (t == null || x.t < t)) t = x.t; });
+    return t == null ? '' : ageChip(t, true).replace('class="age-chip', 'class="age-chip row-age');
+  }
 
   function staleTag(t) {
     var f = H.freshness(t);
@@ -972,7 +979,7 @@
     svg.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') hideHzTip(true); });
     document.addEventListener('pointerdown', function (ev) { if (hzTip.pinned && !svg.contains(ev.target)) hideHzTip(true); });
     // Legend entries for the fire markers (an outage entry belongs with that layer).
-    var lg = document.querySelector('#ws-map .map-legend');
+    var lg = document.querySelector('#ws-map .map-legend .lg-st');
     if (lg && !lg.querySelector('.lg-hz')) {
       var ic = function (cls) { return '<svg class="lg-hz-ic hz-fire ' + cls + '" viewBox="-8 -8 16 16" aria-hidden="true">' + hzGlyph('fire', 6) + '</svg>'; };
       lg.insertAdjacentHTML('beforeend', '<li class="lg-hz">' + ic('wildfire') + 'Wildfire</li><li class="lg-hz">' + ic('prescribed') + 'Prescribed burn</li>');
@@ -1110,7 +1117,7 @@
   // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
   function oestPair(out, r, small) {
     var est = '<span class="oe-l oe-est' + (r.abnormal ? ' oe-bad' : '') + '" style="--oe:' + r.tint.toFixed(2) + '">';
-    return small ? '<span class="oe-pair oe-sm"><span class="oe-l">' + fmt(out.v, 0) + ageChip(out.t, true) + '</span>' + est + '≈' + fmt(r.est, 0) + '</span></span>'
+    return small ? '<span class="oe-pair oe-sm"><span class="oe-l">' + fmt(out.v, 0) + '</span>' + est + '≈' + fmt(r.est, 0) + '</span></span>'
       : '<span class="oe-pair"><span class="oe-l">' + fmt(out.v, 0) + '<span class="unit">cfs</span>' + ageChip(out.t) + '<i>USACE</i></span>' + est + fmt(r.est, 0) + '<i>Est.</i></span></span>';
   }
   function oestTip(r) {
@@ -1399,15 +1406,15 @@
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
-        cell(el ? fmt(el.v, 1) + ageChip(el.t, true) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
+        cell(el ? fmt(el.v, 1) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
           gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt(r.v, 1) + ' ft today') : '') +
         rateCell(d && poolOf(d)) +
         (oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
-          cell(inn ? fmt(inn.v, 0) + ageChip(inn.t, true) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
+          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
-          cell(out ? fmt(out.v, 0) + ageChip(out.t, true) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip);
+          cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
+        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1415,10 +1422,10 @@
       var g = nwpsGauge(s), cat = g && (g.observed.category || (N && N.categoryFor(l && !flow ? l.v : g.observed.stage, g.thresholds)));
       return listRow(s,
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
-        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' + ageChip(l.t, true) : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '')) +
+        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '')) +
         cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
         (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
-        wxCells(gaugeWx(s)), null, null, cat && cat !== 'none' ? fcatBadge(cat, '') : '');
+        wxCells(gaugeWx(s)), null, null, (cat && cat !== 'none' ? fcatBadge(cat, '') : '') + rowAge([l]));
     }).join(''));
   }
 
@@ -1428,7 +1435,7 @@
     if (!inn || !out) return cell('<span class="na">—</span>');
     var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit();
     var cls = old ? 'is-stale' : Math.abs(n) >= lim ? (n > 0 ? 'net-up' : 'net-dn') : '';
-    return cell(signed(n, 0) + (old ? ageChip(Math.min(inn.t, out.t), true) : ''), cls,
+    return cell(signed(n, 0), cls,
       'Inflow ' + fmt(inn.v, 0) + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
   }
 

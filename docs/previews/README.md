@@ -1,5 +1,22 @@
 # Previews
 
+## Stale data in purple; one age chip per row; two-row legend (branch `claude/ui-stale-purple`)
+
+Mocked data: Detroit and Harrisburg are 6 h behind (stale), Cougar is off its rule curve, and the gauges report OK.
+
+| | Desktop (1280 px) | Phone (390 px) |
+|---|---|---|
+| Map and legend | ![](stale-map-desktop.png) | ![](stale-map-phone.png) |
+| Board rows | ![](stale-board-desktop.png) | ![](stale-board-phone.png) |
+
+- **Stale data:** purple (`--stale`), separate from off rule curve (amber). Stale wins when both apply; data more
+  than 12 h old is red.
+- **Age chips:** one "6 h" chip per stale row, after the name, instead of one in every cell. The stale cells stay
+  purple, with their own time in the tooltip.
+- **Legend:** two rows below the map, separated by a thin rule. Symbols: Dam · Re-regulating dam · USGS gauge.
+  Status: OK · Off rule curve · Stale data · No data · Wildfire · Prescribed burn. Each row wraps on its own on
+  phones.
+
 ## Basin map: dams stand out (branch `claude/ui-map-dams`, for review)
 
 Mocked CWMS and USGS data, with all gauges reporting. Detroit and Harrisburg are 6 h behind (stale), Cougar is 14 ft

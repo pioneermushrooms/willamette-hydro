@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=05e720e398">
+  <link rel="stylesheet" href="css/style.css?v=6f606a418c">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -110,15 +110,19 @@
             <div class="map-wrap scan">
               <svg id="basin-map" role="group" aria-label="Schematic basin map. Select a dam or station."></svg>
             </div>
-            <ul class="map-legend">
-              <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><rect class="lg-dam" x="-11" y="-4.5" width="22" height="9" rx="1.5"/><circle class="lg-core" r="3.2"/></svg>Dam (wall across the river)</li>
-              <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><rect class="lg-dam rereg" x="-8" y="-3.5" width="16" height="7" rx="1.5"/><circle class="lg-core" r="2.7"/></svg>Re-regulating dam (Dexter, Big Cliff)</li>
-              <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><circle class="lg-station" r="5.5"/><circle class="lg-core" r="2.5"/></svg>USGS gauge</li>
-              <li><span class="light normal" aria-hidden="true"></span>OK</li>
-              <li><span class="light watch" aria-hidden="true"></span>Off rule curve</li>
-              <li><span class="light stale" aria-hidden="true"></span>Stale data</li>
-              <li><span class="light low" aria-hidden="true"></span>No data (or &gt; 12 h old)</li>
-            </ul>
+            <div class="map-legend">
+              <ul class="lg-row lg-sym" aria-label="Map symbols">
+                <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><rect class="lg-dam" x="-11" y="-4.5" width="22" height="9" rx="1.5"/><circle class="lg-core" r="3.2"/></svg>Dam</li>
+                <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><rect class="lg-dam rereg" x="-8" y="-3.5" width="16" height="7" rx="1.5"/><circle class="lg-core" r="2.7"/></svg><span title="Dexter and Big Cliff: they even out the releases of the dam above">Re-regulating dam</span></li>
+                <li><svg class="lg-ic" viewBox="-12 -8 24 16" aria-hidden="true"><circle class="lg-station" r="5.5"/><circle class="lg-core" r="2.5"/></svg>USGS gauge</li>
+              </ul>
+              <ul class="lg-row lg-st" aria-label="Status">
+                <li><span class="light normal" aria-hidden="true"></span>OK</li>
+                <li><span class="light watch" aria-hidden="true"></span>Off rule curve</li>
+                <li><span class="light stale" aria-hidden="true"></span>Stale data</li>
+                <li title="No reading, or none for more than 12 h"><span class="light low" aria-hidden="true"></span>No data</li>
+              </ul>
+            </div>
           </div>
       </div>
       <div class="panel ws-board" aria-label="Projects and gauges">
@@ -221,41 +225,41 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=05e720e398"></script>
-  <script src="js/history.js?v=05e720e398"></script>
-  <script src="js/cwms-levels.js?v=05e720e398"></script>
-  <script src="js/nwps.js?v=05e720e398"></script>
-  <script src="js/tdg.js?v=05e720e398"></script>
-  <script src="js/snotel.js?v=05e720e398"></script>
-  <script src="js/weather.js?v=05e720e398"></script>
-  <script src="js/hazards.js?v=05e720e398"></script>
-  <script src="js/outages.js?v=05e720e398"></script>
-  <script src="js/events.js?v=05e720e398"></script>
-  <script src="js/notify.js?v=05e720e398"></script>
-  <script src="js/teacup-core.js?v=05e720e398"></script>
-  <script src="js/zoom.js?v=05e720e398"></script>
-  <script src="js/layers.js?v=05e720e398"></script>
-  <script src="js/inflowfc.js?v=05e720e398"></script>
-  <script src="js/snowmelt.js?v=05e720e398"></script>
-  <script src="js/runoff.js?v=05e720e398"></script>
-  <script src="js/pastyears.js?v=05e720e398"></script>
-  <script src="js/ratings.js?v=05e720e398"></script>
-  <script src="js/ramps.js?v=05e720e398"></script>
-  <script src="js/drawdown.js?v=05e720e398"></script>
-  <script src="js/views/tables.js?v=05e720e398"></script>
-  <script src="js/views/calc.js?v=05e720e398"></script>
-  <script src="js/schedule-core.js?v=05e720e398"></script>
-  <script src="js/minflows.js?v=05e720e398"></script>
-  <script src="js/schedule-engine.js?v=05e720e398"></script>
-  <script src="js/schedule-inputs.js?v=05e720e398"></script>
-  <script src="js/views/schedule.js?v=05e720e398"></script>
-  <script src="js/views/sources.js?v=05e720e398"></script>
-  <script src="js/views/docs.js?v=05e720e398"></script>
-  <script src="js/outflowcheck.js?v=05e720e398"></script>
-  <script src="js/outflowest.js?v=05e720e398"></script>
-  <script src="js/views/outflowcheck.js?v=05e720e398"></script>
-  <script src="js/router.js?v=05e720e398"></script>
-  <script src="js/app.js?v=05e720e398"></script>
-  <script src="js/update-check.js?v=05e720e398"></script>
+  <script src="js/data.js?v=6f606a418c"></script>
+  <script src="js/history.js?v=6f606a418c"></script>
+  <script src="js/cwms-levels.js?v=6f606a418c"></script>
+  <script src="js/nwps.js?v=6f606a418c"></script>
+  <script src="js/tdg.js?v=6f606a418c"></script>
+  <script src="js/snotel.js?v=6f606a418c"></script>
+  <script src="js/weather.js?v=6f606a418c"></script>
+  <script src="js/hazards.js?v=6f606a418c"></script>
+  <script src="js/outages.js?v=6f606a418c"></script>
+  <script src="js/events.js?v=6f606a418c"></script>
+  <script src="js/notify.js?v=6f606a418c"></script>
+  <script src="js/teacup-core.js?v=6f606a418c"></script>
+  <script src="js/zoom.js?v=6f606a418c"></script>
+  <script src="js/layers.js?v=6f606a418c"></script>
+  <script src="js/inflowfc.js?v=6f606a418c"></script>
+  <script src="js/snowmelt.js?v=6f606a418c"></script>
+  <script src="js/runoff.js?v=6f606a418c"></script>
+  <script src="js/pastyears.js?v=6f606a418c"></script>
+  <script src="js/ratings.js?v=6f606a418c"></script>
+  <script src="js/ramps.js?v=6f606a418c"></script>
+  <script src="js/drawdown.js?v=6f606a418c"></script>
+  <script src="js/views/tables.js?v=6f606a418c"></script>
+  <script src="js/views/calc.js?v=6f606a418c"></script>
+  <script src="js/schedule-core.js?v=6f606a418c"></script>
+  <script src="js/minflows.js?v=6f606a418c"></script>
+  <script src="js/schedule-engine.js?v=6f606a418c"></script>
+  <script src="js/schedule-inputs.js?v=6f606a418c"></script>
+  <script src="js/views/schedule.js?v=6f606a418c"></script>
+  <script src="js/views/sources.js?v=6f606a418c"></script>
+  <script src="js/views/docs.js?v=6f606a418c"></script>
+  <script src="js/outflowcheck.js?v=6f606a418c"></script>
+  <script src="js/outflowest.js?v=6f606a418c"></script>
+  <script src="js/views/outflowcheck.js?v=6f606a418c"></script>
+  <script src="js/router.js?v=6f606a418c"></script>
+  <script src="js/app.js?v=6f606a418c"></script>
+  <script src="js/update-check.js?v=6f606a418c"></script>
 </body>
 </html>

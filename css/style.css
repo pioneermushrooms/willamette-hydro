@@ -275,14 +275,13 @@ main > * { min-width: 0; }
 .node.selected .node-label { fill: var(--amber); }
 .node:hover .body, .node:focus-visible .body { stroke: var(--amber); }
 
-.map-legend {
-  list-style: none; margin: 10px 0 0; padding: 0 4px;
-  display: flex; flex-direction: column; gap: 2px;   /* one item per line */
-  font-size: 11.5px; line-height: 1.35; color: var(--text-2);
-}
-.map-legend li { display: flex; align-items: center; gap: 8px; min-height: 17px; }
+.map-legend { margin: 10px 0 0; padding: 0 4px; font-size: 11.5px; line-height: 1.35; color: var(--text-2); }
+/* Two groups: map symbols, then status; each wraps on its own, a rule between them. */
+.lg-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 16px; }
+.lg-row + .lg-row { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.map-legend li { display: flex; align-items: center; gap: 6px; min-height: 18px; }
 .map-legend li > :first-child { flex: none; }
-.map-legend li > .light { margin: 0 6px; } .map-legend li > .lg-hz-ic { margin: 0 5.5px; }
+.map-legend li > .light { margin: 0 2px; } .map-legend .lg-ic { width: 22px; }
 .lg-ic { width: 24px; height: 16px; flex: none; }
 .lg-dam { fill: #2f363e; stroke: #d6dad3; stroke-width: 1.6; } .lg-dam.rereg { stroke: #b4bab2; stroke-width: 1.3; }
 .lg-station { fill: #0b0c0e; stroke: #5d656c; stroke-width: 1.2; }
@@ -1992,6 +1991,7 @@ html, body { overflow-x: clip; }
 .st-sv.is-stale b, .bal-v b.is-stale { color: var(--warn) !important; }
 /* Delayed data: its own colour (lavender), not the amber used for values and warnings */
 .age-chip { color: #120a2a; background: var(--stale); }
+.ws-name .row-age { margin-left: 6px; padding: 0 4px; font-size: 9px; vertical-align: 1px; }
 .age-chip.red { color: #fff; background: #8a5cf0; }
 .ws-v.is-stale, dd.is-stale, .st-sv.is-stale b, .bal-v b.is-stale { color: var(--stale) !important; }
 .ws-head .kv > div:has(> dd.is-stale) { border-color: rgba(185,162,255,0.55); box-shadow: inset 0 0 0 1px rgba(185,162,255,0.22); background: rgba(185,162,255,0.06); }
