@@ -547,7 +547,82 @@
     return '<div class="bal-k bal-rain' + (big ? ' rj-' + big : '') + '" title="' + esc(tip) + '">' + head +
       '<div class="bal-v">' + (o.cond ? '<span class="bal-wx" title="' + esc(o.cond.label + ', next 24 h') + '">' + wxIcon(o.cond) + '</span>' : '') + '<b class="mono">' + rainAmt(o.next24) + '</b><i>in</i></div>' +
       '<div class="bal-s">72 h ' + rainAmt(o.next72) + ' · 96 h ' + rainAmt(o.horizon >= 90 ? o.next96 : null) + '</div>' +
-      '<div class="bal-s">past 24 h ' + rainAmt(o.past24) + (o.raining ? ' · <span class="rain-on">raining ' + o.raining + '/' + o.n + '</span>' : '') + '</div></div>';
+      '<div class="bal-s">past 24 h ' + rainAmt(o.past24) + (o.raining ? ' · <span class="rain-on">raining ' + o.raining + '/' + o.n + '</span>' : '') + '</div>' + runoffLine() + '</div>';
+  }
+
+  // ---- Expected runoff, next 72 h (js/snowmelt.js): rain vs snow by freezing level, rain-on-snow melt ------------
+
+  var RO_HOURS = 72, roRt = {};
+  // Elevation–storage rating for the pool-rise figure (cached by js/ratings.js; re-render when it lands).
+  function roRating(code) {
+    var c = roRt[code];
+    if (c || !H.ratings) return c || null;
+    var def = H.ratings.cwmsDefs('storage', code)[0];
+    if (!def) return (roRt[code] = { error: 'no rating' });
+    roRt[code] = { loading: true };
+    H.ratings.load(def).then(function (en) { roRt[code] = en.data && en.data.kind === '1d' ? { xs: en.data.xs, ys: en.data.ys } : { error: 'shape' }; },
+      function () { roRt[code] = { error: 'failed' }; }).then(function () { renderBalance(); renderSnow(); });
+    return roRt[code];
+  }
+  // { CODE: { code, area, o, pack } } for every basin with a weather series, or null.
+  function runoffOutlook() {
+    var SM = H.snowmelt, W = H.weather;
+    if (!SM || !W || !state.wx || !state.wx.basins) return null;
+    var now = Date.now(), out = {}, any = false;
+    W.CODES.forEach(function (c) {
+      var s = state.wx.basins[c];
+      if (!s || !s.t || !s.t.length) return;
+      var pb = SM.PACK_BASIN[c], sts = pb && H.snotel ? H.snotel.STATIONS.filter(function (x) { return x.basin === pb; }) : [];
+      var pk = state.snow && state.snow.stations ? SM.pack(sts, state.snow.stations) : null;
+      var rc = H.runoff && H.runoff._cache[c], ratio = rc && typeof rc.ratio === 'number' && !rc.fallback ? rc.ratio : null, area = W.localArea(c);
+      out[c] = { code: c, area: area, pack: pk, o: SM.outlook(s, now, RO_HOURS, { code: c, area: area, ratio: ratio, pack: pk }) };
+      any = true;
+    });
+    return any ? out : null;
+  }
+  // Pool rise from storing `acft` at the project's current pool (releases held), or null.
+  function roRise(code, acft) {
+    var p = H.projects.filter(function (x) { return x.code === code; })[0];
+    if (!p || p.noStorage || code === 'DEX' || !(acft >= 100)) return null;
+    var rt = roRating(code), el = H.latest(poolOf(projData(p) || {}));
+    if (!rt || !rt.xs || !el) return null;
+    var pr = H.runoff.poolRise(rt.xs, rt.ys, el.v, acft);
+    return pr.error ? null : pr;
+  }
+  function acft(v) { return fmt(v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100); }
+  function kacft(v) { return v >= 9950 ? fmt(v / 1000, 0) + 'k' : v >= 1000 ? fmt(v / 1000, 1) + 'k' : fmt(Math.round(v / 10) * 10); }
+  // One line under the basin rain: "≈ 4,200 ac-ft runoff 72 h · +1.1 ft CGR · ❄ melt". Details in its tooltip.
+  function runoffLine() {
+    var per = runoffOutlook(), SM = H.snowmelt;
+    if (!per) return '';
+    var list = Object.keys(per).map(function (k) { return per[k]; }), t = SM.total(list);
+    if (t.kind === 'dry' || (t.runoffAcft < 50 && t.storedAcft < 50)) return '';   // dry: nothing to add
+    var top = null;
+    list.forEach(function (x) { var r = roRise(x.code, x.o.runoffAcft); if (r && r.dElev >= 0.05 && (!top || r.dElev > top.r.dElev)) top = { c: x.code, r: r }; });
+    var rows = list.filter(function (x) { return x.o.runoffAcft >= 10 || x.o.storedAcft >= 10; }).sort(function (a, b) { return b.o.runoffAcft - a.o.runoffAcft; }).map(function (x) {
+      var o = x.o, r = roRise(x.code, o.runoffAcft);
+      return x.code + ' ' + acft(o.runoffAcft) + ' ac-ft' + (r ? ' (' + signed(r.dElev, 1) + ' ft)' : '') + (o.meltAcft >= 10 ? ' · melt ' + acft(o.meltAcft) : '') + (o.storedAcft >= 10 ? ' · snow held ' + acft(o.storedAcft) : '');
+    });
+    var tip = 'Expected runoff into the reservoirs, next 72 h, in acre-feet (af): ' + inch(t.rainIn) + ' in of rain and ' + inch(t.snowIn) + ' in of snow (basin mean)' +
+      (t.meltAcft >= 10 ? '; rain on the snowpack adds about ' + fmt(t.meltIn, 1) + ' in of melt' : '') + '.\n' + rows.join('\n') +
+      '\nVolumes in acre-feet (af). Snow above the snow level (1,000 ft below the model freezing level) is held, not runoff. Runoff = (rain + melt) × runoff ratio (0.4 unless derived), local drainage areas; pool rise with releases held. Rough estimate — see Sources.';
+    // Most important first (one line, ellipsis): what the snow does, the runoff, the largest pool rise.
+    // One line, one accent (the pool rise), volumes in acre-feet (unit in the tooltip): "❄ 173k → +18 ft LOP"
+    // (❄ = rain on snow adds melt), or "❄ 220k held · 5.6k" (held · runoff) when most of it falls as snow.
+    var rise = top ? ' → <b class="up">' + signed(top.r.dElev, top.r.dElev < 10 ? 1 : 0) + ' ft</b> ' + top.c : ' runoff';
+    var body = t.kind === 'snow' ? '❄ <b>' + kacft(t.storedAcft) + '</b> held · ' + kacft(t.runoffAcft)
+      : (t.kind === 'ros' ? '❄ ' : '') + '<b>' + kacft(t.runoffAcft) + '</b>' + (top ? '' : ' af') + rise;
+    return '<div class="bal-s bal-ro" title="' + esc(tip) + '">' + body + '</div>';
+  }
+  // Forward line for a snow-card basin: { cls, lab, line, tip } when the next 72 h store snow or melt it, else null.
+  function snowOutlook(codes, per) {
+    if (!per || !H.snowmelt) return null;
+    var t = H.snowmelt.total(codes.map(function (c) { return per[c]; }).filter(Boolean));
+    if (t.kind === 'ros') return { cls: 'ros', html: 'Next 72 h · rain on snow: <b>+' + fmt(t.meltIn, 1) + ' in melt ≈ ' + acft(t.meltAcft) + ' af</b>',
+      tip: 'Rain is forecast on the snowpack: about ' + fmt(t.meltIn, 1) + ' in of melt (USACE rain-on-snow equation, capped at the SWE) adds ≈ ' + acft(t.meltAcft) + ' ac-ft to ≈ ' + acft(t.runoffAcft) + ' ac-ft of runoff into ' + codes.join(', ') + '.' };
+    if (t.kind === 'snow' && t.storedAcft >= 100) return { cls: 'snow', html: 'Next 72 h · new snow: <b>' + acft(t.storedAcft) + ' af held</b> (' + fmt(t.snowIn, 1) + ' in)',
+      tip: 'Most of the forecast precipitation falls above the snow level: ≈ ' + acft(t.storedAcft) + ' ac-ft held as snow, not runoff now (runoff ≈ ' + acft(t.runoffAcft) + ' ac-ft into ' + codes.join(', ') + ').' };
+    return null;
   }
 
   function newestStation(st) {
@@ -1669,8 +1744,10 @@
       if (!g) groups.push(g = { basin: st.basin, st: [] });
       g.st.push(st);
     });
+    var per = runoffOutlook();
     setHTML(box, groups.map(function (g) {
       var feeds = H.projects.filter(function (p) { return B[p.code] && B[p.code].snotel === g.basin; });
+      var fo = snowOutlook(feeds.map(function (p) { return p.code; }), per);
       var tot = 0, n = 0, dTot = 0, dn = 0;
       var rows = g.st.map(function (st) {
         var o = sn.stations[st.triplet], swe = o && o.swe.v.length ? o.swe.v[o.swe.v.length - 1] : null, dep = o && o.depth.v.length ? o.depth.v[o.depth.v.length - 1] : null;
@@ -1690,6 +1767,7 @@
       return '<div class="sn-basin sn-' + (bs ? bs.cls : 'x') + '"><div class="sn-head"><h3>' + esc(g.basin) + '</h3>' +
         (bs ? '<span class="sn-status ' + bs.cls + '" title="' + esc(bs.tip) + '">' + bs.lab + '</span>' : '') + '</div>' +
         '<div class="sn-sub">' + (feeds.length ? '<span class="sn-feeds">feeds ' + feeds.map(function (p) { return '<button type="button" class="sn-chip" data-sel="' + p.id + '" title="' + esc(p.name) + '">' + esc(p.code) + '</button>'; }).join('') + '</span>' : '') + avg + '</div>' +
+        (fo && (any || fo.cls === 'snow') ? '<div class="sn-out ' + fo.cls + '" title="' + esc(fo.tip) + '">' + fo.html + '</div>' : '') +
         '<table class="snow-table"><thead><tr><th>Station</th><th>SWE in</th><th>7 d</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     }).join(''));
   }
