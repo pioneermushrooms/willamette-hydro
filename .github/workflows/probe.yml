@@ -4,15 +4,15 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: probe 3
+      - name: probe 3b
         run: |
           set +e
           A='Accept: application/json;version=2'
           for P in DET BCL FOS; do
-            curl -s -m 90 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/ratings/$(printf %s "$P.Elev-Forebay;Stor.Standard.CENWP" | jq -sRr @uri)?office=NWDP" > r$P.json
+            curl -s -m 400 --retry 3 -H "$A" "https://cwms-data.usace.army.mil/cwms-data/ratings/$(printf %s "$P.Elev-Forebay;Stor.Standard.CENWP" | jq -sRr @uri)?office=NWDP" > r$P.json
           done
           node -e '
-            for (const [P, es] of [["DET",[1450,1563.5]],["BCL",[1182,1206]],["FOS",[613,637]]]) {
+            for (const [P, es] of [["DET",[1450,1563.5]],["BCL",[1182,1206]],["FOS",[613,637]],["DET",[1443.87]]]) {
               const j = require("./r"+P+".json"); let r = j["simple-rating"]; if (Array.isArray(r)) r = r[r.length-1];
               const pts = (r["rating-points"]||r["rating-points"]).point.map(p=>[+p.ind,+p.dep]);
               const f = e => { for (let i=1;i<pts.length;i++) if (pts[i][0]>=e) { const [a,b]=pts[i-1],[c,d]=pts[i]; return b+(d-b)*(e-a)/(c-a);} return null; };
