@@ -2,7 +2,7 @@
 
 ## Basin map: dams stand out (branch `claude/ui-map-dams`, for review)
 
-Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hidden in the shots.
+Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hidden in the shots. The shots include the legend below the map.
 
 | | Desktop (1280 px) | Phone (390 px) |
 |---|---|---|
@@ -15,6 +15,8 @@ Mocked data; Lookout Point is selected and Cougar hovered. Status pulses are hid
 - **Gauges:** smaller circles (r 5.5), with a thin, darker outline.
 - **Labels:** dams bold and bright, gauges lighter and muted.
 - **Selected, hover and status states:** unchanged. The hover outline now also reaches gauges.
+- **Legend:** stays below the map, so it never covers it. One item per line, with the new dam, re-regulating dam and
+  gauge glyphs, then the status lights and the fire markers.
 
 ## Estimated Dexter inflow beside USACE's (branch `claude/ui-dex-inflow-est`, for review)
 

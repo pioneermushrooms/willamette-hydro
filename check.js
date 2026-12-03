@@ -591,6 +591,9 @@ console.log('map dams');
   // The glyph angle: across a horizontal river the wall is vertical.
   const H0 = require('./js/data.js'), dams = H0.projects.filter((p) => /Re-regulating/.test(p.purpose || '')).map((p) => p.code).sort().join();
   check(dams === 'BCL,DEX', 'map: the re-regulating dams (smaller glyph) are Big Cliff and Dexter');
+  const idxM = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), lgM = idxM.slice(idxM.indexOf('<ul class="map-legend">'), idxM.indexOf('</ul>', idxM.indexOf('<ul class="map-legend">')));
+  check(/\.map-legend \{[^}]*flex-direction: column/.test(cssM) && /class="lg-dam" x="-11"/.test(lgM) && /class="lg-dam rereg"/.test(lgM) && /class="lg-station"/.test(lgM) && (lgM.match(/<li>/g) || []).length === 6,
+    'map: legend one item per line, below the map, with the dam, re-regulating dam and gauge glyphs and the status lights');
 }
 
 console.log('events');
