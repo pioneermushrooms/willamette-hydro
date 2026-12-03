@@ -1211,7 +1211,7 @@ async function links() {
   const t0 = Date.UTC(2026, 9, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
   const inp = { t0, hours: 72, mode: 'limit', ramp: 100, tier: 'mid', bounds: 'flag',
     projects: { HCR: { name: 'Hills Creek', rating: rat, pool: { v: 760, t: t0 }, Q0: 500, inflowMean: 500, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null },
-      GPR: { name: 'Green Peter', rating: rat, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
+      GPR: { name: 'Green Peter', rating: rat, consBottom: 30000, pool: { v: 745, t: t0 }, Q0: 300, inflowMean: 300, fc: null, ruleNow: 740, ruleEnd: 745, pubEnd: null, hist: null } },
     gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
   const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'GPR')[0];
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];

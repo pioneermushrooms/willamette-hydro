@@ -50,6 +50,7 @@
   ];
 
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function signed0(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)); }
 
   // Hourly simulation: S[h+1] = S[h] + (I[h] - O[h]) * AF. -> { E: [...], S: [...] } (n + 1 values)
   function simulate(rt, S0, inflow, out) {
@@ -87,13 +88,21 @@
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
     var S0, St;
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
-    row.S0 = S0; row.St = St;
+    row.S0 = S0; row.St = St; row.consBottom = p.consBottom != null ? p.consBottom : null;
     // Minimum release: published, else the lowest on record for the date.
     var high = null;
     if (p.ruleNow != null) { try { high = S0 >= 0.9 * rt.stor(p.ruleNow); } catch (e) { high = null; } }
     var mf = MF.projectMin(code, t0, high);
     row.floor = mf ? mf.cfs : p.hist ? p.hist.min : 0;
     row.floorSrc = mf ? mf.src : p.hist ? 'lowest release on record for this time of year (no published minimum)' : 'none';
+    // Lookout Point feeds Dexter: its release must cover Dexter's minimum less Dexter's local inflow.
+    var dx = code === 'LOP' && inp.projects.DEX;
+    if (dx && dx.rating && dx.pool) {
+      var dhigh = null;
+      try { var drt = D.makeRating(dx.rating.xs, dx.rating.ys); if (dx.ruleNow != null) dhigh = drt.stor(dx.pool.v) >= 0.9 * drt.stor(dx.ruleNow); } catch (e) { dhigh = null; }
+      var dmin = MF.projectMin('DEX', t0, dhigh), dlocal = Math.max(0, (dx.inflowMean || 0) - (p.Q0 || 0));
+      if (dmin && dmin.cfs - dlocal > row.floor) { row.floor = Math.round(dmin.cfs - dlocal); row.floorSrc = 'Dexter’s minimum (' + dmin.cfs + ' cfs) less its local inflow; ' + row.floorSrc; }
+    }
     if (mf && mf.note) row.floorNote = mf.note;
     // Inflow: Dexter = Lookout Point's schedule + local; else NWRFC forecast, else recent mean.
     var inflow, src;
@@ -122,9 +131,14 @@
     if (prev != null && isFinite(prev) && row.out) {
       var planned = row.out[Math.min(24, row.out.length - 1)], band = Math.max(inp.deadband == null ? 100 : inp.deadband, 0.1 * prev);
       if (Math.abs(planned - prev) <= band && prev >= row.floor) {
-        row.out = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
-        row.held = { prev: prev, planned: planned };
-        row.reasons.push('Held at yesterday’s planned ' + fmt(prev) + ' cfs (today’s plan ' + fmt(planned) + ' cfs is within ' + fmt(band) + ' cfs; recent changes are still taking effect).');
+        var held = rampTo(p.Q0, prev, inp.ramp, row.out.length - 1);
+        var eHeld = simulate(rt, S0, inflow, held).E, ePlan = simulate(rt, S0, inflow, row.out).E;
+        var missHeld = Math.abs(eHeld[eHeld.length - 1] - tgt.v), missPlan = Math.abs(ePlan[ePlan.length - 1] - tgt.v);
+        if (missHeld <= missPlan + 0.5) {   // a hold that misses the target by another half foot or more is not kept
+          row.out = held;
+          row.held = { prev: prev, planned: planned };
+          row.reasons.push('Held at yesterday’s planned ' + fmt(prev) + ' cfs (today’s plan ' + fmt(planned) + ' cfs is within ' + fmt(band) + ' cfs; recent changes are still taking effect).');
+        }
       }
     }
     return row;
@@ -148,23 +162,42 @@
       });
       return { now: gg.now == null ? null : gg.now, delta: delta, projected: gg.now == null ? null : Math.max(0, gg.now + delta), arrives: inp.t0 + (24 + maxLag) * HOUR };
     };
+    // Raise (amount > 0) or cut (amount < 0) releases above a river point.
+    //  - Dexter re-regulates Lookout Point: water for the river comes from Lookout Point's storage and passes
+    //    through Dexter (Dexter's release moves with it).
+    //  - A raise draws only on storage above each project's conservation-pool bottom (or above its target where
+    //    none is published), spread in proportion to that water and capped so the pool stays above it over the
+    //    window. What cannot be supplied is returned as a shortfall (it would need the Santiam projects, Detroit
+    //    and Foster, which are not modeled).
+    //  - A cut is spread by how far each release is above its minimum, never below it.
     var adjust = function (codes, amount, why) {
-      // amount > 0: raise, weighted by storage above target (spare water), else by current release;
-      // amount < 0: cut, weighted by how far each release is above its minimum.
-      var can = codes.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
+      var list = codes.filter(function (c) { return c !== 'DEX'; });
+      if (codes.indexOf('DEX') >= 0 && list.indexOf('LOP') < 0) list.push('LOP');
+      var can = list.map(function (c) { return rows[c]; }).filter(function (r) { return r && r.out; });
       if (!can.length) return 0;
-      var w = can.map(function (r) { return amount > 0 ? Math.max(0, r.S0 - r.St) : Math.max(0, day1(r) - r.floor); });
-      var sw = w.reduce(function (a, b) { return a + b; }, 0);
-      if (!(sw > 0)) { if (amount < 0) return 0; w = can.map(function (r) { return Math.max(1, r.Q0); }); sw = w.reduce(function (a, b) { return a + b; }, 0); }
-      var moved = 0;
+      var hours = inp.hours, endS = function (r) { return simulate(r.rt, r.S0, r.inflow, r.out).S[r.out.length - 1]; };
+      var room = can.map(function (r) {
+        if (amount < 0) return Math.max(0, day1(r) - r.floor);
+        var bottom = r.consBottom != null ? r.consBottom : r.St;
+        return Math.max(0, (endS(r) - bottom) / (hours * AF));   // cfs that can be added for the whole window
+      });
+      var sw = room.reduce(function (x, y) { return x + y; }, 0);
+      if (!(sw > 0)) return 0;
+      var want = amount > 0 ? Math.min(amount, sw) : Math.max(amount, -sw), moved = 0;
       can.forEach(function (r, i) {
-        var share = amount * w[i] / sw;
-        if (amount < 0) share = Math.max(share, r.floor - day1(r));
-        if (!share) return;
-        var target = day1(r) + share;
+        var share = want * room[i] / sw;
+        if (Math.abs(share) < 1) return;
+        var before = r.out, target = day1(r) + share;
         r.out = rampTo(r.Q0, target, inp.ramp, r.out.length - 1);
         r.basin = (r.basin || 0) + share; moved += share;
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
+        if (r.code === 'LOP' && rows.DEX && rows.DEX.out) {   // the change passes through Dexter, hour by hour
+          var d = rows.DEX;
+          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
+          d.inflow = d.inflow.map(function (q, h) { return h < r.out.length ? q + r.out[h] - before[h] : q; });
+          d.basin = (d.basin || 0) + share;
+          d.reasons.push((share > 0 ? 'Passes ' : 'Passes ') + signed0(share) + ' cfs from Lookout Point for ' + why + '.');
+        }
       });
       return moved;
     };
@@ -178,8 +211,10 @@
     ['albany', 'salem'].forEach(function (id) {
       var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
       if (pt.minimum != null && pr.projected != null && pr.projected < pt.minimum) {
-        var moved = adjust(pt.codes, pt.minimum - pr.projected, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
-        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it.');
+        var need = pt.minimum - pr.projected;
+        var moved = adjust(pt.codes, need, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
+        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it' +
+          (need - moved > 50 ? '; ' + fmt(need - moved) + ' cfs short — more would draw these reservoirs below their conservation pools; the rest would have to come from the Santiam (Detroit, Foster — not modeled)' : '') + '.');
       }
     });
     pts.forEach(function (pt) {

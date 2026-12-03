@@ -88,7 +88,7 @@ async function main() {
       if (!sim[c]) { try { sim[c] = { S: rt.stor(actPool), Q: actQ }; } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
-      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null };
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day

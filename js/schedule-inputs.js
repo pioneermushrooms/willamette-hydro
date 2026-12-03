@@ -91,7 +91,7 @@
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
         var pool = H.latest(d.pool || d.elev), out = H.latest(d.outNow || d.out), rl = r[1];
         projects[code] = {
-          name: p.name, rating: r[0], pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null, outHist: d.outNow || d.out || null,
+          name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null, outHist: d.outNow || d.out || null,
           inflowMean: C.recentMean(d.inflow), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3]
