@@ -2189,3 +2189,8 @@ html, body { overflow-x: clip; }
 
 /* Trend strips: water temperature target band (lo / hi), dashed like the main chart's target line */
 .st-tband { stroke: #e070ff; stroke-width: 1.2; stroke-dasharray: 5 4; }
+/* Schedule: conservation-season designation (dry years amber text) and water-temperature deviation (as the board's Temp) */
+.sc3-wy { cursor: help; } .sc3-wy b { color: var(--text); font-weight: 600; } .sc3-wy.dry b { color: var(--warn); }
+.sc3-tc { cursor: help; color: var(--text-2); }
+.sc3-tc.tp-warm { color: color-mix(in srgb, var(--amber) calc(var(--tt, 0) * 100%), var(--text-2)); }
+.sc3-tc.tp-cold { color: color-mix(in srgb, var(--cold) calc(var(--tt, 0) * 100%), var(--text-2)); }

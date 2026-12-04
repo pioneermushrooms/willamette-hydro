@@ -77,6 +77,7 @@
       (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
       ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
       stripHTML(p.code) +
+      (tempSum(p.code) ? kv('Water temp', esc(tempMetric(tempSum(p.code).kind)) + ' <span class="hint">' + esc(tempSumText(tempSum(p.code))) + '</span>') : '') +
       (ck ? kv('12:00 check', 'pool ' + fmt(ck.expectE, 1) + ' expected / ' + fmt(ck.pool, 1) + ' now (' + signed(ck.dE, 1) + ' ft) · outflow ' + fmt(ck.expectQ) + ' / ' + fmt(ck.Q) + ' (' + signed(ck.dQ, 0) + ')') : '') +
       '</dl>';
     return h;
@@ -115,6 +116,48 @@
     var pts = Object.keys(a.pts).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1) + ' minimum met ' + Math.round(100 * a.pts[k].met) + '%'; }).join(', ');
     return '<span class="sc3-sep">·</span><span class="sc3-acc" title="' + esc('Graded ' + md(a.from) + '–' + md(a.to) + ' (' + a.n + ' project-days): hit ' + Math.round(100 * a.hit) + '%, close ' + Math.round(100 * a.close) + '%, miss ' + Math.round(100 * a.miss) + '%. A grade compares the actual pool at 24:00 with the pool the schedule expected: hit within the pool band (max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; Dexter and Big Cliff inside their power pool), close within twice it.' + (pts ? ' ' + pts + '.' : '')) + '">30-day: <b>' + Math.round(100 * a.hit) + '% hit</b></span>';
   }
+  // ---- Conservation-season (water-year) designation (js/wateryear.js; scores.json waterYear, schedule.waterYear) ----
+  // The issued schedule's when it has one (Apr–Oct); otherwise the latest season in the scores (e.g. Nov–Mar: last season's).
+  function wyInfo(s) {
+    var w = s && s.waterYear;
+    if (w && w.designation) return { year: w.year, d: w.designation, status: w.status, src: w.src };
+    var ys = st.scores && st.scores.waterYear && st.scores.waterYear.years, k = ys ? Object.keys(ys).sort().pop() : null;
+    return k && ys[k].designation ? { year: +k, d: ys[k].designation, status: ys[k].status, asOf: ys[k].asOf, past: true, src: st.scores.waterYear.src } : null;
+  }
+  function wyTip(w) {
+    return w.year + ' conservation season: ' + w.d + ' (' + w.status + (w.asOf ? ', as of ' + md(w.asOf) : '') + ')' + (w.past ? '; no season now (1 Nov – 31 Mar: navigation minimums)' : '') +
+      '. Computed here from system storage in mid-May (sum of the 11 storage reservoirs; USACE does not publish the designation as data), so approximate. ' +
+      'It sets the Salem / Albany minimum tier (deficit / insufficient → the low tier), so “minimum met” is judged against that year’s lower minimum.' + (w.src ? ' Source: ' + w.src + '.' : '');
+  }
+  // Insufficient / deficit years in amber text; abundant / adequate plain.
+  function wySpan(w, pre) {
+    return '<span class="sc3-wy' + (w.d === 'insufficient' || w.d === 'deficit' ? ' dry' : '') + '" title="' + esc(wyTip(w)) + '">' + (pre || '') + w.year + ' <b>' + esc(w.d) + '</b>' + (w.status === 'provisional' ? ' <span class="hint">prov.</span>' : '') + '</span>';
+  }
+
+  // ---- Water temperature below the dams (scores.json days[].temp, summary.d30.temp) ------------------------
+  // Deviation from the published target in °C (+ warm / − cold, 0 inside): more telling than hit / miss, since most
+  // dams run warm most of the season. Shaded like the board's Temp column: (|Δ| / 3 °C)², text colour only.
+  function lastTemp(code) {
+    var d = st.scores && st.scores.days, i = d ? d.length - 1 : -1;
+    for (; i >= 0; i--) { var g = d[i].temp && d[i].temp[code]; if (g && g.d != null) return { date: d[i].date, g: g }; }
+    return null;
+  }
+  function tempSum(code) { var s30 = st.scores && st.scores.summary && st.scores.summary.d30; return s30 && s30.temp ? s30.temp[code] || null : null; }
+  function tempMetric(k) { return k === 'agency' ? 'daily mean vs the agency band (2024 BiOp)' : '7DADM vs the ODEQ 2006 TMDL target'; }
+  function tempSumText(t) {
+    return 'last ' + t.n + ' days: warm ' + Math.round(100 * t.warm) + '% · cold ' + Math.round(100 * t.cold) + '%' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C outside when out' : '') +
+      ' · hit ' + Math.round(100 * t.hit) + '% / close ' + Math.round(100 * t.close) + '% / miss ' + Math.round(100 * t.miss) + '%';
+  }
+  function tempCell(code) {
+    var x = lastTemp(code), dd0 = st.scores && st.scores.days && st.scores.days.length ? st.scores.days[st.scores.days.length - 1].date : null;
+    // Older than a week before the latest graded day: out of season (TMDL targets end in November) -> no figure.
+    if (x && dd0 && Date.parse(dd0) - Date.parse(x.date) > 7 * 864e5) return '<span class="na" title="' + esc('No target in force now: last graded ' + md(x.date) + ' (' + signed(x.g.d, 1) + ' °C). TMDL targets run Apr–Nov.') + '">—</span>';
+    if (!x) return '<span class="na" title="No water-temperature target graded here recently (TMDL targets run Apr–Nov; agency bands all year at Fall Creek, Cougar, Detroit / Big Cliff and Foster)">—</span>';
+    var dd = x.g.d, w = Math.min(1, Math.pow(Math.abs(dd) / 3, 2)), t = tempSum(code), ts = t ? tempSumText(t) : '';
+    var tip = md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above' : dd < 0 ? fmt(-dd, 1) + ' °C below' : 'within') + ' the target (' + tempMetric(x.g.k) + '; grade ' + x.g.g + ')' + (ts ? '. ' + ts.charAt(0).toUpperCase() + ts.slice(1) + '.' : '');
+    return '<span class="sc3-tc mono' + (dd > 0 ? ' tp-warm' : dd < 0 ? ' tp-cold' : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(tip) + '">' + (dd ? signed(dd, 1) : '0') + '</span>';
+  }
+
   // Expanded row: the last 30 graded days as a strip, and the 30-day shares.
   function stripHTML(code) {
     var d = st.scores && st.scores.days;
@@ -130,16 +173,16 @@
     var pts = (s.basin && s.basin.points) || [];
     var rows = s.projects.map(function (p) {
       var stt = statusOf(p), id = key + ':' + p.code;
-      if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="5" class="na">' + esc(p.error) + '</td></tr>';
+      if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="6" class="na">' + esc(p.error) + '</td></tr>';
       var d = p.release24 - p.Q0, ck = checkFor(doc, p), a = ck ? actionOf(ck) : null;
       var act = a === 'change' ? ' <span class="badge warn" title="12:00 check: off track; re-planned release">noon: ' + fmt(ck.newRelease) + '</span>' : a === 'hold' ? ' <span class="badge plain" title="12:00 check: off the expected path, but the re-plan is within the dead band; recent changes are still taking effect">noon: hold</span>' : '';
       var op = !!st.open[id];
       return '<tr class="sc3-row' + (op ? ' open' : '') + '" data-sc3-row="' + esc(id) + '" tabindex="0" aria-expanded="' + op + '"><td><span class="light ' + stt.level + '" title="' + esc(stt.label) + '"></span></td>' +
         '<th>' + esc(p.name) + '</th><td class="mono num">' + fmt(p.Q0) + ' → <b class="sc3-sug">' + fmt(p.release24) + '</b></td>' +
-        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
-        '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="6">' + detailHTML(s, p, ck) + '</td></tr>';
+        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="num">' + tempCell(p.code) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
+        '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="7">' + detailHTML(s, p, ck) + '</td></tr>';
     }).join('');
-    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th class="num" title="Water temperature below the dam on the latest graded day: °C outside its published target (+ warm, − cold, 0 inside); 7DADM vs the ODEQ TMDL, or daily mean vs the agency band. Shaded by how far off.">Temp Δ°C</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     // The basin once, in one line: each checkpoint's projected flow (minimum, risk).
     var b = s.basin || {}, river = pts.filter(function (x) { return x.projected != null; }).map(function (x) {
       return '<span class="sc3-bp' + (riskOf(x) ? ' risk' : '') + '">' + esc(x.name.replace(/^(Willamette at|Middle Fork at|Coast Fork near|McKenzie near|North Santiam at|Santiam at) /, '')) + ' ' + fmt(x.projected) + (x.minimum ? ' <span class="hint">min ' + fmt(x.minimum) + '</span>' : '') + (x.flag ? ' <span class="badge ' + (riskOf(x) ? 'warn' : 'plain') + '">' + esc(x.flag) + '</span>' : '') + '</span>';
@@ -210,7 +253,7 @@
     var bs = b.basin || {};
     return '<p class="hint">' + esc(b.period) + ' · each day planned at 00:00 with only the data available then (inflow = last 24 h; forecasts from that time were not archived), then scored against what happened. Generated ' + esc(stamp(Date.parse(b.generatedAt))) + '.</p>' +
       '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>Days</th><th title="Mean absolute difference between the suggested release and USACE’s actual release that day">Release vs actual, MAE cfs</th><th>Bias</th><th>Within 15%</th><th title="Mean |pool − target| at the end of each 7-day window if the suggestions had been followed (simulated with the inflow that actually came)">Target miss if followed, ft</th><th title="Mean |actual pool − target| at the same times">Actual target miss, ft</th><th>Min flow met (suggested)</th><th>Min flow met (actual)</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      (bs.salem ? '<p class="sc2-river"><b>Salem minimum met</b>: ' + fmt(bs.salem.actual * 100) + '% of days actually; ' + fmt(bs.salem.suggested * 100) + '% with the suggested releases. <b>Albany</b>: ' + fmt(bs.albany.actual * 100) + '% / ' + fmt(bs.albany.suggested * 100) + '%.</p>' : '') +
+      (bs.salem ? '<p class="sc2-river"><b>Salem minimum met</b>' + (wyInfo(null) ? ' (' + wySpan(wyInfo(null)) + ' season: its lower minimum)' : '') + ': ' + fmt(bs.salem.actual * 100) + '% of days actually; ' + fmt(bs.salem.suggested * 100) + '% with the suggested releases. <b>Albany</b>: ' + fmt(bs.albany.actual * 100) + '% / ' + fmt(bs.albany.suggested * 100) + '%.</p>' : '') +
       (b.notes ? '<ul class="sc2-notes">' + b.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '');
   }
 
@@ -225,7 +268,7 @@
     else {
       var s = doc.schedule, isToday = doc.date === today();
       h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
-        '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + '</div>';
+        '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + (wyInfo(s) ? '<span class="sc3-sep">·</span>' + wySpan(wyInfo(s), 'season ') : '') + '</div>';
       h += summaryHTML(s, doc, 'i');
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';

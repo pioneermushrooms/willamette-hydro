@@ -1935,3 +1935,24 @@ async function links() {
   check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'tmdl' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 200,
     'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge over its TMDL ~94%)');
 }
+
+// ---- Schedule tab: conservation-season designation and water-temperature deviation (js/views/schedule.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const body = src.slice(src.indexOf('  // ---- Conservation-season (water-year) designation'), src.indexOf('  // Expanded row: the last 30 graded days'));
+  const mk = (scores) => new Function('st', 'esc', 'fmt', 'signed', 'md', body + '\nreturn { wyInfo: wyInfo, wySpan: wySpan, tempCell: tempCell, tempSum: tempSum };')(
+    { scores }, (x) => String(x), (v, d) => (v == null ? '—' : (+v).toFixed(d || 0)), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d), (x) => x);
+  const days = [{ date: '2026-08-14', temp: { DEX: { k: 'tmdl', v: 19, d: 2.5, g: 'miss' } } }, { date: '2026-08-15', temp: { DEX: { k: 'tmdl', v: 19.1, d: 2.6, g: 'miss' }, CGR: { k: 'agency', v: 10.1, d: -2.2, g: 'miss' }, FOS: { k: 'agency', v: 12, d: 0, g: 'hit' } } }];
+  const A = mk({ days, waterYear: { years: { 2025: { designation: 'adequate', status: 'final' }, 2026: { designation: 'insufficient', status: 'final', asOf: '2026-11-01' } }, src: 'S' }, summary: { d30: { temp: { DEX: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'tmdl' } } } } });
+  const dex = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
+  check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /warm 80% · cold 0% · median 1\.7 °C outside/.test(dex),
+    'schedule temp: deviation °C (+ warm amber / − cold blue, tint (|Δ|/3)²; 0 inside, plain), with the 30-day warm/cold shares in the tooltip');
+  const old = mk({ days: days.concat([{ date: '2026-08-30', temp: {} }]) }).tempCell('DEX');
+  check(/>—</.test(old) && /last graded 2026-08-15 \(\+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
+  const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
+  check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /computed here from system storage/i.test(A.wySpan(w1)) && /approximate/.test(A.wySpan(w1)) && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
+    'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip says computed from storage, approximate');
+  check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'season '\)/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
+    />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
+    'schedule: designation beside the 30-day hit share and the Salem minimum-met line; Temp Δ°C column; 30-day temperature line in an opened row; text colour only');
+}

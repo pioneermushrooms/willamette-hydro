@@ -1,5 +1,34 @@
 # Previews
 
+## Schedule: conservation-season designation and water-temperature deviation (branch `claude/ui-schedule-wy`, for review)
+
+Data: the real data/schedule/scores.json and latest.json. **August**: clock set to 15 Aug 2026; scores cut at that day
+with its 30-day summary recomputed; the issued schedule carries `waterYear` (insufficient, final). Before = origin/main.
+Cougar's row is opened.
+
+| | Before | Now (Dec) | August |
+|---|---|---|---|
+| Header | ![](sched-wy-head-desktop-before.png) | ![](sched-wy-head-desktop-after.png) | ![](sched-wy-head-desktop-aug-after.png) ![](sched-wy-head-phone-aug-after.png) |
+| Table | ![](sched-wy-table-desktop-before.png) | ![](sched-wy-table-desktop-after.png) | ![](sched-wy-table-desktop-aug-after.png) ![](sched-wy-table-phone-aug-after.png) |
+| Backtest Salem line | ![](sched-wy-salem-desktop-before.png) | ![](sched-wy-salem-desktop-after.png) | |
+
+- **Season designation**: "season 2026 insufficient" sits beside "30-day: N% hit" in the header and inside the
+  backtest's "Salem minimum met" line. That line jumps under a dry year: it is judged against the lower minimum.
+  - The designation comes from the issued schedule's `waterYear` (Apr–Oct), or else the latest season in scores.json.
+    In Nov–Mar there is no season, so it shows last season's and says so.
+  - Insufficient and deficit years show in amber text; adequate and abundant are plain; provisional years get "prov.".
+  - Tooltip: computed from system storage in mid-May, approximate; what it changes (Salem / Albany minimum tier);
+    the source.
+- **Temperature column "Temp Δ°C"**, after the pool grade "Last":
+  - It shows the latest graded day's deviation from the target in °C: + warm, − cold, 0 inside.
+  - It is shaded like the board's Temp column: tint (|Δ| / 3 °C)², amber when warm, `--cold` blue when cold, text
+    colour only.
+  - Tooltip: that day's value, the metric (7DADM vs the ODEQ TMDL, or daily mean vs the agency band) and the grade,
+    plus the 30-day warm / cold shares and the median °C outside.
+  - A dash when nothing has been graded within a week of the latest day (TMDL out of season).
+- **Opened row**: a "Water temp" line with the metric and the 30-day shares, after the pool-grade strip. Text, no new
+  strip.
+
 ## Water temperature on the board and the trend (branch `claude/ui-water-temp`, for review, revision 2)
 
 Real targets from `js/temptargets.js` (merged from `claude/data-temp-targets` at 6308743). The CWMS levels come from its

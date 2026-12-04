@@ -5,8 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Show the daily temperature grades: scores.json `days[].temp[CODE]` { k: agency | tmdl, v °C (daily mean | 7DADM), d °C outside (+ warm / − cold), g }, `summary.d7/d30/d365.temp[CODE]` { hit, close, miss, warm, cold, outC } — the deviation matters more than the grade (most dams run warm most of the season) — (area: ui)
-- [ ] Show the conservation-season designation beside the grades: scores.json `waterYear.years[YYYY]` { designation, status: final | provisional }, `days[].wy` { d, s }; schedules carry `schedule.waterYear` — (area: ui)
+- [ ] Review the Schedule tab's season designation (beside the 30-day hit share and the Salem minimum-met line) and the Temp Δ°C column (branch `claude/ui-schedule-wy`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Water year: the designation is computed from our 11 reservoirs (21 Apr 2026: 65% vs USACE's reported 53%); if USACE's own system storage series (`Willamette.Stor-FilledCon…`, publicly empty 2026-12) becomes public, use it — (area: schedule / data)
 - [ ] ODEQ standard criteria (13 / 16 / 18 °C 7DADM, spawning windows) as a winter fallback where only the TMDL applies: the reach designations are colour maps (OAR 340-041 Figs 340A/340B), not extractable; needs a manual read or ODEQ's GIS layer — (area: data)
 - [ ] Review the compact Schedule page (branch `claude/ui-schedule-compact`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
