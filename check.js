@@ -2296,6 +2296,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
       /Name: <span><i class="light normal"><\/i>OK<\/span><span><i class="light watch"><\/i>Off rule curve<\/span><span><i class="light stale"><\/i>Stale data<\/span><span><i class="light low"><\/i>No data/.test(src),
       'compare: name colour legend in the map-light terms (OK / Off rule curve / Stale data / No data); the name tooltip says the status in a few words');
   }
+  {
+    const o1 = C._readOpts('#/compare?s=LOP&r=7d&sc=fit&cfs=1&fit=0&k=1', '{"range":"24h","fit":true}'), o2 = C._readOpts('#/compare?s=LOP', '{"range":"24h","scale":"fit","fit":false}'), o3 = C._readOpts('#/compare?r=9y&sc=x', null);
+    check(o1.range === '7d' && o1.scale === 'fit' && o1.flowShared && !o1.fit && o1.kiosk && o2.range === '24h' && o2.scale === 'fit' && !o2.fit && !o2.kiosk && o3.range === '3d' && o3.scale === 'same' && o3.fit &&
+      /'&r=' \+ st\.range \+ '&sc=' \+ st\.scale/.test(src) && /root\.sessionStorage/.test(src),
+      'compare: range, scale, shared cfs, fit and kiosk come from the URL first (each window bookmarkable), then this tab, then localStorage; bad values fall back');
+    const L = C._fitLayout;
+    const one = L([1], 1850, 750), wide = L([1, 1], 1850, 770), tall = L([1, 1], 900, 1500), four = L([2, 2], 1850, 760), six = L([3, 3], 1850, 760), many = L([9, 4, 7], 1850, 760);
+    check(one && one.cols === 1 && one.rows === 1 && one.ph > 700 && wide && wide.cols === 2 && wide.rows === 1 && tall && tall.cols === 1 && tall.rows === 2 &&
+      four && four.cols === 2 && !four.flow && six && six.cols === 3 && six.rows === 2 && many === null && L([1], 1000, 150) === null,
+      'compare fit: columns × rows from the window and the count (1 = full window; 2 side by side when wide, stacked when tall; 4 = 2×2; 6 = 3×2); below 220 px a panel falls back to the scrolling grid');
+    check(C._sizeK(480, 250) === 1 && Math.abs(C._sizeK(921, 357) - 357 / 320) < 1e-9 && C._sizeK(2500, 1150) === 1.6,
+      'compare fit: text and margins scale with the panel, 1 to 1.6');
+    const css2 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+    check(/body\.cp-kiosk \.site-header, body\.cp-kiosk \.topbar, body\.cp-kiosk \.site-footer, body\.cp-kiosk \.cp-bar \{ display: none; \}/.test(css2) && /body\.cp-fit main \{ max-width: none;/.test(css2) &&
+      /\.cp-ax \{ font: calc\(9px \* var\(--k, 1\)\)/.test(css2) && /data-cp-kiosk/.test(src) && /F11 also works/.test(src) && /requestFullscreen/.test(src) && /'fullscreenchange'/.test(src) && /data-cp-fit/.test(src),
+      'compare: "Fit window" toggle; ⛶ kiosk hides the page header, nav and controls and asks for full screen (Esc or ⛶ brings them back); text sizes follow the panel');
+  }
   const s1 = C._scale([768.3, 768.5], [819.6], 1), s2 = C._scale([355.2, 355.25], [353.5], 1);
   check(s1.hi - s1.lo < 1.3 && !s1.inRef && s2.inRef && s2.lo < 353.5, 'compare: panel scale as the trend chart — data first (1 ft minimum), the rule curve only within 3× the data span');
   const t0 = Date.parse('2026-12-01T08:00:00Z'), tk3 = C._ticks(t0, t0 + 3 * 864e5), tk1 = C._ticks(t0, t0 + 864e5);

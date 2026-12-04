@@ -1,5 +1,38 @@
 # Previews
 
+## Compare: fit to window, per-window setups, kiosk (branch `claude/ui-compare-fit`, for review)
+
+Same mock as below. Full browser windows at 1×.
+
+| | |
+|---|---|
+| 1920×1080, 1 site | ![](compare-fit-hd1.png) |
+| 1920×1080, 2 sites (one per section: running on, section name on the panel) | ![](compare-fit-hd2.png) |
+| 1920×1080, 4 sites (2×2) | ![](compare-fit-hd4.png) |
+| 1920×1080, 6 sites (3×2) | ![](compare-fit-hd6.png) |
+| 2560×1440, 1 site | ![](compare-fit-qhd1.png) |
+| Kiosk (⛶), 1920×1080, 4 sites | ![](compare-fit-kiosk4.png) |
+
+- **Fit window** (on by default; toggle in the controls): the selected panels fill the window with no page scroll.
+  - Columns × rows are chosen from the window's shape and the site count: 1 site fills the window; 2 go side by side on
+    a wide window and stack on a tall one; 4 make 2×2; 6 make 3×2.
+  - Sections keep compact headings. When starting each section on a new row would waste a lot of space (e.g. 2 sites in
+    2 sections), the panels run on, and the section name sits as a small tag on the section's first panel.
+  - The pool chart takes most of the extra height; the flow and rain strips grow a little.
+  - Text and margins scale with the panel from 1× up to 1.6× (capped). Header cells that no longer fit drop out by
+    priority.
+  - Below 220 px per panel (e.g. all 20 sites on 1080p) it falls back to the scrolling grid.
+  - Re-fits on window resize (debounced) and on entering or leaving full screen.
+  - The page width cap is lifted, and the footer is hidden.
+- **Per-window setups:** the URL holds everything: `#/compare?s=LOP,DET&r=7d&sc=same&cfs=0&fit=1` (plus `&k=1` for
+  kiosk).
+  - A bookmark per monitor reopens that window's view.
+  - Without URL options, the view falls back to this tab's sessionStorage, then localStorage. A second window doesn't
+    change the first (tested with two windows).
+- **Kiosk (⛶,** right end of the legend line): hides the page header, nav, site chips and controls, keeps the one legend
+  line, and asks for browser full screen. Esc (leaving full screen) or ⛶ brings everything back. Tooltip: "Full
+  screen, charts only (F11 also works)".
+
 ## Compare, for live monitoring (branch `claude/ui-compare-2`, for review)
 
 Mock: pools with different rates (LOP −0.12 ft/hr, GPR +0.08, DET +0.05, others slow), release steps at LOP (1,300 → 3,000)

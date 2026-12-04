@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Review Compare for live monitoring (branch `claude/ui-compare-2`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
+- [ ] Review Compare fit-to-window / per-window URL / kiosk (branch `claude/ui-compare-fit`; previews in docs/previews/README.md) — (area: owner)
 - [ ] Review Past years: water temp (with target), gage height, turbidity, LOP release / DEX inflow est., snowpack strips and the water-supply class per year (branch `claude/ui-pastyears-metrics`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Past years: show each year's water-supply designation from data/schedule/wateryear.json (`years[Y].designation`, `af`) — (area: ui)
 - [ ] Review the Compare view (branch `claude/ui-compare`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)

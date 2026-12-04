@@ -32,8 +32,7 @@
   var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);
   function ordered(list) { return ORDER.filter(function (k) { return list.indexOf(k) >= 0; }); }
   function sections(list) { return GROUPS.map(function (g) { return { key: g.key, label: g.label, sites: g.sites.filter(function (k) { return list.indexOf(k) >= 0; }) }; }).filter(function (g) { return g.sites.length; }); }
-  var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, g: null };
-  try { var o0 = JSON.parse(localStorage.getItem(KEY_OPT) || '{}') || {}; if (o0.scale === 'fit') st.scale = 'fit'; st.flowShared = !!o0.flowShared; if (o0.range) st.range = o0.range; } catch (e) { /* storage blocked */ }
+  var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, fit: true, kiosk: false, lay: null, g: null };
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0), x = Math.round(n * r) / r; if (x === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -42,9 +41,29 @@
   var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
   function rangeH() { return RANGES.filter(function (r) { return r[0] === st.range; })[0][2]; }
-  function saveOpt() { try { localStorage.setItem(KEY_OPT, JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range })); } catch (e) { /* storage blocked */ } }
 
-  // ---- Site selection: URL ?s=, else localStorage, else a default ------------------------------------------
+  // ---- Sites and options: the URL first (each window keeps its own view and can be bookmarked), then this tab's
+  // sessionStorage, then localStorage, then defaults. URL: #/compare?s=LOP,DET&r=3d&sc=same&cfs=0&fit=1[&k=1]
+  function readOpts(hash, stored) {
+    var o = { range: '3d', scale: 'same', flowShared: false, fit: true, kiosk: false }, q = {};
+    try { var j = JSON.parse(stored || '{}') || {}; ['range', 'scale', 'flowShared', 'fit'].forEach(function (k) { if (j[k] != null) o[k] = j[k]; }); } catch (e) { /* bad JSON */ }
+    (/\?(.*)$/.exec(hash || '') || ['', ''])[1].split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+    if (q.r) o.range = q.r;
+    if (q.sc) o.scale = q.sc;
+    if (q.cfs) o.flowShared = q.cfs === '1';
+    if (q.fit) o.fit = q.fit !== '0';
+    o.kiosk = q.k === '1';
+    if (!RANGES.some(function (r) { return r[0] === o.range; })) o.range = '3d';
+    if (o.scale !== 'fit') o.scale = 'same';
+    o.fit = o.fit !== false; o.flowShared = !!o.flowShared;
+    return o;
+  }
+  var STORES = [function () { return root.sessionStorage; }, function () { return root.localStorage; }];
+  function stateHash() {
+    return '#/compare?s=' + st.sites.join(',') + '&r=' + st.range + '&sc=' + st.scale + '&cfs=' + (st.flowShared ? 1 : 0) + '&fit=' + (st.fit ? 1 : 0) + (st.kiosk ? '&k=1' : '');
+  }
+  function saveOpt() { saveSites(); }
+
   function parseList(str) { return (str || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(function (k, i, a) { return SITES[k] && a.indexOf(k) === i; }); }
   function readSites(hash, stored) {
     var m = /[?&]s=([A-Za-z,]+)/.exec(hash || ''), list = m ? parseList(m[1]) : [];
@@ -52,12 +71,34 @@
     return ordered(list.length ? list : DEFAULT);
   }
   function saveSites() {
-    try { localStorage.setItem(KEY, JSON.stringify(st.sites)); } catch (e) { /* storage blocked */ }
-    var h = '#/compare?s=' + st.sites.join(',');
+    var o = JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range, fit: st.fit });
+    STORES.forEach(function (sto) { try { var S0 = sto && sto(); if (S0) { S0.setItem(KEY, JSON.stringify(st.sites)); S0.setItem(KEY_OPT, o); } } catch (e) { /* storage blocked */ } });
+    var h = stateHash();
     if (location.hash !== h && history.replaceState) history.replaceState(null, '', h);
   }
   // Columns for n panels: 1–8 in 2 columns, 9 or more in 3 (the phone layout is one column, in CSS).
   function columns(n) { return n >= 9 ? 3 : 2; }
+  // Fit to window: columns × rows for the sections in an aw × ah area. Each section starts a new row under a compact
+  // heading ("rows"), unless running the panels on together is clearly bigger ("flow": the section name goes on its first
+  // panel). Score = the usable size of a ~2:1 chart. -> { cols, rows, pw, ph, flow } or null (below the minimum height).
+  var FIT = { gap: 8, head: 18, minH: 220, aspect: 2, flowGain: 1.15 };
+  function fitLayout(counts, aw, ah) {
+    var n = counts.reduce(function (a, c) { return a + c; }, 0), best = null;
+    if (!n || aw <= 0 || ah <= 0) return null;
+    [false, true].forEach(function (flow) {
+      if (flow && counts.length < 2) return;
+      for (var c = 1; c <= n; c++) {
+        var rows = flow ? Math.ceil(n / c) : counts.reduce(function (a, k) { return a + Math.ceil(k / c); }, 0);
+        var heads = flow ? 0 : counts.length, lines = rows + heads;
+        var ph = (ah - heads * FIT.head - (lines - 1) * FIT.gap) / rows, pw = (aw - (c - 1) * FIT.gap) / c;
+        var score = Math.min(pw, FIT.aspect * ph) / (flow ? FIT.flowGain : 1);
+        if (ph > 0 && (!best || score > best.score + 0.5)) best = { cols: c, rows: rows, pw: Math.floor(pw), ph: Math.floor(ph), flow: flow, score: score };
+      }
+    });
+    return best && best.ph >= FIT.minH ? best : null;
+  }
+  // Text and margins grow modestly with the panel (1 to 1.6).
+  function sizeK(pw, ph) { return Math.max(1, Math.min(1.6, pw / 560, ph / 320)); }
 
   // ---- Series for a site over the window ------------------------------------------------------------------
   function live() { return H.live || {}; }
@@ -182,7 +223,17 @@
   }
 
   // ---- Drawing --------------------------------------------------------------------------------------------
-  var ML = 44, MR = 46, PH = 96, G = 8, FH = 38, RH = 24, XH = 14;
+  // Chart sizes at scale 1 (set per panel by dims()).
+  var ML = 44, MR = 46, PH = 96, G = 8, FH = 38, RH = 24, XH = 14, K = 1;
+  // Fit mode: the plot's height comes from the panel; the pool chart takes most of the extra, the strips a little.
+  function dims(el, W, res) {
+    var k = st.lay ? sizeK(W, st.lay.ph) : 1, d = { k: k, ML: Math.round(44 * k), MR: Math.round(46 * k), XH: Math.round(14 * k), FH: 38, RH: 24, PH: 96 };
+    if (!st.lay) return d;
+    var avail = Math.max(120, el.clientHeight || 0) - 4 - d.XH - 2 * G, base = (96 + 38 + (res ? 24 : 0)) * k, extra = Math.max(0, avail - base);
+    d.FH = Math.round(38 * k + 0.12 * extra); d.RH = res ? Math.round(24 * k + 0.05 * extra) : 0;
+    d.PH = Math.max(60, Math.round(avail - d.FH - d.RH - (res ? 0 : -G)));
+    return d;
+  }
   function pathOf(s, x, y) { var d = ''; for (var i = 0; i < s.t.length; i++) d += (i ? 'L' : 'M') + x(s.t[i]).toFixed(1) + ' ' + y(s.v[i]).toFixed(1); return d; }
   function ticks(a, b) {
     var out = [], span = (b - a) / HOUR, step = span <= 30 ? 6 : span <= 200 ? 24 : 24 * 7;
@@ -193,12 +244,13 @@
     }
     return out;
   }
-  function axLab(y0, v, unit) { return '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (y0 + 8) + '" text-anchor="end">' + v + '</text><text class="cp-ax cp-unit" x="' + (ML - 4) + '" y="' + (y0 + 17) + '" text-anchor="end">' + unit + '</text>'; }
-  function endLab(x, y, txt, cls) { return '<text class="cp-end ' + cls + '" x="' + (x + 4).toFixed(1) + '" y="' + (y + 3).toFixed(1) + '">' + txt + '</text>'; }
+  function axLab(y0, v, unit) { return '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (y0 + 8 * K) + '" text-anchor="end">' + v + '</text><text class="cp-ax cp-unit" x="' + (ML - 4) + '" y="' + (y0 + 17 * K) + '" text-anchor="end">' + unit + '</text>'; }
+  function endLab(x, y, txt, cls) { return '<text class="cp-end ' + cls + '" x="' + (x + 4 * K).toFixed(1) + '" y="' + (y + 3 * K).toFixed(1) + '">' + txt + '</text>'; }
   function draw(key) {
     var el = st.el.querySelector('[data-cp-plot="' + key + '"]');
     if (!el) return;
     var site = SITES[key], W = Math.max(240, Math.round(el.clientWidth || 480)), now = Date.now(), a = st.win[0], b = st.win[1];
+    var dm = dims(el, W, site.kind === 'res'); K = dm.k; ML = dm.ML; MR = dm.MR; PH = dm.PH; FH = dm.FH; RH = dm.RH; XH = dm.XH;
     var S = st.ser[key] || seriesFor(site, a, b, now), res = site.kind === 'res', g = st.g || globalScales(st.sites);
     var hasMid = res ? !!(S.flowsIn || S.flowsOut) : !!S.sub, hasRain = res && !!S.rain;
     var top = 4, my0 = top + PH + G, ry0 = my0 + (hasMid ? FH + G : 0), bottom = ry0 + (hasRain ? RH : 0) - (hasRain ? 0 : G);
@@ -211,7 +263,7 @@
       var fcv = S.fc ? S.fc.v : [], refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
       var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * PH; };
-      svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
+      svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8 * K) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
       svg += '<clipPath id="cpc-' + key + '"><rect x="' + ML + '" y="' + top + '" width="' + (W - ML - MR) + '" height="' + PH + '"/></clipPath><g clip-path="url(#cpc-' + key + ')">';
       if (sc.inRef && S.ref) svg += '<path class="cp-rule" d="' + pathOf(S.ref, x, y) + '"/>';
       else if (sc.inRef && S.refVal != null) svg += '<line class="cp-rule" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + y(S.refVal).toFixed(1) + '" y2="' + y(S.refVal).toFixed(1) + '"/>';
@@ -222,10 +274,10 @@
       svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/></g>';
       if (!sc.inRef && refVals.length) {
         var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
-        svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 : top + PH - 3) + '" text-anchor="end">' + rl + ' ' + fmt(rv, res ? 1 : S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
+        svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 * K : top + PH - 3) + '" text-anchor="end">' + rl + ' ' + fmt(rv, res ? 1 : S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
       }
       var lp = last(S.main);
-      if (lp && lp.t >= a) svg += '<circle class="cp-dot' + (res ? '' : ' riv') + '" cx="' + x(lp.t).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2"/>' + endLab(W - MR, y(lp.v), fmt(lp.v, res ? 1 : S.mainDec), 'cp-end-main');
+      if (lp && lp.t >= a) svg += '<circle class="cp-dot' + (res ? '' : ' riv') + '" cx="' + x(lp.t).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="' + (3.2 * K).toFixed(1) + '"/>' + endLab(W - MR, y(lp.v), fmt(lp.v, res ? 1 : S.mainDec), 'cp-end-main');
     } else svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">no data</text>';
     // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
@@ -240,10 +292,10 @@
           if (sp.t < a) return;
           var xx = x(sp.t).toFixed(1), upw = sp.v1 > sp.v0;
           svg += '<path class="cp-step' + (upw ? ' up' : ' dn') + '" d="M' + xx + ' ' + my0 + 'v' + FH + '"><title>Release ' + fmt(sp.v0) + ' → ' + fmt(sp.v1) + ' cfs, ' + fHM.format(new Date(sp.t)) + '</title></path>' +
-            '<text class="cp-stepg' + (upw ? ' up' : ' dn') + '" x="' + xx + '" y="' + (my0 + 7) + '" text-anchor="middle">' + (upw ? '▲' : '▼') + '</text>';
+            '<text class="cp-stepg' + (upw ? ' up' : ' dn') + '" x="' + xx + '" y="' + (my0 + 7 * K) + '" text-anchor="middle">' + (upw ? '▲' : '▼') + '</text>';
         });
         var li = last(S.flowsIn), lo2 = last(S.flowsOut), yi = li ? my(li.v) : null, yo = lo2 ? my(lo2.v) : null;
-        if (yi != null && yo != null && Math.abs(yi - yo) < 11) { var mid2 = (yi + yo) / 2, up2 = yi <= yo; yi = mid2 + (up2 ? -5.5 : 5.5); yo = mid2 + (up2 ? 5.5 : -5.5); }
+        if (yi != null && yo != null && Math.abs(yi - yo) < 11 * K) { var mid2 = (yi + yo) / 2, up2 = yi <= yo, hs = 5.5 * K; yi = mid2 + (up2 ? -hs : hs); yo = mid2 + (up2 ? hs : -hs); }
         if (S.flowsIn) svg += '<path class="cp-in" d="' + pathOf(S.flowsIn, x, my) + '"/>' + endLab(W - MR, yi, fmt(li.v), 'cp-end-in');
         if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>' + endLab(W - MR, yo, fmt(lo2.v), 'cp-end-out');
       } else { var ls = last(S.sub); svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>' + endLab(W - MR, my(ls.v), fmt(ls.v, 2), 'cp-end-sub'); }
@@ -258,7 +310,7 @@
     if (now < b) svg += '<line class="cp-now" x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="' + top + '" y2="' + bottom + '"/>';
     svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/></svg>';
     el.innerHTML = svg;
-    st.drawn[key] = { W: W };
+    st.drawn[key] = { W: W, ML: ML, MR: MR };
     if (st.t != null) crossOne(key, st.t);
   }
 
@@ -369,21 +421,68 @@
       '<span class="cp-grp"><button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button></span>' + grp(GROUPS[2]) + '</div>' +
       '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
       '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
-      '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button></div></div>' +
+      '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button>' +
+      '<button type="button" class="chip small" data-cp-fit aria-pressed="' + st.fit + '" title="Charts fill the window, no scrolling">Fit window</button></div></div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span><span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
-      '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span></p>' +
-      '<div class="cp-grid cols-' + columns(n) + '">' + sections(st.sites).map(function (sec) {
-        return '<h2 class="cp-sec">' + sec.label + '</h2>' + sec.sites.map(panelHTML).join('');
-      }).join('') + '</div>';
+      '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span>' +
+      '<button type="button" class="cp-kiosk-btn" data-cp-kiosk aria-pressed="' + st.kiosk + '" title="' + (st.kiosk ? 'Show the controls (Esc)' : 'Full screen, charts only (F11 also works)') + '">⛶</button></p>' +
+      '<div class="cp-grid cols-' + columns(n) + '" data-cp-grid></div>';
     st.el.querySelector('.view-body').innerHTML = h;
+    setBodyMode();
     compute();
-    observe();
-    st.sites.forEach(function (k) { setHeader(k, null); if (!st.io) draw(k); });
+    layout();
   }
-  function panelHTML(k) {
+  // Panels into the grid: fitted to the window when "Fit window" is on and the sites fit at the minimum height,
+  // else the scrolling grid (2 columns, 3 from 9 sites).
+  function gridHTML(flow) {
+    return sections(st.sites).map(function (sec) {
+      return (flow ? '' : '<h2 class="cp-sec">' + sec.label + '</h2>') + sec.sites.map(function (k, i) { return panelHTML(k, flow && i === 0 ? sec.label : ''); }).join('');
+    }).join('');
+  }
+  function measureLayout(trim) {
+    var grid = st.el.querySelector('[data-cp-grid]');
+    if (!st.fit || !grid) return null;
+    var top = grid.getBoundingClientRect().top + (root.pageYOffset || 0), ah = (root.innerHeight || 800) - top - 12 - (trim || 0);
+    return fitLayout(sections(st.sites).map(function (g) { return g.sites.length; }), grid.clientWidth, ah);
+  }
+  function layout() {
+    var grid = st.el.querySelector('[data-cp-grid]');
+    if (!grid) return;
+    st.drawn = {};
+    var lay = measureLayout(0);
+    applyLayout(grid, lay);
+    if (lay) {
+      var de = document.documentElement, over = de.scrollHeight - (root.innerHeight || de.clientHeight);
+      if (over > 0) { lay = measureLayout(over); applyLayout(grid, lay); }
+    }
+    observe();
+    st.sites.forEach(function (k) { setHeader(k, null); if (!st.io || st.lay) draw(k); });
+    if (st.lay) st.sites.forEach(function (k) { fitCells(k); });
+  }
+  function applyLayout(grid, lay) {
+    var flow = !!(lay && lay.flow), n = st.sites.length;
+    if (grid.getAttribute('data-flow') !== String(flow) || grid.children.length === 0) { grid.innerHTML = gridHTML(flow); grid.setAttribute('data-flow', String(flow)); }
+    st.lay = lay;
+    grid.className = 'cp-grid ' + (lay ? 'fitted' : 'cols-' + columns(n));
+    grid.style.gridTemplateColumns = lay ? 'repeat(' + lay.cols + ', minmax(0, 1fr))' : '';
+    document.body.classList.toggle('cp-fit', !!lay);
+    grid.querySelectorAll('.cp-panel').forEach(function (p) {
+      p.style.height = lay ? lay.ph + 'px' : '';
+      p.style.setProperty('--k', lay ? sizeK(lay.pw, lay.ph).toFixed(2) : '1');
+    });
+  }
+  // Larger text needs more room: drop the lowest-priority header cells until the row fits (fit mode only).
+  function fitCells(k) {
+    var p = st.el.querySelector('[data-cp-panel="' + k + '"]'), row = p && p.querySelector('.cp-vals');
+    if (!row) return;
+    var cells = [].slice.call(row.querySelectorAll('.cv'));
+    cells.forEach(function (c) { c.classList.remove('cv-off'); });
+    for (var i = cells.length - 1; i > 0 && row.scrollWidth > row.clientWidth + 1; i--) cells[i].classList.add('cv-off');
+  }
+  function panelHTML(k, tag) {
         var s = SITES[k];
-        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head"><h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
+        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
           '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
           '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
   }
@@ -400,7 +499,7 @@
     var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k];
     if (ln && D) {
       if (t == null) ln.style.display = 'none';
-      else { var xx = ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - ML - MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
+      else { var xx = D.ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - D.ML - D.MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
     }
   }
   function cross(t) {
@@ -413,13 +512,13 @@
     var D = st.drawn[el.getAttribute('data-cp-plot')], bb = el.getBoundingClientRect();
     if (!D) return null;
     var fx = clientX - bb.left;
-    if (fx < ML || fx > D.W - MR) return null;
-    return st.win[0] + (fx - ML) / (D.W - ML - MR) * (st.win[1] - st.win[0]);
+    if (fx < D.ML || fx > D.W - D.MR) return null;
+    return st.win[0] + (fx - D.ML) / (D.W - D.ML - D.MR) * (st.win[1] - st.win[0]);
   }
   function bind() {
     st.el.addEventListener('click', function (e) {
       var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
-      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]');
+      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
         if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
@@ -432,6 +531,8 @@
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
       else if (sc) { st.scale = sc.getAttribute('data-cp-scale'); saveOpt(); render(); }
       else if (fl) { st.flowShared = !st.flowShared; saveOpt(); render(); }
+      else if (ft) { st.fit = !st.fit; saveOpt(); render(); }
+      else if (ki) kiosk(!st.kiosk, true);
       else if (o && H.trend) { e.preventDefault(); H.trend.open(o.getAttribute('data-cp-open'), st.range === '30d' ? '30d' : st.range === '24h' ? '24h' : '7d'); }
     });
     var move = function (e, cx) { var p = e.target.closest && e.target.closest('[data-cp-plot]'); if (!p) return; var t = timeAt(p, cx); if (t != null) cross(t); };
@@ -447,12 +548,41 @@
     });
     document.addEventListener('hydro:data', update);
     document.addEventListener('hydro:poolfc', update);
-    var rt = null;
-    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(update, 150); });
-    document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'compare' && st.win) { st.sites = readSites(location.hash, lsGet()); render(); } });
+    var rt = null, relayout = function () { clearTimeout(rt); rt = setTimeout(function () { if (!onPage()) return; if (st.fit) layout(); else update(); }, 150); };
+    window.addEventListener('resize', relayout);
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && st.kiosk && st.fsOurs) { st.fsOurs = false; kiosk(false, false); } else relayout();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.kiosk && onPage() && !document.fullscreenElement) kiosk(false, false); });
+    document.addEventListener('hydro:route', function (e) {
+      if (e.detail && e.detail.route === 'compare') { if (st.win) { loadState(); render(); } } else { document.body.classList.remove('cp-kiosk', 'cp-fit'); }
+    });
   }
-  function lsGet() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function onPage() { return st.el && !st.el.hidden; }
+  function setBodyMode() { document.body.classList.toggle('cp-kiosk', st.kiosk); }
+  // Kiosk: charts and one legend line only, in browser full screen when allowed. Esc or ⛶ brings the controls back.
+  function kiosk(on, user) {
+    st.kiosk = on;
+    var de = document.documentElement;
+    if (on && user && !document.fullscreenElement && de.requestFullscreen) {
+      st.fsOurs = true;
+      try { var pr = de.requestFullscreen(); if (pr && pr.catch) pr.catch(function () { st.fsOurs = false; }); } catch (e) { st.fsOurs = false; }
+    } else if (!on && document.fullscreenElement && document.exitFullscreen) { st.fsOurs = false; try { var px = document.exitFullscreen(); if (px && px.catch) px.catch(function () {}); } catch (e) { /* not in full screen */ } }
+    saveSites();
+    render();
+  }
+  // This tab's copy first, so a second window does not change this one.
+  function lsGet(key) {
+    var v = null;
+    STORES.forEach(function (sto) { if (v == null) { try { var S0 = sto && sto(); v = S0 ? S0.getItem(key || KEY) : null; } catch (e) { v = null; } } });
+    return v;
+  }
+  function loadState() {
+    st.sites = readSites(location.hash, lsGet(KEY));
+    var o = readOpts(location.hash, lsGet(KEY_OPT));
+    st.range = o.range; st.scale = o.scale; st.flowShared = o.flowShared; st.fit = o.fit; st.kiosk = o.kiosk;
+  }
 
-  H.views.compare = { title: 'Compare', render: function (el) { st.el = el; st.sites = readSites(location.hash, lsGet()); saveSites(); bind(); render(); },
-    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
+  H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
+    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
