@@ -100,7 +100,10 @@
       '<div class="table-scroll doc-table"><table><thead><tr><th>Source</th><th>What</th><th>Type</th><th>Link</th></tr></thead><tbody>' +
       SOURCES.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td>' + esc(s[1]) + '</td><td><span class="lbl">' + esc(s[2]) + '</span></td><td>' + a(s[3], 'open') + '</td></tr>'; }).join('') +
       '</tbody></table></div>' +
-      '<p class="hint doc-note">LIVE = fetched while you use the page; PUBLISHED = reference tables or levels, not measurements; DERIVED = computed on this site and labelled as such where shown.</p></section>';
+      '<p class="hint doc-note">LIVE = fetched while you use the page; PUBLISHED = reference tables or levels, not measurements; DERIVED = computed on this site and labelled as such where shown.</p>' +
+      '<p class="hint doc-note"><b>Saved copies.</b> The ratings, location levels and rule curves are also saved with the site each week (data/ref). When CWMS or USGS is down, the calculators and tables use that copy and say “Using saved … (date)”. Forecasts and weather are never saved.</p>' +
+      '<p class="hint doc-note"><b>Terms.</b> USACE, USGS, NOAA / NWS / NWRFC, NRCS and BPA data are U.S. Government works in the public domain; they are credited here and not presented as official. ' +
+      'Weather model data: ' + a('https://open-meteo.com/', 'Weather data by Open-Meteo.com') + ', used under ' + a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0') + ' through its free non-commercial API.</p></section>';
 
     h += '<section class="panel doc-sec doc-disclaimer" id="docs-disclaimer"><div class="panel-head"><h2>Disclaimer</h2></div>' +
       '<p>This is an unofficial, independent dashboard. It is not affiliated with, endorsed by, or operated by the U.S. Army Corps of Engineers, USGS, NOAA / National Weather Service, NRCS, BPA, or any other agency or utility. ' +

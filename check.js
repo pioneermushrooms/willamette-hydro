@@ -2268,6 +2268,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     check(r[2].saved && Object.keys(r[2].levels).length > 3 && r[3].saved && r[3].t.length >= 10 && r[3].t[0] === Date.UTC(2027, 5, 1) && r[3].v.every((v) => v > 800),
       'saved reference data: with CWMS down, location levels and the rule curve (even a future window) load from data/ref');
   }, (e) => { HD.http.fetchJson = realFetch; delete HD.ref; check(false, 'saved reference data: offline fallback failed — ' + e.message); }));
+  const foot = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), docsJs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), appJs = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  check(/Weather data by Open-Meteo\.com/.test(foot) && /CC BY 4\.0/.test(foot) && /NRCS SNOTEL/.test(foot) && /Terms\./.test(docsJs) && /Saved copies/.test(docsJs) && !fs.readdirSync(dir).some((f) => /weather|meteo|nwps/i.test(f)),
+    'saved reference data: sources credited (Open-Meteo CC BY 4.0 attribution, NRCS, NWS); terms on the Docs page; no Open-Meteo or forecast data saved');
+  check(/saveSnap\(state\.snap\)/.test(appJs) && /savedSnap\(\)/.test(appJs) && /SNAP_KEEP = 24 \* HOUR/.test(appJs), 'board: the last good snapshot (24 h) is kept in the browser and shown at start-up, so an outage shows stale values, not an empty board');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'refresh-ref.yml'), 'utf8');
   check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
 }

@@ -419,3 +419,12 @@ All paths are relative, so the site works from a project subpath.
 
 MIT. See [LICENSE](LICENSE). The data belongs to its publishers (USGS, USACE, BPA). This
 project only displays it, and it is not affiliated with or endorsed by any of them.
+
+Data terms (checked 2026-12-04): USACE (CWMS), USGS, NOAA / NWS / NWRFC / NWPS, NRCS (SNOTEL) and BPA data are
+U.S. Government works in the public domain (NWS: "in the public domain … may be used without charge for any lawful
+purpose" as long as it is not claimed as one's own, presented as endorsed, or modified and presented as official).
+Open-Meteo: the free API is for non-commercial use only and its data is licensed CC BY 4.0 with attribution
+("Weather data by Open-Meteo.com", credited in the footer and on the Docs page). Saved copies in `data/ref/`
+(`scripts/snapshot-ref.js`, weekly) hold only USACE and USGS reference data (ratings, location levels, rule curves);
+no Open-Meteo, NWS or utility data is stored. The power-outage panel reads utilities' public outage maps live; their
+terms were not reviewed and nothing from them is stored.

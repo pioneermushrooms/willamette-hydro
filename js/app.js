@@ -241,6 +241,35 @@
   // Keep the previous good series when a single series fails on a later poll;
   // its timestamp keeps ageing so it turns STALE honestly.
   // An incremental poll (next.since set) only holds the last few hours: splice it onto prev.
+  // ---- Last good snapshot kept in the browser, so a page opened during an outage shows the last readings (marked
+  // stale by their age) instead of an empty board. Only the last 24 h of each series is kept (~100–300 KB).
+  var SNAP_KEY = 'wvhd:snap:v1', SNAP_KEEP = 24 * HOUR, SNAP_MAX_AGE = 7 * DAY;
+  function trimSnap(o, from) {
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) return o.map(function (x) { return trimSnap(x, from); });
+    if (Array.isArray(o.t) && Array.isArray(o.v) && o.t.length === o.v.length) {
+      var i = 0, n = o.t.length, c = {};
+      while (i < n && o.t[i] < from) i++;
+      Object.keys(o).forEach(function (k) { c[k] = Array.isArray(o[k]) && o[k].length === n ? o[k].slice(i) : o[k]; });
+      return c;
+    }
+    var out = {};
+    Object.keys(o).forEach(function (k) { out[k] = trimSnap(o[k], from); });
+    return out;
+  }
+  function saveSnap(snap) {
+    try {
+      var s = JSON.stringify({ savedAt: Date.now(), snap: trimSnap(snap, Date.now() - SNAP_KEEP) });
+      if (s.length < 2e6) localStorage.setItem(SNAP_KEY, s);
+    } catch (e) { /* storage full or blocked: the board just starts empty next time */ }
+  }
+  function savedSnap() {
+    try {
+      var j = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+      return j && j.snap && j.snap.projects && Date.now() - j.savedAt < SNAP_MAX_AGE ? j.snap : null;
+    } catch (e) { return null; }
+  }
+
   function merge(prev, next) {
     if (!prev) return next;
     var keepFrom = Date.now() - H.SETTINGS.historyDays * DAY;
@@ -339,6 +368,7 @@
       if (res[3]) state.snow = res[3].error && state.snow && !state.snow.error ? state.snow : res[3];
       var snap = res[0];
       state.snap = withUsgsFill(merge(state.snap, snap));
+      if (snap.sources.cwms.ok || snap.sources.usgs.ok) saveSnap(state.snap);
       if (!state.wxSt) setTimeout(loadGaugeWeather, 0);
       // Strips drawn from the live series (inflow/outflow) must pick up the new points.
       Object.keys(state.strips).forEach(function (k) { if (/\|flows\|(24h|7d)$/.test(k) && state.strips[k] && !state.strips[k].loading) state.strips[k].at = 0; });
@@ -3281,6 +3311,9 @@
   initStatusCards();
   if (H.notify) H.notify.init({ open: openEvent });
   initTrends();
+  // Start from the last snapshot this browser saw (if any) while the first live load runs.
+  var saved0 = savedSnap();
+  if (saved0) { state.snap = withUsgsFill(saved0); H.live = { snap: state.snap, nwps: null, tdg: null, wx: null }; }
   renderAll(true);
   poll();
   // Deep link #/overview/<project or gauge id> (phone alerts) opens that point in the Trend Recorder.
