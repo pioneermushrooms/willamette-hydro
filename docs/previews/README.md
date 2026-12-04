@@ -19,12 +19,11 @@ real CWMS temperature-target levels (fixture). Before = origin/main.
   deficit), from data/schedule/wateryear.json (1975–2026, merged from `claude/schedule-wy-backfill`).
 - **More chips**, each off by default and remembered per browser, using the data sessions' new sources (merged):
   - **Turbidity** (FNU, daily median): only at dams with a turbidity gauge (Hills Creek, Dexter, Cougar).
-  - **Release est.** at Lookout Point / **Inflow est.** at Dexter: USACE solid, the estimate dashed in the same year
-    colour, from data/outflowest/YYYY.json (2015–2026). The two usually agree within about 1%, so the dashed line sits
-    on the solid one.
+  - **Release est.** at Lookout Point / **Inflow est.** at Dexter: one strip, "Est − USACE" in cfs (daily mean, with a
+    zero line), from data/outflowest/YYYY.json (2015–2026). The Lookout Point preview shows 2016, 2018 and 2026.
   - **Snowpack** (SWE, in): SNOTEL basin mean for the stations standing for that basin, one AWDB request per year.
 
-| Lookout Point (release est., snowpack) | Dexter (gage height, turbidity, inflow est., snowpack) | Dexter, phone |
+| Lookout Point, 2016 / 2018 / 2026 (release Est − USACE, snowpack) | Dexter (gage height, turbidity, inflow Est − USACE, snowpack) | Dexter, phone |
 |---|---|---|
 | ![](pastyears-lop-after.png) | ![](pastyears-dex-after.png) | ![](pastyears-dex-phone-after.png) |
 

@@ -24,7 +24,7 @@
   } catch (e) { /* storage blocked */ }
   function rerender() { if (ps.rerender) ps.rerender(); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function fmt(n, d) { var x = Number(n), r = Math.pow(10, d || 0); if (Math.round(x * r) === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
 
   // ---- Past years overlaid on one Jan–Dec axis -------------------------------------
 
@@ -133,7 +133,7 @@
     if (!v) {
       oestData[key] = v = { loading: true };
       fetch('data/outflowest/' + y + '.json?t=' + Math.floor(Date.now() / 3600e3), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('no estimate file for ' + y); return r.json(); })
-        .then(function (j) { oestData[key] = { lopRel: daySeries(j.days, j.lopReported), lopRelEst: daySeries(j.days, j.lopEst), dexIn: daySeries(j.days, j.dexInUsace), dexInEst: daySeries(j.days, j.dexInEst), errors: [] }; },
+        .then(function (j) { oestData[key] = { lopDiff: daySeries(j.days, j.lopDiff), dexInDiff: daySeries(j.days, j.dexInDiff), errors: [] }; },
           function (err) { oestData[key] = { errors: [err.message] }; })
         .then(function () { if (ps.code === 'LOP' || ps.code === 'DEX') rerender(); });
     }
@@ -192,8 +192,8 @@
     { key: 'temp', label: 'Water temp below dam', unit: '°F', dec: 1, kind: 'line', note: 'daily mean · dashed: target', group: 'wq', fixed: true },
     { key: 'gageht', label: 'Gage height below dam', unit: 'ft', dec: 2, kind: 'line', note: 'daily mean', group: 'wq', fixed: true },
     { key: 'turb', label: 'Turbidity below dam', unit: 'FNU', dec: 1, kind: 'line', note: 'daily median', group: 'turb', fixed: true },
-    { key: 'lopRel', label: 'Lookout Point release', unit: 'cfs', dec: 0, kind: 'line', pair: 'lopRelEst', note: 'solid: USACE · dashed: estimate', group: 'oest', only: 'LOP', fixed: true },
-    { key: 'dexIn', label: 'Dexter inflow', unit: 'cfs', dec: 0, kind: 'line', pair: 'dexInEst', note: 'solid: USACE · dashed: estimate', group: 'oest', only: 'DEX', fixed: true },
+    { key: 'lopDiff', label: 'LOP release: Est − USACE', unit: 'cfs', dec: 0, kind: 'line', signed: true, note: 'daily mean', group: 'oest', only: 'LOP', fixed: true },
+    { key: 'dexInDiff', label: 'DEX inflow: Est − USACE', unit: 'cfs', dec: 0, kind: 'line', signed: true, note: 'daily mean', group: 'oest', only: 'DEX', fixed: true },
     { key: 'swe', label: 'Snowpack (SWE)', unit: 'in', dec: 1, kind: 'line', note: 'SNOTEL basin mean', group: 'swe', fixed: true }
   ];
   function stripOn(st) { return st.group ? groupOn(st.group, ps.code) && (!st.only || st.only === ps.code) : ps.extras; }
@@ -305,15 +305,16 @@
       var head = '<div class="st-head"><b>' + esc(st.label) + '</b> <span class="st-unit">' + st.unit + '</span>' + (note ? '<span class="st-unit">' + esc(note) + '</span>' : '') +
         (st.fixed ? '' : '<button type="button" class="py-move" data-pyup="' + st.key + '" title="Draw ' + esc(st.label.toLowerCase()) + ' on the pool chart">⤒ onto pool chart</button>') + '</div>';
       if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (st.key === 'gageht' && !(byCode[m.code] && byCode[m.code].gage) ? 'No gage below ' + esc(byCode[m.code].name) + ' (it releases into a pool)' : loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
-      var lo = st.kind === 'bars' ? 0 : Math.max(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
-      if (st.kind !== 'bars') lo = Math.max(0, lo - (hi - lo) * 0.08);
+      var lo = st.kind === 'bars' ? 0 : Math.max(st.signed ? -Infinity : 0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
+      if (st.signed) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }   // differences: keep the zero line in view
+      if (st.kind !== 'bars') lo = st.signed ? lo - (hi - lo) * 0.08 : Math.max(0, lo - (hi - lo) * 0.08);
       hi += (hi - lo) * 0.08 || 1;
       var y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; }, step = niceStep3(hi - lo), d = step < 0.1 ? 2 : step < 1 ? 1 : 0;
       var svg = '<svg class="st-svg py-svg" viewBox="0 0 ' + W + ' ' + Hs + '" width="100%" height="' + Hs + '" aria-hidden="true"><defs><clipPath id="py-clip-' + st.key + '"><rect x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs><g class="axis">';
       for (var v2 = Math.ceil(lo / step) * step; v2 <= hi + 1e-9; v2 += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v2).toFixed(1) + '" y2="' + y(v2).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v2) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v2, d) + '</text>';
       var bandSvg = '';
       if (st.key === 'temp') ['lo', 'hi'].forEach(function (k) { var d2 = '', pen = false; band.forEach(function (q) { if (q[k] == null) { pen = false; return; } d2 += (pen ? 'L' : 'M') + x(q.f).toFixed(1) + ' ' + y(q[k]).toFixed(1); pen = true; }); if (d2) bandSvg += '<path class="py-tband" d="' + d2 + '"/>'; });
-      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + bandSvg + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '') + (st.pair ? lines(series[st.pair], y, '4 3') : '')) + '</g>' +
+      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + bandSvg + (st.signed ? '<line class="py-zero" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '"/>' : '') + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '')) + '</g>' +
         (st.kind === 'bars' ? '' : endLabels(ls, y, mt, mt + ph)) +
         '<line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
       out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + svg + '<div class="st-read mono py-read"></div></div>');

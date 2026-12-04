@@ -2234,10 +2234,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const src = fs.readFileSync(path.join(__dirname, 'js', 'pastyears.js'), 'utf8');
   check(/var GROUPS = \['wq', 'turb', 'oest', 'swe'\];/.test(src) && /\{ key: 'turb', label: 'Turbidity below dam', unit: 'FNU'[^}]*group: 'turb'/.test(src) && /stat: '00008'/.test(src) &&
-    /\{ key: 'lopRel', label: 'Lookout Point release'[^}]*pair: 'lopRelEst'[^}]*only: 'LOP'/.test(src) && /\{ key: 'dexIn', label: 'Dexter inflow'[^}]*pair: 'dexInEst'[^}]*only: 'DEX'/.test(src) && /data\/outflowest\/' \+ y \+ '\.json/.test(src) &&
+    /\{ key: 'lopDiff', label: 'LOP release: Est − USACE', unit: 'cfs'[^}]*signed: true[^}]*only: 'LOP'/.test(src) && /\{ key: 'dexInDiff', label: 'DEX inflow: Est − USACE'[^}]*only: 'DEX'/.test(src) && /class="py-zero"/.test(src) && /data\/outflowest\/' \+ y \+ '\.json/.test(src) &&
     /\{ key: 'swe', label: 'Snowpack \(SWE\)'/.test(src) && /H\.snotel\.loadRange\(/.test(src) && /H\.snotel\.basinMean\(r\.stations, basin\)/.test(src) &&
-    /g === 'turb' \? !!\(H\.layers && H\.layers\.BELOW_DAM\[code\]\) : g === 'oest' \? code === 'LOP' \|\| code === 'DEX'/.test(src) && /lines\(series\[st\.pair\], y, '4 3'\)/.test(src),
-    'past years: chips for turbidity (daily median, dams with a turbidity gauge), release / inflow estimate vs USACE (LOP / DEX, dashed estimate) and snowpack (SNOTEL basin mean), each off by default');
+    /g === 'turb' \? !!\(H\.layers && H\.layers\.BELOW_DAM\[code\]\) : g === 'oest' \? code === 'LOP' \|\| code === 'DEX'/.test(src),
+    'past years: chips for turbidity (daily median, dams with a turbidity gauge), release / inflow Est − USACE difference with a zero line (LOP / DEX) and snowpack (SNOTEL basin mean), each off by default');
   const PY = fs.readFileSync(path.join(__dirname, 'data', 'outflowest', '2025.json'), 'utf8'), j = JSON.parse(PY);
-  check(j.days.length >= 365 && j.lopEst.length === j.days.length && j.dexInUsace.length === j.days.length, 'past years: data/outflowest/2025.json has a value per day for the four series drawn');
+  check(j.days.length >= 365 && j.lopDiff.length === j.days.length && j.dexInDiff.length === j.days.length && j.lopDiff[0] === j.lopEst[0] - j.lopReported[0], 'past years: data/outflowest/2025.json has the daily differences drawn (est − USACE)');
 }
