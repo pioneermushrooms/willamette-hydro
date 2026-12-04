@@ -525,17 +525,14 @@
       add('main', t > now && S.fc ? 'fc' : 'main', pool, function (v) { return fmt(v, 1) + ' ft'; });
       add('main', 'rule', S.gov ? it(S.gov) : null, function (v) { return fmt(v, 1); });
       var pin = nearest(S.flowsIn, t, tol), pout = nearest(S.flowsOut, t, tol);
-      add('mid', 'in', pin, function (v) { return fmt(v); });
-      add('mid', 'out', pout, function (v) { return fmt(v); });
+      add('mid', 'in', pin, function (v) { return fmt(v) + ' cfs in'; });
+      add('mid', 'out', pout, function (v) { return fmt(v) + ' cfs out'; });
       if (S.rain) { var rp = null; S.rain.t.forEach(function (rt, i) { if (rt - HOUR < t && t <= rt) rp = { t: rt, v: S.rain.v[i] }; }); if (rp && rp.v > 0) add('rain', 'rain', rp, function (v) { return fmt(v, 2) + ' in/h'; }); }
     } else {
       add('main', 'riv', nearest(S.main, t, tol), function (v) { return fmt(v, S.mainDec) + ' ' + S.unit; });
       add('main', 'rule', S.refVal != null ? { t: t, v: S.refVal } : null, function (v) { return fmt(v, S.mainDec); });
       add('mid', 'sub', nearest(S.sub, t, tol), function (v) { return fmt(v, 2) + ' ft'; });
     }
-    // One unit per flow strip: on its top label.
-    var mids = out.filter(function (d) { return d.grp === 'mid' && d.cls !== 'sub'; });
-    if (mids.length) mids.sort(function (a, b) { return b.v - a.v; })[0].txt += ' cfs';
     return out;
   }
   function dotsSVG(k, t, D) {
@@ -594,12 +591,17 @@
       else if (ki) kiosk(!st.kiosk, true);
       else if (o && H.trend) { e.preventDefault(); H.trend.open(o.getAttribute('data-cp-open'), st.range === '30d' ? '30d' : st.range === '24h' ? '24h' : '7d'); }
     });
-    var move = function (e, cx) { var p = e.target.closest && e.target.closest('[data-cp-plot]'); if (!p) return; var t = timeAt(p, cx); if (t != null) cross(t); };
+    // Off a chart's plot area (or when the touch ends), the crosshair clears and the headers show the latest values.
+    var clear = function () { if (st.t != null) cross(null); };
+    var move = function (e, cx) { var p = e.target.closest && e.target.closest('[data-cp-plot]'), t = p ? timeAt(p, cx) : null; if (t != null) cross(t); else clear(); };
     st.el.addEventListener('mousemove', function (e) { move(e, e.clientX); });
     var touch = function (e) { if (e.touches[0]) move(e, e.touches[0].clientX); };
     st.el.addEventListener('touchstart', touch, { passive: true });
     st.el.addEventListener('touchmove', touch, { passive: true });
-    st.el.addEventListener('mouseleave', function () { cross(null); });
+    st.el.addEventListener('touchend', clear, { passive: true });
+    st.el.addEventListener('touchcancel', clear, { passive: true });
+    st.el.addEventListener('mouseleave', clear);
+    st.el.addEventListener('focusout', function (e) { if (e.target.closest && e.target.closest('[data-cp-plot]')) clear(); });
     st.el.addEventListener('keydown', function (e) {
       if (!e.target.closest || !e.target.closest('[data-cp-plot]') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Escape')) return;
       e.preventDefault();

@@ -1,5 +1,25 @@
 # Previews
 
+## Hover tweaks (branch `claude/ui-hover-tweaks`, for review)
+
+| | |
+|---|---|
+| Trend recorder hover: the box shows ft/hr and net cfs; strips have no boxes | ![](hover-trend.png) |
+| Trend recorder, forecast zone: ft/hr of the pool forecast | ![](hover-trend-fc.png) |
+| Compare hover: "cfs in" / "cfs out" labels | ![](hover-compare4.png) |
+| Compare after the cursor leaves: no crosshair or dots, headers back to the latest values | ![](hover-compare4-left.png) |
+
+- Compare clears the crosshair and dots when the cursor leaves a chart's plot area or the page, or when a touch ends or
+  the chart loses keyboard focus. The headers return to the latest values.
+- Inflow and outflow dot labels read "1,913 cfs in" / "1,300 cfs out", on Compare and on the trend recorder's
+  inflow / outflow strip.
+- Trend recorder, main chart box:
+  - For a dam: ft/hr (6-h slope of the readings at the cursor, or of the pool forecast ahead) and net cfs (in − out at
+    the cursor). Values that don't exist at that time are left out, and the box hides when there is nothing.
+  - For a river gauge: only what no dot shows (quality code, °C, temperature target).
+  - Values of strips pushed onto the chart stay in the box.
+- Trend recorder strips: no hover box. The one exception is a temperature target band, which no dot shows.
+
 ## Alert settings page (branch `claude/ui-alerts-setup`, for review)
 
 Desktop uses data's real config.json and backtest.json (branch `claude/data-alerts-v2`), with a mocked GitHub API. Hills Creek net flow was set with the suggestion button (≤2). Edits shown: LOP release

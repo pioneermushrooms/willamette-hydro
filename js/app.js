@@ -2534,7 +2534,7 @@
     var g = state.geom;
     if (!g) return;
     var rect = $('#chart').getBoundingClientRect(), scale = g.W / rect.width;
-    var tip = $('#tooltip'), extra = '', cx, cy = null, tc = t, html;
+    var tip = $('#tooltip'), extra = '', rest = '', cx, cy = null, tc = t, html;
     var lastObs = g.M.t[g.M.t.length - 1], fi = -1;
     if (g.M.fc.t.length > 1 && t > lastObs) {
       fi = lastIndexBefore(t, g.M.fc.t);
@@ -2586,12 +2586,16 @@
           }
         }
         html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
+        rest = extra;
       }
     }
+    // The readout box: the levels are by their dots, so a pool shows its rate and net flow at the cursor; a gauge
+    // keeps only what no dot shows (quality code, °C, temperature target).
+    html = g.M.res ? resReadout(g.M, tc != null ? tc : t, g) : rest.replace(/^<br>/, '');
     // Strips pushed onto the chart: their values at the cursor, under the pool's.
     (state.ovView || []).forEach(function (v) {
       var tt = tc != null ? tc : t;
-      stripVals(v, tt, g).forEach(function (q) { html += '<br><span class="rd-lab">' + esc(q.lab || (v.def.key === 'precip' ? 'Rain' : v.def.label)) + '</span> <b class="rd-v">' + esc(q.val) + '</b>'; });
+      stripVals(v, tt, g).forEach(function (q) { html += (html ? '<br>' : '') + '<span class="rd-lab">' + esc(q.lab || (v.def.key === 'precip' ? 'Rain' : v.def.label)) + '</span> <b class="rd-v">' + esc(q.val) + '</b>'; });
     });
     cx = g.x(tc);
     syncStrips(tc);
@@ -2602,13 +2606,34 @@
     else { dot.style.display = ''; dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); }
     placeCurT($('#cross-t'), cx, tc);
     crossDots(dots, cx, g);
-    tip.hidden = false;
+    tip.hidden = !html;
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
     var left = cx / scale + 14, tw = tip.offsetWidth;
     if (left + tw > rect.width - 4) left = cx / scale - tw - 14;
     tip.style.left = Math.max(4, left) + 'px';
   }
 
+  // Pool readout at time t: rate (6-h slope of the readings, or of the pool forecast ahead) and net flow (in − out).
+  function resReadout(M, t, g) {
+    var rate = null, net = null, last = M.t[M.t.length - 1];
+    if (t <= last + HOUR) {
+      var j = lastIndexBefore(t, M.t), k = j;
+      while (k > 0 && M.t[k - 1] >= M.t[j] - 6 * HOUR) k--;
+      var r = j >= 0 ? H.poolRate({ t: M.t.slice(k, j + 1), v: M.v.slice(k, j + 1) }, 6) : null;
+      rate = r ? r.v : null;
+    } else if (M.pf && M.pf.t.length > 1 && t <= M.pf.t[M.pf.t.length - 1]) {
+      var t0 = Math.max(M.pf.t[0], t - 3 * HOUR), pf = { t: M.pf.t, v: M.pf.v };
+      if (t - t0 >= HOUR) rate = (H.interpolate(pf, t) - H.interpolate(pf, t0)) / ((t - t0) / HOUR);
+    }
+    var fv = (state.stripView || []).filter(function (v) { return v.def.key === 'flows'; })[0];
+    if (fv) {
+      var vals = stripVals(fv, t, g), pick = function (re) { var q = vals.filter(function (v) { return v.line && v.v != null && re.test(v.line.label); })[0]; return q ? q.v : null; };
+      var vin = pick(/inflow/i), vout = pick(/outflow/i);
+      if (vin != null && vout != null) net = vin - vout;
+    }
+    return (rate != null && isFinite(rate) ? '<span class="rd-lab">ft/hr</span> <b>' + signed(rate, 2) + '</b>' : '') +
+      (net != null ? (rate != null ? '<br>' : '') + '<span class="rd-lab">net</span> <b>' + signed(net, 0) + ' cfs</b>' : '');
+  }
   // Dots on the chart's lines at the cursor, each value beside it in the line's colour; labels never overlap and flip
   // to the left near the right edge. The main line's dot is the existing cross-dot.
   function crossDots(dots, cx, g) {
@@ -3025,9 +3050,11 @@
   function stripDots(dg, view, vals, g) {
     var items = vals.filter(function (v) { return v.line && v.v != null; }).map(function (v) {
       var x = g.ml + ((v.t - g.M.start) / (g.M.end - g.M.start)) * g.pw, yy = view.y(v.line.bars ? Math.max(v.v, 0) : v.v);
-      return { y: yy + 3.5, cy: yy, x: x, v: v, txt: fmt(v.v, view.def.dec) };
+      var io = view.def.key === 'flows' ? (/inflow/i.test(v.line.label) ? ' cfs in' : /outflow/i.test(v.line.label) ? ' cfs out' : '') : '';
+      return { y: yy + 3.5, cy: yy, x: x, v: v, txt: fmt(v.v, view.def.dec) + io, io: !!io };
     }).filter(function (it) { return it.x >= g.ml - 1 && it.x <= g.ml + g.pw + 1 && !(it.v.line.bars && !(it.v.v > 0)); });
-    if (items.length) items.slice().sort(function (a, b) { return a.cy - b.cy; })[0].txt += ' ' + view.def.unit;
+    var plain = items.filter(function (it) { return !it.io; });   // unit once, on the top label ("cfs in" / "cfs out" carry their own)
+    if (plain.length) plain.slice().sort(function (a, b) { return a.cy - b.cy; })[0].txt += ' ' + view.def.unit;
     H.teacupCore.spreadLabels(items, 13, view.mt + 9, view.mt + view.ph + 2);
     var h = items.map(function (it) {
       var l = it.v.line, w = it.txt.length * 6.6, left = it.x + 9 + w > g.ml + g.pw, mark;
@@ -3050,14 +3077,10 @@
       var dg = el.querySelector('.st-dots');
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; if (dg) { dg.innerHTML = ''; dg.__h = ''; } return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
-      var ahead = !!g.M.fz && t > g.M.now, vals = stripVals(view, t, g);
-      if (view.def.key === 'flows' && !ahead) {   // net at the cursor
-        var vo = vals.filter(function (v) { return v.lab === 'Outflow'; })[0], vi = vals.filter(function (v) { return v.lab === 'Inflow'; })[0];
-        var num = function (v) { return v && v.val !== '—' ? +v.val.replace(/[^0-9.\-−]/g, '').replace('−', '-') : null; }, a = num(vi), b = num(vo);
-        if (a != null && b != null) vals = vals.concat([{ lab: 'Net', val: signed(a - b, 0) + ' cfs' }]);
-      }
+      var vals = stripVals(view, t, g);
       if (dg) stripDots(dg, view, vals, g);
-      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
+      // The box only for what no dot shows (a temperature target band); values are by their dots, net is in the chart's box.
+      rd.innerHTML = vals.filter(function (v) { return v.lab === 'Target'; }).map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
         var sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, px = (sr.left - er.left) + x * k;
