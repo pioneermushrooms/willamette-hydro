@@ -2148,6 +2148,39 @@ async function links() {
   check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
 }
 
+// ---- Phone alerts via ntfy (scripts/alerts.js, .github/workflows/alerts.yml, data/alerts/) ----
+{
+  const AL = require('./scripts/alerts.js'), W = require('./js/weather.js');
+  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'fixture.json'), 'utf8')), now = Date.parse(fx.now), HR = 3600e3;
+  const names = AL.namesFrom(H), ev = (inp, st, t) => AL.evaluate(inp, st, cfg, t, names, W.localArea);
+  const a = ev(fx.inputs, {}, now), keys = a.msgs.map((m) => m.key).sort().join(',');
+  const lop = a.msgs.find((m) => m.key === 'release:LOP');
+  check(keys === 'flood:willamette-harrisburg,rain:McKenzie,release:LOP' && lop && lop.message === 'Lookout Point release 1,300 → 2,400 cfs (14:00)' && /#\/overview\/lookout-point$/.test(lop.click),
+    'alerts: the fixture gives a Lookout Point release alert (1,300 → 2,400 cfs, 14:00 Pacific), McKenzie heavy rain and Harrisburg action stage; small changes (DET +150, FAL +180 cfs) stay quiet');
+  const b = ev(fx.inputs, a.state, now + 15 * 60e3);
+  check(b.msgs.length === 0, 'alerts: the next run sends nothing again (state per key)');
+  const more = JSON.parse(JSON.stringify(fx.inputs)); more.release.LOP.t.push(Date.parse('2026-12-04T23:00:00Z')); more.release.LOP.v.push(3600);
+  check(ev(more, a.state, now + 45 * 60e3).msgs.length === 0 && ev(more, {}, now + 45 * 60e3).msgs.some((m) => m.message === 'Lookout Point release 1,300 → 3,600 cfs (15:00)'),
+    'alerts: a project stays quiet for quietHours after a release alert; steps not yet alerted are joined into one message (first → last)');
+  const dry = JSON.parse(JSON.stringify(fx.inputs)); dry.rain.CGR = { next24: 0.3, next72: 0.6 }; dry.rain.BLU = { next24: 0.2, next72: 0.5 };
+  const c = ev(dry, a.state, now + HR), d = ev(fx.inputs, c.state, now + 2 * HR);
+  const mid = JSON.parse(JSON.stringify(fx.inputs)); mid.rain.CGR = { next24: 0.8, next72: 1.5 }; mid.rain.BLU = { next24: 0.7, next72: 1.4 };
+  check(c.state['rain:McKenzie'].active === false && d.msgs.some((m) => m.key === 'rain:McKenzie') && ev(fx.inputs, ev(mid, a.state, now + HR).state, now + 2 * HR).msgs.length === 0,
+    'alerts: heavy rain is sent once per event, re-armed only when the outlook drops below half the thresholds');
+  const up = JSON.parse(JSON.stringify(fx.inputs)); up.flood['willamette-harrisburg'].peak.category = 'minor';
+  const gone = JSON.parse(JSON.stringify(fx.inputs)); gone.flood['willamette-harrisburg'].peak = null;
+  check(ev(up, a.state, now + HR).msgs.some((m) => m.key === 'flood:willamette-harrisburg' && /^Minor flood/.test(m.message)) && ev(gone, a.state, now + HR).state['flood:willamette-harrisburg'].cat === null,
+    'alerts: a flood forecast is sent again only when its category rises, and re-armed when it drops below action');
+  const hs = AL.hourly({ t: [0, HR + 10 * 60e3, 5 * HR], v: [1, 2, 4] }, 0, 5 * HR);
+  check(JSON.stringify(hs.map((x) => x.t / HR)) === '[0,1,2,5]' && JSON.stringify(hs.map((x) => x.v)) === '[1,1,2,4]',
+    'alerts: hourly values = last reading at each whole hour, none when the record is older than 75 min');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), st = fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'state.json'), 'utf8');
+  check(/cron: '[\d,]+ \* \* \* \*'/.test(wf) && /NTFY_TOPIC: \$\{\{ secrets\.NTFY_TOPIC \}\}/.test(wf) && /node scripts\/alerts\.js/.test(wf) && /git add data\/alerts\/state\.json/.test(wf) && !/topic/i.test(JSON.stringify(cfg)) && typeof JSON.parse(st) === 'object',
+    'alerts: alerts.yml runs every 15 min with the topic from the NTFY_TOPIC secret (none committed) and commits data/alerts/state.json');
+  check(/#\\\/overview\\\/\(\[a-z-\]\+\)\$/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')), 'alerts: #/overview/<id> opens that project or gauge in the Trend Recorder (alert click link)');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

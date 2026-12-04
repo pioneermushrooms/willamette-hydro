@@ -3259,4 +3259,11 @@
   initTrends();
   renderAll(true);
   poll();
+  // Deep link #/overview/<project or gauge id> (phone alerts) opens that point in the Trend Recorder.
+  function deepLink() {
+    var m = /^#\/overview\/([a-z-]+)$/.exec(location.hash);
+    if (m && byId[m[1]]) H.trend.open(m[1]);
+  }
+  window.addEventListener('hashchange', deepLink);
+  deepLink();
 })();

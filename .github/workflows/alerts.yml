@@ -1,0 +1,48 @@
+name: Phone alerts (ntfy)
+
+# Every 15 minutes: release changes at the 13 projects, heavy basin rain ahead, NWS flood-stage forecasts.
+# Posts to https://ntfy.sh/<NTFY_TOPIC> (repository secret). Without the secret it only prints (dry run).
+# Thresholds: data/alerts/config.json. What was sent: data/alerts/state.json (committed, so nothing repeats).
+on:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Evaluate and send alerts
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node scripts/alerts.js
+
+      - name: Commit alert state if changed
+        run: |
+          if git diff --quiet -- data/alerts/state.json; then
+            echo "alert state unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/alerts/state.json
+          git commit -m "Update alert state"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          echo "push failed" >&2
