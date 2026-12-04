@@ -136,10 +136,13 @@ function namesFrom(H) {
 async function gather(H, cfg, now) {
   const W = require('../js/weather.js'), N = require('../js/nwps.js');
   const inputs = { release: {}, rain: {}, flood: {} }, errors = [];
-  await Promise.all(H.projects.map(async (p) => {
-    try { const s = await H.fetchCwms(p.series.out, now - (cfg.release.lookbackHours + 2) * HOUR, now); inputs.release[p.code] = { t: s.t, v: s.v }; }
-    catch (e) { errors.push('release ' + p.code + ': ' + e.message); }
-  }));
+  // One project at a time (13 requests at once are refused now and then), one more try after a pause.
+  for (const p of H.projects) {
+    for (let k = 0; k < 2; k++) {
+      try { const s = await H.fetchCwms(p.series.out, now - (cfg.release.lookbackHours + 2) * HOUR, now); inputs.release[p.code] = { t: s.t, v: s.v }; break; }
+      catch (e) { if (k) errors.push('release ' + p.code + ': ' + e.message); else await new Promise((r) => setTimeout(r, 3000)); }
+    }
+  }
   try {
     const w = await W.load({ force: true });
     if (w.error) errors.push('rain: ' + w.error);
@@ -176,6 +179,8 @@ async function main() {
   if (fixture) inputs = JSON.parse(fs.readFileSync(fixture, 'utf8')).inputs;
   else ({ inputs, errors } = await gather(H, cfg, now));
   errors.forEach((e) => console.log('warning: ' + e));
+  const cnt = (o) => Object.keys(o || {}).length;
+  console.log('inputs: release ' + cnt(inputs.release) + ' projects, rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);

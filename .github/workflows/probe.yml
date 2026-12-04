@@ -1,4 +1,4 @@
-name: probe (temporary) alerts dry run
+name: probe (temporary) alerts dry run v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -11,4 +11,3 @@ jobs:
         with: { node-version: 20 }
       - run: node scripts/alerts.js --dry-run
       - run: node scripts/alerts.js --dry-run --now "$(date -u -d '-6 hours' +%FT%TZ)"
-      - run: node -e "const H=require('./js/data.js');(async()=>{for(const p of H.projects){const s=await H.fetchCwms(p.series.out,Date.now()-30*3600e3,Date.now());const d=[];for(let i=1;i<s.t.length;i++)d.push(s.t[i]-s.t[i-1]);console.log(p.code,s.t.length,'step min',Math.min(...d)/60e3,'last',new Date(s.t[s.t.length-1]).toISOString(),s.v.slice(-6).map(Math.round).join(' '))}})()"
