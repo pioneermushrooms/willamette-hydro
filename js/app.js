@@ -314,6 +314,7 @@
       H.weather.load().then(function (r) {
         state.wxErr = r && r.error && state.wx && !state.wx.error ? r.error : null;   // a failed refresh keeps the last good weather, and says so
         if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r;
+        if (H.live) { H.live.wx = state.wx; try { document.dispatchEvent(new CustomEvent('hydro:data')); } catch (e) { /* old browsers */ } }
         renderWx(); renderFeed(); renderBalance(); trackEvents();
       });
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
@@ -343,7 +344,7 @@
       Object.keys(state.strips).forEach(function (k) { if (/\|flows\|(24h|7d)$/.test(k) && state.strips[k] && !state.strips[k].loading) state.strips[k].at = 0; });
       state.nwps = mergeNwps(state.nwps, res[1]);
       // Share the live snapshot with other views (Teacup) — they must not refetch it.
-      H.live = { snap: state.snap, nwps: state.nwps, tdg: state.tdg };
+      H.live = { snap: state.snap, nwps: state.nwps, tdg: state.tdg, wx: state.wx };
       try { document.dispatchEvent(new CustomEvent('hydro:data')); } catch (e) { /* old browsers */ }
       document.dispatchEvent(new CustomEvent('hydro:data'));
       loadConsLimits();

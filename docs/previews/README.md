@@ -1,5 +1,14 @@
 # Previews
 
+## Compare view — mockup (branch `claude/ui-compare`, prototype for design review)
+
+Mock: live CWMS pools and flows, and a storm in the rain forecast. Six sites: `#/compare?s=DET,GPR,LOP,CGR,FOS,HCR`.
+The crosshair is at Thu 06:59.
+
+| Desktop (1280 px) | Phone (390 px) |
+|---|---|
+| ![](compare-mock-desktop.png) | ![](compare-mock-phone.png) |
+
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
 Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.
