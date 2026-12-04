@@ -1977,3 +1977,32 @@ async function links() {
   check(/var sc = trendScale\(vals, refs, minSpanFor\(M, vals\)\);/.test(src) && /sc\.out\.forEach/.test(src) && /class="edge-lab ' \+ r\.cls/.test(src) && /var lvIn = M\.levels\.filter/.test(src) && /#chart \.edge-lab\.el-rule \{ fill: var\(--amber\); \}/.test(css),
     'trend scale: the chart uses it; references left out get an edge label in their colour (↑ / ↓); level lines outside are not drawn');
 }
+
+// ---- Pool-elevation forecast (js/poolfc.js; skill from scripts/poolfc-skill.js -> data/poolfc/skill.json) ----
+{
+  const PF = require('./js/poolfc.js'), sk = JSON.parse(fs.readFileSync('data/poolfc/skill.json', 'utf8'));
+  const t0 = Date.UTC(2026, 6, 10, 7), H = 3600e3, rat = { xs: [700, 800], ys: [0, 100000] };   // 1,000 ac-ft per ft
+  const flat = (v, n) => ({ t: Array.from({ length: n }, (_, i) => t0 - (n - 1 - i) * 6 * H), v: Array(n).fill(v) });
+  const base = { rating: rat, pool: { t: t0, v: 750 }, out: flat(500, 8), inflow: flat(1000, 130), fc: null, skill: sk.projects.DET, horizon: 48 };
+  const f = PF.project('DET', t0, base), rise24 = 500 * 24 * 3600 / 43560 / 1000;
+  check(f.t[0] === t0 && f.t[4] === t0 + 24 * H && Math.abs(f.v[4] - (750 + rise24)) < 0.02 && /release held at 500 cfs/.test(f.basis) && /receding/.test(f.basis) &&
+    f.hi[8] - f.lo[8] > f.hi[4] - f.lo[4] && f.lo[4] <= f.v[4] && f.hi[4] >= f.v[4],
+    'pool forecast: water balance with the release held at its 24-h mean (inflow 1,000 vs 500 cfs -> +' + rise24.toFixed(2) + ' ft/day on 1,000 ac-ft/ft); band from the hindcast, wider at longer leads');
+  const fc = { t: [t0, t0 + 72 * H], v: [3000, 3000] }, g = PF.project('DET', t0, Object.assign({}, base, { fc })), sc = PF.project('DET', t0, Object.assign({}, base, { schedule: Array(60).fill(1000), scheduleT0: t0 }));
+  const dex = PF.project('DEX', t0, Object.assign({}, base, { horizon: null, skill: sk.projects.DEX }));
+  check(/NWRFC forecast/.test(g.basis) && Math.abs(g.v[4] - f.v[4] - 2000 * 24 * 3600 / 43560 / 1000) < 0.02 && sc.scenario && Math.abs(sc.scenario.v[4] - 750) < 0.02 && dex.v.every((v) => v === 750) && dex.horizon === 24 && /power pool/.test(dex.basis) &&
+    PF.project('FOS', Date.UTC(2026, 0, 10, 20), Object.assign({}, base, { pool: { t: Date.UTC(2026, 0, 10, 20), v: 750 }, horizon: null, skill: { horizon: { wet: 0, dry: 24 } } })) === null,
+    'pool forecast: NWRFC inflow when available; today’s suggested releases as a second scenario; Dexter / Big Cliff held in the power pool (24 h); no line where the hindcast showed no skill');
+  // The skill file: 13 projects, horizons where the forecast did not lose to persistence, bands widen with lead.
+  const ok = Object.keys(sk.projects).length === 13 && Object.keys(sk.projects).every((c) => {
+    const p = sk.projects[c];
+    return ['wet', 'dry'].every((k) => {
+      const h = p.horizon[k];
+      if (PF.HOLD[c]) return h === 24;
+      return PF.LEADS.filter((L) => L <= h).every((L) => p.leads[L][k].mae <= p.leads[L][k].flat + 0.01) && (h === 120 || p.leads[PF.LEADS[PF.LEADS.indexOf(h) + 1]][k].mae > p.leads[PF.LEADS[PF.LEADS.indexOf(h) + 1]][k].flat - 0.01);
+    }) && p.leads[120].wet.p90 - p.leads[120].wet.p10 >= p.leads[24].wet.p90 - p.leads[24].wet.p10;
+  });
+  check(ok && sk.projects.DET.horizon.dry === 120 && sk.projects.FOS.horizon.wet === 6 && sk.projects.LOP.leads[72].all.mae < sk.projects.LOP.leads[72].all.flat,
+    'pool forecast skill: horizon per project and season = last lead not losing to persistence (Detroit 120 h, Foster 6 h wet); bands widen with lead time');
+  check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && typeof PF.load === 'function', 'pool forecast: HYDRO.poolFc loaded after drawdown.js; load() reads data/poolfc/skill.json');
+}
