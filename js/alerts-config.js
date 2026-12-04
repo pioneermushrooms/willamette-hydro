@@ -1,0 +1,200 @@
+/*
+ * Alert settings model (data/alerts/config.json), shared by the setup page (#/alerts) and check.js.
+ * Defaults + per-site overrides: a project's value for a type is defaults[type] with projects[code][type] laid over it;
+ * rain basins and flood gauges use the top-level rain / flood values with rain.overrides[basin] / flood.overrides[id].
+ * Overrides equal to the default are dropped, so the file only lists real differences.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.HYDRO = root.HYDRO || {};
+  root.HYDRO.alertsConfig = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var CATS = ['action', 'minor', 'moderate', 'major'];
+  // Field specs: kind, limits, and the default when the file has none.
+  var SPEC = {
+    release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'int', min: 1, max: 100000, def: 200 } },
+    net: { on: { kind: 'bool', def: false }, cfs: { kind: 'int', min: 10, max: 200000, def: 2000 } },
+    netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'int', min: 1, max: 100000, def: 300 }, hours: { kind: 'int', min: 1, max: 48, def: 3 } },
+    rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.1, max: 20, def: 1 }, in72: { kind: 'num', min: 0.1, max: 40, def: 2 } },
+    flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } }
+  };
+  var PROJECT_TYPES = ['release', 'net', 'netAccel'];
+
+  function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+
+  // Fill in the new structure around an older file. Legacy release.pct / cfs seed defaults.release.
+  function normalize(cfg0) {
+    var c = clone(cfg0) || {};
+    c.release = c.release || {};
+    c.rain = c.rain || {};
+    c.flood = c.flood || {};
+    c.defaults = c.defaults || {};
+    PROJECT_TYPES.forEach(function (t) {
+      var d = c.defaults[t] = c.defaults[t] || {};
+      Object.keys(SPEC[t]).forEach(function (f) {
+        if (!own(d, f)) d[f] = t === 'release' && f !== 'on' && own(c.release, f) ? c.release[f] : SPEC[t][f].def;
+      });
+    });
+    c.projects = c.projects || {};
+    ['rain', 'flood'].forEach(function (t) {
+      Object.keys(SPEC[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = SPEC[t][f].def; });
+      c[t].overrides = c[t].overrides || {};
+    });
+    return c;
+  }
+
+  // Where a group's defaults live: projects -> defaults[type]; rain / flood -> the top-level block.
+  function baseOf(c, group, type) { return group === 'project' ? c.defaults[type] : c[group]; }
+  function overOf(c, group, key, type, make) {
+    if (group === 'project') {
+      if (make) { c.projects[key] = c.projects[key] || {}; c.projects[key][type] = c.projects[key][type] || {}; }
+      return c.projects[key] && c.projects[key][type];
+    }
+    if (make) c[group].overrides[key] = c[group].overrides[key] || {};
+    return c[group].overrides[key];
+  }
+  function fieldsOf(group, type) { return Object.keys(SPEC[group === 'project' ? type : group]); }
+
+  // Effective setting for one site (key null: the defaults).
+  function effective(c, group, key, type) {
+    var base = baseOf(c, group, type), out = {};
+    fieldsOf(group, type).forEach(function (f) { out[f] = base[f]; });
+    var o = key == null ? null : overOf(c, group, key, type);
+    if (o) Object.keys(o).forEach(function (f) { out[f] = o[f]; });
+    return out;
+  }
+  function isOverridden(c, group, key, type, field) { var o = key == null ? null : overOf(c, group, key, type); return !!o && own(o, field); }
+
+  // Set one value. key null sets the default (and drops overrides that now equal it); an override equal to the
+  // default is removed, and empty override objects with it.
+  function setValue(c, group, key, type, field, value) {
+    if (key == null) {
+      baseOf(c, group, type)[field] = value;
+      var all = group === 'project' ? Object.keys(c.projects) : Object.keys(c[group].overrides);
+      all.forEach(function (k) { var o = overOf(c, group, k, type); if (o && own(o, field) && o[field] === value) delete o[field]; });
+    } else if (baseOf(c, group, type)[field] === value) {
+      var o2 = overOf(c, group, key, type);
+      if (o2) delete o2[field];
+    } else overOf(c, group, key, type, true)[field] = value;
+    prune(c);
+  }
+  function resetSite(c, group, key) {
+    if (group === 'project') delete c.projects[key]; else delete c[group].overrides[key];
+  }
+  function prune(c) {
+    Object.keys(c.projects).forEach(function (k) {
+      Object.keys(c.projects[k]).forEach(function (t) { if (!Object.keys(c.projects[k][t]).length) delete c.projects[k][t]; });
+      if (!Object.keys(c.projects[k]).length) delete c.projects[k];
+    });
+    ['rain', 'flood'].forEach(function (g) { Object.keys(c[g].overrides).forEach(function (k) { if (!Object.keys(c[g].overrides[k]).length) delete c[g].overrides[k]; }); });
+  }
+
+  function checkField(spec, v) {
+    if (spec.kind === 'bool') return typeof v === 'boolean';
+    if (spec.kind === 'cat') return CATS.indexOf(v) >= 0;
+    if (typeof v !== 'number' || !isFinite(v) || v < spec.min || v > spec.max) return false;
+    return spec.kind !== 'int' || Math.round(v) === v;
+  }
+  // -> list of problems (empty when the file can be saved). known: { projects: [codes], rain: [basins], flood: [ids] }.
+  function validate(c, known) {
+    var errs = [], chk = function (where, spec, obj) {
+      Object.keys(obj || {}).forEach(function (f) {
+        if (!spec[f]) errs.push(where + ': unknown setting "' + f + '"');
+        else if (!checkField(spec[f], obj[f])) errs.push(where + ' ' + f + ': ' + JSON.stringify(obj[f]) + ' is not valid');
+      });
+    };
+    PROJECT_TYPES.forEach(function (t) { chk('Defaults ' + t, SPEC[t], c.defaults && c.defaults[t]); });
+    Object.keys(c.projects || {}).forEach(function (k) {
+      if (known && known.projects && known.projects.indexOf(k) < 0) errs.push('Unknown project ' + k);
+      Object.keys(c.projects[k]).forEach(function (t) { if (!SPEC[t] || PROJECT_TYPES.indexOf(t) < 0) errs.push(k + ': unknown alert type ' + t); else chk(k + ' ' + t, SPEC[t], c.projects[k][t]); });
+    });
+    ['rain', 'flood'].forEach(function (g) {
+      var top = {};
+      Object.keys(SPEC[g]).forEach(function (f) { if (c[g] && own(c[g], f)) top[f] = c[g][f]; });
+      chk('Defaults ' + g, SPEC[g], top);
+      Object.keys((c[g] && c[g].overrides) || {}).forEach(function (k) {
+        if (known && known[g] && known[g].indexOf(k) < 0) errs.push('Unknown ' + (g === 'rain' ? 'basin' : 'gauge') + ' ' + k);
+        chk(k, SPEC[g], c[g].overrides[k]);
+      });
+    });
+    if (c.rain && c.rain.in72 < c.rain.in24) errs.push('Rain defaults: 72 h total is below the 24 h one');
+    return errs;
+  }
+
+  // File text: 2-space JSON, legacy release.pct / cfs mirrored from the defaults so an older alerts.js still reads them.
+  function serialize(c) {
+    var o = clone(c);
+    o.release = o.release || {};
+    o.release.pct = o.defaults.release.pct; o.release.cfs = o.defaults.release.cfs;
+    return JSON.stringify(o, null, 2) + '\n';
+  }
+
+  // ---- Changes, for "N unsaved" and for re-applying edits on top of a newer file (save conflict) ----
+  function flatten(o, pre, out) {
+    out = out || {};
+    if (o !== null && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (k) { flatten(o[k], pre ? pre + '\u0001' + k : k, out); });
+    else out[pre] = JSON.stringify(o);
+    return out;
+  }
+  // -> [{ path: [..], value | del: true }] from a to b.
+  function changes(a, b) {
+    var fa = flatten(a), fb = flatten(b), out = [];
+    Object.keys(fb).forEach(function (p) { if (fa[p] !== fb[p]) out.push({ path: p.split('\u0001'), value: JSON.parse(fb[p]) }); });
+    Object.keys(fa).forEach(function (p) { if (!(p in fb)) out.push({ path: p.split('\u0001'), del: true }); });
+    return out;
+  }
+  function applyChanges(c0, list) {
+    var c = clone(c0);
+    list.forEach(function (ch) {
+      var o = c, p = ch.path;
+      for (var i = 0; i < p.length - 1; i++) {
+        if (o[p[i]] == null || typeof o[p[i]] !== 'object') { if (ch.del) return; o[p[i]] = {}; }
+        o = o[p[i]];
+      }
+      if (ch.del) delete o[p[p.length - 1]]; else o[p[p.length - 1]] = ch.value;
+    });
+    return c;
+  }
+
+  // ---- Backtest preview: alerts per month at a setting, from data/alerts/backtest.json rows -----------------
+  // Exact row -> { n, approx: false }. Rows that differ from the setting in one threshold only -> linear between the
+  // two nearest (clamped) -> approx. Otherwise the nearest row by relative distance -> approx. No rows -> null.
+  function rate(rows, eff) {
+    if (!rows || !rows.length) return null;
+    var keys = Object.keys(rows[0]).filter(function (k) { return k !== 'perMonth' && typeof rows[0][k] === 'number' && typeof eff[k] === 'number'; });
+    var cats = Object.keys(rows[0]).filter(function (k) { return k !== 'perMonth' && typeof rows[0][k] === 'string'; });
+    var pool = rows.filter(function (r) { return cats.every(function (k) { return r[k] === eff[k]; }); });
+    if (!pool.length) return null;
+    var same = function (r, skip) { return keys.every(function (k) { return k === skip || Math.abs(r[k] - eff[k]) < 1e-9; }); };
+    var ex = pool.filter(function (r) { return same(r, null); })[0];
+    if (ex) return { n: ex.perMonth, approx: false };
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], line = pool.filter(function (r) { return same(r, k); }).sort(function (a, b) { return a[k] - b[k]; });
+      if (line.length >= 2) {
+        var v = eff[k];
+        if (v <= line[0][k]) return { n: line[0].perMonth, approx: true };
+        if (v >= line[line.length - 1][k]) return { n: line[line.length - 1].perMonth, approx: true };
+        for (var j = 1; j < line.length; j++) if (line[j][k] >= v) {
+          var a = line[j - 1], b = line[j], f = (v - a[k]) / (b[k] - a[k]);
+          return { n: a.perMonth + f * (b.perMonth - a.perMonth), approx: true };
+        }
+      }
+    }
+    var best = null, bd = Infinity;
+    pool.forEach(function (r) { var d = 0; keys.forEach(function (q) { d += Math.abs(Math.log((r[q] || 1e-9) / (eff[q] || 1e-9))); }); if (d < bd) { bd = d; best = r; } });
+    return best ? { n: best.perMonth, approx: true } : null;
+  }
+  function rateFor(bt, group, key, type, eff) {
+    if (!bt) return null;
+    var rows = group === 'project' ? bt.projects && bt.projects[key] && bt.projects[key][type] : bt[group] && bt[group][key];
+    return rate(rows, eff);
+  }
+
+  return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
+    setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
+    rate: rate, rateFor: rateFor };
+});

@@ -2275,6 +2275,40 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(j.days.length >= 365 && j.lopDiff.length === j.days.length && j.dexInDiff.length === j.days.length && j.lopDiff[0] === j.lopEst[0] - j.lopReported[0], 'past years: data/outflowest/2025.json has the daily differences drawn (est − USACE)');
 }
 
+// ---- Alert settings (#/alerts, js/alerts-config.js, js/views/alerts.js) ----
+{
+  const A = require('./js/alerts-config.js'), cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
+  const c = A.normalize(cfg0);
+  check(c.defaults.release.pct === (cfg0.release.pct != null ? cfg0.release.pct : 0.2) && c.defaults.release.on === true && c.defaults.net && c.defaults.netAccel && c.rain.overrides && c.flood.overrides &&
+    A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
+  A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'DET', 'release', 'cfs', c.defaults.release.cfs);
+  const lop = A.effective(c, 'project', 'LOP', 'release');
+  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.DET,
+    'alert settings: a site inherits each default it does not override; an override equal to the default is not stored');
+  A.setValue(c, 'project', null, 'release', 'cfs', 300);
+  check(!c.projects.LOP.release && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
+  A.setValue(c, 'rain', 'McKenzie', 'rain', 'on', false); A.setValue(c, 'flood', 'willamette-eugene', 'flood', 'category', 'minor');
+  check(c.rain.overrides.McKenzie.on === false && A.effective(c, 'flood', 'willamette-eugene', 'flood').category === 'minor' && A.effective(c, 'flood', 'mckenzie-vida', 'flood').category === c.flood.category,
+    'alert settings: rain basins and flood gauges override the top-level rain / flood values');
+  const bad = JSON.parse(JSON.stringify(c)); bad.defaults.release.pct = 9; bad.projects.XYZ = { net: { cfs: -5 } }; bad.flood.overrides['willamette-eugene'].category = 'huge';
+  check(A.validate(bad, { projects: ['LOP'], rain: ['McKenzie'], flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
+  const base = A.normalize(cfg0), remote = JSON.parse(JSON.stringify(base)); remote.maxPerRun = 9;
+  const merged = A.applyChanges(remote, A.changes(base, c));
+  check(merged.maxPerRun === 9 && merged.projects.LOP.net.on === true && merged.defaults.release.cfs === 300 && merged.rain.overrides.McKenzie.on === false,
+    'alert settings: on a save conflict, the page re-applies its edits onto the newer file (both kept)');
+  const ser = JSON.parse(A.serialize(c));
+  check(ser.release.cfs === 300 && ser.release.pct === c.defaults.release.pct && ser.release.quietHours === cfg0.release.quietHours, 'alert settings: the saved file mirrors release pct / cfs at the top level for older alert scripts');
+  const rows = [{ pct: 0.2, cfs: 200, perMonth: 3 }, { pct: 0.2, cfs: 400, perMonth: 1 }];
+  const r1 = A.rate(rows, { pct: 0.2, cfs: 200 }), r2 = A.rate(rows, { pct: 0.2, cfs: 300 }), r3 = A.rate([{ category: 'action', perMonth: 0.3 }], { category: 'minor' });
+  check(r1.n === 3 && !r1.approx && r2.n === 2 && r2.approx && r3 === null && A.rate(null, {}) === null, 'alert settings: "~N/mo" from the backtest rows: exact, interpolated along one threshold (≈), none without rows');
+  const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));
+  check(/'alerts'/.test(fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8')) && /<a href="#\/alerts" data-route="alerts">Alerts<\/a>/.test(idx) && /data-view="alerts"/.test(idx) &&
+    idx.indexOf('js/alerts-config.js') < idx.indexOf('js/views/alerts.js') && fetches.length === 2 && fetches.every((f) => f === 'path' || /^API \+ /.test(f)) &&
+    /API = 'https:\/\/api\.github\.com\/repos\/' \+ REPO/.test(vsrc) && !/console\./.test(vsrc) && /Alert settings \(from setup page\)/.test(vsrc) && /data-al-token-forget/.test(vsrc) && /data-al-copy/.test(vsrc),
+    'alert settings page: own route and nav link; the token goes only to api.github.com (the one other fetch reads site files) and is never logged; commit message, Forget token, Copy settings');
+}
+
 // ---- Compare view (#/compare, js/views/compare.js) ----
 {
   const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

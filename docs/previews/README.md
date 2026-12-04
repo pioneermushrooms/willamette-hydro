@@ -1,5 +1,38 @@
 # Previews
 
+## Alert settings page (branch `claude/ui-alerts-setup`, for review)
+
+Mock: today's config.json, a made-up backtest.json and alert history, and a mocked GitHub API. Edits shown: LOP release
+cfs 300, LOP net flow on, McKenzie rain off, Eugene flood from Minor, default net-change hours 4, DET 900 % (refused,
+red).
+
+| | |
+|---|---|
+| Desktop, with edits (5 unsaved) | ![](alerts-desktop.png) |
+| After Save to GitHub | ![](alerts-saved.png) |
+| Phone, no token yet | ![](alerts-phone.png) |
+
+- `#/alerts` (nav: Alerts) has one row per project, grouped Willamette / Santiam, with a Defaults row on top. Columns:
+  - Release change: on, %, cfs
+  - Net flow: on, ± cfs
+  - Net flow change: on, cfs/h, hours
+  - Rain basins and NWS flood gauges are in two smaller tables, each with its own Defaults row.
+- A value a site inherits is greyed and dashed; one it sets is normal, with ↺ to go back to the defaults. Changing a
+  default drops overrides that now equal it. The file only lists real differences.
+- "~/mo" shows alerts a month at that setting, from data/alerts/backtest.json when it exists. ≈ means interpolated
+  between the backtest's thresholds.
+- Last alerts: the newest 20 sent alerts from data/alerts/state.json.
+- Save to GitHub:
+  - Uses a fine-grained token (this repo only, Contents: Read and write), pasted once and kept only in this browser's
+    localStorage. "Forget token" removes it. It is sent only to api.github.com and never logged.
+  - Validates first, then commits data/alerts/config.json to main ("Alert settings (from setup page)") with the
+    file's sha.
+  - If the file changed on GitHub meanwhile (or GitHub reports a sha conflict), the page re-applies the edits to the
+    newer file and asks to check and save again. Tested.
+- Fallbacks: Copy settings (the JSON) and "Edit file on GitHub".
+- The saved file still has release.pct / cfs at the top level, so today's alerts.js keeps working until it reads the
+  new defaults.
+
 ## Hover dots (branch `claude/ui-hover-dots`, for review)
 
 | | |

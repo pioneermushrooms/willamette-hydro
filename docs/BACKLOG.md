@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Review hover dots on Compare and the trend recorder (branch `claude/ui-hover-dots`; previews in docs/previews/README.md) — (area: owner)
+- [ ] Review the alert settings page (branch `claude/ui-alerts-setup`; previews in docs/previews/README.md); the config schema needs the data session's agreement and alerts.js reading defaults / overrides / net / netAccel — (area: owner, data)
 - [ ] Review Past years: water temp (with target), gage height, turbidity, LOP release / DEX inflow est., snowpack strips and the water-supply class per year (branch `claude/ui-pastyears-metrics`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Past years: show each year's water-supply designation from data/schedule/wateryear.json (`years[Y].designation`, `af`) — (area: ui)
 - [ ] Review the Compare view (branch `claude/ui-compare`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
