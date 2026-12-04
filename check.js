@@ -2272,6 +2272,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/Weather data by Open-Meteo\.com/.test(foot) && /CC BY 4\.0/.test(foot) && /NRCS SNOTEL/.test(foot) && /Terms\./.test(docsJs) && /Saved copies/.test(docsJs) && !fs.readdirSync(dir).some((f) => /weather|meteo|nwps/i.test(f)),
     'saved reference data: sources credited (Open-Meteo CC BY 4.0 attribution, NRCS, NWS); terms on the Docs page; no Open-Meteo or forecast data saved');
   check(/saveSnap\(state\.snap\)/.test(appJs) && /savedSnap\(\)/.test(appJs) && /SNAP_KEEP = 24 \* HOUR/.test(appJs), 'board: the last good snapshot (24 h) is kept in the browser and shown at start-up, so an outage shows stale values, not an empty board');
+  const rd = (id) => JSON.parse(fs.readFileSync(path.join(dir, RF.ratingFile(id)), 'utf8')).data, b1 = rd('BLU-RegOutlet.Opening,Elev-Forebay;Flow.Standard.CENWP'), b2 = rd('BLU-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP');
+  let bn = 0, bok = 0; b1.others.forEach((o, i) => { const j = b2.others.indexOf(o); if (j >= 0) b1.curves[i].xs.forEach((x, k) => { const m = b2.curves[j].xs.indexOf(x); if (m >= 0) { bn++; if (Math.abs(b2.curves[j].ys[m] - 2 * b1.curves[i].ys[k]) <= 0.6) bok++; } }); });
+  check(bn > 1000 && bok === bn && RT.gateInfo('roBlu2', 'BLU').total && !RT.gateInfo('roBlu1', 'BLU').total && RT.gateInfo('spillwayGated', 'DET').n === 6 && RT.gateInfo('spillwayGated', 'FOS').n === 4 && RT.gateInfo('ro', 'FAL').n === 2,
+    'outlet ratings: DET / BCL / FOS / FAL / BLU spillway gates and DET upper, FAL, BLU outlets offered; BLU 2-gate rating = 2 × 1-gate at all ' + bn + ' points (marked as covering both gates)');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'refresh-ref.yml'), 'utf8');
   check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
 }
