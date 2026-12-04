@@ -24,6 +24,14 @@
   var SITES = {}, DAMS = [], GAUGES = [];
   H.projects.forEach(function (p) { SITES[p.code] = { key: p.code, kind: 'res', e: p }; DAMS.push(p.code); });
   H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; GAUGES.push(s.short); });
+  // Panels and chips in three groups, each in basin order (upstream first).
+  var GROUPS = [{ key: 'wil', label: 'Willamette', sites: ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'] },
+    { key: 'san', label: 'Santiam', sites: ['DET', 'BCL', 'GPR', 'FOS'] }, { key: 'riv', label: 'Rivers', sites: GAUGES }];
+  GROUPS.forEach(function (g) { g.sites = g.sites.filter(function (k) { return SITES[k]; }); });
+  DAMS.forEach(function (k) { if (!GROUPS.some(function (g) { return g.sites.indexOf(k) >= 0; })) GROUPS[0].sites.push(k); });
+  var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);
+  function ordered(list) { return ORDER.filter(function (k) { return list.indexOf(k) >= 0; }); }
+  function sections(list) { return GROUPS.map(function (g) { return { key: g.key, label: g.label, sites: g.sites.filter(function (k) { return list.indexOf(k) >= 0; }) }; }).filter(function (g) { return g.sites.length; }); }
   var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, g: null };
   try { var o0 = JSON.parse(localStorage.getItem(KEY_OPT) || '{}') || {}; if (o0.scale === 'fit') st.scale = 'fit'; st.flowShared = !!o0.flowShared; if (o0.range) st.range = o0.range; } catch (e) { /* storage blocked */ }
 
@@ -41,7 +49,7 @@
   function readSites(hash, stored) {
     var m = /[?&]s=([A-Za-z,]+)/.exec(hash || ''), list = m ? parseList(m[1]) : [];
     if (!list.length && stored) { try { list = parseList((JSON.parse(stored) || []).join(',')); } catch (e) { list = []; } }
-    return list.length ? list : DEFAULT.slice();
+    return ordered(list.length ? list : DEFAULT);
   }
   function saveSites() {
     try { localStorage.setItem(KEY, JSON.stringify(st.sites)); } catch (e) { /* storage blocked */ }
@@ -297,6 +305,17 @@
     }
     return o;
   }
+  // Name tooltip: the status in a few words (the name colour is the map light).
+  function nameTip(level, S, ageMs) {
+    var ago = ageMs != null ? ': last reading ' + ageText(ageMs) + ' ago' : '';
+    if (level === 'pending' || !level) return 'Loading';
+    if (level === 'low') return 'No data' + ago;
+    if (level === 'stale') return 'Stale data' + ago;
+    var lp = S && last(S.main), g = S && S.gov;
+    if (!lp || !g || g.now == null) return level === 'watch' ? 'Off rule curve' : 'OK';
+    var dev = lp.v - g.now, what = g.kind === 'rule' ? 'rule curve' : 'target', d = fmt(Math.abs(dev), 1) + ' ft ' + (dev >= 0 ? 'above' : 'below');
+    return level === 'watch' ? 'Off ' + what + ': ' + d : 'OK: ' + d + ' ' + what;
+  }
   function setHeader(k, t) {
     var p = st.el.querySelector('[data-cp-panel="' + k + '"]');
     if (!p) return;
@@ -311,7 +330,7 @@
       var S = st.ser[k], lp = S && last(S.main), age = p.querySelector('[data-cp-age]'), nm = p.querySelector('[data-cp-name]');
       var stt = H.trend && H.trend.status ? H.trend.status(SITES[k].e.id) : null, stale = lp && H.freshness ? H.freshness(lp.t) : null;
       if (age) { age.textContent = lp ? ageText(Date.now() - lp.t) : 'no data'; age.className = 'cp-age' + (!lp ? ' none' : stale === 'stale' || stale === 'very-stale' ? ' stale' : ''); }
-      if (nm) { nm.className = 'cp-name s-' + (stt ? stt.level : 'pending'); nm.title = stt ? stt.label + (stt.reason ? ' · ' + stt.reason : '') : ''; }
+      if (nm) { nm.className = 'cp-name s-' + (stt ? stt.level : 'pending'); nm.title = nameTip(stt && stt.level, S, lp ? Date.now() - lp.t : null); }
     }
   }
 
@@ -340,26 +359,33 @@
     var chip = function (k, label, title) { var on = st.sites.indexOf(k) >= 0; return '<button type="button" class="chip small" data-cp-site="' + k + '" aria-pressed="' + on + '" title="' + esc(title) + '">' + esc(label) + '</button>'; };
     var seg = function (attr, val, label, on, title) { return '<button type="button" ' + attr + '="' + val + '" aria-pressed="' + on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>'; };
     var n = st.sites.length;
-    var h = '<div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' +
-      H.projects.map(function (p) { return chip(p.code, p.code, p.name); }).join('') +
-      '<button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button><span class="cp-sep"></span>' +
-      H.stations.map(function (s) { return chip(s.short, s.short.charAt(0) + s.short.slice(1).toLowerCase(), s.name); }).join('') +
-      '<button type="button" class="chip small cp-all" data-cp-all="gauges" title="All river gauges">All gauges</button></div>' +
+    var grp = function (g) {
+      return '<span class="cp-grp" role="group" aria-label="' + g.label + '"><span class="cp-glab">' + g.label + '</span>' +
+        g.sites.map(function (k) { var e = SITES[k].e; return SITES[k].kind === 'res' ? chip(k, k, e.name) : chip(k, k.charAt(0) + k.slice(1).toLowerCase(), e.name); }).join('') +
+        (g.key === 'riv' ? '<button type="button" class="chip small cp-all" data-cp-all="riv" title="All river gauges">All gauges</button>'
+          : '<button type="button" class="chip small cp-all" data-cp-all="' + g.key + '" title="All ' + g.label + ' dams">All</button>') + '</span>';
+    };
+    var h = '<div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' + grp(GROUPS[0]) + grp(GROUPS[1]) +
+      '<span class="cp-grp"><button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button></span>' + grp(GROUPS[2]) + '</div>' +
       '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
       '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
       '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button></div></div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span><span><i class="lg-riv"></i>River flow</span>' +
+      '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
       '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span></p>' +
-      '<div class="cp-grid cols-' + columns(n) + '">' + st.sites.map(function (k) {
-        var s = SITES[k];
-        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head"><h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
-          '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
-          '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
+      '<div class="cp-grid cols-' + columns(n) + '">' + sections(st.sites).map(function (sec) {
+        return '<h2 class="cp-sec">' + sec.label + '</h2>' + sec.sites.map(panelHTML).join('');
       }).join('') + '</div>';
     st.el.querySelector('.view-body').innerHTML = h;
     compute();
     observe();
     st.sites.forEach(function (k) { setHeader(k, null); if (!st.io) draw(k); });
+  }
+  function panelHTML(k) {
+        var s = SITES[k];
+        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head"><h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
+          '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
+          '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
   }
   function observe() {
     if (st.io) st.io.disconnect();
@@ -396,11 +422,11 @@
       var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
-        if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites.push(k);
+        if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
         saveSites(); render();
       } else if (all) {
-        var set = all.getAttribute('data-cp-all') === 'dams' ? DAMS : GAUGES, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
-        st.sites = has ? st.sites.filter(function (k2) { return set.indexOf(k2) < 0; }) : st.sites.concat(set.filter(function (k2) { return st.sites.indexOf(k2) < 0; }));
+        var ak = all.getAttribute('data-cp-all'), set = ak === 'dams' ? DAMS : GROUPS.filter(function (g) { return g.key === ak; })[0].sites, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
+        st.sites = has ? st.sites.filter(function (k2) { return set.indexOf(k2) < 0; }) : ordered(st.sites.concat(set));
         if (!st.sites.length) st.sites = DEFAULT.slice();
         saveSites(); render();
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
@@ -428,5 +454,5 @@
   function lsGet() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; st.sites = readSites(location.hash, lsGet()); saveSites(); bind(); render(); },
-    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _st: st, SITES: SITES };
+    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);

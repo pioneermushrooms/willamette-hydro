@@ -11,9 +11,15 @@ and GPR (1,200 → 800), rain on the way, a flow peak at the gauges. Range 3 d.
 | 4 sites, fit each | ![](compare2-four-fit.png) |
 | 9 sites (3 columns) | ![](compare2-nine.png) |
 | All dams (13) | ![](compare2-all.png) |
-| All dams + all gauges (20) | ![](compare2-allboth.png) |
+| 4 sites across the groups (LOP, CGR, DET, Jasper) | ![](compare2-mixed4.png) |
+| All dams + all gauges (20), grouped | ![](compare2-allboth.png) |
 | Phone (the 4th panel draws when scrolled into view) | ![](compare2-phone.png) |
 
+- **Groups:** panels sit in three sections, Willamette (HCR … FRN), Santiam (DET, BCL, GPR, FOS) and Rivers, in basin
+  order. Each section has a full-width heading. All sections use the same column count, so the grid stays aligned.
+  - The site chips use the same groups, each with its own "All".
+- **Name colour = the map light:** the legend reads "Name: ● OK ● Off rule curve ● Stale data ● No data". The name's
+  tooltip gives the status in a few words, e.g. "Off target: 51.2 ft below".
 - **Sites:** no limit. "All dams" and "All gauges" add or remove a whole set. Grid by count: 1–8 sites in 2 columns,
   9 or more in 3, one column on a phone. Panels fill the width.
 - **Header, stable:** the name (in the board's status colour) and the age of the latest reading (purple when stale) on

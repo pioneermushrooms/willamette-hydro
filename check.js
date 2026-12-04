@@ -2281,9 +2281,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const D = require('./js/data.js'), ctx = { HYDRO: { projects: D.projects, stations: D.stations }, Intl, Date, Math, JSON, Number, String, Object, Array, isFinite };
   ctx.self = ctx; vm.runInNewContext(src, ctx);
   const C = ctx.HYDRO.views.compare;
-  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'DET,LOP,JASPER' && C._readSites('#/compare', '["CGR","FOS"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'DET,GPR,LOP,CGR' &&
+  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'LOP,DET,JASPER' && C._readSites('#/compare', '["FOS","CGR"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'LOP,CGR,DET,GPR' &&
     C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 10 && Object.keys(C.SITES).length === 13 + D.stations.length,
-    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else DET / GPR / LOP / CGR; 13 projects + river gauges offered');
+    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else LOP / CGR / DET / GPR, in group and basin order; 13 projects + river gauges offered');
+  {
+    const secs = C._sections(Object.keys(C.SITES));
+    check(secs.map((g) => g.label).join() === 'Willamette,Santiam,Rivers' && secs[0].sites.join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN' && secs[1].sites.join() === 'DET,BCL,GPR,FOS' &&
+      secs[2].sites.length === D.stations.length && C._sections(['DET', 'JASPER']).map((g) => g.key).join() === 'san,riv' &&
+      /class="cp-sec"/.test(src) && /data-cp-all="' \+ g\.key/.test(src) && /\.cp-sec \{ grid-column: 1 \/ -1;/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')),
+      'compare: panels and chips in three groups — Willamette (HCR … FRN), Santiam (DET, BCL, GPR, FOS), Rivers — each with a full-width heading; empty groups left out; "All" per group');
+    const S = { main: { t: [0, 1], v: [800, 812.3] }, gov: { now: 800, kind: 'target' } };
+    check(C._nameTip('watch', S, 0) === 'Off target: 12.3 ft above' && C._nameTip('normal', { main: S.main, gov: { now: 813, kind: 'rule' } }, 0) === 'OK: 0.7 ft below rule curve' &&
+      C._nameTip('stale', S, 5 * 3600e3) === 'Stale data: last reading 5 h ago' && C._nameTip('low', null, null) === 'No data' && C._nameTip('normal', { main: S.main }, 0) === 'OK' &&
+      /Name: <span><i class="light normal"><\/i>OK<\/span><span><i class="light watch"><\/i>Off rule curve<\/span><span><i class="light stale"><\/i>Stale data<\/span><span><i class="light low"><\/i>No data/.test(src),
+      'compare: name colour legend in the map-light terms (OK / Off rule curve / Stale data / No data); the name tooltip says the status in a few words');
+  }
   const s1 = C._scale([768.3, 768.5], [819.6], 1), s2 = C._scale([355.2, 355.25], [353.5], 1);
   check(s1.hi - s1.lo < 1.3 && !s1.inRef && s2.inRef && s2.lo < 353.5, 'compare: panel scale as the trend chart — data first (1 ft minimum), the rule curve only within 3× the data span');
   const t0 = Date.parse('2026-12-01T08:00:00Z'), tk3 = C._ticks(t0, t0 + 3 * 864e5), tk1 = C._ticks(t0, t0 + 864e5);

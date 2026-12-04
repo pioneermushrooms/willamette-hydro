@@ -2209,6 +2209,13 @@ html, body { overflow-x: clip; }
 .cp-sites, .cp-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .cp-all { border-style: dashed; }
 .cp-sep { width: 1px; height: 18px; background: var(--line, #2a2f35); margin: 0 4px; }
+.cp-grp { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; padding-right: 8px; margin-right: 2px; border-right: 1px solid var(--line, #2a2f35); }
+.cp-grp:last-child { border-right: 0; }
+@media (max-width: 760px) { .cp-grp { border-right: 0; padding-right: 0; width: 100%; } }
+.cp-glab { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3, #7d848b); margin-right: 2px; }
+.cp-lights { display: inline-flex; gap: 10px; align-items: center; } .cp-legend .cp-lights i.light { width: 8px; height: 8px; border: 0; margin: 0 4px 0 0; animation: none; box-shadow: none; vertical-align: 0; }
+.cp-sec { grid-column: 1 / -1; margin: 10px 0 0; padding: 0 2px 4px; border-bottom: 1px solid var(--line, #2a2f35); font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text); }
+.cp-sec:first-child { margin-top: 0; }
 .cp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); margin: 4px 0 8px; align-items: center; }
 .cp-legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
 .cp-legend .lg-pool { border-color: var(--cyan); } .cp-legend .lg-fc { border-color: var(--cyan); border-top-style: dashed; } .cp-legend .lg-rule { border-color: var(--amber); border-top-style: dashed; }
