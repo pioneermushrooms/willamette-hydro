@@ -2,15 +2,17 @@
 // and compare with the reported outflow at dams without a powerhouse (FRN, COT) over the last 60 days.
 const RT = require('../js/ratings.js');
 const BASE = 'https://cwms-data.usace.army.mil/cwms-data/';
-const getJ = async (u, acc) => { const r = await fetch(BASE + u, { headers: { Accept: acc || 'application/json;version=2' } }); return r.ok ? r.json() : null; };
+const getJ = async (u, acc) => { for (let k = 0; k < 4; k++) { try { const r = await fetch(BASE + u, { headers: { Accept: acc || 'application/json;version=2' } }); return r.ok ? r.json() : null; } catch (e) { await new Promise((z) => setTimeout(z, 3000)); } } return null; };
 const ts = async (name, a, b) => {
   const j = await getJ('timeseries?office=NWDP&page-size=50000&name=' + encodeURIComponent(name) + '&begin=' + new Date(a).toISOString() + '&end=' + new Date(b).toISOString());
-  const m = new Map(); ((j && j.values) || []).forEach((v) => { if (v[1] != null) m.set(Math.round(v[0] / 3600e3) * 3600e3, v[1]); }); return m;
+  const pts = ((j && j.values) || []).filter((v) => v[1] != null).sort((x, y) => x[0] - y[0]);
+  // step function: last value at or before t (openings are logged on change); null before the first value
+  return { pts, get: (t) => { let lo = 0, hi = pts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) { r = pts[m][1]; lo = m + 1; } else hi = m - 1; } return r; }, has: (t) => pts.length && pts[0][0] <= t };
 };
 const rating = async (id) => RT.parseCwms(await getJ('ratings/' + encodeURIComponent(id) + '?office=NWDP'));
 const q2 = (d, o, e) => { if (!(o > 0)) return 0; const r = RT.interp2d(d, Math.min(o, d.others[d.others.length - 1]), e); return r.y == null ? null : r.y; };
 (async () => {
-  const b = Date.now(), a = b - 60 * 864e5;
+  const b = Date.now(), a = b - 30 * 864e5;
   const cases = [
     { c: 'FRN', gates: [['FRN-RegulatingOutlets', ['FRN-RO1', 'FRN-RO2', 'FRN-RO3', 'FRN-RO4']], ['FRN-SluiceGate', ['FRN-SluiceGate']]], out: 'FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV' },
     { c: 'COT', gates: [['COT-RegulatingOutlets', ['COT-RO1', 'COT-RO2', 'COT-RO3']]], out: 'COT.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV' },
@@ -26,8 +28,9 @@ const q2 = (d, o, e) => { if (!(o > 0)) return 0; const r = RT.interp2d(d, Math.
       parts.push({ rid, d, ops, gs });
     }
     let n = 0, sPer = 0, sTot = 0, sOut = 0, ex = [];
-    for (const [t, e] of el) {
-      if (k.out && !out.has(t)) continue;
+    for (let t = Math.ceil(a / 3600e3) * 3600e3 + 3 * 864e5; t < b; t += 3600e3) {
+      const e = el.get(t); if (e == null) continue;
+      if (k.out && out.get(t) == null) continue;
       let per = 0, tot = 0, ok = true, desc = [];
       for (const p of parts) {
         let sum = 0, mx = 0;
@@ -36,9 +39,9 @@ const q2 = (d, o, e) => { if (!(o > 0)) return 0; const r = RT.interp2d(d, Math.
       }
       if (!ok) continue;
       n++; sPer += per; sTot += tot; sOut += out.get(t) || 0;
-      if (ex.length < 6 && per > 0 && (ex.length === 0 || n % 97 === 0)) ex.push({ t: new Date(t).toISOString().slice(0, 13), elev: e, gates: desc.join(' '), perGateSum: Math.round(per), asTotalMax: Math.round(tot), reportedOut: out.get(t) });
+      if (ex.length < 6 && per > 0 && n % 113 === 1) ex.push({ t: new Date(t).toISOString().slice(0, 13), elev: e, gates: desc.join(' '), perGateSum: Math.round(per), asTotalMax: Math.round(tot), reportedOut: out.get(t) });
     }
-    console.log('CHECK', k.c, 'n', n, 'mean per-gate sum', Math.round(sPer / n), 'mean as-total', Math.round(sTot / n), 'mean reported outflow', k.out ? Math.round(sOut / n) : '-');
+    console.log('CHECK', k.c, 'pts', el.pts.length, parts.map((p) => p.ops.map((o) => o.pts.length).join('/')).join(' '), 'n', n, 'mean per-gate sum', Math.round(sPer / n), 'mean as-total', Math.round(sTot / n), 'mean reported outflow', k.out ? Math.round(sOut / n) : '-');
     ex.forEach((e) => console.log('EX', k.c, JSON.stringify(e)));
   }
 })().catch((e) => console.log('ERR', e.stack));
