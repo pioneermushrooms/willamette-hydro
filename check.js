@@ -1064,7 +1064,7 @@ console.log('layers');
   check(LY.PCODE.turb === '63680' && LY.PCODE.temp === '00010' && LY.TDG.DEX && LY.TDG.CGR && LY.BELOW_DAM.CGR.site === '14159500', 'layers: USGS turbidity 63680 / temp 00010; TDG for DEX, CGR; CGR downstream gage 14159500');
   check(LY.CHART_TOGGLES.filter((t) => t.on).map((t) => t.key).join() === 'rule,target' && LY.STRIPS.reservoir.filter((t) => t.on).map((t) => t.key).join() === 'flows,gageht,precip', 'layers: defaults (rule curve, target; 30-yr bands off; inflow/outflow, gage height and precipitation strips)');
   const appS = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), idxL = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  check(idxL.includes('id="trend-layers"') && idxL.includes('id="trend-strips"') && idxL.includes('id="years-box"') && /H\.trend = \{/.test(appS) && /syncStrips\(t\)/.test(appS), 'layers: toggle bar, strips with synced cursor, PAST YEARS box and open() wired');
+  check(idxL.includes('id="trend-layers"') && idxL.includes('id="trend-strips"') && idxL.includes('id="years-box"') && /H\.trend = \{/.test(appS) && /syncStrips\(t, rest\)/.test(appS), 'layers: toggle bar, strips with synced cursor, PAST YEARS box and open() wired');
   check(idxL.indexOf('js/layers.js') > idxL.indexOf('js/cwms-levels.js') && idxL.indexOf('js/pastyears.js') < idxL.indexOf('js/app.js'), 'script order: layers and pastyears before app');
 }
 
@@ -2451,8 +2451,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
       const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css3 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
       check(/<g id="cross-dots"><\/g>/.test(app) && /function crossDots\(dots, cx, g\)/.test(app) && /function stripDots\(dg, view, vals, g\)/.test(app) && /H\.teacupCore\.spreadLabels\(items, 13/.test(app) &&
         /function resReadout\(M, t, g\)/.test(app) && /tip\.hidden = !html;/.test(app) && /return v\.lab === 'Target';/.test(app) && /' cfs in' : \/outflow\/i\.test/.test(app) &&
-        /var clear = function \(\) \{ if \(st\.t != null\) cross\(null\); \};/.test(src) && /addEventListener\('touchend', clear/.test(src) && /class="cp-dots"/.test(src) && /paint-order: stroke/.test(css3) && /\.cp-hl \{ font: 600 calc\(10px \* var\(--k, 1\)\)/.test(css3),
-        'hover dots on the trend chart, its strips and Compare: labels beside the dots with a dark halo, spread so they never overlap, scaled with the panel; the chart box shows ft/hr and net cfs, strip boxes only a temperature target; Compare clears when the cursor leaves or the touch ends');
+        /var clear = function \(\) \{ if \(st\.t != null\) cross\(null\); \};/.test(src) && /function restT\(k\)/.test(src) && /crossOne\(key, st\.t\);/.test(src) && /crossAt\(g\.M\.t\[g\.M\.t\.length - 1\], true\)/.test(app) && /function placeTip\(tip, cx, cy, side, g, rect\)/.test(app) && /addEventListener\('touchend', clear/.test(src) && /class="cp-dots"/.test(src) && /paint-order: stroke/.test(css3) && /\.cp-hl \{ font: 600 calc\(10px \* var\(--k, 1\)\)/.test(css3),
+        'hover dots on the trend chart, its strips and Compare: labels beside the dots with a dark halo, spread so they never overlap, scaled with the panel; the chart box shows ft/hr and net cfs, strip boxes only a temperature target; off the charts both rest at the latest reading (dimmer line, current values); the box sits by the pool dot inside the plot');
     }
     check(C._sizeK(480, 250) === 1 && Math.abs(C._sizeK(921, 357) - 357 / 320) < 1e-9 && C._sizeK(2500, 1150) === 1.6,
       'compare fit: text and margins scale with the panel, 1 to 1.6');

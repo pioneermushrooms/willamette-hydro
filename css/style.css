@@ -395,6 +395,7 @@ select {
 #chart .ref-label { fill: var(--text-2); font: 10px var(--mono); }
 #chart .now { fill: var(--cyan); stroke: #0a0c0e; stroke-width: 2; }
 #chart .cross { stroke: #6b737b; stroke-width: 1; }
+#cross.rest .cross, .st-cursor.rest { opacity: 0.45; }
 #chart .cross-dot { fill: var(--cyan); stroke: #0a0c0e; stroke-width: 2; }
 /* Hover dots (trend chart and strips): each line's value beside its dot, in the line's colour, with a dark halo. */
 #chart .hd-dot { stroke: #0a0c0e; stroke-width: 1.5; } #chart .hd-rule { fill: var(--amber); } #chart .hd-tgt { fill: var(--tgt, #e070ff); } #chart .hd-pf { fill: #0a0c0e; stroke: var(--cyan); stroke-width: 2; }
@@ -2279,7 +2280,8 @@ body.cp-kiosk .cp-legend { flex-wrap: nowrap; overflow: hidden; white-space: now
 .cp-end { font: calc(9.5px * var(--k, 1)) var(--mono); font-variant-numeric: tabular-nums; } .cp-end-main { fill: var(--cyan); font-weight: 700; font-size: calc(10px * var(--k, 1)); } .cp-end-in { fill: #d95926; } .cp-end-out { fill: #3987e5; } .cp-end-sub { fill: #3ec98a; }
 .cp-rain { fill: #5b8fd6; } .cp-rain.fc { opacity: 0.4; }
 .cp-ax { font: calc(9px * var(--k, 1)) var(--mono); fill: var(--text-3, #7d848b); } .cp-edge { font: calc(9px * var(--k, 1)) var(--mono); fill: var(--amber); } .cp-na { font: calc(11px * var(--k, 1)) var(--mono); fill: var(--text-3, #7d848b); }
-line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: var(--amber); stroke-dasharray: 2 3; opacity: 0.6; } .cp-cross { stroke: var(--text); opacity: 0.5; }
+line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: var(--amber); stroke-dasharray: 2 3; opacity: 0.6; } .cp-cross { stroke: var(--text); opacity: 0.5; } .cp-cross.rest { opacity: 0.22; }
+.cp-plot.resting .cp-end { visibility: hidden; }
 /* Hover dots: a dot on each line at the cursor, its value beside it in the line's colour (dark halo). */
 .cp-hd { stroke: #0a0b0c; stroke-width: 1.2; fill: var(--cyan); } .cp-hd.fc { fill: #0a0b0c; stroke: var(--cyan); stroke-width: 1.5; } .cp-hd.rule { fill: var(--amber); }
 .cp-hd.in { fill: #d95926; } .cp-hd.out { fill: #3987e5; } .cp-hd.riv, .cp-hd.sub { fill: #3ec98a; }

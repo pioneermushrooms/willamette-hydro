@@ -2530,9 +2530,10 @@
     return v == null ? '' : '<br><span class="rd-lab">' + esc(lab) + '</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b>';
   }
 
-  function crossAt(t) {
+  function crossAt(t, rest) {
     var g = state.geom;
     if (!g) return;
+    if (!rest) state.hover = true;
     var rect = $('#chart').getBoundingClientRect(), scale = g.W / rect.width;
     var tip = $('#tooltip'), extra = '', rest = '', cx, cy = null, tc = t, html;
     var lastObs = g.M.t[g.M.t.length - 1], fi = -1;
@@ -2598,19 +2599,32 @@
       stripVals(v, tt, g).forEach(function (q) { html += (html ? '<br>' : '') + '<span class="rd-lab">' + esc(q.lab || (v.def.key === 'precip' ? 'Rain' : v.def.label)) + '</span> <b class="rd-v">' + esc(q.val) + '</b>'; });
     });
     cx = g.x(tc);
-    syncStrips(tc);
+    syncStrips(tc, rest);
     $('#cross').style.display = '';
+    $('#cross').classList.toggle('rest', !!rest);
     $('#cross-line').setAttribute('x1', cx); $('#cross-line').setAttribute('x2', cx);
     var dot = $('#cross-dot');
     if (cy == null) dot.style.display = 'none';
     else { dot.style.display = ''; dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); }
-    placeCurT($('#cross-t'), cx, tc);
-    crossDots(dots, cx, g);
+    placeCurT($('#cross-t'), cx, rest ? null : tc);   // the time tag only while hovering
+    var side = crossDots(dots, cx, g);
     tip.hidden = !html;
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
-    var left = cx / scale + 14, tw = tip.offsetWidth;
-    if (left + tw > rect.width - 4) left = cx / scale - tw - 14;
-    tip.style.left = Math.max(4, left) + 'px';
+    if (html) placeTip(tip, cx, cy != null ? cy : dots.length ? g.y(dots[0].v) : g.mt + g.ph / 2, side, g, rect);
+  }
+  // The rate / net box sits beside the pool dot, on the side away from the value labels, and stays inside the plot.
+  function placeTip(tip, cx, cy, side, g, rect) {
+    var k = rect.width / g.W, wrap = $('#chart-wrap').getBoundingClientRect(), ox = rect.left - wrap.left, oy = rect.top - wrap.top;
+    var tw = tip.offsetWidth, th = tip.offsetHeight, x0 = g.ml * k, x1 = (g.ml + g.pw) * k, y0 = g.mt * k, y1 = (g.mt + g.ph) * k, px = cx * k, py = cy * k;
+    var left = side.left ? px + 12 : px - 12 - tw, top = py - th / 2;
+    if (left < x0 + 2 || left + tw > x1 - 2) {   // no room on that side: same side as the labels, below (or above) them
+      left = side.left ? px - 12 - tw : px + 12;
+      top = side.bottom * k + 6 + th <= y1 ? side.bottom * k + 6 : side.top * k - 6 - th;
+    }
+    left = Math.max(x0 + 2, Math.min(x1 - tw - 2, left));
+    top = Math.max(y0 + 2, Math.min(y1 - th - 2, top));
+    tip.style.left = Math.round(ox + left) + 'px';
+    tip.style.top = Math.round(oy + top) + 'px';
   }
 
   // Pool readout at time t: rate (6-h slope of the readings, or of the pool forecast ahead) and net flow (in − out).
@@ -2649,8 +2663,14 @@
         '<text class="hd-lab ' + it.d.cls + '" x="' + (left ? cx - 9 : cx + 9).toFixed(1) + '" y="' + it.ly.toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + '>' + esc(it.txt) + '</text>';
     }).join('');
     if (el.__h !== h) { el.innerHTML = h; el.__h = h; }
+    var lys = items.map(function (it) { return it.ly; });
+    return { left: items.some(function (it) { return cx + 9 + it.txt.length * 6.6 > g.ml + g.pw; }), top: lys.length ? Math.min.apply(null, lys) - 11 : g.mt + g.ph / 2, bottom: lys.length ? Math.max.apply(null, lys) + 3 : g.mt + g.ph / 2 };
   }
+  // Off the charts the cursor rests at the latest reading ("now"), slightly dimmer, with current values in place.
   function hideCross() {
+    state.hover = false;
+    var g = state.geom;
+    if (g && g.M.t.length && $('#cross')) { crossAt(g.M.t[g.M.t.length - 1], true); return; }
     var c = $('#cross');
     if (c) c.style.display = 'none';
     syncStrips(null);
@@ -2835,6 +2855,7 @@
     // Strips known not to exist here are left out; one whose data failed or came back empty stays, with the reason.
     var defs = L.stripsFor(e, M.param).filter(function (d) { var sd = stripData(e, d, M); return L.isOn(stripItem(e, d)) && !(sd && sd.static); });
     state.stripView = []; state.ovView = [];
+    if (!state.hover) setTimeout(function () { if (!state.hover) hideCross(); }, 0);   // the resting "now" cursor after a redraw
     setHTML(box, defs.filter(function (d) { return !trOv[d.key]; }).map(function (def) { return stripHTML(def, stripData(e, def, M), g); }).join(''));
     renderOverlays(defs.filter(function (d) { return trOv[d.key]; }), g);
   }
@@ -3066,14 +3087,15 @@
     }).join('');
     if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; }
   }
-  function syncStrips(t) {
+  function syncStrips(t, rest) {
     var g = state.geom, box = $('#trend-strips');
     if (!box || !g || !state.stripView) return;
     var x = g.ml + ((t - g.M.start) / (g.M.end - g.M.start)) * g.pw;
     box.querySelectorAll('.strip').forEach(function (el) {
       var view = state.stripView.filter(function (v) { return v.def.key === el.getAttribute('data-strip'); })[0], cur = el.querySelector('.st-cursor'), rd = el.querySelector('.st-read');
       if (!view || !cur || !rd) return;
-      var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, t); }   // cursor time on every chart's axis
+      var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, rest ? null : t); }   // cursor time on every chart's axis, while hovering
+      cur.classList.toggle('rest', !!rest);
       var dg = el.querySelector('.st-dots');
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; if (dg) { dg.innerHTML = ''; dg.__h = ''; } return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';

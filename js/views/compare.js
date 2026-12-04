@@ -315,7 +315,7 @@
     svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/><g class="cp-dots"></g></svg>';
     el.innerHTML = svg;
     st.drawn[key] = D;
-    if (st.t != null) crossOne(key, st.t);
+    crossOne(key, st.t);
   }
 
   // ---- Header: name (status colour), age, and one fixed row of values ----------------------------------------
@@ -499,13 +499,18 @@
     st.el.querySelectorAll('[data-cp-plot]').forEach(function (el) { st.io.observe(el); });
   }
 
+  // t null: the panel rests at its own latest reading ("now"), with a dimmer line.
+  function restT(k) { var S = st.ser[k], lp = S && !S.loading && last(S.main); return lp && lp.t >= st.win[0] ? lp.t : null; }
   function crossOne(k, t) {
     var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k], dg = el && el.querySelector('.cp-dots');
+    var rest = t == null, tt = rest ? restT(k) : t;
     if (ln && D) {
-      if (t == null) ln.style.display = 'none';
-      else { var xx = D.ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - D.ML - D.MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
+      if (tt == null) ln.style.display = 'none';
+      else { var xx = D.ML + (tt - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - D.ML - D.MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
+      ln.classList.toggle('rest', rest);
+      el.classList.toggle('resting', rest && tt != null);   // at rest the dots carry the latest values: the edge values would repeat them
     }
-    if (dg && D) { var h = t == null ? '' : dotsSVG(k, t, D); if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; } }
+    if (dg && D) { var h = tt == null ? '' : dotsSVG(k, tt, D); if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; } }
   }
   // Hover dots: at the cursor time, a dot on every line with its value beside it in the line's colour. Readings snap
   // to the nearest one (as the header values); the forecast and the target interpolate. Labels in a strip never overlap.

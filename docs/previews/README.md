@@ -4,21 +4,22 @@
 
 | | |
 |---|---|
-| Trend recorder hover: the box shows ft/hr and net cfs; strips have no boxes | ![](hover-trend.png) |
-| Trend recorder, forecast zone: ft/hr of the pool forecast | ![](hover-trend-fc.png) |
+| Trend recorder hover: the ft/hr + net box sits beside the pool dot, opposite its labels | ![](hover-trend.png) |
+| Trend recorder near the right edge (forecast zone): the box moves below the labels, inside the plot | ![](hover-trend-fc.png) |
+| Trend recorder at rest (cursor off the charts): dimmer line at the latest reading, current values | ![](hover-trend-rest.png) |
 | Compare hover: "cfs in" / "cfs out" labels | ![](hover-compare4.png) |
-| Compare after the cursor leaves: no crosshair or dots, headers back to the latest values | ![](hover-compare4-left.png) |
+| Compare at rest: each panel at its own latest reading, headers current | ![](hover-compare4-rest.png) |
 
-- Compare clears the crosshair and dots when the cursor leaves a chart's plot area or the page, or when a touch ends or
-  the chart loses keyboard focus. The headers return to the latest values.
-- Inflow and outflow dot labels read "1,913 cfs in" / "1,300 cfs out", on Compare and on the trend recorder's
-  inflow / outflow strip.
-- Trend recorder, main chart box:
-  - For a dam: ft/hr (6-h slope of the readings at the cursor, or of the pool forecast ahead) and net cfs (in − out at
-    the cursor). Values that don't exist at that time are left out, and the box hides when there is nothing.
-  - For a river gauge: only what no dot shows (quality code, °C, temperature target).
-  - Values of strips pushed onto the chart stay in the box.
-- Trend recorder strips: no hover box. The one exception is a temperature target band, which no dot shows.
+- Off the charts (cursor leaves the plot area or the page, touch ends, keyboard focus leaves), the cursor rests at the
+  latest reading ("now"):
+  - The line is dimmer.
+  - The dots and labels show the current values, and the trend recorder's box shows the current ft/hr and net.
+  - Compare puts each panel at its own latest reading, and the headers show current values.
+  - At rest, Compare hides its right-edge values (the labels carry them) and the trend recorder shows no time tag.
+- The trend recorder's box (ft/hr, net cfs) sits beside the pool dot, on the side away from the value labels. Without
+  room it moves below (or above) the labels. It is always inside the plot.
+- Inflow and outflow labels read "1,913 cfs in" / "1,300 cfs out" on both pages.
+- Trend recorder strips have no hover box, except for a temperature target band, which no dot shows.
 
 ## Alert settings page (branch `claude/ui-alerts-setup`, for review)
 
