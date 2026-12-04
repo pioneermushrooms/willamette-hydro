@@ -29,7 +29,7 @@
  * Browser: window.HYDRO.tempTargets. Node: module.exports. Values are °C internally; the board converts.
  */
 (function (root, factory) {
-  var H = typeof module === 'object' && module.exports ? { levels: require('./cwms-levels.js') } : root.HYDRO;
+  var H = typeof module === 'object' && module.exports ? { levels: require('./cwms-levels.js'), projects: require('./data.js').projects, stations: require('./data.js').stations } : root.HYDRO;
   var api = factory(H);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.HYDRO.tempTargets = api;
@@ -88,10 +88,10 @@
    *   { lo, hi, metric, src, table, gauge, gaugeName, kind: 'agency'|'tmdl'|'none', ref, note }
    * metric: 'daily mean' (agency band, both limits) or '7DADM' (TMDL, hi only).
    * lo/hi in °C (lo null for TMDL). kind 'none' with lo = hi = null when nothing is published for that date.
-   * Returns null for an unknown code; { kind: 'unloaded' } when the needed levels are not loaded yet.
+   * Returns null for an unknown key; { kind: 'unloaded' } when the needed levels are not loaded yet.
    */
-  function get(code, t, levels) {
-    var d = DAMS[code];
+  function info(key, t, levels) {
+    var code = resolve(key), d = code && DAMS[code];
     if (!d) return null;
     t = t == null ? Date.now() : t;
     var base = { gauge: d.gauge, gaugeName: d.gaugeName, note: d.note || null, ref: null };
@@ -112,6 +112,28 @@
     if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL + ' ' + d.tmdl + '.' + TMDL_SUFFIX });
     return Object.assign(base, { kind: 'none', lo: null, hi: null, metric: null,
       src: 'No published temperature target for this date (the ODEQ 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
+  }
+
+  /*
+   * Board interface. key: project code ('DEX'), project id ('dexter'), USGS site of a below-dam gauge ('14150000'),
+   * or a river-gauge station id (those have no published target -> null).
+   * get(): the target in force, or null when none is published for that date (or the levels are not loaded yet;
+   * info() tells the two apart). Returns the info() object: { lo, hi, metric, src, gauge, kind, ref, note, ... }.
+   */
+  function get(key, t, levels) {
+    var r = info(key, t, levels);
+    return r && (r.kind === 'agency' || r.kind === 'tmdl') ? r : null;
+  }
+
+  // Project code for a key, or null. A gauge shared by two projects resolves to the downstream one (DEX, BCL).
+  function resolve(key) {
+    if (key == null) return null;
+    if (DAMS[key]) return key;
+    var p = (H.projects || []).filter(function (x) { return x.id === key; })[0];
+    if (p && DAMS[p.code]) return p.code;
+    var st = (H.stations || []).filter(function (x) { return x.id === key; })[0], site = st ? st.site : key;
+    var hit = Object.keys(DAMS).filter(function (c) { return DAMS[c].gauge === site; });
+    return hit.length ? (hit.indexOf('DEX') >= 0 ? 'DEX' : hit.indexOf('BCL') >= 0 ? 'BCL' : hit[0]) : null;
   }
 
   // ---- Daily statistics from a gauge series ------------------------------------------------------
@@ -146,15 +168,15 @@
    *   over  = the metric (daily mean or 7DADM) above hi;  under = the daily mean below lo (agency bands only);
    *   warn  = within 0.5 °C inside a limit;  none = no published target for that date;  nodata = no reading.
    */
-  function status(code, days, t, levels) {
-    var tg = get(code, t, levels);
+  function statusDays(code, days, t, levels) {
+    var tg = info(code, t, levels);
     if (!tg) return null;
     var key = dayKey(t == null ? Date.now() : t);
     if (!days[key]) { var keys = Object.keys(days).filter(function (k) { return k <= key; }).sort(); key = keys[keys.length - 1]; }
     var d = key && days[key];
     if (!d) return { state: 'nodata', target: tg, day: null };
     if (tg.kind === 'none' || tg.kind === 'unloaded') return { state: tg.kind === 'none' ? 'none' : 'nodata', target: tg, day: key, value: d.max };
-    var tgt = key === dayKey(t == null ? Date.now() : t) ? tg : get(code, Date.parse(key + 'T20:00:00Z'), levels);
+    var tgt = key === dayKey(t == null ? Date.now() : t) ? tg : info(code, Date.parse(key + 'T20:00:00Z'), levels);
     var hiVal = tgt.metric === '7DADM' ? sevenDadm(days, key) : d.mean, loVal = tgt.lo != null ? d.mean : null;
     if (hiVal == null && loVal == null) return { state: 'nodata', target: tgt, day: key };
     var state = 'ok';
@@ -164,12 +186,28 @@
     return { state: state, value: hiVal, lowValue: loVal, target: tgt, day: key };
   }
 
+  /*
+   * Board interface: status(key, series, t) with series = USGS readings {t, v} (°C, any interval) or a day map
+   * { 'YYYY-MM-DD': {max, min, mean} }. Returns { state, sevenDadm, dailyMean, dailyMax, value, target, day } where
+   * state is 'ok' | 'warn' | 'over' | 'under', or null when no target is published / no data (see `why`).
+   * value is the number judged: the 7DADM for TMDL targets, the daily mean for agency bands.
+   */
+  function status(key, series, t, levels) {
+    var code = resolve(key);
+    if (!code) return { state: null, why: 'no published target at this gauge', target: null };
+    var days = series && series.t && series.v ? dailyStats(series) : (series || {});
+    var r = statusDays(code, days, t, levels), d = r.day ? days[r.day] : null;
+    var judged = r.state === 'ok' || r.state === 'warn' || r.state === 'over' || r.state === 'under';
+    return { state: judged ? r.state : null, why: judged ? null : r.state, sevenDadm: r.day ? sevenDadm(days, r.day) : null,
+      dailyMean: d ? d.mean : null, dailyMax: d ? d.max : null, value: judged ? r.value : null, target: judged ? r.target : (r.target && r.target.kind !== 'none' && r.target.kind !== 'unloaded' ? r.target : null), day: r.day };
+  }
+
   // Counts of status per day from day `a` to day `b` (inclusive keys): { days, judged, ok, warn, over, under, none, nodata, met }.
   // met = (ok + warn) / judged, the share of days with a target that stayed inside it.
   function summary(code, days, a, b, levels) {
     var c = { days: 0, judged: 0, ok: 0, warn: 0, over: 0, under: 0, none: 0, nodata: 0, met: null };
     for (var t = Date.parse(a + 'T20:00:00Z'); dayKey(t) <= b; t += DAY) {
-      var k = dayKey(t), s = days[k] ? status(code, days, t, levels) : { state: get(code, t, levels).kind === 'none' ? 'none' : 'nodata' };
+      var k = dayKey(t), s = days[k] ? statusDays(code, days, t, levels) : { state: info(code, t, levels).kind === 'none' ? 'none' : 'nodata' };
       c.days++; c[s.state]++;
       if (s.state === 'ok' || s.state === 'warn' || s.state === 'over' || s.state === 'under') c.judged++;
     }
@@ -185,5 +223,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, status: status, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });

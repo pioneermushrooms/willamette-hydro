@@ -1795,12 +1795,12 @@ async function links() {
   const SS = [[40.1, 40.1], [42.1, 41], [42.1, 41], [45.1, 43.2], [49.1, 46], [56.1, 51.1], [61.2, 54.1], [60.3, 54.1], [56.1, 52.3], [50, null], [50, null], [41, 41]];
   ['FOS', 'FAL'].forEach((c) => SS.forEach((x, m) => { const g = TT.get(c, mid(m), L); if (g.kind !== 'agency' || Math.abs(F(g.hi) - x[0]) > 0.15 || (x[1] == null ? g.lo !== null : Math.abs(F(g.lo) - x[1]) > 0.15)) bad.push(c + ' m' + (m + 1)); }));
   check(bad.length === 0, 'temp targets: CWMS BCLO / CGRO / SSFO / FALO bands equal 2024 NMFS BiOp Table 4.1-2 (and 2025 WFOP Tables NS-4, MCK-4) in every month; no minimum in Oct–Nov where the BiOp says "< 50 °F"' + (bad.length ? ' — ' + bad.join(', ') : ''));
-  const det = TT.get('DET', at('2026-07-15'), L), dex = TT.get('DEX', at('2026-07-15'), L), dexJan = TT.get('DEX', at('2026-01-15'), L);
+  const det = TT.get('DET', at('2026-07-15'), L), dex = TT.get('DEX', at('2026-07-15'), L), dexJan = TT.info('DEX', at('2026-01-15'), L);
   check(det.kind === 'agency' && det.metric === 'daily mean' && det.gauge === '14181500' && /NS-4/.test(det.src) && /BiOp/.test(det.src), 'temp targets: Detroit uses the agency band (BiOp / WFOP NS-4, daily average) at Niagara 14181500');
   check(dex.kind === 'tmdl' && dex.lo === null && Math.abs(dex.hi - 17.39) < 0.01 && dex.metric === '7DADM' && dex.gauge === '14150000' && dexJan.kind === 'none' && dexJan.hi === null && /No published temperature target/.test(dexJan.src),
     'temp targets: Dexter uses the ODEQ 2006 TMDL target (7DADM, Jul 17.4 °C); none published in January, said plainly');
-  check(TT.get('XXX', 0, L) === null && TT.get('CGR', at('2026-07-15'), {}).kind === 'unloaded' && TT.get('HCR', at('2026-07-15'), L).ref.label === 'USACE biological reference',
-    'temp targets: unknown code -> null; levels not loaded -> unloaded; reference bands returned but not judged');
+  check(TT.get('XXX', 0, L) === null && TT.info('CGR', at('2026-07-15'), {}).kind === 'unloaded' && TT.get('CGR', at('2026-07-15'), {}) === null && TT.get('DEX', at('2026-01-15'), L) === null && TT.get('HCR', at('2026-07-15'), L).ref.label === 'USACE biological reference',
+    'temp targets: get() null for an unknown key, for no published target, and before levels load (info() says which); reference bands returned but not judged');
   // Daily stats, 7DADM and status.
   const s = { t: [], v: [] }, t0 = Date.UTC(2026, 6, 1, 8);
   for (let h = 0; h < 10 * 24; h++) { s.t.push(t0 + h * 3600e3); s.v.push(15 + 2 * Math.sin((h % 24) / 24 * 2 * Math.PI) + (h >= 9 * 24 ? 3 : 0)); }
@@ -1811,8 +1811,14 @@ async function links() {
   check(st9.state === 'warn' && Math.abs(st9.value - 17) < 0.01 && st10.state === 'over' && Math.abs(st10.value - (17 * 6 + 20) / 7) < 0.01, 'temp targets: status warn just under the TMDL 7DADM (within 0.5 °C), over once a hot day lifts the 7-day average above 17.4 °C');
   const cg = {}, cgAt = (mean) => { cg['2026-07-15'] = { max: mean + 1, min: mean - 1, mean: mean }; return TT.status('CGR', cg, at('2026-07-15'), L).state; };   // band 12.3–16.2 °C
   const cgOk = cgAt(16.0), cgOver = cgAt(16.5), cgUnder = cgAt(12.0), cgFine = cgAt(14.0);
-  check(cgOk === 'warn' && cgOver === 'over' && cgUnder === 'under' && cgFine === 'ok' && TT.status('CGR', {}, at('2026-07-15'), L).state === 'nodata',
+  check(cgOk === 'warn' && cgOver === 'over' && cgUnder === 'under' && cgFine === 'ok' && TT.status('CGR', {}, at('2026-07-15'), L).state === null && TT.status('CGR', {}, at('2026-07-15'), L).why === 'nodata',
     'temp targets: agency band on the daily mean — within 0.5 °C (warn) / over / under / ok / no data');
+  // Board interface: keys (code, project id, below-dam USGS site, river station id) and status() from a raw series.
+  check(TT.resolve('DEX') === 'DEX' && TT.resolve('dexter') === 'DEX' && TT.resolve('lookout-point') === 'LOP' && TT.resolve('14150000') === 'DEX' && TT.resolve('14181500') === 'BCL' && TT.resolve('middle-fork-jasper') === null && TT.get('middle-fork-jasper', at('2026-07-15'), L) === null,
+    'temp targets: keys — project code, project id or below-dam USGS site; river gauges (e.g. Jasper) have no published target');
+  const raw = { t: s.t, v: s.v }, sr = TT.status('dexter', raw, Date.UTC(2026, 6, 10, 20), L), sj = TT.status('middle-fork-jasper', raw, Date.UTC(2026, 6, 10, 20), L);
+  check(sr.state === 'over' && Math.abs(sr.sevenDadm - (17 * 6 + 20) / 7) < 0.01 && sr.value === sr.sevenDadm && sr.target.metric === '7DADM' && Math.abs(sr.dailyMax - 20) < 0.01 && sj.state === null && /no published target/.test(sj.why),
+    'temp targets: status(key, raw 15-min series, t) -> state + 7DADM + daily mean/max; river gauge -> null state');
   // One year of real data: how often each dam met its target in 2026 (Jan 1 – Nov 30).
   const daysOf = (g) => { const o = {}; g.days.forEach((d, i) => { o[d] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); return o; };
   const sm = {}; Object.keys(TT.DAMS).forEach((c) => { sm[c] = TT.summary(c, daysOf(fx.gauges[TT.DAMS[c].gauge]), '2026-01-01', '2026-11-30', L); });
