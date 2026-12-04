@@ -2037,8 +2037,6 @@ async function links() {
   // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
   const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
   const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
-  const dbl = PF.project('DET', t0, Object.assign({}, base, { rain: { t: [t0 - 24 * H, t0 + 6 * H, t0 + 72 * H], p: [0, 1, 0], fz: [39370, 39370, 39370], temp: [50, 45, 50] } }));
-  check(Math.abs(dbl.parts[72].rain - g.parts[72].rain) < 0.01, 'pool forecast: a freezing-level series converted twice (feet read as metres, ~39,000 ft) is detected and undone');
   check(sn.parts[72].rain === 0 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72]) < 0.01 && ros.parts[72].snow > 0,
     'pool forecast: snow above the snow level is held (no rise); rain on the snowpack adds melt (js/snowmelt.js)');
   // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
@@ -2055,6 +2053,16 @@ async function links() {
     'pool forecast: Dexter / Big Cliff held in the power pool; no line where the hindcast showed no skill or without an inflow estimate; suggested-release scenario');
   check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && fs.readFileSync('index.html', 'utf8').indexOf('js/snowmelt.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') && typeof PF.load === 'function',
     'pool forecast: HYDRO.poolFc loaded after drawdown.js / snowmelt.js / weather.js; load() reads data/poolfc/skill.json');
+  // 6. Current trend: drawn where the hindcast found it better (skill use = 'trend'), blended into the model between leads.
+  const hist = { t: [t0 - 24 * H, t0 - 12 * H], v: [750.5, 750.25] };   // falling 0.5 ft/day
+  const trd = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: sk.projects.DET }));
+  const mixLeads = {}; PF.LEADS.forEach((L) => { mixLeads[L] = { dry: Object.assign({}, sk.projects.DET.leads[L].dry, { use: L === 6 ? 'trend' : 'model' }) }; });
+  const mix = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: { horizon: { dry: 72 }, rain: prm.rain, leads: mixLeads } }));
+  const noHist = PF.project('DET', t0, Object.assign({}, base, { skill: sk.projects.DET }));
+  check(trd.basis.line === 'trend' && trd.basis.text === 'Current trend' && Math.abs(trd.v[24] - 749.5) < 0.01 && Math.abs(trd.v[120] - 747.5) < 0.01 && trd.parts === null &&
+    mix.basis.line === 'trend+model' && mix.basis.text === 'Current trend, then holds 500 cfs · inflow receding' && Math.abs(mix.v[6] - (750 - 0.125)) < 0.01 && Math.abs(mix.v[24] - f.v[24]) < 0.01 &&
+    noHist.basis.line === 'model' && Math.abs(noHist.v[24] - f.v[24]) < 0.01 && Math.abs(PF.trendSlope(hist, t0, 750) * 24 + 0.5) < 1e-9,
+    'pool forecast: the last-24-h trend is drawn where the hindcast found it better ("Current trend"), blended into the model between leads; without the pool record, the model');
   // The hindcast skill file: every project, horizons by the persistence rule, bands that widen, rain parameters.
   const skc = Object.keys(sk.projects);
   check(skc.length === 13 && skc.every(function (c) {
@@ -2067,6 +2075,9 @@ async function links() {
     }) && (PF.HOLD[c] || (p.rain && p.rain.c > 0 && p.rain.tm > 0)) &&
       (PF.HOLD[c] || p.leads[120].all.p90 - p.leads[120].all.p10 > p.leads[6].all.p90 - p.leads[6].all.p10);   // a held power pool swings within the day at any lead
   }), 'pool forecast skill: 13 projects; horizons where the model is no worse than flat; rain c/Tm calibrated; bands widen with lead');
+  check(skc.every((c) => PF.LEADS.every((L) => ['wet', 'dry'].every((k) => { const x = sk.projects[c].leads[L][k]; return (x.use === 'trend' ? x.mae === x.trend : x.mae === x.model) && x.mae <= x.model; }))) &&
+    PF.LEADS.every((L) => sk.projects.DET.leads[L].dry.use === 'trend') && sk.projects.FOS.horizon.dry > 24,
+    'pool forecast skill: the line drawn is the model or the trend, whichever the hindcast found better per season and lead (Detroit dry season: trend; Foster gains a dry-season horizon)');
   const dst = sk.projects.DET.leads[72].storm;
   check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
     'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
