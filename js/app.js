@@ -255,7 +255,7 @@
     H.projects.forEach(function (p) {
       if (!p.gage && !p.lake) return;
       var a = prev.projects[p.id] || {}, b = next.projects[p.id] || (next.projects[p.id] = {});
-      ['gage', 'gageHt', 'lake'].forEach(function (k) {
+      ['gage', 'gageHt', 'gageTempC', 'lake'].forEach(function (k) {
         if (!next.sources.usgs.ok || b[k] == null) { if (a[k]) b[k] = a[k]; }
         else if (next.since) b[k] = H.spliceSeries(a[k], b[k], keepFrom);
       });
@@ -1066,26 +1066,8 @@
     return H.tdg.chipHTML(p.code, state.tdg ? state.tdg[p.code] : null, stamp);
   }
 
-  // ---- ODEQ 2006 TMDL temperature target (published level) -------------------
-  // Drawn only where a USGS temperature gauge sits directly below the project.
-  var ODEQ_AT = {
-    'middle-fork-jasper': { code: 'DEX', label: 'ODEQ 2006 TMDL target for DEX/LOP (published; applies at the dam tailwater, nearest gauge shown for context)' }
-  };
-  var odeqLoading = {};
-
-  function odeqEntry(stationId) {
-    var cfg = ODEQ_AT[stationId], LV = H.levels;
-    if (!cfg || !LV) return null;
-    var lv = LV.peekProjectLevels(cfg.code);
-    if (!lv) {
-      if (!odeqLoading[cfg.code]) {
-        odeqLoading[cfg.code] = true;
-        LV.fetchProjectLevels(cfg.code).then(function () { renderChart(false); renderDetails(); }, function () { odeqLoading[cfg.code] = 'failed'; renderChart(false); });
-      }
-      return { cfg: cfg, entry: null, loading: odeqLoading[cfg.code] === true };
-    }
-    return { cfg: cfg, entry: LV.pick(lv, LV.IDS.odeqTemp, Date.now()) };
-  }
+  // "lo–hi", "≤ hi" or "≥ lo" (°F values, one decimal).
+  function bandText(lo, hi) { return lo != null && hi != null ? fmt(lo, 1) + '–' + fmt(hi, 1) : hi != null ? '≤ ' + fmt(hi, 1) : lo != null ? '≥ ' + fmt(lo, 1) : '—'; }
 
   // ---- Estimated Lookout Point release (js/outflowest.js on js/outflowcheck.js) ----------------------
   // Loaded lazily (30 days of USACE hourly outflow and Dexter forebay, 15-min USGS DEXO and the two upstream
@@ -1270,12 +1252,7 @@
       if (tdg) h += '<section class="ws-sec"><h3>Total dissolved gas below the dam</h3>' + tdg + '</section>';
     } else {
       h += '<section class="ws-sec"><h3>NWS flood stages and forecast</h3>' + floodBlock(e, true) + '</section>';
-      var oq = ODEQ_AT[e.id] && H.levels && H.levels.peekProjectLevels(ODEQ_AT[e.id].code) ? odeqEntry(e.id) : null;
-      if (oq && oq.entry) {
-        var ov = H.levels.evalSeasonal(oq.entry, Date.now());
-        h += '<p class="flood-note">ODEQ 2006 TMDL temperature target for DEX/LOP today: <b>' + (ov == null ? 'none published for today' : fmt(H.cToF(ov), 1) + ' °F (' + fmt(ov, 1) + ' °C)') +
-          '</b> <span class="hint">published target at the dam tailwater; Jasper is the nearest gauge, shown for context.</span></p>';
-      }
+      // (The ODEQ temperature target is on the board's Temp °F column and the temperature trend; no separate line here.)
     }
     setHTML($('#ws-more-body'), h);
   }
@@ -1405,7 +1382,7 @@
 
   function renderList() {
     var none = '<span class="na">—</span>';
-    if (state.snap) loadOest();
+    if (state.snap) { loadOest(); loadTempTargets(); }
     setHTML($('#res-list'), H.projects.map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
@@ -1419,7 +1396,7 @@
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out) + belowCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
+        netCell(inn, out) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1430,8 +1407,60 @@
         cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '')) +
         cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
         (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
-        wxCells(gaugeWx(s)), null, null, (cat && cat !== 'none' ? fcatBadge(cat, '') : '') + rowAge([l]));
+        tempCell(s.id, d && d.tempC, 'USGS ' + s.site) + wxCells(gaugeWx(s)), null, null, (cat && cat !== 'none' ? fcatBadge(cat, '') : '') + rowAge([l]));
     }).join(''));
+  }
+
+  // ---- Water temperature against its target (js/temptargets.js) ----------------------------------------
+  // Levels for every dam's target are fetched once (CWMS location levels); the board and the trend redraw then.
+  var ttLoad = { started: false, done: false };
+  function loadTempTargets() {
+    var TT = H.tempTargets;
+    if (!TT || ttLoad.started) return;
+    ttLoad.started = true;
+    TT.load().then(function () {
+      ttLoad.done = true;
+      if (L && L._clear) L._clear();
+      state.strips = {};
+      renderList();
+      if (state.geom) renderChart(false);
+    });
+  }
+  // Δ °C of the live reading outside the target: + above hi (warm), − below lo (cold; agency bands only), 0 inside.
+  function tempDelta(tg, v) {
+    if (!tg || v == null) return null;
+    if (tg.hi != null && v > tg.hi) return v - tg.hi;
+    if (tg.kind === 'agency' && tg.lo != null && v < tg.lo) return v - tg.lo;
+    return 0;
+  }
+  // Tint weight 0..1: (|Δ| / 3 °C)², so ~1 °C off is barely tinted and 3 °C or more is full colour.
+  function tempTint(d) { return d == null ? 0 : Math.min(1, Math.pow(Math.abs(d) / 3, 2)); }
+  // Lookout Point / Detroit: their water reaches the gauge below Dexter / Big Cliff, shown on that row.
+  function tempVia(p) { var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
+  function tempSrc(tg) { return tg.kind === 'tmdl' ? 'ODEQ 2006 TMDL' : '2024 NMFS BiOp' + (tg.table ? ', ' + tg.table.replace(/;.*$/, '') : ''); }
+  function tempRange(tg) { return bandText(tg.kind === 'agency' ? tg.lo : null, tg.hi) + ' °C'; }
+
+  // Board cell: the live reading in °F, its text shaded by degrees off the target (amber warm, blue cold; red only when
+  // an agency band is exceeded by more than 2 °C, Apr–Oct); purple when stale. Plain where no target applies. Two-line tooltip.
+  // code: project code (dams) or station id (river gauges: no target). via: the dam whose gauge carries this one's water.
+  // Red applies Apr–Oct only: the agency winter floors (5 °C at Cougar in December) sit below normal winter releases,
+  // so out-of-range winter readings stay amber.
+  function tempRedSeason(t) {
+    var m = +new Date(t).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric' });
+    return m >= 4 && m <= 10;
+  }
+  function tempCell(code, s, siteLabel, via) {
+    var none = '<span class="na">—</span>';
+    if (via) return cell(none, '', 'Released through ' + via.name + ': its water temperature is on the ' + via.name + ' row' + (siteLabel ? ' (' + siteLabel + ')' : '') + '.');
+    var l = s && H.latest(s);
+    if (!l) return cell(none, '', siteLabel ? 'No water temperature reported at ' + siteLabel : 'No water-temperature gauge here');
+    var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null, st = TT && tg ? TT.status(code, s, now) : null;
+    var dF = function (c) { return fmt(H.cToF(c), 1) + ' °F'; }, d = tempDelta(tg, l.v), w = tempTint(d);
+    var cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? (tg.kind === 'agency' && d > 2 && tempRedSeason(now) ? 'tp-crit' : 'tp-warm') : d < 0 ? 'tp-cold' : '');
+    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') : 'within') + ' ' + tempRange(tg) + ' (' + (tg.metric === '7DADM' ? '7DADM ' : 'daily mean, ') + tempSrc(tg) + ')'
+      : (TT && !ttLoad.done && TT.DAMS[code] ? 'loading the temperature target' : 'no published temperature target here' + (TT && TT.DAMS[code] ? ' today' : '')));
+    var line2 = (st && st.sevenDadm != null ? '7DADM ' + dF(st.sevenDadm) + ' · ' : '') + (siteLabel || '') + ' · at ' + stamp(l.t) + (st && st.dailyMean != null ? ' · daily mean ' + dF(st.dailyMean) : '');
+    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + '\n' + line2) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
@@ -2051,17 +2080,18 @@
       for (var k = 0; k < ref.t.length; k++) if (ref.t[k] > start && ref.t[k] < end) { rt.push(ref.t[k]); rv.push(ref.v[k]); }
       var b = H.interpolate(ref, end); if (b != null) { rt.push(end); rv.push(b); }
     }
-    // ODEQ 2006 TMDL temperature target (published seasonal level, °C -> °F), Jasper only.
-    var tt = [], tv = [], tLabel = '', tNote = '';
+    // Water temperature target band from js/temptargets.js (lo / hi dashed) where one applies. River gauges have none
+    // today (targets are published for the water below the dams), so this draws nothing there.
+    var tt = [], tv = [], tlv = [], tLabel = '', tNote = '', tName = 'Target';
     if (param === 'temp') {
-      var oq = odeqEntry(e.id);
-      if (!oq) tNote = 'No ODEQ temperature target drawn: published targets apply at the dams, and no project sits directly above this gauge (e.g. Cottage Grove is far upstream of Goshen).';
-      else if (oq.loading) tNote = 'Loading ODEQ target…';
-      else if (!oq.entry) tNote = 'ODEQ target level unavailable.';
-      else {
-        H.levels.seasonalSeries(oq.entry, start, end).forEach(function (p) { tt.push(p[0]); tv.push(p[1] == null ? null : H.cToF(p[1])); });
-        tLabel = oq.cfg.label;
-        src += ' Dashed: ' + oq.cfg.code + '.Temp-Water.Inst.0.ODEQ-2006TMDL-Target (CWMS level, monthly steps).';
+      var tb = L.tempBand(e.id, start, end);
+      if (tb) {
+        tb.segs.forEach(function (sg, k) {
+          if (k && tb.segs[k - 1].t1 !== sg.t0) { tt.push(sg.t0); tv.push(null); tlv.push(null); }
+          tt.push(sg.t0, sg.t1); tv.push(sg.hi, sg.hi); tlv.push(sg.lo, sg.lo);
+        });
+        tLabel = 'Temperature target' + (tb.metric ? ' (' + tb.metric + ')' : '') + (tb.src ? ': ' + tb.src : '');
+        src += ' Dashed: temperature target band' + (tb.src ? ' (' + tb.src + ')' : '') + '.';
       }
     }
     // Reservoir layers: 30-yr statistics bands, published target, level lines (CWMS location levels).
@@ -2082,7 +2112,7 @@
     }
     return { e: e, res: res, start: start, end: end, now: now, t: t, v: v, q: q, rt: rt, rv: rv, unit: unit, dec: dec, title: title, src: src,
       lv: lv, stats: stats, target: target, tgtTip: tgtTip, levels: levels,
-      tt: tt, tv: tv, tLabel: tLabel, tNote: tNote,
+      tt: tt, tv: tv, tlv: tlv, tLabel: tLabel, tNote: tNote, tName: tName,
       param: param, fc: fc, issued: issued, bands: bands, fcNote: fcNote, peak: g && g.peak, long: long,
       fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz,
       loading: long ? hLoading : !state.snap, histError: long && hist && !hist.loading ? hist.error : null };
@@ -2127,7 +2157,7 @@
     msg.hidden = true;
 
     var inView = function (arr, ts) { return M.zoomed ? arr.filter(function (v, k) { return ts[k] >= M.start && ts[k] <= M.end; }) : arr; };
-    var vals = inView(M.v, M.t).concat(M.rv, M.fc.v, M.tv.filter(function (v) { return v != null; }));
+    var vals = inView(M.v, M.t).concat(M.rv, M.fc.v, M.tv.concat(M.tlv).filter(function (v) { return v != null; }));
     if (!vals.length) vals = M.v.slice();
     var inWin = function (p) { return p[0] >= M.start && p[0] <= M.end && p[1] != null; };
     // 30-yr bands do not stretch the axis (their extremes can follow one unusual year); they are clipped.
@@ -2222,17 +2252,20 @@
       s += '<text class="ref-label" x="' + (W - mr - 6) + '" y="' + (above ? ry - 6 : ry + 14).toFixed(1) + '" text-anchor="end">RULE CURVE ' + fmt(M.rv[M.rv.length - 1], 1) + ' ft</text>';
     }
     if (M.tt.length) {
-      var td = '', pen = false;
-      for (var ti = 0; ti < M.tt.length; ti++) {
-        if (M.tv[ti] == null) { pen = false; continue; }
-        td += (pen ? 'L' : 'M') + x(M.tt[ti]).toFixed(1) + ' ' + y(M.tv[ti]).toFixed(1); pen = true;
-      }
-      s += '<path class="tgt-line" d="' + td + '"/>';
-      var lastT = null;
-      for (var tj = M.tv.length - 1; tj >= 0; tj--) if (M.tv[tj] != null) { lastT = M.tv[tj]; break; }
-      if (lastT != null) {
-        var tyy = y(lastT), tAbove = tyy - mt > 18;
-        s += '<text class="tgt-label" x="' + (W - mr - 6) + '" y="' + (tAbove ? tyy - 6 : tyy + 14).toFixed(1) + '" text-anchor="end">ODEQ TARGET ' + fmt(lastT, 1) + ' °F</text>';
+      var tPath = function (vs) {
+        var td = '', pen = false;
+        for (var ti = 0; ti < M.tt.length; ti++) {
+          if (vs[ti] == null) { pen = false; continue; }
+          td += (pen ? 'L' : 'M') + x(M.tt[ti]).toFixed(1) + ' ' + y(vs[ti]).toFixed(1); pen = true;
+        }
+        return td ? '<path class="tgt-line" d="' + td + '"/>' : '';
+      };
+      s += tPath(M.tv) + tPath(M.tlv);
+      var lastT = null, lastL = null;
+      for (var tj = M.tt.length - 1; tj >= 0; tj--) if (M.tv[tj] != null || M.tlv[tj] != null) { lastT = M.tv[tj]; lastL = M.tlv[tj]; break; }
+      if (lastT != null || lastL != null) {
+        var tyy = y(lastT != null ? lastT : lastL), tAbove = tyy - mt > 18;
+        s += '<text class="tgt-label" x="' + (W - mr - 6) + '" y="' + (tAbove ? tyy - 6 : tyy + 14).toFixed(1) + '" text-anchor="end">' + esc(M.tName.toUpperCase()) + ' ' + bandText(lastL, lastT) + ' °F</text>';
       }
     }
     s += layerSVG(M, x, y, ml, pw, mt, ph);
@@ -2293,9 +2326,11 @@
       if (rNow != null) stats += '<div><dt>vs rule curve</dt><dd>' + signed(M.v[n - 1] - rNow, 1) + ' ft</dd></div>';
     }
     if (M.tt.length) {
-      var tNow = null;
-      for (var tk = 0; tk < M.tt.length; tk++) if (M.tt[tk] <= M.t[n - 1] && M.tv[tk] != null) tNow = M.tv[tk];
-      if (tNow != null) stats += '<div><dt>vs ODEQ target</dt><dd>' + signed(M.v[n - 1] - tNow, 1) + ' °F</dd></div>';
+      var tNow = null, lNow = null, vN = M.v[n - 1];
+      for (var tk = 0; tk < M.tt.length; tk++) if (M.tt[tk] <= M.t[n - 1] && (M.tv[tk] != null || M.tlv[tk] != null)) { tNow = M.tv[tk]; lNow = M.tlv[tk]; }
+      // Above the band: + over the top; below it: − under the bottom; inside: 'within'.
+      var dv = tNow != null && vN > tNow ? vN - tNow : lNow != null && vN < lNow ? vN - lNow : null;
+      if (tNow != null || lNow != null) stats += '<div><dt>vs ' + esc(M.tName.replace(/^Target$/, 'target')) + '</dt><dd>' + (dv == null ? (lNow != null ? 'within' : 'at or below') : signed(dv, 1) + ' °F') + '</dd></div>';
     }
     if (M.fc.t.length > 1) {
       var pk = 1;
@@ -2403,9 +2438,9 @@
         if (g.M.param === 'temp') {
           extra = '<br><b class="rd-v">' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C</b>' + extra;
           if (g.M.tt.length) {
-            var tvv = null;
-            for (var q2 = 0; q2 < g.M.tt.length; q2++) if (g.M.tt[q2] <= g.M.t[i]) tvv = g.M.tv[q2];
-            if (tvv != null) extra += '<br><span class="rd-lab">ODEQ target</span> <b class="rd-v">' + fmt(tvv, 1) + ' °F' + '</b>';
+            var tvv = null, tlo = null;
+            for (var q2 = 0; q2 < g.M.tt.length; q2++) if (g.M.tt[q2] <= g.M.t[i]) { tvv = g.M.tv[q2]; tlo = g.M.tlv[q2]; }
+            if (tvv != null || tlo != null) extra += '<br><span class="rd-lab">' + esc(g.M.tName) + '</span> <b class="rd-v">' + bandText(tlo, tvv) + ' °F' + '</b>';
           }
         }
         html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
@@ -2693,6 +2728,8 @@
     sd.lines.forEach(function (l) { l.t.forEach(function (t, i) { if (t >= M.start && t <= M.end) vals.push(l.v[i]); }); });
     if (!vals.length) return wrap('<p class="na st-msg">no readings in this window</p>', sd.src);
     if (def.ref) vals.push(def.ref);
+    var band = sd.band && sd.band.segs ? sd.band.segs.filter(function (b) { return b.t1 > M.start && b.t0 < M.end; }) : [];
+    band.forEach(function (b) { if (b.lo != null) vals.push(b.lo); if (b.hi != null) vals.push(b.hi); });
     var bars = sd.lines.some(function (l) { return l.bars; });
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
     if (bars) { lo = 0; hi = Math.max(hi, 0.02); }   // rain bars stand on zero
@@ -2733,6 +2770,11 @@
     }
     if (fzOn) svg += fzZone(xn, ml, pw, mt, ph, 'st-hatch-' + def.key, false);
     if (def.ref) svg += '<line class="st-ref" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(def.ref).toFixed(1) + '" y2="' + y(def.ref).toFixed(1) + '"/><text class="st-ref-lab" x="' + (ml + pw - 4) + '" y="' + (y(def.ref) - mt < 12 ? y(def.ref) + 11 : y(def.ref) - 3).toFixed(1) + '" text-anchor="end">' + esc(def.refLabel) + '</text>';
+    // Temperature target band: lo / hi dashed, one step per day (js/layers.js tempBand).
+    band.forEach(function (b) {
+      var xa = x(Math.max(b.t0, M.start)).toFixed(1), xb = x(Math.min(b.t1, M.end)).toFixed(1);
+      [b.lo, b.hi].forEach(function (v) { if (v != null) svg += '<line class="st-tband" x1="' + xa + '" x2="' + xb + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>'; });
+    });
     sd.lines.forEach(function (l) {
       var i0 = Math.max(0, lastIndexBefore(M.start, l.t)), i1 = Math.min(l.t.length - 1, lastIndexBefore(M.end, l.t) + 1), d = '';
       if (l.bars) {
@@ -2771,6 +2813,8 @@
     var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;
     var lines = view.sd.lines.filter(function (l) { return ahead ? l.fc : !l.fc; });
     if (!lines.length) return [{ lab: '', val: ahead ? 'no forecast' : '—' }];
+    var bseg = view.sd.band && view.sd.band.segs ? view.sd.band.segs.filter(function (b) { return b.t0 <= t && t < b.t1; })[0] : null;
+    var tgt = bseg ? [{ lab: 'Target', val: bandText(bseg.lo, bseg.hi) + ' ' + view.def.unit }] : [];
     return lines.map(function (l) {
       var v = null;
       if (l.fc && !l.bars) v = H.interpolate(l, t);   // forecast lines (~6-hourly) read linearly between their points
@@ -2783,7 +2827,7 @@
       // Flows: short series name (Outflow / Inflow) as a muted label; precipitation: the value only.
       var lab = view.def.key === 'precip' ? '' : l.label.replace(/^Computed inflow/, 'Inflow').replace(/\s*forecast.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
       return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—' };
-    });
+    }).concat(tgt);
   }
 
   function syncStrips(t) {

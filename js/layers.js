@@ -181,8 +181,8 @@
           .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-gh', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
       } else p = Promise.resolve({ lines: [], src: 'No public gage height below ' + e.name + '.' });
     } else if (res && (key === 'temp' || key === 'turb')) {
-      var bd = BELOW_DAM[e.code];
-      p = bd ? usgs(bd.site, key, start, end).then(function (r) { return one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]); })
+      var bd = belowSite(e.code, key);
+      p = bd ? usgs(bd.site, key, start, end).then(function (r) { return withBand(one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]), key, e.code, start, end); })
         : Promise.resolve({ lines: [], src: 'No USGS gage below ' + e.name + ' is configured on this site.' });
     } else if (res && key === 'tdg') {
       p = TDG[e.code] ? cwms({ name: TDG[e.code], unit: '%' }, start, end).then(function (r) { return one(r, 'TDG', 'st-a', 'USACE CWMS ' + TDG[e.code]); })
@@ -201,11 +201,40 @@
       });
     } else if (!res && PCODE[key]) {
       var lbl = { flow: 'Discharge', stage: 'Gage height', temp: 'Water temp', turb: 'Turbidity' }[key];
-      p = usgs(e.site, key, start, end).then(function (r) { return one(r, lbl, 'st-a', 'USGS ' + e.site + ', ' + PCODE[key]); });
+      p = usgs(e.site, key, start, end).then(function (r) { return withBand(one(r, lbl, 'st-a', 'USGS ' + e.site + ', ' + PCODE[key]), key, e.id, start, end); });
     } else p = Promise.resolve({ lines: [], src: 'unknown layer' });
     p = p.then(function (r) { r.empty = !r.lines.length; return r; }, function (err) { delete cache[ck]; return { lines: [], src: '', empty: true, error: err.message || 'failed' }; });
     cache[ck] = { at: Date.now(), p: p };
     return p;
+  }
+
+  /*
+   * Water temperature target band (°F) over [start, end] from js/temptargets.js (get(key, t) -> { kind, lo, hi, metric,
+   * src } in °C, or null): one value per Pacific day, runs of equal days merged. TMDL targets have hi only (lo is
+   * drawn for agency bands only).
+   * -> { segs: [{ t0, t1, lo, hi }], metric, src } or null (no module, or no target in the window).
+   */
+  function tempBand(code, start, end) {
+    var TT = H.tempTargets;
+    if (!TT || !TT.get || !code || !(end > start)) return null;
+    var segs = [], src = '', metric = '', PST = 8 * HOUR;
+    for (var d = Math.floor((start - PST) / DAY) * DAY + PST; d < end; d += DAY) {
+      var g = TT.get(code, d + DAY / 2);
+      if (!g || (g.lo == null && g.hi == null)) continue;
+      var lo = g.lo == null || g.kind === 'tmdl' ? null : H.cToF(g.lo), hi = g.hi == null ? null : H.cToF(g.hi);
+      var a = Math.max(d, start), b = Math.min(d + DAY, end), last = segs[segs.length - 1];
+      if (last && last.t1 === a && last.lo === lo && last.hi === hi) last.t1 = b;
+      else segs.push({ t0: a, t1: b, lo: lo, hi: hi });
+      src = g.src || src; metric = g.metric || metric;
+    }
+    return segs.length ? { segs: segs, metric: metric, src: src } : null;
+  }
+
+  // Water temperature strips: the target band (drawn dashed) where one applies.
+  function withBand(r, key, code, start, end) {
+    var b = key === 'temp' ? tempBand(code, start, end) : null;
+    if (b) { r.band = b; r.src += '; dashed: target' + (b.metric ? ' (' + b.metric + ')' : '') + (b.src ? ', ' + b.src : ''); }
+    return r;
   }
 
   // Adds the NWRFC inflow forecast (f: js/inflowfc.js result) to an inflow / outflow strip result.
@@ -224,11 +253,19 @@
     return r;
   }
 
+  // USGS gauge below a dam for a strip: BELOW_DAM, or for water temperature the gauge js/temptargets.js judges (all 13
+  // dams; Lookout Point and Detroit share Dexter's and Big Cliff's).
+  function belowSite(code, key) {
+    if (BELOW_DAM[code]) return BELOW_DAM[code];
+    var d = key === 'temp' && H.tempTargets && H.tempTargets.DAMS[code];
+    return d ? { site: d.gauge, name: d.gaugeName } : null;
+  }
+
   // Why a strip cannot have data for this entity (known without fetching), or null.
   function unavailable(e, key) {
     if (e.kind === 'reservoir') {
       if (key === 'precip' && !(H.weather && H.weather.BASINS[e.code])) return 'No basin weather points configured for ' + e.name + '.';
-      if ((key === 'temp' || key === 'turb') && !BELOW_DAM[e.code]) return 'No USGS gage below ' + e.name + ' is configured for water temperature or turbidity.';
+      if ((key === 'temp' || key === 'turb') && !belowSite(e.code, key)) return 'No USGS gage below ' + e.name + ' is configured for water temperature or turbidity.';
       if (key === 'gageht' && !e.gage && !e.tail) return 'No public gage height or tailwater series below ' + e.name + '.';
       if (key === 'tdg' && !TDG[e.code]) return 'No public TDG series below ' + e.name + ' (published for Dexter and Cougar only).';
     }
@@ -244,6 +281,6 @@
   return {
     LEVELS: LEVELS, TARGETS: TARGETS, BELOW_DAM: BELOW_DAM, TDG: TDG, PCODE: PCODE,
     CHART_TOGGLES: CHART_TOGGLES, STRIPS: STRIPS, _clear: function () { Object.keys(cache).forEach(function (k) { delete cache[k]; }); },
-    isOn: isOn, setOn: setOn, levelValues: levelValues, targetFor: targetFor, unavailable: unavailable, stripsFor: stripsFor, load: load, withInflowFc: withInflowFc, _cache: cache
+    isOn: isOn, setOn: setOn, levelValues: levelValues, targetFor: targetFor, unavailable: unavailable, stripsFor: stripsFor, load: load, withInflowFc: withInflowFc, tempBand: tempBand, _cache: cache
   };
 });
