@@ -1,4 +1,4 @@
-name: probe (temporary) outlet ratings
+name: probe (temporary) outlet ratings v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
