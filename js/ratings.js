@@ -31,9 +31,8 @@
   var TTL_MS = 7 * 24 * 3600 * 1000;
   var CACHE_PREFIX = 'wvhd:rating:v1:';
   var CODES = ['LOP', 'HCR', 'DEX', 'FAL', 'GPR', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'BCL', 'FOS'];
-  // Spillway ratings verified for these eight; Fall Creek and Blue River list only storage and area
-  // (CWMS ids follow the same pattern but were not verified from this environment).
-  var SPILLWAY_CODES = ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'FRN', 'COT', 'DOR'];
+  // Free-flow spillway ratings verified for all 13 (DET, BCL, FOS, FAL, BLU added 2026-12-04).
+  var SPILLWAY_CODES = ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'FRN', 'COT', 'DOR', 'DET', 'BCL', 'FOS', 'FAL', 'BLU'];
 
   // ---- Catalog (verified live 2026-10-30) --------------------------------------
   // Ratings that CWMS lists but answers with HTTP 500 are recorded as unavailable.
@@ -49,9 +48,12 @@
     { key: 'spillway', label: 'Spillway (free flow)', id: function (c) { return c + '-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP'; },
       codes: SPILLWAY_CODES },
     { key: 'spillwayGated', label: 'Spillway gates (2-D)', id: function (c) { return c + '-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP'; },
-      codes: ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'FRN'] },
+      codes: ['LOP', 'HCR', 'DEX', 'GPR', 'CGR', 'FRN', 'DET', 'BCL', 'FOS', 'FAL', 'BLU'] },
     { key: 'ro', label: 'Regulating outlets (2-D)', id: function (c) { return c + '-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP'; },
-      codes: ['LOP', 'HCR', 'GPR', 'FRN', 'COT', 'DOR'] },
+      codes: ['LOP', 'HCR', 'GPR', 'FRN', 'COT', 'DOR', 'FAL'] },
+    { key: 'roUpper', label: 'Upper regulating outlets (2-D)', id: function () { return 'DET-RegulatingOutlets-Upper.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['DET'] },
+    { key: 'roBlu1', label: 'Reg. outlets, 1 gate (2-D)', id: function () { return 'BLU-RegOutlet.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['BLU'] },
+    { key: 'roBlu2', label: 'Reg. outlets, 2 gates (2-D)', id: function () { return 'BLU-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['BLU'] },
     { key: 'roCgr', label: 'Regulating outlets (2-D)', id: function () { return 'CGR-RegOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['CGR'] },
     { key: 'ro1', label: 'Reg. outlets, 1 gate (2-D)', id: function () { return 'CGR-RegulatingOutlets-1Gate.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['CGR'] },
     { key: 'ro2', label: 'Reg. outlets, 2 gates (2-D)', id: function () { return 'CGR-RegulatingOutlets-2Gates.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['CGR'] },
@@ -65,14 +67,18 @@
   // 2-gate rating is the one that covers both gates. (Per-gate opening series exist in CWMS but are publicly empty, so a
   // check against logged openings and outflow was not possible.)
   var GATES = {
-    spillwayGated: { LOP: 5, HCR: 4, DEX: 7, GPR: 2, CGR: 2, FRN: null },
-    ro: { LOP: 4, HCR: 2, GPR: 2, FRN: 4, COT: 3, DOR: 5 },
-    roCgr: { CGR: 2 }, ro1: { CGR: 2 }, ro2: { CGR: 2 }, sluice: { FRN: 1 }
+    spillwayGated: { LOP: 5, HCR: 4, DEX: 7, GPR: 2, CGR: 2, FRN: null, DET: 6, BCL: 3, FOS: 4, FAL: null, BLU: 2 },
+    ro: { LOP: 4, HCR: 2, GPR: 2, FRN: 4, COT: 3, DOR: 5, FAL: 2 },
+    roCgr: { CGR: 2 }, ro1: { CGR: 2 }, ro2: { CGR: 2 }, sluice: { FRN: 1 },
+    roUpper: { DET: null }, roBlu1: { BLU: 2 }, roBlu2: { BLU: 2 }
   };
+  // Ratings that already cover every gate of the structure (BLU-RegulatingOutlets is exactly twice BLU-RegOutlet, as
+  // CGR-RegulatingOutlets-2Gates is twice the 1-gate rating).
+  var TOTAL_KEYS = { ro2: true, roBlu2: true };
   // -> { n (gates, or null if unknown), total (true: the rating already covers all n gates) }
   function gateInfo(key, code) {
     var g = GATES[key], n = g && g.hasOwnProperty(code) ? g[code] : null;
-    return { n: n, total: key === 'ro2' };
+    return { n: n, total: !!TOTAL_KEYS[key] };
   }
 
   var UNAVAILABLE = {
@@ -82,7 +88,10 @@
       'DEX-RegulatingOutlets': 'listed in CWMS but returns HTTP 500',
       'COT-Spillway.Opening': 'listed in CWMS but returns HTTP 500',
       'DOR-Spillway.Opening': 'listed in CWMS but returns HTTP 500',
-      'CGR-RegulatingOutlets.Opening': 'base id returns HTTP 500 (1-gate / 2-gate / RegOutlets variants shown)'
+      'CGR-RegulatingOutlets.Opening': 'base id returns HTTP 500 (1-gate / 2-gate / RegOutlets variants shown)',
+      'DET-RegulatingOutlets': 'base and -Lower ids return HTTP 500 (the -Upper rating is shown); checked 2026-12-04',
+      'DET-Spillbay / BCL-Spillbay / FOS-Spillbay': 'return HTTP 500 (the -Spillway ratings are shown)',
+      'BLU-RegOutlets': 'returns HTTP 500 (BLU-RegOutlet and BLU-RegulatingOutlets are shown)'
     }
   };
 

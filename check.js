@@ -325,7 +325,7 @@ console.log('ratings');
   check(RT.cwmsDefs('area', 'DEX').length === 0 && RT.cwmsDefs('area', 'LOP').length === 1 && RT.cwmsDefs('storage', 'DEX').length === 1, 'ratings: catalog (no DEX area)');
   const allR = RT.allDefs();
   check(allR.filter((d) => d.group === 'storage').length === 13 && allR.filter((d) => d.group === 'area').length === 11 &&
-    allR.filter((d) => d.key === 'spillway').length === 8 && allR.filter((d) => d.group === 'usgs').length === 16, 'ratings: catalog counts storage 13 / area 11 (none published for DEX, BCL) / spillway 8 / USGS 16 (7 river gauges + 9 below-dam gages)');
+    allR.filter((d) => d.key === 'spillway').length === 13 && allR.filter((d) => d.group === 'usgs').length === 16, 'ratings: catalog counts storage 13 / area 11 (none published for DEX, BCL) / spillway 13 / USGS 16 (7 river gauges + 9 below-dam gages)');
 }
 
 // ---- 2f. TDG, SNOTEL, ODEQ (fixtures) -----------------------------------------------------
