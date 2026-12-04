@@ -2171,3 +2171,16 @@ html, body { overflow-x: clip; }
   .sc3-detail .sc3-kv { position: sticky; left: 8px; width: calc(100vw - 52px); }
   .sc3-kv dd { overflow-wrap: anywhere; }
 }
+
+/* Board: water temperature column (after gage / stage), coloured against its target (text colour only) */
+.ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(44px, 0.5fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(44px, 0.45fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
+.ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(112px, 1.2fr) minmax(50px, 0.55fr) minmax(80px, 0.8fr) minmax(48px, 0.55fr) minmax(62px, 0.6fr) minmax(44px, 0.45fr) minmax(118px, 1fr) minmax(98px, 0.8fr); }
+.ws-board .ws-group { min-width: 850px; }
+@media (max-width: 420px) {
+  .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 124px 100px; }
+  .ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(118px, 1.2fr) 46px 80px 50px 56px 44px 128px 104px; }
+}
+.ws-v.tp-warn { color: var(--warn); } .ws-v.tp-over { color: var(--crit); font-weight: 700; }
+
+/* Trend strips: water temperature target band (lo / hi), dashed like the main chart's target line */
+.st-tband { stroke: #e070ff; stroke-width: 1.2; stroke-dasharray: 5 4; }

@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the water temperature column and target band (branch `claude/ui-water-temp`; before/after in docs/previews/README.md) and decide whether to merge. It runs on a stub until js/temptargets.js lands. Interface assumed: `get(code, t)` -> `{ lo, hi, metric, src }` in °C; code = project code (DEX…) for dams, the station id (`middle-fork-jasper`) for river gauges; `status(tg, valueC)` and `sevenDADM(series, now)` are optional, with built-in fallbacks — (area: owner / data)
 - [ ] Review the compact Schedule page (branch `claude/ui-schedule-compact`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Scores: Cougar (15% miss) and Detroit (14%) miss most — Cougar in April (the schedule drafts toward the 1,520 ft injunction target while USACE held ~365 cfs and refilled), Detroit in floods (USACE stores, the schedule passes inflow) and in November (the schedule drafts faster). The target-date grade is low everywhere (USACE runs far from the rule curves/targets). Worth deciding whether Cougar's spring target should follow the WFOP delayed-refill window — (area: schedule)
 - [ ] Review the basin-map dam glyphs (branch `claude/ui-map-dams`; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)

@@ -1,5 +1,40 @@
 # Previews
 
+## Water temperature on the board and the trend (branch `claude/ui-water-temp`, for review)
+
+Mock: USGS 00010 at the below-dam gauges and at Jasper. `js/temptargets.js` (data session) has not landed yet, so a
+stub stands in: `get(code, t) -> { lo, hi, metric, src }` in °C, with Dexter 10–13, Big Cliff 9–12, Foster 9–13,
+Cougar 8–11.5, Hills Creek 8–11, and Jasper ≤ 13. The before shots are origin/main.
+
+| | Before | After |
+|---|---|---|
+| Board, reservoirs (desktop) | ![](water-temp-board-desktop-before.png) | ![](water-temp-board-desktop-after.png) |
+| Board, river gauges (desktop) | ![](water-temp-gauges-desktop-before.png) | ![](water-temp-gauges-desktop-after.png) |
+| Board, phone (390 px, scrolled to the column) | ![](water-temp-board-phone-scrolled-before.png) | ![](water-temp-board-phone-scrolled-after.png) |
+| Dexter trend, "Water temp below dam" strip on | ![](water-temp-trend-dex-desktop-before.png) | ![](water-temp-trend-dex-desktop-after.png) |
+| Jasper, main chart on Temp | ![](water-temp-trend-jasper-desktop-before.png) | ![](water-temp-trend-jasper-desktop-after.png) |
+| Jasper, phone | | ![](water-temp-trend-jasper-phone-after.png) |
+
+- **Board column "Temp °F".** It sits after Gage ft (reservoirs: the gauge just below the dam) and after Stage ft
+  (rivers), before rain. It is 44 px wide.
+  - Text colour only: plain when in range or when no target applies; amber when outside the target; red and bold
+    when more than 0.5 °C above it. Stale readings are purple, as elsewhere.
+  - Two-line tooltip:
+    - "Target 10.0–13.0 °C (50.0–55.4 °F) as daily value · source — well above target"
+    - "7DADM … · now 14.1 °C at … · USGS 14150000 DEXO"
+  - A dash means no gauge with temperature. Lookout Point, Green Peter and Detroit release into a pool, so their row
+    shows tailwater (TW) and a dash.
+  - The judged value is the 7DADM when the target's `metric` says 7DADM, else the latest reading.
+- **Trend recorder.** Water temperature was already a selectable strip ("Water temp below dam" for reservoirs, "Water
+  temp" for rivers).
+  - It now draws the target band as dashed lo / hi lines, one step per Pacific day, and the hover readout adds
+    "Target lo–hi °F".
+  - On a river gauge's Temp main chart the band replaces the single ODEQ line: legend, right-hand label "TARGET ≤ 55.4
+    °F", stats "vs target" (+ over the top, − under the bottom, or "within"), and readout.
+  - Without `js/temptargets.js` the old ODEQ line at Jasper is kept as the fallback.
+- **Removed:** the separate "ODEQ 2006 TMDL temperature target for DEX/LOP today" line in Jasper's details.
+- **Not added:** no status card, no map colour, and temperature stays out of the dam status lights.
+
 ## Schedule, compact (branch `claude/ui-schedule-compact`, for review)
 
 Mock: today's issued schedule (real data) plus Detroit, Big Cliff and Foster, the Mehama and Jefferson checkpoints and

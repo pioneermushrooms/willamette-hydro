@@ -611,6 +611,7 @@
         if (!p.gage || !snap.projects[p.id]) return;
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
         snap.projects[p.id].gageHt = (parsed[p.gage.site] || {}).stage || null;   // gage height (ft), same gage
+        snap.projects[p.id].gageTempC = (parsed[p.gage.site] || {}).tempC || null;   // water temperature (°C), same gage
       });
       snap.sources.usgs.ok = true;
     }, function (err) {
