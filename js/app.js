@@ -3111,6 +3111,24 @@
 
   // Lets other pages open a point in the Trend Recorder.
   H.trend = {
+    // For the Compare view: the board's status for a site (same light as the map / board), or null before data.
+    status: function (id) { var e = byId[id]; return e && state.snap ? statusOf(e) : null; },
+    // Governing target (injunction / IRRM target below the rule curve, else the rule curve) over [a, b]:
+    // { t, v, label, short, kind } or null. A published target is drawn from its seasonal level.
+    govSeries: function (id, a, b) {
+      var p = byId[id];
+      if (!p || p.kind !== 'reservoir') return null;
+      var g = govTarget(p), d = projData(p);
+      if (!g) return null;
+      var out = { t: [], v: [], label: g.label, short: govShort(g), kind: g.kind, now: g.v };
+      if (g.kind === 'rule') { var r = d && d.rule; if (r) r.t.forEach(function (t, i) { if (t >= a - DAY && t <= b + DAY && r.v[i] != null) { out.t.push(t); out.v.push(r.v[i]); } }); }
+      else {
+        var lv = H.levels.peekProjectLevels(p.code), tg = lv && H.layers.targetFor(p.code, lv), en = tg ? H.levels.pick(lv, tg.id, Date.now()) : null;
+        if (en) H.levels.seasonalSeries(en, a - DAY, b + DAY).forEach(function (q) { if (q[1] != null) { out.t.push(q[0]); out.v.push(q[1]); } });
+      }
+      if (!out.t.length) { out.t = [a, b]; out.v = [g.v, g.v]; }
+      return out;
+    },
     // Pool forecast for the Compare view (same inputs and projection as the trend chart), clipped at `until`.
     poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
     open: function (id, range) {

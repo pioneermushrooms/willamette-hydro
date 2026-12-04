@@ -1,5 +1,46 @@
 # Previews
 
+## Compare, for live monitoring (branch `claude/ui-compare-2`, for review)
+
+Mock: pools with different rates (LOP −0.12 ft/hr, GPR +0.08, DET +0.05, others slow), release steps at LOP (1,300 → 3,000)
+and GPR (1,200 → 800), rain on the way, a flow peak at the gauges. Range 3 d.
+
+| | |
+|---|---|
+| 4 sites, same span (default) | ![](compare2-four.png) |
+| 4 sites, fit each | ![](compare2-four-fit.png) |
+| 9 sites (3 columns) | ![](compare2-nine.png) |
+| All dams (13) | ![](compare2-all.png) |
+| All dams + all gauges (20) | ![](compare2-allboth.png) |
+| Phone (the 4th panel draws when scrolled into view) | ![](compare2-phone.png) |
+
+- **Sites:** no limit. "All dams" and "All gauges" add or remove a whole set. Grid by count: 1–8 sites in 2 columns,
+  9 or more in 3, one column on a phone. Panels fill the width.
+- **Header, stable:** the name (in the board's status colour) and the age of the latest reading (purple when stale) on
+  one line. Below it, one fixed row of values: Pool · vs tgt · ft/hr · Net · Out · In · +24 h · Rain.
+  - Cells are tabular and fixed-width and never wrap. Narrower panels drop the later cells by panel width (container
+    queries), not by content, so nothing moves as values change.
+  - Under the crosshair the row shows the values at that time.
+- **Scales:**
+  - "Same span" (default): every pool panel shows the same number of feet, the largest any shown panel needs, centred
+    on its own data. Equal slopes are equal ft/hr.
+  - "Fit each" restores per-panel fit.
+  - Rain uses one in/h scale for all panels; "Shared cfs" puts every flow strip on one scale.
+- **Actionable:**
+  - The governing target (injunction / IRRM target, else the rule curve, as on the board) is drawn dashed, or shown as
+    "RULE 819.6 ft ↑" at the edge when out of range.
+  - "vs tgt" turns amber more than 10 ft off (the board's threshold) and red when the pool crossed it in the last 24 h.
+  - ft/hr turns amber when well above the panel's usual rate (2× the median 6-h slope in the window).
+  - Net cfs: + filling, − drafting.
+  - A dot and value mark the latest pool; the latest inflow / outflow values sit at the strip ends.
+  - ▲▼ ticks mark release changes on the outflow, using the alert rule (≥ 50 cfs and ≥ 20 %). Hover for "Release 1,300
+    → 3,000 cfs, 14:00".
+  - The pool forecast stays (dashed + band), plus a "+24 h" value.
+- **Smooth:** the 3-min poll recomputes and redraws only the panels on screen and updates the header text in place,
+  with no re-layout. Measured in the mock: 4 panels 6–12 ms, 13 panels ~20 ms, 20 panels ~31 ms.
+  - Page ready with "All dams": ~4.9 s, nearly all of it the Overview's own first data load (the same with 4 panels).
+  - 30 d fetches only for panels on screen and caches them for 30 min.
+
 ## Past years: water temperature, gage height, water-supply class (branch `claude/ui-pastyears-metrics`, for review)
 
 Mock: Detroit, with seasonal USGS daily values for 2024–2026 (lake level, water temperature below Big Cliff) and the

@@ -2282,8 +2282,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   ctx.self = ctx; vm.runInNewContext(src, ctx);
   const C = ctx.HYDRO.views.compare;
   check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'DET,LOP,JASPER' && C._readSites('#/compare', '["CGR","FOS"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'DET,GPR,LOP,CGR' &&
-    C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 8 && Object.keys(C.SITES).length === 13 + D.stations.length,
-    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, at most 8), else localStorage, else DET / GPR / LOP / CGR; 13 projects + river gauges offered');
+    C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 10 && Object.keys(C.SITES).length === 13 + D.stations.length,
+    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else DET / GPR / LOP / CGR; 13 projects + river gauges offered');
   const s1 = C._scale([768.3, 768.5], [819.6], 1), s2 = C._scale([355.2, 355.25], [353.5], 1);
   check(s1.hi - s1.lo < 1.3 && !s1.inRef && s2.inRef && s2.lo < 353.5, 'compare: panel scale as the trend chart — data first (1 ft minimum), the rule curve only within 3× the data span');
   const t0 = Date.parse('2026-12-01T08:00:00Z'), tk3 = C._ticks(t0, t0 + 3 * 864e5), tk1 = C._ticks(t0, t0 + 864e5);
@@ -2293,6 +2293,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     idx.indexOf('js/views/compare.js') > idx.indexOf('js/data.js') && /poolForecast: function \(id, until\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')) &&
     /IntersectionObserver/.test(src) && /hydro:data/.test(src) && /wx: state\.wx/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
     'compare: own route and nav link; panels drawn on screen only, redrawn on the 3-min poll from the shared live data (snapshot, weather), pool forecast from the trend chart');
+  // Monitoring view: grid by count, same-span pool scale, release changes, rates that stand out, a header that never wraps.
+  check([1, 2, 4, 8].every((n) => C._columns(n) === 2) && [9, 12, 13, 20].every((n) => C._columns(n) === 3), 'compare: 1–8 sites in 2 columns, 9 or more in 3');
+  const sp = C._scale([768.3, 768.5], [819.6], 1, 8.6), sp2 = C._scale([1450.0, 1450.2], [1450.1], 1, 8.6);
+  check(Math.abs((sp.hi - sp.lo) - 8.6 * 1.16) < 1e-9 && Math.abs((sp.hi + sp.lo) / 2 - 768.4) < 1e-9 && !sp.inRef && Math.abs((sp2.hi - sp2.lo) - (sp.hi - sp.lo)) < 1e-9 && sp2.inRef,
+    'compare: "same span" gives every pool panel the same feet (centred on its own data), so equal slopes are equal rates; the target shows only when it falls inside');
+  const T0 = Date.parse('2026-12-03T08:00:00Z'), H1 = 3600e3, out = { t: [], v: [] };
+  for (let h = 0; h <= 30; h++) { out.t.push(T0 + h * H1); out.v.push(h < 10 ? 1300 : h < 11 ? 1650 : h < 20 ? 2000 : h < 25 ? 2020 : 800); }
+  const stp = C._releaseSteps(out, { releaseCfs: 50, releasePct: 0.2, releaseLag: 30 * 60000 });
+  check(stp.length === 2 && stp[0].v0 === 1300 && stp[0].v1 === 2000 && stp[0].t === T0 + 11 * H1 && stp[1].v1 === 800,
+    'compare: release changes marked by the alert rule (≥ 50 cfs and ≥ 20 %), steps the same way within 2 h merged (1,300 → 2,000), small drifts ignored');
+  const pool = { t: [], v: [] }; for (let h = 0; h <= 72; h++) { pool.t.push(T0 + h * H1); pool.v.push(800 + 0.01 * h); }
+  check(Math.abs(C._typicalRate(pool) - 0.01) < 1e-9, 'compare: the typical rate over the window (median 6-h slope) is what a current rate is judged against');
+  const css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/\.cp-vals \{ display: flex; flex-wrap: nowrap;/.test(css) && /container-type: inline-size/.test(css) && /@container \(max-width: 740px\) \{ \.cv\.r4 \{ display: none; \} \}/.test(css) && /\.cp-grid\.cols-3 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(css) &&
+    /\.cp-name\.s-watch \{ color: var\(--warn\); \}/.test(css) && /\.cp-age\.stale \{ color: var\(--stale\); \}/.test(css) && /data-cp-all="dams"/.test(src) && /data-cp-scale/.test(src) && /function update\(\)/.test(src) &&
+    /document\.addEventListener\('hydro:data', update\)/.test(src) && /govSeries: function \(id, a, b\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
+    'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, same span / fit each, governing target, updates in place on the poll');
 }
 
 // ---- Gate calculator (js/ratings.js gateCalc; Reports & Tables, js/views/tables.js) ----

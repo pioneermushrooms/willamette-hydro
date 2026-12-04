@@ -1,36 +1,43 @@
 /*
- * Compare view (#/compare): small multiples of up to 8 sites on one time axis, all live.
- *   Reservoir panel: pool elevation (rule curve, or its value at the edge when out of range; pool forecast dashed),
- *     inflow / outflow, basin rain (forecast faded).
- *   River-gauge panel: flow (NWS action flow at the edge when out of range), gage height, no rain strip.
- * One shared legend, range buttons, and a shared crosshair (mouse, touch, or ← → keys). Sites in the URL
- * (#/compare?s=DET,LOP,JASPER) and in localStorage.
- * Data: 24 h / 3 d / 7 d from what the Overview already loads (HYDRO.live: snapshot, weather, NWPS); 30 d is fetched per
- * site (js/history.js pool + rule, CWMS inflow / outflow, Open-Meteo rain), only for panels on screen, and cached.
- * Panels are drawn at their own pixel width, and only when on screen (IntersectionObserver).
- * Browser only: window.HYDRO.views.compare.
+ * Compare view (#/compare): small multiples of any number of sites on one time axis, for live monitoring.
+ *   Reservoir panel: pool elevation with the governing target (injunction / IRRM target or rule curve; its value at the
+ *     edge when out of range), pool forecast dashed, a dot and value at the latest reading; inflow / outflow with
+ *     ticks where the release changed; basin rain (forecast faded).
+ *   River-gauge panel: flow (NWS action flow at the edge when out of range) and gage height.
+ *   Header: the name in the board's status colour and the age of the latest reading, then one fixed row of values
+ *     (pool, vs target, ft/hr, net, out, in, +24 h, rain) that never wraps; narrow panels drop the later cells.
+ * Scales: "Same span" (default) gives every pool panel the same number of feet, centred on its own data, so equal
+ *   slopes are equal rates; "Fit each" fits every panel. Rain shares one scale; flows optionally share one.
+ * Grid: 1–8 sites in 2 columns, 9 or more in 3, phone 1. Sites in the URL (#/compare?s=DET,LOP,JASPER) and in
+ *   localStorage; "All dams" / "All gauges".
+ * Data: 24 h – 7 d from what the Overview already loads (HYDRO.live); 30 d per site on screen, cached. Panels draw only
+ *   on screen (IntersectionObserver) and update in place on the 3-min poll (no re-layout).
+ * Browser only: window.HYDRO.views.compare (pure helpers exposed with a leading underscore for check.js).
  */
 (function (root) {
   'use strict';
   var H = root.HYDRO;
   H.views = H.views || {};
-  var HOUR = 3600e3, DAY = 24 * HOUR, KEY = 'wvhd:compare', MAX = 8;
+  var HOUR = 3600e3, DAY = 24 * HOUR, KEY = 'wvhd:compare', KEY_OPT = 'wvhd:compare-opt';
   var RANGES = [['24h', '24 h', 24], ['3d', '3 d', 72], ['7d', '7 d', 168], ['30d', '30 d', 720]];
   var DEFAULT = ['DET', 'GPR', 'LOP', 'CGR'];
-  var SITES = {};   // key -> { key, kind, e }
-  H.projects.forEach(function (p) { SITES[p.code] = { key: p.code, kind: 'res', e: p }; });
-  H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; });
-  var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {} };
+  var SITES = {}, DAMS = [], GAUGES = [];
+  H.projects.forEach(function (p) { SITES[p.code] = { key: p.code, kind: 'res', e: p }; DAMS.push(p.code); });
+  H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; GAUGES.push(s.short); });
+  var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, g: null };
+  try { var o0 = JSON.parse(localStorage.getItem(KEY_OPT) || '{}') || {}; if (o0.scale === 'fit') st.scale = 'fit'; st.flowShared = !!o0.flowShared; if (o0.range) st.range = o0.range; } catch (e) { /* storage blocked */ }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
-  function signed(n, d) { return n == null || !isFinite(n) ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n), d); }
+  function fmt(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0), x = Math.round(n * r) / r; if (x === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function signed(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0); return Math.round(n * r) === 0 ? '±' + fmt(0, d) : (n > 0 ? '+' : '−') + fmt(Math.abs(n), d); }
   var fT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
   function rangeH() { return RANGES.filter(function (r) { return r[0] === st.range; })[0][2]; }
+  function saveOpt() { try { localStorage.setItem(KEY_OPT, JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range })); } catch (e) { /* storage blocked */ } }
 
-  // ---- Site selection: URL ?s=, else localStorage, else a default -----------------------------------------
-  function parseList(str) { return (str || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(function (k, i, a) { return SITES[k] && a.indexOf(k) === i; }).slice(0, MAX); }
+  // ---- Site selection: URL ?s=, else localStorage, else a default ------------------------------------------
+  function parseList(str) { return (str || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(function (k, i, a) { return SITES[k] && a.indexOf(k) === i; }); }
   function readSites(hash, stored) {
     var m = /[?&]s=([A-Za-z,]+)/.exec(hash || ''), list = m ? parseList(m[1]) : [];
     if (!list.length && stored) { try { list = parseList((JSON.parse(stored) || []).join(',')); } catch (e) { list = []; } }
@@ -41,8 +48,10 @@
     var h = '#/compare?s=' + st.sites.join(',');
     if (location.hash !== h && history.replaceState) history.replaceState(null, '', h);
   }
+  // Columns for n panels: 1–8 in 2 columns, 9 or more in 3 (the phone layout is one column, in CSS).
+  function columns(n) { return n >= 9 ? 3 : 2; }
 
-  // ---- Series for a site over [a, b] ---------------------------------------------------------------------
+  // ---- Series for a site over the window ------------------------------------------------------------------
   function live() { return H.live || {}; }
   function slice(s, a, b) {
     if (!s || !s.t) return null;
@@ -56,34 +65,61 @@
     for (var i = 0; i < s.t.length; i++) if (s.t[i] > a && s.t[i] <= b) { t.push(s.t[i]); v.push(s.p ? s.p[i] || 0 : s.v[i] || 0); }
     return t.length ? { t: t, v: v } : null;
   }
-  // 30 d: one fetch set per site, cached 30 min; returns the cached result or null (loading).
   function longFor(site) {
     var c = st.long[site.key], now = Date.now();
     if (c && (c.loading || now - c.at < 30 * 60000)) return c.loading ? null : c;
-    var start = now - 31 * DAY, e = site.e, out = { at: now };
+    var start = now - 31 * DAY, e = site.e, out = { at: now }, jobs = [];
     st.long[site.key] = { loading: true };
-    var jobs = [];
     if (site.kind === 'res') {
-      jobs.push(H.history.load(e, '30d', null).then(function (r) { out.pool = r.pool; out.rule = r.rule; }, function () { /* panel says no data */ }));
+      jobs.push(H.history.load(e, '30d', null).then(function (r) { out.pool = r.pool; out.rule = r.rule; }, function () {}));
       jobs.push(H.fetchCwms(e.series.inflow, start, now).then(function (s) { out.inflow = s; }, function () {}));
       jobs.push(H.fetchCwms(e.series.out, start, now).then(function (s) { out.out = s; }, function () {}));
       if (H.weather && H.weather.BASINS[e.code]) jobs.push(H.weather.loadRange(e.code, start, now + DAY).then(function (r) { out.rain = r.s; }, function () {}));
-    } else {
-      jobs.push(H.history.load(e, '30d', null).then(function (r) { out.flow = r.flow; out.stage = r.stage; }, function () {}));
-    }
-    Promise.all(jobs).then(function () { st.long[site.key] = out; drawAll(true); });
+    } else jobs.push(H.history.load(e, '30d', null).then(function (r) { out.flow = r.flow; out.stage = r.stage; }, function () {}));
+    Promise.all(jobs).then(function () { st.long[site.key] = out; update(); });
     return null;
   }
-  // -> { main, ref, refLabel, refUnit, fc, sub, subUnit, rain, unit, mainDec, loading }
+  // Release changes on an outflow series: the alert rule (≥ 50 cfs and ≥ 20 % vs ~30 min earlier, js/events.js), one tick
+  // per change (consecutive steps the same way within 2 h are one change). -> [{ t, v0, v1 }]
+  function releaseSteps(s, T) {
+    T = T || { releaseCfs: 50, releasePct: 0.2, releaseLag: 30 * 60000 };
+    var out = [];
+    if (!s || !s.t || s.t.length < 2) return out;
+    for (var i = 1; i < s.t.length; i++) {
+      var j = i - 1;
+      while (j > 0 && s.t[j] > s.t[i] - T.releaseLag + 2 * 60000) j--;
+      var v0 = s.v[j], v1 = s.v[i], d = v1 - v0;
+      if (v0 == null || v1 == null || !(Math.abs(d) >= T.releaseCfs && Math.abs(d) >= T.releasePct * Math.max(Math.abs(v0), 1))) continue;
+      var last = out[out.length - 1];
+      if (last && s.t[i] - last.t <= 2 * HOUR && (last.v1 - last.v0 > 0) === (d > 0)) { last.v1 = v1; last.t = s.t[i]; continue; }
+      out.push({ t: s.t[i], v0: v0, v1: v1 });
+    }
+    return out;
+  }
+  // Typical |rate| (ft/hr) over the window: median of 6-h slopes. A rate well above it stands out.
+  function typicalRate(s) {
+    if (!s || s.t.length < 4) return null;
+    var r = [];
+    for (var a = s.t[0]; a + 6 * HOUR <= s.t[s.t.length - 1]; a += 6 * HOUR) {
+      var w = slice(s, a, a + 6 * HOUR);
+      if (w && w.t.length >= 3) r.push(Math.abs((w.v[w.v.length - 1] - w.v[0]) / ((w.t[w.t.length - 1] - w.t[0]) / HOUR || 1)));
+    }
+    if (!r.length) return null;
+    r.sort(function (x, y) { return x - y; });
+    return r[r.length >> 1];
+  }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };
     if (site.kind === 'res') {
       var d = L.snap && L.snap.projects ? L.snap.projects[site.e.id] : null;
-      var src = longR || { pool: d && (d.poolNow || d.pool), rule: d && d.rule, inflow: d && d.inflow, out: d && (d.outNow || d.out), rain: L.wx && L.wx.basins ? L.wx.basins[site.e.code] : null };
+      var src = longR || { pool: d && (d.poolNow || d.pool), inflow: d && d.inflow, out: d && (d.outNow || d.out), rain: L.wx && L.wx.basins ? L.wx.basins[site.e.code] : null };
+      var gov = H.trend && H.trend.govSeries ? H.trend.govSeries(site.e.id, a, b) : null;
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
-      return { main: slice(src.pool, a, now), ref: slice(src.rule, a, b), refLabel: 'RULE', unit: 'ft', mainDec: 1, fc: fc,
-        flowsIn: slice(src.inflow, a, now), flowsOut: slice(src.out, a, now), rain: rainSeries(src.rain, a, b) };
+      var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
+      return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
+        flowsIn: slice(src.inflow, a, now), flowsOut: out, rain: rainSeries(src.rain, a, b), steps: releaseSteps(out, H.events && H.events.T),
+        rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
     }
     var g = L.snap && L.snap.stations ? L.snap.stations[site.e.id] : null, src2 = longR || g || {};
     var flow = slice(src2.flow, a, now), stage = slice(src2.stage, a, now);
@@ -98,13 +134,50 @@
     var i = Math.abs(s.t[lo] - t) <= Math.abs(s.t[hi] - t) ? lo : hi;
     return Math.abs(s.t[i] - t) <= (tol || 3 * HOUR) ? s.v[i] : null;
   }
+  function interpAt(s, t) {
+    if (!s || !s.t.length || t < s.t[0] || t > s.t[s.t.length - 1]) return null;
+    for (var i = 1; i < s.t.length; i++) if (s.t[i] >= t) return s.v[i - 1] + (s.v[i] - s.v[i - 1]) * (t - s.t[i - 1]) / ((s.t[i] - s.t[i - 1]) || 1);
+    return s.v[s.v.length - 1];
+  }
   function sumOver(s, a, b) { if (!s) return null; var x = 0, n = 0; s.t.forEach(function (t, i) { if (t > a && t <= b) { x += s.v[i]; n++; } }); return n ? x : null; }
+  function last(s) { return s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; }
+
+  // ---- Shared scales ------------------------------------------------------------------------------------------
+  // Pool "same span": the largest span any shown pool panel needs (its data and forecast, at least 1 ft), so every pool
+  // panel shows the same number of feet. Flows: one cfs top for all panels when shared. Rain: one in/h top for all.
+  function globalScales(keys) {
+    var span = 1, fmax = 0, rmax = 0.05;
+    keys.forEach(function (k) {
+      var S = st.ser[k];
+      if (!S || S.loading) return;
+      if (SITES[k].kind === 'res') {
+        if (S.main) { var v = S.main.v.concat(S.fc ? S.fc.v : []); span = Math.max(span, Math.max.apply(null, v) - Math.min.apply(null, v)); }
+        [S.flowsIn, S.flowsOut].forEach(function (q) { if (q) fmax = Math.max(fmax, Math.max.apply(null, q.v)); });
+        if (S.rain) rmax = Math.max(rmax, Math.max.apply(null, S.rain.v));
+      }
+    });
+    return { span: span, fmax: fmax, rmax: rmax };
+  }
+  // Range of a main chart. same: the shared span, centred on this panel's data; the reference joins only if it fits.
+  // fit: the data first, the reference only within 3× (as the trend chart).
+  function scale(vals, refVals, minSpan, span) {
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), inRef = false;
+    if (span) { var c = (lo + hi) / 2; lo = c - span / 2; hi = c + span / 2; }
+    else if (hi - lo < minSpan) { var c2 = (lo + hi) / 2; lo = c2 - minSpan / 2; hi = c2 + minSpan / 2; }
+    if (refVals.length) {
+      var a = Math.min.apply(null, refVals), b = Math.max.apply(null, refVals);
+      if (span) inRef = a >= lo && b <= hi;
+      else { var a2 = Math.min(lo, a), b2 = Math.max(hi, b); if (b2 - a2 <= 3 * (hi - lo)) { lo = a2; hi = b2; inRef = true; } }
+    }
+    var pad = (hi - lo) * 0.08;
+    return { lo: lo - pad, hi: hi + pad, inRef: inRef };
+  }
 
   // ---- Drawing --------------------------------------------------------------------------------------------
-  var ML = 44, MR = 8, PH = 96, G = 8, FH = 38, RH = 26, XH = 14;
+  var ML = 44, MR = 46, PH = 96, G = 8, FH = 38, RH = 24, XH = 14;
   function pathOf(s, x, y) { var d = ''; for (var i = 0; i < s.t.length; i++) d += (i ? 'L' : 'M') + x(s.t[i]).toFixed(1) + ' ' + y(s.v[i]).toFixed(1); return d; }
   function ticks(a, b) {
-    var out = [], span = (b - a) / HOUR, step = span <= 30 ? 6 : span <= 100 ? 24 : span <= 200 ? 24 : 24 * 7;
+    var out = [], span = (b - a) / HOUR, step = span <= 30 ? 6 : span <= 200 ? 24 : 24 * 7;
     for (var t = Math.ceil(a / HOUR) * HOUR; t <= b; t += HOUR) {
       var p = {}; fParts.formatToParts(new Date(t)).forEach(function (q) { p[q.type] = q.value; });
       var h = +p.hour % 24;
@@ -112,140 +185,204 @@
     }
     return out;
   }
-  // Pool / flow range: the data (and forecast) first; the reference only if the range stays within 3× (as the trend chart).
-  function scale(vals, refVals, minSpan) {
-    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
-    if (hi - lo < minSpan) { var c = (lo + hi) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
-    var inRef = false;
-    if (refVals.length) { var a = Math.min(lo, Math.min.apply(null, refVals)), b = Math.max(hi, Math.max.apply(null, refVals)); if (b - a <= 3 * (hi - lo)) { lo = a; hi = b; inRef = true; } }
-    var pad = (hi - lo) * 0.08;
-    return { lo: lo - pad, hi: hi + pad, inRef: inRef };
-  }
-  // A strip's top value at the left margin with its unit under it (clear of the pool axis and of the data).
   function axLab(y0, v, unit) { return '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (y0 + 8) + '" text-anchor="end">' + v + '</text><text class="cp-ax cp-unit" x="' + (ML - 4) + '" y="' + (y0 + 17) + '" text-anchor="end">' + unit + '</text>'; }
+  function endLab(x, y, txt, cls) { return '<text class="cp-end ' + cls + '" x="' + (x + 4).toFixed(1) + '" y="' + (y + 3).toFixed(1) + '">' + txt + '</text>'; }
   function draw(key) {
     var el = st.el.querySelector('[data-cp-plot="' + key + '"]');
     if (!el) return;
     var site = SITES[key], W = Math.max(240, Math.round(el.clientWidth || 480)), now = Date.now(), a = st.win[0], b = st.win[1];
-    var S = seriesFor(site, a, b, now), res = site.kind === 'res';
+    var S = st.ser[key] || seriesFor(site, a, b, now), res = site.kind === 'res', g = st.g || globalScales(st.sites);
     var hasMid = res ? !!(S.flowsIn || S.flowsOut) : !!S.sub, hasRain = res && !!S.rain;
     var top = 4, my0 = top + PH + G, ry0 = my0 + (hasMid ? FH + G : 0), bottom = ry0 + (hasRain ? RH : 0) - (hasRain ? 0 : G);
     var Ht = bottom + XH, x = function (t) { return ML + (t - a) / (b - a) * (W - ML - MR); };
     var svg = '<svg class="cp-svg" width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '">';
     ticks(a, b).forEach(function (k) { var xx = x(k.t).toFixed(1); svg += '<line class="cp-gl" x1="' + xx + '" x2="' + xx + '" y1="' + top + '" y2="' + bottom + '"/><text class="cp-ax" x="' + xx + '" y="' + (Ht - 3) + '" text-anchor="middle">' + k.lab + '</text>'; });
+    if (now < b) svg += '<rect class="cp-future" x="' + x(now).toFixed(1) + '" y="' + top + '" width="' + (W - MR - x(now)).toFixed(1) + '" height="' + (bottom - top) + '"/>';
     if (S.loading) svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">loading 30 days…</text>';
     else if (S.main) {
       var fcv = S.fc ? S.fc.v : [], refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
-      var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5);
+      var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * PH; };
-      svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec) + '</text>';
+      svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
+      svg += '<clipPath id="cpc-' + key + '"><rect x="' + ML + '" y="' + top + '" width="' + (W - ML - MR) + '" height="' + PH + '"/></clipPath><g clip-path="url(#cpc-' + key + ')">';
       if (sc.inRef && S.ref) svg += '<path class="cp-rule" d="' + pathOf(S.ref, x, y) + '"/>';
       else if (sc.inRef && S.refVal != null) svg += '<line class="cp-rule" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + y(S.refVal).toFixed(1) + '" y2="' + y(S.refVal).toFixed(1) + '"/>';
-      else if (refVals.length) {
-        var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi;
-        svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 : top + PH - 3) + '" text-anchor="end">' + S.refLabel + ' ' + fmt(rv, S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
-      }
       if (S.fc && S.fc.t.length > 1) {
         var band = 'M' + S.fc.t.map(function (t, i) { return x(t).toFixed(1) + ' ' + y(S.fc.hi[i]).toFixed(1); }).join('L') + 'L' + S.fc.t.slice().reverse().map(function (t, i) { var k = S.fc.t.length - 1 - i; return x(t).toFixed(1) + ' ' + y(S.fc.lo[k]).toFixed(1); }).join('L') + 'Z';
-        svg += '<clipPath id="cpc-' + key + '"><rect x="' + ML + '" y="' + top + '" width="' + (W - ML - MR) + '" height="' + PH + '"/></clipPath><g clip-path="url(#cpc-' + key + ')"><path class="cp-fcband" d="' + band + '"/><path class="cp-fc" d="' + pathOf(S.fc, x, y) + '"/></g>';
+        svg += '<path class="cp-fcband" d="' + band + '"/><path class="cp-fc" d="' + pathOf(S.fc, x, y) + '"/>';
       }
-      svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/>';
+      svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/></g>';
+      if (!sc.inRef && refVals.length) {
+        var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
+        svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 : top + PH - 3) + '" text-anchor="end">' + rl + ' ' + fmt(rv, res ? 1 : S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
+      }
+      var lp = last(S.main);
+      if (lp && lp.t >= a) svg += '<circle class="cp-dot' + (res ? '' : ' riv') + '" cx="' + x(lp.t).toFixed(1) + '" cy="' + y(lp.v).toFixed(1) + '" r="3.2"/>' + endLab(W - MR, y(lp.v), fmt(lp.v, res ? 1 : S.mainDec), 'cp-end-main');
     } else svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">no data</text>';
-    // Middle strip: inflow / outflow (reservoirs) or gage height (gauges); its top value labelled at the right edge.
+    // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
       var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : []) : S.sub.v;
-      var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = Math.max.apply(null, mv);
+      var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = res && st.flowShared ? Math.max(g.fmax, 1) : Math.max.apply(null, mv);
       if (mhi - mlo < (res ? 1 : 0.2)) mhi = mlo + (res ? 1 : 0.2);
       mhi += (mhi - mlo) * 0.1;
       var my = function (v) { return my0 + (1 - (v - mlo) / (mhi - mlo)) * FH; };
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (my0 + FH) + '" y2="' + (my0 + FH) + '"/>';
-      if (res) { if (S.flowsIn) svg += '<path class="cp-in" d="' + pathOf(S.flowsIn, x, my) + '"/>'; if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>'; }
-      else svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>';
+      if (res) {
+        (S.steps || []).forEach(function (sp) {
+          if (sp.t < a) return;
+          var xx = x(sp.t).toFixed(1), upw = sp.v1 > sp.v0;
+          svg += '<path class="cp-step' + (upw ? ' up' : ' dn') + '" d="M' + xx + ' ' + my0 + 'v' + FH + '"><title>Release ' + fmt(sp.v0) + ' → ' + fmt(sp.v1) + ' cfs, ' + fHM.format(new Date(sp.t)) + '</title></path>' +
+            '<text class="cp-stepg' + (upw ? ' up' : ' dn') + '" x="' + xx + '" y="' + (my0 + 7) + '" text-anchor="middle">' + (upw ? '▲' : '▼') + '</text>';
+        });
+        var li = last(S.flowsIn), lo2 = last(S.flowsOut), yi = li ? my(li.v) : null, yo = lo2 ? my(lo2.v) : null;
+        if (yi != null && yo != null && Math.abs(yi - yo) < 11) { var mid2 = (yi + yo) / 2, up2 = yi <= yo; yi = mid2 + (up2 ? -5.5 : 5.5); yo = mid2 + (up2 ? 5.5 : -5.5); }
+        if (S.flowsIn) svg += '<path class="cp-in" d="' + pathOf(S.flowsIn, x, my) + '"/>' + endLab(W - MR, yi, fmt(li.v), 'cp-end-in');
+        if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>' + endLab(W - MR, yo, fmt(lo2.v), 'cp-end-out');
+      } else { var ls = last(S.sub); svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>' + endLab(W - MR, my(ls.v), fmt(ls.v, 2), 'cp-end-sub'); }
       svg += axLab(my0, fmt(mhi, res ? 0 : 1), res ? 'cfs' : 'ft');
     }
-    // Rain strip (hourly, past solid, forecast faded); its top value labelled once with its unit.
+    // Rain (hourly, past solid, forecast faded), on one in/h scale for all panels.
     if (hasRain && !S.loading) {
-      var rmax = Math.max(0.05, Math.max.apply(null, S.rain.v)), bw = Math.max(1, (W - ML - MR) * HOUR / (b - a) - 0.4);
-      S.rain.t.forEach(function (t, i) { if (!(S.rain.v[i] > 0)) return; var h = S.rain.v[i] / rmax * RH; svg += '<rect class="cp-rain' + (t > now ? ' fc' : '') + '" x="' + (x(t) - bw).toFixed(1) + '" y="' + (ry0 + RH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>'; });
+      var rmax = g.rmax, bw = Math.max(1, (W - ML - MR) * HOUR / (b - a) - 0.4);
+      S.rain.t.forEach(function (t, i) { if (!(S.rain.v[i] > 0)) return; var h = Math.min(RH, S.rain.v[i] / rmax * RH); svg += '<rect class="cp-rain' + (t > now ? ' fc' : '') + '" x="' + (x(t) - bw).toFixed(1) + '" y="' + (ry0 + RH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>'; });
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (ry0 + RH) + '" y2="' + (ry0 + RH) + '"/>' + axLab(ry0, fmt(rmax, 2), 'in/h');
     }
     if (now < b) svg += '<line class="cp-now" x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="' + top + '" y2="' + bottom + '"/>';
     svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/></svg>';
     el.innerHTML = svg;
-    st.drawn[key] = { S: S, W: W };
-    setVals(key, null);
-    if (st.t != null) cross(st.t);
+    st.drawn[key] = { W: W };
+    if (st.t != null) crossOne(key, st.t);
   }
-  function drawAll(force) {
+
+  // ---- Header: name (status colour), age, and one fixed row of values ----------------------------------------
+  // Cells by priority: 1 always; 2 / 3 / 4 drop out on narrower panels (CSS container queries on the panel width, set from
+  // the widest values each cell holds), so the row never wraps and nothing moves as values change.
+  var CELLS = {
+    res: [['pool', 'Pool', 1], ['tgt', 'vs tgt', 1], ['rate', 'ft/hr', 1], ['net', 'Net', 2], ['out', 'Out', 2], ['in', 'In', 3], ['fc', '+24 h', 3], ['rain', 'Rain 24 h', 4]],
+    riv: [['flow', 'Flow', 1], ['d24', 'Δ 24 h', 1], ['stage', 'Stage', 2], ['act', 'vs action', 3]]
+  };
+  var TIPS = { pool: 'Pool elevation, ft', tgt: 'Pool minus the governing target (injunction / IRRM target or rule curve), ft', rate: 'Pool rate of change, last 6 h, ft/hr',
+    net: 'Inflow − outflow, cfs (+ filling)', out: 'Outflow, cfs', 'in': 'Inflow, cfs', fc: 'Pool forecast 24 h ahead, ft', rain: 'Basin rain, past 24 h → next 24 h, in',
+    flow: 'Flow, cfs', d24: 'Flow change over 24 h, cfs', stage: 'Gage height, ft', act: 'Flow minus the NWS action flow, cfs' };
+  function cellsHTML(k) {
+    return CELLS[SITES[k].kind].map(function (c) { return '<span class="cv cv-' + c[0] + ' ' + (SITES[k].kind === 'res' ? 'r' : 'g') + c[2] + '" title="' + esc(TIPS[c[0]]) + '"><i>' + c[1] + '</i><b data-cv="' + c[0] + '">—</b></span>'; }).join('');
+  }
+  function ageText(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : m < 48 * 60 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; }
+  // -> { [cell]: { text, cls } } at time t (null: the latest).
+  function headerValues(k, t) {
+    var S = st.ser[k], site = SITES[k], now = Date.now(), o = {};
+    if (!S || S.loading) return o;
+    var at = function (s) { return s ? (t == null ? (last(s) || {}).v : valAt(s, t, st.range === '30d' ? 12 * HOUR : 3 * HOUR)) : null; };
+    if (site.kind === 'res') {
+      var fut = t != null && t > now, pv = fut ? (S.fc ? interpAt(S.fc, t) : null) : at(S.main), tv = S.gov ? interpAt(S.gov, t == null ? now : t) : null;
+      if (tv == null && S.gov) tv = S.gov.now;
+      var dev = pv != null && tv != null ? pv - tv : null, thr = (H.SETTINGS && H.SETTINGS.ruleBelowFt) || 10;
+      // Crossed the target in the last 24 h: red; more than the board's threshold off it: amber.
+      var crossed = false;
+      if (S.main && S.gov && t == null) { var p0 = valAt(S.main, now - DAY, 3 * HOUR), t0 = interpAt(S.gov, now - DAY); if (p0 != null && t0 != null && dev != null && (p0 - t0) * dev < 0) crossed = true; }
+      o.pool = { text: fmt(pv, 2) };
+      o.tgt = { text: signed(dev, 1), cls: crossed ? 'crit' : dev != null && Math.abs(dev) > thr ? 'warn' : '' };
+      var rate = t == null && S.rate ? S.rate.v : null, hot = rate != null && Math.abs(rate) >= 0.02 && S.typ != null && Math.abs(rate) > Math.max(2 * S.typ, 0.02);
+      o.rate = { text: t == null ? signed(rate, 2) : '', cls: hot ? 'warn' : '' };
+      var vi = fut ? null : at(S.flowsIn), vo = fut ? null : at(S.flowsOut);
+      o['in'] = { text: fmt(vi) }; o.out = { text: fmt(vo) }; o.net = { text: vi != null && vo != null ? signed(vi - vo, 0) : '—', cls: vi != null && vo != null ? (vi - vo > 0 ? 'up' : vi - vo < 0 ? 'dn' : '') : '' };
+      var f24 = S.fc && S.fc.t.length > 24 ? S.fc.v[24] : null;
+      o.fc = { text: fmt(f24, 1) };
+      o.rain = { text: t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + '→' + fmt(sumOver(S.rain, now, now + DAY), 2) : fmt(valAt(S.rain, t, HOUR), 2) + '/h' };
+    } else {
+      var fv = at(S.main), f0 = S.main ? valAt(S.main, (t == null ? now : t) - DAY, 3 * HOUR) : null;
+      o.flow = { text: fmt(fv, S.mainDec) }; o.d24 = { text: fv != null && f0 != null ? signed(fv - f0, S.mainDec) : '—' };
+      o.stage = { text: S.sub ? fmt(at(S.sub), 2) : '—' };
+      o.act = { text: S.refVal != null && fv != null ? signed(fv - S.refVal, 0) : '—', cls: S.refVal != null && fv != null && fv > S.refVal ? 'crit' : '' };
+    }
+    return o;
+  }
+  function setHeader(k, t) {
+    var p = st.el.querySelector('[data-cp-panel="' + k + '"]');
+    if (!p) return;
+    var v = headerValues(k, t);
+    p.querySelectorAll('[data-cv]').forEach(function (b) {
+      var c = v[b.getAttribute('data-cv')] || { text: '—' };
+      if (b.textContent !== c.text) b.textContent = c.text;
+      b.className = c.cls || '';
+    });
+    p.classList.toggle('at-cursor', t != null);
+    if (t == null) {
+      var S = st.ser[k], lp = S && last(S.main), age = p.querySelector('[data-cp-age]'), nm = p.querySelector('[data-cp-name]');
+      var stt = H.trend && H.trend.status ? H.trend.status(SITES[k].e.id) : null, stale = lp && H.freshness ? H.freshness(lp.t) : null;
+      if (age) { age.textContent = lp ? ageText(Date.now() - lp.t) : 'no data'; age.className = 'cp-age' + (!lp ? ' none' : stale === 'stale' || stale === 'very-stale' ? ' stale' : ''); }
+      if (nm) { nm.className = 'cp-name s-' + (stt ? stt.level : 'pending'); nm.title = stt ? stt.label + (stt.reason ? ' · ' + stt.reason : '') : ''; }
+    }
+  }
+
+  // ---- Update in place: recompute the series, shared scales, visible panels and headers (no re-layout) ----------
+  function compute() {
+    var now = Date.now();
+    st.win = [now - rangeH() * HOUR, st.range === '30d' ? now + 2 * HOUR : now + DAY];
+    st.ser = {};
+    st.sites.forEach(function (k) { st.ser[k] = seriesFor(SITES[k], st.win[0], st.win[1], now); });
+    st.g = globalScales(st.sites);
+  }
+  function update() {
+    if (!st.el || st.el.hidden || !st.sites) return;
+    compute();
     st.sites.forEach(function (k) {
       var el = st.el.querySelector('[data-cp-plot="' + k + '"]');
-      if (el && (el.getAttribute('data-vis') === '1' || !st.io) && (force || !st.drawn[k])) draw(k);
+      if (el && (!st.io || el.getAttribute('data-vis') === '1')) draw(k); else st.drawn[k] = null;
+      setHeader(k, st.t);
     });
-  }
-
-  // Header values: the latest (t null) or at the crosshair time. Each value labelled.
-  function setVals(key, t) {
-    var box = st.el.querySelector('[data-cp-vals="' + key + '"]'), D = st.drawn[key];
-    if (!box || !D || !D.S || D.S.loading) return;
-    var S = D.S, now = Date.now(), at = function (s) { return s ? (t == null ? s.v[s.v.length - 1] : valAt(s, t, st.range === '30d' ? 12 * HOUR : 3 * HOUR)) : null; };
-    var h = '';
-    if (SITES[key].kind === 'res') {
-      var fut = t != null && t > now, pv = fut && S.fc ? valAt(S.fc, t, 2 * HOUR) : at(S.main), rv = S.ref ? valAt(S.ref, t == null ? now : t, 24 * HOUR) : null;
-      h += '<span><i>' + (fut ? 'Forecast' : 'Pool') + '</i> <b>' + fmt(pv, 1) + '</b> ft</span><span><i>vs rule</i> ' + signed(pv != null && rv != null ? pv - rv : null, 1) + '</span>';
-      if (!fut) h += '<span><i>In</i> ' + fmt(at(S.flowsIn), 0) + '</span><span><i>Out</i> ' + fmt(at(S.flowsOut), 0) + ' cfs</span>';
-      var tt = t == null ? now : t;
-      h += '<span><i>Rain</i> ' + (t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + ' → ' + fmt(sumOver(S.rain, now, now + DAY), 2) + ' in' : fmt(valAt(S.rain, tt, HOUR), 2) + ' in/h') + '</span>';
-    } else {
-      h += '<span><i>' + (S.unit === 'cfs' ? 'Flow' : 'Stage') + '</i> <b>' + fmt(at(S.main), S.mainDec) + '</b> ' + S.unit + '</span>' + (S.sub ? '<span><i>Stage</i> ' + fmt(at(S.sub), 2) + ' ft</span>' : '');
-    }
-    box.innerHTML = h;
-  }
-
-  // Shared crosshair: one time for every panel.
-  function cross(t) {
-    st.t = t;
-    st.sites.forEach(function (k) {
-      var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k];
-      if (!ln || !D) return;
-      if (t == null) { ln.style.display = 'none'; setVals(k, null); return; }
-      var xx = ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - ML - MR);
-      ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = '';
-      setVals(k, t);
-    });
-    var tt = st.el.querySelector('[data-cp-time]');
-    if (tt) tt.textContent = t == null ? '' : fT.format(new Date(t));
   }
 
   // ---- Page -----------------------------------------------------------------------------------------------
   function render() {
     if (!st.el) return;
-    var now = Date.now();
-    st.win = [now - rangeH() * HOUR, st.range === '30d' ? now + 2 * HOUR : now + DAY];
     st.drawn = {};
-    var chip = function (k, label, title) { var on = st.sites.indexOf(k) >= 0; return '<button type="button" class="chip small" data-cp-site="' + k + '" aria-pressed="' + on + '" title="' + esc(title) + '"' + (!on && st.sites.length >= MAX ? ' disabled' : '') + '>' + esc(label) + '</button>'; };
+    var chip = function (k, label, title) { var on = st.sites.indexOf(k) >= 0; return '<button type="button" class="chip small" data-cp-site="' + k + '" aria-pressed="' + on + '" title="' + esc(title) + '">' + esc(label) + '</button>'; };
+    var seg = function (attr, val, label, on, title) { return '<button type="button" ' + attr + '="' + val + '" aria-pressed="' + on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>'; };
+    var n = st.sites.length;
     var h = '<div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' +
-      H.projects.map(function (p) { return chip(p.code, p.code, p.name); }).join('') + '<span class="cp-sep"></span>' +
+      H.projects.map(function (p) { return chip(p.code, p.code, p.name); }).join('') +
+      '<button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button><span class="cp-sep"></span>' +
       H.stations.map(function (s) { return chip(s.short, s.short.charAt(0) + s.short.slice(1).toLowerCase(), s.name); }).join('') +
-      '</div><div class="cp-range" role="group" aria-label="Range">' + RANGES.map(function (r) { return '<button type="button" class="chip small" data-cp-range="' + r[0] + '" aria-pressed="' + (r[0] === st.range) + '">' + r[1] + '</button>'; }).join('') + '</div></div>' +
-      '<p class="cp-legend"><span><i class="lg-pool"></i>Pool ft</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Rule curve</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span><i class="lg-rain"></i>Rain (faded: forecast)</span><span><i class="lg-riv"></i>River flow</span><span class="cp-time mono" data-cp-time></span></p>' +
-      '<div class="cp-grid">' + st.sites.map(function (k) {
+      '<button type="button" class="chip small cp-all" data-cp-all="gauges" title="All river gauges">All gauges</button></div>' +
+      '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
+      '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
+      '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button></div></div>' +
+      '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span><span><i class="lg-riv"></i>River flow</span>' +
+      '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span></p>' +
+      '<div class="cp-grid cols-' + columns(n) + '">' + st.sites.map(function (k) {
         var s = SITES[k];
-        return '<article class="cp-panel" data-cp-panel="' + k + '"><header><h3><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><div class="cp-vals mono" data-cp-vals="' + k + '"></div></header>' +
+        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head"><h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
+          '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
           '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
       }).join('') + '</div>';
     st.el.querySelector('.view-body').innerHTML = h;
+    compute();
     observe();
-    drawAll(true);
+    st.sites.forEach(function (k) { setHeader(k, null); if (!st.io) draw(k); });
   }
   function observe() {
     if (st.io) st.io.disconnect();
     if (typeof IntersectionObserver === 'undefined') { st.io = null; return; }
     st.io = new IntersectionObserver(function (ents) {
-      ents.forEach(function (en) { if (en.isIntersecting) { en.target.setAttribute('data-vis', '1'); var k = en.target.getAttribute('data-cp-plot'); if (!st.drawn[k]) draw(k); } });
-    }, { rootMargin: '200px' });
+      ents.forEach(function (en) { var k = en.target.getAttribute('data-cp-plot'); if (en.isIntersecting) { en.target.setAttribute('data-vis', '1'); if (!st.drawn[k]) draw(k); } else en.target.setAttribute('data-vis', '0'); });
+    }, { rootMargin: '300px' });
     st.el.querySelectorAll('[data-cp-plot]').forEach(function (el) { st.io.observe(el); });
   }
 
+  function crossOne(k, t) {
+    var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k];
+    if (ln && D) {
+      if (t == null) ln.style.display = 'none';
+      else { var xx = ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - ML - MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
+    }
+  }
+  function cross(t) {
+    st.t = t;
+    st.sites.forEach(function (k) { crossOne(k, t); setHeader(k, t); });
+    var tt = st.el.querySelector('[data-cp-time]');
+    if (tt) tt.textContent = t == null ? '' : fT.format(new Date(t));
+  }
   function timeAt(el, clientX) {
     var D = st.drawn[el.getAttribute('data-cp-plot')], bb = el.getBoundingClientRect();
     if (!D) return null;
@@ -255,12 +392,20 @@
   }
   function bind() {
     st.el.addEventListener('click', function (e) {
-      var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]');
+      var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
+      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
-        if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else if (st.sites.length < MAX) st.sites.push(k);
+        if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites.push(k);
         saveSites(); render();
-      } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; render(); }
+      } else if (all) {
+        var set = all.getAttribute('data-cp-all') === 'dams' ? DAMS : GAUGES, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
+        st.sites = has ? st.sites.filter(function (k2) { return set.indexOf(k2) < 0; }) : st.sites.concat(set.filter(function (k2) { return st.sites.indexOf(k2) < 0; }));
+        if (!st.sites.length) st.sites = DEFAULT.slice();
+        saveSites(); render();
+      } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
+      else if (sc) { st.scale = sc.getAttribute('data-cp-scale'); saveOpt(); render(); }
+      else if (fl) { st.flowShared = !st.flowShared; saveOpt(); render(); }
       else if (o && H.trend) { e.preventDefault(); H.trend.open(o.getAttribute('data-cp-open'), st.range === '30d' ? '30d' : st.range === '24h' ? '24h' : '7d'); }
     });
     var move = function (e, cx) { var p = e.target.closest && e.target.closest('[data-cp-plot]'); if (!p) return; var t = timeAt(p, cx); if (t != null) cross(t); };
@@ -274,15 +419,14 @@
       var step = rangeH() * HOUR / 48, t = st.t == null ? Date.now() : st.t + (e.key === 'ArrowRight' ? step : -step);
       cross(Math.max(st.win[0], Math.min(st.win[1], t)));
     });
-    var redraw = function () { if (!st.el.hidden && st.win) { var t = st.t; render(); if (t != null) cross(t); } };
-    document.addEventListener('hydro:data', redraw);
-    document.addEventListener('hydro:poolfc', function () { if (!st.el.hidden) drawAll(true); });
+    document.addEventListener('hydro:data', update);
+    document.addEventListener('hydro:poolfc', update);
     var rt = null;
-    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (!st.el.hidden) drawAll(true); }, 150); });
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(update, 150); });
     document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'compare' && st.win) { st.sites = readSites(location.hash, lsGet()); render(); } });
   }
   function lsGet() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; st.sites = readSites(location.hash, lsGet()); saveSites(); bind(); render(); },
-    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, SITES: SITES };
+    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
