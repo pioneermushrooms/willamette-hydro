@@ -13,6 +13,7 @@ const rating = async (id) => RT.parseCwms(await getJ('ratings/' + encodeURICompo
 const q2 = (d, o, e) => { if (!(o > 0)) return 0; const r = RT.interp2d(d, Math.min(o, d.others[d.others.length - 1]), e); return r.y == null ? null : r.y; };
 (async () => {
   const b = Date.now(), a = b - 30 * 864e5;
+  for (const nm of ['FRN-RO1.Opening.Inst.0.0.MIXED-REV', 'FRN-RO1.Opening.Inst.0.0.GDACS-RAW', 'COT-RO1.Opening.Inst.0.0.GDACS-RAW', 'HCR-RO1.Opening.Inst.0.0.GDACS-RAW']) { const z = await ts(nm, b - 400 * 864e5, b); console.log('SER', nm, z.pts.length, z.pts.length ? new Date(z.pts[0][0]).toISOString() + ' .. ' + new Date(z.pts[z.pts.length - 1][0]).toISOString() + ' last=' + z.pts[z.pts.length - 1][1] : ''); }
   const cases = [
     { c: 'FRN', gates: [['FRN-RegulatingOutlets', ['FRN-RO1', 'FRN-RO2', 'FRN-RO3', 'FRN-RO4']], ['FRN-SluiceGate', ['FRN-SluiceGate']]], out: 'FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV' },
     { c: 'COT', gates: [['COT-RegulatingOutlets', ['COT-RO1', 'COT-RO2', 'COT-RO3']]], out: 'COT.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV' },
@@ -24,7 +25,7 @@ const q2 = (d, o, e) => { if (!(o > 0)) return 0; const r = RT.interp2d(d, Math.
     const parts = [];
     for (const [rid, gs] of k.gates) {
       const d = await rating(rid + '.Opening,Elev-Forebay;Flow.Standard.CENWP');
-      const ops = []; for (const g of gs) ops.push(await ts(g + '.Opening.Inst.0.0.MIXED-REV', a, b));
+      const ops = []; for (const g of gs) { let z = await ts(g + '.Opening.Inst.0.0.MIXED-REV', a - 365 * 864e5, b); if (!z.pts.length) z = await ts(g + '.Opening.Inst.0.0.GDACS-RAW', a - 365 * 864e5, b); ops.push(z); }
       parts.push({ rid, d, ops, gs });
     }
     let n = 0, sPer = 0, sTot = 0, sOut = 0, ex = [];
