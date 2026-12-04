@@ -1,0 +1,869 @@
+{
+ "note": "Saved reference data (scripts/snapshot-ref.js); used by js/ref.js only when the live API and the browser cache fail.",
+ "items": {
+  "rating:LOP.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "LOP.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/LOP.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/LOP.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 41421,
+   "gz": 18927
+  },
+  "rating:HCR.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "HCR.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/HCR.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/HCR.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 51167,
+   "gz": 22531
+  },
+  "rating:DEX.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DEX.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DEX.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DEX.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 8319,
+   "gz": 3521
+  },
+  "rating:FAL.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FAL.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FAL.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FAL.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 27051,
+   "gz": 12460
+  },
+  "rating:GPR.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "GPR.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/GPR.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/GPR.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 3643,
+   "gz": 1840
+  },
+  "rating:CGR.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 40767,
+   "gz": 15171
+  },
+  "rating:BLU.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/BLU.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 31219,
+   "gz": 12091
+  },
+  "rating:FRN.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 3509,
+   "gz": 1602
+  },
+  "rating:COT.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "COT.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/COT.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/COT.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 9692,
+   "gz": 4064
+  },
+  "rating:DOR.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DOR.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DOR.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DOR.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 22137,
+   "gz": 10169
+  },
+  "rating:DET.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DET.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DET.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DET.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 63061,
+   "gz": 27498
+  },
+  "rating:BCL.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BCL.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BCL.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/BCL.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 7433,
+   "gz": 2889
+  },
+  "rating:FOS.Elev-Forebay;Stor.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FOS.Elev-Forebay;Stor.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FOS.Elev-Forebay%3BStor.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FOS.Elev-Forebay_Stor.Standard.CENWP.json",
+   "bytes": 6450,
+   "gz": 2472
+  },
+  "rating:LOP.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "LOP.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/LOP.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/LOP.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 460,
+   "gz": 312
+  },
+  "rating:HCR.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "HCR.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/HCR.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/HCR.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 512,
+   "gz": 331
+  },
+  "rating:FAL.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FAL.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FAL.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FAL.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 489,
+   "gz": 333
+  },
+  "rating:GPR.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "GPR.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/GPR.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/GPR.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 4504,
+   "gz": 2269
+  },
+  "rating:CGR.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 445,
+   "gz": 301
+  },
+  "rating:BLU.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/BLU.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 510,
+   "gz": 335
+  },
+  "rating:FRN.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 473,
+   "gz": 316
+  },
+  "rating:COT.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "COT.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/COT.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/COT.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 492,
+   "gz": 334
+  },
+  "rating:DOR.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DOR.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DOR.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DOR.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 457,
+   "gz": 311
+  },
+  "rating:DET.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DET.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DET.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DET.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 533,
+   "gz": 337
+  },
+  "rating:FOS.Elev-Forebay;Area.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FOS.Elev-Forebay;Area.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FOS.Elev-Forebay%3BArea.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FOS.Elev-Forebay_Area.Standard.CENWP.json",
+   "bytes": 452,
+   "gz": 309
+  },
+  "rating:LOP-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "LOP-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/LOP-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/LOP-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 859,
+   "gz": 513
+  },
+  "rating:LOP-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "LOP-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/LOP-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/LOP-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 13695,
+   "gz": 3464
+  },
+  "rating:LOP-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "LOP-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/LOP-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/LOP-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 24820,
+   "gz": 6441
+  },
+  "rating:HCR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "HCR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/HCR-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/HCR-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 900,
+   "gz": 487
+  },
+  "rating:HCR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "HCR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/HCR-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/HCR-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 9456,
+   "gz": 2331
+  },
+  "rating:DEX-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DEX-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DEX-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DEX-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 812,
+   "gz": 469
+  },
+  "rating:DEX-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DEX-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DEX-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DEX-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 12227,
+   "gz": 3062
+  },
+  "rating:GPR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "GPR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/GPR-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/GPR-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 850,
+   "gz": 485
+  },
+  "rating:GPR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "GPR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/GPR-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/GPR-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 15391,
+   "gz": 3657
+  },
+  "rating:GPR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "GPR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/GPR-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/GPR-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 8023,
+   "gz": 2133
+  },
+  "rating:CGR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 833,
+   "gz": 447
+  },
+  "rating:CGR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 13955,
+   "gz": 3178
+  },
+  "rating:CGR-RegOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR-RegOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR-RegOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR-RegOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 13042,
+   "gz": 3199
+  },
+  "rating:CGR-RegulatingOutlets-1Gate.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR-RegulatingOutlets-1Gate.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR-RegulatingOutlets-1Gate.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR-RegulatingOutlets-1Gate.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 13082,
+   "gz": 3210
+  },
+  "rating:CGR-RegulatingOutlets-2Gates.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "CGR-RegulatingOutlets-2Gates.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/CGR-RegulatingOutlets-2Gates.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/CGR-RegulatingOutlets-2Gates.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 12765,
+   "gz": 3172
+  },
+  "rating:FRN-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 588,
+   "gz": 370
+  },
+  "rating:FRN-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 4010,
+   "gz": 1176
+  },
+  "rating:FRN-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 6242,
+   "gz": 1486
+  },
+  "rating:FRN-SluiceGate.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FRN-SluiceGate.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FRN-SluiceGate.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/FRN-SluiceGate.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 3161,
+   "gz": 887
+  },
+  "rating:COT-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "COT-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/COT-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/COT-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 557,
+   "gz": 357
+  },
+  "rating:COT-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "COT-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/COT-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/COT-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 5456,
+   "gz": 1656
+  },
+  "rating:DOR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DOR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DOR-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DOR-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 646,
+   "gz": 405
+  },
+  "rating:DOR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DOR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DOR-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/DOR-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 15214,
+   "gz": 3561
+  },
+  "rating:USGS-14158050": {
+   "kind": "rating",
+   "id": "USGS-14158050-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14158050",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14158050-exsa.json",
+   "bytes": 20109,
+   "gz": 7731
+  },
+  "rating:USGS-14166000": {
+   "kind": "rating",
+   "id": "USGS-14166000-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14166000",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14166000-exsa.json",
+   "bytes": 37754,
+   "gz": 14893
+  },
+  "rating:USGS-14162500": {
+   "kind": "rating",
+   "id": "USGS-14162500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14162500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14162500-exsa.json",
+   "bytes": 32150,
+   "gz": 12913
+  },
+  "rating:USGS-14163150": {
+   "kind": "rating",
+   "id": "USGS-14163150-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14163150",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14163150-exsa.json",
+   "bytes": 28433,
+   "gz": 11351
+  },
+  "rating:USGS-14165500": {
+   "kind": "rating",
+   "id": "USGS-14165500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14165500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14165500-exsa.json",
+   "bytes": 26062,
+   "gz": 9655
+  },
+  "rating:USGS-14152000": {
+   "kind": "rating",
+   "id": "USGS-14152000-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14152000",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14152000-exsa.json",
+   "bytes": 21763,
+   "gz": 8727
+  },
+  "rating:USGS-14157500": {
+   "kind": "rating",
+   "id": "USGS-14157500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14157500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14157500-exsa.json",
+   "bytes": 35007,
+   "gz": 13292
+  },
+  "rating:USGS-14145500": {
+   "kind": "rating",
+   "id": "USGS-14145500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14145500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14145500-exsa.json",
+   "bytes": 27021,
+   "gz": 10425
+  },
+  "rating:USGS-14150000": {
+   "kind": "rating",
+   "id": "USGS-14150000-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14150000",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14150000-exsa.json",
+   "bytes": 22305,
+   "gz": 8796
+  },
+  "rating:USGS-14151000": {
+   "kind": "rating",
+   "id": "USGS-14151000-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14151000",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14151000-exsa.json",
+   "bytes": 19199,
+   "gz": 7228
+  },
+  "rating:USGS-14159500": {
+   "kind": "rating",
+   "id": "USGS-14159500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14159500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14159500-exsa.json",
+   "bytes": 16853,
+   "gz": 6116
+  },
+  "rating:USGS-14162200": {
+   "kind": "rating",
+   "id": "USGS-14162200-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14162200",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14162200-exsa.json",
+   "bytes": 14667,
+   "gz": 5811
+  },
+  "rating:USGS-14187200": {
+   "kind": "rating",
+   "id": "USGS-14187200-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14187200",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14187200-exsa.json",
+   "bytes": 20501,
+   "gz": 7497
+  },
+  "rating:USGS-14181500": {
+   "kind": "rating",
+   "id": "USGS-14181500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14181500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14181500-exsa.json",
+   "bytes": 19637,
+   "gz": 7830
+  },
+  "rating:USGS-14153500": {
+   "kind": "rating",
+   "id": "USGS-14153500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14153500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14153500-exsa.json",
+   "bytes": 17835,
+   "gz": 6504
+  },
+  "rating:USGS-14155500": {
+   "kind": "rating",
+   "id": "USGS-14155500-exsa",
+   "src": "https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?file_type=exsa&site_no=14155500",
+   "fetchedAt": 1796419946584,
+   "file": "ratings/USGS-14155500-exsa.json",
+   "bytes": 30823,
+   "gz": 11833
+  },
+  "levels:LOP": {
+   "kind": "levels",
+   "id": "LOP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=LOP.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/LOP.json",
+   "bytes": 149196,
+   "gz": 45128
+  },
+  "levels:HCR": {
+   "kind": "levels",
+   "id": "HCR",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=HCR.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/HCR.json",
+   "bytes": 147395,
+   "gz": 44127
+  },
+  "levels:DEX": {
+   "kind": "levels",
+   "id": "DEX",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=DEX.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/DEX.json",
+   "bytes": 146250,
+   "gz": 41963
+  },
+  "levels:GPR": {
+   "kind": "levels",
+   "id": "GPR",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=GPR.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/GPR.json",
+   "bytes": 153882,
+   "gz": 45186
+  },
+  "levels:DET": {
+   "kind": "levels",
+   "id": "DET",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=DET.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/DET.json",
+   "bytes": 145329,
+   "gz": 43321
+  },
+  "levels:BCL": {
+   "kind": "levels",
+   "id": "BCL",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=BCL.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/BCL.json",
+   "bytes": 149812,
+   "gz": 43530
+  },
+  "levels:FOS": {
+   "kind": "levels",
+   "id": "FOS",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=FOS.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/FOS.json",
+   "bytes": 147176,
+   "gz": 45372
+  },
+  "levels:CGR": {
+   "kind": "levels",
+   "id": "CGR",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=CGR.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/CGR.json",
+   "bytes": 149373,
+   "gz": 44510
+  },
+  "levels:FRN": {
+   "kind": "levels",
+   "id": "FRN",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=FRN.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/FRN.json",
+   "bytes": 137995,
+   "gz": 40491
+  },
+  "levels:COT": {
+   "kind": "levels",
+   "id": "COT",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=COT.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/COT.json",
+   "bytes": 134827,
+   "gz": 39572
+  },
+  "levels:DOR": {
+   "kind": "levels",
+   "id": "DOR",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=DOR.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/DOR.json",
+   "bytes": 139546,
+   "gz": 42279
+  },
+  "levels:FAL": {
+   "kind": "levels",
+   "id": "FAL",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=FAL.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/FAL.json",
+   "bytes": 143625,
+   "gz": 44307
+  },
+  "levels:BLU": {
+   "kind": "levels",
+   "id": "BLU",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=BLU.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/BLU.json",
+   "bytes": 141526,
+   "gz": 42635
+  },
+  "levels:HCRO": {
+   "kind": "levels",
+   "id": "HCRO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=HCRO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/HCRO.json",
+   "bytes": 1047,
+   "gz": 440
+  },
+  "levels:DEXO": {
+   "kind": "levels",
+   "id": "DEXO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=DEXO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/DEXO.json",
+   "bytes": 2137,
+   "gz": 657
+  },
+  "levels:FALO": {
+   "kind": "levels",
+   "id": "FALO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=FALO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/FALO.json",
+   "bytes": 1711,
+   "gz": 488
+  },
+  "levels:CGRO": {
+   "kind": "levels",
+   "id": "CGRO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=CGRO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/CGRO.json",
+   "bytes": 1294,
+   "gz": 462
+  },
+  "levels:BCLO": {
+   "kind": "levels",
+   "id": "BCLO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=BCLO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/BCLO.json",
+   "bytes": 3630,
+   "gz": 831
+  },
+  "levels:GPRO": {
+   "kind": "levels",
+   "id": "GPRO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=GPRO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/GPRO.json",
+   "bytes": 642,
+   "gz": 350
+  },
+  "levels:SSFO": {
+   "kind": "levels",
+   "id": "SSFO",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=SSFO.*",
+   "fetchedAt": 1796419946584,
+   "file": "levels/SSFO.json",
+   "bytes": 2952,
+   "gz": 648
+  },
+  "rule:LOP": {
+   "kind": "rule",
+   "id": "LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/LOP.json",
+   "bytes": 7231,
+   "gz": 2252
+  },
+  "rule:HCR": {
+   "kind": "rule",
+   "id": "HCR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=HCR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/HCR.json",
+   "bytes": 8010,
+   "gz": 2320
+  },
+  "rule:DEX": {
+   "kind": "rule",
+   "id": "DEX.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DEX.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/DEX.json",
+   "bytes": 8375,
+   "gz": 1643
+  },
+  "rule:GPR": {
+   "kind": "rule",
+   "id": "GPR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=GPR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/GPR.json",
+   "bytes": 7572,
+   "gz": 2265
+  },
+  "rule:DET": {
+   "kind": "rule",
+   "id": "DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/DET.json",
+   "bytes": 8455,
+   "gz": 2337
+  },
+  "rule:BCL": {
+   "kind": "rule",
+   "id": "BCL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BCL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/BCL.json",
+   "bytes": 6891,
+   "gz": 1632
+  },
+  "rule:FOS": {
+   "kind": "rule",
+   "id": "FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/FOS.json",
+   "bytes": 7008,
+   "gz": 2103
+  },
+  "rule:CGR": {
+   "kind": "rule",
+   "id": "CGR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=CGR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/CGR.json",
+   "bytes": 8021,
+   "gz": 2357
+  },
+  "rule:FRN": {
+   "kind": "rule",
+   "id": "FRN.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FRN.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/FRN.json",
+   "bytes": 7558,
+   "gz": 2064
+  },
+  "rule:COT": {
+   "kind": "rule",
+   "id": "COT.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=COT.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/COT.json",
+   "bytes": 7112,
+   "gz": 2163
+  },
+  "rule:DOR": {
+   "kind": "rule",
+   "id": "DOR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DOR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/DOR.json",
+   "bytes": 7510,
+   "gz": 2183
+  },
+  "rule:FAL": {
+   "kind": "rule",
+   "id": "FAL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FAL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/FAL.json",
+   "bytes": 7175,
+   "gz": 2215
+  },
+  "rule:BLU": {
+   "kind": "rule",
+   "id": "BLU.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BLU.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-10-30T21:32:26.584Z&end=2028-01-08T21:32:26.584Z&page-size=5000",
+   "fetchedAt": 1796419946584,
+   "file": "rule/BLU.json",
+   "bytes": 7931,
+   "gz": 2310
+  }
+ }
+}
