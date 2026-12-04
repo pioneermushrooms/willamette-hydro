@@ -98,7 +98,15 @@
   }
   // One-line notice for a saved copy, or '' when the value is live.
   function note(saved, what) { return saved && saved.at ? 'Using saved ' + (what || 'data') + ' (' + shortDate(saved.at) + ')' : ''; }
+  // One line for several values: list = [[what, saved], …]; only the saved ones are named, with the oldest date.
+  function notes(list) {
+    var on = (list || []).filter(function (x) { return x && x[1] && x[1].at; });
+    if (!on.length) return '';
+    var names = on.map(function (x) { return x[0]; }).filter(function (w, i, a) { return a.indexOf(w) === i; });
+    var oldest = Math.min.apply(null, on.map(function (x) { return x[1].at; }));
+    return 'Using saved ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) + ' (' + shortDate(oldest) + ')';
+  }
 
   return { BASE: BASE, fileId: fileId, ratingFile: ratingFile, levelsFile: levelsFile, ruleFile: ruleFile, rating: rating, levels: levels, rule: rule,
-    ruleWindow: ruleWindow, ruleCode: ruleCode, note: note, shortDate: shortDate, _clear: function () { memo = {}; } };
+    ruleWindow: ruleWindow, ruleCode: ruleCode, note: note, notes: notes, shortDate: shortDate, _clear: function () { memo = {}; } };
 });

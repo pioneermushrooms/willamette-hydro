@@ -144,7 +144,7 @@
       h += '<span>Rating effective ' + dayUTC(d.effective) + ' · created ' + dayUTC(d.created) + (d.versions > 1 ? ' · latest of ' + d.versions + ' published versions' : '') + '</span>';
     }
     h += '<p class="hint">' + esc(def.source === 'usgs' ? 'USGS ' + def.site + ' ' + (def.name || '') : def.id) +
-      ' · <a href="' + esc(e.url) + '" target="_blank" rel="noopener">source API ↗</a>' + (e.fromCache ? ' · cached copy from ' + day(e.fetchedAt) : '') +
+      ' · <a href="' + esc(e.url) + '" target="_blank" rel="noopener">source API ↗</a>' + (e.saved && H.ref ? ' · <span class="badge plain">' + esc(H.ref.note(e.saved, 'rating')) + '</span>' : e.fromCache ? ' · cached copy from ' + day(e.fetchedAt) : '') +
       '. Use for reference only; not an official source.</p>';
     if (def.source === 'usgs') {
       h += '<p class="hint">USGS rating (provisional; includes the current shift). Look-ups use gage height directly: the discharge column already has the shift applied, so the SHIFT column is shown for information only.</p>';

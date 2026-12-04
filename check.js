@@ -2239,6 +2239,39 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
 }
 
+// ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
+{
+  const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
+  const dir = path.join(__dirname, 'data', 'ref'), idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), inv = SR.inventory(), DAYr = 864e5;
+  const missing = inv.filter((it) => !fs.existsSync(path.join(dir, it.file))).map((it) => it.key);
+  const bad = inv.filter((it) => fs.existsSync(path.join(dir, it.file))).filter((it) => { const j = JSON.parse(fs.readFileSync(path.join(dir, it.file), 'utf8')); return !j.src || !(j.fetchedAt > 0) || SR.check(it.kind, j.data); }).map((it) => it.key);
+  check(inv.length >= 95 && !missing.length && !bad.length && Object.keys(idx.items).length === inv.length,
+    'saved reference data: all ' + inv.length + ' items saved (ratings, location levels, rule curves), each with its source and fetch time, each passing the sanity check' + (missing.length ? ' — missing ' + missing.join(', ') : '') + (bad.length ? ' — bad ' + bad.join(', ') : ''));
+  check(SR.check('rating', { kind: '1d', xs: [1, 2], ys: [1, 2] }) && SR.check('rating', null) && SR.check('levels', { levels: {} }) && SR.check('rule', { t: [0], v: [1] }) && !SR.check('rule', { t: Array.from({ length: 400 }, (_, i) => i), v: Array(400).fill(900) }),
+    'saved reference data: empty or short answers fail the sanity check (an outage never overwrites a good copy)');
+  const rw = RF.ruleWindow({ t0: Date.UTC(2026, 0, 1), t: [0, 1, 2, 365], v: [10, 11, 12, 99] }, Date.UTC(2027, 0, 1), Date.UTC(2027, 0, 2));
+  const rw2 = RF.ruleWindow({ t0: Date.UTC(2026, 0, 1), t: [0, 1, 2], v: [10, 11, 12] }, Date.UTC(2028, 0, 2), Date.UTC(2028, 0, 2));
+  check(rw.v[0] === 99 && rw2.v[0] === 11 && RF.ruleCode('LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC') === 'LOP' && RF.ruleCode('LOP.Elev-Forebay.Inst.0.0.MIXED-REV') === null,
+    'saved reference data: the rule curve outside the saved span repeats the same day of another year');
+  check(RF.note({ src: 'bundled', at: Date.UTC(2026, 11, 4, 20) }, 'rating') === 'Using saved rating (Dec 4)' && RF.note(null, 'rating') === '' &&
+    RF.notes([['rating', { at: Date.UTC(2026, 11, 4, 20) }], ['rule curve', { at: Date.UTC(2026, 11, 2, 20) }], ['gate rating', null]]) === 'Using saved rating and rule curve (Dec 2)',
+    'saved reference data: one short note names what is saved and its date');
+  // Offline: every fetch fails, no browser cache -> ratings, levels and the rule curve come from data/ref.
+  const realFetch = HD.http.fetchJson;
+  HD.http.fetchJson = () => Promise.reject(new Error('HTTP 503'));
+  HD.ref = RF; RT._clearMemory();
+  const sdef = RT.cwmsDefs('storage', 'LOP')[0], gdef = Object.assign({ source: 'cwms' }, RT.cwmsDefs('outlet', 'LOP').find((d) => d.key === 'ro'));
+  OFFLINE_ASYNC.push(Promise.all([RT.load(sdef, { force: true }), RT.load(gdef, { force: true }), LVm.fetchProjectLevels('CGR', { force: true }), HD.fetchCwms(HD.projects.find((p) => p.code === 'GPR').series.rule, Date.UTC(2027, 5, 1), Date.UTC(2027, 5, 10))]).then((r) => {
+    HD.http.fetchJson = realFetch; delete HD.ref; RT._clearMemory();
+    check(r[0].saved && r[0].saved.src === 'bundled' && r[0].data.kind === '1d' && r[0].data.xs.length > 50 && r[1].data.kind === '2d' && r[1].saved,
+      'saved reference data: with CWMS down, the elevation–storage and gate ratings load from data/ref (marked saved)');
+    check(r[2].saved && Object.keys(r[2].levels).length > 3 && r[3].saved && r[3].t.length >= 10 && r[3].t[0] === Date.UTC(2027, 5, 1) && r[3].v.every((v) => v > 800),
+      'saved reference data: with CWMS down, location levels and the rule curve (even a future window) load from data/ref');
+  }, (e) => { HD.http.fetchJson = realFetch; delete HD.ref; check(false, 'saved reference data: offline fallback failed — ' + e.message); }));
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'refresh-ref.yml'), 'utf8');
+  check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

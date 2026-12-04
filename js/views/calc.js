@@ -78,7 +78,7 @@
       if (d.kind !== '1d') throw new Error('unexpected rating shape');
       if (d.units && !/^ft;ac-ft$/i.test(d.units)) throw new Error('rating units are ' + d.units + ', expected ft;ac-ft');
       st.rating = D.makeRating(d.xs, d.ys);
-      st.ratingInfo = { id: def.id, effective: d.effective, n: d.xs.length, url: e.url };
+      st.ratingInfo = { id: def.id, effective: d.effective, n: d.xs.length, url: e.url, saved: e.saved || null };
       renderRating();
       updateDir();
       fillQmin(false);   // the high / low level is judged on storage
@@ -96,7 +96,8 @@
     if (!st.rating) { el.innerHTML = '<span class="na loading">Loading elevation–storage table…</span>'; return; }
     var r = st.rating, i = st.ratingInfo;
     el.innerHTML = '<span class="badge plain">PUBLISHED RATING (CWMS)</span> <span class="mono">' + esc(i.id) + '</span> · ' + i.n + ' points · ' +
-      fmt(r.elevMin, 2) + '–' + fmt(r.elevMax, 2) + ' ft ↔ ' + fmt(r.storMin) + '–' + fmt(r.storMax) + ' ac-ft · linear interpolation';
+      fmt(r.elevMin, 2) + '–' + fmt(r.elevMax, 2) + ' ft ↔ ' + fmt(r.storMin) + '–' + fmt(r.storMax) + ' ac-ft · linear interpolation' +
+      (i.saved && H.ref ? ' · <span class="badge plain">' + esc(H.ref.note(i.saved, 'rating')) + '</span>' : '');
   }
 
   // ---- Layout ------------------------------------------------------------------
@@ -589,7 +590,7 @@
       var d = e.data;
       if (d.kind !== '2d') throw new Error('not a 2-D gate rating');
       if (d.units && !/cfs/i.test(d.units)) throw new Error('rating units are ' + d.units + ', expected flow in cfs');
-      return { def: gdef, data: d, g: D.gateSchedule(r.schedule, d, gopts) };
+      return { def: gdef, data: d, g: D.gateSchedule(r.schedule, d, gopts), saved: e.saved || null };
     }).catch(function (err) { return { def: gdef, error: err.message || 'failed' }; });
     Promise.all([ruleFor(t0, t1).then(function (s) { return s; }, function () { return null; }), gateP]).then(function (res) {
       var rule = res[0];
@@ -597,6 +598,7 @@
       r.schedule.forEach(function (row) { row.rule = rule ? H.interpolate(rule, row.t) : null; row.tgt = targetAt(row.t); });
       r.tgtLabel = st.tgt && st.tgt.code === st.code && st.tgt.entry ? st.tgt.label : null;
       r.gate = res[1];
+      r.saved = H.ref ? H.ref.notes([['rating', st.ratingInfo && st.ratingInfo.saved], ['rule curve', rule && rule.saved], ['gate rating', r.gate && r.gate.saved]]) : '';
       renderPlan(r, !!(rule && rule.t.length));
     });
   }
@@ -674,6 +676,7 @@
           : 'Pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ', past the ' + fmt(tgtE, 2) + ' ft target';
     var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
     h += '<p class="dd-plain">' + esc(r.plain) + '</p>';
+    if (r.saved) h += '<p class="hint"><span class="badge plain">' + esc(r.saved) + '</span></p>';
     if (r.stage) h += '<p class="hint">Ramp limits apply to gage height at ' + esc(r.stage.label) + ', converted to flow with the ' + esc(r.stage.src) + ' (gage flow = release + other flow; travel time not modelled). Rating: <a href="#/tables" data-open-rating="' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '">' + esc(r.stage.label.split(' · ')[0]) + ' stage–discharge table ▸ Tables</a> · <a href="https://waterdata.usgs.gov/monitoring-location/' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '/" target="_blank" rel="noopener">USGS gage page ↗</a>.</p>';
     if (r.messages.length) h += '<ul class="dd-msgs">' + r.messages.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>';
     h += '<dl class="dd-sum mono">' +
