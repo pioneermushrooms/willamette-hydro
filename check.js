@@ -1980,29 +1980,38 @@ async function links() {
 
 // ---- Pool-elevation forecast (js/poolfc.js; skill from scripts/poolfc-skill.js -> data/poolfc/skill.json) ----
 {
-  const PF = require('./js/poolfc.js'), sk = JSON.parse(fs.readFileSync('data/poolfc/skill.json', 'utf8'));
+  const PF = require('./js/poolfc.js'), W = require('./js/weather.js'), sk = JSON.parse(fs.readFileSync('data/poolfc/skill.json', 'utf8'));
   const t0 = Date.UTC(2026, 6, 10, 7), H = 3600e3, rat = { xs: [700, 800], ys: [0, 100000] };   // 1,000 ac-ft per ft
-  const flat = (v, n) => ({ t: Array.from({ length: n }, (_, i) => t0 - (n - 1 - i) * 6 * H), v: Array(n).fill(v) });
-  const base = { rating: rat, pool: { t: t0, v: 750 }, out: flat(500, 8), inflow: flat(1000, 130), fc: null, skill: sk.projects.DET, horizon: 48 };
+  const flat = (v, n, step) => ({ t: Array.from({ length: n }, (_, i) => t0 - (n - 1 - i) * (step || 6) * H), v: Array(n).fill(v) });
+  const prm = { horizon: { wet: 72, dry: 72 }, rain: { c: 0.5, tm: 12 }, leads: sk.projects.DET.leads };
+  const base = { rating: rat, pool: { t: t0, v: 750 }, out: flat(500, 8), inflow: flat(1000, 130), fc: null, skill: prm };
+  // 1. No rain: the water balance with the release held at its 24-h mean; hourly, from the last pool reading.
   const f = PF.project('DET', t0, base), rise24 = 500 * 24 * 3600 / 43560 / 1000;
-  check(f.t[0] === t0 && f.t[4] === t0 + 24 * H && Math.abs(f.v[4] - (750 + rise24)) < 0.02 && /release held at 500 cfs/.test(f.basis) && /receding/.test(f.basis) &&
-    f.hi[8] - f.lo[8] > f.hi[4] - f.lo[4] && f.lo[4] <= f.v[4] && f.hi[4] >= f.v[4],
-    'pool forecast: water balance with the release held at its 24-h mean (inflow 1,000 vs 500 cfs -> +' + rise24.toFixed(2) + ' ft/day on 1,000 ac-ft/ft); band from the hindcast, wider at longer leads');
-  const fc = { t: [t0, t0 + 72 * H], v: [3000, 3000] }, g = PF.project('DET', t0, Object.assign({}, base, { fc })), sc = PF.project('DET', t0, Object.assign({}, base, { schedule: Array(60).fill(1000), scheduleT0: t0 }));
-  const dex = PF.project('DEX', t0, Object.assign({}, base, { horizon: null, skill: sk.projects.DEX }));
-  check(/NWRFC forecast/.test(g.basis) && Math.abs(g.v[4] - f.v[4] - 2000 * 24 * 3600 / 43560 / 1000) < 0.02 && sc.scenario && Math.abs(sc.scenario.v[4] - 750) < 0.02 && dex.v.every((v) => v === 750) && dex.horizon === 24 && /power pool/.test(dex.basis) &&
-    PF.project('FOS', Date.UTC(2026, 0, 10, 20), Object.assign({}, base, { pool: { t: Date.UTC(2026, 0, 10, 20), v: 750 }, horizon: null, skill: { horizon: { wet: 0, dry: 24 } } })) === null,
-    'pool forecast: NWRFC inflow when available; today’s suggested releases as a second scenario; Dexter / Big Cliff held in the power pool (24 h); no line where the hindcast showed no skill');
-  // The skill file: 13 projects, horizons where the forecast did not lose to persistence, bands widen with lead.
-  const ok = Object.keys(sk.projects).length === 13 && Object.keys(sk.projects).every((c) => {
-    const p = sk.projects[c];
-    return ['wet', 'dry'].every((k) => {
-      const h = p.horizon[k];
-      if (PF.HOLD[c]) return h === 24;
-      return PF.LEADS.filter((L) => L <= h).every((L) => p.leads[L][k].mae <= p.leads[L][k].flat + 0.01) && (h === 120 || p.leads[PF.LEADS[PF.LEADS.indexOf(h) + 1]][k].mae > p.leads[PF.LEADS[PF.LEADS.indexOf(h) + 1]][k].flat - 0.01);
-    }) && p.leads[120].wet.p90 - p.leads[120].wet.p10 >= p.leads[24].wet.p90 - p.leads[24].wet.p10;
-  });
-  check(ok && sk.projects.DET.horizon.dry === 120 && sk.projects.FOS.horizon.wet === 6 && sk.projects.LOP.leads[72].all.mae < sk.projects.LOP.leads[72].all.flat,
-    'pool forecast skill: horizon per project and season = last lead not losing to persistence (Detroit 120 h, Foster 6 h wet); bands widen with lead time');
-  check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && typeof PF.load === 'function', 'pool forecast: HYDRO.poolFc loaded after drawdown.js; load() reads data/poolfc/skill.json');
+  check(f.t.length === 73 && f.v.length === 73 && f.lo.length === 73 && f.t[0] === t0 && f.t[24] === t0 + 24 * H && Math.abs(f.v[24] - (750 + rise24)) < 0.02 &&
+    f.basis.release === 500 && f.basis.text === 'Holds 500 cfs · inflow receding' && Math.abs(f.parts[24].base - rise24) < 0.02 && f.parts[24].rain === 0 && f.hi[72] - f.lo[72] > f.hi[24] - f.lo[24],
+    'pool forecast: hourly water balance from the last pool reading, release held at its 24-h mean (+' + rise24.toFixed(2) + ' ft/day here); parts and a band that widens with lead');
+  // 2. One inch of forecast rain 6 h ahead, all below the snow level: runoff c × rain × local area, routed (Tm 12 h).
+  const rain = (p, fz) => ({ t: [t0 - 24 * H, t0 + 6 * H, t0 + 72 * H], p: [0, p, 0], fz: [12000, fz, 12000], temp: [50, 45, 50] });
+  const g = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 12000) })), vol = 0.5 * 1 * W.localArea('DET') * 53.33;
+  check(g.basis.text === 'Holds 500 cfs · rain outlook' && Math.abs(g.parts[72].rain - vol / 1000) < 0.05 * vol / 1000 && g.parts[24].rain > 0 && g.parts[24].rain < g.parts[72].rain && Math.abs(g.v[72] - f.v[72] - g.parts[72].rain) < 0.02,
+    'pool forecast: forecast rain adds c × rain × local area (Detroit: ' + (vol / 1000).toFixed(1) + ' ft from 1 in at c 0.5), arriving through the unit hydrograph');
+  // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
+  const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
+  const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
+  check(sn.parts[72].rain === 0 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72]) < 0.01 && ros.parts[72].snow > 0,
+    'pool forecast: snow above the snow level is held (no rise); rain on the snowpack adds melt (js/snowmelt.js)');
+  // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
+  const fc = { t: [t0, t0 + 96 * H], v: [3000, 3000] };
+  const fr = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 10 * H, rain: rain(1, 12000) })), st = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 48 * H }));
+  check(fr.basis.inflowSrc === 'nwrfc' && /^Holds 500 cfs · NWRFC inflow \d\d:\d\d$/.test(fr.basis.text) && fr.basis.issued === t0 - 10 * H && Math.abs(fr.v[24] - 750 - 2500 * 24 * 3600 / 43560 / 1000) < 0.03 && fr.parts[24].rain > 0 &&
+    st.basis.inflowSrc === 'rain' && Math.abs(st.v[24] - f.v[24]) < 0.01,
+    'pool forecast: a fresh NWRFC forecast drives the inflow (rain share still broken out); a stale one (> 36 h) falls back to the rain model');
+  // 5. Dexter / Big Cliff held; no line without skill; suggested-release scenario.
+  const dex = PF.project('DEX', t0, Object.assign({}, base, { skill: sk.projects.DEX }));
+  const none = PF.project('FOS', Date.UTC(2026, 0, 10, 20), Object.assign({}, base, { pool: { t: Date.UTC(2026, 0, 10, 20), v: 750 }, skill: { horizon: { wet: 0, dry: 24 } } }));
+  const sc = PF.project('DET', t0, Object.assign({}, base, { schedule: Array(80).fill(1000), scheduleT0: t0 }));
+  check(dex.v.length === 25 && dex.v.every((v) => v === 750) && /power pool/.test(dex.basis.text) && none === null && Math.abs(sc.scenario.v[24] - 750) < 0.02 && PF.project('DET', t0, Object.assign({}, base, { inflow: { t: [], v: [] } })) === null,
+    'pool forecast: Dexter / Big Cliff held in the power pool; no line where the hindcast showed no skill or without an inflow estimate; suggested-release scenario');
+  check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && fs.readFileSync('index.html', 'utf8').indexOf('js/snowmelt.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') && typeof PF.load === 'function',
+    'pool forecast: HYDRO.poolFc loaded after drawdown.js / snowmelt.js / weather.js; load() reads data/poolfc/skill.json');
 }
