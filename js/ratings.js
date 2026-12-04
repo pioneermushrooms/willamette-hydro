@@ -76,7 +76,7 @@
   }
 
   var UNAVAILABLE = {
-    area: { DEX: 'No area rating published for DEX (CWMS answers HTTP 500).' },
+    area: { DEX: 'No area rating published for DEX (CWMS answers HTTP 500).', BCL: 'No area rating published for BCL (CWMS answers HTTP 500, checked 2026-12-04).' },
     outlet: {},
     structures: {
       'DEX-RegulatingOutlets': 'listed in CWMS but returns HTTP 500',

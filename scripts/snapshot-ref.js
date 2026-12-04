@@ -76,7 +76,9 @@ async function fetchItem(it, now) {
 function check(kind, data) {
   if (!data) return 'empty';
   if (kind === 'rating') {
-    if (data.kind === '2d') return data.others && data.others.length >= 2 && data.curves.every((c) => c.xs.length >= 2 && c.ys.every(isFinite)) ? null : '2-D rating too small';
+    // 2-D: the widest openings may have one point only (HCR spillway gates at 23 ft).
+    if (data.kind === '2d') return data.others && data.others.length >= 2 && data.curves.length === data.others.length && data.curves.every((c) => c.xs.length >= 1 && c.ys.every(isFinite)) &&
+      data.curves.filter((c) => c.xs.length >= 2).length >= 2 ? null : '2-D rating too small';
     return data.xs && data.xs.length >= 5 && data.xs.length === data.ys.length && data.ys.every(isFinite) && data.xs.every((x, i) => i === 0 || x >= data.xs[i - 1]) ? null : 'rating too small or unsorted';
   }
   if (kind === 'levels') return data.levels && Object.keys(data.levels).length >= 1 ? null : 'no levels';
