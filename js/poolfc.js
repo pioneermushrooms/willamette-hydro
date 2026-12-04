@@ -20,7 +20,9 @@
  *       base     the last-24-h mean inflow less the rain runoff arriving then, receding toward the 30-day low
  *                (e^(−τ/96 h)).
  *     Where NWRFC forecasts the inflow (inputs.fc, issued within 36 h) its forecast is used instead — it already
- *     includes forecast precipitation and snow; the rain model still gives the breakdown (parts).
+ *     includes forecast precipitation and snow; the rain model still gives the breakdown (parts). With a scored skill
+ *     entry, only where the NWRFC case is switched on (skill nwrfc.on[season]: scored on the live archive, ≥ 90 days,
+ *     better than the rain model); its own bands, horizon and trend choice then apply.
  *   - Storage <-> elevation through the CWMS elevation–storage rating.
  *   - Dexter / Big Cliff (re-regulating, held in their power pools): pool held where it is.
  *   - Current trend: where the hindcast found the last-24-h ft/hr trend more accurate than the model (per project,
@@ -135,6 +137,9 @@
   /*
    * Inflow model: tau (h after t0) -> { total, base, rain, snow, rainFut, snowFut } cfs; src 'nwrfc' | 'rain'.
    */
+  function fcFresh(inputs, t0) {
+    return !!(inputs.fc && inputs.fc.t && inputs.fc.t.length && inputs.fc.t[inputs.fc.t.length - 1] > t0 && (inputs.fcIssued == null || t0 - inputs.fcIssued <= FC_FRESH_H * HOUR));
+  }
   function inflowModel(code, inputs, t0, hours, prm, poolAc) {
     var i24 = meanOver(inputs.inflow, t0 - DAY, t0 + 1), low = Infinity;
     for (var a = t0 - BASE_DAYS * DAY; a < t0; a += DAY) { var m = meanOver(inputs.inflow, a, a + DAY); if (m != null) low = Math.min(low, m); }
@@ -145,7 +150,7 @@
     var at = function (arr, tau) { if (!ro) return 0; var k = Math.floor(PAST_RAIN_H + tau); return k >= 0 && k < arr.length ? arr[k] : 0; };
     var q24 = 0; if (ro) { for (var h = -24; h < 0; h++) q24 += at(ro.rain, h) + at(ro.snow, h); q24 /= 24; }
     var b0 = Math.max(0, i24 - q24), lowB = Math.min(low, b0);
-    var fresh = inputs.fc && inputs.fc.t && inputs.fc.t.length && inputs.fc.t[inputs.fc.t.length - 1] > t0 && (inputs.fcIssued == null || t0 - inputs.fcIssued <= FC_FRESH_H * HOUR) ? inputs.fc : null;
+    var fresh = fcFresh(inputs, t0) ? inputs.fc : null;
     return { src: fresh ? 'nwrfc' : 'rain', issued: fresh ? inputs.fcIssued || null : null, hasRain: !!ro, f: function (tau) {
       var base = lowB + (b0 - lowB) * Math.exp(-tau / K_HOURS), r = at(ro && ro.rain, tau), s = at(ro && ro.snow, tau);
       var o = { base: base, rain: r, snow: s, rainFut: at(ro && ro.rainFut, tau), snowFut: at(ro && ro.snowFut, tau), total: base + r + s };
@@ -163,7 +168,10 @@
     var rt; try { rt = D.makeRating(inputs.rating.xs, inputs.rating.ys); } catch (e) { return null; }
     var t0 = inputs.pool.t != null ? inputs.pool.t : now, e0 = inputs.pool.v;
     var sk = inputs.skill && inputs.skill.projects ? inputs.skill.projects[code] : inputs.skill || null;
-    var sKey = season(t0), hz = sk && sk.horizon != null ? (typeof sk.horizon === 'object' ? sk.horizon[sKey] : sk.horizon) : null;
+    var sKey = season(t0), nw = sk && sk.nwrfc && sk.nwrfc.on && sk.nwrfc.on[sKey] ? sk.nwrfc : null;
+    if (sk && sk.leads && !nw) inputs = Object.assign({}, inputs, { fc: null });   // NWRFC not (yet) shown to beat the rain model here
+    else if (nw && fcFresh(inputs, t0)) sk = { horizon: nw.horizon, leads: nw.leads, rain: sk.rain };
+    var hz = sk && sk.horizon != null ? (typeof sk.horizon === 'object' ? sk.horizon[sKey] : sk.horizon) : null;
     var horizon = inputs.horizon || (hz != null ? hz : HOLD[code] ? 24 : 72);
     if (!horizon) return null;   // no skill over persistence in this season: no forecast line
     var out = { t: [], v: [], lo: [], hi: [], horizon: horizon, basis: null, parts: null, scenario: null };

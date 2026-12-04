@@ -2047,10 +2047,16 @@ async function links() {
     'pool forecast: snow that falls in the forecast melts when warm rain follows (+' + cwf.parts[72].snow + ' ft of melt at Detroit here)');
   // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
   const fc = { t: [t0, t0 + 96 * H], v: [3000, 3000] };
-  const fr = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 10 * H, rain: rain(1, 12000) })), st = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 48 * H }));
+  // NWRFC is used only where the monthly re-score switched it on for the season (skill nwrfc.on).
+  const nwLeads = {}; PF.LEADS.forEach((L) => { nwLeads[L] = { dry: Object.assign({}, prm.leads[L].dry, { use: 'model', p10: -0.1, p90: 0.1 }) }; });
+  const nwOn = Object.assign({}, prm, { nwrfc: { on: { wet: false, dry: true }, horizon: { wet: 0, dry: 120 }, leads: nwLeads } });
+  const nwOff = Object.assign({}, prm, { nwrfc: { on: { wet: true, dry: false }, horizon: { wet: 120, dry: 0 }, leads: nwLeads } });
+  const fr = PF.project('DET', t0, Object.assign({}, base, { skill: nwOn, fc, fcIssued: t0 - 10 * H, rain: rain(1, 12000) })), st = PF.project('DET', t0, Object.assign({}, base, { skill: nwOn, fc, fcIssued: t0 - 48 * H }));
+  const off = PF.project('DET', t0, Object.assign({}, base, { skill: nwOff, fc, fcIssued: t0 - 10 * H })), unscored = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 10 * H }));
   check(fr.basis.inflowSrc === 'nwrfc' && /^Holds 500 cfs · NWRFC inflow \d\d:\d\d$/.test(fr.basis.text) && fr.basis.issued === t0 - 10 * H && Math.abs(fr.v[24] - 750 - 2500 * 24 * 3600 / 43560 / 1000) < 0.03 && fr.parts[24].rain > 0 &&
-    st.basis.inflowSrc === 'rain' && Math.abs(st.v[24] - f.v[24]) < 0.01,
-    'pool forecast: a fresh NWRFC forecast drives the inflow (rain share still broken out); a stale one (> 36 h) falls back to the rain model');
+    fr.horizon === 120 && Math.abs(fr.hi[120] - fr.lo[120] - 0.2) < 0.01 &&
+    st.basis.inflowSrc === 'rain' && Math.abs(st.v[24] - f.v[24]) < 0.01 && off.basis.inflowSrc === 'rain' && unscored.basis.inflowSrc === 'rain',
+    'pool forecast: a fresh NWRFC forecast drives the inflow only where its case is switched on for the season (its own band and horizon); otherwise, or stale (> 36 h), the rain model');
   // 5. Dexter / Big Cliff held; no line without skill; suggested-release scenario.
   const dex = PF.project('DEX', t0, Object.assign({}, base, { skill: sk.projects.DEX }));
   const none = PF.project('FOS', Date.UTC(2026, 0, 10, 20), Object.assign({}, base, { pool: { t: Date.UTC(2026, 0, 10, 20), v: 750 }, skill: { horizon: { wet: 0, dry: 24 } } }));
@@ -2084,6 +2090,17 @@ async function links() {
   check(skc.every((c) => PF.LEADS.every((L) => ['wet', 'dry'].every((k) => { const x = sk.projects[c].leads[L][k]; return (x.use === 'trend' ? x.mae === x.trend : x.mae === x.model) && x.mae <= x.model; }))) &&
     PF.LEADS.every((L) => sk.projects.DET.leads[L].dry.use === 'trend') && sk.projects.FOS.horizon.dry > 24,
     'pool forecast skill: the line drawn is the model or the trend, whichever the hindcast found better per season and lead (Detroit dry season: trend; Foster gains a dry-season horizon)');
+  // NWRFC re-score (scripts/poolfc-skill.js --nwrfc, monthly in schedule-backtest.yml): synthetic perfect forecasts on the fixture.
+  {
+    const SKS = require('./scripts/poolfc-skill.js'), BTm = require('./scripts/schedule-backtest.js'), FXm = require('./scripts/schedule-fixture.js');
+    const inp = BTm.fromDoc(FXm.load()), x = inp.data.DET, mk = (from, to) => { const ls = []; for (let t = from; t < to; t += 24 * H) { const fl = []; for (let h = 1; h <= 240; h++) { const q = BTm.at(x.inflow, t + h * H); if (q != null) fl.push([h, Math.round(q)]); } ls.push({ c: 'DET', lid: 'DETO3', i: new Date(t).toISOString().replace('.000', ''), f: fl }); } return ls; };
+    const long = SKS.nwrfcSkill(inp, sk, mk(Date.UTC(2025, 11, 1, 18), Date.UTC(2026, 2, 20))).DET, short = SKS.nwrfcSkill(inp, sk, mk(Date.UTC(2025, 11, 1, 18), Date.UTC(2026, 0, 15))).DET;
+    check(long.days >= SKS.NW_MIN_DAYS && long.storms >= SKS.NW_MIN_STORM && long.on.wet === true && long.on.dry === false && long.leads[72].wet.mae < sk.projects.DET.leads[72].wet.mae &&
+      short.days < SKS.NW_MIN_DAYS && short.on.wet === false && Object.keys(sk.projects).every((c) => !sk.projects[c].nwrfc || ['wet', 'dry'].every((k) => typeof sk.projects[c].nwrfc.on[k] === 'boolean')),
+      'pool forecast NWRFC re-score: forecasts from the live archive are scored like the rain hindcast; the case switches on per season only with ≥ ' + SKS.NW_MIN_DAYS + ' days, ≥ ' + SKS.NW_MIN_STORM + ' storm issues and a better 24 / 72-h line (perfect test forecasts: ' + long.leads[72].wet.mae + ' ft vs ' + sk.projects.DET.leads[72].wet.mae + ' at 72 h)');
+    const wf = fs.readFileSync('.github/workflows/schedule-backtest.yml', 'utf8');
+    check(/schedule-backtest\.js[^\n]*--cache/.test(wf) && /poolfc-skill\.js --nwrfc --cache/.test(wf) && /git add[^\n]*data\/poolfc\/skill\.json/.test(wf), 'schedule-backtest.yml re-scores NWRFC for the pool forecast monthly and commits skill.json');
+  }
   const dst = sk.projects.DET.leads[72].storm;
   check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
     'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');

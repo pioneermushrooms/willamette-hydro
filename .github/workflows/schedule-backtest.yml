@@ -31,13 +31,17 @@ jobs:
         with:
           node-version: 20
       - name: Replay the past year
-        run: node scripts/schedule-backtest.js --days "${{ github.event.inputs.days || '365' }}" ${{ github.event.inputs.debug && format('--debug {0}', github.event.inputs.debug) || '' }}
+        run: node scripts/schedule-backtest.js --cache "$RUNNER_TEMP/inputs.json.gz" --days "${{ github.event.inputs.days || '365' }}" ${{ github.event.inputs.debug && format('--debug {0}', github.event.inputs.debug) || '' }}
+      # Pool forecast: score the archived NWRFC inflow forecasts (data/inflowfc-archive) on the same inputs; the NWRFC
+      # case switches on per project and season once it has 90 days, storms and beats the rain model (skill.json).
+      - name: Re-score NWRFC for the pool forecast
+        run: node scripts/poolfc-skill.js --nwrfc --cache "$RUNNER_TEMP/inputs.json.gz"
       - name: Commit and push
         run: |
-          if [ -z "$(git status --porcelain -- data/schedule)" ]; then echo "no change"; exit 0; fi
+          if [ -z "$(git status --porcelain -- data/schedule data/poolfc)" ]; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/schedule/backtest.json
+          git add data/schedule/backtest.json data/poolfc/skill.json
           git commit -m "Automatic schedule backtest"
           for i in 1 2 3; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0

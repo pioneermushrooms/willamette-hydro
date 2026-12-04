@@ -58,7 +58,7 @@ For UI checks, serve the repo (`python3 -m http.server 8765`) and drive it with 
 
 ## Automated workflows (they commit to main)
 - schedule.yml — issues the day's schedule at 00:00 Pacific and checks it at 12:00.
-- schedule-backtest.yml — monthly backtest.
+- schedule-backtest.yml — monthly backtest; also re-scores NWRFC inflow forecasts for the pool forecast (data/poolfc/skill.json).
 - update-bpa.yml — BPA data every ~30 min.
 - check.yml — tests on push / PR.
 
