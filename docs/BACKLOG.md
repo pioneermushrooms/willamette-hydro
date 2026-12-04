@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the shortened tooltips (branch `claude/ui-short-tips`: board Temp, Temp Δ°C, outflow / Dexter inflow estimates) and decide whether to merge — (area: owner)
 - [ ] Water year: the designation is computed from our 11 reservoirs (21 Apr 2026: 65% vs USACE's reported 53%); if USACE's own system storage series (`Willamette.Stor-FilledCon…`, publicly empty 2026-12) becomes public, use it — (area: schedule / data)
 - [ ] ODEQ standard criteria (13 / 16 / 18 °C 7DADM, spawning windows) as a winter fallback where only the TMDL applies: the reach designations are colour maps (OAR 340-041 Figs 340A/340B), not extractable; needs a manual read or ODEQ's GIS layer — (area: data)
 - [ ] Scores: Cougar (15% miss) and Detroit (14%) miss most — Cougar in April (the schedule drafts toward the 1,520 ft injunction target while USACE held ~365 cfs and refilled), Detroit in floods (USACE stores, the schedule passes inflow) and in November (the schedule drafts faster). The target-date grade is low everywhere (USACE runs far from the rule curves/targets). Worth deciding whether Cougar's spring target should follow the WFOP delayed-refill window — (area: schedule)

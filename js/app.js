@@ -1097,9 +1097,10 @@
   function oestDex(p) { return p && p.code === 'DEX' && oest.r && oest.r.dex && oest.r.dex.est != null ? oest.r.dex : null; }
   function oestDexTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
-    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs, 6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + ': estimated Lookout Point release + ' + fmt(r.local, 0) + ' cfs local inflow.\n' +
-      'USACE ' + fmt(r.rep, 0) + ' (' + signed(r.diff, 0) + ')' + (r.usual != null ? '; usually ' + signed(r.usual, 0) + (r.abnormal ? ', now ' + signed(r.dev, 0) + ' off that (flag > ' + fmt(r.lim, 0) + ')' : '') : '') + '.';
+    return 'Est. inflow ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
+      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
+
   // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two 6-h means differ.
   // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
   function oestPair(out, r, small) {
@@ -1109,8 +1110,8 @@
   }
   function oestTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
-    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
-      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usually ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · ABNORMAL' : '');
+    return 'Est. release ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
+      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
 
   // ---- Readouts ------------------------------------------------------------
@@ -1437,7 +1438,6 @@
   function tempTint(d) { return d == null ? 0 : Math.min(1, Math.pow(Math.abs(d) / 3, 2)); }
   // Lookout Point / Detroit: their water reaches the gauge below Dexter / Big Cliff, shown on that row.
   function tempVia(p) { var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
-  function tempSrc(tg) { return tg.kind === 'tmdl' ? 'ODEQ 2006 TMDL' : '2024 NMFS BiOp' + (tg.table ? ', ' + tg.table.replace(/;.*$/, '') : ''); }
   function tempRange(tg) { return bandText(tg.kind === 'agency' ? tg.lo : null, tg.hi) + ' °C'; }
 
   // Board cell: the live reading in °F, its text shaded by degrees off the target (amber warm, blue cold; red only when
@@ -1451,16 +1451,16 @@
   }
   function tempCell(code, s, siteLabel, via) {
     var none = '<span class="na">—</span>';
-    if (via) return cell(none, '', 'Released through ' + via.name + ': its water temperature is on the ' + via.name + ' row' + (siteLabel ? ' (' + siteLabel + ')' : '') + '.');
+    if (via) return cell(none, '', 'Same gauge as ' + via.name + ': see that row');
     var l = s && H.latest(s);
-    if (!l) return cell(none, '', siteLabel ? 'No water temperature reported at ' + siteLabel : 'No water-temperature gauge here');
+    if (!l) return cell(none, '', 'No water temperature reported');
     var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null, st = TT && tg ? TT.status(code, s, now) : null;
     var dF = function (c) { return fmt(H.cToF(c), 1) + ' °F'; }, d = tempDelta(tg, l.v), w = tempTint(d);
     var cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? (tg.kind === 'agency' && d > 2 && tempRedSeason(now) ? 'tp-crit' : 'tp-warm') : d < 0 ? 'tp-cold' : '');
-    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') : 'within') + ' ' + tempRange(tg) + ' (' + (tg.metric === '7DADM' ? '7DADM ' : 'daily mean, ') + tempSrc(tg) + ')'
-      : (TT && !ttLoad.done && TT.DAMS[code] ? 'loading the temperature target' : 'no published temperature target here' + (TT && TT.DAMS[code] ? ' today' : '')));
-    var line2 = (st && st.sevenDadm != null ? '7DADM ' + dF(st.sevenDadm) + ' · ' : '') + (siteLabel || '') + ' · at ' + stamp(l.t) + (st && st.dailyMean != null ? ' · daily mean ' + dF(st.dailyMean) : '');
-    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + '\n' + line2) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
+    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') + ' target ' : 'within target ') + tempRange(tg)
+      : TT && !ttLoad.done && TT.DAMS[code] ? 'target loading' : 'no target' + (TT && TT.DAMS[code] ? ' today' : ''));
+    var line2 = [st && st.sevenDadm != null ? '7-day avg max ' + dF(st.sevenDadm) : '', st && st.dailyMean != null ? 'daily mean ' + dF(st.dailyMean) : ''].filter(Boolean).join(' · ');
+    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + (line2 ? '\n' + line2 : '')) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }

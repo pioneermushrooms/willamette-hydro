@@ -1839,12 +1839,12 @@ async function links() {
     'board temp: red only Apr–Oct (Pacific); in winter an agency band exceeded by > 2 °C stays amber (Cougar winter floor 5 °C)');
   check(A.tempDelta(TGS.DEX, 5) === 0 && A.tempDelta(TGS.CGR, 9) === -1 && A.tempDelta(null, 9) === null && A.tempTint(3) === 1 && A.tempTint(-1.5) === 0.25 && A.tempTint(null) === 0,
     'board temp: Δ = live reading outside the band (TMDL: hi only), tint min(1, (|Δ|/3)²)');
-  check(dIn.v === '55.4' && /^Now 55\.4 °F · within ≤ 13\.9 °C \(7DADM ODEQ 2006 TMDL\)\n7DADM 60\.6 °F · USGS 14150000 DEXO · at stamp · daily mean 59\.9 °F$/.test(dIn.title) && /^Now 64\.2 °F · 4\.0 °C above ≤ 13\.9 °C/.test(d4.title) &&
-    /1\.5 °C below 10\.0–12\.0 °C \(daily mean, 2024 NMFS BiOp, SF McKenzie column\)/.test(cold.title),
-    'board temp: two-line tooltip "Now … · Δ above/below target (metric, document)" / "7DADM · gauge · daily mean" — ' + JSON.stringify(dIn.title));
+  check(dIn.v === '55.4' && /^Now 55\.4 °F · within target ≤ 13\.9 °C\n7-day avg max 60\.6 °F · daily mean 59\.9 °F$/.test(dIn.title) && /^Now 64\.2 °F · 4\.0 °C above target ≤ 13\.9 °C$/m.test(d4.title) &&
+    /^Now 47\.3 °F · 1\.5 °C below target 10\.0–12\.0 °C$/m.test(cold.title) && dIn.title.split('\n').every((l) => l.length <= 50),
+    'board temp: short two-line tooltip "Now … · Δ above/below target" / "7-day avg max · daily mean" (no sources) — ' + JSON.stringify([dIn.title, d4.title, cold.title]));
   const frn = parse(A.tempCell('FRN', ser(15), '')), riv = parse(A.tempCell('middle-fork-jasper', ser(15), 'USGS 14152000')), lop = parse(A.tempCell('LOP', ser(15), 'USGS 14150000', A.tempVia({ code: 'LOP' }))), emp = parse(A.tempCell('DEX', null, 'USGS 1'));
   const ld = parse(mk(TTs, false).tempCell('FRN', ser(15), ''));
-  check(frn.cls === '' && /no published temperature target here today/.test(frn.title) && riv.cls === '' && riv.v === '59.0' && /no published temperature target here$/m.test(riv.title) && lop.v === '—' && /Dexter row/.test(lop.title) && emp.v === '—' && /loading the temperature target/.test(ld.title),
+  check(frn.cls === '' && /· no target today$/.test(frn.title) && riv.cls === '' && riv.v === '59.0' && /· no target$/.test(riv.title) && lop.v === '—' && lop.title === 'Same gauge as Dexter: see that row' && emp.v === '—' && emp.title === 'No water temperature reported' && /target loading/.test(ld.title),
     'board temp: plain with no target (dams out of season, river gauges); Lookout Point / Detroit point to the Dexter / Big Cliff row; — without data; "loading" until the levels arrive');
   // Wiring: gauge temperature stored, column after gage / stage and before rain in both row kinds, header, grid, colours.
   check(/gageTempC = \(parsed\[p\.tempGage\.site\] \|\| \{\}\)\.tempC/.test(dataSrc) && /'gageTempC', 'lake'\]/.test(appSrc) &&
@@ -1945,15 +1945,15 @@ async function links() {
   const days = [{ date: '2026-08-14', temp: { DEX: { k: 'tmdl', v: 19, d: 2.5, g: 'miss' } } }, { date: '2026-08-15', temp: { DEX: { k: 'tmdl', v: 19.1, d: 2.6, g: 'miss' }, CGR: { k: 'agency', v: 10.1, d: -2.2, g: 'miss' }, FOS: { k: 'agency', v: 12, d: 0, g: 'hit' } } }];
   const A = mk({ days, waterYear: { years: { 2025: { designation: 'adequate', status: 'final' }, 2026: { designation: 'insufficient', status: 'final', asOf: '2026-11-01' } }, src: 'S' }, summary: { d30: { temp: { DEX: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'tmdl' } } } } });
   const dex = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
-  check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /warm 80% · cold 0% · median 1\.7 °C outside/.test(dex),
+  check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /Aug 15|2026-08-15: 19\.1 °C, 2\.6 °C above target\nLast 30 days: warm 80% · cold 0% of days · median 1\.7 °C off"/.test(dex),
     'schedule temp: deviation °C (+ warm amber / − cold blue, tint (|Δ|/3)²; 0 inside, plain), with the 30-day warm/cold shares in the tooltip');
   const old = mk({ days: days.concat([{ date: '2026-08-30', temp: {} }]) }).tempCell('DEX');
-  check(/>—</.test(old) && /last graded 2026-08-15 \(\+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
+  check(/>—</.test(old) && /No target now \(last 2026-08-15: \+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
   const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
   check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /computed here from system storage/i.test(A.wySpan(w1)) && /approximate/.test(A.wySpan(w1)) && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
     'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip says computed from storage, approximate');
   check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'season '\)/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
-    />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
+    />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp, 30 d'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
     'schedule: designation beside the 30-day hit share and the Salem minimum-met line; Temp Δ°C column; 30-day temperature line in an opened row; text colour only');
 }
 

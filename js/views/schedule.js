@@ -77,7 +77,7 @@
       (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
       ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
       stripHTML(p.code) +
-      (tempSum(p.code) ? kv('Water temp', esc(tempMetric(tempSum(p.code).kind)) + ' <span class="hint">' + esc(tempSumText(tempSum(p.code))) + '</span>') : '') +
+      (tempSum(p.code) ? kv('Water temp, 30 d', esc(tempSumText(tempSum(p.code)))) : '') +
       (ck ? kv('12:00 check', 'pool ' + fmt(ck.expectE, 1) + ' expected / ' + fmt(ck.pool, 1) + ' now (' + signed(ck.dE, 1) + ' ft) · outflow ' + fmt(ck.expectQ) + ' / ' + fmt(ck.Q) + ' (' + signed(ck.dQ, 0) + ')') : '') +
       '</dl>';
     return h;
@@ -143,18 +143,16 @@
     return null;
   }
   function tempSum(code) { var s30 = st.scores && st.scores.summary && st.scores.summary.d30; return s30 && s30.temp ? s30.temp[code] || null : null; }
-  function tempMetric(k) { return k === 'agency' ? 'daily mean vs the agency band (2024 BiOp)' : '7DADM vs the ODEQ 2006 TMDL target'; }
   function tempSumText(t) {
-    return 'last ' + t.n + ' days: warm ' + Math.round(100 * t.warm) + '% · cold ' + Math.round(100 * t.cold) + '%' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C outside when out' : '') +
-      ' · hit ' + Math.round(100 * t.hit) + '% / close ' + Math.round(100 * t.close) + '% / miss ' + Math.round(100 * t.miss) + '%';
+    return 'warm ' + Math.round(100 * t.warm) + '% · cold ' + Math.round(100 * t.cold) + '% of days' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C off' : '');
   }
   function tempCell(code) {
     var x = lastTemp(code), dd0 = st.scores && st.scores.days && st.scores.days.length ? st.scores.days[st.scores.days.length - 1].date : null;
     // Older than a week before the latest graded day: out of season (TMDL targets end in November) -> no figure.
-    if (x && dd0 && Date.parse(dd0) - Date.parse(x.date) > 7 * 864e5) return '<span class="na" title="' + esc('No target in force now: last graded ' + md(x.date) + ' (' + signed(x.g.d, 1) + ' °C). TMDL targets run Apr–Nov.') + '">—</span>';
-    if (!x) return '<span class="na" title="No water-temperature target graded here recently (TMDL targets run Apr–Nov; agency bands all year at Fall Creek, Cougar, Detroit / Big Cliff and Foster)">—</span>';
+    if (x && dd0 && Date.parse(dd0) - Date.parse(x.date) > 7 * 864e5) return '<span class="na" title="' + esc('No target now (last ' + md(x.date) + ': ' + signed(x.g.d, 1) + ' °C)') + '">—</span>';
+    if (!x) return '<span class="na" title="No temperature target">—</span>';
     var dd = x.g.d, w = Math.min(1, Math.pow(Math.abs(dd) / 3, 2)), t = tempSum(code), ts = t ? tempSumText(t) : '';
-    var tip = md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above' : dd < 0 ? fmt(-dd, 1) + ' °C below' : 'within') + ' the target (' + tempMetric(x.g.k) + '; grade ' + x.g.g + ')' + (ts ? '. ' + ts.charAt(0).toUpperCase() + ts.slice(1) + '.' : '');
+    var tip = md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above target' : dd < 0 ? fmt(-dd, 1) + ' °C below target' : 'within target') + (ts ? '\nLast 30 days: ' + ts : '');
     return '<span class="sc3-tc mono' + (dd > 0 ? ' tp-warm' : dd < 0 ? ' tp-cold' : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(tip) + '">' + (dd ? signed(dd, 1) : '0') + '</span>';
   }
 
@@ -182,7 +180,7 @@
         '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="num">' + tempCell(p.code) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
         '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="7">' + detailHTML(s, p, ck) + '</td></tr>';
     }).join('');
-    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th class="num" title="Water temperature below the dam on the latest graded day: °C outside its published target (+ warm, − cold, 0 inside); 7DADM vs the ODEQ TMDL, or daily mean vs the agency band. Shaded by how far off.">Temp Δ°C</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th class="num" title="Latest day’s water temperature outside its target, °C (+ warm, − cold)">Temp Δ°C</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     // The basin once, in one line: each checkpoint's projected flow (minimum, risk).
     var b = s.basin || {}, river = pts.filter(function (x) { return x.projected != null; }).map(function (x) {
       return '<span class="sc3-bp' + (riskOf(x) ? ' risk' : '') + '">' + esc(x.name.replace(/^(Willamette at|Middle Fork at|Coast Fork near|McKenzie near|North Santiam at|Santiam at) /, '')) + ' ' + fmt(x.projected) + (x.minimum ? ' <span class="hint">min ' + fmt(x.minimum) + '</span>' : '') + (x.flag ? ' <span class="badge ' + (riskOf(x) ? 'warn' : 'plain') + '">' + esc(x.flag) + '</span>' : '') + '</span>';
