@@ -1,4 +1,4 @@
-name: probe (temporary) backfill data v2
+name: probe (temporary) backfill data v3
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/probe-nwrfc.js
-        timeout-minutes: 75
+        timeout-minutes: 20
         continue-on-error: true
       - name: commit data to this branch (temporary)
         if: always()
