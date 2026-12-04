@@ -1855,3 +1855,21 @@ async function links() {
   check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= 200) && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
     'temp targets (2026): share of days inside the published target — ' + Object.keys(sm).map((c) => c + ' ' + Math.round(100 * sm[c].met) + '%').join(', '));
 }
+
+// ---- Scores: water temperature below the dams vs the published targets (informational) ----
+{
+  const SS = require('./js/schedule-score.js'), TT = require('./js/temptargets.js'), SC = require('./scripts/schedule-score.js'), fx = require('./data/temptargets/fixture-2026.json');
+  const band = { kind: 'agency', lo: 11.11, hi: 12.78, metric: 'daily mean' }, tmdl = { kind: 'tmdl', lo: null, hi: 16.5, metric: '7DADM' };
+  const a = SS.gradeTemp(band, 12), b = SS.gradeTemp(band, 13.5), c = SS.gradeTemp(band, 9.3), d = SS.gradeTemp(tmdl, 18.53);
+  check(a.g === 'hit' && a.d === 0 && b.g === 'close' && b.d === 0.7 && c.g === 'miss' && c.d === -1.8 && d.k === 'tmdl' && d.d === 2 && d.g === 'miss' && SS.gradeTemp({ kind: 'none' }, 12) === null && SS.gradeTemp(band, null) === null,
+    'scores temp: °C outside the band (+ warm / − cold), hit inside, close within 1 °C, miss beyond; nothing without a target or a value');
+  // The accessor on the real fixture matches js/temptargets.js status() on the same day.
+  const T = SC.fixtureTemp(), dex = T('DEX', '2026-08-10'), cg = T('CGR', '2026-08-10');
+  const days = {}; const g = fx.gauges[TT.DAMS.DEX.gauge]; g.days.forEach((k, i) => { days[k] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; });
+  const st = TT.status('DEX', days, Date.parse('2026-08-10T20:00:00Z'), fx.levels);
+  check(dex.k === 'tmdl' && Math.abs(dex.v - st.value) < 0.06 && st.state === 'over' && dex.g === 'miss' && cg.k === 'agency' && cg.d < 0 && T('DEX', '2026-01-15') === null,
+    'scores temp: Dexter 10 Aug 2026 7DADM ' + dex.v + ' °C vs TMDL (over, as temptargets.status); Cougar colder than its band; no target in January');
+  const sc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), t = sc.summary.d365.temp;
+  check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'tmdl' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 200,
+    'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge over its TMDL ~94%)');
+}

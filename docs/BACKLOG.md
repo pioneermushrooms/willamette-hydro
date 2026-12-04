@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Temperature line in the daily scores (7DADM below the dam vs its target, hit/close/miss) once the data session's temperature-target module exists — (area: schedule, waits on data)
+- [ ] Show the daily temperature grades: scores.json `days[].temp[CODE]` { k: agency | tmdl, v °C (daily mean | 7DADM), d °C outside (+ warm / − cold), g }, `summary.d7/d30/d365.temp[CODE]` { hit, close, miss, warm, cold, outC } — the deviation matters more than the grade (most dams run warm most of the season) — (area: ui)
 - [ ] Show the conservation-season designation beside the grades: scores.json `waterYear.years[YYYY]` { designation, status: final | provisional }, `days[].wy` { d, s }; schedules carry `schedule.waterYear` — (area: ui)
 - [ ] Water year: the designation is computed from our 11 reservoirs (21 Apr 2026: 65% vs USACE's reported 53%); if USACE's own system storage series (`Willamette.Stor-FilledCon…`, publicly empty 2026-12) becomes public, use it — (area: schedule / data)
 - [ ] Temperature on the board (js/temptargets.js get()/status(); `claude/data-temp-targets`) — (area: ui)
@@ -33,6 +33,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 - [ ] Delete branch `claude/schedule-santiam-cache` on GitHub (Branches page, trash icon): cloud sessions cannot delete branches — (area: owner)
 
 ## Done
+- 2026-12-04 Temperature in the daily scores (`claude/schedule-targets`, with `claude/data-temp-targets` merged): water temperature below each dam vs its published target (js/temptargets.js), °C outside and hit / close (1 °C) / miss, backfilled Dec 2025 – Nov 2026. Informational; the release engine does not use it.
 - 2026-12-04 Target fixes (`claude/schedule-targets`, awaiting merge): published targets use the level version in force on each date (Detroit's 1,425 ft only from 2026-08-01); Dexter / Big Cliff targeted by their power pool; Cougar Apr–Sep refills to ≥ 1,571 ft (WFOP temperature tower) and holds; target-date grades vs a feasible target (fill capped at what minimum releases allow) with the rule curve kept as the ceiling; conservation-season designation (js/wateryear.js, SEIS Table 2-12, computed from the 11 storage reservoirs — USACE publishes no series) sets the mainstem tier (`tier: 'auto'`) and is in scores.json (`waterYear`, `days[].wy`). 2026 = insufficient.
 - 2026-12-03 Water-temperature targets below the 13 dams (`claude/data-temp-targets`): js/temptargets.js get(code, t) / status() / summary(). Agency bands (2024 NMFS BiOp Table 4.1-2, daily average; = 2025 WFOP NS-4 / MCK-4; CWMS BCLO, CGRO, SSFO, FALO) for DET/BCL, CGR, FOS, FAL; ODEQ 2006 TMDL (7DADM, Apr–Nov, CWMS <P>.Temp-Water.Inst.0.ODEQ-2006TMDL-Target) elsewhere; "no published target" otherwise. Fixture data/temptargets/fixture-2026.json. 2026 share of days inside the target: DET/BCL 48%, DOR 54%, GPR 53%, COT 27%, BLU 20%, FAL 18%, FOS 14%, CGR 10%, HCR/LOP/DEX 9%, FRN 6%.
 - 2026-12-03 (branch claude/ui-schedule-compact) Schedule accuracy on the Schedule tab: last graded day per project (H/C/M with pool vs expected, band, agreement, model error), 30-day hit share in the header, 30-day grade strip in the opened row.
