@@ -102,11 +102,16 @@
     var lim = field === 'pct' ? [spec.min * 100, spec.max * 100] : [spec.min, spec.max];
     return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
   }
-  function rateHTML(group, key, type) { return '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>'; }
-  var COLS = { release: ['on', 'pct', 'cfs'], net: ['on', 'cfs', 'holdHours'], netAccel: ['on', 'cfsPerHour', 'hours'] };
+  function rateHTML(group, key, type) { return A.hasRates(st.bt, group) ? '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>' : ''; }
+  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'] };
+  var HEAD = { on: 'On', pct: '%', cfs: 'cfs', meanHours: 'mean h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
+  var HTIP = { meanHours: 'Compare means over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
+  var TYPE_HEAD = { release: ['Release change', 'Alert when the release changes by both this % and these cfs'], net: ['Net flow', 'Alert when inflow − outflow stays past ± this'],
+    netAccel: ['Net flow change', 'Alert when net flow changes this fast'] };
+  var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
   function projRow(code) {
     var p = code === '*' ? null : proj(code), cells = '';
-    A.PROJECT_TYPES.forEach(function (t) { COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; }); cells += rateHTML('project', code, t); });
+    A.PROJECT_TYPES.forEach(function (t) { COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; }); cells += rateHTML('project', p ? code : '*', t); });
     return '<tr class="' + (p ? '' : 'al-def') + '"><th scope="row">' + (p ? '<b>' + code + '</b> <span class="al-nm">' + esc(p.name) + '</span>' : '<b>Defaults</b>') +
       (p ? '<button type="button" class="al-reset" data-al-reset="project|' + code + '" title="Use the defaults">↺</button>' : '') + '</th>' + cells + '</tr>';
   }
@@ -117,21 +122,21 @@
       (key === '*' ? '' : '<button type="button" class="al-reset" data-al-reset="' + group + '|' + esc(key) + '" title="Use the defaults">↺</button>') + '</th>' + cells + rateHTML(group, key, group) + '</tr>';
   }
   function tables() {
-    var bt = st.bt ? '<th rowspan="2" class="al-rate-h" title="Alerts a month at this setting, last year">~/mo</th>' : '';
-    var btc = st.bt ? '' : ' al-nobt';
-    var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl' + btc + '"><thead><tr><th rowspan="2" class="al-site">Project</th>' +
-      '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when the release changes by both this % and these cfs within an hour">Release change</th>' +
-      '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when inflow − outflow stays past ± this for these hours">Net flow</th>' +
-      '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when net flow changes this fast, over these hours">Net flow change</th></tr>' +
-      '<tr><th>On</th><th>%</th><th>cfs</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') + '<th>On</th><th>± cfs</th><th title="Hours it must last">hours</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') +
-      '<th>On</th><th>cfs/h</th><th>hours</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') + '</tr></thead><tbody>' + projRow('*');
+    var pr = A.hasRates(st.bt, 'project'), ncol = 1;
+    var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
+    A.PROJECT_TYPES.forEach(function (t) {
+      var n = COLS[t].length + (pr ? 1 : 0); ncol += n;
+      h += '<th colspan="' + n + '" title="' + TYPE_HEAD[t][1] + '">' + TYPE_HEAD[t][0] + '</th>';
+      h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] ? ' title="' + HTIP[f] + '"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : HEAD[f]) + '</th>'; }).join('') + (pr ? RATE_TH : '');
+    });
+    h += '</tr>' + h2 + '</tr></thead><tbody>' + projRow('*');
     GROUPS.forEach(function (g) {
-      h += '<tr class="al-grp"><th colspan="' + (st.bt ? 13 : 10) + '"><span>' + g[0] + '</span></th></tr>' + g[1].filter(proj).map(projRow).join('');
+      h += '<tr class="al-grp"><th colspan="' + ncol + '"><span>' + g[0] + '</span></th></tr>' + g[1].filter(proj).map(projRow).join('');
     });
     h += '</tbody></table></div>';
-    h += '<div class="al-two"><div><h3 class="al-h">Heavy rain (basin average)</h3><div class="al-scroll"><table class="al-tbl' + btc + '"><thead><tr><th class="al-site">Basin</th><th>On</th><th title="Rain in the next 24 h, in">24 h in</th><th title="Rain in the next 72 h, in">72 h in</th>' + bt.replace(' rowspan="2"', '') + '</tr></thead><tbody>' +
+    h += '<div class="al-two"><div><h3 class="al-h">Heavy rain (basin average)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Basin</th><th>On</th><th title="Rain in the next 24 h, in">24 h in</th><th title="Rain in the next 72 h, in">72 h in</th>' + (A.hasRates(st.bt, 'rain') ? RATE_TH : '') + '</tr></thead><tbody>' +
       simpleRow('rain', '*') + basins().map(function (b) { return simpleRow('rain', b, b); }).join('') + '</tbody></table></div></div>';
-    h += '<div><h3 class="al-h">Flood forecasts (NWS)</h3><div class="al-scroll"><table class="al-tbl' + btc + '"><thead><tr><th class="al-site">Gauge</th><th>On</th><th title="Lowest NWS flood category that alerts">From</th>' + bt.replace(' rowspan="2"', '') + '</tr></thead><tbody>' +
+    h += '<div><h3 class="al-h">Flood forecasts (NWS)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Gauge</th><th>On</th><th title="Lowest NWS flood category that alerts">From</th>' + (A.hasRates(st.bt, 'flood') ? RATE_TH : '') + '</tr></thead><tbody>' +
       simpleRow('flood', '*') + gauges().map(function (id) { var s = station(id); return simpleRow('flood', id, s ? s.name : id); }).join('') + '</tbody></table></div></div></div>';
     return h;
   }
@@ -188,7 +193,12 @@
       st.el.querySelectorAll('[data-al-rate]').forEach(function (td) {
         var p = td.getAttribute('data-al-rate').split('|'), key = p[1] === '*' ? null : p[1];
         var r = key == null ? null : A.rateFor(st.bt, p[0], key, p[2], A.effective(c, p[0], key, p[2]));
-        td.textContent = r ? (r.approx ? '≈' : '') + fmt(r.n, r.n < 10 ? 1 : 0) : '';
+        var eff = key == null ? null : A.effective(c, p[0], key, p[2]), sg = key == null || p[0] !== 'project' ? null : A.suggested(st.bt, key, p[2]);
+        var same = sg && Object.keys(sg).every(function (f) { return eff[f] === sg[f] || (sg[f] == null && eff[f] === A.SPEC[p[2]][f].def); });
+        var html = r ? (r.approx ? '≈' : '') + fmt(r.n, r.n < 10 ? 1 : 0) : '';
+        if (sg && !same) html += ' <button type="button" class="al-sug" data-al-sug="' + key + '|' + p[2] + '" title="Use the suggested setting: ' + esc(sugText(p[2], sg)) + ' (≤ 2 alerts a month last year)">≤2</button>';
+        if (td.__h !== html) { td.innerHTML = html; td.__h = html; }
+        td.title = r && r.row && r.row.transient != null ? Math.round(r.row.transient * 100) + ' % of these faded within 3 h' : '';
       });
       st.el.querySelectorAll('[data-al-reset]').forEach(function (b) {
         var p = b.getAttribute('data-al-reset').split('|'), has = p[0] === 'project' ? !!c.projects[p[1]] : !!c[p[0]].overrides[p[1]];
@@ -200,6 +210,9 @@
     if (m) { m.innerHTML = st.msg; m.className = 'al-msg ' + st.msgCls; }
     var sv = st.el.querySelector('[data-al-save]'); if (sv) { sv.disabled = st.busy || !n; sv.classList.toggle('on', !!n); }
     var un = st.el.querySelector('[data-al-undo]'); if (un) un.disabled = !n;
+  }
+  function sugText(type, sg) {
+    return Object.keys(sg).map(function (f) { var v = sg[f]; return f === 'pct' ? fmt(v * 100) + ' %' : f === 'meanHours' ? v + '-h mean' : f === 'holdHours' ? 'held ' + v + ' h' : f === 'hours' ? 'over ' + v + ' h' : fmt(v) + (f === 'cfsPerHour' ? ' cfs/h' : ' cfs'); }).join(', ');
   }
   function onInput(inp) {
     var p = inp.getAttribute('data-al').split('|'), key = p[1] === '*' ? null : p[1], spec = A.SPEC[p[0] === 'project' ? p[2] : p[0]][p[3]], v;
@@ -225,6 +238,10 @@
       if (t.hasAttribute('data-al-save')) save();
       else if (t.hasAttribute('data-al-copy')) copy();
       else if (t.hasAttribute('data-al-undo')) { st.cfg = JSON.parse(JSON.stringify(st.base)); st.msg = ''; paint(); st.el.querySelectorAll('.bad').forEach(function (x) { x.classList.remove('bad'); }); }
+      else if (t.hasAttribute('data-al-sug')) {
+        var q = t.getAttribute('data-al-sug').split('|'), sg = A.suggested(st.bt, q[0], q[1]);
+        if (sg) { Object.keys(sg).forEach(function (f) { A.setValue(st.cfg, 'project', q[0], q[1], f, sg[f]); }); A.setValue(st.cfg, 'project', q[0], q[1], 'on', true); paint(); }
+      }
       else if (t.hasAttribute('data-al-reset')) { var p = t.getAttribute('data-al-reset').split('|'); A.resetSite(st.cfg, p[0], p[1]); paint(); }
       else if (t.hasAttribute('data-al-token-set')) {
         var i = st.el.querySelector('[data-al-token-in]'), v = i ? i.value.trim() : '';

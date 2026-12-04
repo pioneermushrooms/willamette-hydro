@@ -2301,6 +2301,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const rows = [{ pct: 0.2, cfs: 200, perMonth: 3 }, { pct: 0.2, cfs: 400, perMonth: 1 }];
   const r1 = A.rate(rows, { pct: 0.2, cfs: 200 }), r2 = A.rate(rows, { pct: 0.2, cfs: 300 }), r3 = A.rate([{ category: 'action', perMonth: 0.3 }], { category: 'minor' });
   check(r1.n === 3 && !r1.approx && r2.n === 2 && r2.approx && r3 === null && A.rate(null, {}) === null, 'alert settings: "~N/mo" from the backtest rows: exact, interpolated along one threshold (≈), none without rows');
+  const btx = { projects: { LOP: { release: [{ pct: 0.2, cfs: 200, perMonth: 78 }, { pct: 0.2, cfs: 200, meanHours: 24, perMonth: 7.3 }], suggested: { release: { pct: 0.2, cfs: 200, meanHours: 24 }, netAccel: null } } } };
+  const e1 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 1 }), e24 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 24 });
+  check(e1.n === 78 && !e1.approx && e24.n === 7.3 && A.suggested(btx, 'LOP', 'release').meanHours === 24 && A.suggested(btx, 'LOP', 'netAccel') === null && A.hasRates(btx, 'project') && !A.hasRates(btx, 'rain') &&
+    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 24 && A.SPEC.netAccel.hours.max === 24,
+    'alert settings: mean hours on every dam type (backtest rows without it count as 1 h); the backtest\'s suggestion and per-group "~/mo" only where it has rows; limits as scripts/alerts.js');
   const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));
   check(/'alerts'/.test(fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8')) && /<a href="#\/alerts" data-route="alerts">Alerts<\/a>/.test(idx) && /data-view="alerts"/.test(idx) &&

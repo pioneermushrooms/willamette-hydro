@@ -2,7 +2,7 @@
 
 ## Alert settings page (branch `claude/ui-alerts-setup`, for review)
 
-Mock: today's config.json, a made-up backtest.json and alert history, and a mocked GitHub API. Edits shown: LOP release
+Desktop uses data's real config.json and backtest.json (branch `claude/data-alerts-v2`), with a mocked GitHub API. Hills Creek net flow was set with the suggestion button (≤2). Edits shown: LOP release
 cfs 300, LOP net flow on, McKenzie rain off, Eugene flood from Minor, default net-change hours 4, DET 900 % (refused,
 red).
 
@@ -13,14 +13,17 @@ red).
 | Phone, no token yet | ![](alerts-phone.png) |
 
 - `#/alerts` (nav: Alerts) has one row per project, grouped Willamette / Santiam, with a Defaults row on top. Columns:
-  - Release change: on, %, cfs
-  - Net flow: on, ± cfs, hours (how long it must last)
-  - Net flow change: on, cfs/h, hours
+  - Release change: on, %, cfs, mean h
+  - Net flow: on, ± cfs, hold h, mean h
+  - Net flow change: on, cfs/h, over h, mean h
+  - "mean h" compares means over that many hours: 24 smooths the hourly peaking at LOP, GPR and DET.
   - Rain basins and NWS flood gauges are in two smaller tables, each with its own Defaults row.
 - A value a site inherits is greyed and dashed; one it sets is normal, with ↺ to go back to the defaults. Changing a
   default drops overrides that now equal it. The file only lists real differences.
-- "~/mo" shows alerts a month at that setting, from data/alerts/backtest.json when it exists. ≈ means interpolated
-  between the backtest's thresholds.
+- "~/mo" shows alerts a month at that setting, from data/alerts/backtest.json (dams only; there is no backtest for rain
+  or flood). ≈ means interpolated between the backtest's thresholds. On net flow, the tooltip gives the share of alerts
+  that faded within 3 h.
+- "≤2" applies the backtest's suggestion (the lowest threshold at ≤ 2 alerts a month), when it differs.
 - Last alerts: the newest 20 sent alerts from data/alerts/state.json.
 - Save to GitHub:
   - Uses a fine-grained token (this repo only, Contents: Read and write), pasted once and kept only in this browser's

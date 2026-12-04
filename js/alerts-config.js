@@ -14,11 +14,12 @@
 
   var CATS = ['action', 'minor', 'moderate', 'major'];
   // Field specs: kind, limits, and the default when the file has none.
+  // Field specs as in scripts/alerts.js (normalize / SPEC): kind, limits, default.
   var SPEC = {
-    release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'int', min: 1, max: 100000, def: 200 } },
-    net: { on: { kind: 'bool', def: false }, cfs: { kind: 'int', min: 10, max: 200000, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 } },
-    netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'int', min: 1, max: 100000, def: 300 }, hours: { kind: 'int', min: 1, max: 48, def: 3 } },
-    rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.1, max: 20, def: 1 }, in72: { kind: 'num', min: 0.1, max: 40, def: 2 } },
+    release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 24, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.01, max: 50, def: 1 }, in72: { kind: 'num', min: 0.01, max: 100, def: 2 } },
     flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } }
   };
   var PROJECT_TYPES = ['release', 'net', 'netAccel'];
@@ -125,11 +126,12 @@
     return errs;
   }
 
-  // File text: 2-space JSON, legacy release.pct / cfs mirrored from the defaults so an older alerts.js still reads them.
+  // File text: 2-space JSON. A file that still has the old top-level release.pct / cfs keeps them in step with the
+  // defaults, so an older alerts.js reads the same values.
   function serialize(c) {
     var o = clone(c);
-    o.release = o.release || {};
-    o.release.pct = o.defaults.release.pct; o.release.cfs = o.defaults.release.cfs;
+    if (o.release && own(o.release, 'pct')) o.release.pct = o.defaults.release.pct;
+    if (o.release && own(o.release, 'cfs')) o.release.cfs = o.defaults.release.cfs;
     return JSON.stringify(o, null, 2) + '\n';
   }
 
@@ -163,15 +165,17 @@
   // ---- Backtest preview: alerts per month at a setting, from data/alerts/backtest.json rows -----------------
   // Exact row -> { n, approx: false }. Rows that differ from the setting in one threshold only -> linear between the
   // two nearest (clamped) -> approx. Otherwise the nearest row by relative distance -> approx. No rows -> null.
-  function rate(rows, eff) {
+  function rate(rows, eff, spec) {
     if (!rows || !rows.length) return null;
+    // Rows may leave out a field at its default (e.g. meanHours 1).
+    if (spec) rows = rows.map(function (r) { var o = {}; Object.keys(spec).forEach(function (k) { if (spec[k].kind !== 'bool') o[k] = own(r, k) ? r[k] : spec[k].def; }); Object.keys(r).forEach(function (k) { if (!own(o, k)) o[k] = r[k]; }); return o; });
     var keys = Object.keys(rows[0]).filter(function (k) { return k !== 'perMonth' && typeof rows[0][k] === 'number' && typeof eff[k] === 'number'; });
     var cats = Object.keys(rows[0]).filter(function (k) { return k !== 'perMonth' && typeof rows[0][k] === 'string'; });
     var pool = rows.filter(function (r) { return cats.every(function (k) { return r[k] === eff[k]; }); });
     if (!pool.length) return null;
     var same = function (r, skip) { return keys.every(function (k) { return k === skip || Math.abs(r[k] - eff[k]) < 1e-9; }); };
     var ex = pool.filter(function (r) { return same(r, null); })[0];
-    if (ex) return { n: ex.perMonth, approx: false };
+    if (ex) return { n: ex.perMonth, approx: false, row: ex };
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i], line = pool.filter(function (r) { return same(r, k); }).sort(function (a, b) { return a[k] - b[k]; });
       if (line.length >= 2) {
@@ -191,10 +195,13 @@
   function rateFor(bt, group, key, type, eff) {
     if (!bt) return null;
     var rows = group === 'project' ? bt.projects && bt.projects[key] && bt.projects[key][type] : bt[group] && bt[group][key];
-    return rate(rows, eff);
+    return rate(rows, eff, SPEC[group === 'project' ? type : group]);
   }
+  // The backtest's suggestion for a project and type (lowest threshold at <= 2 alerts a month), or null.
+  function suggested(bt, key, type) { var p = bt && bt.projects && bt.projects[key]; return (p && p.suggested && p.suggested[type]) || null; }
+  function hasRates(bt, group) { var g = bt && (group === 'project' ? bt.projects : bt[group]); return !!g && Object.keys(g).length > 0; }
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates };
 });
