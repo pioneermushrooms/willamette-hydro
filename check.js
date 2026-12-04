@@ -2037,8 +2037,14 @@ async function links() {
   // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
   const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
   const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
-  check(sn.parts[72].rain === 0 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72]) < 0.01 && ros.parts[72].snow > 0,
-    'pool forecast: snow above the snow level is held (no rise); rain on the snowpack adds melt (js/snowmelt.js)');
+  const lake = 1 / 12;   // 1 in on the 1,000-acre lake of the test rating, ft
+  check(Math.abs(sn.parts[72].rain - lake) < 0.005 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72] - lake) < 0.01 && ros.parts[72].snow > 0,
+    'pool forecast: snow on the basin is held (only the 1 in on the lake itself reaches the pool: +' + lake.toFixed(2) + ' ft); rain on the snowpack adds melt (js/snowmelt.js)');
+  // Cold then warm: 1.5 in of snow (freezing level 2,400 ft), then 2 in of rain at 9,000 ft — the new snow melts, no SNOTEL pack needed.
+  const cw = { t: [t0 - 24 * H, t0 + 6 * H, t0 + 30 * H, t0 + 72 * H], p: [0, 1.5, 2, 0], fz: [12000, 2400, 9000, 12000], temp: [50, 30, 45, 50] };
+  const cwf = PF.project('DET', t0, Object.assign({}, base, { rain: cw })), warmOnly = PF.project('DET', t0, Object.assign({}, base, { rain: { t: cw.t, p: [0, 0, 2, 0], fz: cw.fz, temp: cw.temp } }));
+  check(cwf.parts[72].snow > 0 && warmOnly.parts[72].snow === 0 && cwf.v[72] > warmOnly.v[72],
+    'pool forecast: snow that falls in the forecast melts when warm rain follows (+' + cwf.parts[72].snow + ' ft of melt at Detroit here)');
   // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
   const fc = { t: [t0, t0 + 96 * H], v: [3000, 3000] };
   const fr = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 10 * H, rain: rain(1, 12000) })), st = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 48 * H }));

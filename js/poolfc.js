@@ -14,8 +14,9 @@
  *                − 1,000 ft, split over the basin's elevation range: js/snowmelt.js HYPSO), × runoff coefficient c ×
  *                local drainage area, routed through a gamma unit hydrograph (shape 3, mean lag Tm); past rain counts
  *                too (storms already on their way). c and Tm per basin, calibrated on the fixture year's storms.
- *       snow     rain-on-snow melt from js/snowmelt.js (needs the SNOTEL pack, inputs.pack), routed the same way;
- *                new snow above the snow level is held (no runoff).
+ *                Precipitation on the lake itself (surface area from the rating) reaches the pool at once, rain or snow.
+ *       snow     rain-on-snow melt from js/snowmelt.js on the SNOTEL pack (inputs.pack) plus the new snow of the last
+ *                day and the forecast, routed the same way; new snow above the snow level is held until rain melts it.
  *       base     the last-24-h mean inflow less the rain runoff arriving then, receding toward the 30-day low
  *                (e^(−τ/96 h)).
  *     Where NWRFC forecasts the inflow (inputs.fc, issued within 36 h) its forecast is used instead — it already
@@ -90,34 +91,42 @@
    * -> { t0, rain[], snow[] (cfs; index i = hour t0 − PAST_RAIN_H + i), rainFut[], snowFut[] (from precipitation after t0
    *    only) } or null without a series.
    */
-  function runoffSeries(code, rain, t0, hours, prm, pack) {
+  function runoffSeries(code, rain, t0, hours, prm, pack, poolAc) {
     if (!rain || !rain.t || !rain.t.length) return null;
     var fzAt = function (i) { var x = rain.fz && rain.fz[i]; return x != null && isFinite(x) ? x : null; };
-    var hy = SM && SM.HYPSO[code] || [500, 5000], lo = hy[0], span = hy[1] - hy[0];
+    var hy = SM && SM.HYPSO[code] || [500, 5000], lo = hy[0], hi = hy[1], span = hy[1] - hy[0];
     var area = W && W.localArea ? W.localArea(code) : 100, start = t0 - PAST_RAIN_H * HOUR, n = PAST_RAIN_H + hours + 1;
     var u = uh(prm.tm), acc = { rain: new Array(n).fill(0), snow: new Array(n).fill(0), rainFut: new Array(n).fill(0), snowFut: new Array(n).fill(0) };
-    var melted = 0;
+    var melted = 0, fresh = 0, freshLo = 0;   // new snow since t0 − 24 h (in, at a point above the snow level) and its mean snow level
+    var add = function (key, ts, hrs, q, fut, route) {
+      for (var hh = 0; hh < hrs; hh++) {
+        var s0 = Math.round((ts + hh * HOUR - start) / HOUR);
+        if (!route) { if (s0 >= 0 && s0 < n) { acc[key][s0] += q; if (fut) acc[key + 'Fut'][s0] += q; } continue; }
+        for (var j = 0; j < u.length; j++) { var idx = s0 + j; if (idx < 0 || idx >= n) continue; acc[key][idx] += q * u[j]; if (fut) acc[key + 'Fut'][idx] += q * u[j]; }
+      }
+    };
     for (var i = 0; i < rain.t.length; i++) {
       var te = rain.t[i], dt = i > 0 ? Math.min(6 * HOUR, te - rain.t[i - 1]) : HOUR, ts = te - dt;
       if (te <= start || ts >= t0 + hours * HOUR) continue;
       var p = rain.p[i] || 0; if (!(p > 0)) continue;
       var fz = fzAt(i); if (fz == null) fz = rain.temp && rain.temp[i] != null ? lo + (rain.temp[i] - 32) / 3.5 * 1000 : lo + span;
-      var fRain = Math.max(0, Math.min(1, (fz - 1000 - lo) / span)), r = p * fRain, m = 0;
-      if (pack && pack.swe > 0 && SM && SM.outlook && te > t0 - DAY && melted < pack.swe) {
-        var hrs = Math.max(1, Math.round(dt / HOUR)), hs = { t: [], p: [], fz: [], temp: [] };
+      var sl = fz - 1000, fRain = Math.max(0, Math.min(1, (sl - lo) / span)), r = p * fRain, m = 0, recent = te > t0 - DAY;
+      var hrs = Math.max(1, Math.round(dt / HOUR)), fut = ts >= t0;
+      // Rain on snow: the SNOTEL pack (inputs.pack) plus the new snow of the last day and the forecast (a cold start
+      // followed by warm rain melts what just fell).
+      var swe = (pack && pack.swe > 0 ? pack.swe : 0) + fresh - melted;
+      if (recent && swe > 0 && SM && SM.outlook) {
+        var pLo = pack && pack.swe > 0 ? pack.lo : null, fLo = fresh > 0 ? freshLo / fresh : null;
+        var hs = { t: [], p: [], fz: [], temp: [] };
         for (var h = 1; h <= hrs; h++) { hs.t.push(ts + h * HOUR); hs.p.push(p / hrs); hs.fz.push(fz); hs.temp.push(rain.temp ? rain.temp[i] : null); }
-        var o = SM.outlook(hs, ts, hrs, { code: code, area: area, ratio: 1, pack: { swe: pack.swe - melted, lo: pack.lo } });
+        var o = SM.outlook(hs, ts, hrs, { code: code, area: area, ratio: 1, pack: { swe: swe, lo: pLo == null ? fLo : fLo == null ? pLo : Math.min(pLo, fLo) } });
         m = o.meltBasinIn; melted += o.meltIn;
       }
-      var fut = ts >= t0;
-      [['rain', r], ['snow', m]].forEach(function (kv) {
-        if (!(kv[1] > 0)) return;
-        var vol = prm.c * kv[1] * area * ACFT_PER_IN_SQMI, hrs2 = Math.max(1, Math.round(dt / HOUR));
-        for (var hh = 0; hh < hrs2; hh++) {   // spread the step's water over its hours, then route
-          var s0 = Math.round((ts + hh * HOUR - start) / HOUR), q = vol / hrs2 * CFS_PER_ACFT_HR;
-          for (var j = 0; j < u.length; j++) { var idx = s0 + j; if (idx < 0 || idx >= n) continue; acc[kv[0]][idx] += q * u[j]; if (fut) acc[kv[0] + 'Fut'][idx] += q * u[j]; }
-        }
-      });
+      if (recent && sl < hi) { fresh += p; freshLo += p * Math.max(sl, lo); }
+      if (r > 0) add('rain', ts, hrs, prm.c * r * area * ACFT_PER_IN_SQMI / hrs * CFS_PER_ACFT_HR, fut, true);
+      if (m > 0) add('snow', ts, hrs, prm.c * m * area * ACFT_PER_IN_SQMI / hrs * CFS_PER_ACFT_HR, fut, true);
+      // Precipitation on the reservoir itself reaches the pool at once, rain or snow.
+      if (poolAc > 0) add('rain', ts, hrs, p / 12 * poolAc / hrs * CFS_PER_ACFT_HR, fut, false);
     }
     acc.t0 = start;
     return acc;
@@ -126,13 +135,14 @@
   /*
    * Inflow model: tau (h after t0) -> { total, base, rain, snow, rainFut, snowFut } cfs; src 'nwrfc' | 'rain'.
    */
-  function inflowModel(code, inputs, t0, hours, prm) {
+  function inflowModel(code, inputs, t0, hours, prm, poolAc) {
     var i24 = meanOver(inputs.inflow, t0 - DAY, t0 + 1), low = Infinity;
     for (var a = t0 - BASE_DAYS * DAY; a < t0; a += DAY) { var m = meanOver(inputs.inflow, a, a + DAY); if (m != null) low = Math.min(low, m); }
     if (i24 == null) return null;
     i24 = Math.max(0, i24); low = isFinite(low) ? Math.max(0, Math.min(low, i24)) : i24;
-    var ro = runoffSeries(code, inputs.rain, t0, hours, prm, inputs.pack);
-    var at = function (arr, tau) { if (!ro) return 0; var k = Math.round(PAST_RAIN_H + tau); return k >= 0 && k < arr.length ? arr[k] : 0; };
+    var ro = runoffSeries(code, inputs.rain, t0, hours, prm, inputs.pack, poolAc);
+    // tau = h − 0.5 samples hour [h − 1, h]: index PAST_RAIN_H + h − 1.
+    var at = function (arr, tau) { if (!ro) return 0; var k = Math.floor(PAST_RAIN_H + tau); return k >= 0 && k < arr.length ? arr[k] : 0; };
     var q24 = 0; if (ro) { for (var h = -24; h < 0; h++) q24 += at(ro.rain, h) + at(ro.snow, h); q24 /= 24; }
     var b0 = Math.max(0, i24 - q24), lowB = Math.min(low, b0);
     var fresh = inputs.fc && inputs.fc.t && inputs.fc.t.length && inputs.fc.t[inputs.fc.t.length - 1] > t0 && (inputs.fcIssued == null || t0 - inputs.fcIssued <= FC_FRESH_H * HOUR) ? inputs.fc : null;
@@ -177,7 +187,8 @@
     var allTrend = true, anyTrend = false;
     for (var hw = 0; hw <= horizon; hw++) { var w0 = wAt(hw); if (w0 < 1) allTrend = false; if (w0 > 0) anyTrend = true; }
     var q = meanOver(inputs.out, t0 - DAY, t0 + 1), prm = sk && sk.rain ? sk.rain : DEFAULT_RAIN;
-    var inf = q == null ? null : inflowModel(code, inputs, t0, horizon, prm);
+    var poolAc = 0; try { poolAc = Math.max(0, rt.stor(e0 + 0.5) - rt.stor(e0 - 0.5)); } catch (e) { poolAc = 0; }   // lake surface, acres
+    var inf = q == null ? null : inflowModel(code, inputs, t0, horizon, prm, poolAc);
     if (allTrend) {
       for (var ht = 0; ht <= horizon; ht++) push(ht, e0 + slope * ht);
       out.basis = { release: null, inflowSrc: null, issued: null, line: 'trend', text: 'Current trend' };
