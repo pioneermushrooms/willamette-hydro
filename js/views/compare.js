@@ -254,6 +254,7 @@
     var S = st.ser[key] || seriesFor(site, a, b, now), res = site.kind === 'res', g = st.g || globalScales(st.sites);
     var hasMid = res ? !!(S.flowsIn || S.flowsOut) : !!S.sub, hasRain = res && !!S.rain;
     var top = 4, my0 = top + PH + G, ry0 = my0 + (hasMid ? FH + G : 0), bottom = ry0 + (hasRain ? RH : 0) - (hasRain ? 0 : G);
+    var D = { W: W, ML: ML, MR: MR, K: K, top: top, PH: PH, my0: my0, FH: FH, ry0: ry0, RH: RH, res: res };
     var Ht = bottom + XH, x = function (t) { return ML + (t - a) / (b - a) * (W - ML - MR); };
     var svg = '<svg class="cp-svg" width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '">';
     ticks(a, b).forEach(function (k) { var xx = x(k.t).toFixed(1); svg += '<line class="cp-gl" x1="' + xx + '" x2="' + xx + '" y1="' + top + '" y2="' + bottom + '"/><text class="cp-ax" x="' + xx + '" y="' + (Ht - 3) + '" text-anchor="middle">' + k.lab + '</text>'; });
@@ -262,7 +263,8 @@
     else if (S.main) {
       var fcv = S.fc ? S.fc.v : [], refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
       var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
-      var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * PH; };
+      var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * D.PH; };   // D: this panel's sizes (the globals change per panel)
+      D.y = y; D.inRef = sc.inRef;
       svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8 * K) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
       svg += '<clipPath id="cpc-' + key + '"><rect x="' + ML + '" y="' + top + '" width="' + (W - ML - MR) + '" height="' + PH + '"/></clipPath><g clip-path="url(#cpc-' + key + ')">';
       if (sc.inRef && S.ref) svg += '<path class="cp-rule" d="' + pathOf(S.ref, x, y) + '"/>';
@@ -285,7 +287,8 @@
       var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = res && st.flowShared ? Math.max(g.fmax, 1) : Math.max.apply(null, mv);
       if (mhi - mlo < (res ? 1 : 0.2)) mhi = mlo + (res ? 1 : 0.2);
       mhi += (mhi - mlo) * 0.1;
-      var my = function (v) { return my0 + (1 - (v - mlo) / (mhi - mlo)) * FH; };
+      var my = function (v) { return my0 + (1 - (v - mlo) / (mhi - mlo)) * D.FH; };
+      D.my = my;
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (my0 + FH) + '" y2="' + (my0 + FH) + '"/>';
       if (res) {
         (S.steps || []).forEach(function (sp) {
@@ -304,13 +307,14 @@
     // Rain (hourly, past solid, forecast faded), on one in/h scale for all panels.
     if (hasRain && !S.loading) {
       var rmax = g.rmax, bw = Math.max(1, (W - ML - MR) * HOUR / (b - a) - 0.4);
+      D.rmax = rmax; D.bw = bw;
       S.rain.t.forEach(function (t, i) { if (!(S.rain.v[i] > 0)) return; var h = Math.min(RH, S.rain.v[i] / rmax * RH); svg += '<rect class="cp-rain' + (t > now ? ' fc' : '') + '" x="' + (x(t) - bw).toFixed(1) + '" y="' + (ry0 + RH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>'; });
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (ry0 + RH) + '" y2="' + (ry0 + RH) + '"/>' + axLab(ry0, fmt(rmax, 2), 'in/h');
     }
     if (now < b) svg += '<line class="cp-now" x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="' + top + '" y2="' + bottom + '"/>';
-    svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/></svg>';
+    svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/><g class="cp-dots"></g></svg>';
     el.innerHTML = svg;
-    st.drawn[key] = { W: W, ML: ML, MR: MR };
+    st.drawn[key] = D;
     if (st.t != null) crossOne(key, st.t);
   }
 
@@ -496,11 +500,66 @@
   }
 
   function crossOne(k, t) {
-    var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k];
+    var el = st.el.querySelector('[data-cp-plot="' + k + '"]'), ln = el && el.querySelector('.cp-cross'), D = st.drawn[k], dg = el && el.querySelector('.cp-dots');
     if (ln && D) {
       if (t == null) ln.style.display = 'none';
       else { var xx = D.ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - D.ML - D.MR); ln.setAttribute('x1', xx); ln.setAttribute('x2', xx); ln.style.display = ''; }
     }
+    if (dg && D) { var h = t == null ? '' : dotsSVG(k, t, D); if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; } }
+  }
+  // Hover dots: at the cursor time, a dot on every line with its value beside it in the line's colour. Readings snap
+  // to the nearest one (as the header values); the forecast and the target interpolate. Labels in a strip never overlap.
+  function nearest(s, t, tol) {
+    if (!s || !s.t.length || t < s.t[0] - tol || t > s.t[s.t.length - 1] + tol) return null;
+    var lo = 0, hi = s.t.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (s.t[m] <= t) lo = m; else hi = m; }
+    var i = Math.abs(s.t[lo] - t) <= Math.abs(s.t[hi] - t) ? lo : hi;
+    return Math.abs(s.t[i] - t) <= tol ? { t: s.t[i], v: s.v[i] } : null;
+  }
+  function hoverDots(k, t) {
+    var S = st.ser[k], now = Date.now(), tol = st.range === '30d' ? 12 * HOUR : 3 * HOUR, out = [], add = function (grp, cls, p, txt) { if (p && p.v != null && isFinite(p.v)) out.push({ grp: grp, cls: cls, t: p.t, v: p.v, txt: txt(p.v) }); };
+    if (!S || S.loading || !S.main) return out;
+    var it = function (s) { var v = interpAt(s, t); return v == null ? null : { t: t, v: v }; };
+    if (SITES[k].kind === 'res') {
+      var pool = t > now && S.fc ? it(S.fc) : nearest(S.main, t, tol);
+      add('main', t > now && S.fc ? 'fc' : 'main', pool, function (v) { return fmt(v, 1) + ' ft'; });
+      add('main', 'rule', S.gov ? it(S.gov) : null, function (v) { return fmt(v, 1); });
+      var pin = nearest(S.flowsIn, t, tol), pout = nearest(S.flowsOut, t, tol);
+      add('mid', 'in', pin, function (v) { return fmt(v); });
+      add('mid', 'out', pout, function (v) { return fmt(v); });
+      if (S.rain) { var rp = null; S.rain.t.forEach(function (rt, i) { if (rt - HOUR < t && t <= rt) rp = { t: rt, v: S.rain.v[i] }; }); if (rp && rp.v > 0) add('rain', 'rain', rp, function (v) { return fmt(v, 2) + ' in/h'; }); }
+    } else {
+      add('main', 'riv', nearest(S.main, t, tol), function (v) { return fmt(v, S.mainDec) + ' ' + S.unit; });
+      add('main', 'rule', S.refVal != null ? { t: t, v: S.refVal } : null, function (v) { return fmt(v, S.mainDec); });
+      add('mid', 'sub', nearest(S.sub, t, tol), function (v) { return fmt(v, 2) + ' ft'; });
+    }
+    // One unit per flow strip: on its top label.
+    var mids = out.filter(function (d) { return d.grp === 'mid' && d.cls !== 'sub'; });
+    if (mids.length) mids.sort(function (a, b) { return b.v - a.v; })[0].txt += ' cfs';
+    return out;
+  }
+  function dotsSVG(k, t, D) {
+    var a = st.win[0], b = st.win[1], x = function (tt) { return D.ML + (tt - a) / (b - a) * (D.W - D.ML - D.MR); }, h = '', K0 = D.K || 1;
+    var groups = { main: { y: D.y, lo: D.top + 8 * K0, hi: D.top + D.PH, ok: D.y }, mid: { y: D.my, lo: D.my0 + 8 * K0, hi: D.my0 + D.FH + 2, ok: D.my }, rain: { lo: D.ry0 + 8 * K0, hi: D.ry0 + D.RH, ok: D.rmax } };
+    var ds = hoverDots(k, t).filter(function (d) { return groups[d.grp].ok && !(d.cls === 'rule' && !D.inRef); });
+    ['main', 'mid', 'rain'].forEach(function (gk) {
+      var G2 = groups[gk], items = ds.filter(function (d) { return d.grp === gk; });
+      if (!items.length) return;
+      items.forEach(function (d) {
+        d.x = x(d.t);
+        if (gk === 'rain') { var hh = Math.min(D.RH, d.v / D.rmax * D.RH); d.y = D.ry0 + D.RH - hh; h += '<rect class="cp-rain-hi" x="' + (d.x - D.bw).toFixed(1) + '" y="' + d.y.toFixed(1) + '" width="' + D.bw.toFixed(1) + '" height="' + Math.max(1, hh).toFixed(1) + '"/>'; }
+        else d.y = Math.max(D.top - 2, Math.min(gk === 'main' ? D.top + D.PH : D.my0 + D.FH, G2.y(d.v)));
+      });
+      items.forEach(function (d) { d.ly = d.y + 3.5 * K0; });
+      if (H.teacupCore) H.teacupCore.spreadLabels(items.map(function (d) { return { y: d.ly, d: d }; }), 11 * K0, G2.lo, G2.hi).forEach(function (it) { it.d.ly = it.ly; });
+      var ly = items.map(function (d) { return d.ly; });
+      items.forEach(function (d, i) {
+        var w = d.txt.length * 6.1 * K0, left = d.x + 7 * K0 + w > D.W - D.MR;
+        if (gk !== 'rain') h += '<circle class="cp-hd ' + d.cls + '" cx="' + d.x.toFixed(1) + '" cy="' + d.y.toFixed(1) + '" r="' + (3 * K0).toFixed(1) + '"/>';
+        h += '<text class="cp-hl ' + d.cls + '" x="' + (left ? d.x - 7 * K0 : d.x + 7 * K0).toFixed(1) + '" y="' + ly[i].toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + '>' + esc(d.txt) + '</text>';
+      });
+    });
+    return h;
   }
   function cross(t) {
     st.t = t;
@@ -537,7 +596,9 @@
     });
     var move = function (e, cx) { var p = e.target.closest && e.target.closest('[data-cp-plot]'); if (!p) return; var t = timeAt(p, cx); if (t != null) cross(t); };
     st.el.addEventListener('mousemove', function (e) { move(e, e.clientX); });
-    st.el.addEventListener('touchmove', function (e) { if (e.touches[0]) move(e, e.touches[0].clientX); }, { passive: true });
+    var touch = function (e) { if (e.touches[0]) move(e, e.touches[0].clientX); };
+    st.el.addEventListener('touchstart', touch, { passive: true });
+    st.el.addEventListener('touchmove', touch, { passive: true });
     st.el.addEventListener('mouseleave', function () { cross(null); });
     st.el.addEventListener('keydown', function (e) {
       if (!e.target.closest || !e.target.closest('[data-cp-plot]') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Escape')) return;
@@ -584,5 +645,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
+    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
