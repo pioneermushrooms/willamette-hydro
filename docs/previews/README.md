@@ -3,7 +3,7 @@
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
 Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.
-Storm: 3.2 in of rain over 36 h with a high freezing level, and the NWRFC file hidden so the rain model drives the
+Storm: 3.2 in of rain over 36 h with the freezing level at 7,900 ft (sent in ft, as the real API does), and the NWRFC file hidden so the rain model drives the
 forecast. Before = origin/main.
 
 | | Before | After |
