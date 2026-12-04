@@ -2224,10 +2224,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const src = fs.readFileSync(path.join(__dirname, 'js', 'pastyears.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   check(/\{ key: 'temp', label: 'Water temp below dam', unit: '°F'[^}]*group: 'wq'/.test(src) && /\{ key: 'gageht', label: 'Gage height below dam', unit: 'ft'[^}]*group: 'wq'/.test(src) &&
-    /data-pywq aria-pressed/.test(src) && /wvhd:py-wq/.test(src) && /codes: \['00010', '00065'\]|req\(tg, \['00010'\]\)/.test(src) && /c \* 9 \/ 5 \+ 32/.test(src),
+    /data-pygroup="wq"/.test(src) && /wvhd:py-. \+ g/.test(src) && /codes: \['00010', '00065'\]|req\(tg, \['00010'\]\)/.test(src) && /c \* 9 \/ 5 \+ 32/.test(src),
     'past years: "Water temp · gage height" chip adds two strips (USGS daily means below the dam, °F; one request per year), remembered per browser');
   check(/function tempBand\(code, cy\)/.test(src) && /class="py-tband"/.test(src) && /g\.kind === 'agency' && g\.lo != null/.test(src) && /\.py-tband \{ fill: none; stroke: #e070ff/.test(css),
     'past years: the temperature strip draws the target dashed (hi; lo only for agency bands), on the reference year\'s calendar');
   check(/data\/schedule\/wateryear\.json/.test(src) && /class="py-wy' \+ \(w\.designation === 'insufficient' \|\| w\.designation === 'deficit' \? ' dry'/.test(src) && /\.py-wy\.dry \{ color: var\(--warn\); \}/.test(css) && /No gage below '/.test(src),
     'past years: each year in the legend carries its water-supply class where known (dry years amber); dams without a below-dam gage say so');
+}
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'pastyears.js'), 'utf8');
+  check(/var GROUPS = \['wq', 'turb', 'oest', 'swe'\];/.test(src) && /\{ key: 'turb', label: 'Turbidity below dam', unit: 'FNU'[^}]*group: 'turb'/.test(src) && /stat: '00008'/.test(src) &&
+    /\{ key: 'lopRel', label: 'Lookout Point release'[^}]*pair: 'lopRelEst'[^}]*only: 'LOP'/.test(src) && /\{ key: 'dexIn', label: 'Dexter inflow'[^}]*pair: 'dexInEst'[^}]*only: 'DEX'/.test(src) && /data\/outflowest\/' \+ y \+ '\.json/.test(src) &&
+    /\{ key: 'swe', label: 'Snowpack \(SWE\)'/.test(src) && /H\.snotel\.loadRange\(/.test(src) && /H\.snotel\.basinMean\(r\.stations, basin\)/.test(src) &&
+    /g === 'turb' \? !!\(H\.layers && H\.layers\.BELOW_DAM\[code\]\) : g === 'oest' \? code === 'LOP' \|\| code === 'DEX'/.test(src) && /lines\(series\[st\.pair\], y, '4 3'\)/.test(src),
+    'past years: chips for turbidity (daily median, dams with a turbidity gauge), release / inflow estimate vs USACE (LOP / DEX, dashed estimate) and snowpack (SNOTEL basin mean), each off by default');
+  const PY = fs.readFileSync(path.join(__dirname, 'data', 'outflowest', '2025.json'), 'utf8'), j = JSON.parse(PY);
+  check(j.days.length >= 365 && j.lopEst.length === j.days.length && j.dexInUsace.length === j.days.length, 'past years: data/outflowest/2025.json has a value per day for the four series drawn');
 }

@@ -16,7 +16,12 @@
   H.projects.forEach(function (p) { byCode[p.code] = p; });
   var MNAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var ps = { years: null, yearData: {}, zoom: null, code: null, rerender: null, band: 'usace', derived: {}, extras: false, exData: {} };
-  try { ps.extras = localStorage.getItem('wvhd:py-extras') === '1'; ps.wq = localStorage.getItem('wvhd:py-wq') === '1'; } catch (e) { /* storage blocked */ }
+  // Optional strip groups under the pool chart, each a chip (off by default, remembered per browser).
+  var GROUPS = ['wq', 'turb', 'oest', 'swe'];
+  try {
+    ps.extras = localStorage.getItem('wvhd:py-extras') === '1';
+    GROUPS.forEach(function (g) { ps[g] = localStorage.getItem('wvhd:py-' + g) === '1'; });
+  } catch (e) { /* storage blocked */ }
   function rerender() { if (ps.rerender) ps.rerender(); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -99,12 +104,63 @@
   }
   // Flows / rain and water quality for one year, merged; loading while either is.
   function exFor(code, y) {
-    var parts = [ps.extras ? extrasFor(code, y) : null, ps.wq ? wqFor(code, y) : null].filter(Boolean);
+    var parts = [ps.extras ? extrasFor(code, y) : null].concat(GROUPS.map(function (g) { return groupOn(g, code) ? LOADERS[g](code, y) : null; })).filter(Boolean);
     if (parts.some(function (q) { return q.loading; })) return { loading: true };
     var o = { errors: [] };
     parts.forEach(function (q) { Object.keys(q).forEach(function (k) { if (k === 'errors') o.errors = o.errors.concat(q.errors || []); else o[k] = q[k]; }); });
     return o;
   }
+  // Turbidity below the dam (USGS daily median 63680; only HCR, DEX, CGR have a turbidity gauge).
+  var turbData = {};
+  function turbFor(code, y) {
+    var key = code + ':' + y, v = turbData[key], bd = H.layers && H.layers.BELOW_DAM[code];
+    if (v) return v;
+    if (!bd) return (turbData[key] = { errors: [] });
+    turbData[key] = { loading: true };
+    var out = { errors: [] };
+    H.usgsFetch({ sites: [bd.site], codes: ['63680'], daily: true, stat: '00008', start: Date.UTC(y, 0, 1, 12), end: Date.UTC(y, 11, 31, 12) }, 30000)
+      .then(function (j) { var r = H.history.parseUsgs(j, true)['63680']; if (r && r.t.length) out.turb = r; }, function (err) { out.errors.push('turbidity: ' + err.message); })
+      .then(function () { turbData[key] = out; if (code === ps.code) rerender(); });
+    return turbData[key];
+  }
+  // Day keys 'YYYY-MM-DD' -> noon Pacific of that day (ms).
+  function dayT(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d); return m ? H.history.pacificMidnight(+m[1], +m[2], +m[3]) + 12 * 3600e3 : NaN; }
+  function daySeries(days, v) { var t = [], o = []; (days || []).forEach(function (d, i) { if (v[i] != null && isFinite(v[i])) { t.push(dayT(d)); o.push(v[i]); } }); return t.length ? { t: t, v: o } : null; }
+  // Lookout Point release / Dexter inflow, estimate vs USACE (data/outflowest/YYYY.json, daily).
+  var oestData = {};
+  function oestFor(code, y) {
+    var key = String(y), v = oestData[key];
+    if (!v) {
+      oestData[key] = v = { loading: true };
+      fetch('data/outflowest/' + y + '.json?t=' + Math.floor(Date.now() / 3600e3), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('no estimate file for ' + y); return r.json(); })
+        .then(function (j) { oestData[key] = { lopRel: daySeries(j.days, j.lopReported), lopRelEst: daySeries(j.days, j.lopEst), dexIn: daySeries(j.days, j.dexInUsace), dexInEst: daySeries(j.days, j.dexInEst), errors: [] }; },
+          function (err) { oestData[key] = { errors: [err.message] }; })
+        .then(function () { if (ps.code === 'LOP' || ps.code === 'DEX') rerender(); });
+    }
+    return oestData[key];
+  }
+  // Snowpack: basin-mean SWE of the SNOTEL stations standing for this basin (js/snowmelt.js PACK_BASIN).
+  var sweData = {};
+  function sweFor(code, y) {
+    var basin = H.snowmelt && H.snowmelt.PACK_BASIN[code], key = basin + ':' + y, v = sweData[key];
+    if (!basin || !H.snotel || !H.snotel.loadRange) return { errors: [] };
+    if (v) return v;
+    sweData[key] = { loading: true };
+    H.snotel.loadRange(Date.UTC(y, 0, 1, 12), Math.min(Date.now(), Date.UTC(y, 11, 31, 12))).then(function (r) {
+      var b = r && r.stations ? H.snotel.basinMean(r.stations, basin) : null;
+      sweData[key] = { swe: b ? daySeries(b.dates, b.v) : null, errors: r && r.error ? ['snowpack: ' + r.error] : [] };
+      if (code === ps.code) rerender();
+    });
+    return sweData[key];
+  }
+  var LOADERS = { wq: wqFor, turb: turbFor, oest: oestFor, swe: sweFor };
+  // A group is offered for this dam: turbidity where there is a turbidity gauge, the estimates at LOP / DEX, snowpack
+  // where a SNOTEL basin stands for it.
+  function groupFor(g, code) {
+    return g === 'turb' ? !!(H.layers && H.layers.BELOW_DAM[code]) : g === 'oest' ? code === 'LOP' || code === 'DEX' : g === 'swe' ? !!(H.snowmelt && H.snowmelt.PACK_BASIN[code] && H.snotel && H.snotel.loadRange) : true;
+  }
+  function groupOn(g, code) { return ps[g] && groupFor(g, code); }
+
   // Water-supply class per year (data/schedule/wateryear.json, 1975 on), loaded once: { 2026: { designation, af, n } }.
   var wyYears = null;
   function wyLoad() {
@@ -134,9 +190,13 @@
     { key: 'outflow', label: 'Outflow', unit: 'cfs', dec: 0, kind: 'line', note: '', dash: '5 3' },
     { key: 'rain', label: 'Basin precipitation', unit: 'in', dec: 2, kind: 'bars', note: 'model (ERA5), basin mean' },
     { key: 'temp', label: 'Water temp below dam', unit: '°F', dec: 1, kind: 'line', note: 'daily mean · dashed: target', group: 'wq', fixed: true },
-    { key: 'gageht', label: 'Gage height below dam', unit: 'ft', dec: 2, kind: 'line', note: 'daily mean', group: 'wq', fixed: true }
+    { key: 'gageht', label: 'Gage height below dam', unit: 'ft', dec: 2, kind: 'line', note: 'daily mean', group: 'wq', fixed: true },
+    { key: 'turb', label: 'Turbidity below dam', unit: 'FNU', dec: 1, kind: 'line', note: 'daily median', group: 'turb', fixed: true },
+    { key: 'lopRel', label: 'Lookout Point release', unit: 'cfs', dec: 0, kind: 'line', pair: 'lopRelEst', note: 'solid: USACE · dashed: estimate', group: 'oest', only: 'LOP', fixed: true },
+    { key: 'dexIn', label: 'Dexter inflow', unit: 'cfs', dec: 0, kind: 'line', pair: 'dexInEst', note: 'solid: USACE · dashed: estimate', group: 'oest', only: 'DEX', fixed: true },
+    { key: 'swe', label: 'Snowpack (SWE)', unit: 'in', dec: 1, kind: 'line', note: 'SNOTEL basin mean', group: 'swe', fixed: true }
   ];
-  function stripOn(st) { return st.group === 'wq' ? ps.wq : ps.extras; }
+  function stripOn(st) { return st.group ? groupOn(st.group, ps.code) && (!st.only || st.only === ps.code) : ps.extras; }
   var DAYS_IN = 365.25;
   try { ps.overlay = JSON.parse(localStorage.getItem('wvhd:py-overlay') || '{}') || {}; } catch (e) { ps.overlay = {}; }
   function setOverlay(key, on) { ps.overlay[key] = on; try { localStorage.setItem('wvhd:py-overlay', JSON.stringify(ps.overlay)); } catch (e) { /* storage blocked */ } rerender(); }
@@ -173,13 +233,14 @@
     STRIPS.forEach(function (st) {
       if (!stripOn(st)) return;
       var lines = ready.map(function (r) { return { y: r.y, s: seriesOf(st, r.ex) }; }).filter(function (l) { return l.s && l.s.t.length; });
+      if (st.pair) series[st.pair] = ready.map(function (r) { return { y: r.y, s: r.ex[st.pair] }; }).filter(function (l) { return l.s && l.s.t.length; });
       if (st.kind === 'bars') lines.forEach(function (l) { l.bins = rainBins(l.s, l.y, bd); });
       series[st.key] = lines;
       var vals = [];
       if (st.kind === 'bars') {
         var k0 = Math.floor(z0 * DAYS_IN / bd), k1 = Math.ceil(z1 * DAYS_IN / bd);
         lines.forEach(function (l) { for (var k = k0; k <= k1; k++) if (l.bins[k] != null) vals.push(l.bins[k]); });
-      } else lines.forEach(function (l) { l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f >= z0 && f <= z1) vals.push(l.s.v[i]); }); });
+      } else lines.concat(st.pair ? series[st.pair] : []).forEach(function (l) { l.s.t.forEach(function (t, i) { var f = frac(t, l.y); if (f >= z0 && f <= z1) vals.push(l.s.v[i]); }); });
       vis[st.key] = vals;
     });
     // Bars for rain: one group per bin, one bar per year (year colours), standing on baseY.
@@ -235,7 +296,7 @@
 
     // Strips that are not on the pool chart.
     var Hs = 96, mt = 6, mb = 8, ph = Hs - mt - mb;
-    var band = ps.wq ? tempBand(m.code, geo.cy).filter(function (q) { return q.f >= z0 - margin && q.f <= z1 + margin; }) : [];
+    var band = groupOn('wq', m.code) ? tempBand(m.code, geo.cy).filter(function (q) { return q.f >= z0 - margin && q.f <= z1 + margin; }) : [];
     STRIPS.forEach(function (st) {
       if (!stripOn(st) || (ps.overlay[st.key] && !st.fixed)) return;
       var ls = series[st.key], vals = vis[st.key].slice();
@@ -252,7 +313,7 @@
       for (var v2 = Math.ceil(lo / step) * step; v2 <= hi + 1e-9; v2 += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v2).toFixed(1) + '" y2="' + y(v2).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v2) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v2, d) + '</text>';
       var bandSvg = '';
       if (st.key === 'temp') ['lo', 'hi'].forEach(function (k) { var d2 = '', pen = false; band.forEach(function (q) { if (q[k] == null) { pen = false; return; } d2 += (pen ? 'L' : 'M') + x(q.f).toFixed(1) + ' ' + y(q[k]).toFixed(1); pen = true; }); if (d2) bandSvg += '<path class="py-tband" d="' + d2 + '"/>'; });
-      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + bandSvg + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '')) + '</g>' +
+      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + bandSvg + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '') + (st.pair ? lines(series[st.pair], y, '4 3') : '')) + '</g>' +
         (st.kind === 'bars' ? '' : endLabels(ls, y, mt, mt + ph)) +
         '<line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
       out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + svg + '<div class="st-read mono py-read"></div></div>');
@@ -318,7 +379,10 @@
     head += bandChips;
     head += '<div class="tc-chips py-band" role="group" aria-label="Below the chart"><span class="tl-h">Below chart</span>' +
       '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and basin rain for the same years">Inflow · outflow · rain</button>' +
-      '<button type="button" class="chip small" data-pywq aria-pressed="' + ps.wq + '" title="Water temperature (with its target) and gage height below the dam">Water temp · gage height</button></div>';
+      '<button type="button" class="chip small" data-pygroup="wq" aria-pressed="' + ps.wq + '" title="Water temperature (with its target) and gage height below the dam">Water temp · gage height</button>' +
+      (groupFor('turb', m.code) ? '<button type="button" class="chip small" data-pygroup="turb" aria-pressed="' + ps.turb + '" title="Turbidity below the dam, daily median">Turbidity</button>' : '') +
+      (groupFor('oest', m.code) ? '<button type="button" class="chip small" data-pygroup="oest" aria-pressed="' + ps.oest + '" title="' + (m.code === 'LOP' ? 'Release: USACE vs estimate' : 'Inflow: USACE vs estimate') + '">' + (m.code === 'LOP' ? 'Release est.' : 'Inflow est.') + '</button>' : '') +
+      (groupFor('swe', m.code) ? '<button type="button" class="chip small" data-pygroup="swe" aria-pressed="' + ps.swe + '" title="Snow water equivalent, SNOTEL basin mean">Snowpack</button>' : '') + '</div>';
     var zoomBar = '<div class="yr-zoom" role="group" aria-label="Zoom the chart">' +
       zbtn('out', '−', 'Zoom out', !zoomed) + zbtn('in', '+', 'Zoom in', z1 - z0 <= T.MIN_SPAN + 1e-9) + zbtn('left', '◀', 'Earlier', z0 <= 0) + zbtn('right', '▶', 'Later', z1 >= 1) +
       '<span class="yr-presets">' + ZOOM_PRESETS.map(function (p) {
@@ -390,7 +454,7 @@
     lo -= pad; hi += pad;
     var ml = 54, mr = W < 520 ? 40 : 52, mt = 10, mb = 24, pw = W - ml - mr, ph = Ht - mt - mb;
     var x = function (f) { return ml + ((f - z0) / (z1 - z0)) * pw; }, yv = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
-    var ex = ps.extras || ps.wq ? buildExtras(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1, mt: mt, ph: ph, cy: cy }) : null;
+    var ex = ps.extras || GROUPS.some(function (g) { return groupOn(g, m.code); }) ? buildExtras(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1, mt: mt, ph: ph, cy: cy }) : null;
     // Pool readings at 24:00 Dec 31 sit at f = 1 and belong to that year; a rule-curve value stamped
     // at the next Jan 1 midnight does not, so rule curves stop before f = 1.
     var path = function (s, yr, isRule) {
@@ -621,8 +685,8 @@
       if (db) { setOverlay(db.getAttribute('data-pydown'), false); return; }
       var xb = ev.target.closest('[data-pyextras]');
       if (xb) { ps.extras = !ps.extras; try { localStorage.setItem('wvhd:py-extras', ps.extras ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
-      var wb = ev.target.closest('[data-pywq]');
-      if (wb) { ps.wq = !ps.wq; try { localStorage.setItem('wvhd:py-wq', ps.wq ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
+      var wb = ev.target.closest('[data-pygroup]');
+      if (wb) { var g = wb.getAttribute('data-pygroup'); ps[g] = !ps[g]; try { localStorage.setItem('wvhd:py-' + g, ps[g] ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
       var bb = ev.target.closest('[data-pyband]');
       if (bb) { ps.band = bb.getAttribute('data-pyband'); rerender(); }
     });

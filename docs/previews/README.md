@@ -17,8 +17,16 @@ real CWMS temperature-target levels (fixture). Before = origin/main.
     below … (it releases into a pool)".
 - **Water-supply class**: shown after each year in the legend, e.g. "2026 · insufficient" (amber for insufficient /
   deficit), from data/schedule/wateryear.json (1975–2026, merged from `claude/schedule-wy-backfill`).
-- **Not yet**, waiting on other sessions: turbidity (data), the LOP release / DEX inflow estimates (a daily file from
-  data), and snowpack (SNOTEL ranges, data).
+- **More chips**, each off by default and remembered per browser, using the data sessions' new sources (merged):
+  - **Turbidity** (FNU, daily median): only at dams with a turbidity gauge (Hills Creek, Dexter, Cougar).
+  - **Release est.** at Lookout Point / **Inflow est.** at Dexter: USACE solid, the estimate dashed in the same year
+    colour, from data/outflowest/YYYY.json (2015–2026). The two usually agree within about 1%, so the dashed line sits
+    on the solid one.
+  - **Snowpack** (SWE, in): SNOTEL basin mean for the stations standing for that basin, one AWDB request per year.
+
+| Lookout Point (release est., snowpack) | Dexter (gage height, turbidity, inflow est., snowpack) | Dexter, phone |
+|---|---|---|
+| ![](pastyears-lop-after.png) | ![](pastyears-dex-after.png) | ![](pastyears-dex-phone-after.png) |
 
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
