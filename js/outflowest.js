@@ -14,6 +14,21 @@
  * balance needs the window's net storage change, which a fitted slope blurs when Lookout Point peaks inside it.
  * It is compared with USACE's reported release averaged over the SAME window.
  *
+ * Release steps (anchor-and-correct, used for the shown value): USACE's reported LOP release changes by ≥ 200 cfs between
+ * hours ~3 times a day (peaking). A trailing window that straddles such a step is far off until it clears it, so:
+ *   - the window starts at the latest reported step + 30 min (Dexter's settling), never straddling it, and the storage
+ *     change is the least-squares slope of storage over that step-free window (no end averaging needed);
+ *   - until the window has grown back to 3 h, the estimate is blended with an anchor = USACE's latest reported hour −
+ *     the usual offset, weight = window length / 3 h; ± follows the measured error (≈0.5× the steady spread at +1 h,
+ *     ≈1.1× at +3 h); no abnormal flag while the anchor is in play (it ties the estimate to USACE's own value).
+ *   Scored on the year's 419 steps of ≥ 200 cfs that held 6 h (|error| vs the new reported level − usual offset,
+ *   median / p90, cfs):           +1 h        +2 h        +3 h       +6 h      first within ±100 cfs
+ *     old 6-h blocks            1689/4786   1750/4304   1766/4021  1336/2819   not within 6 h
+ *     3-h trailing              2069/3607    964/1788    172/415     73/190     195 min
+ *     anchor + reset (used)       30/97       48/163      75/225     66/148     60 min (the hour USACE reports)
+ *   Steady state (all hours, about the usual offset): MAE 107 / p90 232 vs 102 / 205 for the 3-h trailing window
+ *   (94 / 204 when the window holds no step).
+ *
  *   latest(d, now) -> the newest window with both values, the usual offset (median of reported − estimate over the
  *                     previous 30 days of windows, sampled hourly), the spread (± = 90th percentile of the departures
  *                     from it) and whether this window AND the one ending an hour earlier both depart from it, the same
@@ -38,7 +53,8 @@
 })(typeof self !== 'undefined' ? self : this, function (OC) {
   'use strict';
 
-  var HOUR = OC.HOUR, DAY = OC.DAY, PST = 8 * HOUR, Q = 15 * 60e3, WIN = 3 * HOUR, HALF = 45 * 60e3, STEP = WIN, BACK_DAYS = 30, MIN_PREV = 8, FULL = 200, PERSIST = HOUR;
+  var HOUR = OC.HOUR, DAY = OC.DAY, PST = 8 * HOUR, Q = 15 * 60e3, WIN = 3 * HOUR, HALF = 45 * 60e3, STEP = WIN, BACK_DAYS = 30, MIN_PREV = 8, FULL = 200, PERSIST = HOUR,
+    STEP_CFS = 200, GUARD = 30 * 60e3;   // a reported change of ≥ 200 cfs between hours is a step; skip 30 min of Dexter's settling after it
 
   // Start of the 15-min interval containing t.
   function windowStart(t) { return Math.floor(t / Q) * Q; }
@@ -73,6 +89,52 @@
     return out;
   }
 
+  // Release steps in USACE's reported hourly release (end-stamped means): { ts (start of the first new hour), known
+  // (its end, when the step can be seen), from, to }.
+  function steps(rep) {
+    var out = [];
+    if (!rep || !rep.t) return out;
+    for (var i = 1; i < rep.t.length; i++) if (rep.t[i] - rep.t[i - 1] === HOUR && Math.abs(rep.v[i] - rep.v[i - 1]) >= STEP_CFS) out.push({ ts: rep.t[i] - HOUR, known: rep.t[i], from: rep.v[i - 1], to: rep.v[i] });
+    return out;
+  }
+
+  // DEXO mean + storage slope (least squares on rating(level), 15-min readings) over [a, b]: the mass balance for a window
+  // that holds no release step (the slope is then the net storage change; across a step it would not be).
+  function balance(d, a, b) {
+    var q = OC.windowMean(d.dexo, a + OC.CONFIG.tau, b + OC.CONFIG.tau, 0.75);
+    if (q == null) return null;
+    var n = 0, mt = 0, mv = 0, ts = [], vs = [], el = d.dexElev;
+    for (var i = 0; i < el.t.length; i++) {
+      if (el.t[i] < a) continue; if (el.t[i] > b) break;
+      var sv = OC.rate(d.dexRating, el.v[i]); if (sv == null) continue;
+      ts.push(el.t[i]); vs.push(sv); mt += el.t[i]; mv += sv; n++;
+    }
+    if (n < 3 || ts[0] - a > 0.3 * (b - a) || b - ts[n - 1] > 0.3 * (b - a)) return null;
+    mt /= n; mv /= n;
+    var sxy = 0, sxx = 0;
+    for (i = 0; i < n; i++) { sxy += (ts[i] - mt) * (vs[i] - mv); sxx += (ts[i] - mt) * (ts[i] - mt); }
+    return sxx ? q + (sxy / sxx) * 43560 * 1000 : null;
+  }
+
+  /*
+   * Step-aware estimate ending at t1 (anchor-and-correct). The window starts at the latest known release step + GUARD,
+   * or WIN back, whichever is later, so it never straddles a step. Inside WIN of a step the mass balance is blended with
+   * an anchor = USACE's latest reported hour − the usual offset, weighted by how much of the window has filled
+   * (w = window length / WIN): the number moves as soon as the step is reported and turns into the pure mass balance
+   * over 3 h. Returns { est, t0, t1, w, changed (step time or null), anchor, mb }.
+   */
+  function stepAware(d, t1, usual, stepList, local) {
+    var known = stepList.filter(function (x) { return x.known <= t1; }), s = known.length ? known[known.length - 1] : null;
+    var a = s && s.ts + GUARD > t1 - WIN ? s.ts + GUARD : t1 - WIN, w = Math.max(0, Math.min(1, (t1 - a) / WIN));
+    var mb = t1 - a >= 30 * 60e3 ? balance(d, a, t1) : null;
+    if (mb != null) mb -= local;
+    var lastRep = null;
+    if (d.reported) for (var i = d.reported.t.length - 1; i >= 0; i--) if (d.reported.t[i] <= t1) { lastRep = d.reported.v[i]; break; }
+    var anc = lastRep == null || usual == null ? null : lastRep - usual;
+    var est = w >= 1 || anc == null ? mb : mb == null ? anc : w * mb + (1 - w) * anc;
+    return { est: est, t0: a, t1: t1, w: w, changed: s && s.ts > t1 - WIN - GUARD ? s.ts : null, anchor: anc, mb: mb };
+  }
+
   function tint(diff) { if (diff == null || !isFinite(diff)) return 0; var x = Math.min(1, Math.abs(diff) / FULL); return x * x; }
 
   // Newest window with a difference under keys { rep, est, diff }: usual offset, spread and the abnormal test.
@@ -101,8 +163,24 @@
     var dx = judge(w, { rep: 'repDex', est: 'estDex', diff: 'diffDex' });
     if (!r) return dx ? { dex: dx, est: null } : null;
     r.dex = dx;
+    // Step-aware estimate at the newest window end (the trailing windows above set the usual offset and the spread).
+    var newest = w[w.length - 1], tNow = windowStart(Math.min(now, lastT(d.dexo) || 0, lastT(d.dexElev) || 0));   // no end averaging: up to the last reading
+    var sa = stepAware(d, Math.max(newest.t1, tNow), r.usual, steps(d.reported), localToDexo(newest));
+    if (sa.est != null) {
+      var rep = d.reported ? OC.windowMean(OC.shift(d.reported, -HOUR / 2), sa.t0, sa.t1, 0.75) : null;
+      if (rep == null && d.reported) { for (var i = d.reported.t.length - 1; i >= 0; i--) if (d.reported.t[i] <= sa.t1) { rep = d.reported.v[i]; break; } }
+      r.est = sa.est; r.t0 = sa.t0; r.t1 = sa.t1; r.w = sa.w; r.changed = sa.changed;
+      if (rep != null) { r.rep = rep; r.diff = rep - sa.est; r.dev = r.usual == null ? null : r.diff - r.usual; r.tint = tint(r.diff); }
+      // Spread: as measured on the year's release steps, relative to the steady 3-h spread: ~0.5 right after a step
+      // (anchored to USACE's value), ~0.8 at 2 h, ~1.1 at 3 h, then the steady spread.
+      if (r.unc != null && sa.changed != null) r.unc = r.unc * (sa.w < 1 ? 0.5 + 0.6 * Math.min(1, Math.max(0, (sa.t1 - sa.changed - HOUR) / (2 * HOUR))) : 1);
+      if (sa.changed != null) r.abnormal = false;   // inside a step the anchor ties the estimate to USACE's value: no flag
+    }
     return r;
   }
 
-  return { STEP: STEP, WIN: WIN, HALF: HALF, Q: Q, BACK_DAYS: BACK_DAYS, FULL: FULL, windowStart: windowStart, windows: windows, judge: judge, latest: latest, tint: tint };
+  // Local inflow between Lookout Point and the DEXO gauge for a window (cfs), from its stored Dexter-side local.
+  function localToDexo(win) { return win.local * OC.CONFIG.areas.betweenToDexo / OC.CONFIG.areas.betweenDams; }
+
+  return { STEP_CFS: STEP_CFS, GUARD: GUARD, steps: steps, balance: balance, stepAware: stepAware, STEP: STEP, WIN: WIN, HALF: HALF, Q: Q, BACK_DAYS: BACK_DAYS, FULL: FULL, windowStart: windowStart, windows: windows, judge: judge, latest: latest, tint: tint };
 });

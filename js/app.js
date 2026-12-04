@@ -1110,7 +1110,7 @@
   function oestTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
     return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
-      '\n' + Math.round((r.t1 - r.t0) / 3600e3) + '-h trend to ' + hm(r.t1) + (r.usual != null ? ' · usually ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · ABNORMAL' : '');
+      '\n' + (r.changed != null ? 'changed ' + hm(r.changed) + ' · 3-h trend' : '3-h trend to ' + hm(r.t1)) + (r.usual != null ? ' · usually ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · ABNORMAL' : '');
   }
 
   // ---- Readouts ------------------------------------------------------------
