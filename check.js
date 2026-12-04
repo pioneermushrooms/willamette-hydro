@@ -2161,3 +2161,15 @@ async function links() {
   const srcs = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').match(/<script src="([^"?]+)/g) || []);
   check(srcs.length === new Set(srcs).size, 'index.html loads each script once (' + srcs.length + ' tags)');
 }
+
+// ---- Past years: water temperature (with target), gage height, water-supply class per year (js/pastyears.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'pastyears.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/\{ key: 'temp', label: 'Water temp below dam', unit: '°F'[^}]*group: 'wq'/.test(src) && /\{ key: 'gageht', label: 'Gage height below dam', unit: 'ft'[^}]*group: 'wq'/.test(src) &&
+    /data-pywq aria-pressed/.test(src) && /wvhd:py-wq/.test(src) && /codes: \['00010', '00065'\]|req\(tg, \['00010'\]\)/.test(src) && /c \* 9 \/ 5 \+ 32/.test(src),
+    'past years: "Water temp · gage height" chip adds two strips (USGS daily means below the dam, °F; one request per year), remembered per browser');
+  check(/function tempBand\(code, cy\)/.test(src) && /class="py-tband"/.test(src) && /g\.kind === 'agency' && g\.lo != null/.test(src) && /\.py-tband \{ fill: none; stroke: #e070ff/.test(css),
+    'past years: the temperature strip draws the target dashed (hi; lo only for agency bands), on the reference year\'s calendar');
+  check(/H\.scheduleScores\.load\(\)/.test(src) && /class="py-wy' \+ \(w\.designation === 'insufficient' \|\| w\.designation === 'deficit' \? ' dry'/.test(src) && /\.py-wy\.dry \{ color: var\(--warn\); \}/.test(css) && /No gage below '/.test(src),
+    'past years: each year in the legend carries its water-supply class where known (dry years amber); dams without a below-dam gage say so');
+}

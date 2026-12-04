@@ -2200,3 +2200,6 @@ html, body { overflow-x: clip; }
 #chart .edge-lab.el-f-action { fill: var(--f-action); } #chart .edge-lab.el-f-minor { fill: var(--f-minor); } #chart .edge-lab.el-f-moderate { fill: var(--f-moderate); } #chart .edge-lab.el-f-major { fill: var(--f-major); }
 /* Trend chart: pool forecast (js/poolfc.js) — dashed like the NWS river forecast, with a light lo–hi band */
 #chart .pf-band { fill: var(--cyan); opacity: 0.12; stroke: none; }
+/* Past years: water-temperature target (dashed, as on the trend strips) and the water-supply class per year */
+.py-tband { fill: none; stroke: #e070ff; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.py-wy { color: var(--text-2); font-size: 0.92em; } .py-wy.dry { color: var(--warn); }

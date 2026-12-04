@@ -1,5 +1,25 @@
 # Previews
 
+## Past years: water temperature, gage height, water-supply class (branch `claude/ui-pastyears-metrics`, for review)
+
+Mock: Detroit, with seasonal USGS daily values for 2024–2026 (lake level, water temperature below Big Cliff) and the
+real CWMS temperature-target levels (fixture). Before = origin/main.
+
+| Before | After (desktop) | After (phone) |
+|---|---|---|
+| ![](pastyears-wq-desktop-before.png) | ![](pastyears-wq-desktop-after.png) | ![](pastyears-wq-phone-after.png) |
+
+- **New chip "Water temp · gage height"** under "Below chart", beside "Inflow · outflow · rain". It is off by default
+  and remembered per browser. It adds two strips with one USGS daily request per year.
+  - **Water temp below dam (°F)**, each year in its own colour, with the target dashed for the reference year: the
+    agency band (lo and hi), or the TMDL hi only.
+  - **Gage height below dam (ft).** Dams that release into a pool (Detroit, Lookout Point, Green Peter) say "No gage
+    below … (it releases into a pool)".
+- **Water-supply class**: shown after the year in the legend where known (today only 2026: "insufficient", in amber).
+  More years appear as the schedule session backfills them.
+- **Not yet**, waiting on other sessions: turbidity (data), the LOP release / DEX inflow estimates (a daily file from
+  data), snowpack (SNOTEL ranges, data), and the water-supply class for past years (schedule backfill).
+
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
 Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.

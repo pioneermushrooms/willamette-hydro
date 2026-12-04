@@ -16,7 +16,7 @@
   H.projects.forEach(function (p) { byCode[p.code] = p; });
   var MNAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var ps = { years: null, yearData: {}, zoom: null, code: null, rerender: null, band: 'usace', derived: {}, extras: false, exData: {} };
-  try { ps.extras = localStorage.getItem('wvhd:py-extras') === '1'; } catch (e) { /* storage blocked */ }
+  try { ps.extras = localStorage.getItem('wvhd:py-extras') === '1'; ps.wq = localStorage.getItem('wvhd:py-wq') === '1'; } catch (e) { /* storage blocked */ }
   function rerender() { if (ps.rerender) ps.rerender(); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -75,14 +75,67 @@
     });
     return ps.exData[key];
   }
+  // Water temperature (°C -> °F) and gage height below the dam for a year: USGS daily means (one request per year).
+  // Temperature gauge: the one js/temptargets.js judges; gage height: the below-dam discharge gage.
+  var wqData = {};
+  function wqFor(code, y) {
+    var key = code + ':' + y, v = wqData[key];
+    if (v) return v;
+    var p = byCode[code], TT = H.tempTargets, tg = TT && TT.DAMS[code] ? TT.DAMS[code].gauge : null, gh = p && p.gage ? p.gage.site : null, out = { errors: [] };
+    if (!tg && !gh) return (wqData[key] = out);
+    wqData[key] = { loading: true };
+    var req = function (site, codes) {
+      return H.usgsFetch({ sites: [site], codes: codes, daily: true, stat: '00003', start: Date.UTC(y, 0, 1, 12), end: Date.UTC(y, 11, 31, 12) }, 30000)
+        .then(function (j) { return H.history.parseUsgs(j, true); });
+    };
+    var jobs = tg && tg === gh ? [req(tg, ['00010', '00065']).then(function (r) { return [r, r]; })]
+      : [Promise.all([tg ? req(tg, ['00010']) : null, gh ? req(gh, ['00065']) : null])];
+    jobs[0].then(function (r) {
+      var t = r[0] && r[0]['00010'], g = r[1] && r[1]['00065'];
+      if (t && t.t.length) out.temp = { t: t.t, v: t.v.map(function (c) { return c * 9 / 5 + 32; }) };
+      if (g && g.t.length) out.gageht = g;
+    }, function (err) { out.errors.push('USGS: ' + err.message); }).then(function () { wqData[key] = out; if (code === ps.code) rerender(); });
+    return wqData[key];
+  }
+  // Flows / rain and water quality for one year, merged; loading while either is.
+  function exFor(code, y) {
+    var parts = [ps.extras ? extrasFor(code, y) : null, ps.wq ? wqFor(code, y) : null].filter(Boolean);
+    if (parts.some(function (q) { return q.loading; })) return { loading: true };
+    var o = { errors: [] };
+    parts.forEach(function (q) { Object.keys(q).forEach(function (k) { if (k === 'errors') o.errors = o.errors.concat(q.errors || []); else o[k] = q[k]; }); });
+    return o;
+  }
+  // Water-supply class per year (scores.json waterYear.years), loaded once: { 2026: { designation, status } }.
+  var wyYears = null;
+  function wyLoad() {
+    if (wyYears || !H.scheduleScores) return;
+    wyYears = {};
+    H.scheduleScores.load().then(function (j) { wyYears = (j && j.waterYear && j.waterYear.years) || {}; rerender(); }, function () { /* no labels */ });
+  }
+  // Water-temperature target (°F) on the reference year's calendar, one value per day: [{ f, lo, hi }].
+  function tempBand(code, cy) {
+    var TT = H.tempTargets, out = [];
+    if (!TT || !TT.get) return out;
+    for (var d = 0; d < 366; d++) {
+      var t = H.history.pacificMidnight(cy, 1, 1) + d * 864e5 + 12 * 3600e3, f = H.history.yearFrac(t, cy);
+      if (f >= 1) break;
+      var g = TT.get(code, t);
+      out.push({ f: f, lo: g && g.kind === 'agency' && g.lo != null ? g.lo * 9 / 5 + 32 : null, hi: g && g.hi != null ? g.hi * 9 / 5 + 32 : null });
+    }
+    return out;
+  }
+
   // ---- Inflow / outflow / rain for the selected years ---------------------------------------
   // Each is a strip under the pool chart, or (pushed up) drawn on the pool chart itself: rain as bars
   // along the bottom, flows as thin lines on a right-hand cfs scale. Same calendar axis, zoom, colours.
   var STRIPS = [
     { key: 'inflow', label: 'Inflow', unit: 'cfs', dec: 0, kind: 'line', note: 'USACE computed, daily mean', dash: '' },
     { key: 'outflow', label: 'Outflow', unit: 'cfs', dec: 0, kind: 'line', note: '', dash: '5 3' },
-    { key: 'rain', label: 'Basin precipitation', unit: 'in', dec: 2, kind: 'bars', note: 'model (ERA5), basin mean' }
+    { key: 'rain', label: 'Basin precipitation', unit: 'in', dec: 2, kind: 'bars', note: 'model (ERA5), basin mean' },
+    { key: 'temp', label: 'Water temp below dam', unit: '°F', dec: 1, kind: 'line', note: 'daily mean · dashed: target', group: 'wq', fixed: true },
+    { key: 'gageht', label: 'Gage height below dam', unit: 'ft', dec: 2, kind: 'line', note: 'daily mean', group: 'wq', fixed: true }
   ];
+  function stripOn(st) { return st.group === 'wq' ? ps.wq : ps.extras; }
   var DAYS_IN = 365.25;
   try { ps.overlay = JSON.parse(localStorage.getItem('wvhd:py-overlay') || '{}') || {}; } catch (e) { ps.overlay = {}; }
   function setOverlay(key, on) { ps.overlay[key] = on; try { localStorage.setItem('wvhd:py-overlay', JSON.stringify(ps.overlay)); } catch (e) { /* storage blocked */ } rerender(); }
@@ -105,18 +158,19 @@
     });
     return out;
   }
-  function seriesOf(st, ex) { return st.key === 'inflow' ? ex.inflow : st.key === 'outflow' ? ex.outflow : ex.rain; }
+  function seriesOf(st, ex) { return ex[st.key]; }
   function niceStep3(span) { var raw = span / 3, mag = Math.pow(10, Math.floor(Math.log10(raw || 1))), nr = raw / mag; return (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag; }
 
   // Builds the strips and the pool-chart overlay. geo: { W, ml, pw, x, z0, z1, mt, ph } of the pool chart.
   function buildExtras(m, shown, geo) {
-    var frac = H.history.yearFrac, rows = shown.map(function (d) { return { y: d.y, ex: extrasFor(m.code, d.y) }; });
+    var frac = H.history.yearFrac, rows = shown.map(function (d) { return { y: d.y, ex: exFor(m.code, d.y) }; });
     var loading = rows.filter(function (r) { return r.ex.loading; }).map(function (r) { return r.y; });
     var ready = rows.filter(function (r) { return !r.ex.loading; });
     var W = geo.W, ml = geo.ml, pw = geo.pw, x = geo.x, z0 = geo.z0, z1 = geo.z1, margin = 3 / 365;
     var spanDays = (z1 - z0) * DAYS_IN, bd = binDays(spanDays, pw, ready.length || 1);
     var series = {}, out = [], ov = '', ovAxis = '', ovKeys = [], vis = {};
     STRIPS.forEach(function (st) {
+      if (!stripOn(st)) return;
       var lines = ready.map(function (r) { return { y: r.y, s: seriesOf(st, r.ex) }; }).filter(function (l) { return l.s && l.s.t.length; });
       if (st.kind === 'bars') lines.forEach(function (l) { l.bins = rainBins(l.s, l.y, bd); });
       series[st.key] = lines;
@@ -164,13 +218,13 @@
 
     // Overlays on the pool chart.
     var gmt = geo.mt, gph = geo.ph, gb = gmt + gph;
-    if (ps.overlay.rain && vis.rain.length) {
+    if (ps.extras && ps.overlay.rain && vis.rain && vis.rain.length) {
       var rmax = Math.max.apply(null, vis.rain) || 1, rh = gph * 0.34;
       ov += '<g class="py-ov-rain">' + bars(series.rain, function (v) { return gb - (v / rmax) * rh; }, gb) + '</g>';
       ovAxis += '<text class="py-ax-r" x="' + (ml + pw - 4) + '" y="' + (gb - rh - 3).toFixed(1) + '" text-anchor="end">rain ' + binName(bd).replace(' totals', '') + ', top ' + fmt(rmax, rmax < 1 ? 2 : 1) + ' in</text>';
       ovKeys.push('rain');
     }
-    var fk = ['inflow', 'outflow'].filter(function (k) { return ps.overlay[k] && vis[k].length; });
+    var fk = ['inflow', 'outflow'].filter(function (k) { return ps.extras && ps.overlay[k] && vis[k] && vis[k].length; });
     if (fk.length) {
       var fv = [].concat.apply([], fk.map(function (k) { return vis[k]; })), flo = 0, fhi = Math.max.apply(null, fv) * 1.08 || 1;
       var fy = function (v) { return gmt + (1 - (v - flo) / (fhi - flo)) * gph; }, fstep = niceStep3(fhi - flo);
@@ -180,20 +234,24 @@
 
     // Strips that are not on the pool chart.
     var Hs = 96, mt = 6, mb = 8, ph = Hs - mt - mb;
+    var band = ps.wq ? tempBand(m.code, geo.cy).filter(function (q) { return q.f >= z0 - margin && q.f <= z1 + margin; }) : [];
     STRIPS.forEach(function (st) {
-      if (ps.overlay[st.key]) return;
-      var ls = series[st.key], vals = vis[st.key];
+      if (!stripOn(st) || (ps.overlay[st.key] && !st.fixed)) return;
+      var ls = series[st.key], vals = vis[st.key].slice();
+      if (st.key === 'temp' && vals.length) band.forEach(function (q) { if (q.hi != null) vals.push(q.hi); if (q.lo != null) vals.push(q.lo); });
       var note = st.key === 'outflow' ? (ready[0] && ready[0].ex.outSrc ? ready[0].ex.outSrc + ', daily mean' : '') : st.kind === 'bars' ? binName(bd) + ' · ' + st.note : st.note;
       var head = '<div class="st-head"><b>' + esc(st.label) + '</b> <span class="st-unit">' + st.unit + '</span>' + (note ? '<span class="st-unit">' + esc(note) + '</span>' : '') +
-        '<button type="button" class="py-move" data-pyup="' + st.key + '" title="Draw ' + esc(st.label.toLowerCase()) + ' on the pool chart">⤒ onto pool chart</button></div>';
-      if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
+        (st.fixed ? '' : '<button type="button" class="py-move" data-pyup="' + st.key + '" title="Draw ' + esc(st.label.toLowerCase()) + ' on the pool chart">⤒ onto pool chart</button>') + '</div>';
+      if (!vals.length) { out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + '<p class="na st-msg' + (loading.length ? ' loading' : '') + '">' + (st.key === 'gageht' && !(byCode[m.code] && byCode[m.code].gage) ? 'No gage below ' + esc(byCode[m.code].name) + ' (it releases into a pool)' : loading.length ? 'loading ' + loading.join(', ') + '…' : 'no data for these years') + '</p></div>'); return; }
       var lo = st.kind === 'bars' ? 0 : Math.max(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
       if (st.kind !== 'bars') lo = Math.max(0, lo - (hi - lo) * 0.08);
       hi += (hi - lo) * 0.08 || 1;
       var y = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; }, step = niceStep3(hi - lo), d = step < 0.1 ? 2 : step < 1 ? 1 : 0;
       var svg = '<svg class="st-svg py-svg" viewBox="0 0 ' + W + ' ' + Hs + '" width="100%" height="' + Hs + '" aria-hidden="true"><defs><clipPath id="py-clip-' + st.key + '"><rect x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs><g class="axis">';
       for (var v2 = Math.ceil(lo / step) * step; v2 <= hi + 1e-9; v2 += step) svg += '<line x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(v2).toFixed(1) + '" y2="' + y(v2).toFixed(1) + '"/><text x="' + (ml - 6) + '" y="' + (y(v2) + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(v2, d) + '</text>';
-      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '')) + '</g>' +
+      var bandSvg = '';
+      if (st.key === 'temp') ['lo', 'hi'].forEach(function (k) { var d2 = '', pen = false; band.forEach(function (q) { if (q[k] == null) { pen = false; return; } d2 += (pen ? 'L' : 'M') + x(q.f).toFixed(1) + ' ' + y(q[k]).toFixed(1); pen = true; }); if (d2) bandSvg += '<path class="py-tband" d="' + d2 + '"/>'; });
+      svg += '</g><g clip-path="url(#py-clip-' + st.key + ')">' + bandSvg + (st.kind === 'bars' ? bars(ls, y, mt + ph) : lines(ls, y, '')) + '</g>' +
         (st.kind === 'bars' ? '' : endLabels(ls, y, mt, mt + ph)) +
         '<line class="st-cursor py-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/></svg>';
       out.push('<div class="strip py-strip" data-pystrip="' + st.key + '">' + head + svg + '<div class="st-read mono py-read"></div></div>');
@@ -258,7 +316,8 @@
       '<button type="button" class="chip small" data-pyband="record" aria-pressed="' + (ps.band === 'record') + '" title="Percentiles from this lake’s daily record, ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ', pooling ±7 days">Lake record ' + (cy - YEARS_BACK + 1) + '–' + (cy - 1) + ' (derived)</button></div>';
     head += bandChips;
     head += '<div class="tc-chips py-band" role="group" aria-label="Below the chart"><span class="tl-h">Below chart</span>' +
-      '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and basin rain for the same years (loaded on demand: about 15 small requests per year, cached)">Inflow · outflow · rain</button></div>';
+      '<button type="button" class="chip small" data-pyextras aria-pressed="' + ps.extras + '" title="Inflow, outflow and basin rain for the same years">Inflow · outflow · rain</button>' +
+      '<button type="button" class="chip small" data-pywq aria-pressed="' + ps.wq + '" title="Water temperature (with its target) and gage height below the dam">Water temp · gage height</button></div>';
     var zoomBar = '<div class="yr-zoom" role="group" aria-label="Zoom the chart">' +
       zbtn('out', '−', 'Zoom out', !zoomed) + zbtn('in', '+', 'Zoom in', z1 - z0 <= T.MIN_SPAN + 1e-9) + zbtn('left', '◀', 'Earlier', z0 <= 0) + zbtn('right', '▶', 'Later', z1 >= 1) +
       '<span class="yr-presets">' + ZOOM_PRESETS.map(function (p) {
@@ -330,7 +389,7 @@
     lo -= pad; hi += pad;
     var ml = 54, mr = W < 520 ? 40 : 52, mt = 10, mb = 24, pw = W - ml - mr, ph = Ht - mt - mb;
     var x = function (f) { return ml + ((f - z0) / (z1 - z0)) * pw; }, yv = function (v) { return mt + (1 - (v - lo) / (hi - lo)) * ph; };
-    var ex = ps.extras ? buildExtras(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1, mt: mt, ph: ph }) : null;
+    var ex = ps.extras || ps.wq ? buildExtras(m, shown, { W: W, ml: ml, pw: pw, x: x, z0: z0, z1: z1, mt: mt, ph: ph, cy: cy }) : null;
     // Pool readings at 24:00 Dec 31 sit at f = 1 and belong to that year; a rule-curve value stamped
     // at the next Jan 1 midnight does not, so rule curves stop before f = 1.
     var path = function (s, yr, isRule) {
@@ -418,7 +477,9 @@
     s += '<rect class="yr-hit" x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '" fill="transparent"/>';
     s += '</svg>';
 
-    var leg = shown.map(function (d) { return '<span><i class="yr-key yr-c' + yearSlot(d.y) + '"></i>' + d.y + '</span>'; });
+    wyLoad();
+    var wyOf = function (y) { var w = wyYears && wyYears[y]; return w && w.designation ? ' <span class="py-wy' + (w.designation === 'insufficient' || w.designation === 'deficit' ? ' dry' : '') + '" title="Water supply ' + y + ': ' + esc(w.designation) + (w.status === 'provisional' ? ' (provisional)' : '') + '">' + esc(w.designation) + '</span>' : ''; };
+    var leg = shown.map(function (d) { return '<span><i class="yr-key yr-c' + yearSlot(d.y) + '"></i>' + d.y + wyOf(d.y) + '</span>'; });
     leg.push('<span><i class="yr-key-rule"></i>dashed: that year’s rule curve</span>');
     if (hasStats) leg.push('<span><i class="lg-p95"></i>' + bandName + ' p05–p95</span><span><i class="lg-p75"></i>p25–p75</span>' + (ser.statsMin && ser.statsMin.length ? '<span><i class="lg-minmax"></i>min / max on record</span>' : ''));
     if (recNote) leg.push('<span class="na loading">' + recNote + '</span>');
@@ -491,7 +552,7 @@
         var v = valueAtFrac(d.r.pool, d.y, f), rv = valueAtFrac(d.r.rule, d.y, f);
         var ovx = '';
         if (g.ex) STRIPS.forEach(function (st) {
-          if (!ps.overlay[st.key]) return;
+          if (!ps.overlay[st.key] || st.fixed || !stripOn(st)) return;
           var l = (g.ex[st.key] || []).filter(function (q) { return q.y === d.y; })[0], xv = l ? extraAt(st, l, f, g.bd) : null;
           ovx += ' · <span class="rd-lab">' + (st.key === 'rain' ? 'rain' : st.key === 'inflow' ? 'in' : 'out') + '</span> ' + (xv == null ? '—' : fmt(xv, st.dec) + (st.key === 'rain' ? ' in' : ''));
         });
@@ -559,6 +620,8 @@
       if (db) { setOverlay(db.getAttribute('data-pydown'), false); return; }
       var xb = ev.target.closest('[data-pyextras]');
       if (xb) { ps.extras = !ps.extras; try { localStorage.setItem('wvhd:py-extras', ps.extras ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
+      var wb = ev.target.closest('[data-pywq]');
+      if (wb) { ps.wq = !ps.wq; try { localStorage.setItem('wvhd:py-wq', ps.wq ? '1' : '0'); } catch (e) { /* storage blocked */ } rerender(); return; }
       var bb = ev.target.closest('[data-pyband]');
       if (bb) { ps.band = bb.getAttribute('data-pyband'); rerender(); }
     });
