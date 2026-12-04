@@ -2327,30 +2327,33 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const c = A.normalize(cfg0);
   check(c.defaults.release.pct === (cfg0.release.pct != null ? cfg0.release.pct : 0.2) && c.defaults.release.on === true && c.defaults.net && c.defaults.net.holdHours === 2 && c.defaults.netAccel && c.rain.overrides && c.flood.overrides &&
     A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
-  A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'DET', 'release', 'cfs', c.defaults.release.cfs);
+  A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'HCR', 'release', 'cfs', c.defaults.release.cfs);
   const lop = A.effective(c, 'project', 'LOP', 'release');
-  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.DET,
+  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.HCR,
     'alert settings: a site inherits each default it does not override; an override equal to the default is not stored');
   A.setValue(c, 'project', null, 'release', 'cfs', 300);
-  check(!c.projects.LOP.release && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
+  check(!(c.projects.LOP.release && 'cfs' in c.projects.LOP.release) && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
   A.setValue(c, 'rain', 'McKenzie', 'rain', 'on', false); A.setValue(c, 'flood', 'willamette-eugene', 'flood', 'category', 'minor');
   check(c.rain.overrides.McKenzie.on === false && A.effective(c, 'flood', 'willamette-eugene', 'flood').category === 'minor' && A.effective(c, 'flood', 'mckenzie-vida', 'flood').category === c.flood.category,
     'alert settings: rain basins and flood gauges override the top-level rain / flood values');
   const bad = JSON.parse(JSON.stringify(c)); bad.defaults.release.pct = 9; bad.projects.XYZ = { net: { cfs: -5 } }; bad.flood.overrides['willamette-eugene'].category = 'huge';
-  check(A.validate(bad, { projects: ['LOP'], rain: ['McKenzie'], flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
+  check(A.validate(bad, { projects: Object.keys(c.projects), rain: ['McKenzie'], flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
   const base = A.normalize(cfg0), remote = JSON.parse(JSON.stringify(base)); remote.maxPerRun = 9;
   const merged = A.applyChanges(remote, A.changes(base, c));
   check(merged.maxPerRun === 9 && merged.projects.LOP.net.on === true && merged.defaults.release.cfs === 300 && merged.rain.overrides.McKenzie.on === false,
     'alert settings: on a save conflict, the page re-applies its edits onto the newer file (both kept)');
-  const ser = JSON.parse(A.serialize(c));
-  check(ser.release.cfs === 300 && ser.release.pct === c.defaults.release.pct && ser.release.quietHours === cfg0.release.quietHours, 'alert settings: the saved file mirrors release pct / cfs at the top level for older alert scripts');
+  const ser = JSON.parse(A.serialize(c)), legacy = A.normalize({ release: { pct: 0.3, cfs: 100, quietHours: 3 } });
+  A.setValue(legacy, 'project', null, 'release', 'cfs', 250);
+  const serL = JSON.parse(A.serialize(legacy));
+  check(!('pct' in ser.release) && !('cfs' in ser.release) && ser.release.quietHours === cfg0.release.quietHours && serL.release.cfs === 250 && serL.release.pct === 0.3 && serL.defaults.release.pct === 0.3,
+    'alert settings: an old flat file\'s release pct / cfs seed the defaults and stay in step on save; a new file gets no top-level copies');
   const rows = [{ pct: 0.2, cfs: 200, perMonth: 3 }, { pct: 0.2, cfs: 400, perMonth: 1 }];
   const r1 = A.rate(rows, { pct: 0.2, cfs: 200 }), r2 = A.rate(rows, { pct: 0.2, cfs: 300 }), r3 = A.rate([{ category: 'action', perMonth: 0.3 }], { category: 'minor' });
   check(r1.n === 3 && !r1.approx && r2.n === 2 && r2.approx && r3 === null && A.rate(null, {}) === null, 'alert settings: "~N/mo" from the backtest rows: exact, interpolated along one threshold (≈), none without rows');
   const btx = { projects: { LOP: { release: [{ pct: 0.2, cfs: 200, perMonth: 78 }, { pct: 0.2, cfs: 200, meanHours: 24, perMonth: 7.3 }], suggested: { release: { pct: 0.2, cfs: 200, meanHours: 24 }, netAccel: null } } } };
   const e1 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 1 }), e24 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 24 });
   check(e1.n === 78 && !e1.approx && e24.n === 7.3 && A.suggested(btx, 'LOP', 'release').meanHours === 24 && A.suggested(btx, 'LOP', 'netAccel') === null && A.hasRates(btx, 'project') && !A.hasRates(btx, 'rain') &&
-    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 24 && A.SPEC.netAccel.hours.max === 24,
+    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 48 && A.SPEC.netAccel.hours.max === 24,
     'alert settings: mean hours on every dam type (backtest rows without it count as 1 h); the backtest\'s suggestion and per-group "~/mo" only where it has rows; limits as scripts/alerts.js');
   const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));

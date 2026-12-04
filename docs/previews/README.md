@@ -13,17 +13,19 @@ red).
 | Phone, no token yet | ![](alerts-phone.png) |
 
 - `#/alerts` (nav: Alerts) has one row per project, grouped Willamette / Santiam, with a Defaults row on top. Columns:
-  - Release change: on, %, cfs, mean h
-  - Net flow: on, ± cfs, hold h, mean h
-  - Net flow change: on, cfs/h, over h, mean h
-  - "mean h" compares means over that many hours: 24 smooths the hourly peaking at LOP, GPR and DET.
+  - Release change: on, %, cfs, avg h
+  - Net flow: on, ± cfs, hold h, avg h
+  - Net flow change: on, cfs/h, over h, avg h
+  - "avg h" compares averages over that many hours: 24 smooths the hourly peaking at LOP, GPR and DET.
   - Rain basins and NWS flood gauges are in two smaller tables, each with its own Defaults row.
 - A value a site inherits is greyed and dashed; one it sets is normal, with ↺ to go back to the defaults. Changing a
   default drops overrides that now equal it. The file only lists real differences.
 - "~/mo" shows alerts a month at that setting, from data/alerts/backtest.json (dams only; there is no backtest for rain
   or flood). ≈ means interpolated between the backtest's thresholds. On net flow, the tooltip gives the share of alerts
   that faded within 3 h.
-- "≤2" applies the backtest's suggestion (the lowest threshold at ≤ 2 alerts a month), when it differs.
+- Each threshold's tooltip gives the backtest's suggested value.
+- "≤2" (on the hovered row; always on touch screens) applies the backtest's suggestion (the lowest threshold at ≤ 2
+  alerts a month), when it differs.
 - Last alerts: the newest 20 sent alerts from data/alerts/state.json.
 - Save to GitHub:
   - Uses a fine-grained token (this repo only, Contents: Read and write), pasted once and kept only in this browser's

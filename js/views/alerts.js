@@ -100,12 +100,12 @@
     if (spec.kind === 'bool') return '<input type="checkbox" data-al="' + id + '" aria-label="' + esc(field) + '">';
     if (spec.kind === 'cat') return '<select data-al="' + id + '">' + A.CATS.map(function (c) { return '<option value="' + c + '">' + (H.nwps ? H.nwps.LABEL[c] : c) + '</option>'; }).join('') + '</select>';
     var lim = field === 'pct' ? [spec.min * 100, spec.max * 100] : [spec.min, spec.max];
-    return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
+    return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" data-lim="' + lim[0] + '–' + fmt(lim[1]) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
   }
   function rateHTML(group, key, type) { return A.hasRates(st.bt, group) ? '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>' : ''; }
   var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'] };
-  var HEAD = { on: 'On', pct: '%', cfs: 'cfs', meanHours: 'mean h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
-  var HTIP = { meanHours: 'Compare means over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
+  var HEAD = { on: 'On', pct: '%', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
+  var HTIP = { meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
   var TYPE_HEAD = { release: ['Release change', 'Alert when the release changes by both this % and these cfs'], net: ['Net flow', 'Alert when inflow − outflow stays past ± this'],
     netAccel: ['Net flow change', 'Alert when net flow changes this fast'] };
   var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
@@ -188,6 +188,11 @@
         if (inp.type === 'checkbox') inp.checked = !!v;
         else if (document.activeElement !== inp) inp.value = p[3] === 'pct' ? String(Math.round(v * 1000) / 10) : String(v);
         inp.classList.toggle('inh', inh);
+        // Hint: the backtest's suggested value for this field (lowest threshold at <= 2 alerts a month).
+        var sg = key != null && p[0] === 'project' ? A.suggested(st.bt, key, p[2]) : null, hint = sg && sg[p[3]] != null ? 'Suggested: ' + (p[3] === 'pct' ? fmt(sg[p[3]] * 100) + ' %' : fmt(sg[p[3]])) : '';
+        if (inp.type !== 'checkbox') {
+          if (inp.getAttribute('data-hint') !== hint) { inp.setAttribute('data-hint', hint); inp.title = hint || inp.getAttribute('data-lim') || ''; }
+        }
         var td = inp.parentNode; if (td) td.classList.toggle('al-off', !eff.on && p[3] !== 'on');
       });
       st.el.querySelectorAll('[data-al-rate]').forEach(function (td) {

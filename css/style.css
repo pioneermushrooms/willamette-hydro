@@ -2334,6 +2334,8 @@ line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: 
 .al-tbl .bad { border-color: var(--crit) !important; color: var(--crit); }
 .al-tbl td.al-off input[type=number], .al-tbl td.al-off select { opacity: 0.35; }
 .al-tbl .al-rate { color: var(--text-2); font-size: 11.5px; min-width: 3.5em; text-align: right; }
+.al-tbl tbody tr:not(:hover):not(:focus-within) .al-sug { visibility: hidden; }
+@media (hover: none) { .al-tbl tbody tr .al-sug { visibility: visible !important; } }
 .al-sug { margin-left: 4px; background: none; border: 1px solid var(--line, #2a2f35); border-radius: 3px; color: var(--cyan); cursor: pointer; font: 10.5px var(--mono); padding: 0 3px; }
 .al-reset { margin-left: 6px; background: none; border: 0; color: var(--amber); cursor: pointer; font-size: 13px; padding: 0 2px; }
 .al-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
