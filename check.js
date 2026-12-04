@@ -2294,3 +2294,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /IntersectionObserver/.test(src) && /hydro:data/.test(src) && /wx: state\.wx/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
     'compare: own route and nav link; panels drawn on screen only, redrawn on the 3-min poll from the shared live data (snapshot, weather), pool forecast from the trend chart');
 }
+
+// ---- Gate calculator (js/ratings.js gateCalc; Reports & Tables, js/views/tables.js) ----
+{
+  const R = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tables.js'), 'utf8');
+  const rt = { kind: '2d', others: [1, 2, 4], curves: [{ xs: [100, 110], ys: [100, 200] }, { xs: [100, 110], ys: [200, 400] }, { xs: [100, 110], ys: [300, 700] }] };
+  const c = R.openingCurve(rt, 105), op = R.gateOpening(rt, 300, 105), back = R.gateFlow(rt, op.opening, 105), mid = R.gateOpening(rt, 225, 105);
+  check(JSON.stringify(c) === JSON.stringify({ o: [0, 1, 2, 4], q: [0, 150, 300, 500] }) && op.opening === 2 && back.q === 300 && Math.abs(mid.opening - 1.5) < 1e-9 && R.gateFlow(rt, 0.5, 105).q === 75 && R.openingCurve(rt, 120) === null,
+    'gate calc: flow vs opening at a fixed elevation (closed = 0), its inverse (opening for a flow) and back again');
+  const two = R.gateCalc(rt, 105, 2, 'flow', 600), tot = R.gateCalc(rt, 105, 2, 'flow', 300, true), over = R.gateCalc(rt, 105, 2, 'flow', 2000), fwd = R.gateCalc(rt, 105, 3, 'open', 4);
+  check(two.opening === 2 && two.perGate === 300 && two.qMaxAll === 1000 && tot.opening === 2 && tot.qMaxAll === 500 && over.out === 'above' && over.opening === null && over.qMaxAll === 1000 && fwd.flow === 1500,
+    'gate calc: n gates at equal openings share the flow (2 gates × 300 cfs at 2 ft); a total rating ignores the count; above full open reports the max for n gates');
+  check(R.gateInfo('ro', 'LOP').n === 4 && R.gateInfo('spillwayGated', 'LOP').n === 5 && R.gateInfo('sluice', 'FRN').n === 1 && R.gateInfo('ro', 'FRN').n === 4 && R.gateInfo('spillwayGated', 'FRN').n === null &&
+    R.gateInfo('ro2', 'CGR').total === true && R.gateInfo('ro1', 'CGR').total === false && R.gateInfo('ro', 'DOR').n === 5 && R.gateInfo('spillwayGated', 'DEX').n === 7,
+    'gate calc: gates per structure from the CWMS per-gate locations (LOP 4 ROs / 5 spillbays, FRN 4 ROs + 1 sluice, DOR 5, DEX 7; FRN spillway unknown); CGR 2-gate rating covers both');
+  check(/function gateHTML\(def, d\)/.test(src) && /Opening needed: <b>/.test(src) && /Max at this elevation: <b>/.test(src) && /Rating is per gate/.test(src) && /Rating covers both gates/.test(src) &&
+    /Opening per gate \(ft\)<\/text>/.test(src) && /Flow by opening at /.test(src) && /id="gc-old"/.test(src) && /CSV \(raw rating\)/.test(src),
+    'gate calc: answer-first calculator, chart of flow vs opening per gate count, table of openings × gate counts, the old flow-vs-elevation view behind a toggle, raw CSV kept');
+}
