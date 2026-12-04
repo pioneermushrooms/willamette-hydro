@@ -1935,3 +1935,24 @@ async function links() {
   check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'tmdl' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 200,
     'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge over its TMDL ~94%)');
 }
+
+// ---- Trend chart y range: data first, reference lines only where they fit (js/app.js trendScale) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const body = src.slice(src.indexOf('  var REF_SPAN = 3;'), src.indexOf('  function layerSVG('));
+  const T = new Function(body + '\nreturn { trendScale: trendScale, minSpanFor: minSpanFor, REF_SPAN: REF_SPAN };')();
+  const rule = (v) => ({ key: 'rule', label: 'RULE CURVE', vals: [v - 0.1, v], last: v, cls: 'el-rule' });
+  const lop = T.trendScale([768.7, 768.5, 768.4], [rule(819.6)], 1), frn = T.trendScale([355.28, 355.2], [rule(353.5)], 1);
+  const long = T.trendScale([760, 790, 812], [rule(819.6)], 1), flat = T.trendScale([768.4, 768.4], [], 1);
+  check(lop.hi - lop.lo === 1 && Math.abs(lop.lo - 768.05) < 1e-9 && lop.out.length === 1 && lop.out[0].v === 819.6 && lop.out[0].cls === 'el-rule',
+    'trend scale: Lookout Point 24 h — the pool fills the chart (1 ft minimum span); the rule curve 51 ft above is left out and named at the edge');
+  check(frn.lo === 353.4 && frn.out.length === 0 && long.lo === 760 && long.hi === 819.6 && long.out.length === 0 && flat.hi - flat.lo === 1,
+    'trend scale: a nearby rule curve (Fern Ridge) and a long window whose rule lies within 3× the data span still include it; a flat pool gets a 1 ft span');
+  const lv = T.trendScale([100, 110], [{ key: 'lvl:a', label: 'A', vals: [125], last: 125 }, { key: 'lvl:b', label: 'B', vals: [200], last: 200 }, { key: 'lvl:c', label: 'C', vals: [80], last: 80 }], 0);
+  check(lv.lo === 100 && lv.hi === 125 && lv.out.length === 2 && lv.out[0].key === 'lvl:b' && lv.out[1].key === 'lvl:c' && T.REF_SPAN === 3,
+    'trend scale: references join in priority order while the range stays within 3× the data span; the rest go out — ' + JSON.stringify(lv));
+  check(T.minSpanFor({ res: true }, [800]) === 1 && T.minSpanFor({ param: 'temp' }, [50]) === 2 && T.minSpanFor({ param: 'flow' }, [3000]) === 300 && T.minSpanFor({ param: 'flow' }, [200]) === 50 && T.minSpanFor({ param: 'stage' }, [5]) === 0.5,
+    'trend scale: minimum spans — pool 1 ft, temperature 2 °F, flow 10% (≥ 50 cfs), stage 0.5 ft');
+  check(/var sc = trendScale\(vals, refs, minSpanFor\(M, vals\)\);/.test(src) && /sc\.out\.forEach/.test(src) && /class="edge-lab ' \+ r\.cls/.test(src) && /var lvIn = M\.levels\.filter/.test(src) && /#chart \.edge-lab\.el-rule \{ fill: var\(--amber\); \}/.test(css),
+    'trend scale: the chart uses it; references left out get an edge label in their colour (↑ / ↓); level lines outside are not drawn');
+}

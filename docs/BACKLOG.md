@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the trend y-axis fix (branch `claude/ui-trend-scale`: data first, references only within 3× the data span, edge labels for the rest; before/after in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Show the daily temperature grades: scores.json `days[].temp[CODE]` { k: agency | tmdl, v °C (daily mean | 7DADM), d °C outside (+ warm / − cold), g }, `summary.d7/d30/d365.temp[CODE]` { hit, close, miss, warm, cold, outC } — the deviation matters more than the grade (most dams run warm most of the season) — (area: ui)
 - [ ] Show the conservation-season designation beside the grades: scores.json `waterYear.years[YYYY]` { designation, status: final | provisional }, `days[].wy` { d, s }; schedules carry `schedule.waterYear` — (area: ui)
 - [ ] Water year: the designation is computed from our 11 reservoirs (21 Apr 2026: 65% vs USACE's reported 53%); if USACE's own system storage series (`Willamette.Stor-FilledCon…`, publicly empty 2026-12) becomes public, use it — (area: schedule / data)
