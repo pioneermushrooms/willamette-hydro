@@ -21,8 +21,13 @@
  *             never a miss by itself).
  *   model     model skill: the pool predicted at 24:00 from USACE's ACTUAL releases and the inflow the schedule
  *             planned with, minus the actual pool (ft) — separates a wrong inflow / model from a different choice.
- *   target    once the window ends: the actual pool at the target date vs the governing target (hit / close /
- *             miss with the same band) — USACE often runs far from the rule curves, so it is reported apart.
+ *   target    once the window ends: the actual pool at the target date vs a FEASIBLE target (tg / tdev): the governing
+ *             target, but when it asks for a fill, no higher than the pool reachable releasing only the minimum with the
+ *             inflow that came (tf) — in a dry year the rule curve cannot be reached. Also vs the ceiling (tc / tcdev):
+ *             the rule curve, an upper limit in the conservation season, not a goal. Reported apart from the outcome.
+ *
+ *   temp      water temperature below the dam that day vs its published target (js/temptargets.js; agency band on the
+ *             daily mean, ODEQ TMDL on the 7DADM): °C outside the band, hit / close (within 1 °C) / miss. Informational.
  *
  * Browser: window.HYDRO.scheduleScores (load() reads data/schedule/scores.json). Node: module.exports.
  */
@@ -67,7 +72,8 @@
 
   /*
    * entry: { code, band, expectE (pool expected at 24:00), target, sugMean (suggested 24-h mean release),
-   *          predE (pool predicted at 24:00 from the actual releases; optional) }
+   *          predE (pool predicted at 24:00 from the actual releases; optional), feasT (feasible target, ft; optional,
+   *          default target), ceil (rule curve at the target date; optional) }
    * actual: { pool (at 24:00), outMean (actual 24-h mean release), poolT1 (actual pool at the target date; optional) }
    * -> { g: outcome, dev, err, agree, dq, model, tg, tdev } (ft / cfs, rounded)
    */
@@ -90,11 +96,29 @@
     }
     if (entry.predE != null) out.model = r2(entry.predE - actual.pool);
     if (actual.poolT1 != null && entry.target != null && b.kind === 'pool') {
-      out.tdev = r2(Math.abs(actual.poolT1 - entry.target)); out.tg = level(out.tdev, b.pool);
+      var ft = entry.feasT != null ? entry.feasT : entry.target;
+      out.tdev = r2(Math.abs(actual.poolT1 - ft)); out.tg = level(out.tdev, b.pool);
+      if (entry.feasT != null) out.tf = r2(entry.feasT);
+      if (entry.ceil != null) { out.tcdev = r2(actual.poolT1 - entry.ceil); out.tc = level(Math.abs(out.tcdev), b.pool); }
     }
     return out;
   }
   function r2(x) { return x == null || !isFinite(x) ? null : Math.round(x * 100) / 100; }
+
+  /*
+   * Water temperature below a dam on one day (informational; the release engine does not use it). target: from
+   * js/temptargets.js get() — { kind: 'agency' (daily-mean band lo–hi) | 'tmdl' (7DADM ≤ hi) | 'none' | …, lo, hi,
+   * metric }; value: the metric's value that day (°C: daily mean or 7DADM). -> { k, v, d, g } or null: k = target
+   * kind ('agency': daily mean vs the band; 'tmdl': 7DADM vs the maximum — the limits themselves are in
+   * js/temptargets.js get() for that day); v = the metric's value (°C); d = °C outside the band (+ over the maximum,
+   * − under the minimum, 0 inside); g = hit inside, close within 1 °C, miss beyond. null without a target or value.
+   */
+  var TEMP_CLOSE = 1;
+  function gradeTemp(target, value) {
+    if (!target || (target.kind !== 'agency' && target.kind !== 'tmdl') || value == null || !isFinite(value)) return null;
+    var d = target.hi != null && value > target.hi ? value - target.hi : target.lo != null && value < target.lo ? value - target.lo : 0;
+    return { k: target.kind, v: Math.round(value * 10) / 10, d: Math.round(d * 10) / 10, g: d === 0 ? 'hit' : Math.abs(d) <= TEMP_CLOSE ? 'close' : 'miss' };
+  }
 
   /*
    * River points: our projection vs what happened. pt: { id, projected, minimum }, actual daily mean flow.
@@ -111,21 +135,27 @@
   /*
    * Rolling summaries over the last n days (by date string) of days [{ date, projects: { CODE: grade }, points }].
    * -> { CODE: { n, hit, close, miss (shares), poolErr (median |err| ft), agree (share), model (median |model| ft),
-   *              tn, thit (target-date hits) }, points: { id: { n, met, right } } }
+   *              tn, thit (target-date hits vs the feasible target), chit (vs the rule-curve ceiling) }, points: { id: { n, met, right } } }
    */
   function summarize(days, n) {
     var list = days.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(-n), out = { days: list.length, from: list.length ? list[0].date : null, to: list.length ? list[list.length - 1].date : null, projects: {}, points: {} };
     var med = function (a) { if (!a.length) return null; a.sort(function (x, y) { return x - y; }); return r2(a[Math.floor(a.length / 2)]); };
-    var acc = {}, pts = {};
+    var acc = {}, pts = {}, tmp = {};
     list.forEach(function (d) {
       Object.keys(d.projects || {}).forEach(function (c) {
-        var g = d.projects[c], a = acc[c] || (acc[c] = { n: 0, hit: 0, close: 0, miss: 0, err: [], ag: 0, agn: 0, model: [], tn: 0, thit: 0 });
+        var g = d.projects[c], a = acc[c] || (acc[c] = { n: 0, hit: 0, close: 0, miss: 0, err: [], ag: 0, agn: 0, model: [], tn: 0, thit: 0, cn: 0, chit: 0 });
         if (!g || !g.g) return;
         a.n++; a[g.g]++;
         if (g.err != null) a.err.push(Math.abs(g.err));
         if (g.agree != null) { a.agn++; if (g.agree) a.ag++; }
         if (g.model != null) a.model.push(Math.abs(g.model));
         if (g.tg) { a.tn++; if (g.tg === 'hit') a.thit++; }
+        if (g.tc) { a.cn++; if (g.tc === 'hit') a.chit++; }
+      });
+      Object.keys(d.temp || {}).forEach(function (c) {
+        var g = d.temp[c], a = tmp[c] || (tmp[c] = { n: 0, hit: 0, close: 0, miss: 0, warm: 0, cold: 0, over: [], k: g && g.k });
+        if (!g || !g.g) return;
+        a.n++; a[g.g]++; if (g.d !== 0) a.over.push(Math.abs(g.d)); if (g.d > 0) a.warm++; if (g.d < 0) a.cold++;
       });
       Object.keys(d.points || {}).forEach(function (id) {
         var p = d.points[id], a = pts[id] || (pts[id] = { n: 0, met: 0, rn: 0, right: 0 });
@@ -137,9 +167,13 @@
     var sh = function (x, y) { return y ? Math.round(1000 * x / y) / 1000 : null; };
     Object.keys(acc).forEach(function (c) {
       var a = acc[c];
-      out.projects[c] = { n: a.n, hit: sh(a.hit, a.n), close: sh(a.close, a.n), miss: sh(a.miss, a.n), poolErr: med(a.err), agree: sh(a.ag, a.agn), model: med(a.model), tn: a.tn, thit: sh(a.thit, a.tn) };
+      out.projects[c] = { n: a.n, hit: sh(a.hit, a.n), close: sh(a.close, a.n), miss: sh(a.miss, a.n), poolErr: med(a.err), agree: sh(a.ag, a.agn), model: med(a.model), tn: a.tn, thit: sh(a.thit, a.tn), chit: sh(a.chit, a.cn) };
     });
     Object.keys(pts).forEach(function (id) { var a = pts[id]; out.points[id] = { n: a.n, met: sh(a.met, a.n), right: sh(a.right, a.rn) }; });
+    // Temperature: shares of days inside / within 1 °C / beyond, warmer than the maximum / colder than the minimum, and
+    // the median °C outside the band on the days outside.
+    out.temp = {};
+    Object.keys(tmp).forEach(function (c) { var a = tmp[c]; out.temp[c] = { n: a.n, hit: sh(a.hit, a.n), close: sh(a.close, a.n), miss: sh(a.miss, a.n), warm: sh(a.warm, a.n), cold: sh(a.cold, a.n), outC: med(a.over), kind: a.k }; });
     return out;
   }
 
@@ -154,5 +188,5 @@
   }
 
   return { POWER_POOL: POWER_POOL, FLOW_MIN: FLOW_MIN, FLOW_FRAC: FLOW_FRAC, POOL_MIN: POOL_MIN, POOL_MAX: POOL_MAX, flowBand: flowBand, bands: bands, onTrack: onTrack,
-    grade: grade, gradePoint: gradePoint, summarize: summarize, load: load };
+    grade: grade, gradePoint: gradePoint, gradeTemp: gradeTemp, TEMP_CLOSE: TEMP_CLOSE, summarize: summarize, load: load };
 });

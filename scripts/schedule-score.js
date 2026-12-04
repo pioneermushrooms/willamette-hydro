@@ -54,7 +54,20 @@ function gradeSchedule(s, A, now) {
       } catch (e) { predE = null; }
     }
     const actual = { pool: A.pool(p.code, t24), outMean: A.outMean(p.code, t0, t24), poolT1: s.t1 <= now ? A.pool(p.code, s.t1) : null };
-    const g = SS.grade({ code: p.code, band, expectE: p.expect.E[24], target: p.target, sugMean, predE }, actual);
+    // Feasible target at the target date: a fill no higher than the pool reachable releasing only the minimum
+    // (the schedule's floor) with the inflow that actually came.
+    let feasT = null;
+    if (actual.poolT1 != null && rt && p0 != null && p.target != null && band.kind === 'pool') {
+      feasT = p.target;
+      if (p.target > p0 && A.inMean) {
+        try {
+          let S = rt.stor(p0);
+          for (let a = t0; a < s.t1; a += DAY) { const i = A.inMean(p.code, a, Math.min(s.t1, a + DAY)); S += (Math.max(0, i == null ? 0 : i) - (p.floor || 0)) * (Math.min(s.t1, a + DAY) - a) / HOUR * AF; }
+          feasT = Math.min(p.target, rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, S))));
+        } catch (e) { feasT = p.target; }
+      }
+    }
+    const g = SS.grade({ code: p.code, band, expectE: p.expect.E[24], target: p.target, sugMean, predE, feasT, ceil: p.rule != null ? p.rule : null }, actual);
     if (!g.g) return;
     g.b = band.kind === 'power' ? null : band.pool; g.bf = band.flow;
     projects[p.code] = g;
@@ -63,16 +76,42 @@ function gradeSchedule(s, A, now) {
     const arr = pt.arrives || t24, a = A.point(pt.id, pt.site, arr - 12 * HOUR, arr + 12 * HOUR), gp = SS.gradePoint(pt, a);
     if (gp) points[pt.id] = gp;
   });
-  return { date: pdate(t0 + 12 * HOUR), t0, t1: s.t1, projects, points };
+  const wy = s.waterYear && s.waterYear.designation ? { d: s.waterYear.designation, s: s.waterYear.status } : null;
+  // Water temperature below each dam that day vs its published target (informational).
+  const date = pdate(t0 + 12 * HOUR), temp = {};
+  if (A.temp) EN.ORDER.forEach((c) => { const g = A.temp(c, date); if (g) temp[c] = g; });
+  return { date, t0, t1: s.t1, wy, projects, points, temp };
+}
+
+// Temperature accessor: (code, 'YYYY-MM-DD') -> grade (js/schedule-score.js gradeTemp) from the published target
+// (js/temptargets.js get) and the gauge's daily statistics { day: { max, min, mean } } (°C) by USGS site.
+function tempAccessor(levels, bySite) {
+  const TT = require('../js/temptargets.js');
+  return (code, key) => {
+    const d = TT.DAMS[code], days = d && bySite[d.gauge];
+    if (!days) return null;
+    const tg = TT.get(code, Date.parse(key + 'T20:00:00Z'), levels);
+    if (!tg) return null;
+    const v = tg.metric === '7DADM' ? TT.sevenDadm(days, key) : days[key] ? days[key].mean : null;
+    return SS.gradeTemp(tg, v);
+  };
+}
+function fixtureTemp(file) {
+  const fx = JSON.parse(fs.readFileSync(file || path.join(__dirname, '..', 'data', 'temptargets', 'fixture-2026.json'), 'utf8')), bySite = {};
+  Object.keys(fx.gauges).forEach((s) => { const g = fx.gauges[s], o = {}; g.days.forEach((k, i) => { o[k] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); bySite[s] = o; });
+  return tempAccessor(fx.levels, bySite);
 }
 
 function summaries(days) { return { d7: SS.summarize(days, 7), d30: SS.summarize(days, 30), d365: SS.summarize(days, 365) }; }
-const METHOD = 'Outcome grades: the actual pool at 24:00 vs the pool the schedule expected (a pool that ended closer to the governing target than planned counts as on plan): hit within the pool band, close within twice it, miss beyond. Pool band = max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; flow band = max(200 cfs, 15%) on 24-h means; Dexter / Big Cliff: inside the power pool (close within 1 ft). agree = suggested vs USACE 24-h mean release within the flow band (reported, never a miss). model = pool predicted from USACE’s actual releases and the schedule’s inflow − actual pool. tg = the actual pool at the target date vs the governing target. Backfill days: issued from the actual pool each day with persistence inflow (no archived forecasts).';
+const METHOD = 'Outcome grades: the actual pool at 24:00 vs the pool the schedule expected (a pool that ended closer to the governing target than planned counts as on plan): hit within the pool band, close within twice it, miss beyond. Pool band = max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; flow band = max(200 cfs, 15%) on 24-h means; Dexter / Big Cliff: inside the power pool (close within 1 ft). agree = suggested vs USACE 24-h mean release within the flow band (reported, never a miss). model = pool predicted from USACE’s actual releases and the schedule’s inflow − actual pool. tg = the actual pool at the target date vs a feasible target (the governing target, but a fill no higher than reachable releasing only the minimum with the inflow that came; tf); tc = vs the rule-curve ceiling. wy = the conservation-season designation (js/wateryear.js) the schedule was issued under. temp (per day, informational) = water temperature below each dam vs its published target (js/temptargets.js: agency band on the daily mean, ODEQ TMDL on the 7DADM): d = °C outside the band (+ over, − under), hit inside, close within 1 °C, miss beyond. Backfill days: issued from the actual pool each day with persistence inflow (no archived forecasts).';
 
 function readScores() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { return { days: [] }; } }
 function writeScores(days, stdout) {
   days.sort((a, b) => (a.date < b.date ? -1 : 1));
-  const doc = { updated: new Date().toISOString(), method: METHOD, bands: { flowMin: SS.FLOW_MIN, flowFrac: SS.FLOW_FRAC, poolMin: SS.POOL_MIN, poolMax: SS.POOL_MAX, powerPool: SS.POWER_POOL }, summary: summaries(days), days };
+  // Conservation-season designation per year: the final one (from 20 May), else the latest provisional.
+  const wyYears = {};
+  days.forEach((d) => { if (!d.wy) return; const y = d.date.slice(0, 4), cur = wyYears[y]; if (!cur || d.wy.s === 'final' || cur.status !== 'final') wyYears[y] = { designation: d.wy.d, status: d.wy.s, asOf: d.date }; });
+  const doc = { updated: new Date().toISOString(), method: METHOD, waterYear: { years: wyYears, src: require('../js/wateryear.js').SRC }, bands: { flowMin: SS.FLOW_MIN, flowFrac: SS.FLOW_FRAC, poolMin: SS.POOL_MIN, poolMax: SS.POOL_MAX, powerPool: SS.POWER_POOL }, summary: summaries(days), days };
   if (stdout) { console.log(JSON.stringify(doc.summary, null, 1)); return doc; }
   fs.writeFileSync(FILE, JSON.stringify(doc) + '\n');
   console.log('wrote ' + FILE + ' (' + days.length + ' days, ' + Math.round(fs.statSync(FILE).size / 1024) + ' KB)');
@@ -87,6 +126,7 @@ function fixtureActuals(inputs) {
   return {
     pool: (c, t) => (data[c] ? BT.at(data[c].elev, t) : null),
     outMean: (c, a, b) => (data[c] ? BT.meanOver(data[c].out, a, b) : null),
+    inMean: (c, a, b) => (data[c] ? BT.meanOver(data[c].inflow, a, b) : null),
     outHourly: (c, t0, n) => { if (!data[c]) return null; const h = BT.hourly(data[c].out, t0, n); return h.some((x) => x == null) ? null : h; },
     rt: (c) => rts[c] || null,
     point: (id, s, a, b) => (site[s] ? BT.meanOver(site[s], a - 12 * HOUR, b) : null)   // daily values are stamped at the day's start
@@ -97,6 +137,7 @@ function backfill(fixtureFile, cacheFile) {
   const { pacificMidnight } = require('./schedule.js');
   const doc = cacheFile ? JSON.parse(zlib.gunzipSync(fs.readFileSync(cacheFile)).toString()) : FX.load(fixtureFile);
   const inputs = BT.fromDoc(doc), A = fixtureActuals(inputs);
+  try { A.temp = fixtureTemp(); } catch (e) { console.log('temperature fixture not available: ' + e.message); }
   const dEnd = doc.today - 8 * DAY, dStart = dEnd - ((doc.days || 365) - 1) * DAY, days = [];
   // Gauges for the projection: the backfill knows only Salem and Albany (daily); Mehama / Jefferson are not graded.
   BT.replay(inputs, { windows: [[dStart, dEnd]], fromActual: true, onDay: (t0, s) => {
@@ -120,24 +161,42 @@ async function liveActuals(H, from, to) {
   };
   const codes = EN.ORDER.filter((c) => byCode[c]);
   await Promise.all(codes.map(async (c) => {
-    await Promise.all([series(c, 'elev'), series(c, 'out')]);
+    await Promise.all([series(c, 'elev'), series(c, 'out'), series(c, 'inflow')]);
     try { const e = await H.ratings.load(H.ratings.cwmsDefs('storage', c)[0]); if (e.data.kind === '1d') rts[c] = D.makeRating(e.data.xs, e.data.ys); } catch (e) { /* no rating: no model skill */ }
   }));
   const S = {};
-  for (const c of codes) S[c] = { elev: await series(c, 'elev'), out: await series(c, 'out') };
+  for (const c of codes) S[c] = { elev: await series(c, 'elev'), out: await series(c, 'out'), inflow: await series(c, 'inflow') };
   const sites = EN.POINTS.filter((p) => POINTS.indexOf(p.id) >= 0).map((p) => p.site), flows = {};
   try {
     const j = await H.usgsFetch({ sites, codes: ['00060'], daily: true, stat: '00003', start: from - DAY, end: to + DAY }, 60000);
     ((j && j.value && j.value.timeSeries) || []).forEach((ts) => { flows[ts.sourceInfo.siteCode[0].value] = H.history.parseUsgs({ value: { timeSeries: [ts] } }, true)['00060']; });
   } catch (e) { /* river points not graded */ }
+  // Water temperature: published targets (CWMS levels) and USGS daily max / min / mean (00010) at the gauges below the dams.
+  let temp = null;
+  try {
+    const TT = require('../js/temptargets.js'), levels = await TT.load();
+    const tsites = Array.from(new Set(Object.keys(TT.DAMS).map((c) => TT.DAMS[c].gauge))), bySite = {};
+    for (const [stat, key] of [['00001', 'max'], ['00002', 'min'], ['00003', 'mean']]) {
+      const j = await H.usgsFetch({ sites: tsites, codes: ['00010'], daily: true, stat, start: from - 9 * DAY, end: to + DAY }, 60000);
+      ((j && j.value && j.value.timeSeries) || []).forEach((ts) => {
+        const site = ts.sourceInfo.siteCode[0].value, s = H.history.parseUsgs({ value: { timeSeries: [ts] } }, true)['00010'];
+        if (!s) return;
+        const o = bySite[site] || (bySite[site] = {});
+        s.t.forEach((t, i) => { const k = new Date(t - 8 * HOUR + 12 * HOUR).toISOString().slice(0, 10); (o[k] = o[k] || {})[key] = s.v[i]; });
+      });
+    }
+    temp = tempAccessor(levels, bySite);
+  } catch (e) { /* temperature not graded */ }
   const meanOver = (s, a, b) => { if (!s || !s.t) return null; let sum = 0, k = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b) { sum += s.v[i]; k++; } return k ? sum / k : null; };
   const at = (s, t) => (s && s.t && s.t.length ? H.interpolate(s, t) : null);
   return {
     pool: (c, t) => (S[c] ? at(S[c].elev, t) : null),
     outMean: (c, a, b) => (S[c] ? meanOver(S[c].out, a, b) : null),
+    inMean: (c, a, b) => (S[c] ? meanOver(S[c].inflow, a, b) : null),
     outHourly: (c, t0, n) => { if (!S[c]) return null; const o = []; for (let h = 0; h < n; h++) { const m = meanOver(S[c].out, t0 + h * HOUR, t0 + (h + 1) * HOUR); o.push(m == null ? at(S[c].out, t0 + h * HOUR + HOUR / 2) : m); } return o.some((x) => x == null) ? null : o; },
     rt: (c) => rts[c] || null,
-    point: (id, site, a, b) => meanOver(flows[site], a - 12 * HOUR, b)
+    point: (id, site, a, b) => meanOver(flows[site], a - 12 * HOUR, b),
+    temp
   };
 }
 async function gradeLive(stdout) {
@@ -169,4 +228,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { gradeSchedule, fixtureActuals, backfill, summaries, METHOD, liveActuals };
+module.exports = { gradeSchedule, fixtureActuals, fixtureTemp, tempAccessor, backfill, summaries, METHOD, liveActuals };

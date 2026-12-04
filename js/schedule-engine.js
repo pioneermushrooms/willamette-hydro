@@ -133,10 +133,10 @@
   // Release (cfs, over the planning window) a downstream pool needs on top of its own minimum to reach its
   // target: (target storage − storage) spread over the window; 0 when at or above target, when this project
   // is at or below its conservation-pool bottom, or when the downstream pool cannot be read.
-  function downstreamFill(dx, inp, Sup, upBottom) {
+  function downstreamFill(dx, inp, Sup, upBottom, dc) {
     if (!dx || !dx.rating || !dx.rating.xs || !dx.pool) return 0;
     if (upBottom != null && Sup <= upBottom) return 0;
-    var tg = C.targetElev(dx.ruleEnd, dx.pubEnd, inp.mode);
+    var tg = C.governing(dc, inp.t0 + inp.hours * HOUR, dx.ruleEnd, dx.pubEnd, inp.mode, dx.pool.v);
     if (!tg) return 0;
     try {
       var rt = D.makeRating(dx.rating.xs, dx.rating.ys), dS = rt.stor(tg.v) - rt.stor(dx.pool.v);
@@ -168,9 +168,12 @@
       var v = null; for (var i = oh.t.length - 1; i >= 0; i--) if (oh.t[i] <= t) { v = oh.v[i]; break; }
       return v;
     } : null;
-    var tgt = C.targetElev(p.ruleEnd, p.pubEnd, inp.mode);
+    // Governing target (js/schedule-core.js governing): lower of rule curve and published target; Dexter / Big Cliff
+    // hold inside their power pool; Cougar's summer refill only to the temperature tower's level (WFOP).
+    var tgt = C.governing(code, t1, p.ruleEnd, p.pubEnd, inp.mode, p.pool.v);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
-    row.target = tgt.v; row.targetWhy = tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
+    row.target = tgt.v; row.targetBand = tgt.band || null;
+    row.targetWhy = tgt.band || /WFOP/.test(tgt.why) ? tgt.why : tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
     var S0, St;
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
@@ -188,7 +191,7 @@
       // ...plus what the downstream pool needs to reach its own target over the window (Foster's spring refill
       // comes from Green Peter's releases; local inflow alone does not fill it). Only from water above this
       // project's conservation-pool bottom.
-      var fill = downstreamFill(dx, inp, S0, p.consBottom);
+      var fill = downstreamFill(dx, inp, S0, p.consBottom, dc);
       var need = (dmin ? dmin.cfs : 0) + fill - dlocal;
       if (need > row.floor) {
         row.floor = Math.round(need);
@@ -350,7 +353,7 @@
     var rows = {};
     ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
     var b = basin(rows, inp), n = inp.hours;
-    var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
+    var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, waterYear: inp.waterYear || null, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
       var r = rows[code];
       if (!r) return;
@@ -360,7 +363,7 @@
       var reached = Math.abs(r.Efinal - r.target) <= 0.3;
       if (!reached) r.reasons.push(r.Efinal > r.target ? 'Ends ' + (r.Efinal - r.target).toFixed(1) + ' ft above target: ' + (r.out[r.out.length - 1] <= r.floor + 1 ? 'inflow is too low to draft further while holding the minimum release' : 'release limited') + '.' : 'Ends ' + (r.target - r.Efinal).toFixed(1) + ' ft below target' + (r.out[24] <= r.floor + 1 ? ': already at the minimum release (' + fmt(r.floor) + ' cfs), inflow too low to fill' : r.basin > 0 ? ': releasing extra water for the river downstream' : '') + '.');
       out.projects.push({
-        code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
+        code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
         basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null } : null,

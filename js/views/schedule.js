@@ -15,7 +15,7 @@
   H.views = H.views || {};
   var TZ = 'America/Los_Angeles', HOUR = 3600 * 1000;
 
-  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'mid', bounds: 'flag', years: 10 };
+  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10 };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
   var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {}, scores: null };
@@ -162,7 +162,7 @@
     var M = H.minflows;
     return '<details class="sc2-method"><summary>Methods</summary><ul>' +
       '<li><b>When</b>: a GitHub Actions job builds the schedule at 00:00 Pacific and checks it at 12:00 (GitHub may start it up to an hour late). Times are whole hours.</li>' +
-      '<li><b>Target</b>: the lower of the CWMS rule curve and the published IRRM / injunction target at the end of a 7-day window (the deep-drawdown targets govern when they exist).</li>' +
+      '<li><b>Target</b>: the lower of the CWMS rule curve and the published IRRM / injunction target at the end of a 7-day window (the deep-drawdown targets govern when they exist); Dexter and Big Cliff hold inside their power pools; Cougar 1 Apr–30 Sep refills to at least 1,571 ft for its temperature tower (WFOP delayed refill) and holds above it. Mainstem minimums follow USACE’s conservation-season designation (deficit / insufficient / adequate / abundant, from mid-May system storage; SEIS App. A Table 2-12), computed here from the reservoirs.</li>' +
       '<li><b>Minimum release</b>: ' + esc(M.SRC_TRIB) + ' (semi-monthly; two levels where the storage reservoir is above or below 90% of its rule curve; the Detroit/Big Cliff level applies to the Big Cliff release, Green Peter/Foster to the Foster release), and project operating minimums (1,350 cfs Lookout Point/Dexter; 50 cfs Green Peter dam discharge). Where none is published, the lowest release on record for the date.</li>' +
       '<li><b>Inflow</b>: NWRFC inflow forecast hour by hour (held past its end); else the last 24 h. Dexter, Big Cliff and Foster get the schedule of the reservoir above them (Lookout Point, Detroit, Green Peter) plus local inflow; water for the river is taken from that reservoir’s storage and passes through them. Hills Creek → Lookout Point is not chained (Lookout Point uses the NWRFC forecast).</li>' +
       '<li><b>Release</b>: ramp-limited steady release that brings the pool to the target by the end of the window (the Calculator’s planner, js/drawdown.js), not below the minimum.</li>' +
@@ -179,7 +179,7 @@
     return '<div class="sch-ctl">' +
       '<label>Window <select data-cfg="hours">' + opt(72, '3 days', cfg.hours) + opt(168, '7 days', cfg.hours) + opt(336, '14 days', cfg.hours) + '</select></label>' +
       '<label>Target <select data-cfg="mode">' + opt('limit', 'Lower of rule curve and IRRM / injunction', cfg.mode) + opt('rule', 'Rule curve only', cfg.mode) + '</select></label>' +
-      '<label>Water-supply forecast <select data-cfg="tier">' + opt('low', '< 80% of average', cfg.tier) + opt('mid', '80–100%', cfg.tier) + opt('high', '> 100%', cfg.tier) + '</select></label>' +
+      '<label>Water-supply forecast <select data-cfg="tier">' + opt('auto', 'From the season designation', cfg.tier) + opt('low', '< 80% of average', cfg.tier) + opt('mid', '80–100%', cfg.tier) + opt('high', '> 100%', cfg.tier) + '</select></label>' +
       '<label>Ramping <select data-cfg="ramps">' + opt('rules', 'Published limits per dam', cfg.ramps) + opt('flat', 'One rate for all', cfg.ramps) + '</select></label>' +
       '<label title="The rate for all projects with “One rate for all”; otherwise only where no limit is published">Ramp <input type="number" min="10" step="10" data-cfg="ramp" value="' + cfg.ramp + '"> cfs/hr</label>' +
       '<button type="button" class="btn" data-sc2="live">Recompute now</button></div>';

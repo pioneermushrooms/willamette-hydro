@@ -108,6 +108,48 @@
   }
 
   // Target elevation at time t: rule curve, or the lower of it and the published target.
+  /*
+   * Governing target for a project at time t (ft): the lower of the rule curve and the published (injunction / IRRM)
+   * target (targetElev), except:
+   *   - re-regulating pools (Dexter, Big Cliff): their power-pool band — as a single level, the pool now clamped into
+   *     the band (hold); band: [lo, hi] for distance-to-band misses;
+   *   - Cougar 1 Apr – 30 Sep (mode 'limit'): refill to the temperature tower's level — WFOP 2025 McKenzie 3.2:
+   *     "Cougar Reservoir refill will be delayed from February 01 through sometime between April and June … refill to
+   *     El. 1571 for water temperature control tower (WTCT) use. Once the reservoir has refilled above El. 1571 …, the
+   *     WTCT will be utilized until the reservoir is drafted back below this elevation". 1,571 ft is a floor, not a
+   *     setpoint: band [1571, rule curve]; as a single level, the pool now clamped into it (refill to 1,571, else hold).
+   * -> { v, why, band? } | null
+   */
+  var POWER_POOL = { DEX: [690, 695], BCL: [1182, 1206] };
+  var REFILL_HOLD = { CGR: { elev: 1571, from: 401, to: 930, why: 'WFOP delayed refill: at least the temperature tower level (1,571 ft)' } };
+  var fMD = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric', day: 'numeric' }) : null;
+  function monthDay(t) {
+    if (fMD) { var o = {}; fMD.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = +p.value; }); return o.month * 100 + o.day; }
+    var d = new Date(t - 8 * 3600e3); return (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  }
+  function governing(code, t, rule, published, mode, pool) {
+    var pp = POWER_POOL[code];
+    if (pp) {
+      var v = pool == null || !isFinite(pool) ? (pp[0] + pp[1]) / 2 : Math.max(pp[0], Math.min(pp[1], pool));
+      return { v: v, why: 'power pool ' + pp[0] + '–' + pp[1] + ' ft (re-regulating)', band: pp };
+    }
+    var g = targetElev(rule, published, mode), h = REFILL_HOLD[code];
+    if (h && mode === 'limit' && t != null) {
+      var md = monthDay(t);
+      if (md >= h.from && md <= h.to) {
+        var top = rule != null ? Math.max(h.elev, rule) : h.elev, band = [h.elev, top];
+        return { v: pool == null || !isFinite(pool) ? h.elev : Math.max(band[0], Math.min(band[1], pool)), why: h.why, band: band };
+      }
+    }
+    return g;
+  }
+  // Distance (ft, >= 0) of a pool from a governing target (from its band when it has one).
+  function missFrom(g, pool) {
+    if (!g || pool == null) return null;
+    if (g.band) return pool < g.band[0] ? g.band[0] - pool : pool > g.band[1] ? pool - g.band[1] : 0;
+    return Math.abs(pool - g.v);
+  }
+
   function targetElev(rule, published, mode) {
     if (mode === 'limit' && rule != null && published != null) return { v: Math.min(rule, published), why: published < rule ? 'published target (lower)' : 'rule curve (lower)' };
     if (rule != null) return { v: rule, why: 'rule curve' };
@@ -133,5 +175,5 @@
   }
 
   return { ORDER: ORDER, FEEDS: FEEDS, CONTROL: CONTROL, doy: doy, quantile: quantile, windowStats: windowStats, hourlyInflow: hourlyInflow,
-    mean: mean, recentMean: recentMean, targetElev: targetElev, roundFlow: roundFlow, controlPoints: controlPoints };
+    mean: mean, recentMean: recentMean, targetElev: targetElev, governing: governing, missFrom: missFrom, POWER_POOL: POWER_POOL, REFILL_HOLD: REFILL_HOLD, roundFlow: roundFlow, controlPoints: controlPoints };
 });
