@@ -2305,3 +2305,38 @@ line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: 
 .gc-old { margin: 8px 0; }
 @media (max-width: 520px) { .gc-big { font-size: 17px; } .gc-in input { width: 7.5em; } }
 .gc-in .seg { align-self: flex-start; }
+
+/* ---- Alert settings (#/alerts) ---------------------------------------- */
+.al-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.al-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.al-acts .chip.on { background: var(--amber); color: #111; border-color: var(--amber); }
+.al-link { font-size: 12px; color: var(--cyan); }
+.al-status { font: 12px var(--mono); color: var(--text-2); }
+.al-msg { min-height: 1.2em; margin: 6px 0; font-size: 13px; color: var(--text-2); } .al-msg:empty { display: none; }
+.al-msg.ok { color: var(--ok, #3ddc84); } .al-msg.bad { color: var(--crit); } .al-msg.warn { color: var(--warn); } .al-msg a { color: inherit; text-decoration: underline; }
+.al-token { margin: 6px 0 10px; font-size: 13px; } .al-token summary { cursor: pointer; color: var(--text-2); } .al-token .hint { margin: 4px 0; color: var(--text-3, #7d848b); font-size: 12px; }
+.al-tk-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .al-tk-row input { flex: 1 1 260px; max-width: 420px; background: var(--bg-2, #15181b); color: var(--text); border: 1px solid var(--line, #2a2f35); border-radius: 3px; padding: 4px 6px; font: 12px var(--mono); }
+.al-h { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+.al-scroll { overflow-x: auto; max-width: 100%; }
+.al-tbl { min-width: 100%; }
+.al-tbl { border-collapse: collapse; font-size: 12.5px; white-space: nowrap; }
+.al-tbl th, .al-tbl td { padding: 2px 6px; border-bottom: 1px solid #1e2226; text-align: center; }
+.al-tbl thead th { color: var(--text-2); font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--line, #2a2f35); }
+.al-tbl thead tr:first-child th[colspan] { border-left: 1px solid var(--line, #2a2f35); color: var(--text); }
+.al-tbl tbody th { text-align: left; font-weight: 400; position: sticky; left: 0; background: var(--panel, #111417); z-index: 1; }
+.al-tbl .al-nm { color: var(--text-2); font-size: 11.5px; }
+.al-tbl tr.al-def th, .al-tbl tr.al-def td { background: #1a1e22; border-bottom: 1px solid var(--line, #2a2f35); }
+.al-tbl tr.al-grp th span { position: sticky; left: 6px; }
+.al-tbl tr.al-grp th { position: static; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-2); padding-top: 8px; }
+.al-tbl input[type=number] { width: 6.2em; background: var(--bg-2, #15181b); color: var(--text); border: 1px solid var(--line, #2a2f35); border-radius: 3px; padding: 2px 4px; font: 12px var(--mono); text-align: right; }
+.al-tbl select { background: var(--bg-2, #15181b); color: var(--text); border: 1px solid var(--line, #2a2f35); border-radius: 3px; font-size: 12px; height: auto; min-height: 0; padding: 1px 4px; width: auto; }
+.al-tbl input.inh, .al-tbl select.inh { color: var(--text-3, #7d848b); border-style: dashed; } .al-tbl input[type=checkbox].inh { opacity: 0.45; }
+.al-tbl .bad { border-color: var(--crit) !important; color: var(--crit); }
+.al-tbl td.al-off input[type=number], .al-tbl td.al-off select { opacity: 0.35; }
+.al-tbl .al-rate { color: var(--text-2); font-size: 11.5px; min-width: 3.5em; text-align: right; }
+.al-tbl tbody tr:not(:hover):not(:focus-within) .al-sug { visibility: hidden; }
+@media (hover: none) { .al-tbl tbody tr .al-sug { visibility: visible !important; } }
+.al-sug { margin-left: 4px; background: none; border: 1px solid var(--line, #2a2f35); border-radius: 3px; color: var(--cyan); cursor: pointer; font: 10.5px var(--mono); padding: 0 3px; }
+.al-reset { margin-left: 6px; background: none; border: 0; color: var(--amber); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.al-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.al-last { list-style: none; margin: 0; padding: 0; font-size: 13px; } .al-last li { padding: 2px 0; border-bottom: 1px solid #1e2226; } .al-last time { color: var(--text-2); margin-right: 8px; font-size: 12px; }

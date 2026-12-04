@@ -2167,7 +2167,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 // ---- Phone alerts via ntfy (scripts/alerts.js, .github/workflows/alerts.yml, data/alerts/) ----
 {
   const AL = require('./scripts/alerts.js'), W = require('./js/weather.js');
-  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
+  const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), { projects: {} });   // hourly rules (no per-project overrides)
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'fixture.json'), 'utf8')), now = Date.parse(fx.now), HR = 3600e3;
   const names = AL.namesFrom(H), ev = (inp, st, t) => AL.evaluate(inp, st, cfg, t, names, W.localArea);
   const a = ev(fx.inputs, {}, now), keys = a.msgs.map((m) => m.key).sort().join(',');
@@ -2280,6 +2280,52 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
 }
 
+// ---- Alerts v2: per-project config, net flow, net acceleration, backtest (scripts/alerts.js, scripts/alerts-backtest.js) ----
+{
+  const AL = require('./scripts/alerts.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3;
+  const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), nf = AL.normalize(cfgFile);
+  check(!nf.warnings.length && AL.eff(nf.cfg, 'net', 'BLU').on === true && AL.eff(nf.cfg, 'net', 'BLU').cfs === 100 && AL.eff(nf.cfg, 'net', 'LOP').on === false &&
+    AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6,
+    'alerts v2: config = defaults + per-project overrides (BLU net ±100 cfs on; LOP / GPR / DET releases on 24-h means), no warnings');
+  const old = AL.normalize({ release: { pct: 0.3, cfs: 400, lookbackHours: 3, quietHours: 3 }, rain: { in24: 1.5 } }), bad = AL.normalize({ defaults: { net: { cfs: -1, on: 'yes', bogus: 1 } }, projects: { xx: {}, BLU: { net: { holdHours: 2.5 } } }, flood: { category: 'severe' } });
+  check(old.cfg.defaults.release.pct === 0.3 && old.cfg.defaults.release.cfs === 400 && old.cfg.rain.in24 === 1.5 && !old.warnings.length &&
+    bad.warnings.length === 6 && bad.cfg.defaults.net.cfs === 2000 && bad.cfg.defaults.net.on === false && AL.eff(bad.cfg, 'net', 'BLU').holdHours === 2 && bad.cfg.flood.category === 'action' &&
+    AL.normalize(null).cfg.defaults.release.on === true && AL.normalize('junk').warnings.length === 1,
+    'alerts v2: old flat config still read; bad fields fall back to defaults with a warning (never a crash)');
+  // Net flow: in 240, out 350 for 2 hours -> one alert; again only after it recovers to < 50 cfs.
+  const t0 = Date.UTC(2026, 11, 4, 0), ser = (vals) => ({ t: vals.map((_, i) => t0 + i * HR), v: vals });
+  const cfgN = AL.normalize({ defaults: { release: { on: false }, net: { on: true, cfs: 100, holdHours: 2 } }, rain: { basins: {} } }).cfg, nm = { BLU: { name: 'Blue River', id: 'blue-river' } };
+  const inp = (outs, ins, el) => ({ release: { BLU: ser(outs) }, inflow: { BLU: ser(ins) }, elev: { BLU: ser(el || outs.map((_, i) => 1340 - 0.05 * i)) } });
+  const nowN = t0 + 5 * HR + 60e3;
+  const n1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), {}, cfgN, nowN, nm);
+  const n0 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 300, 300, 238]), {}, cfgN, nowN, nm);
+  const n2 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), n1.state, cfgN, nowN + HR, nm);
+  check(n1.msgs.length === 1 && n1.msgs[0].message === 'Blue River net −112 cfs (in 238, out 350) · drafting ~0.05 ft/hr' && n1.state['net:BLU'].net === -112 && n0.msgs.length === 0 && n2.msgs.length === 0,
+    'alerts v2: net alert after 2 h beyond ±100 cfs, with in / out and the pool trend; not repeated — got ' + (n1.msgs[0] && n1.msgs[0].message));
+  const n3 = AL.evaluate(inp([350, 350, 350, 350, 350, 350, 350], [238, 238, 238, 238, 238, 310, 320]), n1.state, cfgN, nowN + HR, nm);
+  check(n3.state['net:BLU'].active === false && n3.msgs.length === 0, 'alerts v2: the net alert re-arms when |net| drops below half the threshold');
+  const cfgA = AL.normalize({ defaults: { release: { on: false }, netAccel: { on: true, cfsPerHour: 40, hours: 3 } }, rain: { basins: {} } }).cfg;
+  const a1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [370, 370, 370, 330, 280, 240]), {}, cfgA, nowN, nm);
+  check(a1.msgs.length === 1 && a1.msgs[0].message === 'Blue River net falling fast: +20 → −110 cfs in 3 h (inflow dropping)' && a1.state['netAccel:BLU'].rate === -43,
+    'alerts v2: net acceleration alert names the change and its cause — got ' + (a1.msgs[0] && a1.msgs[0].message));
+  // Release on 24-h means: hourly peaking (0 / 3,000) is quiet; a change in the daily mean alerts.
+  const peak = []; for (let i = 0; i < 60; i++) peak.push(i % 24 < 12 ? 3000 : 0);
+  const step = peak.map((v, i) => (i >= 36 ? v + 1000 : v));
+  const cfgR = AL.normalize({ defaults: { release: { on: true, pct: 0.2, cfs: 200, meanHours: 24 } }, rain: { basins: {} } }).cfg, nowR = t0 + 59 * HR + 60e3;
+  const lop = { LOP: { name: 'Lookout Point', id: 'lookout-point' } };
+  const r24a = AL.evaluate({ release: { LOP: ser(peak) } }, {}, cfgR, nowR, lop), r24b = AL.evaluate({ release: { LOP: ser(step) } }, {}, cfgR, nowR, lop);
+  check(r24a.msgs.length === 0 && r24b.msgs.length === 1 && /Lookout Point release 1,500 → 2,\d{3} cfs \(24-h mean, /.test(r24b.msgs[0].message),
+    'alerts v2: release on 24-h means ignores hourly peaking and catches a change in the daily mean — got ' + (r24b.msgs[0] && r24b.msgs[0].message));
+  // Backtest file: per project, the shape the setup page reads.
+  const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'backtest.json'), 'utf8')), codes = Object.keys(bt.projects);
+  check(codes.length === 13 && bt.months >= 11 && codes.every((c) => { const o = bt.projects[c]; return o.release.length >= 5 && o.net.length >= 9 && o.netAccel.length >= 10 && o.net.every((x) => x.perMonth >= 0 && x.cfs > 0) && o.suggested; }) &&
+    bt.projects.LOP.release.find((x) => x.cfs === 200 && !x.meanHours).perMonth > 30 && bt.projects.LOP.release.find((x) => x.cfs === 200 && x.meanHours === 24).perMonth < 12,
+    'alerts v2: backtest.json for all 13 projects (alerts per month by threshold; LOP hourly peaking > 30/mo vs < 12/mo on 24-h means)');
+  const mini = { t0, out: [350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350], in: [400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 300, 230, 220, 220], elev: Array(15).fill(1340) };
+  const rp = AB.replay(mini, 'BLU', AB.only('net', { cfs: 100, holdHours: 2 }), nm);
+  check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -2314,6 +2360,48 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'past years: chips for turbidity (daily median, dams with a turbidity gauge), release / inflow Est − USACE difference with a zero line (LOP / DEX) and snowpack (SNOTEL basin mean), each off by default');
   const PY = fs.readFileSync(path.join(__dirname, 'data', 'outflowest', '2025.json'), 'utf8'), j = JSON.parse(PY);
   check(j.days.length >= 365 && j.lopDiff.length === j.days.length && j.dexInDiff.length === j.days.length && j.lopDiff[0] === j.lopEst[0] - j.lopReported[0], 'past years: data/outflowest/2025.json has the daily differences drawn (est − USACE)');
+}
+
+// ---- Alert settings (#/alerts, js/alerts-config.js, js/views/alerts.js) ----
+{
+  const A = require('./js/alerts-config.js'), cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
+  const c = A.normalize(cfg0);
+  check(c.defaults.release.pct === (cfg0.release.pct != null ? cfg0.release.pct : 0.2) && c.defaults.release.on === true && c.defaults.net && c.defaults.net.holdHours === 2 && c.defaults.netAccel && c.rain.overrides && c.flood.overrides &&
+    A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
+  A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'HCR', 'release', 'cfs', c.defaults.release.cfs);
+  const lop = A.effective(c, 'project', 'LOP', 'release');
+  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.HCR,
+    'alert settings: a site inherits each default it does not override; an override equal to the default is not stored');
+  A.setValue(c, 'project', null, 'release', 'cfs', 300);
+  check(!(c.projects.LOP.release && 'cfs' in c.projects.LOP.release) && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
+  A.setValue(c, 'rain', 'McKenzie', 'rain', 'on', false); A.setValue(c, 'flood', 'willamette-eugene', 'flood', 'category', 'minor');
+  check(c.rain.overrides.McKenzie.on === false && A.effective(c, 'flood', 'willamette-eugene', 'flood').category === 'minor' && A.effective(c, 'flood', 'mckenzie-vida', 'flood').category === c.flood.category,
+    'alert settings: rain basins and flood gauges override the top-level rain / flood values');
+  const bad = JSON.parse(JSON.stringify(c)); bad.defaults.release.pct = 9; bad.projects.XYZ = { net: { cfs: -5 } }; bad.flood.overrides['willamette-eugene'].category = 'huge';
+  check(A.validate(bad, { projects: Object.keys(c.projects), rain: ['McKenzie'], flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
+  const base = A.normalize(cfg0), remote = JSON.parse(JSON.stringify(base)); remote.maxPerRun = 9;
+  const merged = A.applyChanges(remote, A.changes(base, c));
+  check(merged.maxPerRun === 9 && merged.projects.LOP.net.on === true && merged.defaults.release.cfs === 300 && merged.rain.overrides.McKenzie.on === false,
+    'alert settings: on a save conflict, the page re-applies its edits onto the newer file (both kept)');
+  const ser = JSON.parse(A.serialize(c)), legacy = A.normalize({ release: { pct: 0.3, cfs: 100, quietHours: 3 } });
+  A.setValue(legacy, 'project', null, 'release', 'cfs', 250);
+  const serL = JSON.parse(A.serialize(legacy));
+  check(!('pct' in ser.release) && !('cfs' in ser.release) && ser.release.quietHours === cfg0.release.quietHours && serL.release.cfs === 250 && serL.release.pct === 0.3 && serL.defaults.release.pct === 0.3,
+    'alert settings: an old flat file\'s release pct / cfs seed the defaults and stay in step on save; a new file gets no top-level copies');
+  const rows = [{ pct: 0.2, cfs: 200, perMonth: 3 }, { pct: 0.2, cfs: 400, perMonth: 1 }];
+  const r1 = A.rate(rows, { pct: 0.2, cfs: 200 }), r2 = A.rate(rows, { pct: 0.2, cfs: 300 }), r3 = A.rate([{ category: 'action', perMonth: 0.3 }], { category: 'minor' });
+  check(r1.n === 3 && !r1.approx && r2.n === 2 && r2.approx && r3 === null && A.rate(null, {}) === null, 'alert settings: "~N/mo" from the backtest rows: exact, interpolated along one threshold (≈), none without rows');
+  const btx = { projects: { LOP: { release: [{ pct: 0.2, cfs: 200, perMonth: 78 }, { pct: 0.2, cfs: 200, meanHours: 24, perMonth: 7.3 }], suggested: { release: { pct: 0.2, cfs: 200, meanHours: 24 }, netAccel: null } } } };
+  const e1 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 1 }), e24 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 24 });
+  check(e1.n === 78 && !e1.approx && e24.n === 7.3 && A.suggested(btx, 'LOP', 'release').meanHours === 24 && A.suggested(btx, 'LOP', 'netAccel') === null && A.hasRates(btx, 'project') && !A.hasRates(btx, 'rain') &&
+    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 48 && A.SPEC.netAccel.hours.max === 24,
+    'alert settings: mean hours on every dam type (backtest rows without it count as 1 h); the backtest\'s suggestion and per-group "~/mo" only where it has rows; limits as scripts/alerts.js');
+  const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));
+  check(/'alerts'/.test(fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8')) && /<a href="#\/alerts" data-route="alerts">Alerts<\/a>/.test(idx) && /data-view="alerts"/.test(idx) &&
+    idx.indexOf('js/alerts-config.js') < idx.indexOf('js/views/alerts.js') && fetches.length === 2 && fetches.every((f) => f === 'path' || /^API \+ /.test(f)) &&
+    /API = 'https:\/\/api\.github\.com\/repos\/' \+ REPO/.test(vsrc) && !/console\./.test(vsrc) && /Alert settings \(from setup page\)/.test(vsrc) && /data-al-token-forget/.test(vsrc) && /data-al-copy/.test(vsrc),
+    'alert settings page: own route and nav link; the token goes only to api.github.com (the one other fetch reads site files) and is never logged; commit message, Forget token, Copy settings');
 }
 
 // ---- Compare view (#/compare, js/views/compare.js) ----
