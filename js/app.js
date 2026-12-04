@@ -2157,14 +2157,20 @@
     msg.hidden = true;
 
     var inView = function (arr, ts) { return M.zoomed ? arr.filter(function (v, k) { return ts[k] >= M.start && ts[k] <= M.end; }) : arr; };
-    var vals = inView(M.v, M.t).concat(M.rv, M.fc.v, M.tv.concat(M.tlv).filter(function (v) { return v != null; }));
+    // y range: the data and the forecast first; reference lines join only where they leave the data a fair share of
+    // the height (trendScale). 30-yr bands never stretch the axis (their extremes can follow one unusual year).
+    var vals = inView(M.v, M.t).concat(M.fc.v);
     if (!vals.length) vals = M.v.slice();
     var inWin = function (p) { return p[0] >= M.start && p[0] <= M.end && p[1] != null; };
-    // 30-yr bands do not stretch the axis (their extremes can follow one unusual year); they are clipped.
-    if (M.target) M.target.pts.forEach(function (p) { if (inWin(p)) vals.push(p[1]); });
-    M.levels.forEach(function (l) { vals.push(l.v); });
-    if (M.bands.length) vals.push(M.bands[0].lo); // always show at least the first flood band
-    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var lastOf = function (a) { for (var k = a.length - 1; k >= 0; k--) if (a[k] != null) return a[k]; return null; };
+    var refs = [];
+    if (M.rv.length) refs.push({ key: 'rule', label: 'RULE CURVE', vals: M.rv, last: lastOf(M.rv), cls: 'el-rule' });
+    if (M.target) { var tpv = M.target.pts.filter(inWin).map(function (p) { return p[1]; }); if (tpv.length) refs.push({ key: 'target', label: 'TARGET', vals: tpv, last: lastOf(tpv), cls: 'el-tgt' }); }
+    if (M.tt.length) { var ttv = M.tv.concat(M.tlv); refs.push({ key: 'temp', label: M.tName.toUpperCase(), vals: ttv, last: lastOf(M.tv) != null ? lastOf(M.tv) : lastOf(M.tlv), cls: 'el-tgt' }); }
+    M.levels.forEach(function (l) { refs.push({ key: 'lvl:' + l.key, label: l.label.toUpperCase(), vals: [l.v], last: l.v, cls: 'el-lvl' }); });
+    if (M.bands.length) refs.push({ key: 'flood', label: N.LABEL[M.bands[0].cat].toUpperCase(), vals: [M.bands[0].lo], last: M.bands[0].lo, cls: 'el-f el-f-' + M.bands[0].cat });
+    var sc = trendScale(vals, refs, minSpanFor(M, vals));
+    var lo = sc.lo, hi = sc.hi;
     var pad = (hi - lo || Math.abs(hi) * 0.01 || 1) * 0.08;
     var nt = niceTicks(lo - pad, hi + pad, W < 520 ? 4 : 5);
     var yMin = Math.min(nt.ticks[0], lo - pad), yMax = Math.max(nt.ticks[nt.ticks.length - 1], hi + pad);
@@ -2175,6 +2181,7 @@
     var mr = 14, mt = 14, mb = 28, pw = W - ml - mr, ph = H2 - mt - mb;
     var x = function (t) { return ml + ((t - M.start) / (M.end - M.start)) * pw; };
     var y = function (v) { return mt + (1 - (v - yMin) / (yMax - yMin)) * ph; };
+    M.yMin = yMin; M.yMax = yMax;   // layerSVG draws only the level lines inside
 
     var s = '<defs><linearGradient id="chart-grad" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0" stop-color="#39d0e0" stop-opacity="0.22"/><stop offset="1" stop-color="#39d0e0" stop-opacity="0"/></linearGradient>' +
@@ -2284,6 +2291,13 @@
       s += '<path class="fc-line" d="' + fd + '"/>';
     }
     s += '</g>';
+    // References outside the range: named at the plot's top (above) or bottom (below) edge in their colour.
+    var eu = 0, ed = 0;
+    sc.out.forEach(function (r) {
+      if (r.v == null || (r.v >= yMin && r.v <= yMax)) return;
+      var up = r.v > yMax, yy = up ? mt + 25 + 12 * eu++ : mt + ph - 18 - 12 * ed++;   // top: below the FORECAST label
+      s += '<text class="edge-lab ' + r.cls + '" x="' + (W - mr - 6) + '" y="' + yy.toFixed(1) + '" text-anchor="end">' + esc(r.label) + ' ' + fmt(r.v, M.unit === 'cfs' ? 0 : 1) + ' ' + esc(M.unit) + ' ' + (up ? '↑' : '↓') + '</text>';
+    });
     if (M.end > M.now + HOUR && x(M.now) >= ml) {
       var xnow = x(M.now).toFixed(1);
       s += '<line class="now-line" x1="' + xnow + '" x2="' + xnow + '" y1="' + mt + '" y2="' + (mt + ph) + '"/>';
@@ -2533,6 +2547,37 @@
   }
 
   // 30-yr bands, published target and level lines on the main chart (inside its clip group).
+  /*
+   * y range of the trend chart. data: the series and its forecast in view; refs: [{ key, label, vals, last, cls }] in
+   * priority order (rule curve, governing target, temperature target, level lines, first flood band). The data come
+   * first, spread to at least minSpan; a reference joins only if the range then stays within REF_SPAN × that span (the
+   * data keep at least a third of the height), else it is left out -> { lo, hi, out: [{ key, label, v, cls }] }.
+   */
+  var REF_SPAN = 3;
+  function trendScale(data, refs, minSpan) {
+    var ok = function (v) { return v != null && isFinite(v); }, dv = data.filter(ok);
+    if (!dv.length) refs.forEach(function (r) { dv = dv.concat(r.vals.filter(ok)); });
+    if (!dv.length) return { lo: 0, hi: 1, out: [] };
+    var lo = Math.min.apply(null, dv), hi = Math.max.apply(null, dv);
+    if (hi - lo < (minSpan || 0)) { var c = (lo + hi) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+    var cap = REF_SPAN * (hi - lo), out = [];
+    refs.forEach(function (r) {
+      var v = r.vals.filter(ok);
+      if (!v.length) return;
+      var a = Math.min(lo, Math.min.apply(null, v)), b = Math.max(hi, Math.max.apply(null, v));
+      if (b - a <= cap) { lo = a; hi = b; } else out.push({ key: r.key, label: r.label, v: r.last, cls: r.cls });
+    });
+    return { lo: lo, hi: hi, out: out };
+  }
+  // Smallest span the data are drawn over, so a flat 24 h does not turn noise into cliffs: pools 1 ft, stage 0.5 ft,
+  // water temperature 2 °F, flow 10% of the level (at least 50 cfs).
+  function minSpanFor(M, vals) {
+    if (M.res) return 1;
+    if (M.param === 'temp') return 2;
+    if (M.param === 'flow') { var mx = Math.max.apply(null, vals.filter(function (v) { return v != null; }).concat([0])); return Math.max(50, 0.1 * mx); }
+    return 0.5;
+  }
+
   function layerSVG(M, x, y, ml, pw, mt, ph) {
     var out = '';
     var path = function (pts) {
@@ -2550,9 +2595,10 @@
         '<path class="an-mean" d="' + path(M.stats.statsAve) + '"/>';
     }
     if (M.target && M.target.pts.length) out += '<path class="an-target" d="' + path(M.target.pts) + '"/>';
-    if (M.levels.length) {
-      var items = M.levels.map(function (l) { return { y: y(l.v), l: l }; });
-      M.levels.forEach(function (l) { out += '<line class="lvl-line lvl-' + l.key + '" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(l.v).toFixed(1) + '" y2="' + y(l.v).toFixed(1) + '"/>'; });
+    var lvIn = M.levels.filter(function (l) { return M.yMin == null || (l.v >= M.yMin && l.v <= M.yMax); });   // others: edge labels
+    if (lvIn.length) {
+      var items = lvIn.map(function (l) { return { y: y(l.v), l: l }; });
+      lvIn.forEach(function (l) { out += '<line class="lvl-line lvl-' + l.key + '" x1="' + ml + '" x2="' + (ml + pw) + '" y1="' + y(l.v).toFixed(1) + '" y2="' + y(l.v).toFixed(1) + '"/>'; });
       H.teacupCore.spreadLabels(items, 12, mt + 10, mt + ph - 2).forEach(function (it) {
         out += '<text class="lvl-lab" x="' + (ml + 6) + '" y="' + (it.ly - 3).toFixed(1) + '">' + esc(it.l.label) + ' ' + fmt(it.l.v, 1) + '</text>';
       });

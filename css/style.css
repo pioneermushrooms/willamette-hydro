@@ -2194,3 +2194,7 @@ html, body { overflow-x: clip; }
 .sc3-tc { cursor: help; color: var(--text-2); }
 .sc3-tc.tp-warm { color: color-mix(in srgb, var(--amber) calc(var(--tt, 0) * 100%), var(--text-2)); }
 .sc3-tc.tp-cold { color: color-mix(in srgb, var(--cold) calc(var(--tt, 0) * 100%), var(--text-2)); }
+/* Trend chart: reference lines outside the y range (js/app.js trendScale), named at the top / bottom edge */
+#chart .edge-lab { font: 10px var(--mono); fill: var(--text-2); }
+#chart .edge-lab.el-rule { fill: var(--amber); } #chart .edge-lab.el-tgt { fill: var(--tgt); } #chart .edge-lab.el-lvl { fill: #c9ced3; }
+#chart .edge-lab.el-f-action { fill: var(--f-action); } #chart .edge-lab.el-f-minor { fill: var(--f-minor); } #chart .edge-lab.el-f-moderate { fill: var(--f-moderate); } #chart .edge-lab.el-f-major { fill: var(--f-major); }

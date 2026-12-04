@@ -28,6 +28,31 @@ Cougar's row is opened.
   - A dash when nothing has been graded within a week of the latest day (TMDL out of season).
 - **Opened row**: a "Water temp" line with the metric and the 30-day shares, after the pool-grade strip. Text, no new
   strip.
+## Trend chart y axis: scale to the data (branch `claude/ui-trend-scale`, for review)
+
+Mock: pools drifting slowly. The rule curves are far away at Lookout Point (pool 768 ft, rule 819.6 ft) and Cougar
+(1,506 / 1,532 ft), and close at Fern Ridge (355.2 / 353.5 ft). Before = origin/main.
+
+| | Before | After |
+|---|---|---|
+| Lookout Point, 24 h | ![](trend-scale-lop-24h-desktop-before.png) | ![](trend-scale-lop-24h-desktop-after.png) |
+| Lookout Point, 7 d | ![](trend-scale-lop-7d-desktop-before.png) | ![](trend-scale-lop-7d-desktop-after.png) |
+| Cougar, 24 h | ![](trend-scale-cgr-24h-desktop-before.png) | ![](trend-scale-cgr-24h-desktop-after.png) |
+| Cougar, 7 d | ![](trend-scale-cgr-7d-desktop-before.png) | ![](trend-scale-cgr-7d-desktop-after.png) |
+| Cougar, 7 d, phone | ![](trend-scale-cgr-7d-phone-before.png) | ![](trend-scale-cgr-7d-phone-after.png) |
+| Fern Ridge, 24 h (was fine: unchanged, rule still drawn) | ![](trend-scale-frn-24h-desktop-before.png) | ![](trend-scale-frn-24h-desktop-after.png) |
+
+- **The data and the forecast set the range first.** A flat series gets a minimum span so noise does not look like a
+  cliff: pools 1 ft, stage 0.5 ft, water temperature 2 °F, flow 10% (at least 50 cfs).
+- **Reference lines join only if the range then stays within 3× the data span**, so the data keep at least a third of
+  the height. They are tried in priority order: rule curve, governing target, temperature target, level lines, first
+  flood band.
+- **A reference that does not fit is left out** and named at the plot's edge, in its own colour, with its current value
+  and an arrow: e.g. "RULE CURVE 819.6 ft ↑" at the top (just below the FORECAST label) or "… ↓" at the bottom.
+  Level lines outside the range are not drawn, so their labels no longer pile up at the edge.
+- **Long ranges** keep the rule curve wherever it lies within 3× the data span (a season's drawdown). The readout
+  still gives "vs rule" numerically.
+- The 30-yr bands never stretched the axis and still don't.
 
 ## Water temperature on the board and the trend (branch `claude/ui-water-temp`, for review, revision 2)
 
