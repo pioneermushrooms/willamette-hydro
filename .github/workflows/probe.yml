@@ -1,9 +1,7 @@
-name: probe (temporary) first reference snapshot
+name: probe (temporary) HCR gated spillway rating shape
 on:
   push:
     paths: ['.github/workflows/probe.yml']
-permissions:
-  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -11,11 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/snapshot-ref.js
-        timeout-minutes: 30
-        continue-on-error: true
-      - name: commit data to this branch (temporary)
-        if: always()
-        run: |
-          git config user.name probe-bot && git config user.email probe-bot@users.noreply.github.com
-          git add data/ref && git commit -m "Saved reference data (first snapshot)" && git push
+      - run: node -e "const H=require('./js/data.js'),R=require('./js/ratings.js');const id='HCR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP';H.http.fetchJson(R.cwmsUrl(id),{headers:{Accept:H.http.cwmsAccept}},60000,3).then(j=>{const d=R.parseCwms(j);console.log('KIND',d.kind,'others',JSON.stringify(d.others),'curves',d.curves&&d.curves.map(c=>c.xs.length).join(','),'xs',d.xs&&d.xs.length)})"
