@@ -1,0 +1,227 @@
+/*
+ * Water-temperature targets below the 13 USACE Willamette dams, and status of the gauge below each dam.
+ *
+ * Published sources, in order of precedence (documents read 2026-12-03):
+ *   1. Resource-agency targets, monthly minimum/maximum of the DAILY AVERAGE temperature, °F: 2024 NMFS Willamette
+ *      Valley System BiOp, Table 4.1-2 ("Daily average target temperatures originally developed by the resource
+ *      agencies (NMFS, USFWS, ODFW) for the McKenzie River below Cougar Dam, and modified for the North and South
+ *      Santiam River and Fall Creek"). The 2025 WFOP repeats two of them: Table NS-4 (North Santiam below Big Cliff,
+ *      verified at USGS 14181500 Niagara) and Table MCK-4 (South Fork McKenzie below Cougar).
+ *      USACE publishes the same values as CWMS location levels (equal to the tables, month by month):
+ *        BCLO.Temp-Water.{Max,Min}.1Day.COORD_Fisheries_Target (2017 version)  — Detroit / Big Cliff
+ *        CGRO.Temp-Water.{Max,Min}.1Day.NMFS_USFWS_ODFW_Target               — Cougar
+ *        FALO.Temp-Water.{Max,Min}.1Day.USACE_Temporary_Target                — Fall Creek
+ *        SSFO.Temp-Water.{Max,Min}.1Day.USACE_Temporary_Target                — Foster (South Santiam)
+ *      For Fall Creek and Foster the BiOp gives only "< 50 °F" in October–November; CWMS stores 50 / 41 °F, so the
+ *      minimum is not applied in those months.
+ *      The 2025 WFOP: Hills Creek, Lookout Point, Green Peter and Foster are not operated for downstream temperature;
+ *      Fall Creek matches its inflow temperature.
+ *   2. ODEQ 2006 Willamette Basin TMDL dam targets, monthly, April–October only, °C, as published by USACE in CWMS:
+ *        <P>.Temp-Water.Inst.0.ODEQ-2006TMDL-Target for every project. Metric: 7-day average of daily maxima (7DADM).
+ *   Nothing else is applied: outside a target's season the answer is "no published target".
+ *   Reference only (shown, not judged): USACE "Biological Reference" / "Temporary Target" bands at HCRO, DEXO, FALO,
+ *   GPRO, SSFO, and older "Fisheries Max/Min Target" levels at DEX/DEXO/FOS (not in the 2025 WFOP).
+ *
+ *   The BiOp: "No resource agency targets were developed for the Middle Fork Willamette below Dexter Dam; only ODEQ TMDL
+ *   temperature targets (7 day average) are used in that location" (its Dexter column equals the CWMS TMDL level).
+ * Metric: agency bands are judged on the daily mean (BiOp: daily average), TMDL targets on the 7DADM.
+ *
+ * Browser: window.HYDRO.tempTargets. Node: module.exports. Values are °C internally; the board converts.
+ */
+(function (root, factory) {
+  var H = typeof module === 'object' && module.exports ? { levels: require('./cwms-levels.js'), projects: require('./data.js').projects, stations: require('./data.js').stations } : root.HYDRO;
+  var api = factory(H);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.HYDRO.tempTargets = api;
+})(typeof self !== 'undefined' ? self : this, function (H) {
+  'use strict';
+
+  var DAY = 864e5, PST = 8 * 3600e3;
+  var BIOP = '2024 NMFS BiOp Table 4.1-2 (daily average)';
+  var TMDL = 'ODEQ 2006 Willamette Basin TMDL dam target (CWMS level)';
+
+  // gauge: USGS site below the dam with water temperature (00010). band: { loc, max, min, table } (CWMS location + level
+  // suffixes for the agency band); tmdl: CWMS location carrying the TMDL level; ref: reference bands (not judged).
+  var DAMS = {
+    HCR: { gauge: '14145500', gaugeName: 'MF Willamette abv Salt Crk (HCRO)', tmdl: 'HCR', ref: { loc: 'HCRO', max: 'Temp-Water.Max.1Day.USACE_Biological_Reference', min: 'Temp-Water.Min.1Day.USACE_Biological_Reference', label: 'USACE biological reference' },
+      note: 'Not operated for downstream temperature (2025 WFOP ch. 5).' },
+    LOP: { gauge: '14150000', gaugeName: 'MF Willamette nr Dexter (DEXO), below Dexter', tmdl: 'LOP', via: 'DEX', ref: { loc: 'DEXO', max: 'Temp-Water.Inst.0.Fisheries Max Target', min: 'Temp-Water.Inst.0.Fisheries Min Target', label: 'USACE fisheries band (older, not in the 2025 WFOP)' },
+      note: 'Not operated for downstream temperature (2025 WFOP ch. 5); releases pass Dexter before the gauge.' },
+    DEX: { gauge: '14150000', gaugeName: 'MF Willamette nr Dexter (DEXO)', tmdl: 'DEX', ref: { loc: 'DEXO', max: 'Temp-Water.Inst.0.Fisheries Max Target', min: 'Temp-Water.Inst.0.Fisheries Min Target', label: 'USACE fisheries band (older, not in the 2025 WFOP)' } },
+    FAL: { gauge: '14151000', gaugeName: 'Fall Creek blw Winberry Creek (FALO)', tmdl: 'FAL',
+      band: { loc: 'FALO', max: 'Temp-Water.Max.1Day.USACE_Temporary_Target', min: 'Temp-Water.Min.1Day.USACE_Temporary_Target', table: 'Fall Creek column', noLoMonths: [10, 11] },
+      note: 'Operated to match its inflow temperature (2025 WFOP ch. 5).' },
+    COT: { gauge: '14153500', gaugeName: 'Coast Fork blw Cottage Grove Dam (COTO)', tmdl: 'COT' },
+    DOR: { gauge: '14155500', gaugeName: 'Row River nr Cottage Grove (DORO)', tmdl: 'DOR' },
+    CGR: { gauge: '14159500', gaugeName: 'SF McKenzie nr Rainbow (CGRO)', tmdl: 'CGR',
+      band: { loc: 'CGRO', max: 'Temp-Water.Max.1Day.NMFS_USFWS_ODFW_Target', min: 'Temp-Water.Min.1Day.NMFS_USFWS_ODFW_Target', table: 'SF McKenzie column; 2025 WFOP Table MCK-4' } },
+    BLU: { gauge: '14162200', gaugeName: 'Blue River at Blue River (BLUO)', tmdl: 'BLU' },
+    FRN: { gauge: '14169000', gaugeName: 'Long Tom River nr Alvadore', tmdl: 'FRN' },
+    DET: { gauge: '14181500', gaugeName: 'North Santiam at Niagara (below Big Cliff)', tmdl: 'DET', via: 'BCL',
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+    BCL: { gauge: '14181500', gaugeName: 'North Santiam at Niagara', tmdl: 'BCL',
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+    GPR: { gauge: '14186200', gaugeName: 'Middle Santiam blw Green Peter Dam', tmdl: 'GPR', ref: { loc: 'GPRO', max: 'Temp-Water.Max.1Day.USACE_Biological_Reference', min: 'Temp-Water.Min.1Day.USACE_Biological_Reference', label: 'USACE biological reference' },
+      note: 'Not operated for downstream temperature (2025 WFOP ch. 3).' },
+    FOS: { gauge: '14187200', gaugeName: 'South Santiam nr Foster (FOSO)', tmdl: 'FOS',
+      band: { loc: 'SSFO', max: 'Temp-Water.Max.1Day.USACE_Temporary_Target', min: 'Temp-Water.Min.1Day.USACE_Temporary_Target', table: 'South Santiam column', noLoMonths: [10, 11] },
+      note: 'Not operated for downstream temperature (2025 WFOP ch. 3).' }
+  };
+  var TMDL_SUFFIX = 'Temp-Water.Inst.0.ODEQ-2006TMDL-Target';
+  var WARN_C = 0.5;   // within 0.5 °C inside a limit -> 'warn'
+
+  // CWMS locations whose levels get() needs for a project.
+  function locations(code) {
+    var d = DAMS[code]; if (!d) return [];
+    var out = [d.tmdl];
+    if (d.band) out.push(d.band.loc);
+    if (d.ref && out.indexOf(d.ref.loc) < 0) out.push(d.ref.loc);
+    return out;
+  }
+
+  // levels: { <loc>: compact levels (js/cwms-levels.js) }; defaults to whatever the levels module has cached.
+  function lv(levels, loc) { return levels ? levels[loc] : H.levels.peekProjectLevels(loc); }
+  function val(levels, loc, suffix, t) { var d = lv(levels, loc); return d ? H.levels.valueAt(d, suffix, t) : null; }
+
+  /*
+   * Target in force at time t for the water below `code`:
+   *   { lo, hi, metric, src, table, gauge, gaugeName, kind: 'agency'|'tmdl'|'none', ref, note }
+   * metric: 'daily mean' (agency band, both limits) or '7DADM' (TMDL, hi only).
+   * lo/hi in °C (lo null for TMDL). kind 'none' with lo = hi = null when nothing is published for that date.
+   * Returns null for an unknown key; { kind: 'unloaded' } when the needed levels are not loaded yet.
+   */
+  function info(key, t, levels) {
+    var code = resolve(key), d = code && DAMS[code];
+    if (!d) return null;
+    t = t == null ? Date.now() : t;
+    var base = { gauge: d.gauge, gaugeName: d.gaugeName, note: d.note || null, ref: null };
+    var need = locations(code), missing = need.filter(function (l) { return !lv(levels, l); });
+    if (missing.length === need.length) return Object.assign(base, { kind: 'unloaded', lo: null, hi: null, missing: missing });
+    if (d.ref) {
+      var rh = val(levels, d.ref.loc, d.ref.max, t), rl = val(levels, d.ref.loc, d.ref.min, t);
+      if (rh != null || rl != null) base.ref = { lo: rl, hi: rh, label: d.ref.label, id: d.ref.loc + '.' + d.ref.max };
+    }
+    if (d.band) {
+      var hi = val(levels, d.band.loc, d.band.max, t), lo = val(levels, d.band.loc, d.band.min, t);
+      var month = new Date(t - PST).getUTCMonth() + 1;
+      if (d.band.noLoMonths && d.band.noLoMonths.indexOf(month) >= 0) lo = null;
+      if (hi != null || lo != null) return Object.assign(base, { kind: 'agency', lo: lo, hi: hi, metric: 'daily mean',
+        src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', table: d.band.table });
+    }
+    var th = val(levels, d.tmdl, TMDL_SUFFIX, t);
+    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL + ' ' + d.tmdl + '.' + TMDL_SUFFIX });
+    return Object.assign(base, { kind: 'none', lo: null, hi: null, metric: null,
+      src: 'No published temperature target for this date (the ODEQ 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
+  }
+
+  /*
+   * Board interface. key: project code ('DEX'), project id ('dexter'), USGS site of a below-dam gauge ('14150000'),
+   * or a river-gauge station id (those have no published target -> null).
+   * get(): the target in force, or null when none is published for that date (or the levels are not loaded yet;
+   * info() tells the two apart). Returns the info() object: { lo, hi, metric, src, gauge, kind, ref, note, ... }.
+   */
+  function get(key, t, levels) {
+    var r = info(key, t, levels);
+    return r && (r.kind === 'agency' || r.kind === 'tmdl') ? r : null;
+  }
+
+  // Project code for a key, or null. A gauge shared by two projects resolves to the downstream one (DEX, BCL).
+  function resolve(key) {
+    if (key == null) return null;
+    if (DAMS[key]) return key;
+    var p = (H.projects || []).filter(function (x) { return x.id === key; })[0];
+    if (p && DAMS[p.code]) return p.code;
+    var st = (H.stations || []).filter(function (x) { return x.id === key; })[0], site = st ? st.site : key;
+    var hit = Object.keys(DAMS).filter(function (c) { return DAMS[c].gauge === site; });
+    return hit.length ? (hit.indexOf('DEX') >= 0 ? 'DEX' : hit.indexOf('BCL') >= 0 ? 'BCL' : hit[0]) : null;
+  }
+
+  // ---- Daily statistics from a gauge series ------------------------------------------------------
+
+  function dayKey(t) { return new Date(t - PST).toISOString().slice(0, 10); }   // USGS daily-value day (PST)
+
+  // {t, v} (any interval, °C) -> { 'YYYY-MM-DD': { max, min, mean, n } }, days with ≥ 18 h of record (or ≥ 20 readings) only.
+  function dailyStats(s) {
+    var m = {};
+    if (!s || !s.t) return m;
+    for (var i = 0; i < s.t.length; i++) {
+      if (s.v[i] == null || !isFinite(s.v[i])) continue;
+      var k = dayKey(s.t[i]), o = m[k] || (m[k] = { max: -Infinity, min: Infinity, sum: 0, n: 0, t0: s.t[i], t1: s.t[i] });
+      o.max = Math.max(o.max, s.v[i]); o.min = Math.min(o.min, s.v[i]); o.sum += s.v[i]; o.n++; o.t1 = s.t[i];
+    }
+    var out = {};
+    Object.keys(m).forEach(function (k) { var o = m[k]; if (o.t1 - o.t0 >= 18 * 3600e3 || o.n >= 20) out[k] = { max: o.max, min: o.min, mean: o.sum / o.n, n: o.n }; });
+    return out;
+  }
+
+  // 7-day average of daily maxima ending on day `key` (all 7 days needed). days: { key: {max} }.
+  function sevenDadm(days, key) {
+    var t = Date.parse(key + 'T12:00:00Z'), sum = 0;
+    for (var i = 0; i < 7; i++) { var d = days[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (!d || d.max == null) return null; sum += d.max; }
+    return sum / 7;
+  }
+
+  /*
+   * Status of the water below `code` on the day containing t (or the latest complete day before it):
+   *   days: { 'YYYY-MM-DD': { max, min, mean } } (from dailyStats or USGS daily values), °C.
+   * Returns { state: 'ok'|'warn'|'over'|'under'|'none'|'nodata', value, lowValue, target, day }.
+   *   over  = the metric (daily mean or 7DADM) above hi;  under = the daily mean below lo (agency bands only);
+   *   warn  = within 0.5 °C inside a limit;  none = no published target for that date;  nodata = no reading.
+   */
+  function statusDays(code, days, t, levels) {
+    var tg = info(code, t, levels);
+    if (!tg) return null;
+    var key = dayKey(t == null ? Date.now() : t);
+    if (!days[key]) { var keys = Object.keys(days).filter(function (k) { return k <= key; }).sort(); key = keys[keys.length - 1]; }
+    var d = key && days[key];
+    if (!d) return { state: 'nodata', target: tg, day: null };
+    if (tg.kind === 'none' || tg.kind === 'unloaded') return { state: tg.kind === 'none' ? 'none' : 'nodata', target: tg, day: key, value: d.max };
+    var tgt = key === dayKey(t == null ? Date.now() : t) ? tg : info(code, Date.parse(key + 'T20:00:00Z'), levels);
+    var hiVal = tgt.metric === '7DADM' ? sevenDadm(days, key) : d.mean, loVal = tgt.lo != null ? d.mean : null;
+    if (hiVal == null && loVal == null) return { state: 'nodata', target: tgt, day: key };
+    var state = 'ok';
+    if (tgt.hi != null && hiVal != null && hiVal > tgt.hi) state = 'over';
+    else if (tgt.lo != null && loVal != null && loVal < tgt.lo) state = 'under';
+    else if ((tgt.hi != null && hiVal != null && hiVal > tgt.hi - WARN_C) || (tgt.lo != null && loVal != null && loVal < tgt.lo + WARN_C)) state = 'warn';
+    return { state: state, value: hiVal, lowValue: loVal, target: tgt, day: key };
+  }
+
+  /*
+   * Board interface: status(key, series, t) with series = USGS readings {t, v} (°C, any interval) or a day map
+   * { 'YYYY-MM-DD': {max, min, mean} }. Returns { state, sevenDadm, dailyMean, dailyMax, value, target, day } where
+   * state is 'ok' | 'warn' | 'over' | 'under', or null when no target is published / no data (see `why`).
+   * value is the number judged: the 7DADM for TMDL targets, the daily mean for agency bands.
+   */
+  function status(key, series, t, levels) {
+    var code = resolve(key);
+    if (!code) return { state: null, why: 'no published target at this gauge', target: null };
+    var days = series && series.t && series.v ? dailyStats(series) : (series || {});
+    var r = statusDays(code, days, t, levels), d = r.day ? days[r.day] : null;
+    var judged = r.state === 'ok' || r.state === 'warn' || r.state === 'over' || r.state === 'under';
+    return { state: judged ? r.state : null, why: judged ? null : r.state, sevenDadm: r.day ? sevenDadm(days, r.day) : null,
+      dailyMean: d ? d.mean : null, dailyMax: d ? d.max : null, value: judged ? r.value : null, target: judged ? r.target : (r.target && r.target.kind !== 'none' && r.target.kind !== 'unloaded' ? r.target : null), day: r.day };
+  }
+
+  // Counts of status per day from day `a` to day `b` (inclusive keys): { days, judged, ok, warn, over, under, none, nodata, met }.
+  // met = (ok + warn) / judged, the share of days with a target that stayed inside it.
+  function summary(code, days, a, b, levels) {
+    var c = { days: 0, judged: 0, ok: 0, warn: 0, over: 0, under: 0, none: 0, nodata: 0, met: null };
+    for (var t = Date.parse(a + 'T20:00:00Z'); dayKey(t) <= b; t += DAY) {
+      var k = dayKey(t), s = days[k] ? statusDays(code, days, t, levels) : { state: info(code, t, levels).kind === 'none' ? 'none' : 'nodata' };
+      c.days++; c[s.state]++;
+      if (s.state === 'ok' || s.state === 'warn' || s.state === 'over' || s.state === 'under') c.judged++;
+    }
+    c.met = c.judged ? (c.ok + c.warn) / c.judged : null;
+    return c;
+  }
+
+  // Load the CWMS levels needed for these codes (all by default). Resolves { <loc>: compact }.
+  function load(codes) {
+    var locs = [];
+    (codes || Object.keys(DAMS)).forEach(function (c) { locations(c).forEach(function (l) { if (locs.indexOf(l) < 0) locs.push(l); }); });
+    var out = {};
+    return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
+  }
+
+  return { DAMS: DAMS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+});

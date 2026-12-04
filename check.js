@@ -545,8 +545,8 @@ console.log('tdg / snotel / odeq');
   const ov = LV.valueAt(odeq, LV.IDS.odeqTemp, Date.parse('2026-10-30T20:00:00Z'));
   check(ov === 10.222 && Math.abs(H.cToF(ov) - 50.4) < 0.05, 'odeq: step value today 10.222 °C = 50.4 °F');
   check(LV.valueAt(odeq, LV.IDS.odeqTemp, Date.parse('2026-12-15T20:00:00Z')) === null && LV.valueAt(odeq, LV.IDS.odeqTemp, Date.parse('2026-06-15T20:00:00Z')) === 6.5, 'odeq: winter gap null; held value mid-year');
-  check(/ODEQ_AT = \{\s*'middle-fork-jasper'/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')) && !/'coast-fork-goshen': \{ code/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
-    'odeq: target drawn for Jasper only (not Goshen)');
+  check(!/ODEQ_AT|odeqEntry/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
+    'odeq: no separate ODEQ line at Jasper (temperature targets come from js/temptargets.js, for the water below the dams)');
 }
 
 // ---- 2f. Live event feed: detect(prev, next, now) (js/events.js) ---------------------------
@@ -1695,7 +1695,7 @@ async function links() {
     check(/p\.code === 'DEX' && oest\.r && oest\.r\.dex/.test(appD) && (tipD.match(/\\n/g) || []).length === 1 && /cw\(C\.series\.dexIn, 'cfs'\)\.then\(null/.test(appD),
       'outflow est.: Dexter pair on the DEX row and readout only; tooltip of two lines; DEX inflow fetched with the same lazy load (optional)');
     const appE = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
-    check(/p\.code === 'LOP' && oest\.r/.test(appE) && /if \(state\.snap\) loadOest\(\);/.test(appE) && /30 \* 60000/.test(appE) && /<i>USACE<\/i>/.test(appE) && /<i>Est\.<\/i>/.test(appE) && /'≈' \+ fmt\(r\.est, 0\)/.test(appE),
+    check(/p\.code === 'LOP' && oest\.r/.test(appE) && /if \(state\.snap\) \{ loadOest\(\);/.test(appE) && /30 \* 60000/.test(appE) && /<i>USACE<\/i>/.test(appE) && /<i>Est\.<\/i>/.test(appE) && /'≈' \+ fmt\(r\.est, 0\)/.test(appE),
       'outflow est.: Lookout Point only; loaded lazily every 30 min without blocking the board; USACE over Est. in the same cell');
   }
   // Unlinked route: exact hash only; no link, menu entry or public mention.
@@ -1783,37 +1783,38 @@ async function links() {
 {
   const appSrc = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), dataSrc = fs.readFileSync(path.join(__dirname, 'js', 'data.js'), 'utf8');
-  // The cell functions, run against a stub temptargets (get -> { lo, hi, metric, src } in °C; status -> ok / warn / over / under).
-  const body = appSrc.slice(appSrc.indexOf('  var DAYMS = 864e5'), appSrc.indexOf('  function netLimit()'));
+  // The cell functions (js/app.js), run with a stub tempTargets (get -> { kind, lo, hi, metric, table } °C or null; status -> { sevenDadm, dailyMean }).
+  const body = appSrc.slice(appSrc.indexOf('  // ---- Water temperature against its target'), appSrc.indexOf('  function netLimit()'));
   const bt = appSrc.match(/  function bandText\(lo, hi\) \{[^\n]*\n/)[0];
-  const mk = (TT) => {
-    const Hs = { temptargets: TT, cToF: (c) => c * 9 / 5 + 32, latest: (s) => (s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null) };
-    return new Function('H', 'fmt', 'esc', 'stamp', 'isStale', bt + 'function cell(v, cls, title) { return { v: v, cls: cls, title: title }; }\n' + body + '\nreturn { tempCell: tempCell, sevenDADM: sevenDADM, tempStatus: tempStatus, bandText: bandText };')(
-      Hs, (v, d) => (v == null ? '—' : v.toFixed(d)), (x) => x, () => 'stamp', () => false);
+  const mk = (TT, done) => {
+    const Hs = { tempTargets: TT, cToF: (c) => c * 9 / 5 + 32, projects: [{ code: 'DEX', name: 'Dexter' }], latest: (s) => (s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null) };
+    return new Function('H', 'fmt', 'esc', 'stamp', 'isStale', 'state', 'L', bt + 'function cell(v, cls, title) { return \'<span class="ws-v mono\' + (cls ? \' \' + cls : \'\') + \'" title="\' + title + \'">\' + v + \'</span>\'; }\n' + body +
+      '\nttLoad.done = ' + !!done + ';\nreturn { tempCell: tempCell, tempDelta: tempDelta, tempTint: tempTint, tempVia: tempVia, bandText: bandText };')(
+      Hs, (v, d) => (v == null ? '—' : v.toFixed(d)), (x) => x, () => 'stamp', () => false, {}, null);
   };
   const now = Date.now(), ser = (c) => ({ t: [now - 7200e3, now - 3600e3], v: [c - 0.5, c] });
-  const TT = { get: (code) => (code === 'DEX' ? { lo: 10, hi: 13, metric: 'daily', src: 'ODEQ 2006 TMDL' } : code === 'middle-fork-jasper' ? { lo: null, hi: 18, metric: '7DADM', src: 'OAR 340-041' } : null) };
-  const A = mk(TT);
-  const ok = A.tempCell('DEX', ser(12), 'USGS x'), warn = A.tempCell('DEX', ser(13.3), ''), over = A.tempCell('DEX', ser(14), ''), under = A.tempCell('DEX', ser(9), ''), none = A.tempCell('FRN', ser(15), ''), empty = A.tempCell('DEX', null, 'USGS 1');
-  check(ok.v === '53.6' && ok.cls === '' && warn.cls === 'tp-warn' && over.cls === 'tp-over' && under.cls === 'tp-warn' && none.cls === '' && /No published temperature target/.test(none.title) && /—/.test(empty.v) && /No water temperature reported at USGS 1/.test(empty.title),
-    'board temp: °F from °C; plain in range, amber above / below the target, red well above (> 0.5 °C over), plain with no target, — with no data');
-  check(ok.title.split('\n').length === 2 && /^Target 10\.0–13\.0 °C \(50\.0–55\.4 °F\) as daily value · ODEQ 2006 TMDL/.test(ok.title) && /now 12\.0 °C at stamp · USGS x$/.test(ok.title) && /well above target/.test(over.title),
-    'board temp: two-line tooltip (target, metric, source; latest reading and gauge) — ' + JSON.stringify(ok.title));
-  // 7DADM: mean of the daily maxima of the last 7 complete Pacific days; judged on it when the target says so.
-  const day = 864e5, today0 = Math.floor((now - 8 * 3600e3) / day) * day + 8 * 3600e3, wk = { t: [], v: [] };
-  for (let d = 7; d >= 1; d--) { wk.t.push(today0 - d * day + 3 * 3600e3, today0 - d * day + 15 * 3600e3); wk.v.push(15, 17 + (d === 1 ? 8 : 0)); }
-  wk.t.push(now); wk.v.push(15);
-  const d7 = A.sevenDADM(wk, now), j = A.tempCell('middle-fork-jasper', wk, '');
-  check(Math.abs(d7 - 127 / 7) < 1e-9 && A.sevenDADM({ t: wk.t.slice(4), v: wk.v.slice(4) }, now) === null && j.cls === 'tp-warn' && /as 7DADM/.test(j.title) && /^Target ≤ 18\.0 °C/.test(j.title),
-    'board temp: 7DADM fallback (7 complete days, else null); a 7DADM target is judged on it (18.1 °C mean of maxima vs ≤ 18 °C is above even though now is 15 °C) — ' + d7);
-  check(A.bandText(10, 13) === '10.0–13.0' && A.bandText(null, 18) === '≤ 18.0' && A.bandText(5, null) === '≥ 5.0' && mk({ get: () => ({ hi: 13 }), status: () => 'over' }).tempCell('X', ser(1), '').cls === 'tp-over',
-    'board temp: band text; temptargets.status() decides the colour when the module provides it');
+  const TGS = { DEX: { kind: 'tmdl', lo: null, hi: 13.9, metric: '7DADM' }, CGR: { kind: 'agency', lo: 10, hi: 12, metric: 'daily mean', table: 'SF McKenzie column; 2025 WFOP Table MCK-4' } };
+  const TTs = { DAMS: { DEX: {}, CGR: {}, LOP: { via: 'DEX' }, FRN: {} }, get: (c) => TGS[c] || null, status: () => ({ sevenDadm: 15.9, dailyMean: 15.5 }) };
+  const A = mk(TTs, true), parse = (h) => ({ cls: (h.match(/class="ws-v mono ?([^"]*)"/) || [])[1] || '', tt: +((h.match(/--tt:([\d.]+)/) || [])[1] || 0), v: h.replace(/<[^>]+>/g, ''), title: (h.match(/title="([^"]*)"/) || [])[1] || '' });
+  const dIn = parse(A.tempCell('DEX', ser(13), 'USGS 14150000 DEXO')), d1 = parse(A.tempCell('DEX', ser(14.9), '')), d4 = parse(A.tempCell('DEX', ser(17.9), '')), c5 = parse(A.tempCell('CGR', ser(15), '')), c25 = parse(A.tempCell('CGR', ser(14.5), '')), cold = parse(A.tempCell('CGR', ser(8.5), ''));
+  check(dIn.cls === '' && dIn.tt === 0 && d1.cls === 'tp-warm' && Math.abs(d1.tt - 0.11) < 0.006 && d4.cls === 'tp-warm' && d4.tt === 1 && c5.cls === 'tp-crit' && c25.cls === 'tp-crit' && cold.cls === 'tp-cold' && Math.abs(cold.tt - 0.25) < 0.006,
+    'board temp: shaded by degrees off target, (|Δ|/3)² — inside plain, 1 °C over a TMDL barely amber (0.11), 4 °C full amber (TMDL never red), agency > 2 °C over red, 1.5 °C under an agency band blue (0.25)');
+  check(A.tempDelta(TGS.DEX, 5) === 0 && A.tempDelta(TGS.CGR, 9) === -1 && A.tempDelta(null, 9) === null && A.tempTint(3) === 1 && A.tempTint(-1.5) === 0.25 && A.tempTint(null) === 0,
+    'board temp: Δ = live reading outside the band (TMDL: hi only), tint min(1, (|Δ|/3)²)');
+  check(dIn.v === '55.4' && /^Now 55\.4 °F · within ≤ 13\.9 °C \(7DADM ODEQ 2006 TMDL\)\n7DADM 60\.6 °F · USGS 14150000 DEXO · at stamp · daily mean 59\.9 °F$/.test(dIn.title) && /^Now 64\.2 °F · 4\.0 °C above ≤ 13\.9 °C/.test(d4.title) &&
+    /1\.5 °C below 10\.0–12\.0 °C \(daily mean, 2024 NMFS BiOp, SF McKenzie column\)/.test(cold.title),
+    'board temp: two-line tooltip "Now … · Δ above/below target (metric, document)" / "7DADM · gauge · daily mean" — ' + JSON.stringify(dIn.title));
+  const frn = parse(A.tempCell('FRN', ser(15), '')), riv = parse(A.tempCell('middle-fork-jasper', ser(15), 'USGS 14152000')), lop = parse(A.tempCell('LOP', ser(15), 'USGS 14150000', A.tempVia({ code: 'LOP' }))), emp = parse(A.tempCell('DEX', null, 'USGS 1'));
+  const ld = parse(mk(TTs, false).tempCell('FRN', ser(15), ''));
+  check(frn.cls === '' && /no published temperature target here today/.test(frn.title) && riv.cls === '' && riv.v === '59.0' && /no published temperature target here$/m.test(riv.title) && lop.v === '—' && /Dexter row/.test(lop.title) && emp.v === '—' && /loading the temperature target/.test(ld.title),
+    'board temp: plain with no target (dams out of season, river gauges); Lookout Point / Detroit point to the Dexter / Big Cliff row; — without data; "loading" until the levels arrive');
   // Wiring: gauge temperature stored, column after gage / stage and before rain in both row kinds, header, grid, colours.
-  check(/gageTempC = \(parsed\[p\.gage\.site\] \|\| \{\}\)\.tempC/.test(dataSrc) && /'gageTempC', 'lake'\]/.test(appSrc) &&
+  check(/gageTempC = \(parsed\[p\.tempGage\.site\] \|\| \{\}\)\.tempC/.test(dataSrc) && /'gageTempC', 'lake'\]/.test(appSrc) &&
     /belowCell\(p\) \+ tempCell\(p\.code, d && d\.gageTempC/.test(appSrc) && /tempCell\(s\.id, d && d\.tempC, 'USGS ' \+ s\.site\) \+ wxCells\(gaugeWx\(s\)\)/.test(appSrc),
     'board temp: below-dam gauge temperature stored (gageTempC); cell after gage ft (reservoirs) and stage (rivers), before rain');
-  check((idx.match(/>Temp °F<\/span>/g) || []).length === 2 && /Gage ft<\/span>\s*<span class="ws-hc"[^>]*>Temp °F/.test(idx) && /\.ws-v\.tp-warn \{ color: var\(--warn\); \}/.test(css) && /\.ws-v\.tp-over \{ color: var\(--crit\)/.test(css),
-    'board temp: "Temp °F" header in both groups (after Gage ft); text colour only (amber / red)');
+  check((idx.match(/>Temp °F<\/span>/g) || []).length === 2 && /Gage ft<\/span>\s*<span class="ws-hc"[^>]*>Temp °F/.test(idx) && /\.ws-v\.tp-warm \{ color: color-mix\(in srgb, var\(--amber\) calc\(var\(--tt, 0\) \* 100%\), var\(--text-2\)\); \}/.test(css) &&
+    /\.ws-v\.tp-cold \{ color: color-mix\(in srgb, var\(--cold\)/.test(css) && /--cold: #/.test(css) && !/\.ws-v\.tp-[a-z]+ \{[^}]*(background|font-weight)/.test(css) && idx.indexOf('js/temptargets.js') > 0 && idx.indexOf('js/temptargets.js') < idx.indexOf('js/app.js'),
+    'board temp: "Temp °F" header in both groups (after Gage ft); text colour only (amber / --cold gradient, no bold or background); temptargets.js loaded before app.js');
   const lastRule = (sel) => { const m = css.match(new RegExp('\\n' + sel.replace(/\./g, '\\.') + '[^{]*\\{ grid-template-columns: ([^;]+);', 'g')); return m ? m[m.length - 1].replace(/^[^:]+: /, '').replace(/;$/, '') : ''; };
   const cols = (t) => t.replace(/minmax\([^)]*\)/g, 'M').trim().split(/\s+/).length;
   check(cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) === 12 && cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')) === 9,
@@ -1822,12 +1823,59 @@ async function links() {
   check(!/ODEQ 2006 TMDL temperature target for DEX\/LOP today/.test(appSrc) && /L\.tempBand\(e\.id, start, end\)/.test(appSrc) && /st-tband/.test(appSrc) && /\.st-tband \{/.test(css),
     'temp target: DEX/LOP ODEQ text line removed; main chart and strips draw the target band');
   // layers.tempBand: daily steps from temptargets.get, °C -> °F, equal days merged, null without a target.
-  const L = require('./js/layers.js'), Hd = require('./js/data.js'), keep = Hd.temptargets;
+  const L = require('./js/layers.js'), Hd = require('./js/data.js'), keep = Hd.tempTargets, day = 864e5;
   const t0 = Date.parse('2026-07-01T08:00:00Z'), t1 = t0 + 4 * day;   // PST midnight (days are PST)
-  Hd.temptargets = { get: (c, t) => (c !== 'DEX' ? null : t < t0 + 2 * day ? { lo: 10, hi: 13, src: 'S' } : { lo: null, hi: 16, metric: '7DADM', src: 'S' }) };
+  Hd.tempTargets = { get: (c, t) => (c !== 'DEX' ? null : t < t0 + 2 * day ? { kind: 'agency', lo: 10, hi: 13, src: 'S' } : { kind: 'tmdl', lo: 9, hi: 16, metric: '7DADM', src: 'S' }) };
   const b = L.tempBand('DEX', t0, t1), bn = L.tempBand('FRN', t0, t1);
-  Hd.temptargets = keep;
+  Hd.tempTargets = keep;
   const bn2 = L.tempBand('DEX', t0, t1);
   check(b && b.segs.length === 2 && b.segs[0].t0 === t0 && b.segs[0].t1 === t0 + 2 * day && Math.abs(b.segs[0].lo - 50) < 1e-9 && Math.abs(b.segs[0].hi - 55.4) < 1e-9 && b.segs[1].lo === null && b.segs[1].t1 === t1 && b.metric === '7DADM' && bn === null && (keep ? true : bn2 === null),
-    'temp target: layers.tempBand gives daily °F steps (runs merged), null with no target or no temptargets module');
+    'temp target: layers.tempBand gives daily °F steps (runs merged; TMDL: hi only), null with no target or no temptargets module');
+}
+
+// ---- Water-temperature targets below the dams (js/temptargets.js; fixture data/temptargets/fixture-2026.json) ----
+{
+  const TT = require('./js/temptargets.js'), fx = require('./data/temptargets/fixture-2026.json'), L = fx.levels;
+  const at = (d) => Date.parse(d + 'T20:00:00Z'), F = (c) => c * 9 / 5 + 32;
+  check(Object.keys(TT.DAMS).length === 13 && Object.keys(TT.DAMS).every((c) => /^\d{8}$/.test(TT.DAMS[c].gauge) && fx.gauges[TT.DAMS[c].gauge]), 'temp targets: all 13 dams have a USGS water-temperature gauge below them, with a year of daily data in the fixture');
+  // CWMS levels equal the 2025 WFOP tables (°F, monthly max/min): NS-4 below Big Cliff and MCK-4 below Cougar.
+  const NS4 = [[42, 38], [42, 38], [44, 42], [46, 42], [50, 46], [54, 48], [55, 52], [55, 52], [54, 48], [52, 46], [46, 42], [46, 41]];
+  const MCK4 = [[40.1, 40.1], [42.1, 41.0], [42.1, 41.0], [45.1, 43.2], [49.1, 46.0], [56.1, 51.1], [61.2, 54.1], [60.3, 54.1], [56.1, 52.3], [49.1, 47.1], [44.1, 43.2], [41.0, 41.0]];
+  const mid = (m) => at('2026-' + String(m + 1).padStart(2, '0') + '-15');
+  const bad = [];
+  NS4.forEach((x, m) => { const g = TT.get('BCL', mid(m), L); if (Math.abs(F(g.hi) - x[0]) > 0.15 || Math.abs(F(g.lo) - x[1]) > 0.15) bad.push('NS-4 m' + (m + 1) + ' ' + F(g.hi).toFixed(1) + '/' + F(g.lo).toFixed(1)); });
+  MCK4.forEach((x, m) => { const g = TT.get('CGR', mid(m), L); if (Math.abs(F(g.hi) - x[0]) > 0.15 || Math.abs(F(g.lo) - x[1]) > 0.15) bad.push('MCK-4 m' + (m + 1) + ' ' + F(g.hi).toFixed(1) + '/' + F(g.lo).toFixed(1)); });
+  // 2024 NMFS BiOp Table 4.1-2, South Santiam below Foster and Fall Creek columns (same values); Oct–Nov "< 50 °F" only.
+  const SS = [[40.1, 40.1], [42.1, 41], [42.1, 41], [45.1, 43.2], [49.1, 46], [56.1, 51.1], [61.2, 54.1], [60.3, 54.1], [56.1, 52.3], [50, null], [50, null], [41, 41]];
+  ['FOS', 'FAL'].forEach((c) => SS.forEach((x, m) => { const g = TT.get(c, mid(m), L); if (g.kind !== 'agency' || Math.abs(F(g.hi) - x[0]) > 0.15 || (x[1] == null ? g.lo !== null : Math.abs(F(g.lo) - x[1]) > 0.15)) bad.push(c + ' m' + (m + 1)); }));
+  check(bad.length === 0, 'temp targets: CWMS BCLO / CGRO / SSFO / FALO bands equal 2024 NMFS BiOp Table 4.1-2 (and 2025 WFOP Tables NS-4, MCK-4) in every month; no minimum in Oct–Nov where the BiOp says "< 50 °F"' + (bad.length ? ' — ' + bad.join(', ') : ''));
+  const det = TT.get('DET', at('2026-07-15'), L), dex = TT.get('DEX', at('2026-07-15'), L), dexJan = TT.info('DEX', at('2026-01-15'), L);
+  check(det.kind === 'agency' && det.metric === 'daily mean' && det.gauge === '14181500' && /NS-4/.test(det.src) && /BiOp/.test(det.src), 'temp targets: Detroit uses the agency band (BiOp / WFOP NS-4, daily average) at Niagara 14181500');
+  check(dex.kind === 'tmdl' && dex.lo === null && Math.abs(dex.hi - 17.39) < 0.01 && dex.metric === '7DADM' && dex.gauge === '14150000' && dexJan.kind === 'none' && dexJan.hi === null && /No published temperature target/.test(dexJan.src),
+    'temp targets: Dexter uses the ODEQ 2006 TMDL target (7DADM, Jul 17.4 °C); none published in January, said plainly');
+  check(TT.get('XXX', 0, L) === null && TT.info('CGR', at('2026-07-15'), {}).kind === 'unloaded' && TT.get('CGR', at('2026-07-15'), {}) === null && TT.get('DEX', at('2026-01-15'), L) === null && TT.get('HCR', at('2026-07-15'), L).ref.label === 'USACE biological reference',
+    'temp targets: get() null for an unknown key, for no published target, and before levels load (info() says which); reference bands returned but not judged');
+  // Daily stats, 7DADM and status.
+  const s = { t: [], v: [] }, t0 = Date.UTC(2026, 6, 1, 8);
+  for (let h = 0; h < 10 * 24; h++) { s.t.push(t0 + h * 3600e3); s.v.push(15 + 2 * Math.sin((h % 24) / 24 * 2 * Math.PI) + (h >= 9 * 24 ? 3 : 0)); }
+  const ds = TT.dailyStats(s), k = Object.keys(ds).sort();
+  check(k.length === 10 && k[0] === '2026-07-01' && Math.abs(ds['2026-07-01'].max - 17) < 0.01 && Math.abs(ds['2026-07-01'].min - 13) < 0.01 && Math.abs(TT.sevenDadm(ds, '2026-07-07') - 17) < 0.01 && TT.sevenDadm(ds, '2026-07-06') === null,
+    'temp targets: daily max/min/mean on USGS (PST) days; 7DADM needs all 7 days');
+  const st10 = TT.status('DEX', ds, Date.UTC(2026, 6, 10, 20), L), st9 = TT.status('DEX', ds, Date.UTC(2026, 6, 9, 20), L);
+  check(st9.state === 'warn' && Math.abs(st9.value - 17) < 0.01 && st10.state === 'over' && Math.abs(st10.value - (17 * 6 + 20) / 7) < 0.01, 'temp targets: status warn just under the TMDL 7DADM (within 0.5 °C), over once a hot day lifts the 7-day average above 17.4 °C');
+  const cg = {}, cgAt = (mean) => { cg['2026-07-15'] = { max: mean + 1, min: mean - 1, mean: mean }; return TT.status('CGR', cg, at('2026-07-15'), L).state; };   // band 12.3–16.2 °C
+  const cgOk = cgAt(16.0), cgOver = cgAt(16.5), cgUnder = cgAt(12.0), cgFine = cgAt(14.0);
+  check(cgOk === 'warn' && cgOver === 'over' && cgUnder === 'under' && cgFine === 'ok' && TT.status('CGR', {}, at('2026-07-15'), L).state === null && TT.status('CGR', {}, at('2026-07-15'), L).why === 'nodata',
+    'temp targets: agency band on the daily mean — within 0.5 °C (warn) / over / under / ok / no data');
+  // Board interface: keys (code, project id, below-dam USGS site, river station id) and status() from a raw series.
+  check(TT.resolve('DEX') === 'DEX' && TT.resolve('dexter') === 'DEX' && TT.resolve('lookout-point') === 'LOP' && TT.resolve('14150000') === 'DEX' && TT.resolve('14181500') === 'BCL' && TT.resolve('middle-fork-jasper') === null && TT.get('middle-fork-jasper', at('2026-07-15'), L) === null,
+    'temp targets: keys — project code, project id or below-dam USGS site; river gauges (e.g. Jasper) have no published target');
+  const raw = { t: s.t, v: s.v }, sr = TT.status('dexter', raw, Date.UTC(2026, 6, 10, 20), L), sj = TT.status('middle-fork-jasper', raw, Date.UTC(2026, 6, 10, 20), L);
+  check(sr.state === 'over' && Math.abs(sr.sevenDadm - (17 * 6 + 20) / 7) < 0.01 && sr.value === sr.sevenDadm && sr.target.metric === '7DADM' && Math.abs(sr.dailyMax - 20) < 0.01 && sj.state === null && /no published target/.test(sj.why),
+    'temp targets: status(key, raw 15-min series, t) -> state + 7DADM + daily mean/max; river gauge -> null state');
+  // One year of real data: how often each dam met its target in 2026 (Jan 1 – Nov 30).
+  const daysOf = (g) => { const o = {}; g.days.forEach((d, i) => { o[d] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); return o; };
+  const sm = {}; Object.keys(TT.DAMS).forEach((c) => { sm[c] = TT.summary(c, daysOf(fx.gauges[TT.DAMS[c].gauge]), '2026-01-01', '2026-11-30', L); });
+  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= 200) && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
+    'temp targets (2026): share of days inside the published target — ' + Object.keys(sm).map((c) => c + ' ' + Math.round(100 * sm[c].met) + '%').join(', '));
 }

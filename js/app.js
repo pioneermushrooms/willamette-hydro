@@ -1066,29 +1066,8 @@
     return H.tdg.chipHTML(p.code, state.tdg ? state.tdg[p.code] : null, stamp);
   }
 
-  // ---- ODEQ 2006 TMDL temperature target (published level) -------------------
-  // Drawn only where a USGS temperature gauge sits directly below the project.
-  var ODEQ_AT = {
-    'middle-fork-jasper': { code: 'DEX', label: 'ODEQ 2006 TMDL target for DEX/LOP (published; applies at the dam tailwater, nearest gauge shown for context)' }
-  };
-  var odeqLoading = {};
-
   // "lo–hi", "≤ hi" or "≥ lo" (°F values, one decimal).
   function bandText(lo, hi) { return lo != null && hi != null ? fmt(lo, 1) + '–' + fmt(hi, 1) : hi != null ? '≤ ' + fmt(hi, 1) : lo != null ? '≥ ' + fmt(lo, 1) : '—'; }
-
-  function odeqEntry(stationId) {
-    var cfg = ODEQ_AT[stationId], LV = H.levels;
-    if (!cfg || !LV) return null;
-    var lv = LV.peekProjectLevels(cfg.code);
-    if (!lv) {
-      if (!odeqLoading[cfg.code]) {
-        odeqLoading[cfg.code] = true;
-        LV.fetchProjectLevels(cfg.code).then(function () { renderChart(false); renderDetails(); }, function () { odeqLoading[cfg.code] = 'failed'; renderChart(false); });
-      }
-      return { cfg: cfg, entry: null, loading: odeqLoading[cfg.code] === true };
-    }
-    return { cfg: cfg, entry: LV.pick(lv, LV.IDS.odeqTemp, Date.now()) };
-  }
 
   // ---- Estimated Lookout Point release (js/outflowest.js on js/outflowcheck.js) ----------------------
   // Loaded lazily (30 days of USACE hourly outflow and Dexter forebay, 15-min USGS DEXO and the two upstream
@@ -1403,7 +1382,7 @@
 
   function renderList() {
     var none = '<span class="na">—</span>';
-    if (state.snap) loadOest();
+    if (state.snap) { loadOest(); loadTempTargets(); }
     setHTML($('#res-list'), H.projects.map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
@@ -1417,7 +1396,7 @@
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.gage ? 'USGS ' + p.gage.site + ' ' + p.gage.short : '') + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
+        netCell(inn, out) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1432,43 +1411,50 @@
     }).join(''));
   }
 
-  // ---- Water temperature vs its published target (board column) ------------------------------
-  // Targets come from js/temptargets.js (data session): get(code, t) -> { lo, hi, metric, src } in °C and
-  // status(target, valueC) -> 'ok' | 'warn' | 'over' | 'under'. Until it is loaded the column shows the plain
-  // value. The judged value is the 7DADM (7-day average of daily maximums) when the target's metric says so,
-  // else the latest reading.
-  var DAYMS = 864e5, PST8 = 8 * 3600e3;
-  function sevenDADM(s, now) {
-    if (H.temptargets && H.temptargets.sevenDADM) return H.temptargets.sevenDADM(s, now);
-    if (!s || !s.t || !s.t.length) return null;
-    var today = Math.floor((now - PST8) / DAYMS), mx = {};
-    for (var i = 0; i < s.t.length; i++) {
-      var d = Math.floor((s.t[i] - PST8) / DAYMS);
-      if (d >= today || d < today - 7 || s.v[i] == null) continue;
-      if (mx[d] == null || s.v[i] > mx[d]) mx[d] = s.v[i];
-    }
-    var days = Object.keys(mx);
-    if (days.length < 7) return null;
-    return days.reduce(function (a, k) { return a + mx[k]; }, 0) / days.length;
+  // ---- Water temperature against its target (js/temptargets.js) ----------------------------------------
+  // Levels for every dam's target are fetched once (CWMS location levels); the board and the trend redraw then.
+  var ttLoad = { started: false, done: false };
+  function loadTempTargets() {
+    var TT = H.tempTargets;
+    if (!TT || ttLoad.started) return;
+    ttLoad.started = true;
+    TT.load().then(function () {
+      ttLoad.done = true;
+      if (L && L._clear) L._clear();
+      state.strips = {};
+      renderList();
+      if (state.geom) renderChart(false);
+    });
   }
-  function tempStatus(tg, v) {
-    if (H.temptargets && H.temptargets.status) return H.temptargets.status(tg, v);
-    if (v == null) return null;
-    return tg.hi != null && v > tg.hi + 0.5 ? 'over' : tg.hi != null && v > tg.hi ? 'warn' : tg.lo != null && v < tg.lo ? 'under' : 'ok';
+  // Δ °C of the live reading outside the target: + above hi (warm), − below lo (cold; agency bands only), 0 inside.
+  function tempDelta(tg, v) {
+    if (!tg || v == null) return null;
+    if (tg.hi != null && v > tg.hi) return v - tg.hi;
+    if (tg.kind === 'agency' && tg.lo != null && v < tg.lo) return v - tg.lo;
+    return 0;
   }
-  // Board cell: °F, coloured by status (warn / under amber, over red), stale purple; two-line tooltip.
-  function tempCell(code, s, siteLabel) {
-    var l = s && H.latest(s), none = '<span class="na">—</span>';
+  // Tint weight 0..1: (|Δ| / 3 °C)², so ~1 °C off is barely tinted and 3 °C or more is full colour.
+  function tempTint(d) { return d == null ? 0 : Math.min(1, Math.pow(Math.abs(d) / 3, 2)); }
+  // Lookout Point / Detroit: their water reaches the gauge below Dexter / Big Cliff, shown on that row.
+  function tempVia(p) { var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
+  function tempSrc(tg) { return tg.kind === 'tmdl' ? 'ODEQ 2006 TMDL' : '2024 NMFS BiOp' + (tg.table ? ', ' + tg.table.replace(/;.*$/, '') : ''); }
+  function tempRange(tg) { return bandText(tg.kind === 'agency' ? tg.lo : null, tg.hi) + ' °C'; }
+
+  // Board cell: the live reading in °F, its text shaded by degrees off the target (amber warm, blue cold; red only when
+  // an agency band is exceeded by more than 2 °C); purple when stale. Plain where no target applies. Two-line tooltip.
+  // code: project code (dams) or station id (river gauges: no target). via: the dam whose gauge carries this one's water.
+  function tempCell(code, s, siteLabel, via) {
+    var none = '<span class="na">—</span>';
+    if (via) return cell(none, '', 'Released through ' + via.name + ': its water temperature is on the ' + via.name + ' row' + (siteLabel ? ' (' + siteLabel + ')' : '') + '.');
+    var l = s && H.latest(s);
     if (!l) return cell(none, '', siteLabel ? 'No water temperature reported at ' + siteLabel : 'No water-temperature gauge here');
-    var now = Date.now(), TT = H.temptargets, tg = TT && TT.get ? TT.get(code, now) : null, c2f = function (c) { return fmt(H.cToF(c), 1) + ' °F'; };
-    var d7 = sevenDADM(s, now), metric = tg && /7dadm/i.test(tg.metric || '') ? '7DADM' : 'now', jv = metric === '7DADM' ? d7 : l.v;
-    var st = tg ? tempStatus(tg, jv) : null, stale = isStale(l.t);
-    var cls = (stale ? 'is-stale' : '') + (st === 'over' ? ' tp-over' : st === 'warn' || st === 'under' ? ' tp-warn' : '');
-    var rng = tg ? bandText(tg.lo, tg.hi) + ' °C (' + bandText(tg.lo == null ? null : H.cToF(tg.lo), tg.hi == null ? null : H.cToF(tg.hi)) + ' °F)' : '';
-    var tip = (tg ? 'Target ' + rng + ' as ' + (metric === '7DADM' ? '7DADM' : 'daily value') + ' · ' + (tg.src || '') + (st && st !== 'ok' ? ' — ' + ({ warn: 'above target', over: 'well above target', under: 'below target' })[st] : '')
-      : 'No published temperature target here') +
-      '\n' + (d7 != null ? '7DADM ' + fmt(d7, 1) + ' °C (' + c2f(d7) + ') · ' : '') + 'now ' + fmt(l.v, 1) + ' °C at ' + stamp(l.t) + (siteLabel ? ' · ' + siteLabel : '');
-    return cell(fmt(H.cToF(l.v), 1), cls.trim(), tip);
+    var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null, st = TT && tg ? TT.status(code, s, now) : null;
+    var dF = function (c) { return fmt(H.cToF(c), 1) + ' °F'; }, d = tempDelta(tg, l.v), w = tempTint(d);
+    var cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? (tg.kind === 'agency' && d > 2 ? 'tp-crit' : 'tp-warm') : d < 0 ? 'tp-cold' : '');
+    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') : 'within') + ' ' + tempRange(tg) + ' (' + (tg.metric === '7DADM' ? '7DADM ' : 'daily mean, ') + tempSrc(tg) + ')'
+      : (TT && !ttLoad.done && TT.DAMS[code] ? 'loading the temperature target' : 'no published temperature target here' + (TT && TT.DAMS[code] ? ' today' : '')));
+    var line2 = (st && st.sevenDadm != null ? '7DADM ' + dF(st.sevenDadm) + ' · ' : '') + (siteLabel || '') + ' · at ' + stamp(l.t) + (st && st.dailyMean != null ? ' · daily mean ' + dF(st.dailyMean) : '');
+    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + '\n' + line2) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
@@ -2088,30 +2074,18 @@
       for (var k = 0; k < ref.t.length; k++) if (ref.t[k] > start && ref.t[k] < end) { rt.push(ref.t[k]); rv.push(ref.v[k]); }
       var b = H.interpolate(ref, end); if (b != null) { rt.push(end); rv.push(b); }
     }
-    // Water temperature target: the band from js/temptargets.js (lo / hi dashed) where it has one; without that
-    // module, the ODEQ 2006 TMDL target (published seasonal level, °C -> °F) at Jasper only.
-    var tt = [], tv = [], tlv = [], tLabel = '', tNote = '', tName = 'ODEQ target';
-    if (param === 'temp' && H.temptargets) {
+    // Water temperature target band from js/temptargets.js (lo / hi dashed) where one applies. River gauges have none
+    // today (targets are published for the water below the dams), so this draws nothing there.
+    var tt = [], tv = [], tlv = [], tLabel = '', tNote = '', tName = 'Target';
+    if (param === 'temp') {
       var tb = L.tempBand(e.id, start, end);
-      tName = 'Target';
-      if (!tb) tNote = 'No water temperature target applies at this gauge.';
-      else {
+      if (tb) {
         tb.segs.forEach(function (sg, k) {
           if (k && tb.segs[k - 1].t1 !== sg.t0) { tt.push(sg.t0); tv.push(null); tlv.push(null); }
           tt.push(sg.t0, sg.t1); tv.push(sg.hi, sg.hi); tlv.push(sg.lo, sg.lo);
         });
         tLabel = 'Temperature target' + (tb.metric ? ' (' + tb.metric + ')' : '') + (tb.src ? ': ' + tb.src : '');
         src += ' Dashed: temperature target band' + (tb.src ? ' (' + tb.src + ')' : '') + '.';
-      }
-    } else if (param === 'temp') {
-      var oq = odeqEntry(e.id);
-      if (!oq) tNote = 'No ODEQ temperature target drawn: published targets apply at the dams, and no project sits directly above this gauge (e.g. Cottage Grove is far upstream of Goshen).';
-      else if (oq.loading) tNote = 'Loading ODEQ target…';
-      else if (!oq.entry) tNote = 'ODEQ target level unavailable.';
-      else {
-        H.levels.seasonalSeries(oq.entry, start, end).forEach(function (p) { tt.push(p[0]); tv.push(p[1] == null ? null : H.cToF(p[1])); });
-        tLabel = oq.cfg.label;
-        src += ' Dashed: ' + oq.cfg.code + '.Temp-Water.Inst.0.ODEQ-2006TMDL-Target (CWMS level, monthly steps).';
       }
     }
     // Reservoir layers: 30-yr statistics bands, published target, level lines (CWMS location levels).

@@ -181,7 +181,7 @@
           .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-gh', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
       } else p = Promise.resolve({ lines: [], src: 'No public gage height below ' + e.name + '.' });
     } else if (res && (key === 'temp' || key === 'turb')) {
-      var bd = BELOW_DAM[e.code];
+      var bd = belowSite(e.code, key);
       p = bd ? usgs(bd.site, key, start, end).then(function (r) { return withBand(one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]), key, e.code, start, end); })
         : Promise.resolve({ lines: [], src: 'No USGS gage below ' + e.name + ' is configured on this site.' });
     } else if (res && key === 'tdg') {
@@ -209,18 +209,19 @@
   }
 
   /*
-   * Water temperature target band (°F) over [start, end] from js/temptargets.js (get(code, t) -> { lo, hi, metric,
-   * src } in °C, or null): one value per Pacific day, runs of equal days merged.
+   * Water temperature target band (°F) over [start, end] from js/temptargets.js (get(key, t) -> { kind, lo, hi, metric,
+   * src } in °C, or null): one value per Pacific day, runs of equal days merged. TMDL targets have hi only (lo is
+   * drawn for agency bands only).
    * -> { segs: [{ t0, t1, lo, hi }], metric, src } or null (no module, or no target in the window).
    */
   function tempBand(code, start, end) {
-    var TT = H.temptargets;
+    var TT = H.tempTargets;
     if (!TT || !TT.get || !code || !(end > start)) return null;
     var segs = [], src = '', metric = '', PST = 8 * HOUR;
     for (var d = Math.floor((start - PST) / DAY) * DAY + PST; d < end; d += DAY) {
       var g = TT.get(code, d + DAY / 2);
       if (!g || (g.lo == null && g.hi == null)) continue;
-      var lo = g.lo == null ? null : H.cToF(g.lo), hi = g.hi == null ? null : H.cToF(g.hi);
+      var lo = g.lo == null || g.kind === 'tmdl' ? null : H.cToF(g.lo), hi = g.hi == null ? null : H.cToF(g.hi);
       var a = Math.max(d, start), b = Math.min(d + DAY, end), last = segs[segs.length - 1];
       if (last && last.t1 === a && last.lo === lo && last.hi === hi) last.t1 = b;
       else segs.push({ t0: a, t1: b, lo: lo, hi: hi });
@@ -252,11 +253,19 @@
     return r;
   }
 
+  // USGS gauge below a dam for a strip: BELOW_DAM, or for water temperature the gauge js/temptargets.js judges (all 13
+  // dams; Lookout Point and Detroit share Dexter's and Big Cliff's).
+  function belowSite(code, key) {
+    if (BELOW_DAM[code]) return BELOW_DAM[code];
+    var d = key === 'temp' && H.tempTargets && H.tempTargets.DAMS[code];
+    return d ? { site: d.gauge, name: d.gaugeName } : null;
+  }
+
   // Why a strip cannot have data for this entity (known without fetching), or null.
   function unavailable(e, key) {
     if (e.kind === 'reservoir') {
       if (key === 'precip' && !(H.weather && H.weather.BASINS[e.code])) return 'No basin weather points configured for ' + e.name + '.';
-      if ((key === 'temp' || key === 'turb') && !BELOW_DAM[e.code]) return 'No USGS gage below ' + e.name + ' is configured for water temperature or turbidity.';
+      if ((key === 'temp' || key === 'turb') && !belowSite(e.code, key)) return 'No USGS gage below ' + e.name + ' is configured for water temperature or turbidity.';
       if (key === 'gageht' && !e.gage && !e.tail) return 'No public gage height or tailwater series below ' + e.name + '.';
       if (key === 'tdg' && !TDG[e.code]) return 'No public TDG series below ' + e.name + ' (published for Dexter and Cougar only).';
     }

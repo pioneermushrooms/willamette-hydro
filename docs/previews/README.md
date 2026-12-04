@@ -1,39 +1,49 @@
 # Previews
 
-## Water temperature on the board and the trend (branch `claude/ui-water-temp`, for review)
+## Water temperature on the board and the trend (branch `claude/ui-water-temp`, for review, revision 2)
 
-Mock: USGS 00010 at the below-dam gauges and at Jasper. `js/temptargets.js` (data session) has not landed yet, so a
-stub stands in: `get(code, t) -> { lo, hi, metric, src }` in °C, with Dexter 10–13, Big Cliff 9–12, Foster 9–13,
-Cougar 8–11.5, Hills Creek 8–11, and Jasper ≤ 13. The before shots are origin/main.
+Real targets from `js/temptargets.js` (merged from `claude/data-temp-targets` at 6308743). The CWMS levels come from its
+fixture (data/temptargets/fixture-2026.json), seeded into the levels cache.
 
-| | Before | After |
-|---|---|---|
-| Board, reservoirs (desktop) | ![](water-temp-board-desktop-before.png) | ![](water-temp-board-desktop-after.png) |
-| Board, river gauges (desktop) | ![](water-temp-gauges-desktop-before.png) | ![](water-temp-gauges-desktop-after.png) |
-| Board, phone (390 px, scrolled to the column) | ![](water-temp-board-phone-scrolled-before.png) | ![](water-temp-board-phone-scrolled-after.png) |
-| Dexter trend, "Water temp below dam" strip on | ![](water-temp-trend-dex-desktop-before.png) | ![](water-temp-trend-dex-desktop-after.png) |
-| Jasper, main chart on Temp | ![](water-temp-trend-jasper-desktop-before.png) | ![](water-temp-trend-jasper-desktop-after.png) |
-| Jasper, phone | | ![](water-temp-trend-jasper-phone-after.png) |
+Mocks:
+- Live USGS 00010 readings.
+- **Now** (4 Dec): the agency floors are 5 °C and the TMDL is out of season.
+- **August** (clock set to 15 Aug 2026, 15:00 PDT): the TMDL dams run warm, and Cougar and Big Cliff run cold.
 
-- **Board column "Temp °F".** It sits after Gage ft (reservoirs: the gauge just below the dam) and after Stage ft
-  (rivers), before rain. It is 44 px wide.
-  - Text colour only: plain when in range or when no target applies; amber when outside the target; red and bold
-    when more than 0.5 °C above it. Stale readings are purple, as elsewhere.
-  - Two-line tooltip:
-    - "Target 10.0–13.0 °C (50.0–55.4 °F) as daily value · source — well above target"
-    - "7DADM … · now 14.1 °C at … · USGS 14150000 DEXO"
-  - A dash means no gauge with temperature. Lookout Point, Green Peter and Detroit release into a pool, so their row
-    shows tailwater (TW) and a dash.
-  - The judged value is the 7DADM when the target's `metric` says 7DADM, else the latest reading.
-- **Trend recorder.** Water temperature was already a selectable strip ("Water temp below dam" for reservoirs, "Water
-  temp" for rivers).
-  - It now draws the target band as dashed lo / hi lines, one step per Pacific day, and the hover readout adds
-    "Target lo–hi °F".
-  - On a river gauge's Temp main chart the band replaces the single ODEQ line: legend, right-hand label "TARGET ≤ 55.4
-    °F", stats "vs target" (+ over the top, − under the bottom, or "within"), and readout.
-  - Without `js/temptargets.js` the old ODEQ line at Jasper is kept as the fallback.
-- **Removed:** the separate "ODEQ 2006 TMDL temperature target for DEX/LOP today" line in Jasper's details.
-- **Not added:** no status card, no map colour, and temperature stays out of the dam status lights.
+The before shots are origin/main. On the August trend shot the reservoir level chips are struck through because only
+the temperature levels are mocked.
+
+| | Before | Now | August |
+|---|---|---|---|
+| Board, reservoirs (desktop) | ![](water-temp-board-desktop-before.png) | ![](water-temp-board-desktop-after.png) | ![](water-temp-board-desktop-aug-after.png) |
+| Board, phone (390 px, scrolled to the column) | ![](water-temp-board-phone-scrolled-before.png) | ![](water-temp-board-phone-scrolled-after.png) | ![](water-temp-board-phone-scrolled-aug-after.png) |
+| Board, river gauges (plain: no target) | ![](water-temp-gauges-desktop-before.png) | ![](water-temp-gauges-desktop-after.png) | |
+| Trend, "Water temp below dam" strip (Cougar; before: Dexter) | ![](water-temp-trend-dex-desktop-before.png) | ![](water-temp-trend-cgr-desktop-after.png) | ![](water-temp-trend-cgr-desktop-aug-after.png) ![](water-temp-trend-cgr-phone-aug-after.png) |
+
+- **Column "Temp °F"**: placed after Gage ft (reservoirs) and Stage ft (rivers), before rain. It shows the live reading
+  in °F.
+- **Colour, owner's rule**: text colour only, as for the outflow estimate.
+  - Δ is how far the live reading sits outside the target, in °C. TMDL dams: above hi. Agency dams (FAL, CGR,
+    DET/BCL, FOS): above hi or below lo. Inside the band Δ = 0.
+  - Tint = min(1, (|Δ| / 3 °C)²): 1 °C barely shows; 3 °C or more is full colour.
+  - Warm shades toward amber; cold (agency lo only) toward the new `--cold` token (#6cb6ff, about 8:1 on the
+    background; the site has only the dark theme).
+  - Red (`--crit`) only when an agency hi is exceeded by more than 2 °C. TMDL dams top out at amber. No bold. Stale
+    readings stay purple.
+  - Plain wherever `get()` is null: river gauges, and TMDL dams in Dec–Mar.
+- **Tooltip** (two lines):
+  - "Now 65.3 °F · 2.0 °C above ≤ 16.5 °C (7DADM ODEQ 2006 TMDL)"
+  - "7DADM … · USGS 14150000 DEXO · at … · daily mean …"
+- **Which gauge each row uses**:
+  - Green Peter now shows its outlet gauge, 14186200 (temperature only; added to the live USGS request).
+  - Lookout Point and Detroit show a dash with "on the Dexter / Big Cliff row", since they share that gauge.
+- **Trend**:
+  - Every dam's "Water temp below dam" strip now uses the gauge temptargets judges.
+  - The strip draws the target dashed: lo and hi for agency bands, hi only for TMDL. Daily steps; the readout adds
+    "Target".
+  - River gauges have no target, so the ODEQ line at Jasper and its separate details line are gone.
+- **What "now" shows**: in December the agency floors are 5 °C, so a normal winter reading of 7.8 °C below Cougar is
+  2.8 °C over and shows red. Foster and Fall Creek show a faint amber.
 
 ## Schedule, compact (branch `claude/ui-schedule-compact`, for review)
 

@@ -180,10 +180,15 @@
     FOS: { site: '14187200', short: 'FOSO', name: 'South Santiam River nr Foster' }
   };
 
+  // Water temperature only (00010) where the dam has no below-dam discharge gage in BELOW_GAGE: Green Peter releases
+  // into Foster, and its outlet gauge reports temperature (js/temptargets.js DAMS.GPR.gauge).
+  var TEMP_GAGE = { GPR: { site: '14186200', short: 'GPRO', name: 'Middle Santiam blw Green Peter Dam' } };
+
   projects.forEach(function (p) {
     var c = p.code;
     p.kind = 'reservoir';
     p.gage = BELOW_GAGE[c] || null;
+    p.tempGage = TEMP_GAGE[c] || p.gage;
     p.tail = TAILWATER[c] || null;
     p.lake = LAKE_GAGE[c] || null;
     // Only series verified to return public data are listed.
@@ -431,6 +436,7 @@
   // hours (optional): only the last N hours (incremental refresh).
   function usgsSites() {
     return stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
+      .concat(projects.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
       .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }));
   }
   // Legacy WaterServices URL for the live request (kept for the toggle, the tests and the Sources page).
@@ -608,10 +614,10 @@
       // Below-dam gage discharge on each project (same request).
       projects.forEach(function (p) {
         if (p.lake && snap.projects[p.id]) snap.projects[p.id].lake = (parsed[p.lake] || {}).lake || null;   // USGS lake elevation
+        if (p.tempGage && snap.projects[p.id]) snap.projects[p.id].gageTempC = (parsed[p.tempGage.site] || {}).tempC || null;   // water temperature (°C)
         if (!p.gage || !snap.projects[p.id]) return;
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
         snap.projects[p.id].gageHt = (parsed[p.gage.site] || {}).stage || null;   // gage height (ft), same gage
-        snap.projects[p.id].gageTempC = (parsed[p.gage.site] || {}).tempC || null;   // water temperature (°C), same gage
       });
       snap.sources.usgs.ok = true;
     }, function (err) {

@@ -25,6 +25,7 @@
   --ok: #3ddc84;
   --warn: #ffb000;
   --crit: #ff5252;
+  --cold: #6cb6ff;   /* water colder than its target band */
 
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -2180,7 +2181,11 @@ html, body { overflow-x: clip; }
   .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 124px 100px; }
   .ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(118px, 1.2fr) 46px 80px 50px 56px 44px 128px 104px; }
 }
-.ws-v.tp-warn { color: var(--warn); } .ws-v.tp-over { color: var(--crit); font-weight: 700; }
+/* Shaded by degrees off the target, --tt = min(1, (|Δ| / 3 °C)²) (js/app.js tempCell); warm toward amber, cold
+   toward --cold, red only past an agency band by more than 2 °C. Stale (purple) wins. */
+.ws-v.tp-warm { color: color-mix(in srgb, var(--amber) calc(var(--tt, 0) * 100%), var(--text-2)); }
+.ws-v.tp-cold { color: color-mix(in srgb, var(--cold) calc(var(--tt, 0) * 100%), var(--text-2)); }
+.ws-v.tp-crit { color: var(--crit); }
 
 /* Trend strips: water temperature target band (lo / hi), dashed like the main chart's target line */
 .st-tband { stroke: #e070ff; stroke-width: 1.2; stroke-dasharray: 5 4; }
