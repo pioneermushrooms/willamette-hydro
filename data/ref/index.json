@@ -289,6 +289,33 @@
    "bytes": 12227,
    "gz": 3062
   },
+  "rating:FAL-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FAL-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FAL-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/FAL-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 799,
+   "gz": 464
+  },
+  "rating:FAL-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FAL-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FAL-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/FAL-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 12520,
+   "gz": 3147
+  },
+  "rating:FAL-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FAL-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FAL-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/FAL-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 10281,
+   "gz": 2563
+  },
   "rating:GPR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
    "kind": "rating",
    "id": "GPR-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
@@ -361,6 +388,42 @@
    "bytes": 12765,
    "gz": 3172
   },
+  "rating:BLU-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BLU-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 764,
+   "gz": 431
+  },
+  "rating:BLU-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BLU-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 10690,
+   "gz": 2486
+  },
+  "rating:BLU-RegOutlet.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU-RegOutlet.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU-RegOutlet.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BLU-RegOutlet.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 21430,
+   "gz": 4976
+  },
+  "rating:BLU-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BLU-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BLU-RegulatingOutlets.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BLU-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 20494,
+   "gz": 4875
+  },
   "rating:FRN-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
    "kind": "rating",
    "id": "FRN-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
@@ -432,6 +495,69 @@
    "file": "ratings/DOR-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
    "bytes": 15214,
    "gz": 3561
+  },
+  "rating:DET-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DET-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DET-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/DET-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 742,
+   "gz": 422
+  },
+  "rating:DET-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DET-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DET-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/DET-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 9803,
+   "gz": 2359
+  },
+  "rating:DET-RegulatingOutlets-Upper.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "DET-RegulatingOutlets-Upper.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/DET-RegulatingOutlets-Upper.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/DET-RegulatingOutlets-Upper.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 66978,
+   "gz": 13881
+  },
+  "rating:BCL-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BCL-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BCL-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BCL-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 917,
+   "gz": 502
+  },
+  "rating:BCL-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "BCL-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/BCL-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/BCL-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 16847,
+   "gz": 3882
+  },
+  "rating:FOS-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FOS-Spillway.Elev-Forebay;Flow-Free.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FOS-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/FOS-Spillway.Elev-Forebay_Flow-Free.Standard.CENWP.json",
+   "bytes": 833,
+   "gz": 478
+  },
+  "rating:FOS-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "FOS-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/FOS-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796421083857,
+   "file": "ratings/FOS-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 14060,
+   "gz": 3471
   },
   "rating:USGS-14158050": {
    "kind": "rating",
