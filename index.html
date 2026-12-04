@@ -7,7 +7,7 @@
   <meta name="description" content="Willamette Valley Hydro Dispatch: a dashboard of South Willamette Valley reservoirs and rivers using live, provisional data from USGS and USACE. Not an official agency site.">
   <title>Willamette Valley Hydro Dispatch · Live USGS &amp; USACE data (provisional)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111315'/%3E%3Cpath d='M2 11c2-2 4 2 6 0s4 2 6 0' stroke='%2339d0e0' stroke-width='2' fill='none'/%3E%3Ccircle cx='8' cy='5' r='2' fill='%23ffb000'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=4c3d5ecae3">
+  <link rel="stylesheet" href="css/style.css?v=28640ace9f">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -127,11 +127,11 @@
       </div>
       <div class="panel ws-board" aria-label="Projects and gauges">
         <div class="ws-group">
-          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc" title="Pool minus what governs today: the rule curve, or the published injunction / IRRM target where that is lower (it supersedes the rule curve; marked INJ / IRRM)">vs tgt</span><span class="ws-hc" title="Pool rate of change, ft per hour: slope of the last 6 h of pool readings (+ rising, − falling)">ft/hr</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Inflow − outflow, cfs (+ filling, − drafting)">Net cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc" title="Water temperature, °F (USGS 00010) at the gauge just below the dam. Coloured against the published temperature target: amber outside it, red well above it.">Temp °F</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
+          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc" title="Pool minus what governs today: the rule curve, or the published injunction / IRRM target where that is lower (it supersedes the rule curve; marked INJ / IRRM)">vs tgt</span><span class="ws-hc" title="Pool rate of change, ft per hour: slope of the last 6 h of pool readings (+ rising, − falling)">ft/hr</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Inflow − outflow, cfs (+ filling, − drafting)">Net cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc" title="Water temperature below the dam, °F. Shaded by how far off its target.">Temp °F</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
           <ul class="ws-list" id="res-list" role="listbox" aria-label="Reservoirs"></ul>
         </div>
         <div class="ws-group">
-          <div class="ws-group-head ws-hrow ws-row-riv"><span></span><h2>River gauges</h2><span class="ws-hc">24 h</span><span class="ws-hc">Now</span><span class="ws-hc">Δ 24 h</span><span class="ws-hc" title="Gage height (USGS 00065), ft">Stage ft</span><span class="ws-hc" title="Water temperature, °F (USGS 00010). Coloured against the published temperature target where one applies: amber outside it, red well above it.">Temp °F</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
+          <div class="ws-group-head ws-hrow ws-row-riv"><span></span><h2>River gauges</h2><span class="ws-hc">24 h</span><span class="ws-hc">Now</span><span class="ws-hc">Δ 24 h</span><span class="ws-hc" title="Gage height (USGS 00065), ft">Stage ft</span><span class="ws-hc" title="Water temperature, °F">Temp °F</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
           <ul class="ws-list" id="riv-list" role="listbox" aria-label="River gauges"></ul>
         </div>
       </div>
@@ -225,45 +225,45 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/data.js?v=4c3d5ecae3"></script>
-  <script src="js/history.js?v=4c3d5ecae3"></script>
-  <script src="js/cwms-levels.js?v=4c3d5ecae3"></script>
-  <script src="js/temptargets.js?v=4c3d5ecae3"></script>
-  <script src="js/nwps.js?v=4c3d5ecae3"></script>
-  <script src="js/tdg.js?v=4c3d5ecae3"></script>
-  <script src="js/snotel.js?v=4c3d5ecae3"></script>
-  <script src="js/weather.js?v=4c3d5ecae3"></script>
-  <script src="js/hazards.js?v=4c3d5ecae3"></script>
-  <script src="js/outages.js?v=4c3d5ecae3"></script>
-  <script src="js/events.js?v=4c3d5ecae3"></script>
-  <script src="js/notify.js?v=4c3d5ecae3"></script>
-  <script src="js/teacup-core.js?v=4c3d5ecae3"></script>
-  <script src="js/zoom.js?v=4c3d5ecae3"></script>
-  <script src="js/layers.js?v=4c3d5ecae3"></script>
-  <script src="js/inflowfc.js?v=4c3d5ecae3"></script>
-  <script src="js/snowmelt.js?v=4c3d5ecae3"></script>
-  <script src="js/runoff.js?v=4c3d5ecae3"></script>
-  <script src="js/pastyears.js?v=4c3d5ecae3"></script>
-  <script src="js/ratings.js?v=4c3d5ecae3"></script>
-  <script src="js/ramps.js?v=4c3d5ecae3"></script>
-  <script src="js/drawdown.js?v=4c3d5ecae3"></script>
-  <script src="js/poolfc.js?v=4c3d5ecae3"></script>
-  <script src="js/views/tables.js?v=4c3d5ecae3"></script>
-  <script src="js/views/calc.js?v=4c3d5ecae3"></script>
-  <script src="js/schedule-core.js?v=4c3d5ecae3"></script>
-  <script src="js/minflows.js?v=4c3d5ecae3"></script>
-  <script src="js/schedule-score.js?v=4c3d5ecae3"></script>
-  <script src="js/schedule-engine.js?v=4c3d5ecae3"></script>
-  <script src="js/wateryear.js?v=4c3d5ecae3"></script>
-  <script src="js/schedule-inputs.js?v=4c3d5ecae3"></script>
-  <script src="js/views/schedule.js?v=4c3d5ecae3"></script>
-  <script src="js/views/sources.js?v=4c3d5ecae3"></script>
-  <script src="js/views/docs.js?v=4c3d5ecae3"></script>
-  <script src="js/outflowcheck.js?v=4c3d5ecae3"></script>
-  <script src="js/outflowest.js?v=4c3d5ecae3"></script>
-  <script src="js/views/outflowcheck.js?v=4c3d5ecae3"></script>
-  <script src="js/router.js?v=4c3d5ecae3"></script>
-  <script src="js/app.js?v=4c3d5ecae3"></script>
-  <script src="js/update-check.js?v=4c3d5ecae3"></script>
+  <script src="js/data.js?v=28640ace9f"></script>
+  <script src="js/history.js?v=28640ace9f"></script>
+  <script src="js/cwms-levels.js?v=28640ace9f"></script>
+  <script src="js/temptargets.js?v=28640ace9f"></script>
+  <script src="js/nwps.js?v=28640ace9f"></script>
+  <script src="js/tdg.js?v=28640ace9f"></script>
+  <script src="js/snotel.js?v=28640ace9f"></script>
+  <script src="js/weather.js?v=28640ace9f"></script>
+  <script src="js/hazards.js?v=28640ace9f"></script>
+  <script src="js/outages.js?v=28640ace9f"></script>
+  <script src="js/events.js?v=28640ace9f"></script>
+  <script src="js/notify.js?v=28640ace9f"></script>
+  <script src="js/teacup-core.js?v=28640ace9f"></script>
+  <script src="js/zoom.js?v=28640ace9f"></script>
+  <script src="js/layers.js?v=28640ace9f"></script>
+  <script src="js/inflowfc.js?v=28640ace9f"></script>
+  <script src="js/snowmelt.js?v=28640ace9f"></script>
+  <script src="js/runoff.js?v=28640ace9f"></script>
+  <script src="js/pastyears.js?v=28640ace9f"></script>
+  <script src="js/ratings.js?v=28640ace9f"></script>
+  <script src="js/ramps.js?v=28640ace9f"></script>
+  <script src="js/drawdown.js?v=28640ace9f"></script>
+  <script src="js/poolfc.js?v=28640ace9f"></script>
+  <script src="js/views/tables.js?v=28640ace9f"></script>
+  <script src="js/views/calc.js?v=28640ace9f"></script>
+  <script src="js/schedule-core.js?v=28640ace9f"></script>
+  <script src="js/minflows.js?v=28640ace9f"></script>
+  <script src="js/schedule-score.js?v=28640ace9f"></script>
+  <script src="js/schedule-engine.js?v=28640ace9f"></script>
+  <script src="js/wateryear.js?v=28640ace9f"></script>
+  <script src="js/schedule-inputs.js?v=28640ace9f"></script>
+  <script src="js/views/schedule.js?v=28640ace9f"></script>
+  <script src="js/views/sources.js?v=28640ace9f"></script>
+  <script src="js/views/docs.js?v=28640ace9f"></script>
+  <script src="js/outflowcheck.js?v=28640ace9f"></script>
+  <script src="js/outflowest.js?v=28640ace9f"></script>
+  <script src="js/views/outflowcheck.js?v=28640ace9f"></script>
+  <script src="js/router.js?v=28640ace9f"></script>
+  <script src="js/app.js?v=28640ace9f"></script>
+  <script src="js/update-check.js?v=28640ace9f"></script>
 </body>
 </html>
