@@ -2148,6 +2148,24 @@ async function links() {
   check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
 }
 
+// ---- Past-year outflow estimates (scripts/build-outflowest.js -> data/outflowest/YYYY.json) ----
+{
+  const OE = require('./scripts/build-outflowest.js'), dir = path.join(__dirname, 'data', 'outflowest');
+  const rows = [{ day: '2025-12-31', bestLopOut: 1, reported: 1 }, { day: '2026-01-01', bestLopOut: 1290.4, reported: 1200, bestDexIn: 1300.6, dexInUsace: 1250 }, { day: '2026-01-02', bestLopOut: null, reported: 1180, bestDexIn: null, dexInUsace: null }];
+  const f = OE.yearFile(2026, rows, '2026-12-04');
+  check(f.year === 2026 && f.days.join() === '2026-01-01,2026-01-02' && f.lopEst.join() === '1290,' && f.lopReported.join() === '1200,1180' && f.lopDiff.join() === '90,' && f.dexInEst[0] === 1301 && f.dexInDiff[0] === 51 && f.dexInUsace[1] === null,
+    'outflow estimates: a year file keeps only that year’s days; estimate, USACE and difference (estimate − USACE) in whole cfs, null where missing');
+  const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), files = fs.readdirSync(dir).filter((x) => /^\d{4}\.json$/.test(x));
+  const bad = idx.years.filter((y) => {
+    const g = JSON.parse(fs.readFileSync(path.join(dir, y + '.json'), 'utf8')), n = g.days.length, keys = ['lopEst', 'lopReported', 'lopDiff', 'dexInEst', 'dexInUsace', 'dexInDiff'];
+    return g.year !== y || n < 300 || !keys.every((k) => g[k].length === n) || g.days[0] !== y + '-01-01' || g.lopEst.filter((v) => v != null).length < 0.9 * n ||
+      !g.lopDiff.every((d, i) => d == null || d === g.lopEst[i] - g.lopReported[i]);
+  });
+  check(idx.years.length >= 12 && idx.years[0] <= 2015 && files.length === idx.years.length && !bad.length, 'outflow estimates: ' + idx.years.length + ' years published (' + idx.years[0] + '–' + idx.years[idx.years.length - 1] + '), each complete and consistent' + (bad.length ? ' — bad: ' + bad.join() : ''));
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'schedule-backtest.yml'), 'utf8');
+  check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
