@@ -1093,15 +1093,14 @@
     });
   }
   function oestFor(p) { return p && p.code === 'LOP' && oest.r && oest.r.est != null ? oest.r : null; }
-  // Dexter inflow estimate (same windows): best LOP release + local inflow between the dams, vs USACE's computed DEX inflow.
+  // Dexter inflow estimate (same trailing windows): best LOP release + local inflow between the dams, vs USACE's computed DEX inflow.
   function oestDex(p) { return p && p.code === 'DEX' && oest.r && oest.r.dex && oest.r.dex.est != null ? oest.r.dex : null; }
   function oestDexTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
     return 'Est. inflow ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
-      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
+      '\n' + Math.round((r.t1 - r.t0) / 3600e3) + '-h trend to ' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
-
-  // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two 6-h means differ.
+  // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two window means differ.
   // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
   function oestPair(out, r, small) {
     var est = '<span class="oe-l oe-est' + (r.abnormal ? ' oe-bad' : '') + '" style="--oe:' + r.tint.toFixed(2) + '">';
@@ -1111,7 +1110,7 @@
   function oestTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
     return 'Est. release ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
-      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
+      '\n' + (r.changed != null ? 'changed ' + hm(r.changed) + ' · 3-h trend' : '3-h trend to ' + hm(r.t1)) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
 
   // ---- Readouts ------------------------------------------------------------

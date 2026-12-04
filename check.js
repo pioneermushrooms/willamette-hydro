@@ -1674,10 +1674,10 @@ async function links() {
     const ser = (step, f) => { const t = [], v = []; for (let x = t0; x <= now0; x += step) { t.push(x); v.push(f(x)); } return { t, v }; };
     const base = (rep) => ({ reported: ser(H1, rep), dexo: ser(H1 / 4, () => 2000), mf: ser(H1 / 4, () => 900), hc: ser(H1 / 4, () => 900), dexElev: ser(H1 / 4, () => 690), dexRating: { xs: [600, 700], ys: [0, 100000] } });
     const steady = OE.latest(base(() => 2080), now0);
-    check(steady && steady.est === 2000 && Math.abs(steady.rep - 2080) < 1e-9 && Math.abs(steady.diff - 80) < 1e-9 && Math.abs(steady.usual - 80) < 1e-9 && Math.abs(steady.dev) < 1e-9 && !steady.abnormal && steady.t1 <= now0 && (steady.t0 - 8 * H1) % (6 * H1) === 0 && steady.n > 100,
-      'outflow est.: 6-h best estimate (DEXO + ΔS Dexter − local) vs the reported mean over the same PST-aligned window; usual 30-day offset; no flag at the usual offset');
+    check(steady && steady.est === 2000 && Math.abs(steady.rep - 2080) < 1e-9 && Math.abs(steady.diff - 80) < 1e-9 && Math.abs(steady.usual - 80) < 1e-9 && Math.abs(steady.dev) < 1e-9 && !steady.abnormal && steady.t1 - steady.t0 === 3 * H1 && steady.t1 % (15 * 60e3) === 0 && steady.t1 === Date.UTC(2026, 11, 3, 20, 0) && steady.n > 700 && steady.changed === null && steady.w === 1,
+      'outflow est.: 3-h best estimate (DEXO + storage slope − local) every 15 min, up to the last forebay reading; same-window reported mean; usual 30-day offset; no flag at the usual offset');
     const jump = OE.latest(base((t) => (t > now0 - 14 * H1 ? 2480 : 2080)), now0);
-    check(jump.abnormal && Math.abs(jump.dev - 400) < 1 && jump.lim === 250 && jump.tint === 1, 'outflow est.: a 400 cfs departure from the usual offset (> 250 cfs flag threshold) is abnormal');
+    check(jump.abnormal && Math.abs(jump.dev - 400) < 1 && jump.lim === 250 && jump.tint === 1, 'outflow est.: a 400 cfs departure from the usual offset (> 250 cfs flag threshold), sustained over an hour, is abnormal');
     check(OE.tint(0) === 0 && OE.tint(50) === 0.0625 && OE.tint(100) === 0.25 && OE.tint(-200) === 1 && OE.tint(350) === 1 && OE.tint(null) === 0,
       'outflow est.: colour weight (|d|/200)²: quiet at the usual 0–100 cfs, full amber at 200 cfs');
     check(OE.latest({ reported: null, dexo: null, dexElev: null, dexRating: null }, now0) === null, 'outflow est.: nothing when the data is missing');
@@ -1686,11 +1686,43 @@ async function links() {
     const withDex = (din) => Object.assign(base(() => 2080), { mf: ser(H1 / 4, () => 1432), hc: ser(H1 / 4, () => 900), dexIn: ser(H1 / 4, din) });
     const dq = OE.latest(withDex(() => 2100), now0), C0 = require('./js/outflowcheck.js').CONFIG;
     check(dq.dex && Math.abs(dq.est - (2000 - C0.areas.betweenToDexo)) < 1e-9 && Math.abs(dq.dex.local - C0.areas.betweenDams) < 1e-9 && Math.abs(dq.dex.est - (dq.est + C0.areas.betweenDams)) < 1e-9 &&
-      Math.abs(dq.dex.est - dq.dex.estDex) < 1e-9 && Math.abs(dq.dex.rep - 2100) < 1e-9 && Math.abs(dq.dex.diff - (2100 - dq.dex.est)) < 1e-9 && Math.abs(dq.dex.dev) < 1e-9 && !dq.dex.abnormal && dq.dex.t0 === dq.t0,
-      'outflow est.: Dexter inflow = LOP release + local inflow between the dams, vs USACE DEX computed inflow over the same 6-h window');
+      Math.abs(dq.dex.est - dq.dex.estDex) < 1e-9 && Math.abs(dq.dex.rep - 2100) < 1e-9 && Math.abs(dq.dex.diff - (2100 - dq.dex.est)) < 1e-9 && Math.abs(dq.dex.dev) < 1e-9 && !dq.dex.abnormal && dq.dex.t1 - dq.dex.t0 === 3 * H1 && dq.dex.t1 <= dq.t1,
+      'outflow est.: Dexter inflow = LOP release + local inflow between the dams, vs USACE DEX computed inflow over the same 3-h window (older: that series is a 6-h trailing mean)');
     const dj = OE.latest(withDex((t) => (t > now0 - 11 * H1 ? 2500 : 2100)), now0);
     check(dj.dex.abnormal && dj.dex.tint === 1 && !dj.abnormal && OE.latest(base(() => 2080), now0).dex === null,
       'outflow est.: Dexter inflow judged against its own usual offset (abnormal on a 400 cfs jump; the LOP pair unaffected); no Dexter pair without USACE DEX inflow');
+    // A release step: Lookout Point goes 2,000 -> 3,000 cfs at T; Dexter passes 2,000 and stores the rest. USACE's hour
+    // ending T + 1 h shows the step; from then the estimate is anchored to it (reported − usual offset, 0 here) and
+    // blends into the post-step mass balance, so it sits at ~3,000 from T + 1 h instead of creeping up over 3 h.
+    {
+      const T = Math.floor((now0 - 10 * H1) / 9e5) * 9e5, R0 = { xs: [600, 700], ys: [0, 100000] };   // 1,000 ac-ft per ft
+      const lev = (t) => 690 + (t > T ? (t - T) / 1000 * 1000 / 43560 / 1000 : 0);   // +1,000 cfs into storage
+      const dd = { reported: ser(H1, (t) => (t - H1 / 2 > T ? 3000 : 2000)), dexo: ser(H1 / 4, () => 2000), mf: ser(H1 / 4, () => 900), hc: ser(H1 / 4, () => 900), dexElev: ser(H1 / 4, lev), dexRating: R0 };
+      const L = (h) => OE.latest(dd, T + h * H1);   // the records run on past it: the window ends at T + h
+      const e = [0.5, 1.25, 1.5, 2, 3, 4].map((h) => L(h)), ts = OE.steps(dd.reported)[0].ts;   // the reported hours end at :10 here
+      check(e[0].est < 2700 && e[0].changed === null && e.slice(1).every((x) => Math.abs(x.est - 3000) < 40) && e.slice(1, 5).every((x) => x.changed === ts) && e[5].changed === null && !e.some((x) => x.abnormal),
+        'outflow est.: after a 1,000 cfs release step the estimate jumps to the new level once USACE reports the hour (anchor), stays there as the mass balance takes over, and says "changed" until the window clears the step (est ' + e.map((x) => Math.round(x.est)).join(', ') + ')');
+      check(OE.steps({ t: [0, H1, 2 * H1, 3 * H1], v: [1000, 1150, 1400, 1400] }).length === 1 && OE.steps({ t: [0, H1, 2 * H1, 3 * H1], v: [1000, 1150, 1400, 1400] })[0].ts === H1,
+        'outflow est.: a step is a change of ≥ 200 cfs between consecutive reported hours (dated to the start of the new hour)');
+    }
+    // One stretch of real data (Oct 10 – Nov 25 2026): hourly over the last 10 days, the estimate tracks USACE's reported
+    // release within ~115 cfs of the usual offset and flags only sustained departures; the newest window ends ≤ 1 h
+    // before the data does (6-h blocks: up to 6 h + more).
+    {
+      const fx = require('./data/outflowcheck/fast-40d.json'), S = (x) => ({ t: x.t.map((m) => x.t0 + m * 60000), v: x.v });
+      const dd = { dexo: S(fx.dexo), dexElev: S(fx.dexElev), reported: S(fx.reported), dexRating: fx.dexRating }, end = Date.parse('2026-11-25T08:00:00Z');
+      const devs = [], flagged = [];
+      for (let t = end - 10 * 864e5; t <= end; t += H1) { const x = OE.latest(dd, t); if (!x || x.dev == null) continue; devs.push(Math.abs(x.dev)); if (x.abnormal) flagged.push(new Date(x.t1).toISOString().slice(5, 13)); }
+      devs.sort((p, q) => p - q);
+      const mae = devs.reduce((a, x) => a + x, 0) / devs.length, last = OE.latest(dd, end);
+      check(devs.length >= 230 && mae < 125 && flagged.length <= 12 && flagged.every((k) => /^11-2[0345]/.test(k)) && end - last.t1 <= 1.5 * H1 && last.unc > 150 && last.unc < 260,
+        'outflow est. (real data): MAE ' + Math.round(mae) + ' cfs about the usual offset (hourly, 10 days); ' + flagged.length + ' flagged hours, all in two sustained departures; newest window ends ' + Math.round((end - last.t1) / 60e3) + ' min before the data; ± ' + Math.round(last.unc) + ' cfs');
+    }
+    {
+      const appT = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+      check(!/6-h mean/.test(appT) && /'changed ' \+ hm\(r\.changed\) \+ ' · 3-h trend' : '3-h trend to ' \+ hm\(r\.t1\)/.test(appT) && /-h trend to ' \+ hm\(r\.t1\)/.test(appT),
+        'outflow est.: tooltips say "changed hh:mm · 3-h trend" after a release step, else "3-h trend to hh:mm" (no 6-h blocks left)');
+    }
     const appD = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), tipD = appD.slice(appD.indexOf('function oestDexTip'), appD.indexOf('\n  }', appD.indexOf('function oestDexTip')));
     check(/p\.code === 'DEX' && oest\.r && oest\.r\.dex/.test(appD) && (tipD.match(/\\n/g) || []).length === 1 && /cw\(C\.series\.dexIn, 'cfs'\)\.then\(null/.test(appD),
       'outflow est.: Dexter pair on the DEX row and readout only; tooltip of two lines; DEX inflow fetched with the same lazy load (optional)');
@@ -1994,4 +2026,18 @@ async function links() {
     'forecast archive: ' + all.length + ' issuances in ' + files.join(', ') + ' (backfilled from the committed copies since 2026-11-27), no duplicates, each in its month file, index = newest per project');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
   check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
+}
+
+// ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
+{
+  const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    if (e.name === '.git' || e.name === 'node_modules') return;
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p); else if (exts.test(e.name) && /^(<{7}|>{7}) /m.test(fs.readFileSync(p, 'utf8'))) bad.push(path.relative(__dirname, p));
+  });
+  walk(__dirname);
+  check(!bad.length, 'no merge conflict markers in tracked files' + (bad.length ? ': ' + bad.join(', ') : ''));
+  const srcs = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').match(/<script src="([^"?]+)/g) || []);
+  check(srcs.length === new Set(srcs).size, 'index.html loads each script once (' + srcs.length + ' tags)');
 }
