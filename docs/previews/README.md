@@ -15,10 +15,10 @@ real CWMS temperature-target levels (fixture). Before = origin/main.
     agency band (lo and hi), or the TMDL hi only.
   - **Gage height below dam (ft).** Dams that release into a pool (Detroit, Lookout Point, Green Peter) say "No gage
     below … (it releases into a pool)".
-- **Water-supply class**: shown after the year in the legend where known (today only 2026: "insufficient", in amber).
-  More years appear as the schedule session backfills them.
+- **Water-supply class**: shown after each year in the legend, e.g. "2026 · insufficient" (amber for insufficient /
+  deficit), from data/schedule/wateryear.json (1975–2026, merged from `claude/schedule-wy-backfill`).
 - **Not yet**, waiting on other sessions: turbidity (data), the LOP release / DEX inflow estimates (a daily file from
-  data), snowpack (SNOTEL ranges, data), and the water-supply class for past years (schedule backfill).
+  data), and snowpack (SNOTEL ranges, data).
 
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 

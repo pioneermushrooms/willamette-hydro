@@ -105,12 +105,13 @@
     parts.forEach(function (q) { Object.keys(q).forEach(function (k) { if (k === 'errors') o.errors = o.errors.concat(q.errors || []); else o[k] = q[k]; }); });
     return o;
   }
-  // Water-supply class per year (scores.json waterYear.years), loaded once: { 2026: { designation, status } }.
+  // Water-supply class per year (data/schedule/wateryear.json, 1975 on), loaded once: { 2026: { designation, af, n } }.
   var wyYears = null;
   function wyLoad() {
-    if (wyYears || !H.scheduleScores) return;
+    if (wyYears) return;
     wyYears = {};
-    H.scheduleScores.load().then(function (j) { wyYears = (j && j.waterYear && j.waterYear.years) || {}; rerender(); }, function () { /* no labels */ });
+    fetch('data/schedule/wateryear.json?t=' + Math.floor(Date.now() / 3600e3), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { wyYears = (j && j.years) || {}; rerender(); }, function () { /* no labels */ });
   }
   // Water-temperature target (°F) on the reference year's calendar, one value per day: [{ f, lo, hi }].
   function tempBand(code, cy) {
@@ -478,7 +479,7 @@
     s += '</svg>';
 
     wyLoad();
-    var wyOf = function (y) { var w = wyYears && wyYears[y]; return w && w.designation ? ' <span class="py-wy' + (w.designation === 'insufficient' || w.designation === 'deficit' ? ' dry' : '') + '" title="Water supply ' + y + ': ' + esc(w.designation) + (w.status === 'provisional' ? ' (provisional)' : '') + '">' + esc(w.designation) + '</span>' : ''; };
+    var wyOf = function (y) { var w = wyYears && wyYears[y]; return w && w.designation ? ' · <span class="py-wy' + (w.designation === 'insufficient' || w.designation === 'deficit' ? ' dry' : '') + '" title="Water supply ' + y + ' (mid-May storage, approx.)">' + esc(w.designation) + '</span>' : ''; };
     var leg = shown.map(function (d) { return '<span><i class="yr-key yr-c' + yearSlot(d.y) + '"></i>' + d.y + wyOf(d.y) + '</span>'; });
     leg.push('<span><i class="yr-key-rule"></i>dashed: that year’s rule curve</span>');
     if (hasStats) leg.push('<span><i class="lg-p95"></i>' + bandName + ' p05–p95</span><span><i class="lg-p75"></i>p25–p75</span>' + (ser.statsMin && ser.statsMin.length ? '<span><i class="lg-minmax"></i>min / max on record</span>' : ''));
