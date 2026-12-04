@@ -15,8 +15,10 @@
  * The month file is rewritten whole each time (it stays small: ~13 projects × ~4 issuances a day × ~40 pairs).
  * NWRFC publishes no archive of past forecast series (checked 2026-12-04: textPlot.cgi and xml.cgi return only the
  * current issuance; the downloads page has no forecast archive). Its per-station verification table,
- * https://www.nwrfc.noaa.gov/verification/verify_table.cgi?id=<LID>, lists each past issuance's error by lead time
- * (6–240 h, height or discharge, date range) — forecast = observed + error — a possible backfill, not used yet.
+ * https://www.nwrfc.noaa.gov/verification/verify_table.cgi?id=<LID>&type=DISCHARGE&sdate=YYYY-MM-DD&edate=YYYY-MM-DD,
+ * serves past months (~2.5 min a request) but cannot rebuild the forecasts (checked 2026-12-04 against this archive):
+ * its cells do not line up with the lead-time columns (half are 0 or a repeated −observed, the rest shifted), so
+ * forecast = observed + error does not reproduce the copied forecasts. The archive therefore starts 2026-11-27.
  * The archive was seeded with --from-git from the copies committed since 2026-11-27.
  */
 'use strict';
