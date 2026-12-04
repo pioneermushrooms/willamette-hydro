@@ -5,6 +5,7 @@ const B = W.BASINS, codes = Object.keys(B);
 const lat = [], lon = [];
 codes.forEach((c) => B[c].pts.forEach((p) => { lat.push(p[0]); lon.push(p[1]); }));
 const range = [['2025-11-15', '2026-03-31'], ['2026-04-01', '2026-07-31'], ['2026-08-01', '2026-12-02']];
+const skip = { 'prev 2025-11-15': true };
 const SIX = 6 * 3600;
 async function get(url) { const r = await fetch(url); const t = await r.text(); if (!r.ok) throw new Error(r.status + ' ' + t.slice(0, 200)); return JSON.parse(t); }
 function sixHourly(arr, vars) {   // arr: one result per point -> { CODE: { t0, v: { var: [...] } } }
@@ -29,13 +30,14 @@ function sixHourly(arr, vars) {   // arr: one result per point -> { CODE: { t0, 
   const pts = 'latitude=' + lat.join(',') + '&longitude=' + lon.join(',');
   const apis = [
     ['prev', 'https://previous-runs-api.open-meteo.com/v1/forecast', 'precipitation,precipitation_previous_day1,precipitation_previous_day2,precipitation_previous_day3,precipitation_previous_day4,freezing_level_height,freezing_level_height_previous_day2,temperature_2m'],
-    ['hist', 'https://historical-forecast-api.open-meteo.com/v1/forecast', 'precipitation,freezing_level_height,temperature_2m'],
     ['era5', 'https://archive-api.open-meteo.com/v1/archive', 'precipitation,temperature_2m']
   ];
   for (const [key, base, vars] of apis) for (const [a, b] of range) {
+    if (skip[key + ' ' + a]) continue;
+    console.log('START ' + key + ' ' + a + ' ' + new Date().toISOString());
     const url = base + '?' + pts + '&hourly=' + vars + '&precipitation_unit=inch&temperature_unit=fahrenheit&timeformat=unixtime&timezone=GMT&start_date=' + a + '&end_date=' + b;
     try { const j = await get(url); const arr = Array.isArray(j) ? j : [j]; console.log('RAIN ' + JSON.stringify({ api: key, from: a, to: b, data: sixHourly(arr, vars.split(',')) })); }
     catch (e) { console.log('RAIN-FAIL ' + key + ' ' + a + ' ' + e.message); }
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, 1000));
   }
 })();
