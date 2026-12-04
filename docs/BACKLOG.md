@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the Compare view (branch `claude/ui-compare`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, built on `claude/schedule-pool-forecast`; previews in docs/previews/README.md): merge after the schedule branch — (area: owner)
 - [ ] Draw the pool forecast on the trend recorder: `HYDRO.poolFc.load()` (skill) then `project(code, now, { rating, pool, out, inflow, fc: HYDRO.inflowFc project entry, skill, schedule?, scheduleT0? })` → { t, v, lo, hi, basis, horizon, src, scenario }; null = no line (no skill that season). Show `basis` and the band; the band is lopsided in the wet season (storms push the pool above the line) — (area: ui)
 - [ ] Draw the pool forecast on the trend recorder: `HYDRO.poolFc.load()` (skill) then `project(code, now, { rating, pool, poolHist (pool record covering 24 h back, for the trend), out, inflow, fc: HYDRO.inflowFc project entry, fcIssued, rain: HYDRO.weather basin series, pack?, skill, schedule?, scheduleT0? })` → { t, v, lo, hi, basis { release, inflowSrc, issued, line, text }, horizon, parts, scenario }; null = no line (no skill that season). Show `basis` and the band; the band is lopsided in the wet season (storms push the pool above the line) — (area: ui)

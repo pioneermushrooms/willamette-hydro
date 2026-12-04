@@ -1,13 +1,28 @@
 # Previews
 
-## Compare view — mockup (branch `claude/ui-compare`, prototype for design review)
+## Compare view (branch `claude/ui-compare`, for review)
 
-Mock: live CWMS pools and flows, and a storm in the rain forecast. Six sites: `#/compare?s=DET,GPR,LOP,CGR,FOS,HCR`.
-The crosshair is at Thu 06:59.
+Mock: live CWMS pools and flows, a storm in the rain forecast, and a flow peak at Jasper. URL
+`#/compare?s=DET,GPR,LOP,CGR,FOS,JASPER`, crosshair over the first panel.
 
-| Desktop (1280 px) | Phone (390 px) |
-|---|---|
-| ![](compare-mock-desktop.png) | ![](compare-mock-phone.png) |
+| Desktop, 3 d | Phone (390 px) | One panel, 30 d |
+|---|---|---|
+| ![](compare-desktop.png) | ![](compare-phone.png) | ![](compare-30d-panel.png) |
+
+- **Navigation:** a separate page, `#/compare`, with a Compare link in the top nav; the Overview is unchanged.
+- **Sites:** chips for the 13 dams and the river gauges, up to 8 at once. The choice is kept in the URL (bookmarkable)
+  and in the browser.
+- **Range and legend:** 24 h / 3 d / 7 d / 30 d, with one shared legend.
+- **Reservoir panel:** pool, with the rule curve (or "RULE 819.6 ft ↑" at the edge when out of range, as on the trend
+  chart) and the pool forecast dashed with its band. Under it an inflow / outflow strip and basin rain (forecast faded).
+  Each strip's top value and unit sit at the left margin, clear of the pool axis.
+- **River panel:** flow, with the NWS action flow at the edge when out of range, and a gage-height strip.
+- **Header:** labelled current values (Pool · vs rule · In · Out · Rain past 24 h → next 24 h). Under the crosshair it
+  shows the values at that time.
+- **Shared crosshair:** follows the mouse, touch, or ← → on a focused panel. The panel title opens the trend recorder.
+- **Speed:** 24 h – 7 d use only data the Overview already loads and redraw on its 3-min poll. 30 d fetches per site,
+  cached for 30 min. Panels draw at their own width, and only when on screen (the phone shot shows the lower two
+  still waiting).
 
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 

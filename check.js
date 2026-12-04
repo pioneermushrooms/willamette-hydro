@@ -2161,3 +2161,23 @@ async function links() {
   const srcs = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').match(/<script src="([^"?]+)/g) || []);
   check(srcs.length === new Set(srcs).size, 'index.html loads each script once (' + srcs.length + ' tags)');
 }
+
+// ---- Compare view (#/compare, js/views/compare.js) ----
+{
+  const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const D = require('./js/data.js'), ctx = { HYDRO: { projects: D.projects, stations: D.stations }, Intl, Date, Math, JSON, Number, String, Object, Array, isFinite };
+  ctx.self = ctx; vm.runInNewContext(src, ctx);
+  const C = ctx.HYDRO.views.compare;
+  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'DET,LOP,JASPER' && C._readSites('#/compare', '["CGR","FOS"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'DET,GPR,LOP,CGR' &&
+    C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 8 && Object.keys(C.SITES).length === 13 + D.stations.length,
+    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, at most 8), else localStorage, else DET / GPR / LOP / CGR; 13 projects + river gauges offered');
+  const s1 = C._scale([768.3, 768.5], [819.6], 1), s2 = C._scale([355.2, 355.25], [353.5], 1);
+  check(s1.hi - s1.lo < 1.3 && !s1.inRef && s2.inRef && s2.lo < 353.5, 'compare: panel scale as the trend chart — data first (1 ft minimum), the rule curve only within 3× the data span');
+  const t0 = Date.parse('2026-12-01T08:00:00Z'), tk3 = C._ticks(t0, t0 + 3 * 864e5), tk1 = C._ticks(t0, t0 + 864e5);
+  check(tk3.length === 4 && tk3.every((k) => (k.t - t0) % 864e5 === 0) && tk1.length === 5 && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(tk1[0].lab) && tk1[1].lab === '6:00',
+    'compare: time ticks at Pacific midnights (3 d) or every 6 h (24 h)');
+  check(/var ROUTES = \['overview', 'compare',/.test(fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8')) && /<a href="#\/compare" data-route="compare">Compare<\/a>/.test(idx) && /data-view="compare"/.test(idx) &&
+    idx.indexOf('js/views/compare.js') > idx.indexOf('js/data.js') && /poolForecast: function \(id, until\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')) &&
+    /IntersectionObserver/.test(src) && /hydro:data/.test(src) && /wx: state\.wx/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
+    'compare: own route and nav link; panels drawn on screen only, redrawn on the 3-min poll from the shared live data (snapshot, weather), pool forecast from the trend chart');
+}

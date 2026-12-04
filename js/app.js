@@ -2001,7 +2001,10 @@
     ]).then(function (r) {
       var f = r[3] && r[3].projects && r[3].projects[code];
       pfIn[code] = { at: Date.now(), data: { at: Date.now(), skill: r[0], rating: r[1], rain: r[2], fc: f && f.t ? { t: f.t, v: f.v } : null, fcIssued: f ? f.issued : null } };
-    }, function () { pfIn[code] = { at: Date.now(), data: null }; }).then(function () { if (state.geom && state.geom.M.e.code === code) renderChart(false); });
+    }, function () { pfIn[code] = { at: Date.now(), data: null }; }).then(function () {
+      if (state.geom && state.geom.M.e.code === code) renderChart(false);
+      try { document.dispatchEvent(new CustomEvent('hydro:poolfc', { detail: { code: code } })); } catch (e) { /* old browsers */ }
+    });
     return c ? c.data : null;
   }
   // Projection clipped to the forecast zone: { t, v, lo, hi, horizon, basis, parts } or null.
@@ -3108,6 +3111,8 @@
 
   // Lets other pages open a point in the Trend Recorder.
   H.trend = {
+    // Pool forecast for the Compare view (same inputs and projection as the trend chart), clipped at `until`.
+    poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);
