@@ -1,17 +1,87 @@
 {
-  "site": "https://pioneermushrooms.github.io/willamette-hydro/",
-  "release": { "pct": 0.20, "cfs": 200, "lookbackHours": 3, "quietHours": 3 },
-  "rain": {
-    "in24": 1.0, "in72": 2.0, "rearmFrac": 0.5,
-    "basins": {
-      "Middle Fork Willamette": ["HCR", "LOP", "FAL"],
-      "Coast Fork / Row River": ["COT", "DOR"],
-      "McKenzie": ["CGR", "BLU"],
-      "Long Tom": ["FRN"],
-      "North Santiam": ["DET"],
-      "South Santiam": ["GPR", "FOS"]
-    }
+ "site": "https://pioneermushrooms.github.io/willamette-hydro/",
+ "release": {
+  "lookbackHours": 3,
+  "quietHours": 3
+ },
+ "defaults": {
+  "release": {
+   "on": true,
+   "pct": 0.2,
+   "cfs": 200,
+   "meanHours": 1
   },
-  "flood": { "category": "action", "days": 5 },
-  "maxPerRun": 8
+  "net": {
+   "on": false,
+   "cfs": 2000,
+   "holdHours": 2,
+   "meanHours": 1
+  },
+  "netAccel": {
+   "on": false,
+   "cfsPerHour": 300,
+   "hours": 3,
+   "meanHours": 1
+  }
+ },
+ "projects": {
+  "BLU": {
+   "net": {
+    "on": true,
+    "cfs": 100
+   }
+  },
+  "DET": {
+   "release": {
+    "meanHours": 24
+   }
+  },
+  "GPR": {
+   "release": {
+    "meanHours": 24
+   }
+  },
+  "LOP": {
+   "release": {
+    "meanHours": 24
+   }
+  }
+ },
+ "rain": {
+  "in24": 1.0,
+  "in72": 2.0,
+  "rearmFrac": 0.5,
+  "basins": {
+   "Middle Fork Willamette": [
+    "HCR",
+    "LOP",
+    "FAL"
+   ],
+   "Coast Fork / Row River": [
+    "COT",
+    "DOR"
+   ],
+   "McKenzie": [
+    "CGR",
+    "BLU"
+   ],
+   "Long Tom": [
+    "FRN"
+   ],
+   "North Santiam": [
+    "DET"
+   ],
+   "South Santiam": [
+    "GPR",
+    "FOS"
+   ]
+  },
+  "overrides": {}
+ },
+ "flood": {
+  "category": "action",
+  "days": 5,
+  "overrides": {}
+ },
+ "maxPerRun": 8
 }

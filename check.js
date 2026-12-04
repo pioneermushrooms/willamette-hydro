@@ -2167,7 +2167,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 // ---- Phone alerts via ntfy (scripts/alerts.js, .github/workflows/alerts.yml, data/alerts/) ----
 {
   const AL = require('./scripts/alerts.js'), W = require('./js/weather.js');
-  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
+  const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), { projects: {} });   // hourly rules (no per-project overrides)
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'fixture.json'), 'utf8')), now = Date.parse(fx.now), HR = 3600e3;
   const names = AL.namesFrom(H), ev = (inp, st, t) => AL.evaluate(inp, st, cfg, t, names, W.localArea);
   const a = ev(fx.inputs, {}, now), keys = a.msgs.map((m) => m.key).sort().join(',');
@@ -2237,6 +2237,52 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(idx.years.length >= 12 && idx.years[0] <= 2015 && files.length === idx.years.length && !bad.length, 'outflow estimates: ' + idx.years.length + ' years published (' + idx.years[0] + '–' + idx.years[idx.years.length - 1] + '), each complete and consistent' + (bad.length ? ' — bad: ' + bad.join() : ''));
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'schedule-backtest.yml'), 'utf8');
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
+}
+
+// ---- Alerts v2: per-project config, net flow, net acceleration, backtest (scripts/alerts.js, scripts/alerts-backtest.js) ----
+{
+  const AL = require('./scripts/alerts.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3;
+  const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), nf = AL.normalize(cfgFile);
+  check(!nf.warnings.length && AL.eff(nf.cfg, 'net', 'BLU').on === true && AL.eff(nf.cfg, 'net', 'BLU').cfs === 100 && AL.eff(nf.cfg, 'net', 'LOP').on === false &&
+    AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6,
+    'alerts v2: config = defaults + per-project overrides (BLU net ±100 cfs on; LOP / GPR / DET releases on 24-h means), no warnings');
+  const old = AL.normalize({ release: { pct: 0.3, cfs: 400, lookbackHours: 3, quietHours: 3 }, rain: { in24: 1.5 } }), bad = AL.normalize({ defaults: { net: { cfs: -1, on: 'yes', bogus: 1 } }, projects: { xx: {}, BLU: { net: { holdHours: 2.5 } } }, flood: { category: 'severe' } });
+  check(old.cfg.defaults.release.pct === 0.3 && old.cfg.defaults.release.cfs === 400 && old.cfg.rain.in24 === 1.5 && !old.warnings.length &&
+    bad.warnings.length === 6 && bad.cfg.defaults.net.cfs === 2000 && bad.cfg.defaults.net.on === false && AL.eff(bad.cfg, 'net', 'BLU').holdHours === 2 && bad.cfg.flood.category === 'action' &&
+    AL.normalize(null).cfg.defaults.release.on === true && AL.normalize('junk').warnings.length === 1,
+    'alerts v2: old flat config still read; bad fields fall back to defaults with a warning (never a crash)');
+  // Net flow: in 240, out 350 for 2 hours -> one alert; again only after it recovers to < 50 cfs.
+  const t0 = Date.UTC(2026, 11, 4, 0), ser = (vals) => ({ t: vals.map((_, i) => t0 + i * HR), v: vals });
+  const cfgN = AL.normalize({ defaults: { release: { on: false }, net: { on: true, cfs: 100, holdHours: 2 } }, rain: { basins: {} } }).cfg, nm = { BLU: { name: 'Blue River', id: 'blue-river' } };
+  const inp = (outs, ins, el) => ({ release: { BLU: ser(outs) }, inflow: { BLU: ser(ins) }, elev: { BLU: ser(el || outs.map((_, i) => 1340 - 0.05 * i)) } });
+  const nowN = t0 + 5 * HR + 60e3;
+  const n1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), {}, cfgN, nowN, nm);
+  const n0 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 300, 300, 238]), {}, cfgN, nowN, nm);
+  const n2 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), n1.state, cfgN, nowN + HR, nm);
+  check(n1.msgs.length === 1 && n1.msgs[0].message === 'Blue River net −112 cfs (in 238, out 350) · drafting ~0.05 ft/hr' && n1.state['net:BLU'].net === -112 && n0.msgs.length === 0 && n2.msgs.length === 0,
+    'alerts v2: net alert after 2 h beyond ±100 cfs, with in / out and the pool trend; not repeated — got ' + (n1.msgs[0] && n1.msgs[0].message));
+  const n3 = AL.evaluate(inp([350, 350, 350, 350, 350, 350, 350], [238, 238, 238, 238, 238, 310, 320]), n1.state, cfgN, nowN + HR, nm);
+  check(n3.state['net:BLU'].active === false && n3.msgs.length === 0, 'alerts v2: the net alert re-arms when |net| drops below half the threshold');
+  const cfgA = AL.normalize({ defaults: { release: { on: false }, netAccel: { on: true, cfsPerHour: 40, hours: 3 } }, rain: { basins: {} } }).cfg;
+  const a1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [370, 370, 370, 330, 280, 240]), {}, cfgA, nowN, nm);
+  check(a1.msgs.length === 1 && a1.msgs[0].message === 'Blue River net falling fast: +20 → −110 cfs in 3 h (inflow dropping)' && a1.state['netAccel:BLU'].rate === -43,
+    'alerts v2: net acceleration alert names the change and its cause — got ' + (a1.msgs[0] && a1.msgs[0].message));
+  // Release on 24-h means: hourly peaking (0 / 3,000) is quiet; a change in the daily mean alerts.
+  const peak = []; for (let i = 0; i < 60; i++) peak.push(i % 24 < 12 ? 3000 : 0);
+  const step = peak.map((v, i) => (i >= 36 ? v + 1000 : v));
+  const cfgR = AL.normalize({ defaults: { release: { on: true, pct: 0.2, cfs: 200, meanHours: 24 } }, rain: { basins: {} } }).cfg, nowR = t0 + 59 * HR + 60e3;
+  const lop = { LOP: { name: 'Lookout Point', id: 'lookout-point' } };
+  const r24a = AL.evaluate({ release: { LOP: ser(peak) } }, {}, cfgR, nowR, lop), r24b = AL.evaluate({ release: { LOP: ser(step) } }, {}, cfgR, nowR, lop);
+  check(r24a.msgs.length === 0 && r24b.msgs.length === 1 && /Lookout Point release 1,500 → 2,\d{3} cfs \(24-h mean, /.test(r24b.msgs[0].message),
+    'alerts v2: release on 24-h means ignores hourly peaking and catches a change in the daily mean — got ' + (r24b.msgs[0] && r24b.msgs[0].message));
+  // Backtest file: per project, the shape the setup page reads.
+  const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'backtest.json'), 'utf8')), codes = Object.keys(bt.projects);
+  check(codes.length === 13 && bt.months >= 11 && codes.every((c) => { const o = bt.projects[c]; return o.release.length >= 5 && o.net.length >= 9 && o.netAccel.length >= 10 && o.net.every((x) => x.perMonth >= 0 && x.cfs > 0) && o.suggested; }) &&
+    bt.projects.LOP.release.find((x) => x.cfs === 200 && !x.meanHours).perMonth > 30 && bt.projects.LOP.release.find((x) => x.cfs === 200 && x.meanHours === 24).perMonth < 12,
+    'alerts v2: backtest.json for all 13 projects (alerts per month by threshold; LOP hourly peaking > 30/mo vs < 12/mo on 24-h means)');
+  const mini = { t0, out: [350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350], in: [400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 300, 230, 220, 220], elev: Array(15).fill(1340) };
+  const rp = AB.replay(mini, 'BLU', AB.only('net', { cfs: 100, holdHours: 2 }), nm);
+  check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
