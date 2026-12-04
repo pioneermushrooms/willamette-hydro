@@ -9,7 +9,8 @@
  * The raw response is ~550 KB per project; we keep only this project's own levels
  * (ids starting with "<CODE>." exactly; the mask also matches sub-locations such as
  * "LOP-BlackCanyon...") in a compact, unit-converted form, cached in memory and in
- * localStorage for 24 h.
+ * localStorage for 24 h. When the fetch fails: the expired browser copy, then the copy bundled with the
+ * site (js/ref.js, data/ref/levels/); either carries data.saved = { src, at }.
  *
  * Values are PUBLISHED LEVELS / TARGETS, not live operating status.
  *
@@ -99,12 +100,13 @@
     try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
   }
 
-  function readCache(code, now) {
+  // anyAge: also an expired entry (the fallback when the live fetch fails).
+  function readCache(code, now, anyAge) {
     var ls = storage();
     if (!ls) return null;
     try {
       var j = JSON.parse(ls.getItem(CACHE_PREFIX + code));
-      if (j && j.code === code && now - j.fetchedAt < TTL_MS && j.levels) return j;
+      if (j && j.code === code && (anyAge || now - j.fetchedAt < TTL_MS) && j.levels) return j;
     } catch (e) { /* corrupt entry */ }
     return null;
   }
@@ -147,8 +149,11 @@
       writeCache(data);
       return data;
     }, function (err) {
-      delete memory[code];
-      throw err;
+      // Live fetch failed: the browser's expired copy, then the copy bundled with the site (data/ref/).
+      var old = readCache(code, Date.now(), true);
+      if (old) { old.saved = { src: 'cache', at: old.fetchedAt }; memory[code] = old; return old; }
+      if (!H.ref) { delete memory[code]; throw err; }
+      return H.ref.levels(code).then(function (d) { memory[code] = d; return d; }, function () { delete memory[code]; throw err; });
     });
     memory[code] = p;
     return p;

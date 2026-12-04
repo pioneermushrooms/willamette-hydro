@@ -3,7 +3,8 @@
  * spillway, gated outlets) and USGS stage–discharge ("exsa") ratings.
  *
  * These are PUBLISHED RATINGS, not live data. Fetched lazily, one at a time, with 3 tries,
- * then cached (compact arrays) in memory and localStorage for 7 days.
+ * then cached (compact arrays) in memory and localStorage for 7 days. When the fetch fails: the expired
+ * browser copy, then the copy bundled with the site (js/ref.js, data/ref/); either sets entry.saved.
  *
  *   CWMS: GET /ratings/<encodeURIComponent(id)>?office=NWDP  (Accept: application/json;version=2)
  *         simple-rating is an object OR an array (several effective dates; use the latest
@@ -356,12 +357,13 @@
 
   function storage() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } }
 
-  function readCache(key) {
+  // anyAge: also an expired entry (the fallback when the live fetch fails).
+  function readCache(key, anyAge) {
     var ls = storage();
     if (!ls) return null;
     try {
       var j = JSON.parse(ls.getItem(CACHE_PREFIX + key));
-      if (j && Date.now() - j.fetchedAt < TTL_MS && j.data) return j;
+      if (j && j.data && (anyAge || Date.now() - j.fetchedAt < TTL_MS)) return j;
     } catch (e) { /* ignore */ }
     return null;
   }
@@ -405,9 +407,12 @@
       memory[key] = entry;
       writeCache(key, entry);
       return entry;
-    }, function (err) {
-      delete memory[key];
-      throw err;
+    }).then(null, function (err) {
+      // Live fetch failed: the browser's expired copy, then the copy bundled with the site (data/ref/).
+      var old = readCache(key, true);
+      if (old) { old.fromCache = true; old.saved = { src: 'cache', at: old.fetchedAt }; memory[key] = old; return old; }
+      if (!H.ref) { delete memory[key]; throw err; }
+      return H.ref.rating(def.id).then(function (e) { memory[key] = e; return e; }, function () { delete memory[key]; throw err; });
     });
     memory[key] = p;
     return p;

@@ -1,0 +1,40 @@
+name: Refresh saved reference data
+
+# Weekly: the slowly-changing reference data (CWMS ratings and location levels, USGS stage–discharge ratings,
+# rule curves) saved to data/ref/, so the calculators and tables keep working when CWMS or USGS is down.
+# An item is replaced only when its fetch succeeds and passes a sanity check; the commit happens only on a change.
+on:
+  schedule:
+    - cron: '41 11 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-ref
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Snapshot reference data
+        run: node scripts/snapshot-ref.js
+      - name: Commit and push if changed
+        run: |
+          if [ -z "$(git status --porcelain -- data/ref)" ]; then echo "reference data unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ref
+          git commit -m "Refresh saved reference data"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

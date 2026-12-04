@@ -563,7 +563,18 @@
         return s;
       });
     }
-    return page(null);
+    // Rule curves are reference data: when CWMS fails, the copy bundled with the site (js/ref.js) stands in.
+    return page(null).then(null, function (err) {
+      var R = refModule(), code = R && R.ruleCode(spec.name);
+      if (!code) throw err;
+      return R.rule(code, begin, end).then(null, function () { throw err; });
+    });
+  }
+
+  // js/ref.js once loaded (browser: HYDRO.ref; Node: set as require('./data.js').ref).
+  function refModule() {
+    if (typeof self !== 'undefined' && self.HYDRO && self.HYDRO.ref) return self.HYDRO.ref;
+    return typeof module === 'object' && module.exports && module.exports.ref || null;
   }
 
   function sortSeries(s) {
