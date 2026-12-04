@@ -1093,14 +1093,14 @@
     });
   }
   function oestFor(p) { return p && p.code === 'LOP' && oest.r && oest.r.est != null ? oest.r : null; }
-  // Dexter inflow estimate (same windows): best LOP release + local inflow between the dams, vs USACE's computed DEX inflow.
+  // Dexter inflow estimate (same trailing windows): best LOP release + local inflow between the dams, vs USACE's computed DEX inflow.
   function oestDex(p) { return p && p.code === 'DEX' && oest.r && oest.r.dex && oest.r.dex.est != null ? oest.r.dex : null; }
   function oestDexTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
-    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs, 6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + ': estimated Lookout Point release + ' + fmt(r.local, 0) + ' cfs local inflow.\n' +
-      'USACE ' + fmt(r.rep, 0) + ' (' + signed(r.diff, 0) + ')' + (r.usual != null ? '; usually ' + signed(r.usual, 0) + (r.abnormal ? ', now ' + signed(r.dev, 0) + ' off that (flag > ' + fmt(r.lim, 0) + ')' : '') : '') + '.';
+    return 'Est. inflow ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
+      '\n' + Math.round((r.t1 - r.t0) / 3600e3) + '-h trend to ' + hm(r.t1) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
-  // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two 6-h means differ.
+  // Reported (latest USACE value) over the estimate, stacked; the estimate tinted by how far the two window means differ.
   // Board row (small): the column is narrow, so "≈" marks the estimate and the labels are in the row's tooltip.
   function oestPair(out, r, small) {
     var est = '<span class="oe-l oe-est' + (r.abnormal ? ' oe-bad' : '') + '" style="--oe:' + r.tint.toFixed(2) + '">';
@@ -1109,8 +1109,8 @@
   }
   function oestTip(r) {
     var hm = function (t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); };
-    return 'Est. ' + fmt(r.est, 0) + (r.unc != null ? ' ± ' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
-      '\n6-h mean ' + hm(r.t0) + '–' + hm(r.t1) + (r.usual != null ? ' · usually ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · ABNORMAL' : '');
+    return 'Est. release ' + fmt(r.est, 0) + (r.unc != null ? ' ±' + fmt(r.unc, 0) : '') + ' cfs · USACE ' + fmt(r.rep, 0) + ' · diff ' + signed(r.diff, 0) +
+      '\n' + (r.changed != null ? 'changed ' + hm(r.changed) + ' · 3-h trend' : '3-h trend to ' + hm(r.t1)) + (r.usual != null ? ' · usual diff ' + signed(r.usual, 0) : '') + (r.abnormal ? ' · unusual' : '');
   }
 
   // ---- Readouts ------------------------------------------------------------
@@ -1437,7 +1437,6 @@
   function tempTint(d) { return d == null ? 0 : Math.min(1, Math.pow(Math.abs(d) / 3, 2)); }
   // Lookout Point / Detroit: their water reaches the gauge below Dexter / Big Cliff, shown on that row.
   function tempVia(p) { var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
-  function tempSrc(tg) { return tg.kind === 'tmdl' ? 'ODEQ 2006 TMDL' : '2024 NMFS BiOp' + (tg.table ? ', ' + tg.table.replace(/;.*$/, '') : ''); }
   function tempRange(tg) { return bandText(tg.kind === 'agency' ? tg.lo : null, tg.hi) + ' °C'; }
 
   // Board cell: the live reading in °F, its text shaded by degrees off the target (amber warm, blue cold; red only when
@@ -1451,16 +1450,16 @@
   }
   function tempCell(code, s, siteLabel, via) {
     var none = '<span class="na">—</span>';
-    if (via) return cell(none, '', 'Released through ' + via.name + ': its water temperature is on the ' + via.name + ' row' + (siteLabel ? ' (' + siteLabel + ')' : '') + '.');
+    if (via) return cell(none, '', 'Same gauge as ' + via.name + ': see that row');
     var l = s && H.latest(s);
-    if (!l) return cell(none, '', siteLabel ? 'No water temperature reported at ' + siteLabel : 'No water-temperature gauge here');
+    if (!l) return cell(none, '', 'No water temperature reported');
     var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null, st = TT && tg ? TT.status(code, s, now) : null;
     var dF = function (c) { return fmt(H.cToF(c), 1) + ' °F'; }, d = tempDelta(tg, l.v), w = tempTint(d);
     var cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? (tg.kind === 'agency' && d > 2 && tempRedSeason(now) ? 'tp-crit' : 'tp-warm') : d < 0 ? 'tp-cold' : '');
-    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') : 'within') + ' ' + tempRange(tg) + ' (' + (tg.metric === '7DADM' ? '7DADM ' : 'daily mean, ') + tempSrc(tg) + ')'
-      : (TT && !ttLoad.done && TT.DAMS[code] ? 'loading the temperature target' : 'no published temperature target here' + (TT && TT.DAMS[code] ? ' today' : '')));
-    var line2 = (st && st.sevenDadm != null ? '7DADM ' + dF(st.sevenDadm) + ' · ' : '') + (siteLabel || '') + ' · at ' + stamp(l.t) + (st && st.dailyMean != null ? ' · daily mean ' + dF(st.dailyMean) : '');
-    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + '\n' + line2) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
+    var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') + ' target ' : 'within target ') + tempRange(tg)
+      : TT && !ttLoad.done && TT.DAMS[code] ? 'target loading' : 'no target' + (TT && TT.DAMS[code] ? ' today' : ''));
+    var line2 = [st && st.sevenDadm != null ? '7-day avg max ' + dF(st.sevenDadm) : '', st && st.dailyMean != null ? 'daily mean ' + dF(st.dailyMean) : ''].filter(Boolean).join(' · ');
+    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + (line2 ? '\n' + line2 : '')) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
@@ -2013,7 +2012,7 @@
     var SM = H.snowmelt, pb = SM && SM.PACK_BASIN[p.code], sts = pb && H.snotel ? H.snotel.STATIONS.filter(function (x) { return x.basin === pb; }) : [];
     var pack = SM && state.snow && state.snow.stations ? SM.pack(sts, state.snow.stations) : null, r = null;
     try {
-      r = H.poolFc.project(p.code, Date.now(), { rating: inp.rating, pool: { t: el.t, v: el.v }, out: outOf(d), inflow: d.inflow, fc: inp.fc, fcIssued: inp.fcIssued, rain: inp.rain, pack: pack, skill: inp.skill });
+      r = H.poolFc.project(p.code, Date.now(), { rating: inp.rating, pool: { t: el.t, v: el.v }, poolHist: poolOf(d), out: outOf(d), inflow: d.inflow, fc: inp.fc, fcIssued: inp.fcIssued, rain: inp.rain, pack: pack, skill: inp.skill });
     } catch (err) { r = null; }
     if (r && r.t.length > 1) {
       var k = 0; while (k < r.t.length && r.t[k] <= until) k++;
@@ -2022,11 +2021,16 @@
     pfMemo = {}; pfMemo[key] = r;
     return r;
   }
-  // Legend text: "Pool forecast · holds 1,300 cfs · rain incl."
+  // Legend text from the model's basis: "Pool forecast · current trend, then holds 1,300 cfs · rain outlook" (+ snowmelt).
   function pfLegend(f) {
-    if (!f.basis || f.basis.release == null) return 'Pool forecast · ' + (f.basis ? f.basis.text.replace(/^Held/, 'held') : 'held');
-    var pt = f.parts && (f.parts.h || f.parts[72] || f.parts[24]), wet = pt && Math.abs(pt.rain) >= 0.05, melt = pt && Math.abs(pt.snow) >= 0.05;
-    return 'Pool forecast · holds ' + fmt(f.basis.release) + ' cfs' + (f.basis.inflowSrc === 'nwrfc' ? ' · NWRFC inflow' : '') + (wet || melt ? ' · ' + (wet && melt ? 'rain + snowmelt' : wet ? 'rain' : 'snowmelt') + ' incl.' : '');
+    var t = f.basis && f.basis.text ? f.basis.text : 'held';
+    var pt = f.parts && (f.parts.h || f.parts[72] || f.parts[24]), melt = f.basis && f.basis.inflowSrc !== 'nwrfc' && pt && Math.abs(pt.snow) >= 0.05;
+    return 'Pool forecast · ' + t.charAt(0).toLowerCase() + t.slice(1) + (melt ? ' · snowmelt incl.' : '');
+  }
+  // Stats tooltip at a lead: the rain / snowmelt / base split in ft (rain model); NWRFC inflow says so; none for a trend line.
+  function pfTip(f, h) {
+    if (f.basis && f.basis.inflowSrc === 'nwrfc') return 'Inflow: NWRFC forecast';
+    return f.parts ? pfSplit(f.parts[h]) : '';
   }
   // Crosshair readout right of now: the forecast pool and its range, or that there is none here.
   function pfRead(f, t) {
@@ -2425,7 +2429,8 @@
     if (M.pf) [24, 72].forEach(function (h) {
       var k = h < M.pf.t.length ? h : -1;
       if (k < 0 || M.pf.t[k] - M.pf.t[0] !== h * HOUR) return;
-      stats += '<div title="' + esc(pfSplit(M.pf.parts && M.pf.parts[h])) + '"><dt>Pool +' + h + ' h</dt><dd>' + fmt(M.pf.v[k], 1) + ' ft <span class="hint">' + fmt(M.pf.lo[k], 1) + '–' + fmt(M.pf.hi[k], 1) + '</span></dd></div>';
+      var tip = pfTip(M.pf, h);
+      stats += '<div' + (tip ? ' title="' + esc(tip) + '"' : '') + '><dt>Pool +' + h + ' h</dt><dd>' + fmt(M.pf.v[k], 1) + ' ft <span class="hint">' + fmt(M.pf.lo[k], 1) + '–' + fmt(M.pf.hi[k], 1) + '</span></dd></div>';
     });
     stats += '<div><dt>Latest reading</dt><dd>' + stamp(M.t[n - 1]) + '</dd></div>';
     setHTML($('#chart-stats'), stats);

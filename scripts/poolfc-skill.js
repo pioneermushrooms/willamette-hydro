@@ -2,10 +2,11 @@
 /*
  * Hindcast skill of the pool forecast (js/poolfc.js) on the real-data year (data/schedule/fixtures) ->
  * data/poolfc/skill.json: per project, lead (6, 24, 72, 120 h) and season (wet Nov–Mar, dry Apr–Oct):
- * n, MAE of the forecast, of "pool stays where it is" (flat) and of "the last-24-h ft/hr continues" (trend), and the
- * 10th / 90th percentiles of the forecast error (forecast − actual, ft) used as the band. Horizon (per season) = the
- * longest lead up to which the forecast does not lose to flat at any lead. Forecasts issued every 6 h; no NWRFC forecasts were archived,
- * so the inflow is the recession from recent inflow.
+ * n; MAE of the line drawn (mae), of the water-balance model (model), of "pool stays where it is" (flat), of "the
+ * last-24-h ft/hr continues" (trend) and of the model with the rain that fell (perfect); the 10th / 90th percentiles of
+ * the drawn line's error (forecast − actual, ft) as the band; wet / dry: use = 'model' | 'trend' (the trend is drawn
+ * where it beat the model in that season and lead). Horizon (per season) = the longest lead up to which the drawn line
+ * does not lose to flat at any lead. Forecasts issued every 6 h with the rain forecast at the time (rain fixture).
  *
  *   node scripts/poolfc-skill.js [--fixture FILE] [--stdout]
  */
@@ -70,8 +71,9 @@ function hindcast(fixtureFile, opts) {
       if (best) { rain = { c: best.c, tm: best.tm }; calib = { err: r2(best.err), n: best.n }; }
     }
     // 2. Hindcast every 6 h with the rain as it was forecast at the time.
-    const acc = {}, mk = () => ({ e: [], flat: [], trend: [], perfect: [] });
-    PF.LEADS.forEach((L) => { acc[L] = { all: mk(), wet: mk(), dry: mk(), storm: mk() }; });
+    // Each issue keeps its errors (forecast − actual, ft) for the model, flat, trend and perfect-rain lines.
+    const rows = {};
+    PF.LEADS.forEach((L) => { rows[L] = []; });
     for (let t0 = dStart; t0 <= dEnd; t0 += every) {
       const e0 = at(x.elev, t0), eM = at(x.elev, t0 - DAY);
       if (e0 == null) continue;
@@ -81,29 +83,40 @@ function hindcast(fixtureFile, opts) {
       PF.LEADS.forEach((L) => {
         const a = at(x.elev, t0 + L * HOUR);
         if (a == null || fc.v[L] == null) return;
-        const bs = [acc[L].all, acc[L][sKey]]; if (storm) bs.push(acc[L].storm);
-        bs.forEach((b) => { b.e.push(fc.v[L] - a); b.flat.push(e0 - a); if (eM != null) b.trend.push(e0 + (e0 - eM) / 24 * L - a); if (fp && fp.v[L] != null) b.perfect.push(fp.v[L] - a); });
+        rows[L].push({ s: sKey, storm, e: fc.v[L] - a, fl: e0 - a, tr: eM != null ? e0 + (e0 - eM) / 24 * L - a : null, pf: fp && fp.v[L] != null ? fp.v[L] - a : null });
       });
     }
+    // The line drawn at each lead and season: the model, or the last-24-h trend where the trend did better (by more
+    // than 0.005 ft) in that season. Re-regulating dams: held (the model is persistence).
+    const use = { wet: {}, dry: {} };
+    ['wet', 'dry'].forEach((k) => PF.LEADS.forEach((L) => {
+      const r = rows[L].filter((x) => x.s === k && x.tr != null);
+      use[k][L] = !PF.HOLD[c] && r.length && mae(r.map((x) => x.tr)) < mae(r.map((x) => x.e)) - 0.005 ? 'trend' : 'model';
+    }));
+    const pick = (x, L) => (use[x.s][L] === 'trend' && x.tr != null ? x.tr : x.e);
     const leads = {};
     PF.LEADS.forEach((L) => {
       leads[L] = {};
-      ['all', 'wet', 'dry', 'storm'].forEach((k) => { const b = acc[L][k]; leads[L][k] = { n: b.e.length, mae: r2(mae(b.e)), flat: r2(mae(b.flat)), trend: r2(mae(b.trend)), perfect: r2(mae(b.perfect)), p10: r2(pct(b.e, 0.1)), p90: r2(pct(b.e, 0.9)) }; });
+      ['all', 'wet', 'dry', 'storm'].forEach((k) => {
+        const r = rows[L].filter((x) => k === 'all' || (k === 'storm' ? x.storm : x.s === k)), d = r.map((x) => pick(x, L)), v = (f) => r.map(f).filter((y) => y != null);
+        leads[L][k] = { n: r.length, mae: r2(mae(d)), model: r2(mae(v((x) => x.e))), flat: r2(mae(v((x) => x.fl))), trend: r2(mae(v((x) => x.tr))), perfect: r2(mae(v((x) => x.pf))), p10: r2(pct(d, 0.1)), p90: r2(pct(d, 0.9)) };
+        if (k === 'wet' || k === 'dry') leads[L][k].use = use[k][L];
+      });
     });
-    // Horizon per season: the longest lead up to which the forecast does not lose to persistence ("pool stays where it
-    // is") at any lead (ties within 0.005 ft count as not losing). Re-regulating dams: the forecast IS persistence, 24 h.
+    // Horizon per season: the longest lead up to which the line drawn does not lose to persistence ("pool stays where
+    // it is") at any lead (ties within 0.005 ft count as not losing). Re-regulating dams: the line IS persistence, 24 h.
     const horizon = {};
     ['all', 'wet', 'dry'].forEach((k) => {
       if (PF.HOLD[c]) { horizon[k] = 24; return; }
       let h = 0;
-      for (const L of PF.LEADS) { const b = acc[L][k]; if (b.e.length && mae(b.e) <= mae(b.flat) + 0.005) h = L; else break; }
+      for (const L of PF.LEADS) { const b = leads[L][k]; if (b.n && b.mae <= b.flat + 0.005) h = L; else break; }
       horizon[k] = h;
     });
     projects[c] = { horizon, rain, calib, model: PF.HOLD[c] ? 'held (power pool)' : 'water balance, release held; inflow = base recession + rain runoff (forecast rain)', leads };
   }
   const obs = R && Object.keys(R).some((c) => R[c].era5) ? 'ERA5 reanalysis' : 'the 1-day-ahead forecast (no ERA5 fetched)';
   return { generatedAt: new Date().toISOString(), period: new Date(dStart).toISOString().slice(0, 10) + ' to ' + new Date(dEnd).toISOString().slice(0, 10), every: (opts.every || 6) + ' h',
-    note: 'Hindcast on the real-data fixture (CWMS 6-hour means). Errors are forecast − actual pool (ft); band = p10..p90 with the rain as forecast at the time (Open-Meteo previous-runs: 1–4 days ahead); "perfect" = with the rain that fell (' + obs + '), an upper bound. Rain parameters calibrated on the wet season with that rain (in-sample). storm = wet-season issues with ≥ 1 in of basin rain in the next 72 h. No NWRFC forecasts were archived.',
+    note: 'Hindcast on the real-data fixture (CWMS 6-hour means). Errors are forecast − actual pool (ft); mae / band (p10..p90) are of the line drawn: the model, or the last-24-h trend where use = trend; with the rain as forecast at the time (Open-Meteo previous-runs: 1–4 days ahead); "perfect" = with the rain that fell (' + obs + '), an upper bound. Rain parameters calibrated on the wet season with that rain (in-sample). storm = wet-season issues with ≥ 1 in of basin rain in the next 72 h. No NWRFC forecasts were archived.',
     leads: PF.LEADS, projects };
 }
 
@@ -111,7 +124,7 @@ if (require.main === module) {
   const i = process.argv.indexOf('--fixture'), doc = hindcast(i > 0 ? process.argv[i + 1] : null);
   if (process.argv.includes('--stdout')) { console.log(JSON.stringify(doc, null, 1)); }
   else { fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(doc) + '\n'); console.log('wrote ' + OUT); }
-  console.log('code  c/Tm   horizon wet/dry | MAE ft model / flat / trend / perfect-rain at 24, 72 h: all | wet | storm');
-  Object.keys(doc.projects).forEach((c) => { const p = doc.projects[c]; console.log(c.padEnd(4) + ' ' + (p.rain ? p.rain.c + '/' + p.rain.tm : '-').padEnd(7) + String(p.horizon.wet).padStart(4) + '/' + String(p.horizon.dry).padEnd(4) + ' | ' + ['all', 'wet', 'storm'].map((k) => [24, 72].map((L) => { const a = p.leads[L][k]; return L + 'h ' + a.mae + '/' + a.flat + '/' + a.trend + '/' + a.perfect + ' (' + a.n + ')'; }).join(' ')).join(' | ')); });
+  console.log('code  c/Tm   horizon wet/dry | MAE ft line drawn / model / flat / trend / perfect-rain at 24, 72 h: wet | dry | storm  (* = trend drawn)');
+  Object.keys(doc.projects).forEach((c) => { const p = doc.projects[c]; console.log(c.padEnd(4) + ' ' + (p.rain ? p.rain.c + '/' + p.rain.tm : '-').padEnd(7) + String(p.horizon.wet).padStart(4) + '/' + String(p.horizon.dry).padEnd(4) + ' | ' + ['wet', 'dry', 'storm'].map((k) => [24, 72].map((L) => { const a = p.leads[L][k]; return L + 'h ' + a.mae + (a.use === 'trend' ? '*' : '') + '/' + a.model + '/' + a.flat + '/' + a.trend + '/' + a.perfect + ' (' + a.n + ')'; }).join(' ')).join(' | ')); });
 }
 module.exports = { hindcast };

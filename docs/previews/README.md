@@ -14,16 +14,18 @@ forecast. Before = origin/main.
 | Lookout Point, 7 d + 3 d | ![](poolfc-lop-7d-desktop-before.png) | ![](poolfc-lop-7d-desktop-after.png) |
 | Foster, 24-h horizon (winter) | ![](poolfc-fos-24h-desktop-before.png) | ![](poolfc-fos-24h-desktop-after.png) |
 | Storm: Detroit / Lookout Point | | ![](poolfc-det-24h-storm-after.png) ![](poolfc-lop-24h-storm-after.png) |
+| August (dry season: current trend), Detroit / Lookout Point | | ![](poolfc-det-24h-aug-after.png) ![](poolfc-lop-24h-aug-after.png) |
 | Phone, Detroit | ![](poolfc-det-24h-phone-before.png) | ![](poolfc-det-24h-phone-after.png) |
 
 - **Line and band**: a dashed cyan line (like the NWS river forecast) with a light lo–hi band, from the last pool
   reading to the project's horizon inside the forecast zone (Foster stops at 24 h).
 - **Scale**: the line counts as data. The band joins only if it leaves the data a third of the height; otherwise it is
   clipped (Detroit on a calm day).
-- **Legend**: "Pool forecast · holds 1,300 cfs", plus "· NWRFC inflow" and "· rain incl." / "rain + snowmelt incl."
-  where they add 0.05 ft or more. The NOW label reads "NOW · POOL FORECAST →".
-- **Stats**: "Pool +24 h 1,451.4 ft 1,449.9–1,452.2" and "Pool +72 h …". Hovering them shows e.g. "Rain +1.3 ft ·
-  base inflow −0.1 ft".
+- **Legend**: the model's own basis text, e.g. "Pool forecast · current trend", "Pool forecast · current trend, then
+  holds 1,300 cfs · rain outlook" or "Pool forecast · holds 1,300 cfs · NWRFC inflow 13:00" (+ "· snowmelt incl." on the
+  rain model). The NOW label reads "NOW · POOL FORECAST →".
+- **Stats**: "Pool +24 h 1,450.6 ft 1,449.1–1,451.4" and "Pool +72 h …". Hovering them shows the rain-model split, e.g.
+  "Rain +0.6 ft · base inflow +1.1 ft", or "Inflow: NWRFC forecast"; nothing on a trend-only line.
 - **Readout right of NOW**: "pool forecast 1,452.0 ft 1,450.6–1,453.0", or "beyond the pool forecast".
 - **Inputs**: skill, rating, 10 days of rain plus the forecast and NWRFC are loaded once per project and refreshed
   every 30 min. The projection is recomputed from the live pool, release and inflow when the chart draws.

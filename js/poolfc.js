@@ -3,7 +3,8 @@
  * with the rain and snow that are forecast.
  *
  *   project(code, now, inputs) -> { t[], v[], lo[], hi[] (ft, hourly, from the last observed pool), horizon (h),
- *     basis: { release (cfs), inflowSrc ('nwrfc' | 'rain'), issued (ms | null), text }, parts: { 24, 72, h: { base, rain, snow }
+ *     basis: { release (cfs), inflowSrc ('nwrfc' | 'rain'), issued (ms | null), line ('model' | 'trend' | 'trend+model' |
+ *     'model+trend'), text }, parts: { 24, 72, h: { base, rain, snow }
  *     (ft at that lead) }, scenario } | null (no inflow estimate, or no skill in this season)
  *
  * Model (chosen and calibrated on one year of real data: scripts/poolfc-skill.js -> data/poolfc/skill.json):
@@ -21,13 +22,17 @@
  *     includes forecast precipitation and snow; the rain model still gives the breakdown (parts).
  *   - Storage <-> elevation through the CWMS elevation–storage rating.
  *   - Dexter / Big Cliff (re-regulating, held in their power pools): pool held where it is.
- *   - Band: 10th–90th percentile of the hindcast errors per project, season (wet Nov–Mar / dry Apr–Oct) and lead.
- *   - Horizon: per project and season, the last hindcast lead up to which the forecast did not lose to persistence.
+ *   - Current trend: where the hindcast found the last-24-h ft/hr trend more accurate than the model (per project,
+ *     season and lead: skill.json leads[L][season].use === 'trend' — most dams in the dry season, when the drawdown is
+ *     steady), that trend is drawn instead; between leads the two lines are blended linearly. Needs the pool 24 h back
+ *     (inputs.poolHist); without it the model is drawn.
+ *   - Band: 10th–90th percentile of the hindcast errors of the line drawn, per project, season (wet Nov–Mar / dry
+ *     Apr–Oct) and lead.
+ *   - Horizon: per project and season, the last hindcast lead up to which the line drawn did not lose to persistence.
  *
  * inputs: { rating: { xs, ys }, pool: { t, v }, out: { t, v }, inflow: { t, v } (computed inflow record),
- *   fc: { t, v } | null (NWRFC inflow), fcIssued (ms), rain: { t[] (step end, ms), p[] (in per step, basin mean), fz[] (ft;
- *   a series in feet converted again as if metres is detected and undone),
- *   temp[] (°F) } (past ≥ 10 days and the forecast), pack: { swe, lo } | null (js/snowmelt.js pack()), skill,
+ *   fc: { t, v } | null (NWRFC inflow), fcIssued (ms), rain: { t[] (step end, ms), p[] (in per step, basin mean), fz[] (ft),
+ *   temp[] (°F) } (past ≥ 10 days and the forecast), poolHist: { t[], v[] } (pool record covering 24 h back), pack: { swe, lo } | null (js/snowmelt.js pack()), skill,
  *   horizon (h, override), schedule, scheduleT0 }
  *
  * Browser: window.HYDRO.poolFc (load() reads data/poolfc/skill.json). Node: module.exports.
@@ -85,17 +90,9 @@
    * -> { t0, rain[], snow[] (cfs; index i = hour t0 − PAST_RAIN_H + i), rainFut[], snowFut[] (from precipitation after t0
    *    only) } or null without a series.
    */
-  // Freezing level in ft. Open-Meteo returns it in feet when precipitation_unit=inch; a series converted again as if
-  // it were metres (median above 20,000 ft — never the case over the Cascades) is divided back.
-  function fzFeet(rain) {
-    var v = (rain.fz || []).filter(function (x) { return x != null && isFinite(x); }).sort(function (a, b) { return a - b; });
-    var k = v.length && v[Math.floor(v.length / 2)] > 20000 ? 1 / 3.28084 : 1;
-    return function (i) { var x = rain.fz && rain.fz[i]; return x != null && isFinite(x) ? x * k : null; };
-  }
-
   function runoffSeries(code, rain, t0, hours, prm, pack) {
     if (!rain || !rain.t || !rain.t.length) return null;
-    var fzAt = fzFeet(rain);
+    var fzAt = function (i) { var x = rain.fz && rain.fz[i]; return x != null && isFinite(x) ? x : null; };
     var hy = SM && SM.HYPSO[code] || [500, 5000], lo = hy[0], span = hy[1] - hy[0];
     var area = W && W.localArea ? W.localArea(code) : 100, start = t0 - PAST_RAIN_H * HOUR, n = PAST_RAIN_H + hours + 1;
     var u = uh(prm.tm), acc = { rain: new Array(n).fill(0), snow: new Array(n).fill(0), rainFut: new Array(n).fill(0), snowFut: new Array(n).fill(0) };
@@ -169,8 +166,23 @@
       out.basis = { release: null, inflowSrc: null, issued: null, text: 'Held in its ' + HOLD[code] };
       return out;
     }
+    // Where the hindcast drew the current trend: weight 1 = trend, 0 = model, linear between the leads.
+    var slope = trendSlope(inputs.poolHist, t0, e0), wL = [];
+    LEADS.forEach(function (L) { var e = sk && sk.leads && sk.leads[L] && sk.leads[L][sKey]; wL.push(slope != null && e && e.use === 'trend' ? 1 : 0); });
+    var wAt = function (h) {
+      if (h <= LEADS[0]) return wL[0];
+      for (var i = 1; i < LEADS.length; i++) if (h <= LEADS[i]) return wL[i - 1] + (h - LEADS[i - 1]) / (LEADS[i] - LEADS[i - 1]) * (wL[i] - wL[i - 1]);
+      return wL[wL.length - 1];
+    };
+    var allTrend = true, anyTrend = false;
+    for (var hw = 0; hw <= horizon; hw++) { var w0 = wAt(hw); if (w0 < 1) allTrend = false; if (w0 > 0) anyTrend = true; }
     var q = meanOver(inputs.out, t0 - DAY, t0 + 1), prm = sk && sk.rain ? sk.rain : DEFAULT_RAIN;
-    var inf = inflowModel(code, inputs, t0, horizon, prm);
+    var inf = q == null ? null : inflowModel(code, inputs, t0, horizon, prm);
+    if (allTrend) {
+      for (var ht = 0; ht <= horizon; ht++) push(ht, e0 + slope * ht);
+      out.basis = { release: null, inflowSrc: null, issued: null, line: 'trend', text: 'Current trend' };
+      return out;
+    }
     if (q == null || !inf) return null;
     // Hourly water balance; the volumes of forecast rain and melt are kept to express them in feet.
     var S; try { S = rt.stor(e0); } catch (e) { return null; }
@@ -187,14 +199,17 @@
       vRain += x.rainFut * share * AF; vSnow += x.snowFut * share * AF;
       S += (x.total - q) * AF;
       S = Math.max(rt.storMin, Math.min(rt.storMax, S));
-      push(h, rt.elev(S));
+      var wh = wAt(h);
+      push(h, wh ? wh * (e0 + slope * h) + (1 - wh) * rt.elev(S) : rt.elev(S));
       if (h === 24 || h === 72 || h === horizon) parts[h === horizon && h !== 24 && h !== 72 ? 'h' : h] = partAt(h);
     }
     if (horizon === 24 || horizon === 72) parts.h = parts[horizon];
     out.parts = parts;
     var when = inf.issued && fHM ? ' ' + fHM.format(new Date(inf.issued)) : '';
-    out.basis = { release: fmtQ(q), inflowSrc: inf.src, issued: inf.issued,
-      text: 'Holds ' + fmtQ(q).toLocaleString('en-US') + ' cfs · ' + (inf.src === 'nwrfc' ? 'NWRFC inflow' + when : inf.hasRain ? 'rain outlook' : 'inflow receding') };
+    var mText = 'Holds ' + fmtQ(q).toLocaleString('en-US') + ' cfs · ' + (inf.src === 'nwrfc' ? 'NWRFC inflow' + when : inf.hasRain ? 'rain outlook' : 'inflow receding');
+    var first = wAt(0) >= 0.5, line = !anyTrend ? 'model' : first ? 'trend+model' : 'model+trend';
+    out.basis = { release: fmtQ(q), inflowSrc: inf.src, issued: inf.issued, line: line,
+      text: line === 'model' ? mText : line === 'trend+model' ? 'Current trend, then ' + mText.charAt(0).toLowerCase() + mText.slice(1) : mText + ', then current trend' };
     if (inputs.schedule && inputs.schedule.length && inputs.scheduleT0 != null) {
       var sc = inputs.schedule, st0 = inputs.scheduleT0, S2; try { S2 = rt.stor(e0); } catch (e) { S2 = null; }
       if (S2 != null) {
@@ -209,6 +224,13 @@
     return out;
   }
   function round(x) { return Math.round(x * 100) / 100; }
+  // Last-24-h pool trend (ft/hr) from a pool record: the reading nearest 24 h before t0 (within 3 h). -> null without one.
+  function trendSlope(hist, t0, e0) {
+    if (!hist || !hist.t || !hist.t.length) return null;
+    var best = null, bd = 3 * HOUR + 1;
+    for (var i = 0; i < hist.t.length; i++) { var d = Math.abs(hist.t[i] - (t0 - DAY)); if (d < bd && hist.v[i] != null && isFinite(hist.v[i])) { bd = d; best = i; } }
+    return best == null ? null : (e0 - hist.v[best]) / ((t0 - hist.t[best]) / HOUR);
+  }
 
   var cache = null;
   // Browser: the hindcast skill / bands / rain parameters (data/poolfc/skill.json). -> Promise<doc>
@@ -219,5 +241,5 @@
     return cache;
   }
 
-  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
+  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, trendSlope: trendSlope, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
 });

@@ -460,7 +460,14 @@ console.log('tdg / snotel / odeq');
     // two points per project, averaged; negative values floored
     const mk = (vals) => ({ hourly: { time: vals.map((_, i) => (T0 + i * Hr) / 1000), precipitation: vals, freezing_level_height: vals.map(() => 1000), temperature_2m: vals.map(() => 40) } });
     const pj = WX.parse([mk([0.1, 0.2, -0.1]), mk([0.3, 0.0, 0.1])], ['BLU']);
-    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && Math.round(pj.BLU.fz[0]) === 3281 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, m to ft, floors at 0');
+    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, floors at 0');
+    // Freezing level: Open-Meteo answers in the request's length unit. With precipitation_unit=inch (all our requests)
+    // hourly_units.freezing_level_height is "ft" (verified 2026-12-04: 4,593 ft = 1,400 m); only "m" is converted.
+    const withU = (u) => Object.assign(mk([0.1]), u ? { hourly_units: { freezing_level_height: u } } : {});
+    const fzFt = WX.parse([withU('ft'), withU('ft')], ['BLU']).BLU.fz[0], fzM = WX.parse([withU('m'), withU('m')], ['BLU']).BLU.fz[0], fzNone = WX.parse([withU(null), withU(null)], ['BLU']).BLU.fz[0];
+    const wxSrc = fs.readFileSync(path.join(__dirname, 'js', 'weather.js'), 'utf8');
+    check(fzFt === 1000 && Math.round(fzM) === 3281 && fzNone === 1000 && !/avg\('freezing_level_height', i, 3\.28084\)/.test(wxSrc),
+      'weather: freezing level kept in ft when Open-Meteo says "ft" (our imperial requests), converted only from "m" (was ×3.28 on feet: 3.3× too high)');
     // Series: dry 10 h, wet 5 h (0.1/h), now, wet 3 more h, dry 10 h.
     const ser = (arr) => ({ t: arr.map((_, i) => T0 + (i + 1) * Hr), p: arr, fz: arr.map(() => 4000), temp: arr.map(() => 38) });
     const s1 = ser([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -1674,10 +1681,10 @@ async function links() {
     const ser = (step, f) => { const t = [], v = []; for (let x = t0; x <= now0; x += step) { t.push(x); v.push(f(x)); } return { t, v }; };
     const base = (rep) => ({ reported: ser(H1, rep), dexo: ser(H1 / 4, () => 2000), mf: ser(H1 / 4, () => 900), hc: ser(H1 / 4, () => 900), dexElev: ser(H1 / 4, () => 690), dexRating: { xs: [600, 700], ys: [0, 100000] } });
     const steady = OE.latest(base(() => 2080), now0);
-    check(steady && steady.est === 2000 && Math.abs(steady.rep - 2080) < 1e-9 && Math.abs(steady.diff - 80) < 1e-9 && Math.abs(steady.usual - 80) < 1e-9 && Math.abs(steady.dev) < 1e-9 && !steady.abnormal && steady.t1 <= now0 && (steady.t0 - 8 * H1) % (6 * H1) === 0 && steady.n > 100,
-      'outflow est.: 6-h best estimate (DEXO + ΔS Dexter − local) vs the reported mean over the same PST-aligned window; usual 30-day offset; no flag at the usual offset');
+    check(steady && steady.est === 2000 && Math.abs(steady.rep - 2080) < 1e-9 && Math.abs(steady.diff - 80) < 1e-9 && Math.abs(steady.usual - 80) < 1e-9 && Math.abs(steady.dev) < 1e-9 && !steady.abnormal && steady.t1 - steady.t0 === 3 * H1 && steady.t1 % (15 * 60e3) === 0 && steady.t1 === Date.UTC(2026, 11, 3, 20, 0) && steady.n > 700 && steady.changed === null && steady.w === 1,
+      'outflow est.: 3-h best estimate (DEXO + storage slope − local) every 15 min, up to the last forebay reading; same-window reported mean; usual 30-day offset; no flag at the usual offset');
     const jump = OE.latest(base((t) => (t > now0 - 14 * H1 ? 2480 : 2080)), now0);
-    check(jump.abnormal && Math.abs(jump.dev - 400) < 1 && jump.lim === 250 && jump.tint === 1, 'outflow est.: a 400 cfs departure from the usual offset (> 250 cfs flag threshold) is abnormal');
+    check(jump.abnormal && Math.abs(jump.dev - 400) < 1 && jump.lim === 250 && jump.tint === 1, 'outflow est.: a 400 cfs departure from the usual offset (> 250 cfs flag threshold), sustained over an hour, is abnormal');
     check(OE.tint(0) === 0 && OE.tint(50) === 0.0625 && OE.tint(100) === 0.25 && OE.tint(-200) === 1 && OE.tint(350) === 1 && OE.tint(null) === 0,
       'outflow est.: colour weight (|d|/200)²: quiet at the usual 0–100 cfs, full amber at 200 cfs');
     check(OE.latest({ reported: null, dexo: null, dexElev: null, dexRating: null }, now0) === null, 'outflow est.: nothing when the data is missing');
@@ -1686,11 +1693,43 @@ async function links() {
     const withDex = (din) => Object.assign(base(() => 2080), { mf: ser(H1 / 4, () => 1432), hc: ser(H1 / 4, () => 900), dexIn: ser(H1 / 4, din) });
     const dq = OE.latest(withDex(() => 2100), now0), C0 = require('./js/outflowcheck.js').CONFIG;
     check(dq.dex && Math.abs(dq.est - (2000 - C0.areas.betweenToDexo)) < 1e-9 && Math.abs(dq.dex.local - C0.areas.betweenDams) < 1e-9 && Math.abs(dq.dex.est - (dq.est + C0.areas.betweenDams)) < 1e-9 &&
-      Math.abs(dq.dex.est - dq.dex.estDex) < 1e-9 && Math.abs(dq.dex.rep - 2100) < 1e-9 && Math.abs(dq.dex.diff - (2100 - dq.dex.est)) < 1e-9 && Math.abs(dq.dex.dev) < 1e-9 && !dq.dex.abnormal && dq.dex.t0 === dq.t0,
-      'outflow est.: Dexter inflow = LOP release + local inflow between the dams, vs USACE DEX computed inflow over the same 6-h window');
+      Math.abs(dq.dex.est - dq.dex.estDex) < 1e-9 && Math.abs(dq.dex.rep - 2100) < 1e-9 && Math.abs(dq.dex.diff - (2100 - dq.dex.est)) < 1e-9 && Math.abs(dq.dex.dev) < 1e-9 && !dq.dex.abnormal && dq.dex.t1 - dq.dex.t0 === 3 * H1 && dq.dex.t1 <= dq.t1,
+      'outflow est.: Dexter inflow = LOP release + local inflow between the dams, vs USACE DEX computed inflow over the same 3-h window (older: that series is a 6-h trailing mean)');
     const dj = OE.latest(withDex((t) => (t > now0 - 11 * H1 ? 2500 : 2100)), now0);
     check(dj.dex.abnormal && dj.dex.tint === 1 && !dj.abnormal && OE.latest(base(() => 2080), now0).dex === null,
       'outflow est.: Dexter inflow judged against its own usual offset (abnormal on a 400 cfs jump; the LOP pair unaffected); no Dexter pair without USACE DEX inflow');
+    // A release step: Lookout Point goes 2,000 -> 3,000 cfs at T; Dexter passes 2,000 and stores the rest. USACE's hour
+    // ending T + 1 h shows the step; from then the estimate is anchored to it (reported − usual offset, 0 here) and
+    // blends into the post-step mass balance, so it sits at ~3,000 from T + 1 h instead of creeping up over 3 h.
+    {
+      const T = Math.floor((now0 - 10 * H1) / 9e5) * 9e5, R0 = { xs: [600, 700], ys: [0, 100000] };   // 1,000 ac-ft per ft
+      const lev = (t) => 690 + (t > T ? (t - T) / 1000 * 1000 / 43560 / 1000 : 0);   // +1,000 cfs into storage
+      const dd = { reported: ser(H1, (t) => (t - H1 / 2 > T ? 3000 : 2000)), dexo: ser(H1 / 4, () => 2000), mf: ser(H1 / 4, () => 900), hc: ser(H1 / 4, () => 900), dexElev: ser(H1 / 4, lev), dexRating: R0 };
+      const L = (h) => OE.latest(dd, T + h * H1);   // the records run on past it: the window ends at T + h
+      const e = [0.5, 1.25, 1.5, 2, 3, 4].map((h) => L(h)), ts = OE.steps(dd.reported)[0].ts;   // the reported hours end at :10 here
+      check(e[0].est < 2700 && e[0].changed === null && e.slice(1).every((x) => Math.abs(x.est - 3000) < 40) && e.slice(1, 5).every((x) => x.changed === ts) && e[5].changed === null && !e.some((x) => x.abnormal),
+        'outflow est.: after a 1,000 cfs release step the estimate jumps to the new level once USACE reports the hour (anchor), stays there as the mass balance takes over, and says "changed" until the window clears the step (est ' + e.map((x) => Math.round(x.est)).join(', ') + ')');
+      check(OE.steps({ t: [0, H1, 2 * H1, 3 * H1], v: [1000, 1150, 1400, 1400] }).length === 1 && OE.steps({ t: [0, H1, 2 * H1, 3 * H1], v: [1000, 1150, 1400, 1400] })[0].ts === H1,
+        'outflow est.: a step is a change of ≥ 200 cfs between consecutive reported hours (dated to the start of the new hour)');
+    }
+    // One stretch of real data (Oct 10 – Nov 25 2026): hourly over the last 10 days, the estimate tracks USACE's reported
+    // release within ~115 cfs of the usual offset and flags only sustained departures; the newest window ends ≤ 1 h
+    // before the data does (6-h blocks: up to 6 h + more).
+    {
+      const fx = require('./data/outflowcheck/fast-40d.json'), S = (x) => ({ t: x.t.map((m) => x.t0 + m * 60000), v: x.v });
+      const dd = { dexo: S(fx.dexo), dexElev: S(fx.dexElev), reported: S(fx.reported), dexRating: fx.dexRating }, end = Date.parse('2026-11-25T08:00:00Z');
+      const devs = [], flagged = [];
+      for (let t = end - 10 * 864e5; t <= end; t += H1) { const x = OE.latest(dd, t); if (!x || x.dev == null) continue; devs.push(Math.abs(x.dev)); if (x.abnormal) flagged.push(new Date(x.t1).toISOString().slice(5, 13)); }
+      devs.sort((p, q) => p - q);
+      const mae = devs.reduce((a, x) => a + x, 0) / devs.length, last = OE.latest(dd, end);
+      check(devs.length >= 230 && mae < 125 && flagged.length <= 12 && flagged.every((k) => /^11-2[0345]/.test(k)) && end - last.t1 <= 1.5 * H1 && last.unc > 150 && last.unc < 260,
+        'outflow est. (real data): MAE ' + Math.round(mae) + ' cfs about the usual offset (hourly, 10 days); ' + flagged.length + ' flagged hours, all in two sustained departures; newest window ends ' + Math.round((end - last.t1) / 60e3) + ' min before the data; ± ' + Math.round(last.unc) + ' cfs');
+    }
+    {
+      const appT = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+      check(!/6-h mean/.test(appT) && /'changed ' \+ hm\(r\.changed\) \+ ' · 3-h trend' : '3-h trend to ' \+ hm\(r\.t1\)/.test(appT) && /-h trend to ' \+ hm\(r\.t1\)/.test(appT),
+        'outflow est.: tooltips say "changed hh:mm · 3-h trend" after a release step, else "3-h trend to hh:mm" (no 6-h blocks left)');
+    }
     const appD = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), tipD = appD.slice(appD.indexOf('function oestDexTip'), appD.indexOf('\n  }', appD.indexOf('function oestDexTip')));
     check(/p\.code === 'DEX' && oest\.r && oest\.r\.dex/.test(appD) && (tipD.match(/\\n/g) || []).length === 1 && /cw\(C\.series\.dexIn, 'cfs'\)\.then\(null/.test(appD),
       'outflow est.: Dexter pair on the DEX row and readout only; tooltip of two lines; DEX inflow fetched with the same lazy load (optional)');
@@ -1839,12 +1878,12 @@ async function links() {
     'board temp: red only Apr–Oct (Pacific); in winter an agency band exceeded by > 2 °C stays amber (Cougar winter floor 5 °C)');
   check(A.tempDelta(TGS.DEX, 5) === 0 && A.tempDelta(TGS.CGR, 9) === -1 && A.tempDelta(null, 9) === null && A.tempTint(3) === 1 && A.tempTint(-1.5) === 0.25 && A.tempTint(null) === 0,
     'board temp: Δ = live reading outside the band (TMDL: hi only), tint min(1, (|Δ|/3)²)');
-  check(dIn.v === '55.4' && /^Now 55\.4 °F · within ≤ 13\.9 °C \(7DADM ODEQ 2006 TMDL\)\n7DADM 60\.6 °F · USGS 14150000 DEXO · at stamp · daily mean 59\.9 °F$/.test(dIn.title) && /^Now 64\.2 °F · 4\.0 °C above ≤ 13\.9 °C/.test(d4.title) &&
-    /1\.5 °C below 10\.0–12\.0 °C \(daily mean, 2024 NMFS BiOp, SF McKenzie column\)/.test(cold.title),
-    'board temp: two-line tooltip "Now … · Δ above/below target (metric, document)" / "7DADM · gauge · daily mean" — ' + JSON.stringify(dIn.title));
+  check(dIn.v === '55.4' && /^Now 55\.4 °F · within target ≤ 13\.9 °C\n7-day avg max 60\.6 °F · daily mean 59\.9 °F$/.test(dIn.title) && /^Now 64\.2 °F · 4\.0 °C above target ≤ 13\.9 °C$/m.test(d4.title) &&
+    /^Now 47\.3 °F · 1\.5 °C below target 10\.0–12\.0 °C$/m.test(cold.title) && dIn.title.split('\n').every((l) => l.length <= 50),
+    'board temp: short two-line tooltip "Now … · Δ above/below target" / "7-day avg max · daily mean" (no sources) — ' + JSON.stringify([dIn.title, d4.title, cold.title]));
   const frn = parse(A.tempCell('FRN', ser(15), '')), riv = parse(A.tempCell('middle-fork-jasper', ser(15), 'USGS 14152000')), lop = parse(A.tempCell('LOP', ser(15), 'USGS 14150000', A.tempVia({ code: 'LOP' }))), emp = parse(A.tempCell('DEX', null, 'USGS 1'));
   const ld = parse(mk(TTs, false).tempCell('FRN', ser(15), ''));
-  check(frn.cls === '' && /no published temperature target here today/.test(frn.title) && riv.cls === '' && riv.v === '59.0' && /no published temperature target here$/m.test(riv.title) && lop.v === '—' && /Dexter row/.test(lop.title) && emp.v === '—' && /loading the temperature target/.test(ld.title),
+  check(frn.cls === '' && /· no target today$/.test(frn.title) && riv.cls === '' && riv.v === '59.0' && /· no target$/.test(riv.title) && lop.v === '—' && lop.title === 'Same gauge as Dexter: see that row' && emp.v === '—' && emp.title === 'No water temperature reported' && /target loading/.test(ld.title),
     'board temp: plain with no target (dams out of season, river gauges); Lookout Point / Detroit point to the Dexter / Big Cliff row; — without data; "loading" until the levels arrive');
   // Wiring: gauge temperature stored, column after gage / stage and before rain in both row kinds, header, grid, colours.
   check(/gageTempC = \(parsed\[p\.tempGage\.site\] \|\| \{\}\)\.tempC/.test(dataSrc) && /'gageTempC', 'lake'\]/.test(appSrc) &&
@@ -1945,15 +1984,15 @@ async function links() {
   const days = [{ date: '2026-08-14', temp: { DEX: { k: 'tmdl', v: 19, d: 2.5, g: 'miss' } } }, { date: '2026-08-15', temp: { DEX: { k: 'tmdl', v: 19.1, d: 2.6, g: 'miss' }, CGR: { k: 'agency', v: 10.1, d: -2.2, g: 'miss' }, FOS: { k: 'agency', v: 12, d: 0, g: 'hit' } } }];
   const A = mk({ days, waterYear: { years: { 2025: { designation: 'adequate', status: 'final' }, 2026: { designation: 'insufficient', status: 'final', asOf: '2026-11-01' } }, src: 'S' }, summary: { d30: { temp: { DEX: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'tmdl' } } } } });
   const dex = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
-  check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /warm 80% · cold 0% · median 1\.7 °C outside/.test(dex),
+  check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /Aug 15|2026-08-15: 19\.1 °C, 2\.6 °C above target\nLast 30 days: warm 80% · cold 0% of days · median 1\.7 °C off"/.test(dex),
     'schedule temp: deviation °C (+ warm amber / − cold blue, tint (|Δ|/3)²; 0 inside, plain), with the 30-day warm/cold shares in the tooltip');
   const old = mk({ days: days.concat([{ date: '2026-08-30', temp: {} }]) }).tempCell('DEX');
-  check(/>—</.test(old) && /last graded 2026-08-15 \(\+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
+  check(/>—</.test(old) && /No target now \(last 2026-08-15: \+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
   const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
-  check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /computed here from system storage/i.test(A.wySpan(w1)) && /approximate/.test(A.wySpan(w1)) && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
-    'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip says computed from storage, approximate');
-  check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'season '\)/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
-    />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
+  check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /Mid-May reservoir storage \(approx\.\)/.test(A.wySpan(w1)) && A.wySpan(w1).match(/title="([^"]*)"/)[1].length < 110 && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
+    'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip short (≤ 110 chars): mid-May storage, approx.');
+  check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'Water supply ' \+ wyInfo\(s\)\.year/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
+    />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp, 30 d'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
     'schedule: designation beside the 30-day hit share and the Salem minimum-met line; Temp Δ°C column; 30-day temperature line in an opened row; text colour only');
 }
 
@@ -1998,8 +2037,6 @@ async function links() {
   // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
   const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
   const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
-  const dbl = PF.project('DET', t0, Object.assign({}, base, { rain: { t: [t0 - 24 * H, t0 + 6 * H, t0 + 72 * H], p: [0, 1, 0], fz: [39370, 39370, 39370], temp: [50, 45, 50] } }));
-  check(Math.abs(dbl.parts[72].rain - g.parts[72].rain) < 0.01, 'pool forecast: a freezing-level series converted twice (feet read as metres, ~39,000 ft) is detected and undone');
   check(sn.parts[72].rain === 0 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72]) < 0.01 && ros.parts[72].snow > 0,
     'pool forecast: snow above the snow level is held (no rise); rain on the snowpack adds melt (js/snowmelt.js)');
   // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
@@ -2016,6 +2053,16 @@ async function links() {
     'pool forecast: Dexter / Big Cliff held in the power pool; no line where the hindcast showed no skill or without an inflow estimate; suggested-release scenario');
   check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && fs.readFileSync('index.html', 'utf8').indexOf('js/snowmelt.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') && typeof PF.load === 'function',
     'pool forecast: HYDRO.poolFc loaded after drawdown.js / snowmelt.js / weather.js; load() reads data/poolfc/skill.json');
+  // 6. Current trend: drawn where the hindcast found it better (skill use = 'trend'), blended into the model between leads.
+  const hist = { t: [t0 - 24 * H, t0 - 12 * H], v: [750.5, 750.25] };   // falling 0.5 ft/day
+  const trd = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: sk.projects.DET }));
+  const mixLeads = {}; PF.LEADS.forEach((L) => { mixLeads[L] = { dry: Object.assign({}, sk.projects.DET.leads[L].dry, { use: L === 6 ? 'trend' : 'model' }) }; });
+  const mix = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: { horizon: { dry: 72 }, rain: prm.rain, leads: mixLeads } }));
+  const noHist = PF.project('DET', t0, Object.assign({}, base, { skill: sk.projects.DET }));
+  check(trd.basis.line === 'trend' && trd.basis.text === 'Current trend' && Math.abs(trd.v[24] - 749.5) < 0.01 && Math.abs(trd.v[120] - 747.5) < 0.01 && trd.parts === null &&
+    mix.basis.line === 'trend+model' && mix.basis.text === 'Current trend, then holds 500 cfs · inflow receding' && Math.abs(mix.v[6] - (750 - 0.125)) < 0.01 && Math.abs(mix.v[24] - f.v[24]) < 0.01 &&
+    noHist.basis.line === 'model' && Math.abs(noHist.v[24] - f.v[24]) < 0.01 && Math.abs(PF.trendSlope(hist, t0, 750) * 24 + 0.5) < 1e-9,
+    'pool forecast: the last-24-h trend is drawn where the hindcast found it better ("Current trend"), blended into the model between leads; without the pool record, the model');
   // The hindcast skill file: every project, horizons by the persistence rule, bands that widen, rain parameters.
   const skc = Object.keys(sk.projects);
   check(skc.length === 13 && skc.every(function (c) {
@@ -2028,6 +2075,9 @@ async function links() {
     }) && (PF.HOLD[c] || (p.rain && p.rain.c > 0 && p.rain.tm > 0)) &&
       (PF.HOLD[c] || p.leads[120].all.p90 - p.leads[120].all.p10 > p.leads[6].all.p90 - p.leads[6].all.p10);   // a held power pool swings within the day at any lead
   }), 'pool forecast skill: 13 projects; horizons where the model is no worse than flat; rain c/Tm calibrated; bands widen with lead');
+  check(skc.every((c) => PF.LEADS.every((L) => ['wet', 'dry'].every((k) => { const x = sk.projects[c].leads[L][k]; return (x.use === 'trend' ? x.mae === x.trend : x.mae === x.model) && x.mae <= x.model; }))) &&
+    PF.LEADS.every((L) => sk.projects.DET.leads[L].dry.use === 'trend') && sk.projects.FOS.horizon.dry > 24,
+    'pool forecast skill: the line drawn is the model or the trend, whichever the hindcast found better per season and lead (Detroit dry season: trend; Foster gains a dry-season horizon)');
   const dst = sk.projects.DET.leads[72].storm;
   check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
     'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
@@ -2037,13 +2087,16 @@ async function links() {
 {
   const src = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   const grab = (name) => { const a = src.indexOf('  function ' + name + '('); let i = src.indexOf('{', a), dpt = 0; for (; i < src.length; i++) { if (src[i] === '{') dpt++; else if (src[i] === '}' && !--dpt) break; } return src.slice(a, i + 1) + '\n'; };
-  const F = new Function('fmt', 'signed', 'H', grab('pfLegend') + grab('pfSplit') + grab('pfRead') + 'return { pfLegend: pfLegend, pfSplit: pfSplit, pfRead: pfRead };')(
+  const F = new Function('fmt', 'signed', 'H', grab('pfLegend') + grab('pfTip') + grab('pfSplit') + grab('pfRead') + 'return { pfLegend: pfLegend, pfTip: pfTip, pfSplit: pfSplit, pfRead: pfRead };')(
     (v, d) => (+v).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d),
     { interpolate: (s, t) => { for (let i = 1; i < s.t.length; i++) if (s.t[i] >= t) return s.v[i - 1] + (s.v[i] - s.v[i - 1]) * (t - s.t[i - 1]) / (s.t[i] - s.t[i - 1]); return null; } });
   const f = { t: [0, 3600e3, 7200e3], v: [768.4, 768.5, 768.6], lo: [768.4, 768.3, 768.2], hi: [768.4, 768.8, 769.0], basis: { release: 1300, inflowSrc: 'rain' }, parts: { 24: { base: -0.3, rain: 0.8, snow: 0.2 }, h: { base: 0.1, rain: 0.02, snow: 0 } } };
-  check(F.pfLegend(f) === 'Pool forecast · holds 1,300 cfs' && F.pfLegend(Object.assign({}, f, { parts: { h: { base: 0, rain: 0.8, snow: 0.2 } }, basis: { release: 1300, inflowSrc: 'nwrfc' } })) === 'Pool forecast · holds 1,300 cfs · NWRFC inflow · rain + snowmelt incl.' &&
-    F.pfLegend({ basis: { release: null, text: 'Held in its power pool 690–695 ft' } }) === 'Pool forecast · held in its power pool 690–695 ft',
-    'pool forecast: legend "Pool forecast · holds N cfs" (+ NWRFC inflow, + rain / snowmelt incl. only when they add ≥ 0.05 ft)');
+  const lg = (basis, parts) => F.pfLegend({ basis, parts });
+  check(lg({ text: 'Current trend', line: 'trend' }, null) === 'Pool forecast · current trend' && lg({ text: 'Current trend, then holds 1,300 cfs · rain outlook', inflowSrc: 'rain', line: 'trend+model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · current trend, then holds 1,300 cfs · rain outlook · snowmelt incl.' &&
+    lg({ text: 'Holds 1,300 cfs · NWRFC inflow 13:00', inflowSrc: 'nwrfc', line: 'model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · holds 1,300 cfs · NWRFC inflow 13:00' && lg({ text: 'Held in its power pool 690–695 ft' }, null) === 'Pool forecast · held in its power pool 690–695 ft',
+    'pool forecast: legend from basis.text (trend / model / mix), + snowmelt incl. on the rain model only');
+  check(F.pfTip({ basis: { inflowSrc: 'nwrfc' }, parts: f.parts }, 24) === 'Inflow: NWRFC forecast' && F.pfTip({ basis: { line: 'trend' }, parts: null }, 24) === '' && F.pfTip({ basis: { inflowSrc: 'rain' }, parts: f.parts }, 24) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft',
+    'pool forecast: stats tooltip — rain / snowmelt / base split on the rain model, "Inflow: NWRFC forecast" on NWRFC, nothing on a trend line');
   check(F.pfSplit(f.parts[24]) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft' && F.pfSplit(f.parts.h) === 'Base inflow +0.1 ft',
     'pool forecast: the +24 / +72 h tooltip splits the change into rain / snowmelt / base inflow in ft (zero parts left out)');
   check(/pool forecast<\/span> <b class="rd-v">768\.5 ft<\/b> <span class="hint">768\.3–768\.8/.test(F.pfRead(f, 3600e3)) && /beyond the pool forecast/.test(F.pfRead(f, 9e6)) && /no pool forecast/.test(F.pfRead(null, 1)),
@@ -2052,4 +2105,36 @@ async function links() {
     /class="pf-band"/.test(src) && /class="fc-line pf-line"/.test(src) && /NOW · POOL FORECAST →/.test(src) && /<dt>Pool \+' \+ h \+ ' h<\/dt>/.test(src) && /#chart \.pf-band \{ fill: var\(--cyan\)/.test(css) &&
     /pf: res && fz && !long \? poolFcFor\(e, projData\(e\), fz\.to\) : null/.test(src),
     'pool forecast: drawn in the forecast zone (dashed line + light band), the line counts as data for the scale and the band is clipped if it alone would squeeze the data; stats +24 / +72 h');
+}
+
+// ---- NWRFC inflow-forecast archive (scripts/archive-inflow-fcst.js -> data/inflowfc-archive) ----
+{
+  const AR = require('./scripts/archive-inflow-fcst.js'), zl = require('zlib');
+  const fc = { projects: { LOP: { lid: 'LOPO3', issued: '2026-12-03T18:36:00.000Z', fcst: [[Date.parse('2026-12-04T00:00:00Z'), 1234.56], [Date.parse('2026-12-04T06:00:00Z'), 1300.2]] }, DEX: { lid: 'DEXO3', issued: null, fcst: [] } } };
+  const a = AR.newLines(fc, {}), b = AR.newLines(fc, a.index), c = AR.newLines({ projects: { LOP: Object.assign({}, fc.projects.LOP, { issued: '2026-12-04T00:10:00.000Z' }) } }, a.index);
+  check(a.lines.length === 1 && a.lines[0].c === 'LOP' && a.lines[0].i === '2026-12-03T18:36:00Z' && JSON.stringify(a.lines[0].f) === '[[5.4,1235],[11.4,1300]]' && a.index.LOP === '2026-12-03T18:36:00Z' && b.lines.length === 0 && c.lines.length === 1,
+    'forecast archive: one line per new NWRFC issuance (hours after issue, whole cfs); the same issuance is not stored twice; projects without a forecast are skipped');
+  const back = AR.decode(a.lines[0]);
+  check(back.issued === Date.parse('2026-12-03T18:36:00Z') && back.fcst[0][0] === Date.parse('2026-12-04T00:00:00Z') && back.fcst[1][1] === 1300, 'forecast archive: lines decode back to times and flows');
+  const dir = path.join(__dirname, 'data', 'inflowfc-archive'), files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d\.jsonl\.gz$/.test(f)).sort(), idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+  const all = [].concat(...files.map((f) => zl.gunzipSync(fs.readFileSync(path.join(dir, f))).toString().split('\n').filter(Boolean).map((s) => JSON.parse(s))));
+  const keys = all.map((l) => l.c + ' ' + l.i), last = {}; all.forEach((l) => { if (!last[l.c] || l.i > last[l.c]) last[l.c] = l.i; });
+  check(files.length >= 2 && all.length >= 100 && new Set(keys).size === keys.length && Object.keys(idx).every((k) => idx[k] === last[k]) && all.every((l) => l.f.length >= 10 && l.f.every((x, i) => i === 0 || x[0] > l.f[i - 1][0]) && files.indexOf(l.i.slice(0, 7) + '.jsonl.gz') >= 0),
+    'forecast archive: ' + all.length + ' issuances in ' + files.join(', ') + ' (backfilled from the committed copies since 2026-11-27), no duplicates, each in its month file, index = newest per project');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
+  check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
+}
+
+// ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
+{
+  const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    if (e.name === '.git' || e.name === 'node_modules') return;
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p); else if (exts.test(e.name) && /^(<{7}|>{7}) /m.test(fs.readFileSync(p, 'utf8'))) bad.push(path.relative(__dirname, p));
+  });
+  walk(__dirname);
+  check(!bad.length, 'no merge conflict markers in tracked files' + (bad.length ? ': ' + bad.join(', ') : ''));
+  const srcs = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').match(/<script src="([^"?]+)/g) || []);
+  check(srcs.length === new Set(srcs).size, 'index.html loads each script once (' + srcs.length + ' tags)');
 }

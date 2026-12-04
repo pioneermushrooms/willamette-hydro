@@ -15,6 +15,7 @@ CI (.github/workflows/check.yml) runs check.js on every push and pull request.
 ## Code conventions
 - Every module in js/ is an ES5 IIFE attached to `window.HYDRO` (aliased `H`) that also exports via `module.exports`, so check.js and scripts/ can `require` it in Node. Keep it ES5: `var`, `function`, no arrow functions, `let`/`const`, template strings or modules.
 - Times are epoch ms; display in America/Los_Angeles.
+- Hover texts and on-page descriptions: short and plain — one or two brief lines, no sources, caveats or method notes (those go in the docs page). Every value needs a clear label saying what it is.
 - The UI is dense and at-a-glance. The owner dislikes duplicated or tiny decorative widgets: add information only where it is not already on screen, and make big changes stand out.
 
 ## Architecture
