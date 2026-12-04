@@ -2200,3 +2200,20 @@ html, body { overflow-x: clip; }
 #chart .edge-lab.el-f-action { fill: var(--f-action); } #chart .edge-lab.el-f-minor { fill: var(--f-minor); } #chart .edge-lab.el-f-moderate { fill: var(--f-moderate); } #chart .edge-lab.el-f-major { fill: var(--f-major); }
 /* Trend chart: pool forecast (js/poolfc.js) — dashed like the NWS river forecast, with a light lo–hi band */
 #chart .pf-band { fill: var(--cyan); opacity: 0.12; stroke: none; }
+/* Reports & Tables: gate calculator (2-D outlet ratings), answer first */
+.gc { border: 1px solid var(--line, #2a2f35); border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg-2, #15181b); }
+.gc-in { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.gc-in .field { margin: 0; } .gc-in input { width: 9em; }
+.gc-num { width: 4.5em !important; } .gc-fixed { font-size: 13px; color: var(--text-2); }
+.gc-use { align-self: flex-end; }
+.gc-out { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.gc-big { font-size: 20px; line-height: 1.3; color: var(--text); } .gc-big b { color: var(--amber); font-family: var(--mono); }
+.gc-sub { font-size: 12.5px; color: var(--text-2); }
+.gc-basis { margin: 8px 0 0; }
+.gc-lab { font: 10px var(--mono); fill: var(--text-3, #7d848b); } .gc-lab.on { fill: var(--amber); font-weight: 700; }
+.gc-target { stroke: var(--amber); stroke-dasharray: 5 4; stroke-width: 1.2; }
+.rt-legend .lg-target { display: inline-block; width: 14px; border-top: 2px dashed var(--amber); vertical-align: middle; margin-right: 4px; }
+.gc-table { max-height: 360px; overflow-y: auto; } .gc-table td.gc-col { color: var(--text); font-weight: 600; }
+.gc-old { margin: 8px 0; }
+@media (max-width: 520px) { .gc-big { font-size: 17px; } .gc-in input { width: 7.5em; } }
+.gc-in .seg { align-self: flex-start; }

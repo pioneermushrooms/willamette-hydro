@@ -57,6 +57,23 @@
     { key: 'sluice', label: 'Sluice gate (2-D)', id: function () { return 'FRN-SluiceGate.Opening,Elev-Forebay;Flow.Standard.CENWP'; }, codes: ['FRN'] }
   ];
 
+  // Gates per structure, from the CWMS locations published for each gate (LOP-RO1…LOP-RO4, LOP-SB1…LOP-SB5, FRN-RO1…FRN-RO4,
+  // FRN-SluiceGate, …; checked 2026-12-04). null = no per-gate locations published (count unknown).
+  // Basis: the 2-D outlet ratings are per gate. CGR-RegulatingOutlets-2Gates is exactly twice the 1-gate rating at 1,139 of
+  // its 1,140 points (one entry, 0.3 ft at 1,660 ft, reads 312 vs 320), and CGR-RegOutlets equals the 1-gate rating; the
+  // 2-gate rating is the one that covers both gates. (Per-gate opening series exist in CWMS but are publicly empty, so a
+  // check against logged openings and outflow was not possible.)
+  var GATES = {
+    spillwayGated: { LOP: 5, HCR: 4, DEX: 7, GPR: 2, CGR: 2, FRN: null },
+    ro: { LOP: 4, HCR: 2, GPR: 2, FRN: 4, COT: 3, DOR: 5 },
+    roCgr: { CGR: 2 }, ro1: { CGR: 2 }, ro2: { CGR: 2 }, sluice: { FRN: 1 }
+  };
+  // -> { n (gates, or null if unknown), total (true: the rating already covers all n gates) }
+  function gateInfo(key, code) {
+    var g = GATES[key], n = g && g.hasOwnProperty(code) ? g[code] : null;
+    return { n: n, total: key === 'ro2' };
+  }
+
   var UNAVAILABLE = {
     area: { DEX: 'No area rating published for DEX (CWMS answers HTTP 500).' },
     outlet: {},
@@ -265,6 +282,56 @@
     return { y: a.y + ((b.y - a.y) * (opening - o[j])) / (o[j + 1] - o[j]), out: null };
   }
 
+  // ---- Gate calculator (2-D outlet ratings, at a fixed forebay elevation) ----------------------------------------
+  // Flow through one gate vs its opening at elevation e: { o: [0, …], q: [0, …] } from every published opening curve
+  // that covers e (closed gate = 0 cfs; between 0 and the first published opening the flow is linear). null if none.
+  function openingCurve(rt, e) {
+    if (!rt || rt.kind !== '2d' || e == null || !isFinite(e)) return null;
+    var o = [0], q = [0];
+    rt.others.forEach(function (op, i) {
+      var r = interp(rt.curves[i].xs, rt.curves[i].ys, e);
+      if (r.y != null && op > 0) { o.push(op); q.push(Math.max(q[q.length - 1], r.y)); }   // never decreasing with opening
+    });
+    return o.length > 1 ? { o: o, q: q } : null;
+  }
+  // Flow through one gate at opening op (ft), elevation e. -> { q, out: null | 'above' (opening past the rating) | 'no-curve' }
+  function gateFlow(rt, op, e) {
+    var c = openingCurve(rt, e);
+    if (!c) return { q: null, out: 'no-curve' };
+    if (op == null || !isFinite(op) || op < 0) return { q: null, out: null };
+    var oMax = c.o[c.o.length - 1];
+    if (op > oMax) return { q: null, out: 'above', oMax: oMax };
+    return { q: interp(c.o, c.q, op).y, out: null, oMax: oMax };
+  }
+  // Opening (ft) one gate needs to pass q cfs at elevation e (inverse of gateFlow at a fixed elevation).
+  // -> { opening, qMax (fully open, per gate), oMax, out: null | 'above' (more than fully open passes) | 'no-curve' }
+  function gateOpening(rt, q, e) {
+    var c = openingCurve(rt, e);
+    if (!c) return { opening: null, out: 'no-curve' };
+    var n = c.o.length - 1, qMax = c.q[n], oMax = c.o[n];
+    if (q == null || !isFinite(q) || q < 0) return { opening: null, out: null, qMax: qMax, oMax: oMax };
+    if (q > qMax) return { opening: null, out: 'above', qMax: qMax, oMax: oMax };
+    for (var i = 1; i <= n; i++) {
+      if (c.q[i] >= q) {
+        var a = c.q[i - 1], b = c.q[i];
+        return { opening: b === a ? c.o[i - 1] : c.o[i - 1] + (c.o[i] - c.o[i - 1]) * (q - a) / (b - a), out: null, qMax: qMax, oMax: oMax };
+      }
+    }
+    return { opening: oMax, out: null, qMax: qMax, oMax: oMax };
+  }
+  // Answer for n gates opened equally. mode 'flow': target total flow q -> opening per gate; 'open': opening -> total flow.
+  // A rating that already covers all gates (total) is used as one "gate".
+  // -> { opening, flow (total cfs), perGate, qMaxAll (all n fully open), oMax, out }
+  function gateCalc(rt, e, n, mode, v, total) {
+    var k = total ? 1 : Math.max(1, n || 1);
+    if (mode === 'open') {
+      var f = gateFlow(rt, v, e), cMax = gateOpening(rt, null, e);
+      return { opening: v, flow: f.q == null ? null : f.q * k, perGate: f.q, qMaxAll: cMax.qMax == null ? null : cMax.qMax * k, oMax: f.oMax != null ? f.oMax : cMax.oMax, out: f.out };
+    }
+    var g = gateOpening(rt, v == null ? null : v / k, e);
+    return { opening: g.opening, flow: g.opening == null ? null : v, perGate: v == null ? null : v / k, qMaxAll: g.qMax == null ? null : g.qMax * k, oMax: g.oMax, out: g.out };
+  }
+
   // Index of the row nearest to x (for "jump to lookup").
   function nearestIndex(xs, x) {
     if (!xs.length || x == null) return -1;
@@ -350,6 +417,7 @@
     GROUPS: GROUPS, CODES: CODES, SITES: SITES, STRUCTURES: STRUCTURES, UNAVAILABLE: UNAVAILABLE, TTL_MS: TTL_MS,
     cwmsDefs: cwmsDefs, usgsDef: usgsDef, allDefs: allDefs, cwmsUrl: cwmsUrl, usgsUrl: usgsUrl,
     pickVersion: pickVersion, parseCwms: parseCwms, parseUsgsRdb: parseUsgsRdb,
+    GATES: GATES, gateInfo: gateInfo, openingCurve: openingCurve, gateFlow: gateFlow, gateOpening: gateOpening, gateCalc: gateCalc,
     isMonotonic: isMonotonic, interp: interp, inverse: inverse, interp2d: interp2d, nearestIndex: nearestIndex, toCSV: toCSV,
     load: load, _clearMemory: function () { memory = {}; }
   };

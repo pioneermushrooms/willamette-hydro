@@ -1,5 +1,38 @@
 # Previews
 
+## Gate calculator on Reports & Tables (branch `claude/ui-gate-calc`, for review)
+
+Real CWMS ratings (fetched with a temporary probe, seeded into the rating cache). Mocked pools: LOP 768.4 ft, CGR
+1,560.2 ft, FRN 355.2 ft. Before = origin/main.
+
+| | Before | After (desktop) | After (phone) |
+|---|---|---|---|
+| Lookout Point regulating outlets, 2 gates, 2,000 cfs | ![](gatecalc-lop-ro-desktop-before.png) | ![](gatecalc-lop-ro-desktop-after.png) | ![](gatecalc-lop-ro-phone-after.png) |
+| Cougar regulating outlets, 2 gates, 3,000 cfs | ![](gatecalc-cgr-ro-desktop-before.png) | ![](gatecalc-cgr-ro-desktop-after.png) | |
+| Fern Ridge sluice gate, 120 cfs | ![](gatecalc-frn-sluice-desktop-before.png) | ![](gatecalc-frn-sluice-desktop-after.png) | ![](gatecalc-frn-sluice-phone-after.png) |
+
+- **Answer first.** Inputs: forebay elevation (current pool, editable; "Use current"), gates open, and either a target
+  flow or an opening.
+  - "Opening needed: **4.26 ft** per gate (2 gates) → 2,000 cfs", or the reverse, "2 gates at 3.4 ft → **N cfs**".
+  - Under it: "Fully open (12.00 ft): 4,805 cfs with 2 gates". Above that: "Max at this elevation: N cfs with N gates
+    fully open".
+- **Rating basis**, stated in one line ("Rating is per gate. Lookout Point has 4 regulating outlets."):
+  - The CWMS 2-D outlet ratings are per gate. CGR's 2-gate rating is exactly twice its 1-gate rating at 1,139 of 1,140
+    points (one entry is off by 8 cfs), and CGR-RegOutlets equals the 1-gate rating. With n gates the flow is n × the
+    per-gate rating, assuming equal openings. CGR's 2-gate rating is marked "Rating covers both gates", with no gate
+    selector.
+  - Gate counts come from the CWMS locations published for each gate (LOP-RO1…RO4, LOP-SB1…SB5, HCR 2 ROs / 4
+    spillbays, DEX 7, GPR 2/2, CGR 2/2, FRN 4 ROs + 1 sluice, COT 3, DOR 5). The FRN spillway has no per-gate locations:
+    "Gate count not published", with a number box.
+  - The gate-opening series are catalogued in CWMS but publicly empty, so the per-gate basis could not be cross-checked
+    against logged openings and outflow.
+- **Chart (flipped):** at the chosen elevation, total flow vs opening per gate. One line per gate count (numbered; the
+  chosen count bold), the target flow dashed, the answer marked.
+- **Table (flipped):** rows = published openings; columns = total flow for 1…N gates. It scrolls to the row nearest the
+  answer. "CSV (raw rating)" keeps the full rating.
+- **Old view:** the flow-vs-elevation-by-opening view stays behind a "Flow vs elevation, by opening" chip.
+- Storage and USGS ratings are unchanged.
+
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
 Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.

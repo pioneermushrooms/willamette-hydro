@@ -17,7 +17,8 @@
   var st = {
     el: null, group: 'storage', code: 'LOP', site: '14166000', structure: null,
     entry: null, err: null, loading: false, token: 0,
-    page: 0, x: null, yIn: null, opening: null, geom: null
+    page: 0, x: null, yIn: null, opening: null, geom: null,
+    gE: null, gN: 1, gMode: 'flow', gQ: null, gOp: null, oldView: false   // gate calculator
   };
 
   // ---- Formatting -------------------------------------------------------------
@@ -88,6 +89,8 @@
       st.entry = entry;
       if (entry.data.kind === '2d') st.opening = entry.data.others[Math.floor(entry.data.others.length / 2)];
       var lx = liveX();
+      st.gE = lx ? +lx.v.toFixed(2) : null; st.gN = 1;
+      if (st.gE == null && entry.data.kind === '2d') { var er = elevRange(entry.data); st.gE = +((er[0] + er[1]) / 2).toFixed(1); }
       st.x = lx ? +lx.v.toFixed(2) : null;
       st.yIn = null;
       var c = curve();
@@ -235,13 +238,140 @@
       b.innerHTML = provenance(def, st.entry) + '<p class="na">No rating published (the file has no rating rows).</p>';
       return;
     }
-    b.innerHTML = provenance(def, st.entry) +
+    var oldBtn = d.kind === '2d' && st.group === 'outlet' ? '<button type="button" class="chip small gc-old" id="gc-old" aria-pressed="' + !!st.oldView + '">Flow vs elevation, by opening</button>' : '';
+    if (isGate()) {
+      b.innerHTML = gateHTML(def, d) +
+        '<div class="rt-chart-wrap gc-chart" id="rt-chart-wrap"><svg id="rt-chart" aria-hidden="true"></svg></div>' +
+        '<div class="rt-legend" id="rt-legend"></div><div id="rt-table">' + gateTableHTML(def, d) + '</div>' + oldBtn + provenance(def, st.entry);
+      drawGateChart();
+      scrollToAnswer();
+      return;
+    }
+    b.innerHTML = provenance(def, st.entry) + (oldBtn ? '<p>' + oldBtn + '</p>' : '') +
       '<div class="rt-grid"><div class="rt-left">' + lookupHTML(def, d) + '</div>' +
       '<div class="rt-chart-wrap" id="rt-chart-wrap"><svg id="rt-chart" aria-hidden="true"></svg><div class="tooltip mono" id="rt-tip" hidden></div></div></div>' +
       '<div class="rt-legend" id="rt-legend"></div>' +
       '<div id="rt-table">' + tableHTML(def, d) + '</div>';
     updateOutputs();
   }
+
+  // ---- Gate calculator (2-D outlet ratings): at an elevation, what opening gives a flow, and the reverse ----------
+
+  function elevRange(d) { var lo = Infinity, hi = -Infinity; d.curves.forEach(function (c) { lo = Math.min(lo, c.xs[0]); hi = Math.max(hi, c.xs[c.xs.length - 1]); }); return [lo, hi]; }
+  function gates() { var def = currentDef(); return def ? R.gateInfo(def.key, st.code) : { n: null, total: false }; }
+  // Gate counts shown in the chart and the table: 1…n (n unknown: 1…the count chosen; a total rating: one line).
+  function counts() { var g = gates(), n = g.total ? 1 : g.n || Math.max(1, st.gN || 1); var a = []; for (var i = 1; i <= n; i++) a.push(i); return a; }
+  function gN() { var g = gates(); return g.total ? 1 : Math.max(1, st.gN || 1); }
+  function gateWord(n) { return n === 1 ? 'gate' : 'gates'; }
+  var NOUN = { spillwayGated: ['spillway gate', 'spillway gates'], ro: ['regulating outlet', 'regulating outlets'], roCgr: ['regulating outlet', 'regulating outlets'],
+    ro1: ['regulating outlet', 'regulating outlets'], ro2: ['regulating outlet', 'regulating outlets'], sluice: ['sluice gate', 'sluice gates'] };
+  function nounOf(key, n) { var w = NOUN[key] || ['gate', 'gates']; return n === 1 ? w[0] : w[1]; }
+
+  function gateHTML(def, d) {
+    var g = gates(), lx = liveX(), er = elevRange(d), n = gN();
+    var gsel = g.total ? '<span class="gc-fixed">Rating covers both gates</span>' : g.n === 1 ? '<span class="gc-fixed">1 (the only one)</span>'
+      : g.n ? '<span class="seg gc-n" role="group" aria-label="Gates open">' + counts().map(function (k) { return '<button type="button" data-gn="' + k + '" aria-pressed="' + (k === n) + '">' + k + '</button>'; }).join('') + '</span>'
+        : '<input id="gc-n" type="number" min="1" max="12" step="1" value="' + n + '" class="gc-num">';
+    var h = '<div class="gc">' +
+      '<div class="gc-in">' +
+      '<label class="field"><span class="field-label">Forebay elevation (ft)</span><input id="gc-e" type="number" inputmode="decimal" step="any" value="' + (st.gE != null ? st.gE : '') + '"></label>' +
+      (lx ? '<button type="button" class="btn gc-use" id="gc-use" title="Current pool ' + fmt(lx.v, 2) + ' ft">Use current ' + fmt(lx.v, 2) + '</button>' : '') +
+      '<div class="field"><span class="field-label">Gates open</span>' + gsel + '</div>' +
+      '<div class="field"><span class="field-label">Solve for</span><span class="seg gc-mode" role="group" aria-label="Solve for">' +
+      '<button type="button" data-gmode="flow" aria-pressed="' + (st.gMode !== 'open') + '">Opening for a flow</button>' +
+      '<button type="button" data-gmode="open" aria-pressed="' + (st.gMode === 'open') + '">Flow for an opening</button></span></div>' +
+      (st.gMode === 'open'
+        ? '<label class="field"><span class="field-label">Opening per gate (ft)</span><input id="gc-o" type="number" inputmode="decimal" step="any" min="0" value="' + (st.gOp != null ? st.gOp : '') + '"></label>'
+        : '<label class="field"><span class="field-label">Target flow, total (cfs)</span><input id="gc-q" type="number" inputmode="decimal" step="any" min="0" value="' + (st.gQ != null ? st.gQ : '') + '"></label>') +
+      '</div><div class="gc-out" id="gc-out" aria-live="polite"></div>' +
+      '<p class="hint gc-basis">' + (g.total ? 'Rating covers both gates.' : 'Rating is per gate. ' + (g.n ? byCode[st.code].name + ' has ' + g.n + ' ' + nounOf(def.key, g.n) + '.' : 'Gate count not published.')) +
+      (g.n === 1 || g.total ? '' : ' Equal openings assumed.') + ' Rated elevations ' + fmt(er[0], 1) + '–' + fmt(er[1], 1) + ' ft.</p></div>';
+    return h;
+  }
+  function gateAnswer() {
+    var d = st.entry && st.entry.data, box = st.el.querySelector('#gc-out');
+    if (!box || !d) return null;
+    var g = gates(), n = gN(), e = st.gE, er = elevRange(d), who = g.total ? 'both gates' : n + ' ' + gateWord(n);
+    if (e == null) { box.innerHTML = '<span class="na">Enter a forebay elevation.</span>'; return null; }
+    var cap = R.gateCalc(d, e, n, 'flow', null, g.total);
+    if (cap.out === 'no-curve' || cap.qMaxAll == null) { box.innerHTML = '<span class="warntext">' + fmt(e, 1) + ' ft is outside the rating (' + fmt(er[0], 1) + '–' + fmt(er[1], 1) + ' ft).</span>'; return null; }
+    var full = '<span class="gc-sub">Fully open (' + fmt(cap.oMax, 2) + ' ft): ' + fmt(cap.qMaxAll) + ' cfs with ' + who + '</span>';
+    var v = st.gMode === 'open' ? st.gOp : st.gQ;
+    if (v == null) { box.innerHTML = '<span class="na">Enter ' + (st.gMode === 'open' ? 'an opening' : 'a target flow') + '.</span>' + full; return null; }
+    var r = R.gateCalc(d, e, n, st.gMode === 'open' ? 'open' : 'flow', v, g.total);
+    if (st.gMode === 'open') {
+      if (r.out === 'above') { box.innerHTML = '<span class="warntext">Largest rated opening: ' + fmt(r.oMax, 2) + ' ft.</span>' + full; return null; }
+      box.innerHTML = '<span class="gc-big">' + (g.total ? 'Both gates' : who) + ' at ' + fmt(v, 2) + ' ft → <b>' + fmt(r.flow) + ' cfs</b></span><span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full;
+    } else {
+      if (r.out === 'above') { box.innerHTML = '<span class="gc-big warntext">Max at this elevation: <b>' + fmt(r.qMaxAll) + ' cfs</b> with ' + who + ' fully open</span>'; return { flow: r.qMaxAll, opening: r.oMax, over: true }; }
+      box.innerHTML = '<span class="gc-big">Opening needed: <b>' + fmt(r.opening, 2) + ' ft</b>' + (g.total || (g.n === 1) ? '' : ' per gate (' + who + ')') + ' → ' + fmt(v) + ' cfs</span><span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full;
+    }
+    return { flow: r.flow, opening: r.opening };
+  }
+
+  // Chart: at the chosen elevation, total flow vs opening per gate, one line per gate count; target and answer marked.
+  function drawGateChart() {
+    var wrap = st.el.querySelector('#rt-chart-wrap'), svg = st.el.querySelector('#rt-chart'), d = st.entry && st.entry.data;
+    if (!wrap || !svg || !d) return;
+    var ans = gateAnswer(), c = R.openingCurve(d, st.gE), g = gates(), ks = counts(), n = gN();
+    var W = Math.max(260, Math.floor(wrap.clientWidth)), Ht = W < 480 ? 260 : 300;
+    if (!c) { svg.setAttribute('viewBox', '0 0 ' + W + ' 60'); svg.setAttribute('height', 60); svg.innerHTML = '<text class="an-lab" x="' + (W / 2) + '" y="34" text-anchor="middle">No rating at this elevation</text>'; return; }
+    var oHi = c.o[c.o.length - 1], qHi = c.q[c.q.length - 1] * ks[ks.length - 1];
+    if (st.gMode !== 'open' && st.gQ != null) qHi = Math.max(qHi, st.gQ);
+    qHi *= 1.06;
+    var ml = 58, mr = 14, mt = 12, mb = 30, pw = W - ml - mr, ph = Ht - mt - mb;
+    var X = function (v) { return ml + (v / oHi) * pw; }, Y = function (v) { return mt + (1 - v / qHi) * ph; };
+    var ticks = function (hi, k) { var raw = hi / k, mag = Math.pow(10, Math.floor(Math.log10(raw))), nr = raw / mag, stp = (nr < 1.5 ? 1 : nr < 3 ? 2 : nr < 7 ? 5 : 10) * mag, out = []; for (var v = 0; v <= hi + 1e-9; v += stp) out.push(+v.toFixed(6)); return out; };
+    var s = '';
+    ticks(qHi, 5).forEach(function (v) { s += '<line class="an-grid" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="an-lab" x="' + (ml - 6) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + (v >= 10000 ? fmt(v / 1000) + 'k' : fmt(v)) + '</text>'; });
+    ticks(oHi, W < 480 ? 4 : 8).forEach(function (v) { s += '<line class="an-grid" x1="' + X(v).toFixed(1) + '" x2="' + X(v).toFixed(1) + '" y1="' + mt + '" y2="' + (mt + ph) + '"/><text class="an-lab" x="' + X(v).toFixed(1) + '" y="' + (Ht - 16) + '" text-anchor="middle">' + fmt(v, v % 1 ? 1 : 0) + '</text>'; });
+    s += '<text class="an-lab" x="' + (ml + pw / 2) + '" y="' + (Ht - 3) + '" text-anchor="middle">Opening per gate (ft)</text>';
+    s += '<text class="an-lab" transform="translate(11 ' + (mt + ph / 2) + ') rotate(-90)" text-anchor="middle">Total flow (cfs)</text>';
+    ks.forEach(function (k) {
+      var p = c.o.map(function (o, i) { return (i ? 'L' : 'M') + X(o).toFixed(1) + ' ' + Y(c.q[i] * k).toFixed(1); }).join('');
+      var on = k === n || g.total, ly = Y(c.q[c.q.length - 1] * k);
+      s += '<path class="rt-curve' + (on ? '' : ' faint') + '" d="' + p + '"/>';
+      if (!g.total) s += '<text class="gc-lab' + (on ? ' on' : '') + '" x="' + (W - mr - 2) + '" y="' + (ly - 4).toFixed(1) + '" text-anchor="end">' + k + '</text>';
+    });
+    if (st.gMode !== 'open' && st.gQ != null) s += '<line class="gc-target" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(st.gQ).toFixed(1) + '" y2="' + Y(st.gQ).toFixed(1) + '"/>';
+    if (ans && ans.flow != null && ans.opening != null) {
+      var ax = X(ans.opening), ay = Y(ans.flow);
+      s += '<line class="rt-guide" x1="' + ax.toFixed(1) + '" x2="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" y2="' + (mt + ph) + '"/><circle class="rt-pt" cx="' + ax.toFixed(1) + '" cy="' + ay.toFixed(1) + '" r="5.5"/>';
+    }
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Ht);
+    svg.setAttribute('height', Ht);
+    svg.innerHTML = s;
+    var lg = st.el.querySelector('#rt-legend');
+    if (lg) lg.innerHTML = '<span><i class="lg-curve"></i>' + (g.total ? 'Both gates' : ks.length === 1 ? n + ' ' + gateWord(n) : 'Gates open: ' + n + ' (faint: other counts, numbered)') + '</span>' +
+      (st.gMode !== 'open' && st.gQ != null ? '<span><i class="lg-target"></i>Target flow</span>' : '') + '<span><i class="lg-pt"></i>Answer</span><span class="mono">at ' + fmt(st.gE, 2) + ' ft</span>';
+  }
+  // Table: one row per published opening, total flow at the chosen elevation for 1…n gates.
+  function gateTableHTML(def, d) {
+    var c = R.openingCurve(d, st.gE), ks = counts(), n = gN(), g = gates(), ans = null;
+    if (!c) return '';
+    var near = -1;
+    if (st.gMode === 'open' && st.gOp != null) ans = st.gOp; else if (st.gQ != null) { var r = R.gateCalc(d, st.gE, n, 'flow', st.gQ, g.total); ans = r.opening; }
+    if (ans != null) { var bd = Infinity; c.o.forEach(function (o, i) { if (i && Math.abs(o - ans) < bd) { bd = Math.abs(o - ans); near = i; } }); }
+    var rows = c.o.map(function (o, i) {
+      if (!i) return '';
+      return '<tr' + (i === near ? ' class="hl-row"' : '') + '><td>' + fmt(o, 2) + '</td>' + ks.map(function (k) { return '<td' + (k === n && !g.total && ks.length > 1 ? ' class="gc-col"' : '') + '>' + fmt(c.q[i] * k) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    return '<div class="rt-table-head"><h4 class="tc-h4">Flow by opening at ' + fmt(st.gE, 2) + ' ft <span class="hint">' + (c.o.length - 1) + ' openings</span></h4>' +
+      '<div class="rt-pager"><button type="button" class="btn" id="rt-csv">⇩ CSV (raw rating)</button></div></div>' +
+      '<div class="table-scroll rt-table gc-table"><table><thead><tr><th>Opening (ft)</th>' + ks.map(function (k) { return '<th>' + (g.total ? 'Both gates (cfs)' : k + ' ' + gateWord(k) + ' (cfs)') + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function gateRefresh() {
+    drawGateChart();
+    var t = st.el.querySelector('#rt-table');
+    if (t && st.entry) t.innerHTML = gateTableHTML(currentDef(), st.entry.data);
+    scrollToAnswer();
+  }
+  // Keep the table's highlighted row (nearest the answer) in view inside its scroll box.
+  function scrollToAnswer() {
+    var box = st.el.querySelector('.gc-table'), row = box && box.querySelector('.hl-row');
+    if (box && row) box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2);
+  }
+  function isGate() { var d = st.entry && st.entry.data; return st.group === 'outlet' && d && d.kind === '2d' && !st.oldView; }
 
   // ---- Chart -------------------------------------------------------------------------------
 
@@ -380,11 +510,19 @@
       if (t.id === 'rt-use') { var lx = liveX(); if (lx) { st.x = +lx.v.toFixed(2); el.querySelector('#rt-x').value = st.x; updateOutputs(); jump(); } return; }
       if (t.id === 'rt-jump') { jump(); return; }
       if (t.id === 'rt-csv') downloadCSV();
+      if (t.id === 'gc-old') { st.oldView = !st.oldView; renderBody(); return; }
+      if (t.id === 'gc-use') { var lg = liveX(); if (lg) { st.gE = +lg.v.toFixed(2); renderBody(); } return; }
+      if (t.dataset.gn) { st.gN = +t.dataset.gn; renderBody(); return; }
+      if (t.dataset.gmode) { st.gMode = t.dataset.gmode; renderBody(); return; }
     });
     el.addEventListener('input', function (ev) {
       var t = ev.target;
       if (t.id === 'rt-x') { st.x = t.value === '' ? null : +t.value; updateOutputs(); }
       if (t.id === 'rt-yin') { st.yIn = t.value === '' ? null : +t.value; updateOutputs(); }
+      if (t.id === 'gc-e') { st.gE = t.value === '' ? null : +t.value; gateRefresh(); }
+      if (t.id === 'gc-q') { st.gQ = t.value === '' ? null : +t.value; gateRefresh(); }
+      if (t.id === 'gc-o') { st.gOp = t.value === '' ? null : +t.value; gateRefresh(); }
+      if (t.id === 'gc-n') { st.gN = Math.max(1, Math.round(+t.value || 1)); gateRefresh(); }
     });
     el.addEventListener('change', function (ev) {
       if (ev.target.id === 'rt-op') { st.opening = +ev.target.value; st.page = 0; refreshTable(); updateOutputs(); }
@@ -427,6 +565,7 @@
       // Live values may arrive after the rating: fill the lookup with the current value once.
       document.addEventListener('hydro:data', function () {
         if (!st.entry) return;
+        if (st.gE == null) { var lg = liveX(); if (lg) st.gE = +lg.v.toFixed(2); }
         if (st.x == null) {
           var lx = liveX();
           if (lx) { st.x = +lx.v.toFixed(2); var c = curve(); if (c) st.page = Math.max(0, Math.floor(R.nearestIndex(c.xs, st.x) / PAGE)); }
@@ -438,7 +577,7 @@
         new ResizeObserver(function () {
           var w = el.querySelector('#rt-chart-wrap');
           var cw = w ? w.clientWidth : 0;
-          if (cw && Math.abs(cw - lastW) > 4) { lastW = cw; drawChart(); }
+          if (cw && Math.abs(cw - lastW) > 4) { lastW = cw; if (isGate()) drawGateChart(); else drawChart(); }
         }).observe(el);
       }
     }
