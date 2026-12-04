@@ -1977,3 +1977,21 @@ async function links() {
   check(/var sc = trendScale\(vals, refs, minSpanFor\(M, vals\)\);/.test(src) && /sc\.out\.forEach/.test(src) && /class="edge-lab ' \+ r\.cls/.test(src) && /var lvIn = M\.levels\.filter/.test(src) && /#chart \.edge-lab\.el-rule \{ fill: var\(--amber\); \}/.test(css),
     'trend scale: the chart uses it; references left out get an edge label in their colour (↑ / ↓); level lines outside are not drawn');
 }
+
+// ---- NWRFC inflow-forecast archive (scripts/archive-inflow-fcst.js -> data/inflowfc-archive) ----
+{
+  const AR = require('./scripts/archive-inflow-fcst.js'), zl = require('zlib');
+  const fc = { projects: { LOP: { lid: 'LOPO3', issued: '2026-12-03T18:36:00.000Z', fcst: [[Date.parse('2026-12-04T00:00:00Z'), 1234.56], [Date.parse('2026-12-04T06:00:00Z'), 1300.2]] }, DEX: { lid: 'DEXO3', issued: null, fcst: [] } } };
+  const a = AR.newLines(fc, {}), b = AR.newLines(fc, a.index), c = AR.newLines({ projects: { LOP: Object.assign({}, fc.projects.LOP, { issued: '2026-12-04T00:10:00.000Z' }) } }, a.index);
+  check(a.lines.length === 1 && a.lines[0].c === 'LOP' && a.lines[0].i === '2026-12-03T18:36:00Z' && JSON.stringify(a.lines[0].f) === '[[5.4,1235],[11.4,1300]]' && a.index.LOP === '2026-12-03T18:36:00Z' && b.lines.length === 0 && c.lines.length === 1,
+    'forecast archive: one line per new NWRFC issuance (hours after issue, whole cfs); the same issuance is not stored twice; projects without a forecast are skipped');
+  const back = AR.decode(a.lines[0]);
+  check(back.issued === Date.parse('2026-12-03T18:36:00Z') && back.fcst[0][0] === Date.parse('2026-12-04T00:00:00Z') && back.fcst[1][1] === 1300, 'forecast archive: lines decode back to times and flows');
+  const dir = path.join(__dirname, 'data', 'inflowfc-archive'), files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d\.jsonl\.gz$/.test(f)).sort(), idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+  const all = [].concat(...files.map((f) => zl.gunzipSync(fs.readFileSync(path.join(dir, f))).toString().split('\n').filter(Boolean).map((s) => JSON.parse(s))));
+  const keys = all.map((l) => l.c + ' ' + l.i), last = {}; all.forEach((l) => { if (!last[l.c] || l.i > last[l.c]) last[l.c] = l.i; });
+  check(files.length >= 2 && all.length >= 100 && new Set(keys).size === keys.length && Object.keys(idx).every((k) => idx[k] === last[k]) && all.every((l) => l.f.length >= 10 && l.f.every((x, i) => i === 0 || x[0] > l.f[i - 1][0]) && files.indexOf(l.i.slice(0, 7) + '.jsonl.gz') >= 0),
+    'forecast archive: ' + all.length + ' issuances in ' + files.join(', ') + ' (backfilled from the committed copies since 2026-11-27), no duplicates, each in its month file, index = newest per project');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
+  check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
+}
