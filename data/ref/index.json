@@ -253,6 +253,15 @@
    "bytes": 900,
    "gz": 487
   },
+  "rating:HCR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP": {
+   "kind": "rating",
+   "id": "HCR-Spillway.Opening,Elev-Forebay;Flow.Standard.CENWP",
+   "src": "https://cwms-data.usace.army.mil/cwms-data/ratings/HCR-Spillway.Opening%2CElev-Forebay%3BFlow.Standard.CENWP?office=NWDP",
+   "fetchedAt": 1796420234700,
+   "file": "ratings/HCR-Spillway.Opening_Elev-Forebay_Flow.Standard.CENWP.json",
+   "bytes": 16422,
+   "gz": 3704
+  },
   "rating:HCR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP": {
    "kind": "rating",
    "id": "HCR-RegulatingOutlets.Opening,Elev-Forebay;Flow.Standard.CENWP",
