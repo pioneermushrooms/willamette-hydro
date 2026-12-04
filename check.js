@@ -1844,6 +1844,15 @@ async function links() {
   const julDay = sc.days.filter((d) => d.date === '2026-07-15')[0], decDay = sc.days.filter((d) => d.date === '2025-12-15')[0];
   check(y26.designation === 'insufficient' && y26.status === 'final' && julDay.wy.d === 'insufficient' && decDay.wy === null && /Table 2-12/.test(sc.waterYear.src),
     'water year: 2026 graded as an insufficient season (mid-May system storage ≈ 1.07 MAF), shown with each day’s grades in scores.json');
+  // Past years (scripts/wateryear-backfill.js -> data/schedule/wateryear.json): same rule on CWMS mid-May pools since 1975.
+  {
+    const wy = JSON.parse(fs.readFileSync('data/schedule/wateryear.json', 'utf8')).years, ys = Object.keys(wy), WYB = require('./scripts/wateryear-backfill.js');
+    const tiny = WYB.backfill([{ y: 2099, HCR: { v: [1541] }, LOP: { v: [926] }, FAL: { v: [830] }, COT: { v: [790] }, DOR: { v: [832] }, CGR: { v: [1690] }, BLU: { v: [1350] }, FRN: { v: [373.5] }, GPR: { v: [1010] }, FOS: { v: [637] }, DET: { v: [1563.5] } }], WYB.ratings());
+    check(ys[0] === '1975' && ys[ys.length - 1] === '2026' && ys.length === 52 && ys.every((y) => WY.designate(wy[y].af) === wy[y].designation && wy[y].n >= 10) &&
+      wy['2015'].designation === 'deficit' && wy['2001'].designation === 'deficit' && wy['2021'].designation === 'insufficient' && wy['2026'].designation === y26.designation && Math.abs(wy['2026'].af - 1.07e6) < 0.02e6 &&
+      tiny['2099'].designation === 'abundant' && Math.abs(tiny['2099'].af - 1.6e6) < 0.02e6,
+      'water year backfill: 1975–2026 designations from CWMS mid-May pools (2001 and 2015 deficit, 2021 insufficient, 2026 = the scored season); full pools → abundant');
+  }
   // 2. Target date: graded against the feasible target (a fill no higher than reachable at minimum releases); the rule
   //    curve kept as the ceiling.
   const e = { code: 'HCR', band: { flow: 200, pool: 0.5, kind: 'pool' }, expectE: 1470, target: 1511, feasT: 1480.2, ceil: 1541, sugMean: 600 };
