@@ -1778,3 +1778,44 @@ async function links() {
     typeof SS.load === 'function' && html.indexOf('js/schedule-score.js') > 0 && html.indexOf('js/schedule-score.js') < html.indexOf('js/schedule-engine.js'),
     'scores: a year of backfilled grades (sorted, rolling 7/30/365-day summaries, Salem/Albany) in data/schedule/scores.json; HYDRO.scheduleScores.load() loaded before the engine');
 }
+
+// ---- Water-temperature targets below the dams (js/temptargets.js; fixture data/temptargets/fixture-2026.json) ----
+{
+  const TT = require('./js/temptargets.js'), fx = require('./data/temptargets/fixture-2026.json'), L = fx.levels;
+  const at = (d) => Date.parse(d + 'T20:00:00Z'), F = (c) => c * 9 / 5 + 32;
+  check(Object.keys(TT.DAMS).length === 13 && Object.keys(TT.DAMS).every((c) => /^\d{8}$/.test(TT.DAMS[c].gauge) && fx.gauges[TT.DAMS[c].gauge]), 'temp targets: all 13 dams have a USGS water-temperature gauge below them, with a year of daily data in the fixture');
+  // CWMS levels equal the 2025 WFOP tables (°F, monthly max/min): NS-4 below Big Cliff and MCK-4 below Cougar.
+  const NS4 = [[42, 38], [42, 38], [44, 42], [46, 42], [50, 46], [54, 48], [55, 52], [55, 52], [54, 48], [52, 46], [46, 42], [46, 41]];
+  const MCK4 = [[40.1, 40.1], [42.1, 41.0], [42.1, 41.0], [45.1, 43.2], [49.1, 46.0], [56.1, 51.1], [61.2, 54.1], [60.3, 54.1], [56.1, 52.3], [49.1, 47.1], [44.1, 43.2], [41.0, 41.0]];
+  const mid = (m) => at('2026-' + String(m + 1).padStart(2, '0') + '-15');
+  const bad = [];
+  NS4.forEach((x, m) => { const g = TT.get('BCL', mid(m), L); if (Math.abs(F(g.hi) - x[0]) > 0.15 || Math.abs(F(g.lo) - x[1]) > 0.15) bad.push('NS-4 m' + (m + 1) + ' ' + F(g.hi).toFixed(1) + '/' + F(g.lo).toFixed(1)); });
+  MCK4.forEach((x, m) => { const g = TT.get('CGR', mid(m), L); if (Math.abs(F(g.hi) - x[0]) > 0.15 || Math.abs(F(g.lo) - x[1]) > 0.15) bad.push('MCK-4 m' + (m + 1) + ' ' + F(g.hi).toFixed(1) + '/' + F(g.lo).toFixed(1)); });
+  // 2024 NMFS BiOp Table 4.1-2, South Santiam below Foster and Fall Creek columns (same values); Oct–Nov "< 50 °F" only.
+  const SS = [[40.1, 40.1], [42.1, 41], [42.1, 41], [45.1, 43.2], [49.1, 46], [56.1, 51.1], [61.2, 54.1], [60.3, 54.1], [56.1, 52.3], [50, null], [50, null], [41, 41]];
+  ['FOS', 'FAL'].forEach((c) => SS.forEach((x, m) => { const g = TT.get(c, mid(m), L); if (g.kind !== 'agency' || Math.abs(F(g.hi) - x[0]) > 0.15 || (x[1] == null ? g.lo !== null : Math.abs(F(g.lo) - x[1]) > 0.15)) bad.push(c + ' m' + (m + 1)); }));
+  check(bad.length === 0, 'temp targets: CWMS BCLO / CGRO / SSFO / FALO bands equal 2024 NMFS BiOp Table 4.1-2 (and 2025 WFOP Tables NS-4, MCK-4) in every month; no minimum in Oct–Nov where the BiOp says "< 50 °F"' + (bad.length ? ' — ' + bad.join(', ') : ''));
+  const det = TT.get('DET', at('2026-07-15'), L), dex = TT.get('DEX', at('2026-07-15'), L), dexJan = TT.get('DEX', at('2026-01-15'), L);
+  check(det.kind === 'agency' && det.metric === 'daily mean' && det.gauge === '14181500' && /NS-4/.test(det.src) && /BiOp/.test(det.src), 'temp targets: Detroit uses the agency band (BiOp / WFOP NS-4, daily average) at Niagara 14181500');
+  check(dex.kind === 'tmdl' && dex.lo === null && Math.abs(dex.hi - 17.39) < 0.01 && dex.metric === '7DADM' && dex.gauge === '14150000' && dexJan.kind === 'none' && dexJan.hi === null && /No published temperature target/.test(dexJan.src),
+    'temp targets: Dexter uses the ODEQ 2006 TMDL target (7DADM, Jul 17.4 °C); none published in January, said plainly');
+  check(TT.get('XXX', 0, L) === null && TT.get('CGR', at('2026-07-15'), {}).kind === 'unloaded' && TT.get('HCR', at('2026-07-15'), L).ref.label === 'USACE biological reference',
+    'temp targets: unknown code -> null; levels not loaded -> unloaded; reference bands returned but not judged');
+  // Daily stats, 7DADM and status.
+  const s = { t: [], v: [] }, t0 = Date.UTC(2026, 6, 1, 8);
+  for (let h = 0; h < 10 * 24; h++) { s.t.push(t0 + h * 3600e3); s.v.push(15 + 2 * Math.sin((h % 24) / 24 * 2 * Math.PI) + (h >= 9 * 24 ? 3 : 0)); }
+  const ds = TT.dailyStats(s), k = Object.keys(ds).sort();
+  check(k.length === 10 && k[0] === '2026-07-01' && Math.abs(ds['2026-07-01'].max - 17) < 0.01 && Math.abs(ds['2026-07-01'].min - 13) < 0.01 && Math.abs(TT.sevenDadm(ds, '2026-07-07') - 17) < 0.01 && TT.sevenDadm(ds, '2026-07-06') === null,
+    'temp targets: daily max/min/mean on USGS (PST) days; 7DADM needs all 7 days');
+  const st10 = TT.status('DEX', ds, Date.UTC(2026, 6, 10, 20), L), st9 = TT.status('DEX', ds, Date.UTC(2026, 6, 9, 20), L);
+  check(st9.state === 'warn' && Math.abs(st9.value - 17) < 0.01 && st10.state === 'over' && Math.abs(st10.value - (17 * 6 + 20) / 7) < 0.01, 'temp targets: status warn just under the TMDL 7DADM (within 0.5 °C), over once a hot day lifts the 7-day average above 17.4 °C');
+  const cg = {}, cgAt = (mean) => { cg['2026-07-15'] = { max: mean + 1, min: mean - 1, mean: mean }; return TT.status('CGR', cg, at('2026-07-15'), L).state; };   // band 12.3–16.2 °C
+  const cgOk = cgAt(16.0), cgOver = cgAt(16.5), cgUnder = cgAt(12.0), cgFine = cgAt(14.0);
+  check(cgOk === 'warn' && cgOver === 'over' && cgUnder === 'under' && cgFine === 'ok' && TT.status('CGR', {}, at('2026-07-15'), L).state === 'nodata',
+    'temp targets: agency band on the daily mean — within 0.5 °C (warn) / over / under / ok / no data');
+  // One year of real data: how often each dam met its target in 2026 (Jan 1 – Nov 30).
+  const daysOf = (g) => { const o = {}; g.days.forEach((d, i) => { o[d] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); return o; };
+  const sm = {}; Object.keys(TT.DAMS).forEach((c) => { sm[c] = TT.summary(c, daysOf(fx.gauges[TT.DAMS[c].gauge]), '2026-01-01', '2026-11-30', L); });
+  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= 200) && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
+    'temp targets (2026): share of days inside the published target — ' + Object.keys(sm).map((c) => c + ' ' + Math.round(100 * sm[c].met) + '%').join(', '));
+}
