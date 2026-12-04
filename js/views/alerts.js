@@ -103,7 +103,7 @@
     return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
   }
   function rateHTML(group, key, type) { return '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>'; }
-  var COLS = { release: ['on', 'pct', 'cfs'], net: ['on', 'cfs'], netAccel: ['on', 'cfsPerHour', 'hours'] };
+  var COLS = { release: ['on', 'pct', 'cfs'], net: ['on', 'cfs', 'holdHours'], netAccel: ['on', 'cfsPerHour', 'hours'] };
   function projRow(code) {
     var p = code === '*' ? null : proj(code), cells = '';
     A.PROJECT_TYPES.forEach(function (t) { COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; }); cells += rateHTML('project', code, t); });
@@ -121,12 +121,12 @@
     var btc = st.bt ? '' : ' al-nobt';
     var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl' + btc + '"><thead><tr><th rowspan="2" class="al-site">Project</th>' +
       '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when the release changes by both this % and these cfs within an hour">Release change</th>' +
-      '<th colspan="' + (st.bt ? 3 : 2) + '" title="Alert when inflow − outflow passes ± this">Net flow</th>' +
+      '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when inflow − outflow stays past ± this for these hours">Net flow</th>' +
       '<th colspan="' + (st.bt ? 4 : 3) + '" title="Alert when net flow changes this fast, over these hours">Net flow change</th></tr>' +
-      '<tr><th>On</th><th>%</th><th>cfs</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') + '<th>On</th><th>± cfs</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') +
+      '<tr><th>On</th><th>%</th><th>cfs</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') + '<th>On</th><th>± cfs</th><th title="Hours it must last">hours</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') +
       '<th>On</th><th>cfs/h</th><th>hours</th>' + (st.bt ? '<th title="Alerts a month at this setting, last year">~/mo</th>' : '') + '</tr></thead><tbody>' + projRow('*');
     GROUPS.forEach(function (g) {
-      h += '<tr class="al-grp"><th colspan="' + (st.bt ? 12 : 9) + '"><span>' + g[0] + '</span></th></tr>' + g[1].filter(proj).map(projRow).join('');
+      h += '<tr class="al-grp"><th colspan="' + (st.bt ? 13 : 10) + '"><span>' + g[0] + '</span></th></tr>' + g[1].filter(proj).map(projRow).join('');
     });
     h += '</tbody></table></div>';
     h += '<div class="al-two"><div><h3 class="al-h">Heavy rain (basin average)</h3><div class="al-scroll"><table class="al-tbl' + btc + '"><thead><tr><th class="al-site">Basin</th><th>On</th><th title="Rain in the next 24 h, in">24 h in</th><th title="Rain in the next 72 h, in">72 h in</th>' + bt.replace(' rowspan="2"', '') + '</tr></thead><tbody>' +

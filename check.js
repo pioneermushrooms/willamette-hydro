@@ -2279,7 +2279,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const A = require('./js/alerts-config.js'), cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'));
   const c = A.normalize(cfg0);
-  check(c.defaults.release.pct === (cfg0.release.pct != null ? cfg0.release.pct : 0.2) && c.defaults.release.on === true && c.defaults.net && c.defaults.netAccel && c.rain.overrides && c.flood.overrides &&
+  check(c.defaults.release.pct === (cfg0.release.pct != null ? cfg0.release.pct : 0.2) && c.defaults.release.on === true && c.defaults.net && c.defaults.net.holdHours === 2 && c.defaults.netAccel && c.rain.overrides && c.flood.overrides &&
     A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
   A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'DET', 'release', 'cfs', c.defaults.release.cfs);
   const lop = A.effective(c, 'project', 'LOP', 'release');

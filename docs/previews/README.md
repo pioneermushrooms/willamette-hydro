@@ -14,7 +14,7 @@ red).
 
 - `#/alerts` (nav: Alerts) has one row per project, grouped Willamette / Santiam, with a Defaults row on top. Columns:
   - Release change: on, %, cfs
-  - Net flow: on, ± cfs
+  - Net flow: on, ± cfs, hours (how long it must last)
   - Net flow change: on, cfs/h, hours
   - Rain basins and NWS flood gauges are in two smaller tables, each with its own Defaults row.
 - A value a site inherits is greyed and dashed; one it sets is normal, with ↺ to go back to the defaults. Changing a

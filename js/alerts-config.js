@@ -16,7 +16,7 @@
   // Field specs: kind, limits, and the default when the file has none.
   var SPEC = {
     release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'int', min: 1, max: 100000, def: 200 } },
-    net: { on: { kind: 'bool', def: false }, cfs: { kind: 'int', min: 10, max: 200000, def: 2000 } },
+    net: { on: { kind: 'bool', def: false }, cfs: { kind: 'int', min: 10, max: 200000, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'int', min: 1, max: 100000, def: 300 }, hours: { kind: 'int', min: 1, max: 48, def: 3 } },
     rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.1, max: 20, def: 1 }, in72: { kind: 'num', min: 0.1, max: 40, def: 2 } },
     flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } }
