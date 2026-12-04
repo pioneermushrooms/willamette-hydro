@@ -2089,6 +2089,30 @@ async function links() {
     'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
 }
 
+// ---- Trend chart: pool forecast drawing (js/app.js on js/poolfc.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const grab = (name) => { const a = src.indexOf('  function ' + name + '('); let i = src.indexOf('{', a), dpt = 0; for (; i < src.length; i++) { if (src[i] === '{') dpt++; else if (src[i] === '}' && !--dpt) break; } return src.slice(a, i + 1) + '\n'; };
+  const F = new Function('fmt', 'signed', 'H', grab('pfLegend') + grab('pfTip') + grab('pfSplit') + grab('pfRead') + 'return { pfLegend: pfLegend, pfTip: pfTip, pfSplit: pfSplit, pfRead: pfRead };')(
+    (v, d) => (+v).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d),
+    { interpolate: (s, t) => { for (let i = 1; i < s.t.length; i++) if (s.t[i] >= t) return s.v[i - 1] + (s.v[i] - s.v[i - 1]) * (t - s.t[i - 1]) / (s.t[i] - s.t[i - 1]); return null; } });
+  const f = { t: [0, 3600e3, 7200e3], v: [768.4, 768.5, 768.6], lo: [768.4, 768.3, 768.2], hi: [768.4, 768.8, 769.0], basis: { release: 1300, inflowSrc: 'rain' }, parts: { 24: { base: -0.3, rain: 0.8, snow: 0.2 }, h: { base: 0.1, rain: 0.02, snow: 0 } } };
+  const lg = (basis, parts) => F.pfLegend({ basis, parts });
+  check(lg({ text: 'Current trend', line: 'trend' }, null) === 'Pool forecast · current trend' && lg({ text: 'Current trend, then holds 1,300 cfs · rain outlook', inflowSrc: 'rain', line: 'trend+model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · current trend, then holds 1,300 cfs · rain outlook · snowmelt incl.' &&
+    lg({ text: 'Holds 1,300 cfs · NWRFC inflow 13:00', inflowSrc: 'nwrfc', line: 'model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · holds 1,300 cfs · NWRFC inflow 13:00' && lg({ text: 'Held in its power pool 690–695 ft' }, null) === 'Pool forecast · held in its power pool 690–695 ft',
+    'pool forecast: legend from basis.text (trend / model / mix), + snowmelt incl. on the rain model only');
+  check(F.pfTip({ basis: { inflowSrc: 'nwrfc' }, parts: f.parts }, 24) === 'Inflow: NWRFC forecast' && F.pfTip({ basis: { line: 'trend' }, parts: null }, 24) === '' && F.pfTip({ basis: { inflowSrc: 'rain' }, parts: f.parts }, 24) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft',
+    'pool forecast: stats tooltip — rain / snowmelt / base split on the rain model, "Inflow: NWRFC forecast" on NWRFC, nothing on a trend line');
+  check(F.pfSplit(f.parts[24]) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft' && F.pfSplit(f.parts.h) === 'Base inflow +0.1 ft',
+    'pool forecast: the +24 / +72 h tooltip splits the change into rain / snowmelt / base inflow in ft (zero parts left out)');
+  check(/pool forecast<\/span> <b class="rd-v">768\.5 ft<\/b> <span class="hint">768\.3–768\.8/.test(F.pfRead(f, 3600e3)) && /beyond the pool forecast/.test(F.pfRead(f, 9e6)) && /no pool forecast/.test(F.pfRead(null, 1)),
+    'pool forecast: crosshair readout right of now gives the forecast pool and its range');
+  check(/var vals = inView\(M\.v, M\.t\)\.concat\(M\.fc\.v, M\.pf \? M\.pf\.v : \[\]\);/.test(src) && /refs\.push\(\{ key: 'pfband', label: null/.test(src) && /if \(!r\.label \|\| r\.v == null/.test(src) &&
+    /class="pf-band"/.test(src) && /class="fc-line pf-line"/.test(src) && /NOW · POOL FORECAST →/.test(src) && /<dt>Pool \+' \+ h \+ ' h<\/dt>/.test(src) && /#chart \.pf-band \{ fill: var\(--cyan\)/.test(css) &&
+    /pf: res && fz && !long \? poolFcFor\(e, projData\(e\), fz\.to\) : null/.test(src),
+    'pool forecast: drawn in the forecast zone (dashed line + light band), the line counts as data for the scale and the band is clipped if it alone would squeeze the data; stats +24 / +72 h');
+}
+
 // ---- NWRFC inflow-forecast archive (scripts/archive-inflow-fcst.js -> data/inflowfc-archive) ----
 {
   const AR = require('./scripts/archive-inflow-fcst.js'), zl = require('zlib');

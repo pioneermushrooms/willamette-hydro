@@ -2198,3 +2198,5 @@ html, body { overflow-x: clip; }
 #chart .edge-lab { font: 10px var(--mono); fill: var(--text-2); }
 #chart .edge-lab.el-rule { fill: var(--amber); } #chart .edge-lab.el-tgt { fill: var(--tgt); } #chart .edge-lab.el-lvl { fill: #c9ced3; }
 #chart .edge-lab.el-f-action { fill: var(--f-action); } #chart .edge-lab.el-f-minor { fill: var(--f-minor); } #chart .edge-lab.el-f-moderate { fill: var(--f-moderate); } #chart .edge-lab.el-f-major { fill: var(--f-major); }
+/* Trend chart: pool forecast (js/poolfc.js) — dashed like the NWS river forecast, with a light lo–hi band */
+#chart .pf-band { fill: var(--cyan); opacity: 0.12; stroke: none; }
