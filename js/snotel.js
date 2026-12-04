@@ -8,6 +8,8 @@
  * (the API returned none in testing).
  *
  * Station list verified against /services/v1/stations on 2026-10-30 (names, elevations, HUCs).
+ * Past years: loadRange(start, end) gets daily SWE (WTEQ) for every station over a date range, one request
+ * (a water year is ~365 values per station); basinMean() averages a basin's stations day by day.
  * Browser: window.HYDRO.snotel. Node: module.exports.
  */
 (function (root, factory) {
@@ -77,5 +79,42 @@
     return p;
   }
 
-  return { BASE: BASE, STATIONS: STATIONS, url: url, parse: parse, load: load, _clear: function () { cache = null; } };
+  // Daily SWE (WTEQ only) for [start, end] (epoch ms; whole days, UTC dates as the API uses).
+  function rangeUrl(start, end) {
+    return BASE + '?stationTriplets=' + STATIONS.map(function (s) { return s.triplet; }).join(',') +
+      '&elements=WTEQ&duration=DAILY&beginDate=' + ymd(start) + '&endDate=' + ymd(end);
+  }
+
+  // Day-by-day mean SWE of a basin's stations that report that day: { dates[], v[], n[] } (n = stations averaged).
+  // stations: parse() output; basin: a STATIONS basin name. Pure (check.js).
+  function basinMean(stations, basin) {
+    var by = {};
+    STATIONS.filter(function (s) { return s.basin === basin; }).forEach(function (s) {
+      var o = stations && stations[s.triplet];
+      if (!o) return;
+      o.swe.dates.forEach(function (d, i) { var b = by[d] || (by[d] = [0, 0]); b[0] += o.swe.v[i]; b[1]++; });
+    });
+    var dates = Object.keys(by).sort();
+    return { dates: dates, v: dates.map(function (d) { return Math.round(by[d][0] / by[d][1] * 100) / 100; }), n: dates.map(function (d) { return by[d][1]; }) };
+  }
+
+  var rangeCache = {};
+  // Never rejects: { fetchedAt, stations: {...} (swe only), error }. Cached per range for TTL_MS.
+  function loadRange(start, end, opts) {
+    opts = opts || {};
+    var key = ymd(start) + '/' + ymd(end), c = rangeCache[key];
+    if (!opts.force && c && (c.then || Date.now() - c.fetchedAt < TTL_MS)) return c.then ? c : Promise.resolve(c);
+    var p = H.http.fetchJson(rangeUrl(start, end), {}, 45000, 3).then(function (j) {
+      rangeCache[key] = { fetchedAt: Date.now(), stations: parse(j), error: null };
+      return rangeCache[key];
+    }, function (err) {
+      delete rangeCache[key];
+      return { fetchedAt: Date.now(), stations: {}, error: err.message || 'failed' };
+    });
+    rangeCache[key] = p;
+    return p;
+  }
+
+  return { BASE: BASE, STATIONS: STATIONS, url: url, parse: parse, load: load, rangeUrl: rangeUrl, loadRange: loadRange, basinMean: basinMean,
+    _clear: function () { cache = null; rangeCache = {}; } };
 });

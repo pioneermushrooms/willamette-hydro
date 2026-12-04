@@ -347,6 +347,12 @@ console.log('tdg / snotel / odeq');
     { stationTriplet: '729:OR:SNTL', data: [{ stationElement: { elementCode: 'WTEQ' }, values: [{ date: '2026-10-29', value: null }] }] }]);
   check(sj['388:OR:SNTL'].swe.v.join() === '0,0.1' && sj['388:OR:SNTL'].depth.v[0] === 0 && sj['388:OR:SNTL'].last === '2026-10-29', 'snotel: parse SWE/depth, zeros kept, last date');
   check(sj['729:OR:SNTL'].swe.v.length === 0 && sj['729:OR:SNTL'].last === null, 'snotel: null values dropped');
+  const ru = SN.rangeUrl(Date.UTC(2025, 9, 1), Date.UTC(2026, 8, 30));
+  check(/elements=WTEQ&duration=DAILY&beginDate=2025-10-01&endDate=2026-09-30$/.test(ru) && SN.STATIONS.every((s) => ru.indexOf(s.triplet) >= 0), 'snotel: past-year request = daily SWE for every station over the range');
+  const bm = SN.basinMean(SN.parse([{ stationTriplet: '719:OR:SNTL', data: [{ stationElement: { elementCode: 'WTEQ' }, values: [{ date: '2026-01-01', value: 10 }, { date: '2026-01-02', value: 12 }] }] },
+    { stationTriplet: '619:OR:SNTL', data: [{ stationElement: { elementCode: 'WTEQ' }, values: [{ date: '2026-01-01', value: 20 }] }] },
+    { stationTriplet: '388:OR:SNTL', data: [{ stationElement: { elementCode: 'WTEQ' }, values: [{ date: '2026-01-01', value: 99 }] }] }]), 'McKenzie');
+  check(bm.dates.join() === '2026-01-01,2026-01-02' && bm.v.join() === '15,12' && bm.n.join() === '2,1', 'snotel: basin mean SWE per day over the stations reporting (other basins left out)');
   check(SN.STATIONS.length === 8 && SN.STATIONS.every((s) => /^\d+:OR:SNTL$/.test(s.triplet) && s.elevFt > 0), 'snotel: 8 Oregon SNOTEL stations configured');
   check(/stationTriplets=388:OR:SNTL,/.test(SN.url(9, Date.UTC(2026, 9, 30))) && /beginDate=2026-10-21&endDate=2026-10-30/.test(SN.url(9, Date.UTC(2026, 9, 30))) && /elements=WTEQ,SNWD/.test(SN.url()), 'snotel: request URL');
 
