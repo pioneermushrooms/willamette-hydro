@@ -7,10 +7,16 @@
  *   node scripts/alerts.js --fixture <file>    evaluate a saved input file instead of live data (implies --dry-run)
  *   node scripts/alerts.js --now <ISO time>    evaluate as of that time
  *
- * Alerts (thresholds in data/alerts/config.json):
+ * Alerts (data/alerts/config.json; per-project settings = `defaults` with `projects[CODE]` laid over them, field by
+ * field; rain and flood: top-level values with `overrides[basin | station id]` laid over them; see normalize()):
  *   release  USACE reported outflow at a project changes by ≥ pct (of the earlier value) and ≥ cfs between hourly
  *            values. Steps within `lookbackHours` not yet alerted are joined into one message (first → last value);
- *            after an alert the project stays quiet for `quietHours`.
+ *            after an alert the project stays quiet for `quietHours`. meanHours > 1 compares means over that many hours
+ *            (the hydropower plants LOP / GPR / DET change their release hourly: 24-h means are used there).
+ *   net      inflow − outflow (hourly: mean of USACE computed inflow over the hour − the release at the hour) beyond
+ *            ±cfs for `holdHours` consecutive hours. Again only when the sign changes; re-armed when |net| < cfs / 2.
+ *   netAccel the net changed by ≥ cfsPerHour per hour over the last `hours` (|net(now) − net(now − hours)| / hours).
+ *            Once per event; re-armed when the rate falls below half (or flips sign).
  *   rain     Open-Meteo basin rain outlook (js/weather.js, area-weighted over the basin's projects) of ≥ in24 inches
  *            in the next 24 h or ≥ in72 in the next 72 h. Once per event: re-armed when both fall below rearmFrac
  *            of their thresholds.
@@ -49,8 +55,39 @@ function hourly(s, from, to) {
   return out;
 }
 
-// Steps between consecutive hourly values that pass both thresholds, newer than `after`. Pure.
+// Mean of the last m values of pts ending at index i (null when fewer than 80 % of the hours have a value).
+function meanBack(pts, i, m) {
+  if (i - m + 1 < 0) return null;
+  let sum = 0, n = 0;
+  for (let j = i - m + 1; j <= i; j++) if (pts[j] && pts[j].v != null) { sum += pts[j].v; n++; }
+  return n >= Math.ceil(0.8 * m) ? sum / n : null;
+}
+// Hourly grid [from, to]: { t, v } per whole hour, v null where there is no reading. Pure.
+function grid(s, from, to) {
+  const h = hourly(s, from, to), by = {}, out = [];
+  h.forEach((x) => { by[x.t] = x.v; });
+  for (let t = Math.ceil(from / HOUR) * HOUR; t <= to; t += HOUR) out.push({ t, v: by[t] != null ? by[t] : null });
+  return out;
+}
+/*
+ * Steps that pass both thresholds, newer than `after`. meanHours = 1: between consecutive hourly values. meanHours = M:
+ * the mean of the last M hours against the mean of the M hours before (peaking plants change their release every hour;
+ * their daily mean is what matters). Pure.
+ */
 function releaseSteps(s, cfg, now, after) {
+  const M = cfg.meanHours || 1;
+  if (M > 1) {
+    const g = grid(s, now - (cfg.lookbackHours + 2 * M + 1) * HOUR, now), out = [];
+    for (let i = 2 * M; i < g.length; i++) {
+      const b = g[i];
+      if (b.t <= (after || 0) || b.t < now - cfg.lookbackHours * HOUR) continue;
+      const m1 = meanBack(g, i, M), m0 = meanBack(g, i - M, M);
+      if (m1 == null || m0 == null) continue;
+      const d = Math.abs(m1 - m0);
+      if (d >= cfg.cfs && d >= cfg.pct * Math.abs(m0)) out.push({ t: b.t, from: m0, to: m1, meanHours: M });
+    }
+    return out;
+  }
   const pts = hourly(s, now - (cfg.lookbackHours + 1) * HOUR, now), out = [];
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], d = Math.abs(b.v - a.v);
@@ -59,6 +96,117 @@ function releaseSteps(s, cfg, now, after) {
   }
   return out;
 }
+
+// ---- Config ---------------------------------------------------------------------------------------------------
+// Each field: [type, min, max]. A wrong type or an out-of-range value is ignored (the default stays) with a warning.
+const SPEC = {
+  release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
+  net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
+  flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
+};
+const DEFAULTS = {
+  site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
+  release: { lookbackHours: 3, quietHours: 3 },
+  defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 } },
+  projects: {},
+  rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, overrides: {},
+    basins: { 'Middle Fork Willamette': ['HCR', 'LOP', 'FAL'], 'Coast Fork / Row River': ['COT', 'DOR'], McKenzie: ['CGR', 'BLU'], 'Long Tom': ['FRN'], 'North Santiam': ['DET'], 'South Santiam': ['GPR', 'FOS'] } },
+  flood: { on: true, category: 'action', days: 5, overrides: {} }
+};
+function okField(spec, v) {
+  if (spec[0] === 'b') return typeof v === 'boolean';
+  if (spec[0] === 'c') return spec[1].indexOf(v) >= 0;
+  if (spec[0] === 'i') return typeof v === 'number' && Math.floor(v) === v && v >= spec[1] && v <= spec[2];
+  return typeof v === 'number' && isFinite(v) && v >= spec[1] && v <= spec[2];
+}
+// Fields of `src` that pass SPEC[type] (others are reported in warns). Pure.
+function pick(type, src, where, warns) {
+  const out = {};
+  if (src == null) return out;
+  if (typeof src !== 'object' || Array.isArray(src)) { warns.push(where + ': not an object'); return out; }
+  Object.keys(src).forEach((k) => {
+    const sp = SPEC[type][k];
+    if (!sp) { warns.push(where + '.' + k + ': unknown field'); return; }
+    if (okField(sp, src[k])) out[k] = src[k]; else warns.push(where + '.' + k + ': ' + JSON.stringify(src[k]) + ' is not valid, default kept');
+  });
+  return out;
+}
+const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : d);
+/*
+ * A complete, validated config from whatever is in config.json (old flat files too: top-level release.pct / cfs are
+ * read as defaults.release). Never throws. Returns { cfg, warnings }. Pure (check.js).
+ */
+function normalize(raw) {
+  const w = [], r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : (w.push('config is not an object: defaults used'), {});
+  const D = JSON.parse(JSON.stringify(DEFAULTS)), rel = r.release && typeof r.release === 'object' ? r.release : {};
+  const cfg = { site: typeof r.site === 'string' ? r.site : D.site, maxPerRun: num(r.maxPerRun, 1, 50, D.maxPerRun),
+    release: { lookbackHours: num(rel.lookbackHours, 1, 24, D.release.lookbackHours), quietHours: num(rel.quietHours, 0, 72, D.release.quietHours) }, defaults: {}, projects: {} };
+  const rd = r.defaults && typeof r.defaults === 'object' ? r.defaults : {};
+  // Old flat files: release.pct / release.cfs are the release defaults.
+  const legacy = {}; ['pct', 'cfs'].forEach((k) => { if (rel[k] !== undefined) legacy[k] = rel[k]; });
+  ['release', 'net', 'netAccel'].forEach((t) => {
+    cfg.defaults[t] = Object.assign({}, D.defaults[t], t === 'release' ? pick('release', legacy, 'release', w) : {}, pick(t, rd[t], 'defaults.' + t, w));
+  });
+  Object.keys(r.projects && typeof r.projects === 'object' ? r.projects : {}).forEach((code) => {
+    if (!/^[A-Z]{3}$/.test(code)) { w.push('projects.' + code + ': not a project code'); return; }
+    const o = {}, src = r.projects[code] || {};
+    Object.keys(src).forEach((t) => { if (SPEC[t] && ['release', 'net', 'netAccel'].indexOf(t) >= 0) o[t] = pick(t, src[t], 'projects.' + code + '.' + t, w); else w.push('projects.' + code + '.' + t + ': unknown alert type'); });
+    cfg.projects[code] = o;
+  });
+  const rr = r.rain && typeof r.rain === 'object' ? r.rain : {}, ff = r.flood && typeof r.flood === 'object' ? r.flood : {};
+  const only = (o, keys) => { const x = {}; keys.forEach((k) => { if (o[k] !== undefined) x[k] = o[k]; }); return x; };
+  cfg.rain = Object.assign({ on: D.rain.on, in24: D.rain.in24, in72: D.rain.in72 }, pick('rain', only(rr, ['on', 'in24', 'in72']), 'rain', w),
+    { rearmFrac: num(rr.rearmFrac, 0.05, 1, D.rain.rearmFrac), basins: {}, overrides: {} });
+  Object.keys(rr.basins && typeof rr.basins === 'object' ? rr.basins : D.rain.basins).forEach((b) => { const src = rr.basins && typeof rr.basins === 'object' ? rr.basins : D.rain.basins; const c = src[b]; if (Array.isArray(c) && c.every((x) => /^[A-Z]{3}$/.test(x))) cfg.rain.basins[b] = c; else w.push('rain.basins.' + b + ': not a list of project codes'); });
+  Object.keys(rr.overrides && typeof rr.overrides === 'object' ? rr.overrides : {}).forEach((b) => { cfg.rain.overrides[b] = pick('rain', rr.overrides[b], 'rain.overrides.' + b, w); });
+  cfg.flood = Object.assign({ on: D.flood.on, category: D.flood.category }, pick('flood', only(ff, ['on', 'category']), 'flood', w),
+    { days: num(ff.days, 1, 10, D.flood.days), overrides: {} });
+  Object.keys(ff.overrides && typeof ff.overrides === 'object' ? ff.overrides : {}).forEach((id) => { cfg.flood.overrides[id] = pick('flood', ff.overrides[id], 'flood.overrides.' + id, w); });
+  cfg._normalized = true;
+  return { cfg, warnings: w };
+}
+// Effective settings. Pure.
+function eff(cfg, type, code) { return Object.assign({}, cfg.defaults[type], cfg.projects[code] && cfg.projects[code][type]); }
+function effRain(cfg, basin) { return Object.assign({ on: cfg.rain.on, in24: cfg.rain.in24, in72: cfg.rain.in72 }, cfg.rain.overrides[basin]); }
+function effFlood(cfg, id) { return Object.assign({ on: cfg.flood.on, category: cfg.flood.category }, cfg.flood.overrides[id]); }
+
+// ---- Net flow --------------------------------------------------------------------------------------------------
+// Hourly net = mean computed inflow over (h − 1 h, h] − release at h, for whole hours in [from, to]. Pure.
+function netSeries(outS, inS, from, to) {
+  const outs = hourly(outS, from, to), res = [];
+  if (!inS || !inS.t) return res;
+  let k = 0;
+  outs.forEach((o) => {
+    while (k < inS.t.length && inS.t[k] <= o.t - HOUR) k++;
+    let sum = 0, m = 0;
+    for (let j = k; j < inS.t.length && inS.t[j] <= o.t; j++) if (inS.v[j] != null && isFinite(inS.v[j])) { sum += inS.v[j]; m++; }
+    if (m) res.push({ t: o.t, in: sum / m, out: o.v, net: sum / m - o.v });
+  });
+  return res;
+}
+// Rolling means of a net series over m consecutive hours (points with fewer than 80 % of the hours are left out). Pure.
+function rolling(ns, m) {
+  if (m <= 1) return ns;
+  const out = [];
+  for (let i = 0; i < ns.length; i++) {
+    const win = ns.filter((x) => x.t > ns[i].t - m * HOUR && x.t <= ns[i].t);
+    if (win.length < Math.ceil(0.8 * m)) continue;
+    const avg = (k) => win.reduce((a, x) => a + x[k], 0) / win.length;
+    out.push({ t: ns[i].t, in: avg('in'), out: avg('out'), net: avg('net') });
+  }
+  return out;
+}
+// Pool trend, ft/hr, from the last readings over ~3 h (null when too few). Pure.
+function poolRate(s, now) {
+  if (!s || !s.t || s.t.length < 2) return null;
+  let i = s.t.length - 1;
+  while (i > 0 && s.t[i] > now) i--;
+  let j = i; while (j > 0 && s.t[i] - s.t[j - 1] <= 3 * HOUR) j--;
+  return s.t[i] - s.t[j] >= HOUR ? (s.v[i] - s.v[j]) / ((s.t[i] - s.t[j]) / HOUR) : null;
+}
+const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtNum(Math.abs(v));
 
 // Area-weighted rain outlook for a basin from per-project summaries { next24, next72 }. Pure.
 function basinRain(codes, rain, area) {
@@ -73,43 +221,83 @@ function basinRain(codes, rain, area) {
 }
 
 /*
- * The alerts due now. inputs: { release: { CODE: {t, v} }, rain: { CODE: { next24, next72 } },
+ * The alerts due now. cfg: normalize(...).cfg. inputs: { release: { CODE: {t, v} }, inflow: { CODE: {t, v} } (USACE
+ *   computed inflow), elev: { CODE: {t, v} } (forebay, for the pool trend), rain: { CODE: { next24, next72 } },
  *   flood: { stationId: { name, units, peak: { t, stage, category } | null } } }.
  * names: { CODE or stationId: { name, id } }. Returns { msgs: [{ key, title, message, click, tags, priority }], state }.
  * Pure (check.js): state is copied, never changed in place.
  */
-function evaluate(inputs, state0, cfg, now, names, area) {
+function evaluate(inputs, state0, cfg0, now, names, area) {
+  const cfg = cfg0 && cfg0._normalized ? cfg0 : normalize(cfg0).cfg;
   const state = JSON.parse(JSON.stringify(state0 || {})), msgs = [], site = cfg.site || '';
   const link = (k) => site + '#/overview' + (names[k] && names[k].id ? '/' + names[k].id : '');
   const nm = (k) => (names[k] && names[k].name) || k;
 
   Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
-    const key = 'release:' + code, st = state[key] || {};
-    const steps = releaseSteps(inputs.release[code], cfg.release, now, st.t);
+    const key = 'release:' + code, st = state[key] || {}, e = eff(cfg, 'release', code);
+    if (!e.on) return;
+    const steps = releaseSteps(inputs.release[code], { pct: e.pct, cfs: e.cfs, meanHours: e.meanHours, lookbackHours: cfg.release.lookbackHours }, now, st.t);
     if (!steps.length) return;
-    if (st.at && now - st.at < cfg.release.quietHours * HOUR) return;
+    if (st.at && now - st.at < Math.max(cfg.release.quietHours, e.meanHours || 1) * HOUR) return;
     const first = steps[0], last = steps[steps.length - 1], up = last.to > first.from;
-    msgs.push({ key, title: nm(code) + ' release ' + (up ? 'up' : 'down'), message: nm(code) + ' release ' + fmtNum(first.from) + ' → ' + fmtNum(last.to) + ' cfs (' + hhmm(last.t) + ')',
+    const avg = e.meanHours > 1 ? e.meanHours + '-h mean, ' : '';
+    msgs.push({ key, title: nm(code) + ' release ' + (up ? 'up' : 'down'), message: nm(code) + ' release ' + fmtNum(first.from) + ' → ' + fmtNum(last.to) + ' cfs (' + avg + hhmm(last.t) + ')',
       click: link(code), tags: [up ? 'arrow_up' : 'arrow_down'], priority: 3 });
     state[key] = { t: last.t, at: now, from: Math.round(first.from), to: Math.round(last.to) };
   });
 
+  Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
+    const en = eff(cfg, 'net', code), ea = eff(cfg, 'netAccel', code);
+    if ((!en.on && !ea.on) || !inputs.inflow || !inputs.inflow[code]) return;
+    const Mn = en.on ? en.meanHours || 1 : 1, Ma = ea.on ? ea.meanHours || 1 : 1;
+    const span = Math.max(en.on ? en.holdHours + Mn : 0, ea.on ? ea.hours + Ma : 0) + 1;
+    const raw = netSeries(inputs.release[code], inputs.inflow[code], now - span * HOUR, now);
+    if (!raw.length || now - raw[raw.length - 1].t > 2 * HOUR) return;
+    const rate = poolRate(inputs.elev && inputs.elev[code], now);
+    if (en.on) {
+      const ns = rolling(raw, Mn), last = ns[ns.length - 1];
+      if (!last) return;
+      const key = 'net:' + code, st = state[key] || {}, hold = ns.slice(-en.holdHours), sign = last.net > 0 ? 1 : -1;
+      const hit = hold.length === en.holdHours && hold.every((x, i) => Math.abs(x.net) >= en.cfs && (x.net > 0 ? 1 : -1) === sign && (i === 0 || x.t - hold[i - 1].t === HOUR));
+      if (hit && (!st.active || st.sign !== sign)) {
+        const trend = rate == null ? '' : ' · ' + (rate < 0 ? 'drafting' : 'filling') + ' ~' + Math.abs(rate).toFixed(2) + ' ft/hr';
+        msgs.push({ key, title: nm(code) + ' net ' + signed(last.net) + ' cfs', message: nm(code) + ' net ' + signed(last.net) + ' cfs (in ' + fmtNum(last.in) + ', out ' + fmtNum(last.out) + (Mn > 1 ? '; ' + Mn + '-h means' : '') + ')' + trend,
+          click: link(code), tags: [sign > 0 ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: 3 });
+        state[key] = { active: true, sign, t: last.t, at: now, net: Math.round(last.net), in: Math.round(last.in), out: Math.round(last.out) };
+      } else if (st.active && Math.abs(last.net) < en.cfs / 2) state[key] = Object.assign({}, st, { active: false });
+    }
+    if (ea.on) {
+      const ns = rolling(raw, Ma), last = ns[ns.length - 1];
+      const key = 'netAccel:' + code, st = state[key] || {}, past = last && ns.find((x) => x.t === last.t - ea.hours * HOUR);
+      if (!past) return;
+      const r = (last.net - past.net) / ea.hours, sign = r > 0 ? 1 : -1;
+      if (Math.abs(r) >= ea.cfsPerHour && (!st.active || st.sign !== sign)) {
+        const din = last.in - past.in, dout = last.out - past.out;
+        const why = Math.abs(din) >= Math.abs(dout) ? (din < 0 ? 'inflow dropping' : 'inflow rising') : (dout > 0 ? 'release up' : 'release down');
+        msgs.push({ key, title: nm(code) + ' net ' + (sign < 0 ? 'falling' : 'rising') + ' fast', message: nm(code) + ' net ' + (sign < 0 ? 'falling' : 'rising') + ' fast: ' + signed(past.net) + ' → ' + signed(last.net) + ' cfs in ' + ea.hours + ' h (' + why + ')',
+          click: link(code), tags: ['zap'], priority: 3 });
+        state[key] = { active: true, sign, t: last.t, at: now, from: Math.round(past.net), to: Math.round(last.net), hours: ea.hours, rate: Math.round(r) };
+      } else if (st.active && (Math.abs(r) < ea.cfsPerHour / 2 || sign !== st.sign)) state[key] = Object.assign({}, st, { active: false });
+    }
+  });
+
   const rc = cfg.rain;
   Object.keys(rc.basins).forEach((basin) => {
-    const key = 'rain:' + basin, st = state[key] || {}, r = basinRain(rc.basins[basin], inputs && inputs.rain, area);
-    if (!r) return;
-    const hit = r.next24 >= rc.in24 || r.next72 >= rc.in72;
+    const key = 'rain:' + basin, st = state[key] || {}, r = basinRain(rc.basins[basin], inputs && inputs.rain, area), er = effRain(cfg, basin);
+    if (!r || !er.on) return;
+    const hit = r.next24 >= er.in24 || r.next72 >= er.in72;
     if (hit && !st.active) {
       msgs.push({ key, title: 'Heavy rain ahead: ' + basin, message: r.next24.toFixed(1) + ' in next 24 h · ' + r.next72.toFixed(1) + ' in next 72 h (basin average)',
         click: link(rc.basins[basin][0]), tags: ['cloud_with_rain'], priority: 3 });
       state[key] = { active: true, at: now, next24: +r.next24.toFixed(2), next72: +r.next72.toFixed(2) };
-    } else if (st.active && r.next24 < rc.in24 * rc.rearmFrac && r.next72 < rc.in72 * rc.rearmFrac) {
+    } else if (st.active && r.next24 < er.in24 * rc.rearmFrac && r.next72 < er.in72 * rc.rearmFrac) {
       state[key] = { active: false, at: st.at };
     }
   });
 
-  const min = RANK[cfg.flood.category] || 1;
   Object.keys((inputs && inputs.flood) || {}).sort().forEach((id) => {
+    const ef = effFlood(cfg, id), min = RANK[ef.category] || 1;
+    if (!ef.on) return;
     const key = 'flood:' + id, st = state[key] || {}, g = inputs.flood[id], p = g && g.peak;
     const rank = p && p.category ? RANK[p.category] || 0 : 0;
     if (rank >= min && rank > (RANK[st.cat] || 0)) {
@@ -136,12 +324,19 @@ function namesFrom(H) {
 async function gather(H, cfg, now) {
   const W = require('../js/weather.js'), N = require('../js/nwps.js');
   const inputs = { release: {}, rain: {}, flood: {} }, errors = [];
-  // One project at a time (13 requests at once are refused now and then), one more try after a pause.
-  for (const p of H.projects) {
+  // One request at a time (13 at once are refused now and then), one more try after a pause.
+  const one = async (what, code, spec, hours) => {
     for (let k = 0; k < 2; k++) {
-      try { const s = await H.fetchCwms(p.series.out, now - (cfg.release.lookbackHours + 2) * HOUR, now); inputs.release[p.code] = { t: s.t, v: s.v }; break; }
-      catch (e) { if (k) errors.push('release ' + p.code + ': ' + e.message); else await new Promise((r) => setTimeout(r, 3000)); }
+      try { const s = await H.fetchCwms(spec, now - hours * HOUR, now); inputs[what][code] = { t: s.t, v: s.v }; return; }
+      catch (e) { if (k) errors.push(what + ' ' + code + ': ' + e.message); else await new Promise((r) => setTimeout(r, 3000)); }
     }
+  };
+  inputs.inflow = {}; inputs.elev = {};
+  for (const p of H.projects) {
+    const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), er = eff(cfg, 'release', p.code),
+      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0) + 3;
+    await one('release', p.code, p.series.out, span);
+    if (en.on || ea.on) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 4); }
   }
   try {
     const w = await W.load({ force: true });
@@ -172,7 +367,11 @@ async function main() {
   const fixture = opt('--fixture'), nowArg = opt('--now'), topic = process.env.NTFY_TOPIC || '';
   const dry = argv.includes('--dry-run') || !!fixture || !topic;
   const now = nowArg ? Date.parse(nowArg) : Date.now();
-  const cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch (e) { console.log('warning: config.json unreadable (' + e.message + '): defaults used'); }
+  const norm = normalize(raw), cfg = norm.cfg;
+  norm.warnings.forEach((x) => console.log('warning: config ' + x));
+  if (!Object.keys(cfg.rain.basins).length) console.log('warning: config has no rain basins: no rain alerts');
   const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {};
   const H = require('../js/data.js'), W = require('../js/weather.js');
   let inputs, errors = [];
@@ -180,7 +379,7 @@ async function main() {
   else ({ inputs, errors } = await gather(H, cfg, now));
   errors.forEach((e) => console.log('warning: ' + e));
   const cnt = (o) => Object.keys(o || {}).length;
-  console.log('inputs: release ' + cnt(inputs.release) + ' projects, rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
+  console.log('inputs: release ' + cnt(inputs.release) + ' projects, inflow ' + cnt(inputs.inflow) + ', rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
@@ -198,4 +397,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log('alerts failed: ' + e.message); process.exitCode = 1; });
-module.exports = { hourly, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK };
+module.exports = { hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, poolRate, DEFAULTS, SPEC };
