@@ -21,10 +21,8 @@
   - Readings snap to the nearest one (dot on that reading).
   - Forecasts and targets interpolate.
   - No dot where a line has no data near the cursor. Past "now", the dots move to the forecast lines.
-- Trend recorder:
-  - The readout boxes now hold only what the dots don't show (net, temperature band, quality, forecast range,
-    FORECAST tag) and hide when that is nothing.
-  - The strip box moved to the left of the cursor, so it doesn't cover the labels.
+- Trend recorder: the readout boxes are unchanged; each value also sits right beside its dot. The strip box now opens
+  to the left of the cursor so it doesn't cover the labels.
 - Input: mouse, touch (Compare now also responds to a tap, not only a drag) and arrow keys. On a move, only the small dot
   group is rewritten, and only when its content changes.
 

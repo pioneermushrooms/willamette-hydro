@@ -2321,8 +2321,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
       st0.ser = saveSer; st0.range = saveRange;
       const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css3 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
       check(/<g id="cross-dots"><\/g>/.test(app) && /function crossDots\(dots, cx, g\)/.test(app) && /function stripDots\(dg, view, vals, g\)/.test(app) && /H\.teacupCore\.spreadLabels\(items, 13/.test(app) &&
-        /var rest = vals\.filter\(function \(v\) \{ return !v\.line; \}\)/.test(app) && /class="cp-dots"/.test(src) && /paint-order: stroke/.test(css3) && /\.cp-hl \{ font: 600 calc\(10px \* var\(--k, 1\)\)/.test(css3),
-        'hover dots on the trend chart, its strips and Compare: labels beside the dots with a dark halo, spread so they never overlap, scaled with the panel; the readout box keeps only what the dots do not show');
+        /function tgtLine\(M, t\)/.test(app) && /tip\.hidden = false;/.test(app) && /class="cp-dots"/.test(src) && /paint-order: stroke/.test(css3) && /\.cp-hl \{ font: 600 calc\(10px \* var\(--k, 1\)\)/.test(css3),
+        'hover dots on the trend chart, its strips and Compare: labels beside the dots with a dark halo, spread so they never overlap, scaled with the panel; the readout boxes stay as they were');
     }
     check(C._sizeK(480, 250) === 1 && Math.abs(C._sizeK(921, 357) - 357 / 320) < 1e-9 && C._sizeK(2500, 1150) === 1.6,
       'compare fit: text and margins scale with the panel, 1 to 1.6');

@@ -2042,10 +2042,6 @@
     var v = H.interpolate({ t: f.t, v: f.v }, t), lo = H.interpolate({ t: f.t, v: f.lo }, t), hi = H.interpolate({ t: f.t, v: f.hi }, t);
     return v == null ? '' : '<br><span class="rd-lab">pool forecast</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b> <span class="hint">' + fmt(lo, 1) + '–' + fmt(hi, 1) + '</span>';
   }
-  function pfRange(f, t) {
-    var lo = H.interpolate({ t: f.t, v: f.lo }, t), hi = H.interpolate({ t: f.t, v: f.hi }, t);
-    return lo == null || hi == null ? '' : '<br><span class="rd-lab">pool forecast range</span> <b class="rd-v">' + fmt(lo, 1) + '–' + fmt(hi, 1) + ' ft</b>';
-  }
   // Split of the change at a lead, in ft: "Rain +0.8 ft · snowmelt +0.2 ft · base −0.3 ft".
   function pfSplit(pt) {
     if (!pt) return '';
@@ -2495,6 +2491,15 @@
     el.style.display = '';
   }
 
+  // Published elevation target (e.g. injunction target) at time t, for the readout box.
+  function tgtLine(M, t) {
+    var g = M.tgtTip;
+    if (!g || g.t.length < 1 || t < g.t[0] || t > g.t[g.t.length - 1]) return '';
+    var v = H.interpolate(g, t);
+    var lab = /^[A-Z]{3,}$/.test(g.label) ? g.label : g.label.replace(/ target$/i, ' tgt').toLowerCase();
+    return v == null ? '' : '<br><span class="rd-lab">' + esc(lab) + '</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b>';
+  }
+
   function crossAt(t) {
     var g = state.geom;
     if (!g) return;
@@ -2505,7 +2510,7 @@
       fi = lastIndexBefore(t, g.M.fc.t);
       if (fi < g.M.fc.t.length - 1 && Math.abs(g.M.fc.t[fi + 1] - t) < Math.abs(g.M.fc.t[fi] - t)) fi++;
     }
-    // Hover dots: each line's value sits beside its dot (main, forecast, rule curve, target); the box keeps the rest.
+    // Hover dots: each line's value also sits right beside its dot (main, forecast, rule curve, target).
     var dots = [], dotAt = function (v, cls, txt) { if (v != null && isFinite(v)) dots.push({ v: v, cls: cls, txt: txt }); };
     var refDots = function (tt) {
       if (g.M.res && g.M.rt.length) dotAt(H.interpolate({ t: g.M.rt, v: g.M.rv }, tt), 'hd-rule', null);
@@ -2515,7 +2520,7 @@
     if (fi > 0) {
       tc = g.M.fc.t[fi]; cy = g.y(g.M.fc.v[fi]);
       dotAt(g.M.fc.v[fi], 'hd-main', fmt(g.M.fc.v[fi], g.M.dec) + ' ' + g.M.unit);
-      html = '<span class="rd-lab">NWS forecast</span>';
+      html = '<b>' + fmt(g.M.fc.v[fi], g.M.dec) + ' ' + g.M.unit + '</b><br>NWS forecast';
     } else {
       var i = lastIndexBefore(t, g.M.t);
       if (i < 0) i = 0;
@@ -2526,7 +2531,9 @@
         refDots(t);
         var pfv = g.M.pf && t <= g.M.pf.t[g.M.pf.t.length - 1] ? H.interpolate({ t: g.M.pf.t, v: g.M.pf.v }, t) : null;
         dotAt(pfv, 'hd-pf', pfv != null ? fmt(pfv, 1) + ' ft' : '');
-        html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' + (pfv != null ? pfRange(g.M.pf, t) : pfRead(g.M.pf, t));
+        var rf = g.M.rt.length ? H.interpolate({ t: g.M.rt, v: g.M.rv }, t) : null;
+        html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' +
+          (rf != null ? '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(rf, 1) + ' ft' + '</b>' : '') + tgtLine(g.M, t) + pfRead(g.M.pf, t);
       } else if (Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // No reading near the cursor (e.g. in the future part of the window): cursor only.
         html = '<span class="na">no reading</span>';
@@ -2534,6 +2541,11 @@
         tc = g.M.t[i]; cy = g.y(g.M.v[i]);
         dotAt(g.M.v[i], 'hd-main', fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit);
         if (g.M.res) refDots(g.M.t[i]);
+        if (g.M.res && g.M.rt.length) {
+          var r = H.interpolate({ t: g.M.rt, v: g.M.rv }, g.M.t[i]);
+          if (r != null) extra = '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(r, 1) + ' ft' + '</b>';
+          extra += tgtLine(g.M, g.M.t[i]);
+        } else if (g.M.res) extra = tgtLine(g.M, g.M.t[i]);
         else if (g.M.q[i]) extra = '<br>' + esc(qualText(g.M.q[i]));
         if (g.M.param === 'temp') {
           extra = '<br><b class="rd-v">' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C</b>' + extra;
@@ -2543,7 +2555,7 @@
             if (tvv != null || tlo != null) extra += '<br><span class="rd-lab">' + esc(g.M.tName) + '</span> <b class="rd-v">' + bandText(tlo, tvv) + ' °F' + '</b>';
           }
         }
-        html = extra.replace(/^<br>/, '');
+        html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
       }
     }
     // Strips pushed onto the chart: their values at the cursor, under the pool's.
@@ -2560,8 +2572,7 @@
     else { dot.style.display = ''; dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); }
     placeCurT($('#cross-t'), cx, tc);
     crossDots(dots, cx, g);
-    html = html.replace(/^<br>/, '');
-    tip.hidden = !html;
+    tip.hidden = false;
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
     var left = cx / scale + 14, tw = tip.offsetWidth;
     if (left + tw > rect.width - 4) left = cx / scale - tw - 14;
@@ -3016,8 +3027,7 @@
         if (a != null && b != null) vals = vals.concat([{ lab: 'Net', val: signed(a - b, 0) + ' cfs' }]);
       }
       if (dg) stripDots(dg, view, vals, g);
-      var rest = vals.filter(function (v) { return !v.line; });   // line values are by their dots
-      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span>' + (rest.length ? '<br>' : '') : '') + rest.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
+      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
         var sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, px = (sr.left - er.left) + x * k;
