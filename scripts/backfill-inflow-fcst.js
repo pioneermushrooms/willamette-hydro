@@ -16,7 +16,7 @@
  *   { verify: { <code>: { lid, unit, leads: [6, 12, …], rows: [{ t: 'YYYY-MM-DD HH:MM:SS' (GMT), e: [cfs|null …] }] } },
  *     inflow: { <code>: { t0, t: [minutes from t0], v: [cfs] } } }
  * Output: the same line format as scripts/archive-inflow-fcst.js plus "src": "verify". A live copy of the same
- * issuance (same project, same issue minute) always wins; reconstructed lines never replace it.
+ * issuance always wins: per project only issuances before the first live copy are added.
  */
 'use strict';
 
@@ -61,19 +61,27 @@ function reconstruct(code, v, obs, sign, minLeads) {
   return out;
 }
 
-// Merge reconstructed lines into the month files; live lines (no src) for the same project and issue minute win.
+// Merge reconstructed lines into the month files. The live copies win: per project, only issuances before the first
+// live (copied, no src) issuance are added, and none that is already stored (same project and issue minute).
+// Returns the number added.
 function merge(lines, dir) {
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d\.jsonl\.gz$/.test(f)) : [], first = {}, have = {};
+  files.forEach((f) => AR.readLines(path.join(dir, f)).forEach((l) => {
+    have[l.c + ' ' + l.i.slice(0, 16)] = 1;
+    if (!l.src && (!first[l.c] || l.i < first[l.c])) first[l.c] = l.i;
+  }));
   const byMonth = {};
-  lines.forEach((l) => { (byMonth[l.i.slice(0, 7)] = byMonth[l.i.slice(0, 7)] || []).push(l); });
+  lines.forEach((l) => {
+    if ((first[l.c] && l.i >= first[l.c]) || have[l.c + ' ' + l.i.slice(0, 16)]) return;
+    have[l.c + ' ' + l.i.slice(0, 16)] = 1;
+    (byMonth[l.i.slice(0, 7)] = byMonth[l.i.slice(0, 7)] || []).push(l);
+  });
   let added = 0;
   Object.keys(byMonth).sort().forEach((m) => {
-    const file = path.join(dir, m + '.jsonl.gz'), old = AR.readLines(file), have = {};
-    old.forEach((l) => { have[l.c + ' ' + l.i.slice(0, 16)] = l; });
-    const add = byMonth[m].filter((l) => !have[l.c + ' ' + l.i.slice(0, 16)]);
-    if (!add.length) return;
-    const all = old.concat(add).sort((a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : a.c < b.c ? -1 : 1));
+    const file = path.join(dir, m + '.jsonl.gz');
+    const all = AR.readLines(file).concat(byMonth[m]).sort((a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : a.c < b.c ? -1 : 1));
     fs.writeFileSync(file, zlib.gzipSync(all.map((l) => JSON.stringify(l)).join('\n') + '\n', { level: 9 }));
-    added += add.length;
+    added += byMonth[m].length;
   });
   return added;
 }

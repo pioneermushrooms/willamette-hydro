@@ -2028,6 +2028,28 @@ async function links() {
   check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
 }
 
+// ---- NWRFC forecast backfill from the verification tables (scripts/backfill-inflow-fcst.js) ----
+{
+  const BF = require('./scripts/backfill-inflow-fcst.js'), AR = require('./scripts/archive-inflow-fcst.js'), zl = require('zlib'), os = require('os');
+  const H0 = Date.UTC(2026, 0, 10, 12), HR = 3600e3;
+  check(BF.gmt('2026-01-10 12:00:00') === H0 && BF.gmt('bad') === null, 'forecast backfill: verification issue times are read as GMT');
+  const obs = { t: [], v: [] }; for (let k = 0; k <= 300; k += 6) { obs.t.push(H0 + k * HR); obs.v.push(1000 + k); }
+  check(BF.at(obs, H0 + 3 * HR) === 1003 && BF.at(obs, H0 - HR) === null && BF.at({ t: [0, 8 * HR], v: [1, 2] }, 4 * HR) === null, 'forecast backfill: observed inflow interpolated between points at most 7 h apart');
+  const leads = []; for (let k = 6; k <= 240; k += 6) leads.push(k);
+  const v = { lid: 'LOPO3', leads, rows: [{ t: '2026-01-10 12:00:00', e: leads.map((k) => (k === 12 ? null : -50)) }, { t: '2026-01-11 12:00:00', e: leads.map(() => null) }] };
+  const ls = BF.reconstruct('LOP', v, obs, 1);
+  check(ls.length === 1 && ls[0].src === 'verify' && ls[0].i === '2026-01-10T12:00:00Z' && ls[0].f.length === leads.length - 1 && ls[0].f[0][0] === 6 && ls[0].f[0][1] === 956 && !ls[0].f.some((x) => x[0] === 12),
+    'forecast backfill: forecast = observed + error at each lead; missing leads and issuances with too few leads are left out; flagged src "verify"');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-')), live = { c: 'LOP', lid: 'LOPO3', i: '2026-01-11T00:00:00Z', f: [[6, 1]] };
+  fs.writeFileSync(path.join(dir, '2026-01.jsonl.gz'), zl.gzipSync(JSON.stringify(live) + '\n'));
+  const mk = (i, c) => ({ c: c || 'LOP', lid: 'X', i, f: [[6, 2]], src: 'verify' });
+  const n1 = BF.merge([mk('2026-01-10T18:00:00Z'), mk('2026-01-11T00:00:00Z'), mk('2026-01-12T00:00:00Z'), mk('2025-12-31T18:00:00Z'), mk('2026-01-12T00:00:00Z', 'FOS')], dir);
+  const n2 = BF.merge([mk('2026-01-10T18:00:00Z')], dir), jan = AR.readLines(path.join(dir, '2026-01.jsonl.gz'));
+  check(n1 === 3 && n2 === 0 && jan.length === 3 && jan[1].i === '2026-01-11T00:00:00Z' && !jan[1].src && AR.readLines(path.join(dir, '2025-12.jsonl.gz')).length === 1,
+    'forecast backfill: live copies win (nothing added from the first live issuance on); no duplicates on a re-run; lines go to their month file in time order');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
