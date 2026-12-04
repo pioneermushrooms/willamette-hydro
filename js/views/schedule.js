@@ -125,13 +125,12 @@
     return k && ys[k].designation ? { year: +k, d: ys[k].designation, status: ys[k].status, asOf: ys[k].asOf, past: true, src: st.scores.waterYear.src } : null;
   }
   function wyTip(w) {
-    return w.year + ' conservation season: ' + w.d + ' (' + w.status + (w.asOf ? ', as of ' + md(w.asOf) : '') + ')' + (w.past ? '; no season now (1 Nov – 31 Mar: navigation minimums)' : '') +
-      '. Computed here from system storage in mid-May (sum of the 11 storage reservoirs; USACE does not publish the designation as data), so approximate. ' +
-      'It sets the Salem / Albany minimum tier (deficit / insufficient → the low tier), so “minimum met” is judged against that year’s lower minimum.' + (w.src ? ' Source: ' + w.src + '.' : '');
+    return 'Mid-May reservoir storage (approx.)' + (w.status === 'provisional' ? ', provisional' : '') + (w.past ? '. Last season; none Nov–Mar' : '') +
+      '.\nSets the lower Salem / Albany minimum.';
   }
   // Insufficient / deficit years in amber text; abundant / adequate plain.
   function wySpan(w, pre) {
-    return '<span class="sc3-wy' + (w.d === 'insufficient' || w.d === 'deficit' ? ' dry' : '') + '" title="' + esc(wyTip(w)) + '">' + (pre || '') + w.year + ' <b>' + esc(w.d) + '</b>' + (w.status === 'provisional' ? ' <span class="hint">prov.</span>' : '') + '</span>';
+    return '<span class="sc3-wy' + (w.d === 'insufficient' || w.d === 'deficit' ? ' dry' : '') + '" title="' + esc(wyTip(w)) + '">' + (pre || '') + '<b>' + esc(w.d) + '</b>' + (w.status === 'provisional' ? ' <span class="hint">prov.</span>' : '') + '</span>';
   }
 
   // ---- Water temperature below the dams (scores.json days[].temp, summary.d30.temp) ------------------------
@@ -253,7 +252,7 @@
     var bs = b.basin || {};
     return '<p class="hint">' + esc(b.period) + ' · each day planned at 00:00 with only the data available then (inflow = last 24 h; forecasts from that time were not archived), then scored against what happened. Generated ' + esc(stamp(Date.parse(b.generatedAt))) + '.</p>' +
       '<div class="table-scroll"><table class="ws-table sc2-table"><thead><tr><th>Project</th><th>Days</th><th title="Mean absolute difference between the suggested release and USACE’s actual release that day">Release vs actual, MAE cfs</th><th>Bias</th><th>Within 15%</th><th title="Mean |pool − target| at the end of each 7-day window if the suggestions had been followed (simulated with the inflow that actually came)">Target miss if followed, ft</th><th title="Mean |actual pool − target| at the same times">Actual target miss, ft</th><th>Min flow met (suggested)</th><th>Min flow met (actual)</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      (bs.salem ? '<p class="sc2-river"><b>Salem minimum met</b>' + (wyInfo(null) ? ' (' + wySpan(wyInfo(null)) + ' season: its lower minimum)' : '') + ': ' + fmt(bs.salem.actual * 100) + '% of days actually; ' + fmt(bs.salem.suggested * 100) + '% with the suggested releases. <b>Albany</b>: ' + fmt(bs.albany.actual * 100) + '% / ' + fmt(bs.albany.suggested * 100) + '%.</p>' : '') +
+      (bs.salem ? '<p class="sc2-river"><b>Salem minimum met</b>' + (wyInfo(null) ? ' (' + wySpan(wyInfo(null), 'water supply ') + ')' : '') + ': ' + fmt(bs.salem.actual * 100) + '% of days actually; ' + fmt(bs.salem.suggested * 100) + '% with the suggested releases. <b>Albany</b>: ' + fmt(bs.albany.actual * 100) + '% / ' + fmt(bs.albany.suggested * 100) + '%.</p>' : '') +
       (b.notes ? '<ul class="sc2-notes">' + b.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '');
   }
 
@@ -268,7 +267,7 @@
     else {
       var s = doc.schedule, isToday = doc.date === today();
       h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
-        '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + (wyInfo(s) ? '<span class="sc3-sep">·</span>' + wySpan(wyInfo(s), 'season ') : '') + '</div>';
+        '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + (wyInfo(s) ? '<span class="sc3-sep">·</span>' + wySpan(wyInfo(s), 'Water supply ' + wyInfo(s).year + ': ') : '') + '</div>';
       h += summaryHTML(s, doc, 'i');
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
