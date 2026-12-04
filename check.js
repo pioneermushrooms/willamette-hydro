@@ -2032,3 +2032,24 @@ async function links() {
   check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
     'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
 }
+
+// ---- Trend chart: pool forecast drawing (js/app.js on js/poolfc.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const grab = (name) => { const a = src.indexOf('  function ' + name + '('); let i = src.indexOf('{', a), dpt = 0; for (; i < src.length; i++) { if (src[i] === '{') dpt++; else if (src[i] === '}' && !--dpt) break; } return src.slice(a, i + 1) + '\n'; };
+  const F = new Function('fmt', 'signed', 'H', grab('pfLegend') + grab('pfSplit') + grab('pfRead') + 'return { pfLegend: pfLegend, pfSplit: pfSplit, pfRead: pfRead };')(
+    (v, d) => (+v).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d),
+    { interpolate: (s, t) => { for (let i = 1; i < s.t.length; i++) if (s.t[i] >= t) return s.v[i - 1] + (s.v[i] - s.v[i - 1]) * (t - s.t[i - 1]) / (s.t[i] - s.t[i - 1]); return null; } });
+  const f = { t: [0, 3600e3, 7200e3], v: [768.4, 768.5, 768.6], lo: [768.4, 768.3, 768.2], hi: [768.4, 768.8, 769.0], basis: { release: 1300, inflowSrc: 'rain' }, parts: { 24: { base: -0.3, rain: 0.8, snow: 0.2 }, h: { base: 0.1, rain: 0.02, snow: 0 } } };
+  check(F.pfLegend(f) === 'Pool forecast · holds 1,300 cfs' && F.pfLegend(Object.assign({}, f, { parts: { h: { base: 0, rain: 0.8, snow: 0.2 } }, basis: { release: 1300, inflowSrc: 'nwrfc' } })) === 'Pool forecast · holds 1,300 cfs · NWRFC inflow · rain + snowmelt incl.' &&
+    F.pfLegend({ basis: { release: null, text: 'Held in its power pool 690–695 ft' } }) === 'Pool forecast · held in its power pool 690–695 ft',
+    'pool forecast: legend "Pool forecast · holds N cfs" (+ NWRFC inflow, + rain / snowmelt incl. only when they add ≥ 0.05 ft)');
+  check(F.pfSplit(f.parts[24]) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft' && F.pfSplit(f.parts.h) === 'Base inflow +0.1 ft',
+    'pool forecast: the +24 / +72 h tooltip splits the change into rain / snowmelt / base inflow in ft (zero parts left out)');
+  check(/pool forecast<\/span> <b class="rd-v">768\.5 ft<\/b> <span class="hint">768\.3–768\.8/.test(F.pfRead(f, 3600e3)) && /beyond the pool forecast/.test(F.pfRead(f, 9e6)) && /no pool forecast/.test(F.pfRead(null, 1)),
+    'pool forecast: crosshair readout right of now gives the forecast pool and its range');
+  check(/var vals = inView\(M\.v, M\.t\)\.concat\(M\.fc\.v, M\.pf \? M\.pf\.v : \[\]\);/.test(src) && /refs\.push\(\{ key: 'pfband', label: null/.test(src) && /if \(!r\.label \|\| r\.v == null/.test(src) &&
+    /class="pf-band"/.test(src) && /class="fc-line pf-line"/.test(src) && /NOW · POOL FORECAST →/.test(src) && /<dt>Pool \+' \+ h \+ ' h<\/dt>/.test(src) && /#chart \.pf-band \{ fill: var\(--cyan\)/.test(css) &&
+    /pf: res && fz && !long \? poolFcFor\(e, projData\(e\), fz\.to\) : null/.test(src),
+    'pool forecast: drawn in the forecast zone (dashed line + light band), the line counts as data for the scale and the band is clipped if it alone would squeeze the data; stats +24 / +72 h');
+}

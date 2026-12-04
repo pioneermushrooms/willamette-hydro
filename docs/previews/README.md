@@ -1,5 +1,33 @@
 # Previews
 
+## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
+
+Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.
+Storm: 3.2 in of rain over 36 h with a high freezing level, and the NWRFC file hidden so the rain model drives the
+forecast. Before = origin/main.
+
+| | Before | After |
+|---|---|---|
+| Detroit, 24 h + 3 d | ![](poolfc-det-24h-desktop-before.png) | ![](poolfc-det-24h-desktop-after.png) |
+| Detroit, 7 d + 3 d | ![](poolfc-det-7d-desktop-before.png) | ![](poolfc-det-7d-desktop-after.png) |
+| Lookout Point, 24 h + 3 d | ![](poolfc-lop-24h-desktop-before.png) | ![](poolfc-lop-24h-desktop-after.png) |
+| Lookout Point, 7 d + 3 d | ![](poolfc-lop-7d-desktop-before.png) | ![](poolfc-lop-7d-desktop-after.png) |
+| Foster, 24-h horizon (winter) | ![](poolfc-fos-24h-desktop-before.png) | ![](poolfc-fos-24h-desktop-after.png) |
+| Storm: Detroit / Lookout Point | | ![](poolfc-det-24h-storm-after.png) ![](poolfc-lop-24h-storm-after.png) |
+| Phone, Detroit | ![](poolfc-det-24h-phone-before.png) | ![](poolfc-det-24h-phone-after.png) |
+
+- **Line and band**: a dashed cyan line (like the NWS river forecast) with a light lo–hi band, from the last pool
+  reading to the project's horizon inside the forecast zone (Foster stops at 24 h).
+- **Scale**: the line counts as data. The band joins only if it leaves the data a third of the height; otherwise it is
+  clipped (Detroit on a calm day).
+- **Legend**: "Pool forecast · holds 1,300 cfs", plus "· NWRFC inflow" and "· rain incl." / "rain + snowmelt incl."
+  where they add 0.05 ft or more. The NOW label reads "NOW · POOL FORECAST →".
+- **Stats**: "Pool +24 h 1,451.4 ft 1,449.9–1,452.2" and "Pool +72 h …". Hovering them shows e.g. "Rain +1.3 ft ·
+  base inflow −0.1 ft".
+- **Readout right of NOW**: "pool forecast 1,452.0 ft 1,450.6–1,453.0", or "beyond the pool forecast".
+- **Inputs**: skill, rating, 10 days of rain plus the forecast and NWRFC are loaded once per project and refreshed
+  every 30 min. The projection is recomputed from the live pool, release and inflow when the chart draws.
+
 ## Schedule: conservation-season designation and water-temperature deviation (branch `claude/ui-schedule-wy`, for review)
 
 Data: the real data/schedule/scores.json and latest.json. **August**: clock set to 15 Aug 2026; scores cut at that day

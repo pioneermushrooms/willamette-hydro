@@ -1983,6 +1983,64 @@
     return r;
   }
 
+  // ---- Pool forecast (js/poolfc.js): where the pool goes if today's release is held, with the rain / snow forecast ----
+  // Inputs gathered once per project and refreshed every 30 min (skill, elevation–storage rating, 10 days of rain plus the
+  // forecast, NWRFC inflow); the projection is recomputed from the live pool, release and inflow when the chart draws.
+  var pfIn = {}, pfMemo = {};
+  function pfLoad(code) {
+    var PF = H.poolFc, c = pfIn[code], now = Date.now();
+    if (!PF || !H.ratings || !H.weather) return null;
+    if (c && (c.busy || now - c.at < 30 * 60000)) return c.data;
+    pfIn[code] = { busy: true, at: now, data: c ? c.data : null };
+    var def = H.ratings.cwmsDefs('storage', code)[0];
+    Promise.all([
+      PF.load(),
+      def ? H.ratings.load(def).then(function (en) { return en.data && en.data.kind === '1d' ? { xs: en.data.xs, ys: en.data.ys } : null; }, function () { return null; }) : null,
+      H.weather.BASINS[code] ? H.weather.loadRange(code, now - 10 * DAY, now + 7 * DAY).then(function (r) { return r.s; }, function () { return null; }) : null,
+      H.inflowFc ? H.inflowFc.load().then(null, function () { return null; }) : null
+    ]).then(function (r) {
+      var f = r[3] && r[3].projects && r[3].projects[code];
+      pfIn[code] = { at: Date.now(), data: { at: Date.now(), skill: r[0], rating: r[1], rain: r[2], fc: f && f.t ? { t: f.t, v: f.v } : null, fcIssued: f ? f.issued : null } };
+    }, function () { pfIn[code] = { at: Date.now(), data: null }; }).then(function () { if (state.geom && state.geom.M.e.code === code) renderChart(false); });
+    return c ? c.data : null;
+  }
+  // Projection clipped to the forecast zone: { t, v, lo, hi, horizon, basis, parts } or null.
+  function poolFcFor(p, d, until) {
+    var inp = d && pfLoad(p.code), el = d && H.latest(poolOf(d));
+    if (!inp || !inp.rating || !el) return null;
+    var key = p.code + '|' + el.t + '|' + inp.at + '|' + Math.round(until / HOUR);
+    if (pfMemo[key] !== undefined) return pfMemo[key];
+    var SM = H.snowmelt, pb = SM && SM.PACK_BASIN[p.code], sts = pb && H.snotel ? H.snotel.STATIONS.filter(function (x) { return x.basin === pb; }) : [];
+    var pack = SM && state.snow && state.snow.stations ? SM.pack(sts, state.snow.stations) : null, r = null;
+    try {
+      r = H.poolFc.project(p.code, Date.now(), { rating: inp.rating, pool: { t: el.t, v: el.v }, out: outOf(d), inflow: d.inflow, fc: inp.fc, fcIssued: inp.fcIssued, rain: inp.rain, pack: pack, skill: inp.skill });
+    } catch (err) { r = null; }
+    if (r && r.t.length > 1) {
+      var k = 0; while (k < r.t.length && r.t[k] <= until) k++;
+      r = Object.assign({}, r, { t: r.t.slice(0, k), v: r.v.slice(0, k), lo: r.lo.slice(0, k), hi: r.hi.slice(0, k) });
+    } else r = null;
+    pfMemo = {}; pfMemo[key] = r;
+    return r;
+  }
+  // Legend text: "Pool forecast · holds 1,300 cfs · rain incl."
+  function pfLegend(f) {
+    if (!f.basis || f.basis.release == null) return 'Pool forecast · ' + (f.basis ? f.basis.text.replace(/^Held/, 'held') : 'held');
+    var pt = f.parts && (f.parts.h || f.parts[72] || f.parts[24]), wet = pt && Math.abs(pt.rain) >= 0.05, melt = pt && Math.abs(pt.snow) >= 0.05;
+    return 'Pool forecast · holds ' + fmt(f.basis.release) + ' cfs' + (f.basis.inflowSrc === 'nwrfc' ? ' · NWRFC inflow' : '') + (wet || melt ? ' · ' + (wet && melt ? 'rain + snowmelt' : wet ? 'rain' : 'snowmelt') + ' incl.' : '');
+  }
+  // Crosshair readout right of now: the forecast pool and its range, or that there is none here.
+  function pfRead(f, t) {
+    if (!f || t > f.t[f.t.length - 1]) return '<br><span class="na">' + (f ? 'beyond the pool forecast' : 'no pool forecast') + '</span>';
+    var v = H.interpolate({ t: f.t, v: f.v }, t), lo = H.interpolate({ t: f.t, v: f.lo }, t), hi = H.interpolate({ t: f.t, v: f.hi }, t);
+    return v == null ? '' : '<br><span class="rd-lab">pool forecast</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b> <span class="hint">' + fmt(lo, 1) + '–' + fmt(hi, 1) + '</span>';
+  }
+  // Split of the change at a lead, in ft: "Rain +0.8 ft · snowmelt +0.2 ft · base −0.3 ft".
+  function pfSplit(pt) {
+    if (!pt) return '';
+    return [['Rain', pt.rain], ['snowmelt', pt.snow], ['base inflow', pt.base]].filter(function (x, i) { return i === 2 || Math.abs(x[1]) >= 0.05; })
+      .map(function (x) { return x[0] + ' ' + signed(x[1], 1) + ' ft'; }).join(' · ').replace(/^base/, 'Base');
+  }
+
   function chartModel() {
     var e = byId[state.chartId], res = e.kind === 'reservoir';
     var long = isLong(state.range), hist = long ? histFor(e) : null, hLoading = !!(hist && hist.loading);
@@ -2114,7 +2172,7 @@
       lv: lv, stats: stats, target: target, tgtTip: tgtTip, levels: levels,
       tt: tt, tv: tv, tlv: tlv, tLabel: tLabel, tNote: tNote, tName: tName,
       param: param, fc: fc, issued: issued, bands: bands, fcNote: fcNote, peak: g && g.peak, long: long,
-      fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz,
+      fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz, pf: res && fz && !long ? poolFcFor(e, projData(e), fz.to) : null,
       loading: long ? hLoading : !state.snap, histError: long && hist && !hist.loading ? hist.error : null };
   }
 
@@ -2159,11 +2217,13 @@
     var inView = function (arr, ts) { return M.zoomed ? arr.filter(function (v, k) { return ts[k] >= M.start && ts[k] <= M.end; }) : arr; };
     // y range: the data and the forecast first; reference lines join only where they leave the data a fair share of
     // the height (trendScale). 30-yr bands never stretch the axis (their extremes can follow one unusual year).
-    var vals = inView(M.v, M.t).concat(M.fc.v);
+    var vals = inView(M.v, M.t).concat(M.fc.v, M.pf ? M.pf.v : []);
     if (!vals.length) vals = M.v.slice();
     var inWin = function (p) { return p[0] >= M.start && p[0] <= M.end && p[1] != null; };
     var lastOf = function (a) { for (var k = a.length - 1; k >= 0; k--) if (a[k] != null) return a[k]; return null; };
     var refs = [];
+    // The pool forecast's lo–hi band counts like a reference: kept unless it alone would squeeze the data (then clipped).
+    if (M.pf) refs.push({ key: 'pfband', label: null, vals: M.pf.lo.concat(M.pf.hi), last: null, cls: '' });
     if (M.rv.length) refs.push({ key: 'rule', label: 'RULE CURVE', vals: M.rv, last: lastOf(M.rv), cls: 'el-rule' });
     if (M.target) { var tpv = M.target.pts.filter(inWin).map(function (p) { return p[1]; }); if (tpv.length) refs.push({ key: 'target', label: 'TARGET', vals: tpv, last: lastOf(tpv), cls: 'el-tgt' }); }
     if (M.tt.length) { var ttv = M.tv.concat(M.tlv); refs.push({ key: 'temp', label: M.tName.toUpperCase(), vals: ttv, last: lastOf(M.tv) != null ? lastOf(M.tv) : lastOf(M.tlv), cls: 'el-tgt' }); }
@@ -2284,6 +2344,16 @@
         (q1 - q0 > 64 ? '<text x="' + ((q0 + q1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 - 2).toFixed(1) + '" text-anchor="middle">no new data</text><text x="' + ((q0 + q1) / 2).toFixed(1) + '" y="' + (mt + ph / 2 + 11).toFixed(1) + '" text-anchor="middle">' + ageText(pLast) + '</text>' : '') + '</g>';
     }
     s += '<g id="chart-ov" clip-path="url(#plot-clip)"></g><g id="chart-ov-ax"></g>';   // strips pushed onto the chart (renderStrips fills these)
+    if (M.pf) {
+      var pfd = '', pfb = '', pfr = '';
+      for (var pi = 0; pi < M.pf.t.length; pi++) {
+        var px = x(M.pf.t[pi]).toFixed(1);
+        pfd += (pi ? 'L' : 'M') + px + ' ' + y(M.pf.v[pi]).toFixed(1);
+        pfb += (pi ? 'L' : 'M') + px + ' ' + y(M.pf.hi[pi]).toFixed(1);
+      }
+      for (var pj = M.pf.t.length - 1; pj >= 0; pj--) pfr += 'L' + x(M.pf.t[pj]).toFixed(1) + ' ' + y(M.pf.lo[pj]).toFixed(1);
+      s += '<path class="pf-band" d="' + pfb + pfr + 'Z"/><path class="fc-line pf-line" d="' + pfd + '"/>';
+    }
     s += '<path class="series' + (animate && !REDUCED ? ' draw' : '') + '" id="chart-line" d="' + d + '"/>';
     if (M.fc.t.length > 1) {
       var fd = '';
@@ -2294,14 +2364,14 @@
     // References outside the range: named at the plot's top (above) or bottom (below) edge in their colour.
     var eu = 0, ed = 0;
     sc.out.forEach(function (r) {
-      if (r.v == null || (r.v >= yMin && r.v <= yMax)) return;
+      if (!r.label || r.v == null || (r.v >= yMin && r.v <= yMax)) return;
       var up = r.v > yMax, yy = up ? mt + 25 + 12 * eu++ : mt + ph - 18 - 12 * ed++;   // top: below the FORECAST label
       s += '<text class="edge-lab ' + r.cls + '" x="' + (W - mr - 6) + '" y="' + yy.toFixed(1) + '" text-anchor="end">' + esc(r.label) + ' ' + fmt(r.v, M.unit === 'cfs' ? 0 : 1) + ' ' + esc(M.unit) + ' ' + (up ? '↑' : '↓') + '</text>';
     });
     if (M.end > M.now + HOUR && x(M.now) >= ml) {
       var xnow = x(M.now).toFixed(1);
       s += '<line class="now-line" x1="' + xnow + '" x2="' + xnow + '" y1="' + mt + '" y2="' + (mt + ph) + '"/>';
-      s += '<text class="now-label" x="' + (+xnow + 4) + '" y="' + (mt + ph - 6) + '">' + (M.fc.t.length > 1 ? 'NOW · NWS FORECAST →' : M.fz ? 'NOW' : 'TODAY') + '</text>';
+      s += '<text class="now-label" x="' + (+xnow + 4) + '" y="' + (mt + ph - 6) + '">' + (M.fc.t.length > 1 ? 'NOW · NWS FORECAST →' : M.pf ? 'NOW · POOL FORECAST →' : M.fz ? 'NOW' : 'TODAY') + '</text>';
     }
     s += '<circle class="now" cx="' + x(M.t[n - 1]).toFixed(1) + '" cy="' + y(M.v[n - 1]).toFixed(1) + '" r="4.5"/>';
     s += '<g id="cross" style="display:none"><line class="cross" id="cross-line" y1="' + mt + '" y2="' + (mt + ph) + '"/><circle class="cross-dot" id="cross-dot" r="5"/>' +
@@ -2321,6 +2391,7 @@
       (M.tt.length ? '<span><i class="tgt"></i>' + esc(M.tLabel) + '</span>' : '') + (M.tNote ? '<span class="na">' + esc(M.tNote) + '</span>' : '') +
       (M.rt.length > 1 ? '<span><i class="ref"></i>USACE rule curve</span>' : M.res ? '<span class="na">Rule curve: no data</span>' : '') +
       (M.fc.t.length > 1 ? '<span><i class="fc"></i>NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(M.issued) + '</span>' : '') +
+      (M.pf ? '<span><i class="fc"></i>' + esc(pfLegend(M.pf)) + '</span>' : '') +
       (M.fz && M.end > M.now ? '<span><i class="lg-fz"></i>Forecast zone</span>' : '') +
       (M.bands.length ? '<span><i class="fb"></i>NWS flood categories</span>' : '') +
       (M.fcNote ? '<span class="na">' + esc(M.fcNote) + '</span>' : '') +
@@ -2351,6 +2422,11 @@
       for (var pi = 1; pi < M.fc.v.length; pi++) if (M.fc.v[pi] > M.fc.v[pk]) pk = pi;
       stats += '<div><dt>Forecast peak (shown)</dt><dd>' + fmt(M.fc.v[pk], M.dec) + ' ' + M.unit + ' · ' + stamp(M.fc.t[pk]) + '</dd></div>';
     }
+    if (M.pf) [24, 72].forEach(function (h) {
+      var k = h < M.pf.t.length ? h : -1;
+      if (k < 0 || M.pf.t[k] - M.pf.t[0] !== h * HOUR) return;
+      stats += '<div title="' + esc(pfSplit(M.pf.parts && M.pf.parts[h])) + '"><dt>Pool +' + h + ' h</dt><dd>' + fmt(M.pf.v[k], 1) + ' ft <span class="hint">' + fmt(M.pf.lo[k], 1) + '–' + fmt(M.pf.hi[k], 1) + '</span></dd></div>';
+    });
     stats += '<div><dt>Latest reading</dt><dd>' + stamp(M.t[n - 1]) + '</dd></div>';
     setHTML($('#chart-stats'), stats);
     renderTable(M);
@@ -2437,7 +2513,7 @@
         // Forecast zone: no pool forecast; the rule curve where it is published (rain/inflow on the strips).
         var rf = g.M.rt.length ? H.interpolate({ t: g.M.rt, v: g.M.rv }, t) : null;
         html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' +
-          (rf != null ? '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(rf, 1) + ' ft' + '</b>' : '') + tgtLine(g.M, t) + '<br><span class="na">no pool projection</span>';
+          (rf != null ? '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(rf, 1) + ' ft' + '</b>' : '') + tgtLine(g.M, t) + pfRead(g.M.pf, t);
       } else if (Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // No reading near the cursor (e.g. in the future part of the window): cursor only.
         html = '<span class="na">no reading</span>';

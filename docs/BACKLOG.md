@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, built on `claude/schedule-pool-forecast`; previews in docs/previews/README.md): merge after the schedule branch — (area: owner)
 - [ ] Draw the pool forecast on the trend recorder: `HYDRO.poolFc.load()` (skill) then `project(code, now, { rating, pool, out, inflow, fc: HYDRO.inflowFc project entry, skill, schedule?, scheduleT0? })` → { t, v, lo, hi, basis, horizon, src, scenario }; null = no line (no skill that season). Show `basis` and the band; the band is lopsided in the wet season (storms push the pool above the line) — (area: ui)
 - [ ] Score the pool forecast with NWRFC inflow once the archive backfill (data/inflowfc-archive) covers the backtest year: today skill.json bands/horizons come from the rain model (forecast rain from Open-Meteo previous-runs). Melt is untested in the hindcast (no SNOTEL archive) — (area: schedule / data)
 - [ ] Water year: the designation is computed from our 11 reservoirs (21 Apr 2026: 65% vs USACE's reported 53%); if USACE's own system storage series (`Willamette.Stor-FilledCon…`, publicly empty 2026-12) becomes public, use it — (area: schedule / data)
