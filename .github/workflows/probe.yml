@@ -1,0 +1,17 @@
+name: probe (temporary) BLU net check
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          node -e "
+          const H=require('./js/data.js'),A=require('./scripts/alerts.js'),p=H.projects.find(x=>x.code==='BLU'),now=Date.now(),HR=3600e3;
+          (async()=>{const o=await H.fetchCwms(p.series.out,now-10*HR,now),i=await H.fetchCwms(p.series.inflow,now-10*HR,now);
+          A.netSeries(o,i,now-9*HR,now).forEach(x=>console.log('NET',new Date(x.t).toISOString().slice(11,16),'in',Math.round(x.in),'out',Math.round(x.out),'net',Math.round(x.net)));
+          console.log('LAST out',new Date(o.t[o.t.length-1]).toISOString(),'in',new Date(i.t[i.t.length-1]).toISOString())})()"
