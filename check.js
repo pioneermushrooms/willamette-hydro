@@ -1998,6 +1998,8 @@ async function links() {
   // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
   const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
   const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
+  const dbl = PF.project('DET', t0, Object.assign({}, base, { rain: { t: [t0 - 24 * H, t0 + 6 * H, t0 + 72 * H], p: [0, 1, 0], fz: [39370, 39370, 39370], temp: [50, 45, 50] } }));
+  check(Math.abs(dbl.parts[72].rain - g.parts[72].rain) < 0.01, 'pool forecast: a freezing-level series converted twice (feet read as metres, ~39,000 ft) is detected and undone');
   check(sn.parts[72].rain === 0 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72]) < 0.01 && ros.parts[72].snow > 0,
     'pool forecast: snow above the snow level is held (no rise); rain on the snowpack adds melt (js/snowmelt.js)');
   // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.

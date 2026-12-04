@@ -25,7 +25,8 @@
  *   - Horizon: per project and season, the last hindcast lead up to which the forecast did not lose to persistence.
  *
  * inputs: { rating: { xs, ys }, pool: { t, v }, out: { t, v }, inflow: { t, v } (computed inflow record),
- *   fc: { t, v } | null (NWRFC inflow), fcIssued (ms), rain: { t[] (step end, ms), p[] (in per step, basin mean), fz[] (ft),
+ *   fc: { t, v } | null (NWRFC inflow), fcIssued (ms), rain: { t[] (step end, ms), p[] (in per step, basin mean), fz[] (ft;
+ *   a series in feet converted again as if metres is detected and undone),
  *   temp[] (°F) } (past ≥ 10 days and the forecast), pack: { swe, lo } | null (js/snowmelt.js pack()), skill,
  *   horizon (h, override), schedule, scheduleT0 }
  *
@@ -84,8 +85,17 @@
    * -> { t0, rain[], snow[] (cfs; index i = hour t0 − PAST_RAIN_H + i), rainFut[], snowFut[] (from precipitation after t0
    *    only) } or null without a series.
    */
+  // Freezing level in ft. Open-Meteo returns it in feet when precipitation_unit=inch; a series converted again as if
+  // it were metres (median above 20,000 ft — never the case over the Cascades) is divided back.
+  function fzFeet(rain) {
+    var v = (rain.fz || []).filter(function (x) { return x != null && isFinite(x); }).sort(function (a, b) { return a - b; });
+    var k = v.length && v[Math.floor(v.length / 2)] > 20000 ? 1 / 3.28084 : 1;
+    return function (i) { var x = rain.fz && rain.fz[i]; return x != null && isFinite(x) ? x * k : null; };
+  }
+
   function runoffSeries(code, rain, t0, hours, prm, pack) {
     if (!rain || !rain.t || !rain.t.length) return null;
+    var fzAt = fzFeet(rain);
     var hy = SM && SM.HYPSO[code] || [500, 5000], lo = hy[0], span = hy[1] - hy[0];
     var area = W && W.localArea ? W.localArea(code) : 100, start = t0 - PAST_RAIN_H * HOUR, n = PAST_RAIN_H + hours + 1;
     var u = uh(prm.tm), acc = { rain: new Array(n).fill(0), snow: new Array(n).fill(0), rainFut: new Array(n).fill(0), snowFut: new Array(n).fill(0) };
@@ -94,7 +104,7 @@
       var te = rain.t[i], dt = i > 0 ? Math.min(6 * HOUR, te - rain.t[i - 1]) : HOUR, ts = te - dt;
       if (te <= start || ts >= t0 + hours * HOUR) continue;
       var p = rain.p[i] || 0; if (!(p > 0)) continue;
-      var fz = rain.fz && rain.fz[i] != null && isFinite(rain.fz[i]) ? rain.fz[i] : rain.temp && rain.temp[i] != null ? lo + (rain.temp[i] - 32) / 3.5 * 1000 : lo + span;
+      var fz = fzAt(i); if (fz == null) fz = rain.temp && rain.temp[i] != null ? lo + (rain.temp[i] - 32) / 3.5 * 1000 : lo + span;
       var fRain = Math.max(0, Math.min(1, (fz - 1000 - lo) / span)), r = p * fRain, m = 0;
       if (pack && pack.swe > 0 && SM && SM.outlook && te > t0 - DAY && melted < pack.swe) {
         var hrs = Math.max(1, Math.round(dt / HOUR)), hs = { t: [], p: [], fz: [], temp: [] };
