@@ -6,10 +6,10 @@
 (function (root) {
   'use strict';
   var H = root.HYDRO;
-  var ROUTES = ['overview', 'tables', 'calc', 'schedule', 'sources', 'docs'];   // #/teacup (retired) falls back to Overview
+  var ROUTES = ['overview', 'compare', 'tables', 'calc', 'schedule', 'sources', 'docs'];   // #/teacup (retired) falls back to Overview
   // Unlinked diagnostic views: rendered only for their exact hash, never listed in a menu.
   var HIDDEN = { '#/x-outflow': 'x-outflow' };
-  var TITLES = { overview: 'Overview', tables: 'Reports & Tables', calc: 'Storage / Drawdown Calculator', schedule: 'Automatic Schedule', sources: 'Derivation & Sources', docs: 'Docs' };
+  var TITLES = { overview: 'Overview', compare: 'Compare', tables: 'Reports & Tables', calc: 'Storage / Drawdown Calculator', schedule: 'Automatic Schedule', sources: 'Derivation & Sources', docs: 'Docs' };
   var BASE_TITLE = document.title;
   var rendered = {};
   var last = null;

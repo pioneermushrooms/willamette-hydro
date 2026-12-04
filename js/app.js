@@ -314,6 +314,7 @@
       H.weather.load().then(function (r) {
         state.wxErr = r && r.error && state.wx && !state.wx.error ? r.error : null;   // a failed refresh keeps the last good weather, and says so
         if (r && (!r.error || !state.wx || state.wx.error)) state.wx = r;
+        if (H.live) { H.live.wx = state.wx; try { document.dispatchEvent(new CustomEvent('hydro:data')); } catch (e) { /* old browsers */ } }
         renderWx(); renderFeed(); renderBalance(); trackEvents();
       });
       H.weather.loadSnotel().then(function (r) { if (r && (!r.error || !state.wxSno || state.wxSno.error)) state.wxSno = r; renderWx(); });
@@ -343,7 +344,7 @@
       Object.keys(state.strips).forEach(function (k) { if (/\|flows\|(24h|7d)$/.test(k) && state.strips[k] && !state.strips[k].loading) state.strips[k].at = 0; });
       state.nwps = mergeNwps(state.nwps, res[1]);
       // Share the live snapshot with other views (Teacup) — they must not refetch it.
-      H.live = { snap: state.snap, nwps: state.nwps, tdg: state.tdg };
+      H.live = { snap: state.snap, nwps: state.nwps, tdg: state.tdg, wx: state.wx };
       try { document.dispatchEvent(new CustomEvent('hydro:data')); } catch (e) { /* old browsers */ }
       document.dispatchEvent(new CustomEvent('hydro:data'));
       loadConsLimits();
@@ -2000,7 +2001,10 @@
     ]).then(function (r) {
       var f = r[3] && r[3].projects && r[3].projects[code];
       pfIn[code] = { at: Date.now(), data: { at: Date.now(), skill: r[0], rating: r[1], rain: r[2], fc: f && f.t ? { t: f.t, v: f.v } : null, fcIssued: f ? f.issued : null } };
-    }, function () { pfIn[code] = { at: Date.now(), data: null }; }).then(function () { if (state.geom && state.geom.M.e.code === code) renderChart(false); });
+    }, function () { pfIn[code] = { at: Date.now(), data: null }; }).then(function () {
+      if (state.geom && state.geom.M.e.code === code) renderChart(false);
+      try { document.dispatchEvent(new CustomEvent('hydro:poolfc', { detail: { code: code } })); } catch (e) { /* old browsers */ }
+    });
     return c ? c.data : null;
   }
   // Projection clipped to the forecast zone: { t, v, lo, hi, horizon, basis, parts } or null.
@@ -3107,6 +3111,8 @@
 
   // Lets other pages open a point in the Trend Recorder.
   H.trend = {
+    // Pool forecast for the Compare view (same inputs and projection as the trend chart), clipped at `until`.
+    poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);
