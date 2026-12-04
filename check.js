@@ -2016,4 +2016,19 @@ async function links() {
     'pool forecast: Dexter / Big Cliff held in the power pool; no line where the hindcast showed no skill or without an inflow estimate; suggested-release scenario');
   check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && fs.readFileSync('index.html', 'utf8').indexOf('js/snowmelt.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') && typeof PF.load === 'function',
     'pool forecast: HYDRO.poolFc loaded after drawdown.js / snowmelt.js / weather.js; load() reads data/poolfc/skill.json');
+  // The hindcast skill file: every project, horizons by the persistence rule, bands that widen, rain parameters.
+  const skc = Object.keys(sk.projects);
+  check(skc.length === 13 && skc.every(function (c) {
+    const p = sk.projects[c], L = PF.LEADS;
+    return ['wet', 'dry'].every(function (s) {
+      const h = p.horizon[s];
+      if (L.indexOf(h) < 0) return false;
+      // the horizon is the last lead where the model is no worse than flat; held projects stop at 24 h
+      return L.every(function (l) { const x = p.leads[l] && p.leads[l][s]; return !x || l > h || PF.HOLD[c] || x.mae <= x.flat + 0.005; });
+    }) && (PF.HOLD[c] || (p.rain && p.rain.c > 0 && p.rain.tm > 0)) &&
+      (PF.HOLD[c] || p.leads[120].all.p90 - p.leads[120].all.p10 > p.leads[6].all.p90 - p.leads[6].all.p10);   // a held power pool swings within the day at any lead
+  }), 'pool forecast skill: 13 projects; horizons where the model is no worse than flat; rain c/Tm calibrated; bands widen with lead');
+  const dst = sk.projects.DET.leads[72].storm;
+  check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
+    'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
 }
