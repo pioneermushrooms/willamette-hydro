@@ -16,8 +16,10 @@
  * shows the model's forecast hours there (faded) and inflow / outflow the NWRFC inflow forecast
  * (dashed, data/inflow-fcst.json via js/inflowfc.js) where NWRFC publishes one.
  *
- * Long windows use reduced data: CWMS as 6-hour means beyond 35 days, USGS daily means beyond
- * 120 days (the IV service limit). Results are cached for 10 minutes per point, layer and window.
+ * Long windows use reduced data: CWMS as 6-hour means beyond 35 days, USGS daily values beyond
+ * 120 days (the IV service limit): daily means, turbidity daily medians (USGS publishes no daily mean
+ * for it); where a site has no daily values (gage height), daily means of its instantaneous values.
+ * Results are cached for 10 minutes per point, layer and window.
  * Toggle choices are remembered per browser (localStorage; the page works without it).
  *
  * Browser: window.HYDRO.layers. Node: module.exports (for check.js).
@@ -122,12 +124,53 @@
 
   var cache = {};
 
+  // Daily statistic asked for per parameter: turbidity has no daily mean, only median / max / min (checked
+  // 2026-12-04 at 14150000, 14159500, 14162500, 14152000). Gage height has daily means at few sites (14158050);
+  // where a site has none, its instantaneous values are reduced to daily means (ivDaily).
+  var DV_STAT = { flow: '00003', temp: '00003', turb: '00008', stage: '00003' };
+  var DV_HOW = { '00003': 'USGS daily means', '00008': 'USGS daily medians' };
+  var IV_CHUNK = 60 * DAY;
+
+  function ivFetch(site, param, start, end) {
+    return H.usgsFetch({ sites: [site], codes: [PCODE[param]], daily: false, stat: null, start: start, end: end }, 45000)
+      .then(function (j) { return H.history.parseUsgs(j, false)[PCODE[param]] || null; });
+  }
+
+  // Daily means (Pacific days, stamped at noon) of an instantaneous series. Pure (check.js).
+  function dailyMeans(s) {
+    var out = { t: [], v: [] }, key = null, sum = 0, n = 0, PST = 8 * HOUR;
+    for (var i = 0; i <= s.t.length; i++) {
+      var k = i < s.t.length ? Math.floor((s.t[i] - PST) / DAY) : null;
+      if (k !== key && n) { out.t.push(key * DAY + PST + DAY / 2); out.v.push(sum / n); sum = 0; n = 0; }
+      if (k == null) break;
+      key = k; sum += s.v[i]; n++;
+    }
+    return out;
+  }
+
+  // Long window without daily values: instantaneous values in 60-day requests, reduced to daily means.
+  function ivDaily(site, param, start, end) {
+    var parts = [];
+    for (var b = start; b < end; b += IV_CHUNK) parts.push([b, Math.min(end, b + IV_CHUNK)]);
+    return Promise.all(parts.map(function (c) { return ivFetch(site, param, c[0], c[1]).catch(function () { return null; }); })).then(function (rs) {
+      var all = { t: [], v: [] }, last = -Infinity;
+      rs.forEach(function (r) { if (r) for (var i = 0; i < r.t.length; i++) if (r.t[i] > last) { all.t.push(r.t[i]); all.v.push(r.v[i]); last = r.t[i]; } });
+      return { s: all.t.length ? dailyMeans(all) : null, how: 'daily means of USGS instantaneous values' };
+    });
+  }
+
   function usgs(site, param, start, end) {
-    var dv = end - start > 120 * DAY;
-    return H.usgsFetch({ sites: [site], codes: [PCODE[param]], daily: dv, stat: dv ? '00003' : null, start: start, end: end }, 45000).then(function (j) {
-      var s = H.history.parseUsgs(j, dv)[PCODE[param]];
-      if (s && param === 'temp') s = { t: s.t, v: s.v.map(H.cToF) };
-      return { s: s || null, how: dv ? 'USGS daily means' : 'USGS instantaneous' };
+    var p;
+    if (end - start <= 120 * DAY) p = ivFetch(site, param, start, end).then(function (s) { return { s: s, how: 'USGS instantaneous' }; });
+    else {
+      var stat = DV_STAT[param];
+      p = (stat ? H.usgsFetch({ sites: [site], codes: [PCODE[param]], daily: true, stat: stat, start: start, end: end }, 45000)
+        .then(function (j) { return { s: H.history.parseUsgs(j, true)[PCODE[param]] || null, how: DV_HOW[stat] }; }, function () { return null; }) : Promise.resolve(null))
+        .then(function (r) { return r && r.s && r.s.t.length ? r : ivDaily(site, param, start, end); });
+    }
+    return p.then(function (r) {
+      if (r.s && param === 'temp') r.s = { t: r.s.t, v: r.s.v.map(H.cToF) };
+      return r;
     });
   }
 
@@ -281,6 +324,7 @@
   return {
     LEVELS: LEVELS, TARGETS: TARGETS, BELOW_DAM: BELOW_DAM, TDG: TDG, PCODE: PCODE,
     CHART_TOGGLES: CHART_TOGGLES, STRIPS: STRIPS, _clear: function () { Object.keys(cache).forEach(function (k) { delete cache[k]; }); },
-    isOn: isOn, setOn: setOn, levelValues: levelValues, targetFor: targetFor, unavailable: unavailable, stripsFor: stripsFor, load: load, withInflowFc: withInflowFc, tempBand: tempBand, _cache: cache
+    isOn: isOn, setOn: setOn, levelValues: levelValues, targetFor: targetFor, unavailable: unavailable, stripsFor: stripsFor, load: load, withInflowFc: withInflowFc, tempBand: tempBand, _cache: cache,
+    DV_STAT: DV_STAT, dailyMeans: dailyMeans, usgs: usgs
   };
 });

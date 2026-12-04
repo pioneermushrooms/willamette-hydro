@@ -22,6 +22,7 @@ const RT = require('./js/ratings.js');
 
 const LIVE = process.argv.includes('--live');
 let passes = 0;
+const OFFLINE_ASYNC = [];   // offline checks that need a promise: awaited before the summary
 let failures = 0;
 
 function check(cond, msg) {
@@ -1337,7 +1338,7 @@ async function links() {
   check(bad === 0, 'all Docs links reachable (' + bad + ' failed)');
 }
 
-(LIVE ? live() : Promise.resolve()).then(() => (LINKS ? links() : null)).then(() => {
+Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live() : null)).then(() => (LINKS ? links() : null)).then(() => {
   console.log('\n' + passes + ' passed, ' + failures + ' failed' + (LIVE ? '' : '  (run with --live to test real APIs)'));
   process.exit(failures ? 1 : 0);
 }, (e) => { console.error(e); process.exit(1); });
@@ -2179,6 +2180,30 @@ async function links() {
   check(idx.years.length >= 12 && idx.years[0] <= 2015 && files.length === idx.years.length && !bad.length, 'outflow estimates: ' + idx.years.length + ' years published (' + idx.years[0] + '–' + idx.years[idx.years.length - 1] + '), each complete and consistent' + (bad.length ? ' — bad: ' + bad.join() : ''));
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'schedule-backtest.yml'), 'utf8');
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
+}
+
+// ---- Long-range USGS strips (js/layers.js): turbidity has daily medians only; gage height no daily values ----
+{
+  const LY = require('./js/layers.js'), HD = require('./js/data.js'), HDAY = 864e5, PST = 8 * 3600e3;
+  const dm = LY.dailyMeans({ t: [Date.UTC(2026, 0, 1, 9), Date.UTC(2026, 0, 1, 20), Date.UTC(2026, 0, 2, 7, 30), Date.UTC(2026, 0, 2, 9)], v: [1, 3, 5, 7] });
+  check(JSON.stringify(dm.v) === '[3,7]' && dm.t[0] === Date.UTC(2026, 0, 1) + PST + HDAY / 2, 'long-range strips: instantaneous values reduced to Pacific-day means');
+  check(LY.DV_STAT.turb === '00008' && LY.DV_STAT.temp === '00003' && LY.DV_STAT.flow === '00003' && LY.DV_STAT.stage === '00003', 'long-range strips: turbidity asks for USGS daily medians (no daily mean is published), the others for daily means');
+  // Stub USGS: daily values exist for turbidity (median) and temp (mean); gage height only as instantaneous values.
+  const realFetch = HD.usgsFetch, realHist = HD.history, asked = [], end = Date.UTC(2026, 11, 1), start = end - 365 * HDAY;
+  const legacy = (code, pts) => ({ value: { timeSeries: [{ variable: { variableCode: [{ value: code }], noDataValue: -999999, options: { option: [{ value: '' }] } }, values: [{ value: pts.map((p) => ({ value: String(p[1]), dateTime: new Date(p[0]).toISOString() })) }] }] } });
+  HD.history = require('./js/history.js');
+  HD.usgsFetch = (q) => {
+    asked.push((q.daily ? 'dv' : 'iv') + ':' + q.codes[0] + ':' + (q.stat || '') + ':' + Math.round((q.end - q.start) / HDAY));
+    if (q.daily) return Promise.resolve(q.codes[0] === '63680' && q.stat === '00008' ? legacy('63680', [[start, 2.5], [start + HDAY, 3.5]]) : legacy(q.codes[0], []));
+    return Promise.resolve(legacy(q.codes[0], [[q.start + 3600e3, 4], [q.start + 7200e3, 6]]));
+  };
+  OFFLINE_ASYNC.push(Promise.all([LY.usgs('14150000', 'turb', start, end), LY.usgs('14150000', 'stage', start, end), LY.usgs('14150000', 'turb', end - 30 * HDAY, end)]).then((r) => {
+    HD.usgsFetch = realFetch; HD.history = realHist;
+    check(r[0].s && r[0].s.t.length === 2 && r[0].how === 'USGS daily medians' && asked[0] === 'dv:63680:00008:365', 'long-range strips: 1-yr turbidity = USGS daily medians (shown on 6 mo / 1 yr) — ' + asked.join(' '));
+    check(r[1].s && r[1].s.t.length === 7 && r[1].s.v.every((v) => v === 5) && /daily means of USGS instantaneous/.test(r[1].how) && asked.filter((a) => /^iv:00065:/.test(a)).length === 7 && asked.filter((a) => /^iv:00065:/.test(a)).every((a) => +a.split(':')[3] <= 60),
+      'long-range strips: 1-yr gage height (no daily values) = daily means of instantaneous values fetched in ≤ 60-day requests');
+    check(r[2].how === 'USGS instantaneous' && asked.some((a) => a === 'iv:63680::30'), 'long-range strips: 30-day turbidity still uses instantaneous values');
+  }));
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
