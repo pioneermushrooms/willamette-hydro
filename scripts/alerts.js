@@ -101,7 +101,7 @@ function releaseSteps(s, cfg, now, after) {
 // Each field: [type, min, max]. A wrong type or an out-of-range value is ignored (the default stays) with a warning.
 const SPEC = {
   release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
-  net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
   rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
   flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
