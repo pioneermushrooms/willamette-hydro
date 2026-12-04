@@ -36,12 +36,15 @@ jobs:
       # case switches on per project and season once it has 90 days, storms and beats the rain model (skill.json).
       - name: Re-score NWRFC for the pool forecast
         run: node scripts/poolfc-skill.js --nwrfc --cache "$RUNNER_TEMP/inputs.json.gz"
+      # Daily Lookout Point release / Dexter inflow estimates for the Trend Recorder's Past years (this year so far).
+      - name: Outflow estimates, current year
+        run: node scripts/build-outflowest.js current || echo "outflow estimates failed (kept previous files)"
       - name: Commit and push
         run: |
-          if [ -z "$(git status --porcelain -- data/schedule data/poolfc)" ]; then echo "no change"; exit 0; fi
+          if [ -z "$(git status --porcelain -- data/schedule data/poolfc data/outflowest)" ]; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/schedule/backtest.json data/poolfc/skill.json
+          git add data/schedule/backtest.json data/poolfc/skill.json data/outflowest
           git commit -m "Automatic schedule backtest"
           for i in 1 2 3; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
