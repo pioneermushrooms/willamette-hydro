@@ -124,9 +124,10 @@
 
   var cache = {};
 
-  // Daily statistic USGS publishes per parameter: turbidity has no daily mean, only median / max / min
-  // (checked 2026-12-04 at 14150000, 14159500, 14162500, 14152000). Gage height has almost no daily values.
-  var DV_STAT = { flow: '00003', temp: '00003', turb: '00008' };
+  // Daily statistic asked for per parameter: turbidity has no daily mean, only median / max / min (checked
+  // 2026-12-04 at 14150000, 14159500, 14162500, 14152000). Gage height has daily means at few sites (14158050);
+  // where a site has none, its instantaneous values are reduced to daily means (ivDaily).
+  var DV_STAT = { flow: '00003', temp: '00003', turb: '00008', stage: '00003' };
   var DV_HOW = { '00003': 'USGS daily means', '00008': 'USGS daily medians' };
   var IV_CHUNK = 60 * DAY;
 

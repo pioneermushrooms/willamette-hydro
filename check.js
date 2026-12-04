@@ -2154,7 +2154,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const LY = require('./js/layers.js'), HD = require('./js/data.js'), HDAY = 864e5, PST = 8 * 3600e3;
   const dm = LY.dailyMeans({ t: [Date.UTC(2026, 0, 1, 9), Date.UTC(2026, 0, 1, 20), Date.UTC(2026, 0, 2, 7, 30), Date.UTC(2026, 0, 2, 9)], v: [1, 3, 5, 7] });
   check(JSON.stringify(dm.v) === '[3,7]' && dm.t[0] === Date.UTC(2026, 0, 1) + PST + HDAY / 2, 'long-range strips: instantaneous values reduced to Pacific-day means');
-  check(LY.DV_STAT.turb === '00008' && LY.DV_STAT.temp === '00003' && LY.DV_STAT.flow === '00003' && !LY.DV_STAT.stage, 'long-range strips: turbidity asks for USGS daily medians (no daily mean is published), temp/flow for daily means, gage height for none');
+  check(LY.DV_STAT.turb === '00008' && LY.DV_STAT.temp === '00003' && LY.DV_STAT.flow === '00003' && LY.DV_STAT.stage === '00003', 'long-range strips: turbidity asks for USGS daily medians (no daily mean is published), the others for daily means');
   // Stub USGS: daily values exist for turbidity (median) and temp (mean); gage height only as instantaneous values.
   const realFetch = HD.usgsFetch, realHist = HD.history, asked = [], end = Date.UTC(2026, 11, 1), start = end - 365 * HDAY;
   const legacy = (code, pts) => ({ value: { timeSeries: [{ variable: { variableCode: [{ value: code }], noDataValue: -999999, options: { option: [{ value: '' }] } }, values: [{ value: pts.map((p) => ({ value: String(p[1]), dateTime: new Date(p[0]).toISOString() })) }] }] } });
