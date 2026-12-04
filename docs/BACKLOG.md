@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review Past years: water temp (with target), gage height, turbidity, LOP release / DEX inflow est., snowpack strips and the water-supply class per year (branch `claude/ui-pastyears-metrics`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)
 - [ ] Past years: show each year's water-supply designation from data/schedule/wateryear.json (`years[Y].designation`, `af`) — (area: ui)
 - [ ] Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, built on `claude/schedule-pool-forecast`; previews in docs/previews/README.md): merge after the schedule branch — (area: owner)
 - [ ] Draw the pool forecast on the trend recorder: `HYDRO.poolFc.load()` (skill) then `project(code, now, { rating, pool, out, inflow, fc: HYDRO.inflowFc project entry, skill, schedule?, scheduleT0? })` → { t, v, lo, hi, basis, horizon, src, scenario }; null = no line (no skill that season). Show `basis` and the band; the band is lopsided in the wet season (storms push the pool above the line) — (area: ui)

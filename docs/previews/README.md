@@ -1,5 +1,32 @@
 # Previews
 
+## Past years: water temperature, gage height, water-supply class (branch `claude/ui-pastyears-metrics`, for review)
+
+Mock: Detroit, with seasonal USGS daily values for 2024–2026 (lake level, water temperature below Big Cliff) and the
+real CWMS temperature-target levels (fixture). Before = origin/main.
+
+| Before | After (desktop) | After (phone) |
+|---|---|---|
+| ![](pastyears-wq-desktop-before.png) | ![](pastyears-wq-desktop-after.png) | ![](pastyears-wq-phone-after.png) |
+
+- **New chip "Water temp · gage height"** under "Below chart", beside "Inflow · outflow · rain". It is off by default
+  and remembered per browser. It adds two strips with one USGS daily request per year.
+  - **Water temp below dam (°F)**, each year in its own colour, with the target dashed for the reference year: the
+    agency band (lo and hi), or the TMDL hi only.
+  - **Gage height below dam (ft).** Dams that release into a pool (Detroit, Lookout Point, Green Peter) say "No gage
+    below … (it releases into a pool)".
+- **Water-supply class**: shown after each year in the legend, e.g. "2026 · insufficient" (amber for insufficient /
+  deficit), from data/schedule/wateryear.json (1975–2026, merged from `claude/schedule-wy-backfill`).
+- **More chips**, each off by default and remembered per browser, using the data sessions' new sources (merged):
+  - **Turbidity** (FNU, daily median): only at dams with a turbidity gauge (Hills Creek, Dexter, Cougar).
+  - **Release est.** at Lookout Point / **Inflow est.** at Dexter: one strip, "Est − USACE" in cfs (daily mean, with a
+    zero line), from data/outflowest/YYYY.json (2015–2026). The Lookout Point preview shows 2016, 2018 and 2026.
+  - **Snowpack** (SWE, in): SNOTEL basin mean for the stations standing for that basin, one AWDB request per year.
+
+| Lookout Point, 2016 / 2018 / 2026 (release Est − USACE, snowpack) | Dexter (gage height, turbidity, inflow Est − USACE, snowpack) | Dexter, phone |
+|---|---|---|
+| ![](pastyears-lop-after.png) | ![](pastyears-dex-after.png) | ![](pastyears-dex-phone-after.png) |
+
 ## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
 
 Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.
