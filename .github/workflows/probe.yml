@@ -1,4 +1,4 @@
-name: probe (temporary)
+name: probe (temporary) nwrfc
 on:
   push:
     paths: ['.github/workflows/probe.yml']
