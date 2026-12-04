@@ -1,4 +1,4 @@
-name: probe (temporary) open-meteo
+name: probe (temporary) open-meteo 2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
