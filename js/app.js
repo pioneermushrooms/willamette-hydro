@@ -2042,6 +2042,10 @@
     var v = H.interpolate({ t: f.t, v: f.v }, t), lo = H.interpolate({ t: f.t, v: f.lo }, t), hi = H.interpolate({ t: f.t, v: f.hi }, t);
     return v == null ? '' : '<br><span class="rd-lab">pool forecast</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b> <span class="hint">' + fmt(lo, 1) + '–' + fmt(hi, 1) + '</span>';
   }
+  function pfRange(f, t) {
+    var lo = H.interpolate({ t: f.t, v: f.lo }, t), hi = H.interpolate({ t: f.t, v: f.hi }, t);
+    return lo == null || hi == null ? '' : '<br><span class="rd-lab">pool forecast range</span> <b class="rd-v">' + fmt(lo, 1) + '–' + fmt(hi, 1) + ' ft</b>';
+  }
   // Split of the change at a lead, in ft: "Rain +0.8 ft · snowmelt +0.2 ft · base −0.3 ft".
   function pfSplit(pt) {
     if (!pt) return '';
@@ -2382,7 +2386,7 @@
       s += '<text class="now-label" x="' + (+xnow + 4) + '" y="' + (mt + ph - 6) + '">' + (M.fc.t.length > 1 ? 'NOW · NWS FORECAST →' : M.pf ? 'NOW · POOL FORECAST →' : M.fz ? 'NOW' : 'TODAY') + '</text>';
     }
     s += '<circle class="now" cx="' + x(M.t[n - 1]).toFixed(1) + '" cy="' + y(M.v[n - 1]).toFixed(1) + '" r="4.5"/>';
-    s += '<g id="cross" style="display:none"><line class="cross" id="cross-line" y1="' + mt + '" y2="' + (mt + ph) + '"/><circle class="cross-dot" id="cross-dot" r="5"/>' +
+    s += '<g id="cross" style="display:none"><line class="cross" id="cross-line" y1="' + mt + '" y2="' + (mt + ph) + '"/><circle class="cross-dot" id="cross-dot" r="5"/><g id="cross-dots"></g>' +
       curTSVG('cross-t', H2 - 9) + '</g>';
     s += '<rect x="' + ml + '" y="0" width="' + pw + '" height="' + H2 + '" fill="transparent"/>';
     if (animate) { svg.innerHTML = s; svg.__html = s; } else setHTML(svg, s);
@@ -2491,15 +2495,6 @@
     el.style.display = '';
   }
 
-  // Published elevation target (e.g. injunction target) at time t, for the readout box.
-  function tgtLine(M, t) {
-    var g = M.tgtTip;
-    if (!g || g.t.length < 1 || t < g.t[0] || t > g.t[g.t.length - 1]) return '';
-    var v = H.interpolate(g, t);
-    var lab = /^[A-Z]{3,}$/.test(g.label) ? g.label : g.label.replace(/ target$/i, ' tgt').toLowerCase();
-    return v == null ? '' : '<br><span class="rd-lab">' + esc(lab) + '</span> <b class="rd-v">' + fmt(v, 1) + ' ft</b>';
-  }
-
   function crossAt(t) {
     var g = state.geom;
     if (!g) return;
@@ -2510,9 +2505,17 @@
       fi = lastIndexBefore(t, g.M.fc.t);
       if (fi < g.M.fc.t.length - 1 && Math.abs(g.M.fc.t[fi + 1] - t) < Math.abs(g.M.fc.t[fi] - t)) fi++;
     }
+    // Hover dots: each line's value sits beside its dot (main, forecast, rule curve, target); the box keeps the rest.
+    var dots = [], dotAt = function (v, cls, txt) { if (v != null && isFinite(v)) dots.push({ v: v, cls: cls, txt: txt }); };
+    var refDots = function (tt) {
+      if (g.M.res && g.M.rt.length) dotAt(H.interpolate({ t: g.M.rt, v: g.M.rv }, tt), 'hd-rule', null);
+      var tg = g.M.tgtTip;
+      if (tg && tg.t.length && tt >= tg.t[0] && tt <= tg.t[tg.t.length - 1]) dotAt(H.interpolate(tg, tt), 'hd-tgt', null);
+    };
     if (fi > 0) {
       tc = g.M.fc.t[fi]; cy = g.y(g.M.fc.v[fi]);
-      html = '<b>' + fmt(g.M.fc.v[fi], g.M.dec) + ' ' + g.M.unit + '</b><br>NWS forecast';
+      dotAt(g.M.fc.v[fi], 'hd-main', fmt(g.M.fc.v[fi], g.M.dec) + ' ' + g.M.unit);
+      html = '<span class="rd-lab">NWS forecast</span>';
     } else {
       var i = lastIndexBefore(t, g.M.t);
       if (i < 0) i = 0;
@@ -2520,19 +2523,17 @@
       var span = g.M.end - g.M.start;
       if (g.M.fz && t > g.M.now && Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // Forecast zone: no pool forecast; the rule curve where it is published (rain/inflow on the strips).
-        var rf = g.M.rt.length ? H.interpolate({ t: g.M.rt, v: g.M.rv }, t) : null;
-        html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' +
-          (rf != null ? '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(rf, 1) + ' ft' + '</b>' : '') + tgtLine(g.M, t) + pfRead(g.M.pf, t);
+        refDots(t);
+        var pfv = g.M.pf && t <= g.M.pf.t[g.M.pf.t.length - 1] ? H.interpolate({ t: g.M.pf.t, v: g.M.pf.v }, t) : null;
+        dotAt(pfv, 'hd-pf', pfv != null ? fmt(pfv, 1) + ' ft' : '');
+        html = '<span class="fz-tag">FORECAST</span> <span class="rd-lab">+' + fmt((t - g.M.now) / HOUR, 0) + ' h</span>' + (pfv != null ? pfRange(g.M.pf, t) : pfRead(g.M.pf, t));
       } else if (Math.abs(g.M.t[i] - t) > Math.max(3 * HOUR, span / 60)) {
         // No reading near the cursor (e.g. in the future part of the window): cursor only.
         html = '<span class="na">no reading</span>';
       } else {
         tc = g.M.t[i]; cy = g.y(g.M.v[i]);
-        if (g.M.res && g.M.rt.length) {
-          var r = H.interpolate({ t: g.M.rt, v: g.M.rv }, g.M.t[i]);
-          if (r != null) extra = '<br><span class="rd-lab">rule curve</span> <b class="rd-v">' + fmt(r, 1) + ' ft' + '</b>';
-          extra += tgtLine(g.M, g.M.t[i]);
-        } else if (g.M.res) extra = tgtLine(g.M, g.M.t[i]);
+        dotAt(g.M.v[i], 'hd-main', fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit);
+        if (g.M.res) refDots(g.M.t[i]);
         else if (g.M.q[i]) extra = '<br>' + esc(qualText(g.M.q[i]));
         if (g.M.param === 'temp') {
           extra = '<br><b class="rd-v">' + fmt((g.M.v[i] - 32) * 5 / 9, 1) + ' °C</b>' + extra;
@@ -2542,7 +2543,7 @@
             if (tvv != null || tlo != null) extra += '<br><span class="rd-lab">' + esc(g.M.tName) + '</span> <b class="rd-v">' + bandText(tlo, tvv) + ' °F' + '</b>';
           }
         }
-        html = '<b>' + fmt(g.M.v[i], g.M.dec) + ' ' + g.M.unit + '</b>' + extra;
+        html = extra.replace(/^<br>/, '');
       }
     }
     // Strips pushed onto the chart: their values at the cursor, under the pool's.
@@ -2558,13 +2559,31 @@
     if (cy == null) dot.style.display = 'none';
     else { dot.style.display = ''; dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); }
     placeCurT($('#cross-t'), cx, tc);
-    tip.hidden = false;
+    crossDots(dots, cx, g);
+    html = html.replace(/^<br>/, '');
+    tip.hidden = !html;
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
     var left = cx / scale + 14, tw = tip.offsetWidth;
     if (left + tw > rect.width - 4) left = cx / scale - tw - 14;
     tip.style.left = Math.max(4, left) + 'px';
   }
 
+  // Dots on the chart's lines at the cursor, each value beside it in the line's colour; labels never overlap and flip
+  // to the left near the right edge. The main line's dot is the existing cross-dot.
+  function crossDots(dots, cx, g) {
+    var el = $('#cross-dots');
+    if (!el) return;
+    var items = dots.filter(function (d) { var yy = g.y(d.v); return yy >= g.mt - 1 && yy <= g.mt + g.ph + 1; }).map(function (d) {
+      return { y: g.y(d.v) + 3.5, d: d, cy: g.y(d.v), txt: d.txt != null ? d.txt : fmt(d.v, 1) };
+    });
+    H.teacupCore.spreadLabels(items, 13, g.mt + 10, g.mt + g.ph - 2);
+    var h = items.map(function (it) {
+      var w = it.txt.length * 6.6, left = cx + 9 + w > g.ml + g.pw;
+      return (it.d.cls === 'hd-main' ? '' : '<circle class="hd-dot ' + it.d.cls + '" cx="' + cx.toFixed(1) + '" cy="' + it.cy.toFixed(1) + '" r="4"/>') +
+        '<text class="hd-lab ' + it.d.cls + '" x="' + (left ? cx - 9 : cx + 9).toFixed(1) + '" y="' + it.ly.toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + '>' + esc(it.txt) + '</text>';
+    }).join('');
+    if (el.__h !== h) { el.innerHTML = h; el.__h = h; }
+  }
   function hideCross() {
     var c = $('#cross');
     if (c) c.style.display = 'none';
@@ -2932,8 +2951,8 @@
     }
     svg += '</g>';
     if (fzOn && xn >= ml && xn <= ml + pw) svg += '<line class="st-now" x1="' + xn.toFixed(1) + '" x2="' + xn.toFixed(1) + '" y1="' + mt + '" y2="' + (mt + ph) + '"/>';
-    svg += '<line class="st-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/>' + curTSVG(null, Hs - 7) + '</svg>';
-    state.stripView.push({ def: def, sd: sd });
+    svg += '<line class="st-cursor" y1="' + mt + '" y2="' + (mt + ph) + '" style="display:none"/><g class="st-dots"></g>' + curTSVG(null, Hs - 7) + '</svg>';
+    state.stripView.push({ def: def, sd: sd, y: y, mt: mt, ph: ph });
     return wrap(svg, sd.src, extra);
   }
 
@@ -2947,20 +2966,38 @@
     var bseg = view.sd.band && view.sd.band.segs ? view.sd.band.segs.filter(function (b) { return b.t0 <= t && t < b.t1; })[0] : null;
     var tgt = bseg ? [{ lab: 'Target', val: bandText(bseg.lo, bseg.hi) + ' ' + view.def.unit }] : [];
     return lines.map(function (l) {
-      var v = null;
+      var v = null, vt = t;
       if (l.fc && !l.bars) v = H.interpolate(l, t);   // forecast lines (~6-hourly) read linearly between their points
       else {
         var i = lastIndexBefore(t, l.t);
         if (i < 0) i = 0;
         if (i < l.t.length - 1 && Math.abs(l.t[i + 1] - t) < Math.abs(l.t[i] - t)) i++;
-        if (Math.abs(l.t[i] - t) <= Math.max(tol, 36 * HOUR * (l.t.length > 1 && l.t[1] - l.t[0] >= 20 * HOUR ? 1 : 0))) v = l.v[i];
+        if (Math.abs(l.t[i] - t) <= Math.max(tol, 36 * HOUR * (l.t.length > 1 && l.t[1] - l.t[0] >= 20 * HOUR ? 1 : 0))) { v = l.v[i]; vt = l.t[i]; }
       }
       // Flows: short series name (Outflow / Inflow) as a muted label; precipitation: the value only.
       var lab = view.def.key === 'precip' ? '' : l.label.replace(/^Computed inflow/, 'Inflow').replace(/\s*forecast.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
-      return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—' };
+      return { lab: lab, val: v != null ? fmt(v, view.def.dec) + ' ' + view.def.unit : '—', line: l, v: v, t: vt };
     }).concat(tgt);
   }
 
+  // Strip hover dots: one per line at the cursor (rain: the bar is outlined), its value beside it; the unit once.
+  function stripDots(dg, view, vals, g) {
+    var items = vals.filter(function (v) { return v.line && v.v != null; }).map(function (v) {
+      var x = g.ml + ((v.t - g.M.start) / (g.M.end - g.M.start)) * g.pw, yy = view.y(v.line.bars ? Math.max(v.v, 0) : v.v);
+      return { y: yy + 3.5, cy: yy, x: x, v: v, txt: fmt(v.v, view.def.dec) };
+    }).filter(function (it) { return it.x >= g.ml - 1 && it.x <= g.ml + g.pw + 1 && !(it.v.line.bars && !(it.v.v > 0)); });
+    if (items.length) items.slice().sort(function (a, b) { return a.cy - b.cy; })[0].txt += ' ' + view.def.unit;
+    H.teacupCore.spreadLabels(items, 13, view.mt + 9, view.mt + view.ph + 2);
+    var h = items.map(function (it) {
+      var l = it.v.line, w = it.txt.length * 6.6, left = it.x + 9 + w > g.ml + g.pw, mark;
+      if (l.bars) {
+        var step = l.t.length > 1 ? l.t[1] - l.t[0] : HOUR, xa = g.ml + ((it.v.t - step - g.M.start) / (g.M.end - g.M.start)) * g.pw;
+        mark = '<rect class="st-bar-hi ' + l.cls + '" x="' + xa.toFixed(1) + '" y="' + it.cy.toFixed(1) + '" width="' + Math.max(1.5, it.x - xa).toFixed(1) + '" height="' + Math.max(1, view.y(0) - it.cy).toFixed(1) + '"/>';
+      } else mark = '<circle class="st-hd ' + l.cls + '" cx="' + it.x.toFixed(1) + '" cy="' + it.cy.toFixed(1) + '" r="3.5"/>';
+      return mark + '<text class="st-hl ' + l.cls + '" x="' + (left ? it.x - 9 : it.x + 9).toFixed(1) + '" y="' + it.ly.toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + '>' + esc(it.txt) + '</text>';
+    }).join('');
+    if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; }
+  }
   function syncStrips(t) {
     var g = state.geom, box = $('#trend-strips');
     if (!box || !g || !state.stripView) return;
@@ -2969,7 +3006,8 @@
       var view = state.stripView.filter(function (v) { return v.def.key === el.getAttribute('data-strip'); })[0], cur = el.querySelector('.st-cursor'), rd = el.querySelector('.st-read');
       if (!view || !cur || !rd) return;
       var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, t); }   // cursor time on every chart's axis
-      if (t == null) { cur.style.display = 'none'; rd.textContent = ''; return; }
+      var dg = el.querySelector('.st-dots');
+      if (t == null) { cur.style.display = 'none'; rd.textContent = ''; if (dg) { dg.innerHTML = ''; dg.__h = ''; } return; }
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
       var ahead = !!g.M.fz && t > g.M.now, vals = stripVals(view, t, g);
       if (view.def.key === 'flows' && !ahead) {   // net at the cursor
@@ -2977,14 +3015,16 @@
         var num = function (v) { return v && v.val !== '—' ? +v.val.replace(/[^0-9.\-−]/g, '').replace('−', '-') : null; }, a = num(vi), b = num(vo);
         if (a != null && b != null) vals = vals.concat([{ lab: 'Net', val: signed(a - b, 0) + ' cfs' }]);
       }
-      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span><br>' : '') + vals.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
+      if (dg) stripDots(dg, view, vals, g);
+      var rest = vals.filter(function (v) { return !v.line; });   // line values are by their dots
+      rd.innerHTML = (ahead ? '<span class="fz-tag">FORECAST</span>' + (rest.length ? '<br>' : '') : '') + rest.map(function (v) { return (v.lab ? '<span class="rd-lab">' + esc(v.lab) + '</span> ' : '') + '<b>' + esc(v.val) + '</b>'; }).join('<br>');
       var sv = el.querySelector('.st-svg');   // a box beside the cursor at the top of the plot, like the main chart's
       if (sv) {
         var sr = sv.getBoundingClientRect(), er = el.getBoundingClientRect(), k = sr.width / g.W, px = (sr.left - er.left) + x * k;
         rd.style.top = Math.round(sr.top - er.top + 4) + 'px';
         rd.style.right = 'auto';
-        var w = rd.offsetWidth, left = px + 12;
-        if (left + w > er.width - 4) left = px - w - 12;
+        var w = rd.offsetWidth, left = px - w - 12;   // left of the cursor: the dot labels sit on its right
+        if (left < 4) left = px + 12;
         rd.style.left = Math.max(4, Math.round(left)) + 'px';
       }
     });

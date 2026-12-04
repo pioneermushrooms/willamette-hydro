@@ -1,5 +1,33 @@
 # Previews
 
+## Hover dots (branch `claude/ui-hover-dots`, for review)
+
+| | |
+|---|---|
+| Compare, 4 sites, cursor in the past (all panels at once) | ![](hover-compare4.png) |
+| Compare, cursor in the forecast zone (dots on the forecast lines) | ![](hover-compare4-fc.png) |
+| Compare, phone (tap or drag) | ![](hover-compare-phone.png) |
+| Trend recorder, desktop | ![](hover-trend.png) |
+| Trend recorder, forecast zone | ![](hover-trend-fc.png) |
+| Trend recorder, phone | ![](hover-trend-phone.png) |
+
+- At the cursor time, every line gets a dot, with its value beside it in the line's colour.
+  - Lines covered: pool, pool forecast, NWS forecast, rule curve / target, inflow, outflow, river flow, stage.
+  - Rain: the bar under the cursor is highlighted and labelled. No label when there is no rain.
+  - Units: ft on the pool; cfs once per flow strip, on its top value.
+- Labels sit right of the dot and flip left near the right edge. Labels too close together are spread apart (the
+  existing `teacupCore.spreadLabels`). Dark halo; text scales with the fit-to-window size.
+- Values follow the existing crosshair rules:
+  - Readings snap to the nearest one (dot on that reading).
+  - Forecasts and targets interpolate.
+  - No dot where a line has no data near the cursor. Past "now", the dots move to the forecast lines.
+- Trend recorder:
+  - The readout boxes now hold only what the dots don't show (net, temperature band, quality, forecast range,
+    FORECAST tag) and hide when that is nothing.
+  - The strip box moved to the left of the cursor, so it doesn't cover the labels.
+- Input: mouse, touch (Compare now also responds to a tap, not only a drag) and arrow keys. On a move, only the small dot
+  group is rewritten, and only when its content changes.
+
 ## Compare: fit to window, per-window setups, kiosk (branch `claude/ui-compare-fit`, for review)
 
 Same mock as below. Full browser windows at 1×.

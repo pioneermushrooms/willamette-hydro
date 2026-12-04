@@ -2306,6 +2306,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     check(one && one.cols === 1 && one.rows === 1 && one.ph > 700 && wide && wide.cols === 2 && wide.rows === 1 && tall && tall.cols === 1 && tall.rows === 2 &&
       four && four.cols === 2 && !four.flow && six && six.cols === 3 && six.rows === 2 && many === null && L([1], 1000, 150) === null,
       'compare fit: columns × rows from the window and the count (1 = full window; 2 side by side when wide, stacked when tall; 4 = 2×2; 6 = 3×2); below 220 px a panel falls back to the scrolling grid');
+    {
+      const st0 = C._st, now = Date.now(), Hh = 3600e3, ser = (vs, step, end) => ({ t: vs.map((v, i) => end - (vs.length - 1 - i) * step), v: vs });
+      const saveSer = st0.ser, saveRange = st0.range;
+      st0.range = '3d';
+      st0.ser = { DET: { main: ser([1448, 1449, 1450], Hh, now), fc: ser([1450, 1452], 24 * Hh, now + 24 * Hh), gov: { t: [now - 48 * Hh, now + 48 * Hh], v: [1449.9, 1449.9] },
+        flowsIn: ser([1900, 1950, 2000], Hh, now), flowsOut: ser([1300, 1300, 1300], Hh, now), rain: ser([0, 0.12, 0], Hh, now) } };
+      const past = C._hoverDots('DET', now - Hh - 10 * 60e3), fut = C._hoverDots('DET', now + 12 * Hh), none = C._hoverDots('DET', now - 30 * Hh);
+      const byCls = (a, c) => a.filter((d) => d.cls === c)[0];
+      check(byCls(past, 'main').txt === '1,449.0 ft' && byCls(past, 'main').t === now - Hh && byCls(past, 'in').txt === '1,950 cfs' && byCls(past, 'out').txt === '1,300' && byCls(past, 'rule').txt === '1,449.9' &&
+        byCls(past, 'rain').txt === '0.12 in/h' && byCls(fut, 'fc') && Math.abs(byCls(fut, 'fc').v - 1451) < 1e-9 && !byCls(fut, 'main') && !byCls(fut, 'in') &&
+        !byCls(none, 'main') && !byCls(none, 'in') && !byCls(none, 'rain') && byCls(none, 'rule'),
+        'compare hover dots: each line\'s value at the cursor (readings snap to the nearest, forecast and target interpolate), cfs once per strip on the top value, none where a line has no data, forecast dots ahead of now');
+      st0.ser = saveSer; st0.range = saveRange;
+      const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css3 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+      check(/<g id="cross-dots"><\/g>/.test(app) && /function crossDots\(dots, cx, g\)/.test(app) && /function stripDots\(dg, view, vals, g\)/.test(app) && /H\.teacupCore\.spreadLabels\(items, 13/.test(app) &&
+        /var rest = vals\.filter\(function \(v\) \{ return !v\.line; \}\)/.test(app) && /class="cp-dots"/.test(src) && /paint-order: stroke/.test(css3) && /\.cp-hl \{ font: 600 calc\(10px \* var\(--k, 1\)\)/.test(css3),
+        'hover dots on the trend chart, its strips and Compare: labels beside the dots with a dark halo, spread so they never overlap, scaled with the panel; the readout box keeps only what the dots do not show');
+    }
     check(C._sizeK(480, 250) === 1 && Math.abs(C._sizeK(921, 357) - 357 / 320) < 1e-9 && C._sizeK(2500, 1150) === 1.6,
       'compare fit: text and margins scale with the panel, 1 to 1.6');
     const css2 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
