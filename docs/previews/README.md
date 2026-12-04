@@ -1,5 +1,35 @@
 # Previews
 
+## Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, on `claude/schedule-pool-forecast`)
+
+Mock: CWMS pool, release and inflow; approximate elevation–storage tables; Open-Meteo rain; the repo's NWRFC file.
+Storm: 3.2 in of rain over 36 h with the freezing level at 7,900 ft (sent in ft, as the real API does), and the NWRFC file hidden so the rain model drives the
+forecast. Before = origin/main.
+
+| | Before | After |
+|---|---|---|
+| Detroit, 24 h + 3 d | ![](poolfc-det-24h-desktop-before.png) | ![](poolfc-det-24h-desktop-after.png) |
+| Detroit, 7 d + 3 d | ![](poolfc-det-7d-desktop-before.png) | ![](poolfc-det-7d-desktop-after.png) |
+| Lookout Point, 24 h + 3 d | ![](poolfc-lop-24h-desktop-before.png) | ![](poolfc-lop-24h-desktop-after.png) |
+| Lookout Point, 7 d + 3 d | ![](poolfc-lop-7d-desktop-before.png) | ![](poolfc-lop-7d-desktop-after.png) |
+| Foster, 24-h horizon (winter) | ![](poolfc-fos-24h-desktop-before.png) | ![](poolfc-fos-24h-desktop-after.png) |
+| Storm: Detroit / Lookout Point | | ![](poolfc-det-24h-storm-after.png) ![](poolfc-lop-24h-storm-after.png) |
+| August (dry season: current trend), Detroit / Lookout Point | | ![](poolfc-det-24h-aug-after.png) ![](poolfc-lop-24h-aug-after.png) |
+| Phone, Detroit | ![](poolfc-det-24h-phone-before.png) | ![](poolfc-det-24h-phone-after.png) |
+
+- **Line and band**: a dashed cyan line (like the NWS river forecast) with a light lo–hi band, from the last pool
+  reading to the project's horizon inside the forecast zone (Foster stops at 24 h).
+- **Scale**: the line counts as data. The band joins only if it leaves the data a third of the height; otherwise it is
+  clipped (Detroit on a calm day).
+- **Legend**: the model's own basis text, e.g. "Pool forecast · current trend", "Pool forecast · current trend, then
+  holds 1,300 cfs · rain outlook" or "Pool forecast · holds 1,300 cfs · NWRFC inflow 13:00" (+ "· snowmelt incl." on the
+  rain model). The NOW label reads "NOW · POOL FORECAST →".
+- **Stats**: "Pool +24 h 1,450.6 ft 1,449.1–1,451.4" and "Pool +72 h …". Hovering them shows the rain-model split, e.g.
+  "Rain +0.6 ft · base inflow +1.1 ft", or "Inflow: NWRFC forecast"; nothing on a trend-only line.
+- **Readout right of NOW**: "pool forecast 1,452.0 ft 1,450.6–1,453.0", or "beyond the pool forecast".
+- **Inputs**: skill, rating, 10 days of rain plus the forecast and NWRFC are loaded once per project and refreshed
+  every 30 min. The projection is recomputed from the live pool, release and inflow when the chart draws.
+
 ## Schedule: conservation-season designation and water-temperature deviation (branch `claude/ui-schedule-wy`, for review)
 
 Data: the real data/schedule/scores.json and latest.json. **August**: clock set to 15 Aug 2026; scores cut at that day

@@ -460,7 +460,14 @@ console.log('tdg / snotel / odeq');
     // two points per project, averaged; negative values floored
     const mk = (vals) => ({ hourly: { time: vals.map((_, i) => (T0 + i * Hr) / 1000), precipitation: vals, freezing_level_height: vals.map(() => 1000), temperature_2m: vals.map(() => 40) } });
     const pj = WX.parse([mk([0.1, 0.2, -0.1]), mk([0.3, 0.0, 0.1])], ['BLU']);
-    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && Math.round(pj.BLU.fz[0]) === 3281 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, m to ft, floors at 0');
+    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, floors at 0');
+    // Freezing level: Open-Meteo answers in the request's length unit. With precipitation_unit=inch (all our requests)
+    // hourly_units.freezing_level_height is "ft" (verified 2026-12-04: 4,593 ft = 1,400 m); only "m" is converted.
+    const withU = (u) => Object.assign(mk([0.1]), u ? { hourly_units: { freezing_level_height: u } } : {});
+    const fzFt = WX.parse([withU('ft'), withU('ft')], ['BLU']).BLU.fz[0], fzM = WX.parse([withU('m'), withU('m')], ['BLU']).BLU.fz[0], fzNone = WX.parse([withU(null), withU(null)], ['BLU']).BLU.fz[0];
+    const wxSrc = fs.readFileSync(path.join(__dirname, 'js', 'weather.js'), 'utf8');
+    check(fzFt === 1000 && Math.round(fzM) === 3281 && fzNone === 1000 && !/avg\('freezing_level_height', i, 3\.28084\)/.test(wxSrc),
+      'weather: freezing level kept in ft when Open-Meteo says "ft" (our imperial requests), converted only from "m" (was ×3.28 on feet: 3.3× too high)');
     // Series: dry 10 h, wet 5 h (0.1/h), now, wet 3 more h, dry 10 h.
     const ser = (arr) => ({ t: arr.map((_, i) => T0 + (i + 1) * Hr), p: arr, fz: arr.map(() => 4000), temp: arr.map(() => 38) });
     const s1 = ser([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -2008,6 +2015,102 @@ async function links() {
     'trend scale: minimum spans — pool 1 ft, temperature 2 °F, flow 10% (≥ 50 cfs), stage 0.5 ft');
   check(/var sc = trendScale\(vals, refs, minSpanFor\(M, vals\)\);/.test(src) && /sc\.out\.forEach/.test(src) && /class="edge-lab ' \+ r\.cls/.test(src) && /var lvIn = M\.levels\.filter/.test(src) && /#chart \.edge-lab\.el-rule \{ fill: var\(--amber\); \}/.test(css),
     'trend scale: the chart uses it; references left out get an edge label in their colour (↑ / ↓); level lines outside are not drawn');
+}
+
+// ---- Pool-elevation forecast (js/poolfc.js; skill from scripts/poolfc-skill.js -> data/poolfc/skill.json) ----
+{
+  const PF = require('./js/poolfc.js'), W = require('./js/weather.js'), sk = JSON.parse(fs.readFileSync('data/poolfc/skill.json', 'utf8'));
+  const t0 = Date.UTC(2026, 6, 10, 7), H = 3600e3, rat = { xs: [700, 800], ys: [0, 100000] };   // 1,000 ac-ft per ft
+  const flat = (v, n, step) => ({ t: Array.from({ length: n }, (_, i) => t0 - (n - 1 - i) * (step || 6) * H), v: Array(n).fill(v) });
+  const prm = { horizon: { wet: 72, dry: 72 }, rain: { c: 0.5, tm: 12 }, leads: sk.projects.DET.leads };
+  const base = { rating: rat, pool: { t: t0, v: 750 }, out: flat(500, 8), inflow: flat(1000, 130), fc: null, skill: prm };
+  // 1. No rain: the water balance with the release held at its 24-h mean; hourly, from the last pool reading.
+  const f = PF.project('DET', t0, base), rise24 = 500 * 24 * 3600 / 43560 / 1000;
+  check(f.t.length === 73 && f.v.length === 73 && f.lo.length === 73 && f.t[0] === t0 && f.t[24] === t0 + 24 * H && Math.abs(f.v[24] - (750 + rise24)) < 0.02 &&
+    f.basis.release === 500 && f.basis.text === 'Holds 500 cfs · inflow receding' && Math.abs(f.parts[24].base - rise24) < 0.02 && f.parts[24].rain === 0 && f.hi[72] - f.lo[72] > f.hi[24] - f.lo[24],
+    'pool forecast: hourly water balance from the last pool reading, release held at its 24-h mean (+' + rise24.toFixed(2) + ' ft/day here); parts and a band that widens with lead');
+  // 2. One inch of forecast rain 6 h ahead, all below the snow level: runoff c × rain × local area, routed (Tm 12 h).
+  const rain = (p, fz) => ({ t: [t0 - 24 * H, t0 + 6 * H, t0 + 72 * H], p: [0, p, 0], fz: [12000, fz, 12000], temp: [50, 45, 50] });
+  const g = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 12000) })), vol = 0.5 * 1 * W.localArea('DET') * 53.33;
+  check(g.basis.text === 'Holds 500 cfs · rain outlook' && Math.abs(g.parts[72].rain - vol / 1000) < 0.05 * vol / 1000 && g.parts[24].rain > 0 && g.parts[24].rain < g.parts[72].rain && Math.abs(g.v[72] - f.v[72] - g.parts[72].rain) < 0.02,
+    'pool forecast: forecast rain adds c × rain × local area (Detroit: ' + (vol / 1000).toFixed(1) + ' ft from 1 in at c 0.5), arriving through the unit hydrograph');
+  // 3. Snow: below-freezing basin holds it (no runoff); rain on a SNOTEL pack adds melt.
+  const sn = PF.project('DET', t0, Object.assign({}, base, { rain: rain(1, 500) }));
+  const ros = PF.project('DET', t0, Object.assign({}, base, { rain: rain(2, 9000), pack: { swe: 4, lo: 3000 } }));
+  const lake = 1 / 12;   // 1 in on the 1,000-acre lake of the test rating, ft
+  check(Math.abs(sn.parts[72].rain - lake) < 0.005 && sn.parts[72].snow === 0 && Math.abs(sn.v[72] - f.v[72] - lake) < 0.01 && ros.parts[72].snow > 0,
+    'pool forecast: snow on the basin is held (only the 1 in on the lake itself reaches the pool: +' + lake.toFixed(2) + ' ft); rain on the snowpack adds melt (js/snowmelt.js)');
+  // Cold then warm: 1.5 in of snow (freezing level 2,400 ft), then 2 in of rain at 9,000 ft — the new snow melts, no SNOTEL pack needed.
+  const cw = { t: [t0 - 24 * H, t0 + 6 * H, t0 + 30 * H, t0 + 72 * H], p: [0, 1.5, 2, 0], fz: [12000, 2400, 9000, 12000], temp: [50, 30, 45, 50] };
+  const cwf = PF.project('DET', t0, Object.assign({}, base, { rain: cw })), warmOnly = PF.project('DET', t0, Object.assign({}, base, { rain: { t: cw.t, p: [0, 0, 2, 0], fz: cw.fz, temp: cw.temp } }));
+  check(cwf.parts[72].snow > 0 && warmOnly.parts[72].snow === 0 && cwf.v[72] > warmOnly.v[72],
+    'pool forecast: snow that falls in the forecast melts when warm rain follows (+' + cwf.parts[72].snow + ' ft of melt at Detroit here)');
+  // 4. NWRFC: used when issued within 36 h (it already includes forecast rain and snow); stale -> the rain model.
+  const fc = { t: [t0, t0 + 96 * H], v: [3000, 3000] };
+  const fr = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 10 * H, rain: rain(1, 12000) })), st = PF.project('DET', t0, Object.assign({}, base, { fc, fcIssued: t0 - 48 * H }));
+  check(fr.basis.inflowSrc === 'nwrfc' && /^Holds 500 cfs · NWRFC inflow \d\d:\d\d$/.test(fr.basis.text) && fr.basis.issued === t0 - 10 * H && Math.abs(fr.v[24] - 750 - 2500 * 24 * 3600 / 43560 / 1000) < 0.03 && fr.parts[24].rain > 0 &&
+    st.basis.inflowSrc === 'rain' && Math.abs(st.v[24] - f.v[24]) < 0.01,
+    'pool forecast: a fresh NWRFC forecast drives the inflow (rain share still broken out); a stale one (> 36 h) falls back to the rain model');
+  // 5. Dexter / Big Cliff held; no line without skill; suggested-release scenario.
+  const dex = PF.project('DEX', t0, Object.assign({}, base, { skill: sk.projects.DEX }));
+  const none = PF.project('FOS', Date.UTC(2026, 0, 10, 20), Object.assign({}, base, { pool: { t: Date.UTC(2026, 0, 10, 20), v: 750 }, skill: { horizon: { wet: 0, dry: 24 } } }));
+  const sc = PF.project('DET', t0, Object.assign({}, base, { schedule: Array(80).fill(1000), scheduleT0: t0 }));
+  check(dex.v.length === 25 && dex.v.every((v) => v === 750) && /power pool/.test(dex.basis.text) && none === null && Math.abs(sc.scenario.v[24] - 750) < 0.02 && PF.project('DET', t0, Object.assign({}, base, { inflow: { t: [], v: [] } })) === null,
+    'pool forecast: Dexter / Big Cliff held in the power pool; no line where the hindcast showed no skill or without an inflow estimate; suggested-release scenario');
+  check(fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') > fs.readFileSync('index.html', 'utf8').indexOf('js/drawdown.js') && fs.readFileSync('index.html', 'utf8').indexOf('js/snowmelt.js') < fs.readFileSync('index.html', 'utf8').indexOf('js/poolfc.js') && typeof PF.load === 'function',
+    'pool forecast: HYDRO.poolFc loaded after drawdown.js / snowmelt.js / weather.js; load() reads data/poolfc/skill.json');
+  // 6. Current trend: drawn where the hindcast found it better (skill use = 'trend'), blended into the model between leads.
+  const hist = { t: [t0 - 24 * H, t0 - 12 * H], v: [750.5, 750.25] };   // falling 0.5 ft/day
+  const trd = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: sk.projects.DET }));
+  const mixLeads = {}; PF.LEADS.forEach((L) => { mixLeads[L] = { dry: Object.assign({}, sk.projects.DET.leads[L].dry, { use: L === 6 ? 'trend' : 'model' }) }; });
+  const mix = PF.project('DET', t0, Object.assign({}, base, { poolHist: hist, skill: { horizon: { dry: 72 }, rain: prm.rain, leads: mixLeads } }));
+  const noHist = PF.project('DET', t0, Object.assign({}, base, { skill: sk.projects.DET }));
+  check(trd.basis.line === 'trend' && trd.basis.text === 'Current trend' && Math.abs(trd.v[24] - 749.5) < 0.01 && Math.abs(trd.v[120] - 747.5) < 0.01 && trd.parts === null &&
+    mix.basis.line === 'trend+model' && mix.basis.text === 'Current trend, then holds 500 cfs · inflow receding' && Math.abs(mix.v[6] - (750 - 0.125)) < 0.01 && Math.abs(mix.v[24] - f.v[24]) < 0.01 &&
+    noHist.basis.line === 'model' && Math.abs(noHist.v[24] - f.v[24]) < 0.01 && Math.abs(PF.trendSlope(hist, t0, 750) * 24 + 0.5) < 1e-9,
+    'pool forecast: the last-24-h trend is drawn where the hindcast found it better ("Current trend"), blended into the model between leads; without the pool record, the model');
+  // The hindcast skill file: every project, horizons by the persistence rule, bands that widen, rain parameters.
+  const skc = Object.keys(sk.projects);
+  check(skc.length === 13 && skc.every(function (c) {
+    const p = sk.projects[c], L = PF.LEADS;
+    return ['wet', 'dry'].every(function (s) {
+      const h = p.horizon[s];
+      if (L.indexOf(h) < 0) return false;
+      // the horizon is the last lead where the model is no worse than flat; held projects stop at 24 h
+      return L.every(function (l) { const x = p.leads[l] && p.leads[l][s]; return !x || l > h || PF.HOLD[c] || x.mae <= x.flat + 0.005; });
+    }) && (PF.HOLD[c] || (p.rain && p.rain.c > 0 && p.rain.tm > 0)) &&
+      (PF.HOLD[c] || p.leads[120].all.p90 - p.leads[120].all.p10 > p.leads[6].all.p90 - p.leads[6].all.p10);   // a held power pool swings within the day at any lead
+  }), 'pool forecast skill: 13 projects; horizons where the model is no worse than flat; rain c/Tm calibrated; bands widen with lead');
+  check(skc.every((c) => PF.LEADS.every((L) => ['wet', 'dry'].every((k) => { const x = sk.projects[c].leads[L][k]; return (x.use === 'trend' ? x.mae === x.trend : x.mae === x.model) && x.mae <= x.model; }))) &&
+    PF.LEADS.every((L) => sk.projects.DET.leads[L].dry.use === 'trend') && sk.projects.FOS.horizon.dry > 24,
+    'pool forecast skill: the line drawn is the model or the trend, whichever the hindcast found better per season and lead (Detroit dry season: trend; Foster gains a dry-season horizon)');
+  const dst = sk.projects.DET.leads[72].storm;
+  check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
+    'pool forecast skill: Detroit wet-season storms at 72 h beat the trend and flat lines with forecast rain (' + dst.mae + ' vs ' + dst.trend + ' / ' + dst.flat + ' ft)');
+}
+
+// ---- Trend chart: pool forecast drawing (js/app.js on js/poolfc.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const grab = (name) => { const a = src.indexOf('  function ' + name + '('); let i = src.indexOf('{', a), dpt = 0; for (; i < src.length; i++) { if (src[i] === '{') dpt++; else if (src[i] === '}' && !--dpt) break; } return src.slice(a, i + 1) + '\n'; };
+  const F = new Function('fmt', 'signed', 'H', grab('pfLegend') + grab('pfTip') + grab('pfSplit') + grab('pfRead') + 'return { pfLegend: pfLegend, pfTip: pfTip, pfSplit: pfSplit, pfRead: pfRead };')(
+    (v, d) => (+v).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d),
+    { interpolate: (s, t) => { for (let i = 1; i < s.t.length; i++) if (s.t[i] >= t) return s.v[i - 1] + (s.v[i] - s.v[i - 1]) * (t - s.t[i - 1]) / (s.t[i] - s.t[i - 1]); return null; } });
+  const f = { t: [0, 3600e3, 7200e3], v: [768.4, 768.5, 768.6], lo: [768.4, 768.3, 768.2], hi: [768.4, 768.8, 769.0], basis: { release: 1300, inflowSrc: 'rain' }, parts: { 24: { base: -0.3, rain: 0.8, snow: 0.2 }, h: { base: 0.1, rain: 0.02, snow: 0 } } };
+  const lg = (basis, parts) => F.pfLegend({ basis, parts });
+  check(lg({ text: 'Current trend', line: 'trend' }, null) === 'Pool forecast · current trend' && lg({ text: 'Current trend, then holds 1,300 cfs · rain outlook', inflowSrc: 'rain', line: 'trend+model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · current trend, then holds 1,300 cfs · rain outlook · snowmelt incl.' &&
+    lg({ text: 'Holds 1,300 cfs · NWRFC inflow 13:00', inflowSrc: 'nwrfc', line: 'model' }, { h: { base: 0, rain: 0.8, snow: 0.3 } }) === 'Pool forecast · holds 1,300 cfs · NWRFC inflow 13:00' && lg({ text: 'Held in its power pool 690–695 ft' }, null) === 'Pool forecast · held in its power pool 690–695 ft',
+    'pool forecast: legend from basis.text (trend / model / mix), + snowmelt incl. on the rain model only');
+  check(F.pfTip({ basis: { inflowSrc: 'nwrfc' }, parts: f.parts }, 24) === 'Inflow: NWRFC forecast' && F.pfTip({ basis: { line: 'trend' }, parts: null }, 24) === '' && F.pfTip({ basis: { inflowSrc: 'rain' }, parts: f.parts }, 24) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft',
+    'pool forecast: stats tooltip — rain / snowmelt / base split on the rain model, "Inflow: NWRFC forecast" on NWRFC, nothing on a trend line');
+  check(F.pfSplit(f.parts[24]) === 'Rain +0.8 ft · snowmelt +0.2 ft · base inflow −0.3 ft' && F.pfSplit(f.parts.h) === 'Base inflow +0.1 ft',
+    'pool forecast: the +24 / +72 h tooltip splits the change into rain / snowmelt / base inflow in ft (zero parts left out)');
+  check(/pool forecast<\/span> <b class="rd-v">768\.5 ft<\/b> <span class="hint">768\.3–768\.8/.test(F.pfRead(f, 3600e3)) && /beyond the pool forecast/.test(F.pfRead(f, 9e6)) && /no pool forecast/.test(F.pfRead(null, 1)),
+    'pool forecast: crosshair readout right of now gives the forecast pool and its range');
+  check(/var vals = inView\(M\.v, M\.t\)\.concat\(M\.fc\.v, M\.pf \? M\.pf\.v : \[\]\);/.test(src) && /refs\.push\(\{ key: 'pfband', label: null/.test(src) && /if \(!r\.label \|\| r\.v == null/.test(src) &&
+    /class="pf-band"/.test(src) && /class="fc-line pf-line"/.test(src) && /NOW · POOL FORECAST →/.test(src) && /<dt>Pool \+' \+ h \+ ' h<\/dt>/.test(src) && /#chart \.pf-band \{ fill: var\(--cyan\)/.test(css) &&
+    /pf: res && fz && !long \? poolFcFor\(e, projData\(e\), fz\.to\) : null/.test(src),
+    'pool forecast: drawn in the forecast zone (dashed line + light band), the line counts as data for the scale and the band is clipped if it alone would squeeze the data; stats +24 / +72 h');
 }
 
 // ---- NWRFC inflow-forecast archive (scripts/archive-inflow-fcst.js -> data/inflowfc-archive) ----

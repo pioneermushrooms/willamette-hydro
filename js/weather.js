@@ -84,11 +84,14 @@
         parts.forEach(function (x) { var v = x[key][name] && x[key][name][i]; if (v != null && isFinite(v)) { sum += +v; m++; } });
         return m ? (sum / m) * (scale || 1) : null;
       };
+      // Freezing level in ft. Open-Meteo reports it in the request's length unit: with precipitation_unit=inch (as here)
+      // it is already in feet (hourly_units "ft"); only a metric response ("m") needs converting. Verified 2026-12-04.
+      var fzUnit = parts[0][key + '_units'] && parts[0][key + '_units'].freezing_level_height, fzScale = fzUnit === 'm' ? 3.28084 : 1;
       base.time.forEach(function (ts, i) {
         var p = avg(pk, i);
         if (p == null) return;
         s.t.push(ts * 1000); s.p.push(Math.max(0, p));
-        s.fz.push(avg('freezing_level_height', i, 3.28084)); s.temp.push(avg('temperature_2m', i));
+        s.fz.push(avg('freezing_level_height', i, fzScale)); s.temp.push(avg('temperature_2m', i));
         // Weather code: the most significant of the points (WMO codes rise with severity).
         var wc = null;
         parts.forEach(function (x) { var c = x[key].weather_code && x[key].weather_code[i]; if (c != null && isFinite(c) && (wc == null || +c > wc)) wc = +c; });
