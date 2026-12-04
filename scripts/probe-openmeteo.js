@@ -1,11 +1,10 @@
-// TEMPORARY probe (delete after use): Open-Meteo freezing_level_height units with and without imperial units.
+// TEMPORARY probe (delete after use): archived model freezing level over the McKenzie, late-Nov 2026 storm.
 (async () => {
-  const B = 'https://api.open-meteo.com/v1/forecast?latitude=43.80,44.2&longitude=-122.55,-122.0&hourly=freezing_level_height,temperature_2m&timeformat=unixtime&timezone=GMT&forecast_days=1';
-  for (const [lab, q] of [['imperial (as weather.js)', '&precipitation_unit=inch&temperature_unit=fahrenheit&wind_speed_unit=mph'], ['metric (no unit params)', ''], ['inch only', '&precipitation_unit=inch'], ['fahrenheit only', '&temperature_unit=fahrenheit']]) {
-    const r = await fetch(B + q); const j = await r.json(); const a = Array.isArray(j) ? j : [j];
-    console.log('== ' + lab, a.map((p) => 'units ' + JSON.stringify(p.hourly_units) + ' fz[0..3] ' + p.hourly.freezing_level_height.slice(0, 4).join(',') + ' T ' + p.hourly.temperature_2m.slice(0, 2).join(',') + ' elev ' + p.elevation).join(' || '));
+  for (const host of ['historical-forecast-api.open-meteo.com', 'api.open-meteo.com']) {
+    const u = 'https://' + host + '/v1/forecast?latitude=44.13,43.98&longitude=-122.25,-122.05&hourly=freezing_level_height,precipitation&start_date=2026-11-24&end_date=2026-11-29&timezone=GMT';
+    try { const r = await fetch(u); const j = await r.json(); const a = Array.isArray(j) ? j : [j];
+      a.forEach((p, k) => { const fz = p.hourly.freezing_level_height, pr = p.hourly.precipitation; const wet = fz.filter((x, i) => pr[i] > 0.5 && x != null).map((x) => x * 3.28084).sort((x, y) => x - y);
+        console.log('== ' + host + ' pt' + k, 'units', JSON.stringify(p.hourly_units), 'wet hours', wet.length, 'fz ft p10/median/p90', Math.round(wet[Math.floor(wet.length * 0.1)]), Math.round(wet[wet.length >> 1]), Math.round(wet[Math.floor(wet.length * 0.9)])); });
+    } catch (e) { console.log('== ' + host + ' ERR ' + e.message); }
   }
-  // single-point request as in weather.js ~337
-  const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=44.2&longitude=-122.0&hourly=precipitation,freezing_level_height,temperature_2m&precipitation_unit=inch&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=GMT&past_days=3&forecast_days=3');
-  const j = await r.json(); console.log('== single point', JSON.stringify(j.hourly_units), j.hourly.freezing_level_height.slice(0, 4).join(','));
 })();

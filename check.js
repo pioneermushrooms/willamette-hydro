@@ -460,7 +460,14 @@ console.log('tdg / snotel / odeq');
     // two points per project, averaged; negative values floored
     const mk = (vals) => ({ hourly: { time: vals.map((_, i) => (T0 + i * Hr) / 1000), precipitation: vals, freezing_level_height: vals.map(() => 1000), temperature_2m: vals.map(() => 40) } });
     const pj = WX.parse([mk([0.1, 0.2, -0.1]), mk([0.3, 0.0, 0.1])], ['BLU']);
-    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && Math.round(pj.BLU.fz[0]) === 3281 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, m to ft, floors at 0');
+    check(Math.abs(pj.BLU.p[0] - 0.2) < 1e-9 && Math.abs(pj.BLU.p[1] - 0.1) < 1e-9 && pj.BLU.p[2] === 0 && pj.BLU.t[1] === T0 + Hr, 'weather: parse averages points, floors at 0');
+    // Freezing level: Open-Meteo answers in the request's length unit. With precipitation_unit=inch (all our requests)
+    // hourly_units.freezing_level_height is "ft" (verified 2026-12-04: 4,593 ft = 1,400 m); only "m" is converted.
+    const withU = (u) => Object.assign(mk([0.1]), u ? { hourly_units: { freezing_level_height: u } } : {});
+    const fzFt = WX.parse([withU('ft'), withU('ft')], ['BLU']).BLU.fz[0], fzM = WX.parse([withU('m'), withU('m')], ['BLU']).BLU.fz[0], fzNone = WX.parse([withU(null), withU(null)], ['BLU']).BLU.fz[0];
+    const wxSrc = fs.readFileSync(path.join(__dirname, 'js', 'weather.js'), 'utf8');
+    check(fzFt === 1000 && Math.round(fzM) === 3281 && fzNone === 1000 && !/avg\('freezing_level_height', i, 3\.28084\)/.test(wxSrc),
+      'weather: freezing level kept in ft when Open-Meteo says "ft" (our imperial requests), converted only from "m" (was ×3.28 on feet: 3.3× too high)');
     // Series: dry 10 h, wet 5 h (0.1/h), now, wet 3 more h, dry 10 h.
     const ser = (arr) => ({ t: arr.map((_, i) => T0 + (i + 1) * Hr), p: arr, fz: arr.map(() => 4000), temp: arr.map(() => 38) });
     const s1 = ser([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
