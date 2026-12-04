@@ -1,0 +1,17 @@
+{
+  "site": "https://pioneermushrooms.github.io/willamette-hydro/",
+  "release": { "pct": 0.20, "cfs": 200, "lookbackHours": 3, "quietHours": 3 },
+  "rain": {
+    "in24": 1.0, "in72": 2.0, "rearmFrac": 0.5,
+    "basins": {
+      "Middle Fork Willamette": ["HCR", "LOP", "FAL"],
+      "Coast Fork / Row River": ["COT", "DOR"],
+      "McKenzie": ["CGR", "BLU"],
+      "Long Tom": ["FRN"],
+      "North Santiam": ["DET"],
+      "South Santiam": ["GPR", "FOS"]
+    }
+  },
+  "flood": { "category": "action", "days": 5 },
+  "maxPerRun": 8
+}
