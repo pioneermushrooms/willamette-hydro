@@ -13,7 +13,11 @@
  *        f holds the forecast pairs as NWRFC gives them (~6-hourly), cfs rounded to whole numbers.
  *   data/inflowfc-archive/index.json         { "<code>": "<last archived issue time>" } — what is already stored.
  * The month file is rewritten whole each time (it stays small: ~13 projects × ~4 issuances a day × ~40 pairs).
- * NWRFC itself publishes no archive of past forecasts (checked 2026-12-04), so the archive starts with this script.
+ * NWRFC publishes no archive of past forecast series (checked 2026-12-04: textPlot.cgi and xml.cgi return only the
+ * current issuance; the downloads page has no forecast archive). Its per-station verification table,
+ * https://www.nwrfc.noaa.gov/verification/verify_table.cgi?id=<LID>, lists each past issuance's error by lead time
+ * (6–240 h, height or discharge, date range) — forecast = observed + error — a possible backfill, not used yet.
+ * The archive was seeded with --from-git from the copies committed since 2026-11-27.
  */
 'use strict';
 
