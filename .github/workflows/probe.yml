@@ -1,4 +1,4 @@
-name: probe (temporary) DEQ geodatabase, final TMDL, USGS temp gauges
+name: probe (temporary) fish use designations and final TMDL
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -6,21 +6,23 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: sudo apt-get install -y -q gdal-bin poppler-utils unzip >/dev/null 2>&1; ogrinfo --version
-      - name: geodatabase
+      - run: sudo apt-get install -y -q gdal-bin poppler-utils unzip >/dev/null 2>&1; echo ok
+      - name: fish use layer
         run: |
-          curl -sL --max-time 300 -A "Mozilla/5.0" -o g.zip https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip; ls -la g.zip; unzip -o -q g.zip -d g; find g -maxdepth 3 | head -30
-          for db in $(find g -name "*.gdb" -maxdepth 4) $(find g -name "*.shp" | head -20); do echo "### $db"; ogrinfo -ro -so "$db" 2>&1 | head -40; done
-      - name: layer fields
+          curl -sL --max-time 300 -A "Mozilla/5.0" -o g.zip https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip; unzip -o -q g.zip -d g
+          DB=$(find g -name "*.gdb" | head -1)
+          for L in Fish_Use_Designations Temperature_303d_2022_AU_River TMDL_Scope_AU_Flowlines; do echo "### FIELDS $L"; ogrinfo -ro -so "$DB" "$L" | sed -n '/Feature Count/,$p' | head -45; done
+          echo "### SAMPLE"; ogrinfo -ro -q "$DB" Fish_Use_Designations -fid 1 | head -40
+          echo "### SAMPLE2"; ogrinfo -ro -q "$DB" Fish_Use_Designations -fid 200 | head -40
+          ogr2ogr -f GeoJSON -t_srs EPSG:4326 -lco COORDINATE_PRECISION=5 fu.geojson "$DB" Fish_Use_Designations; ls -la fu.geojson
+          curl -sL --max-time 120 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json&limit=50&id=USGS-14145500,USGS-14150000,USGS-14151000,USGS-14153500,USGS-14155500,USGS-14159500,USGS-14162200,USGS-14169000,USGS-14181500,USGS-14186200,USGS-14187200,USGS-14180520,USGS-14149011&properties=id" > g.json
+          node -e "
+          const fu=require('./fu.geojson'),g=require('./g.json');console.log('features',fu.features.length,'props',Object.keys(fu.features[0].properties).join(','));
+          const d2=(a,b)=>{const k=Math.cos(a[1]*Math.PI/180);return Math.hypot((a[0]-b[0])*k,a[1]-b[1])};
+          const near=(pt)=>{let best=null;for(const f of fu.features){const gs=f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates];for(const ln of gs)for(const c of ln){const d=d2(pt,c);if(!best||d<best.d)best={d,p:f.properties}}}return best};
+          for(const s of g.features){const b=near(s.geometry.coordinates);console.log('GAUGE',s.id,'dist_km',(b.d*111).toFixed(2),JSON.stringify(b.p))}"
+      - name: final TMDL (State Library)
         run: |
-          for db in $(find g -name "*.gdb" -maxdepth 4); do for L in $(ogrinfo -ro -q "$db" 2>/dev/null | sed -n 's/^[0-9]*: \([^ ]*\).*/\1/p'); do echo "### $L"; ogrinfo -ro -so "$db" "$L" 2>&1 | grep -E "Feature Count|Geometry|^[A-Za-z_0-9]+: " | head -40; done; done
-      - name: final TMDL candidates
-        run: |
-          curl -sL --max-time 60 -A "Mozilla/5.0" https://digitalcollections.library.oregon.gov/nodes/view/318600 | tr '\n' ' ' | grep -oiE 'href="[^"]*(pdf|download|bitstream|file)[^"]*"' | head -10
-          for u in https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDL.pdf https://www.oregon.gov/deq/wq/Documents/tmdlWillSubTemp.pdf https://www.oregon.gov/deq/wq/Documents/tmdlWillMainstemTemp.pdf; do echo "$u $(curl -sL -o /dev/null -w '%{http_code} %{content_type}' --max-time 60 -A Mozilla/5.0 $u)"; done
-      - name: USGS temperature gauges in the basin
-        run: |
-          curl -sL --max-time 120 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/time-series-metadata/items?f=json&limit=500&parameter_code=00010&bbox=-123.6,43.4,-121.7,44.95&skipGeometry=true&properties=monitoring_location_id,computation_period_identifier,begin,end" > ts.json
-          node -e "const j=require('./ts.json');const r=(j.features||[]).map(f=>f.properties).filter(p=>p.end>'2026-10'&&/Points|Daily/.test(p.computation_period_identifier||''));const ids=[...new Set(r.map(p=>p.monitoring_location_id))];console.log('active 00010 sites',ids.length);console.log(ids.join(','))" > ids.txt; cat ids.txt
-          IDS=$(tail -1 ids.txt)
-          curl -sL --max-time 120 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json&limit=500&id=$IDS&skipGeometry=true&properties=id,monitoring_location_name,drainage_area" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);(j.features||[]).map(f=>f.properties).sort((a,b)=>a.id<b.id?-1:1).forEach(p=>console.log('SITE',p.id,p.drainage_area,p.monitoring_location_name))})"
+          curl -sL --max-time 300 -A "Mozilla/5.0" -o f.pdf https://digitalcollections.library.oregon.gov/nodes/download/318600; file f.pdf | cut -c1-90; pdftotext -layout f.pdf f.txt; wc -l f.txt; head -60 f.txt | grep -iE "final|draft|date|2024|2025|order|approved" | head -10
+          grep -n -iE "Dam and reservoirs? operations have been allocated|surrogate measure is the warmer|7DADM temperatures immediately upstream|applicable temperature criteria immediately downstream" f.txt | head -8
+          L=$(grep -n -iE "Dam and reservoirs? operations have been allocated" f.txt | head -1 | cut -d: -f1); [ -n "$L" ] && sed -n "${L},$((L+30))p" f.txt
