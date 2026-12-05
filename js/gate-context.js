@@ -15,6 +15,9 @@
   function R() { return RN || (typeof self !== 'undefined' && self.HYDRO && self.HYDRO.ramps); }
   function M() { return MN || (typeof self !== 'undefined' && self.HYDRO && self.HYDRO.minflows); }
 
+  // Source links of the ramp rule in force at t (js/ramps.js; the WFOP edition follows the date).
+  function linksOf(rm, code, t) { return (rm.linksAt ? rm.linksAt(code, t) : rm.LINKS && rm.LINKS[code]) || null; }
+
   // Hours to move the release from q0 to q1 within the hourly limits (and the daily ones), from time t.
   // -> { hours, steps } | null (no published limit that way) | { hours: Infinity } (not within maxH).
   function rampTime(code, q0, q1, t, stage, maxH) {
@@ -50,7 +53,7 @@
     var daily = dir === 'down' ? [set.downDayFt ? '≤ ' + set.downDayFt + ' ft/24 h' : '', set.downDayFrac ? '≤ ' + Math.round(set.downDayFrac * 100) + '%/24 h' : '']
       : [set.upDayFt ? '≤ ' + set.upDayFt + ' ft/24 h' : ''];
     out.limit = { none: !lNow.band, now: lNow, night: lN, day: lD, nowCfs: lNow.cfs, over: lNow.cfs != null && Math.abs(dq) > lNow.cfs + 0.5,
-      dailyText: daily.filter(Boolean).join(', '), src: r.src || '', cite: r.cite || null, srcLinks: (rm.LINKS && rm.LINKS[code]) || null };
+      dailyText: daily.filter(Boolean).join(', '), src: r.src || '', cite: r.cite || null, srcLinks: linksOf(rm, code, t) };
     out.time = rampTime(code, q0, q1, t, stage);
     var mf = M() && M().projectMin ? M().projectMin(code, t) : null;
     out.min = mf && mf.cfs > 0 ? { cfs: mf.cfs, below: q1 < mf.cfs, src: mf.src, srcLinks: mf.srcLinks || null } : null;
@@ -71,7 +74,7 @@
     if (r.unrestricted) out.into = r.below;
     var l = r.unrestricted ? null : rm.limit(code, q0, dir, t, stage);
     out.limit = l;
-    out.srcLinks = (rm.LINKS && rm.LINKS[code]) || null;
+    out.srcLinks = linksOf(rm, code, t);
     if (l && l.cfs != null) cands.push({ q: up ? q0 + l.cfs : q0 - l.cfs, bind: 'hour' });
     else if (!r.unrestricted) out.none = true;
     var set = q0 >= r.threshold && r.high ? r.high : r.low || {};

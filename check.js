@@ -1583,7 +1583,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const RA = require('./js/ramps.js'), fsx = require('fs'), vmx = require('vm');
   const b = RA.get('BCL'), f = RA.get('FOS'), c = RA.get('CGR'), x = RA.get('COT');
-  check(b.unit === 'ft' && b.up === 0.3 && b.down === 0.1 && b.downDay === 0.2 && /^WFOP 2025 NS-3/.test(b.src) && f.unit === 'ft' && f.up === 0.25 && f.upCfs === 300 && /300 cfs\/hr ≈ 0\.25 ft\/hr/.test(f.src) &&
+  check(b.unit === 'ft' && b.up === 0.3 && b.down === 0.1 && b.downDay === 0.2 && /^WFOP 2026 NS-3/.test(b.src) && f.unit === 'ft' && f.up === 0.25 && f.upCfs === 300 && /300 cfs\/hr ≈ 0\.25 ft\/hr/.test(f.src) &&
     c.unit === 'cfs' && c.down === 150 && c.up === 200 && x.up === null && RA.get('LOP') === null && RA.get('GPR') === null && RA.get('DET') === null && RA.get('XXX') === null,
     'ramps.get: Big Cliff 0.3 up / 0.1 down ft/hr (night; 0.2 by day) citing WFOP NS-3; Foster up 300 cfs/hr as ≈ 0.25 ft/hr; Cougar 150 cfs/hr at night; Cottage Grove no up limit; peaking dams null');
   // The Calculator's own rampDefaults picks these up (view in a sandbox, as in the calc2 tests above).
@@ -2329,6 +2329,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
+// ---- WFOP 2026 (effective 23 Feb 2026): ramp tables by date, change log, seasonal maximums as soft caps ----
+{
+  const RA = require('./js/ramps.js'), MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
+  const now = Date.UTC(2026, 6, 1, 8), old = Date.UTC(2026, 0, 10, 8);
+  const up = (c, q, t) => RA.limit(c, q, 'up', t, null, { night: true }).cfs, dn = (c, q, t) => RA.limit(c, q, 'down', t, null, { night: true }).cfs;
+  check(up('HCR', 2500, now) === 500 && up('HCR', 2500, old) === 1000 && up('HCR', 9000, now) === 1500 && up('HCR', 18000, old) === 2000 && up('HCR', 1000, now) === 200 &&
+    RA.limit('HCR', 1000, 'up', old, null, { night: true }).unit === 'ft' && dn('CGR', 3000, now) === 500 && dn('CGR', 3000, old) === 600 && dn('BCL', 3000, now) === dn('BCL', 3000, old) &&
+    /WFOP 2026/.test(RA.get('FOS').src) && /WFOP 2025/.test(RA.get('FOS', old).src) && RA.EFF_2026 === Date.UTC(2026, 1, 23, 8),
+    'ramps: 2026 WFOP from 23 Feb 2026 (Hills Creek up 300 / 500 / 800, max 1,500; low flow 200 cfs/hr; Cougar flood down-ramp 500 cfs/hr), 2025 tables before');
+  check(RA.CHANGES.length >= 10 && RA.CHANGES.every((c) => c.code && c.table && c.item && c.from && c.to && c.eff === '2026-02-23' && /^https:\/\/public\.crohms\.org\/.*2026.*#page=\d+$/.test(c.url) && typeof c.affects === 'boolean') &&
+    RA.CHANGES.filter((c) => c.affects).length === 5,
+    'ramps.CHANGES: what the 2026 WFOP changed, each with table, from → to, effective date, page link and whether the site\'s numbers changed');
+  const mx = (c, m, d) => MF.projectMax(c, Date.UTC(2026, m - 1, d, 20));
+  check(mx('FOS', 3, 16).cfs === 3000 && mx('FOS', 5, 15).cfs === 3000 && mx('FOS', 5, 16) === null && mx('FOS', 9, 30).cfs === 3000 && mx('FOS', 10, 1) === null && mx('CGR', 9, 1).cfs === 580 && mx('CGR', 10, 1) === null &&
+    MF.projectMax('FOS', Date.UTC(2025, 8, 10, 20)) === null && mx('FOS', 4, 1).srcLinks[0].url.indexOf('#page=8') > 0,
+    'minflows.projectMax: Foster 3,000 cfs 16 Mar – 15 May and 1 – 30 Sep, Cougar 580 cfs in September (2026 WFOP; none before 23 Feb 2026)');
+  const t0 = Date.UTC(2026, 8, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
+  const mk = (pool) => ({ t0, hours: 72, mode: 'rule', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag',
+    projects: { CGR: { name: 'Cougar', rating: rat, pool: { v: pool, t: t0 }, Q0: 400, inflowMean: 300, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null } }, gauges: {} });
+  const a = EN.build(mk(760.5)).projects[0], b = EN.build(mk(765)).projects[0];
+  check(a.cap && a.cap.cfs === 580 && a.cap.kept && Math.max.apply(null, a.profile) <= 580.5 && b.cap && !b.cap.kept && Math.max.apply(null, b.profile) > 580 && b.reasons.some((r) => /seasonal maximum of 580 cfs/.test(r)),
+    'schedule: the WFOP seasonal maximum caps the release (Cougar 580 cfs in September) unless the pool would then end above its target (soft cap)');
+}
+
 // ---- Cited sources link to the document: every rule-table citation carries srcLinks [{ text, url (https) }] ----
 {
   const MF = require('./js/minflows.js'), RA = require('./js/ramps.js'), WY = require('./js/wateryear.js'), TT = require('./js/temptargets.js');
@@ -2342,8 +2366,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   }
   Object.keys(RA.RULES).forEach((c) => { [100, 5000, 20000].forEach((q) => ok(RA.describe(c, q, null, Date.UTC(2026, 6, 1, 20)), 'ramps ' + c + ' ' + q)); ok(RA.get(c), 'ramp default ' + c); });
   const tl = [TT.LINKS.biop, TT.LINKS.tmdl].concat(Object.keys(TT.LINKS.tables).map((k) => TT.LINKS.tables[k]));
-  check(!bad.length && tl.every((l) => HOSTS.test(l.url)) && MF.LINKS.trib.url.indexOf('#page=71') > 0 && /#page=52$/.test(WY.SRC_LINKS[0].url) && RA.LINKS.BCL[0].text === 'WFOP 2025 Table NS-3',
-    'cited sources: minimum flows, mainstem minimums, ramp limits, water year and temperature targets each carry srcLinks to the source document (NMFS 2024 BiOp, WVS SEIS App. A, 2025 WFOP chapters, ODEQ TMDL, WBR 2019) with the table page' + (bad.length ? ' — missing: ' + bad.slice(0, 5).join(', ') : ''));
+  check(!bad.length && tl.every((l) => HOSTS.test(l.url)) && MF.LINKS.trib.url.indexOf('#page=71') > 0 && /#page=52$/.test(WY.SRC_LINKS[0].url) && RA.LINKS.BCL[0].text === 'WFOP 2026 Table NS-3' && RA.linksAt('BCL', Date.UTC(2026, 0, 10))[0].text === 'WFOP 2025 Table NS-3',
+    'cited sources: minimum flows, mainstem minimums, ramp limits, water year and temperature targets each carry srcLinks to the source document (NMFS 2024 BiOp, WVS SEIS App. A, 2025 WFOP chapters, 2025 / 2026 WFOP chapters by date, ODEQ TMDL, WBR 2019) with the table page' + (bad.length ? ' — missing: ' + bad.slice(0, 5).join(', ') : ''));
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

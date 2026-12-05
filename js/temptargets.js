@@ -5,7 +5,7 @@
  *   1. Resource-agency targets, monthly minimum/maximum of the DAILY AVERAGE temperature, °F: 2024 NMFS Willamette
  *      Valley System BiOp, Table 4.1-2 ("Daily average target temperatures originally developed by the resource
  *      agencies (NMFS, USFWS, ODFW) for the McKenzie River below Cougar Dam, and modified for the North and South
- *      Santiam River and Fall Creek"). The 2025 WFOP repeats two of them: Table NS-4 (North Santiam below Big Cliff,
+ *      Santiam River and Fall Creek"). The 2025 / 2026 WFOP repeat two of them: Table NS-4 (North Santiam below Big Cliff,
  *      verified at USGS 14181500 Niagara) and Table MCK-4 (South Fork McKenzie below Cougar).
  *      USACE publishes the same values as CWMS location levels (equal to the tables, month by month):
  *        BCLO.Temp-Water.{Max,Min}.1Day.COORD_Fisheries_Target (2017 version)  — Detroit / Big Cliff
@@ -39,11 +39,11 @@
   var DAY = 864e5, PST = 8 * 3600e3;
   var BIOP = '2024 NMFS BiOp Table 4.1-2 (daily average)';
   var TMDL = 'ODEQ 2006 Willamette Basin TMDL dam target (CWMS level)';
-  // Source documents (verified 2026-12-05): srcLinks beside src. Table 4.1-2 was not found in the BiOp text (link without page).
-  var WF = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2025/final/2025%20WFOP%20Chapter%20';
-  var L_BIOP = { text: '2024 NMFS BiOp', url: 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf' }, L_TMDL = { text: 'ODEQ 2006 Willamette Basin TMDL', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx' };
-  var L_TABLE = { 'SF McKenzie column; 2025 WFOP Table MCK-4': { text: 'WFOP 2025 Table MCK-4', url: WF + '4%20McKenzie.pdf#page=11' },
-    'North Santiam column; 2025 WFOP Table NS-4': { text: 'WFOP 2025 Table NS-4', url: WF + '2%20North%20Santiam.pdf#page=11' } };
+  // Source documents (verified 2026-12-05): srcLinks beside src. BiOp Table 4.1-2 is on p198; WFOP 2026 (in force from 23 Feb 2026; MCK-4 / NS-4 unchanged from 2025).
+  var WF = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2026/final/2026%20WFOP%20Chapter%20';
+  var L_BIOP = { text: '2024 NMFS BiOp Table 4.1-2', url: 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf#page=198' }, L_TMDL = { text: 'ODEQ 2006 Willamette Basin TMDL', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx' };
+  var L_TABLE = { 'SF McKenzie column; 2026 WFOP Table MCK-4': { text: 'WFOP 2026 Table MCK-4', url: WF + '4%20McKenzie.pdf#page=11' },
+    'North Santiam column; 2026 WFOP Table NS-4': { text: 'WFOP 2026 Table NS-4', url: WF + '2%20North%20Santiam.pdf#page=11' } };
 
   // gauge: USGS site below the dam with water temperature (00010). band: { loc, max, min, table } (CWMS location + level
   // suffixes for the agency band); tmdl: CWMS location carrying the TMDL level; ref: reference bands (not judged).
@@ -59,13 +59,13 @@
     COT: { gauge: '14153500', gaugeName: 'Coast Fork blw Cottage Grove Dam (COTO)', tmdl: 'COT' },
     DOR: { gauge: '14155500', gaugeName: 'Row River nr Cottage Grove (DORO)', tmdl: 'DOR' },
     CGR: { gauge: '14159500', gaugeName: 'SF McKenzie nr Rainbow (CGRO)', tmdl: 'CGR',
-      band: { loc: 'CGRO', max: 'Temp-Water.Max.1Day.NMFS_USFWS_ODFW_Target', min: 'Temp-Water.Min.1Day.NMFS_USFWS_ODFW_Target', table: 'SF McKenzie column; 2025 WFOP Table MCK-4' } },
+      band: { loc: 'CGRO', max: 'Temp-Water.Max.1Day.NMFS_USFWS_ODFW_Target', min: 'Temp-Water.Min.1Day.NMFS_USFWS_ODFW_Target', table: 'SF McKenzie column; 2026 WFOP Table MCK-4' } },
     BLU: { gauge: '14162200', gaugeName: 'Blue River at Blue River (BLUO)', tmdl: 'BLU' },
     FRN: { gauge: '14169000', gaugeName: 'Long Tom River nr Alvadore', tmdl: 'FRN' },
     DET: { gauge: '14181500', gaugeName: 'North Santiam at Niagara (below Big Cliff)', tmdl: 'DET', via: 'BCL',
-      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2026 WFOP Table NS-4' } },
     BCL: { gauge: '14181500', gaugeName: 'North Santiam at Niagara', tmdl: 'BCL',
-      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2026 WFOP Table NS-4' } },
     GPR: { gauge: '14186200', gaugeName: 'Middle Santiam blw Green Peter Dam', tmdl: 'GPR', ref: { loc: 'GPRO', max: 'Temp-Water.Max.1Day.USACE_Biological_Reference', min: 'Temp-Water.Min.1Day.USACE_Biological_Reference', label: 'USACE biological reference' },
       note: 'Not operated for downstream temperature (2025 WFOP ch. 3).' },
     FOS: { gauge: '14187200', gaugeName: 'South Santiam nr Foster (FOSO)', tmdl: 'FOS',

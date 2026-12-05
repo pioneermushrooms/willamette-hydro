@@ -18,8 +18,9 @@
  * Per project: target = rule curve at the end of the window, or the lower of it and the published
  * IRRM / injunction target (mode 'limit'); minimum release = the published minimum (js/minflows.js:
  * NMFS 2024 BiOp tributary thresholds and project operating minimums), else the lowest release on record
- * for the date; release = js/drawdown.js plan() (ramp-limited) so the pool reaches the target. Ramping: the
- * published limits below each dam (js/ramps.js: 2025 WFOP tables, SEIS / 2008 BiOp 0.1 ft/hr night, 0.2 ft/hr
+ * for the date; maximum release = the WFOP 2026 seasonal maximum where there is one (Foster, Cougar), dropped when
+ * the pool would otherwise end above its target; release = js/drawdown.js plan() (ramp-limited) so the pool reaches the target. Ramping: the
+ * published limits below each dam (js/ramps.js: WFOP tables in force on the date — 2026 from 23 Feb 2026, else 2025; SEIS / 2008 BiOp 0.1 ft/hr night, 0.2 ft/hr
  * day); the plan uses the night rate (time-invariant), hourly re-ramps (dead band, basin changes) use the rate
  * for the hour and the daily limits. A peaking dam above a re-regulating one (Lookout Point, Green Peter,
  * Detroit) has no limit of its own; basin changes passed through the re-regulating dam follow its limits.
@@ -157,7 +158,7 @@
     var stage = rules && rp.gage ? RA.stage(rp.gage) : null;
     row.rampRule = rules; row.stage = stage; row.rampCode = rc;
     row.rampFn = rules ? function (a, b, n) { return RA.profile(rc, a, b, t0, n, stage, inp.ramp); } : function (a, b, n) { return rampTo(a, b, inp.ramp, n); };
-    row.rm = rules ? RA.model(rc, stage, inp.ramp) : null;
+    row.rm = rules ? RA.model(rc, stage, inp.ramp, null, t0) : null;
     row.ramp = rules ? RA.describe(code, p.Q0, stage, t0) : { text: fmt(inp.ramp) + ' cfs/hr up and down (flat)', src: null };
     if (rules && rc !== code) row.ramp.text += '; planned at ' + (inp.projects[rc] && inp.projects[rc].name || NAMES[rc]) + '’s limits';
     if (rules && RA.RULES[rc].gage && !stage) row.ramp.text += ' (no gage rating: ft/hr limits not applied)';
@@ -214,8 +215,18 @@
     if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
     row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);
     var Qmax = inp.bounds === 'hist' && p.hist ? Math.max(p.hist.p90, row.floor + 50) : null;
+    // Seasonal maximum (WFOP 2026: Foster, Cougar): kept unless the pool would then end above its target.
+    var cap = MF.projectMax ? MF.projectMax(code, t0) : null, Qcap = cap && cap.cfs > row.floor && (Qmax == null || cap.cfs < Qmax) ? cap.cfs : null;
     try {
-      var r = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qmax, dtHr: 1 });
+      var planWith = function (qx) { return D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
+      var r = planWith(Qcap != null ? Qcap : Qmax);
+      if (Qcap != null) {
+        row.cap = { cfs: cap.cfs, src: cap.src, srcLinks: cap.srcLinks, kept: r.status !== 'infeasible-max' };
+        if (!row.cap.kept) {
+          r = planWith(Qmax);
+          row.reasons.push('Above the WFOP seasonal maximum of ' + fmt(cap.cfs) + ' cfs (' + cap.label + '): the pool would otherwise end above its target.');
+        }
+      }
       row.status = r.status; row.plain = r.plain;
       row.out = r.schedule.map(function (x) { return x.O; });
       while (row.out.length < n + 1) row.out.push(row.out[row.out.length - 1]);
@@ -366,7 +377,7 @@
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
-        basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null } : null,
+        basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
         steps: table(r, inp.t0, 24),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).

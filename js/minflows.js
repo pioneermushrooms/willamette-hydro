@@ -77,6 +77,32 @@
     for (var i = 0; i < ROWS.length; i++) if (k >= ROWS[i][0] * 100 + ROWS[i][1]) idx = i;
     return idx;
   }
+  /*
+   * Seasonal maximum release (2026 WFOP, in force from 23 Feb 2026; none before): Foster 3,000 cfs during winter
+   * steelhead spawning (16 Mar – 15 May) and "3,000 cfs through Sep 30 when possible" in the Chinook spawning period
+   * (1 – 30 Sep); Cougar 580 cfs 1 – 30 Sep "when possible". Soft: the WFOP allows higher outflows in flood events,
+   * so the schedule keeps to them unless the pool would end above its governing target.
+   * -> { cfs, soft: true, label, src, srcLinks } | null
+   */
+  var WFOP26 = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2026/final/2026%20WFOP%20Chapter%20';
+  var EFF_2026 = Date.UTC(2026, 1, 23, 8);
+  var MAXES = {
+    FOS: [[3, 16, 5, 15, 3000, 'winter steelhead spawning'], [9, 1, 9, 30, 3000, 'Chinook spawning, when possible']],
+    CGR: [[9, 1, 9, 30, 580, 'when possible']]
+  };
+  var MAX_LINK = { FOS: { text: 'WFOP 2026 Table SS-3', url: WFOP26 + '3%20South%20Santiam.pdf#page=8' }, CGR: { text: 'WFOP 2026 Table MCK-2', url: WFOP26 + '4%20McKenzie.pdf#page=9' } };
+  function projectMax(code, t) {
+    var list = MAXES[code];
+    if (!list || t == null || t < EFF_2026) return null;
+    var m = md(t), k = m[0] * 100 + m[1];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (k >= r[0] * 100 + r[1] && k <= r[2] * 100 + r[3]) return { cfs: r[4], soft: true, label: r[5],
+        src: '2026 WFOP Table ' + (code === 'FOS' ? 'SS-3' : 'MCK-2') + ' maximum flow (' + r[5] + ')', srcLinks: [MAX_LINK[code]] };
+    }
+    return null;
+  }
+
   function rowLabel(i) { var r = ROWS[i]; return ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][r[0]] + ' ' + r[1]; }
 
   /*
@@ -121,5 +147,5 @@
     return { salem7: null, salemInst: 6500, albany: 5000, src: SRC_NAV, srcLinks: [LINK_NAV] };
   }
 
-  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, LINKS: { trib: LINK_TRIB, main: LINK_MAIN, nav: LINK_NAV }, rowIndex: rowIndex, projectMin: projectMin, mainstemMin: mainstemMin };
+  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, LINKS: { trib: LINK_TRIB, main: LINK_MAIN, nav: LINK_NAV }, rowIndex: rowIndex, projectMin: projectMin, projectMax: projectMax, MAXES: MAXES, mainstemMin: mainstemMin };
 });
