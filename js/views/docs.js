@@ -50,7 +50,7 @@
   var SOURCES = [
     ['USGS Water Data API (default)', 'River discharge, gage height, water temperature, lake elevation, below-dam gages; continuous and daily values', 'LIVE', 'https://api.waterdata.usgs.gov/'],
     ['USGS WaterServices (legacy, retired 2027-02-22)', 'Same data; selectable in the data pill, and used automatically if the Water Data API fails', 'LIVE', 'https://waterservices.usgs.gov/'],
-    ['USGS NWIS rating files (exsa)', 'Stage–discharge ratings on the Tables page', 'PUBLISHED', 'https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?site_no=14166000&file_type=exsa'],
+    ['USGS NWIS rating files (exsa)', 'Stage–discharge ratings in the Tools gauge card', 'PUBLISHED', 'https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?site_no=14166000&file_type=exsa'],
     ['USACE CWMS Data API (office NWDP) — time series', 'Pool elevation, storage, outflow, computed inflow, daily rule curve', 'LIVE', 'https://cwms-data.usace.army.mil/cwms-data/'],
     ['USACE CWMS — TDG time series', 'Total dissolved gas % saturation below Dexter and Cougar (CWMS reported, provisional)', 'LIVE', 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DEXO.%25-Saturation-TDG.Inst.0.0.MIXED-REV&unit=%25'],
     ['USACE CWMS — location levels', 'Structural elevations, conservation pool limits, 30-yr statistics, published targets (incl. ODEQ 2006 TMDL temperature targets)', 'PUBLISHED', 'https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=LOP.Elev.Inst.0.Top%20of%20Dam'],

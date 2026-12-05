@@ -6,7 +6,7 @@
  * It checks every 10 minutes and whenever the tab becomes visible again. When the fingerprint
  * changes while the tab is hidden it reloads quietly (keeping the route), so the page is already
  * current when you come back. While you are looking at the page it never reloads by itself: it
- * shows a banner with a Reload button instead. The Calculator page always gets the banner.
+ * shows a banner with a Reload button instead. The Tools page always gets the banner (entered values would be lost).
  * Data files (data/bpa.json) are not part of the fingerprint.
  */
 (function (root) {
@@ -54,7 +54,7 @@
     fingerprint().then(function (fp) {
       busy = false;
       if (!fp || fp === base) return;
-      if (document.hidden && !/^#\/calc/.test(location.hash)) { saveScroll(); location.reload(); }   // saveScroll marks this reload as ours
+      if (document.hidden && !/^#\/(tools|calc|tables)/.test(location.hash)) { saveScroll(); location.reload(); }   // saveScroll marks this reload as ours
       else banner();
     });
   }
