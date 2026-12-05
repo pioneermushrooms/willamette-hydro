@@ -29,6 +29,11 @@
   var SRC_TRIB = 'NMFS 2024 WVS Biological Opinion, Table 2.3-5';
   var SRC_MAIN = 'NMFS 2024 WVS Biological Opinion, Table 2.3-3';
   var SRC_NAV = 'House Document 531 navigation minimum (via Oregon WRD Willamette Basin Review, 2019)';
+  // Source documents (verified 2026-12-05): [{ text, url }] beside each result's src text (srcLinks).
+  var BIOP_URL = 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf';
+  var LINK_TRIB = { text: 'NMFS 2024 BiOp Table 2.3-5', url: BIOP_URL + '#page=71' };
+  var LINK_MAIN = { text: 'NMFS 2024 BiOp Table 2.3-3', url: BIOP_URL + '#page=67' };
+  var LINK_NAV = { text: 'Willamette Basin Review (2019) §2.10 Navigation', url: 'https://www.oregon.gov/owrd/WRDReports/report%20(final%20Dec%202019).pdf#page=70' };
 
   // Start dates (month 1-12, day) of each row.
   var ROWS = [[2, 1], [2, 15], [3, 1], [3, 15], [4, 1], [4, 16], [5, 1], [5, 16], [6, 1], [6, 16], [7, 1], [7, 16], [8, 1], [8, 16], [9, 1], [9, 16], [10, 1], [10, 15], [11, 1], [11, 15]];
@@ -72,22 +77,48 @@
     for (var i = 0; i < ROWS.length; i++) if (k >= ROWS[i][0] * 100 + ROWS[i][1]) idx = i;
     return idx;
   }
+  /*
+   * Seasonal maximum release (2026 WFOP, in force from 23 Feb 2026; none before): Foster 3,000 cfs during winter
+   * steelhead spawning (16 Mar – 15 May) and "3,000 cfs through Sep 30 when possible" in the Chinook spawning period
+   * (1 – 30 Sep); Cougar 580 cfs 1 – 30 Sep "when possible". Soft: the WFOP allows higher outflows in flood events,
+   * so the schedule keeps to them unless the pool would end above its governing target.
+   * -> { cfs, soft: true, label, src, srcLinks } | null
+   */
+  var WFOP26 = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2026/final/2026%20WFOP%20Chapter%20';
+  var EFF_2026 = Date.UTC(2026, 1, 23, 8);
+  var MAXES = {
+    FOS: [[3, 16, 5, 15, 3000, 'winter steelhead spawning'], [9, 1, 9, 30, 3000, 'Chinook spawning, when possible']],
+    CGR: [[9, 1, 9, 30, 580, 'when possible']]
+  };
+  var MAX_LINK = { FOS: { text: 'WFOP 2026 Table SS-3', url: WFOP26 + '3%20South%20Santiam.pdf#page=8' }, CGR: { text: 'WFOP 2026 Table MCK-2', url: WFOP26 + '4%20McKenzie.pdf#page=9' } };
+  function projectMax(code, t) {
+    var list = MAXES[code];
+    if (!list || t == null || t < EFF_2026) return null;
+    var m = md(t), k = m[0] * 100 + m[1];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (k >= r[0] * 100 + r[1] && k <= r[2] * 100 + r[3]) return { cfs: r[4], soft: true, label: r[5],
+        src: '2026 WFOP Table ' + (code === 'FOS' ? 'SS-3' : 'MCK-2') + ' maximum flow (' + r[5] + ')', srcLinks: [MAX_LINK[code]] };
+    }
+    return null;
+  }
+
   function rowLabel(i) { var r = ROWS[i]; return ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][r[0]] + ' ' + r[1]; }
 
   /*
    * Minimum release for a project at time t. high: pool at or above 90% of the rule curve (storage), or null
    * if unknown (then the higher level is used, the conservative choice for flow).
-   * -> { cfs, biop: cfs|null, op: cfs|null, level: 'high'|'low'|null, src, note }
+   * -> { cfs, biop: cfs|null, op: cfs|null, level: 'high'|'low'|null, src, srcLinks: [{ text, url }], note }
    */
   function projectMin(code, t, high) {
     var p = PROJECT[code];
     if (!p) return null;
     var i = rowIndex(t), col = p.col || (p.hi ? (high === false ? p.lo : p.hi) : null), biop = col ? T[col][i] : null;
-    if (biop == null && !p.op) return { cfs: 0, biop: null, op: null, level: null, src: 'no minimum at the dam itself (' + p.note + ')', note: p.note || null };
+    if (biop == null && !p.op) return { cfs: 0, biop: null, op: null, level: null, src: 'no minimum at the dam itself (' + p.note + ')', srcLinks: [LINK_TRIB], note: p.note || null };
     var cfs = Math.max(biop || 0, p.op || 0);
     return { cfs: cfs, biop: biop, op: p.op || null, level: p.hi ? (high === false ? 'low' : 'high') : null,
       src: biop != null ? SRC_TRIB + ' (row from ' + rowLabel(i) + (p.hi ? ', pool ' + (high === false ? '<' : '≥') + ' 90% of rule curve' : '') + ')' + (p.op && p.op > biop ? '; project operating minimum ' + p.op + ' cfs' : '') : 'Project operating minimum ' + p.op + ' cfs (' + SRC_TRIB + ' notes)',
-      note: p.note || null };
+      srcLinks: [LINK_TRIB], note: p.note || null };
   }
 
   // Mainstem thresholds (Table 2.3-3). tier: 'low' (<80%), 'mid' (80–100%), 'high' (>100%).
@@ -102,7 +133,7 @@
     [10, 1, 31, { low: [7500, 6000, 4500], mid: [10000, 8000, 4500], high: [10000, 8000, 4500] }]
   ];
   /*
-   * -> { salem7, salemInst, albany, src } (cfs). Nov–Mar: navigation minimums (Salem 6,500, Albany 5,000).
+   * -> { salem7, salemInst, albany, src, srcLinks } (cfs). Nov–Mar: navigation minimums (Salem 6,500, Albany 5,000).
    */
   function mainstemMin(t, tier) {
     var m = md(t), tierK = tier === 'low' || tier === 'high' ? tier : 'mid';
@@ -110,11 +141,11 @@
       var r = MAIN[i];
       if (m[0] === r[0] && m[1] >= r[1] && m[1] <= r[2]) {
         var v = r[3][tierK];
-        return { salem7: v[0], salemInst: v[1], albany: v[2], src: SRC_MAIN + ' (' + (tierK === 'low' ? '<80%' : tierK === 'high' ? '>100%' : '80–100%') + ' water-supply forecast)' };
+        return { salem7: v[0], salemInst: v[1], albany: v[2], src: SRC_MAIN + ' (' + (tierK === 'low' ? '<80%' : tierK === 'high' ? '>100%' : '80–100%') + ' water-supply forecast)', srcLinks: [LINK_MAIN] };
       }
     }
-    return { salem7: null, salemInst: 6500, albany: 5000, src: SRC_NAV };
+    return { salem7: null, salemInst: 6500, albany: 5000, src: SRC_NAV, srcLinks: [LINK_NAV] };
   }
 
-  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, rowIndex: rowIndex, projectMin: projectMin, mainstemMin: mainstemMin };
+  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, LINKS: { trib: LINK_TRIB, main: LINK_MAIN, nav: LINK_NAV }, rowIndex: rowIndex, projectMin: projectMin, projectMax: projectMax, MAXES: MAXES, mainstemMin: mainstemMin };
 });
