@@ -1,7 +1,7 @@
 name: probe
 on:
   push:
-    paths: ['.github/workflows/probe.yml']
+    paths: ['.github/workflows/probe.yml', 'scripts/probe.js']
 jobs:
   probe:
     runs-on: ubuntu-latest
