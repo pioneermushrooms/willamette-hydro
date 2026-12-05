@@ -1,4 +1,4 @@
-name: probe (temporary) ODEQ 2025 TMDL documents
+name: probe (temporary) ODEQ 2025 TMDL documents v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -9,5 +9,5 @@ jobs:
       - run: |
           for u in https://www.oregon.gov/deq/wq/tmdls/pages/tmdlrwillmainstem.aspx https://www.oregon.gov/deq/wq/tmdls/pages/tmdlrwillamette.aspx; do
             echo "=== $u"
-            curl -sL --max-time 60 -A "Mozilla/5.0" "$u" | grep -oiE 'href="[^"]+\.(pdf|xlsx|zip)"[^>]*>[^<]{0,140}' | sed 's/href="//' | head -80
+            curl -sL --max-time 60 -A "Mozilla/5.0" "$u" | tr '\n' ' ' | grep -oiE 'href="[^"]*(Documents|FilterDocs|epa\.gov)[^"]*"[^>]*>[^<]{0,120}' | sed 's/href="//; s/" [^>]*>/ | /' | grep -viE 'QAPP|wstTMDLm[12]|willTMDLm1|charter|NatCond' | head -60
           done
