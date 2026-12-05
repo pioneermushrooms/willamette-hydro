@@ -312,7 +312,8 @@
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (ry0 + RH) + '" y2="' + (ry0 + RH) + '"/>' + axLab(ry0, fmt(rmax, 2), 'in/h');
     }
     if (now < b) svg += '<line class="cp-now" x1="' + x(now).toFixed(1) + '" x2="' + x(now).toFixed(1) + '" y1="' + top + '" y2="' + bottom + '"/>';
-    svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/><g class="cp-dots"></g></svg>';
+    svg += '<line class="cp-cross" x1="0" x2="0" y1="' + top + '" y2="' + bottom + '" style="display:none"/><g class="cp-dots"></g>' +
+      '<g class="cp-ct" style="display:none"><rect class="cp-ct-bg" y="' + (Ht - 3 - 10.5 * K).toFixed(1) + '" height="' + (14 * K).toFixed(1) + '" rx="2"/><text class="cp-ct-txt" y="' + (Ht - 3).toFixed(1) + '" text-anchor="middle"></text></g></svg>';
     el.innerHTML = svg;
     st.drawn[key] = D;
     crossOne(key, st.t);
@@ -511,6 +512,20 @@
       el.classList.toggle('resting', rest && tt != null);   // at rest the dots carry the latest values: the edge values would repeat them
     }
     if (dg && D) { var h = tt == null ? '' : dotsSVG(k, tt, D); if (dg.__h !== h) { dg.innerHTML = h; dg.__h = h; } }
+    var ct = el && el.querySelector('.cp-ct');
+    if (ct && D) placeCt(ct, D, tt, rest);
+  }
+  // Time tag on the panel's time axis at the crosshair ("Thu 14:15"); dimmer at rest; kept inside the panel.
+  var fDH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function ctLabel(t) { var p = {}; fDH.formatToParts(new Date(t)).forEach(function (q) { p[q.type] = q.value; }); return p.weekday + ' ' + p.hour.replace(/^24/, '00') + ':' + p.minute; }
+  function placeCt(ct, D, t, rest) {
+    if (t == null) { ct.style.display = 'none'; return; }
+    var lab = ctLabel(t), K0 = D.K || 1, w = lab.length * 6.4 * K0 + 10, x = D.ML + (t - st.win[0]) / (st.win[1] - st.win[0]) * (D.W - D.ML - D.MR);
+    var cx = Math.max(w / 2 + 1, Math.min(D.W - w / 2 - 1, x)), tx = ct.querySelector('text'), bg = ct.querySelector('rect');
+    if (tx.textContent !== lab) tx.textContent = lab;
+    tx.setAttribute('x', cx.toFixed(1)); bg.setAttribute('x', (cx - w / 2).toFixed(1)); bg.setAttribute('width', w.toFixed(1));
+    ct.classList.toggle('rest', !!rest);
+    ct.style.display = '';
   }
   // Hover dots: at the cursor time, a dot on every line with its value beside it in the line's colour. Readings snap
   // to the nearest one (as the header values); the forecast and the target interpolate. Labels in a strip never overlap.

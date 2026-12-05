@@ -15,10 +15,12 @@
   - The line is dimmer.
   - The dots and labels show the current values, and the trend recorder's box shows the current ft/hr and net.
   - Compare puts each panel at its own latest reading, and the headers show current values.
-  - At rest, Compare hides its right-edge values (the labels carry them) and the trend recorder shows no time tag.
+  - At rest, Compare hides its right-edge values (the labels carry them).
 - The trend recorder's box (ft/hr, net cfs) sits beside the pool dot, on the side away from the value labels. Without
   room it moves below (or above) the labels. It is always inside the plot.
 - Inflow and outflow labels read "1,913 cfs in" / "1,300 cfs out" on both pages.
+- Compare panels have a time tag ("Thu 14:15") on the time axis at the crosshair, as on the trend recorder: the
+  hovered time, or at rest the latest reading's time, dimmer. It stays inside the panel and scales with fit-to-window.
 - Trend recorder strips have no hover box, except for a temperature target band, which no dot shows.
 
 ## Alert settings page (branch `claude/ui-alerts-setup`, for review)
