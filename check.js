@@ -1996,8 +1996,9 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   const body = src.slice(src.indexOf('  // ---- Conservation-season (water-year) designation'), src.indexOf('  // Expanded row: the last 30 graded days'));
-  const mk = (scores) => new Function('st', 'esc', 'fmt', 'signed', 'md', body + '\nreturn { wyInfo: wyInfo, wySpan: wySpan, tempCell: tempCell, tempSum: tempSum };')(
-    { scores }, (x) => String(x), (v, d) => (v == null ? '—' : (+v).toFixed(d || 0)), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d), (x) => x);
+  const mk = (scores) => new Function('st', 'esc', 'fmt', 'signed', 'md', 'H', body + '\nreturn { wyInfo: wyInfo, wySpan: wySpan, tempCell: tempCell, tempSum: tempSum };')(
+    { scores }, (x) => String(x), (v, d) => (v == null ? '—' : (+v).toFixed(d || 0)), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d), (x) => x,
+    { cite: require('./js/cite.js'), waterYear: require('./js/wateryear.js') });
   const days = [{ date: '2026-08-14', temp: { DEX: { k: 'tmdl', v: 19, d: 2.5, g: 'miss' } } }, { date: '2026-08-15', temp: { DEX: { k: 'tmdl', v: 19.1, d: 2.6, g: 'miss' }, CGR: { k: 'agency', v: 10.1, d: -2.2, g: 'miss' }, FOS: { k: 'agency', v: 12, d: 0, g: 'hit' } } }];
   const A = mk({ days, waterYear: { years: { 2025: { designation: 'adequate', status: 'final' }, 2026: { designation: 'insufficient', status: 'final', asOf: '2026-11-01' } }, src: 'S' }, summary: { d30: { temp: { DEX: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'tmdl' } } } } });
   const dex = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
@@ -2008,6 +2009,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
   check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /Mid-May reservoir storage \(approx\.\)/.test(A.wySpan(w1)) && A.wySpan(w1).match(/title="([^"]*)"/)[1].length < 110 && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
     'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip short (≤ 110 chars): mid-May storage, approx.');
+  check(/<a class="cite" href="https:\/\/www\.bpa\.gov\/[^"]*Appendix-A\.pdf#page=52" target="_blank" rel="noopener">SEIS 2-12 ↗<\/a>/.test(A.wySpan(w1)), 'schedule water year: the designation links its source (SEIS App. A Table 2-12)');
   check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'Water supply ' \+ wyInfo\(s\)\.year/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
     />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp, 30 d'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
     'schedule: designation beside the 30-day hit share and the Salem minimum-met line; Temp Δ°C column; 30-day temperature line in an opened row; text colour only');
@@ -2560,9 +2562,22 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/<button type="button" class="tl-i" data-pop="pop\d+" aria-expanded="false" aria-controls="pop\d+" aria-label="About">i<\/button><span class="pop" id="pop\d+" role="note" hidden>Ramp: <a class="cite"/.test(pop),
     'citations: "i" is a click / tap popover (button + note) that can hold links, not a title tooltip');
   const tools = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), calcS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'calc.js'), 'utf8'), gc = fs.readFileSync(path.join(__dirname, 'js', 'gate-context.js'), 'utf8');
-  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /H\.cite\.link\(L\.cite, L\.url\)/.test(tools) && /H\.cite\.link\(ml\.label, c\.min\.url\)/.test(tools) && /function minCite\(t\)/.test(calcS) && /url: r\.url \|\| null/.test(gc) && /url: mf\.url \|\| mf\.srcUrl \|\| null/.test(gc) &&
-    /function citesFor\(code\)/.test(calcS) && /H\.cite\.of\(m, 'source'\)/.test(calcS) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/cite.js') > 0,
-    'citations: Tools and planner cards cite ramp limits and minimum flows as links (inline and in the "i" popover) where the source records carry a url');
+  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /rampCite\(L, L\.srcLinks\)/.test(tools) && /H\.cite\.of\(c\.min, ml\.label\)/.test(tools) && /function minCite\(t\)/.test(calcS) &&
+    /H\.cite\.links\(H\.ramps\.LINKS\[/.test(tools + calcS) && /function citesFor\(code\)/.test(calcS) && /H\.cite\.of\(m, ml\.label\)/.test(calcS) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/cite.js') > 0,
+    'citations: Tools and planner cards cite ramp limits and minimum flows as links (inline and in the "i" popover) from the sources\' srcLinks');
+  // srcLinks [{ text, url }] (js/minflows.js, js/ramps.js, js/wateryear.js, js/temptargets.js) rendered as "·"-separated links.
+  const GCt = require('./js/gate-context.js'), RMt = require('./js/ramps.js'), MFt = require('./js/minflows.js');
+  const two = CI.of({ src: 'x', srcLinks: [{ text: 'A', url: 'https://a.gov/x.pdf#page=9' }, { text: 'B', url: 'https://b.gov/' }] }), one = CI.of({ src: 'x', srcLinks: [] }, 'lbl');
+  const cBlu = GCt.context('BLU', 300, 200, Date.UTC(2026, 6, 1, 20), null), mBlu = GCt.maxStep('BLU', 300, 'down', Date.UTC(2026, 6, 1, 20), null, { qMin: 50 }), mn = MFt.projectMin('DEX', Date.UTC(2026, 10, 20));
+  check(two === '<a class="cite" href="https://a.gov/x.pdf#page=9" target="_blank" rel="noopener">A ↗</a> · <a class="cite" href="https://b.gov/" target="_blank" rel="noopener">B ↗</a>' && one === 'lbl' && CI.links(null) === '' &&
+    CI.urlOf({ srcLinks: [{ text: 'A', url: 'https://a.gov/' }] }) === 'https://a.gov/' &&
+    cBlu.limit.srcLinks === RMt.LINKS.BLU && /MCK-3/.test(cBlu.limit.srcLinks[0].text) && /#page=\d+$/.test(cBlu.limit.srcLinks[0].url) && mBlu.srcLinks === RMt.LINKS.BLU &&
+    mn && mn.srcLinks && /Table 2\.3-5/.test(CI.of(mn)) && /https:\/\/www\.fisheries\.noaa\.gov\/.*#page=71/.test(CI.of(mn)),
+    'citations: srcLinks render as "·"-separated links (each https, new tab); the gate context and max step carry the ramp rule\'s and the minimum\'s source links');
+  const schS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), appS = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), laS = fs.readFileSync(path.join(__dirname, 'js', 'layers.js'), 'utf8');
+  check(/srcA\(M\.SRC_TRIB, ML\.trib\)/.test(schS) && /srcA\(M\.SRC_MAIN, ML\.main\)/.test(schS) && /srcA\(M\.SRC_NAV, ML\.nav\)/.test(schS) && /srcA\('SEIS App\. A Table 2-12', WL\)/.test(schS) && /minLinks\(p\.floorSrc\)/.test(schS) &&
+    /srcLinks: links/.test(laS) && /H\.cite\.links\(M\.tLinks\)/.test(appS) && /<i class="st-tgt"><\/i>target' \+ \(tb\.metric/.test(appS) && /H\.cite\.links\(tb\.srcLinks\)/.test(appS),
+    'citations: Schedule methods, row minimums and the water-supply designation link their documents; the trend legend and the water-temperature strip key link the temperature-target source');
   const ml = CI.minLabel({ src: 'NMFS 2024 WVS Biological Opinion, Table 2.3-5 (row from Nov 15, pool ≥ 90% of rule curve)' }), mo = CI.minLabel({ src: 'Project operating minimum 1350 cfs (NMFS notes)' });
   check(ml.label === '2024 BiOp Table 2.3-5' && ml.period === 'from Nov 15' && mo.label === 'Project operating minimum 1350 cfs' && mo.period === '',
     'citations: the amber below-minimum line names its source and period, e.g. "Below BiOp minimum 1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗"; the ramp line ends with its WFOP / SEIS table');

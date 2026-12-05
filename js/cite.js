@@ -1,8 +1,10 @@
 /*
  * Citations as links, and click/tap "i" popovers that can hold them (title tooltips cannot).
  *   H.cite.link(label, url)  -> '<a class="cite" href target=_blank rel=noopener>label ↗</a>', or the escaped label without a url
- *   H.cite.of(rec, label)    -> link for a source record { url | srcUrl | source.url, cite | src } (js/minflows.js, js/ramps.js,
- *                               js/wateryear.js); label overrides the record's own text
+ *   H.cite.links(list)       -> '·'-separated links for srcLinks [{ text, url }] (js/minflows.js, js/ramps.js, js/wateryear.js,
+ *                               js/temptargets.js); '' for none
+ *   H.cite.of(rec, label)    -> the record's srcLinks, or one link from { url | srcUrl | source.url, cite | src } labelled
+ *                               label (or the record's own text)
  *   H.cite.info(html, label) -> an "i" button with a popover holding html (links work); one open at a time; Esc / outside closes
  * Browser: window.HYDRO.cite. Node: module.exports (check.js).
  */
@@ -19,9 +21,14 @@
   function link(label, url) {
     return okUrl(url) ? '<a class="cite" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + ' ↗</a>' : esc(label);
   }
-  function urlOf(rec) { return rec ? rec.url || rec.srcUrl || (rec.source && rec.source.url) || null : null; }
+  function links(list) {
+    return (list || []).filter(function (l) { return l && l.text; }).map(function (l) { return link(l.text, l.url); }).join(' · ');
+  }
+  function hasLinks(rec) { return !!(rec && rec.srcLinks && rec.srcLinks.length); }
+  function urlOf(rec) { return rec ? rec.url || rec.srcUrl || (rec.source && rec.source.url) || (hasLinks(rec) ? rec.srcLinks[0].url : null) || null : null; }
   function of(rec, label) {
     if (!rec) return '';
+    if (hasLinks(rec)) return links(rec.srcLinks);
     return link(label || rec.cite || rec.src || '', urlOf(rec));
   }
 
@@ -66,5 +73,5 @@
   }
   if (typeof document !== 'undefined') bind(document);
 
-  return { link: link, of: of, urlOf: urlOf, info: info, esc: esc, minLabel: minLabel };
+  return { link: link, links: links, of: of, urlOf: urlOf, info: info, esc: esc, minLabel: minLabel };
 });

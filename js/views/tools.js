@@ -217,7 +217,7 @@
     info: function () {
       var g = gInfo(), r = H.ramps && H.ramps.RULES[st.sel], below = r && r.unrestricted && H.ramps.RULES[r.below], rr = below || r;
       var mf = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.sel, Date.now()) : null, cites = [];
-      if (rr && rr.cite) cites.push('Ramp limits: ' + H.cite.of(rr, rr.cite));
+      if (rr && rr.cite) cites.push('Ramp limits: ' + (H.ramps.LINKS && H.ramps.LINKS[r.unrestricted ? r.below : st.sel] ? H.cite.links(H.ramps.LINKS[r.unrestricted ? r.below : st.sel]) : H.cite.esc(rr.cite)));
       if (mf && mf.cfs > 0) cites.push('Minimum flow: ' + H.cite.of(mf, (mf.src || '').replace(/ \(row from.*$/, '')));
       return 'CWMS 2-D outlet rating, ' + (g.total ? 'covering all gates' : 'per gate, equal openings') + '. Assumes all flow through this outlet: powerhouse flow is not published by CWMS, so it is not subtracted. ' +
         'Gage change from the USGS rating below the dam.' + (cites.length ? '<br>' + cites.join('<br>') : '');
@@ -285,17 +285,21 @@
     m.q0 = v.out.v; m.mf = mf; m.rule = r; m.waiting = !!(r && r.gage && st.stg[r.gage] === 'loading' && m.limit && m.limit.noRating);
     return m;
   }
+  // " · " + the ramp-limit source links (js/ramps.js LINKS), or its short cite as text.
+  function rampCite(r, links) {
+    return links && links.length ? ' · ' + H.cite.links(links) : r && r.cite ? ' · ' + esc(r.cite) : '';
+  }
   // Which limit binds, e.g. "limit: 0.1 ft/hr night · WFOP 2025 MCK-3 ↗ · day rate 0.2 ft/hr from 07:12".
   function maxLine(m) {
-    var G = H.gateContext, r = m.rule || {}, cite = r.cite ? ' · ' + H.cite.link(r.cite, r.url) : '', txt;
-    if (m.into) return 'No ramp limit here (re-regulated by ' + esc(byCode[m.into] ? byCode[m.into].name : m.into) + ')' + (m.bind === 'min' ? ' · limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.link(H.cite.minLabel(m.mf).label, H.cite.urlOf(m.mf)) : m.bind === 'full' ? ' · limited by full open' : '');
+    var G = H.gateContext, r = m.rule || {}, cite = rampCite(r, m.srcLinks), txt;
+    if (m.into) return 'No ramp limit here (re-regulated by ' + esc(byCode[m.into] ? byCode[m.into].name : m.into) + ')' + (m.bind === 'min' ? ' · limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.of(m.mf, H.cite.minLabel(m.mf).label) : m.bind === 'full' ? ' · limited by full open' : '');
     if (m.waiting) return 'Loading the gauge rating…';
     var rate = m.limit && m.limit.band ? G.rateText(m.limit) + (m.limit.unit !== 'cfs' && m.limit.cfs != null ? ' (≈ ' + fmt(m.limit.cfs) + ' cfs)' : '') + (m.next ? (m.limit.night ? ' night' : ' day') : '') : null;
     var set = r.low || {};
     if (m.bind === 'hour') txt = 'limit: ' + rate + cite;
     else if (m.bind === 'day-ft') txt = 'limit: ≤ ' + (m.dir === 'up' ? set.upDayFt : set.downDayFt) + ' ft/24 h' + cite;
     else if (m.bind === 'day-frac') txt = 'limit: ≤ ' + Math.round((set.downDayFrac || 0.5) * 100) + '%/24 h' + cite;
-    else if (m.bind === 'min') txt = 'limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.link(H.cite.minLabel(m.mf).label, H.cite.urlOf(m.mf));
+    else if (m.bind === 'min') txt = 'limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.of(m.mf, H.cite.minLabel(m.mf).label);
     else if (m.bind === 'full') txt = 'limited by full open' + (rate ? ' (ramp ' + rate + ')' : m.none ? ' (no published ' + m.dir + '-ramp limit)' : '');
     else txt = m.none ? 'no published ' + m.dir + '-ramp limit' : 'down to 0 cfs';
     if (Math.abs(m.dq) < 0.5) txt = (m.bind === 'min' ? 'Already at the minimum' : m.bind === 'full' ? 'Already fully open' : 'No change allowed') + ' · ' + txt;
@@ -318,12 +322,12 @@
       else if (L.none) out.push('No published ' + c.dir + '-ramp limit');
       else {
         var nT = G.rateText(L.night), dT = G.rateText(L.day), tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' steps)' : '') : '';
-        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + (L.cite ? ' · ' + H.cite.link(L.cite, L.url) : ''));
+        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + rampCite(L, L.srcLinks));
       }
     }
     if (c.min && c.min.below) {
       var ml = H.cite.minLabel(c.min);
-      out.push('<span class="warntext">Below ' + (/BiOp/.test(ml.label) ? 'BiOp ' : '') + 'minimum ' + fmt(c.min.cfs) + ' cfs' + (ml.period ? ' (' + ml.period + ')' : '') + '</span> · ' + H.cite.link(ml.label, c.min.url));
+      out.push('<span class="warntext">Below ' + (/BiOp/.test(ml.label) ? 'BiOp ' : '') + 'minimum ' + fmt(c.min.cfs) + ' cfs' + (ml.period ? ' (' + ml.period + ')' : '') + '</span> · ' + H.cite.of(c.min, ml.label));
     }
     return '<br>' + out.join('<br>');
   }

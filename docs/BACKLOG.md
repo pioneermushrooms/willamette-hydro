@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- [ ] Show the source links: minflows / ramps / wateryear / temptargets results carry `srcLinks: [{ text, url }]` (url with `#page=` of the table) beside `src`; render each citation as a link (area: ui)
+- [x] Show the source links (srcLinks): Tools gate / planner cards, amber lines, Max line, Schedule methods / row minimums / water-supply designation, water-temperature strip key (`claude/ui-cite-links`)
 - [ ] Temperature targets cite '2024 NMFS BiOp Table 4.1-2', which is not in the 2024 BiOp text (checked 2026-12-05); ODEQ says the 2006 Willamette temperature TMDL was replaced in 2025; a 2026 WFOP is out (ramp / temperature tables may have changed) — verify and update citations (area: data / schedule)
 - [ ] Review the Tools page (one page for Tables + Calculator, calculator cards; includes the gate-match work; branch `claude/ui-tools`) — (area: owner)
 - [ ] Review the alert settings page (branch `claude/ui-alerts-setup`; previews in docs/previews/README.md); the config schema needs the data session's agreement and alerts.js reading defaults / overrides / net / netAccel — (area: owner, data)

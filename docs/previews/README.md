@@ -25,19 +25,25 @@
 | Amber lines: ramp limit exceeded, below the BiOp minimum, each ending with its source link | ![](cite-amber.png) |
 | Gate card "i" popover with source links, and the inline link after the ramp line | ![](cite-popover.png) |
 | The whole Tools page (BLU) | ![](cite-tools-blu.png) |
+| Schedule: water-supply designation, Methods (minimum flows, mainstem minimums, SEIS 2-12) | ![](cite-schedule.png) |
+| Water-temperature strip: target key with its sources (CGR, August) | ![](cite-temp-strip.png) |
 
 - **Amber warnings first:**
   - the below-minimum line reads "Below BiOp minimum 50 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗";
   - the ramp line ends with its table, "· WFOP 2025 MCK-3 ↗";
   - the planner's "below min outflow" badge adds "1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗".
-  - The citation is always shown, and is a link where the record has a url.
+  - The citation is always shown, as links to the documents.
 - The "i" on every Tools card (rating cards and planner cards) is now a click/tap popover that can hold links. One is
   open at a time; Esc or a click outside closes it.
-- Where a source record carries a url (the `url` the schedule session is adding to js/ramps.js / js/minflows.js; the
-  previews inject sample urls), the citation is a small link "WFOP 2025 MCK-3 ↗", opening in a new tab:
+- Real source links: `srcLinks: [{ text, url }]` from js/minflows.js, js/ramps.js (LINKS), js/wateryear.js and
+  js/temptargets.js (urls with `#page=` of the table). Several links render "·"-separated, each opening in a new tab:
   - in the gate and planner popovers: ramp limits and minimum flow;
-  - inline after the gate card's ramp line and minimum-flow note;
-  - after the planner's minimum-outflow hint.
+  - inline after the gate card's ramp line, the Max line and the minimum-flow note ("WFOP 2025 Table MCK-3 ↗ · SEIS
+    App. A Tables 2-15–2-17 ↗");
+  - after the planner's minimum-outflow hint and badge;
+  - Schedule: Methods (BiOp Tables 2.3-5 / 2.3-3, House Doc 531 via WBR, SEIS App. A Table 2-12), each row's minimum,
+    and "SEIS 2-12 ↗" after the water-supply designation;
+  - trend: the water-temperature strip gets a dashed "target (metric) · source ↗" key; the main-chart legend links it too.
 - The gauge card links its USGS site.
 - Without a url the citation stays plain text, as before.
 

@@ -2178,7 +2178,7 @@
     }
     // Water temperature target band from js/temptargets.js (lo / hi dashed) where one applies. River gauges have none
     // today (targets are published for the water below the dams), so this draws nothing there.
-    var tt = [], tv = [], tlv = [], tLabel = '', tNote = '', tName = 'Target';
+    var tt = [], tv = [], tlv = [], tLabel = '', tLinks = null, tNote = '', tName = 'Target';
     if (param === 'temp') {
       var tb = L.tempBand(e.id, start, end);
       if (tb) {
@@ -2187,6 +2187,7 @@
           tt.push(sg.t0, sg.t1); tv.push(sg.hi, sg.hi); tlv.push(sg.lo, sg.lo);
         });
         tLabel = 'Temperature target' + (tb.metric ? ' (' + tb.metric + ')' : '') + (tb.src ? ': ' + tb.src : '');
+        tLinks = tb.srcLinks && tb.srcLinks.length ? tb.srcLinks : null;
         src += ' Dashed: temperature target band' + (tb.src ? ' (' + tb.src + ')' : '') + '.';
       }
     }
@@ -2208,7 +2209,7 @@
     }
     return { e: e, res: res, start: start, end: end, now: now, t: t, v: v, q: q, rt: rt, rv: rv, unit: unit, dec: dec, title: title, src: src,
       lv: lv, stats: stats, target: target, tgtTip: tgtTip, levels: levels,
-      tt: tt, tv: tv, tlv: tlv, tLabel: tLabel, tNote: tNote, tName: tName,
+      tt: tt, tv: tv, tlv: tlv, tLabel: tLabel, tLinks: tLinks, tNote: tNote, tName: tName,
       param: param, fc: fc, issued: issued, bands: bands, fcNote: fcNote, peak: g && g.peak, long: long,
       fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz, pf: res && fz && !long ? poolFcFor(e, projData(e), fz.to) : null,
       loading: long ? hLoading : !state.snap, histError: long && hist && !hist.loading ? hist.error : null };
@@ -2426,7 +2427,7 @@
     renderStrips();
 
     $('#chart-legend').innerHTML = '<span><i></i>' + (M.res ? (M.long && /^USGS/.test(M.src) ? 'USGS daily + USACE live' : 'USACE') : 'USGS') + '</span>' +
-      (M.tt.length ? '<span><i class="tgt"></i>' + esc(M.tLabel) + '</span>' : '') + (M.tNote ? '<span class="na">' + esc(M.tNote) + '</span>' : '') +
+      (M.tt.length ? '<span><i class="tgt"></i>' + (M.tLinks && H.cite ? '<span title="' + esc(M.tLabel) + '">' + esc(M.tLabel.replace(/: .*$/, '')) + '</span> · ' + H.cite.links(M.tLinks) : esc(M.tLabel)) + '</span>' : '') + (M.tNote ? '<span class="na">' + esc(M.tNote) + '</span>' : '') +
       (M.rt.length > 1 ? '<span><i class="ref"></i>USACE rule curve</span>' : M.res ? '<span class="na">Rule curve: no data</span>' : '') +
       (M.fc.t.length > 1 ? '<span><i class="fc"></i>NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(M.issued) + '</span>' : '') +
       (M.pf ? '<span><i class="fc"></i>' + esc(pfLegend(M.pf)) + '</span>' : '') +
@@ -2954,6 +2955,9 @@
       return '<span title="' + esc(l.label.replace(/\)$/, ', issued ' + stamp(l.issued) + ')')) + '">' + esc(l.label.replace(/\s*\(.*\)\s*$/, '')) + '</span>';
     };
     var keys = sd.lines && sd.lines.length ? sd.lines.map(function (l) { return '<span class="st-key">' + (sd.lines.length > 1 ? '<i class="' + l.cls + '"></i>' + keyLabel(l) : '<span class="st-lab-1">latest</span>') + lastOf(l) + '</span>'; }).join('') : '';
+    // Temperature target band (dashed): its key, linking the source documents (js/temptargets.js srcLinks).
+    var tb = sd.band && sd.band.srcLinks && sd.band.srcLinks.length && H.cite ? sd.band : null;
+    if (tb) keys += '<span class="st-key" title="' + esc(tb.src || '') + '"><i class="st-tgt"></i>target' + (tb.metric ? ' (' + esc(tb.metric) + ')' : '') + ' · ' + H.cite.links(tb.srcLinks) + '</span>';
     var note = sd.note ? '<span class="na st-note">' + esc(sd.note) + '</span>' : '';
     var hint = def.key === 'precip' && M.e.kind === 'reservoir' && H.runoff ? '<span class="st-hint">drag across the bars: rain total, volume, pool rise</span>' : '';
     var head = '<div class="st-head"><b' + (sd.src ? ' title="Source: ' + esc(sd.src) + '"' : '') + '>' + esc(def.label) + '</b> <span class="st-unit">' + unit + '</span>' + keys + note + hint + '<button type="button" class="py-move st-up" data-trup="' + def.key + '" title="Draw ' + esc(def.label.toLowerCase()) + ' on the chart above">⤒ onto chart</button><span class="st-read mono"></span></div>';

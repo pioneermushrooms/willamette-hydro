@@ -122,7 +122,7 @@
   function citesFor(code) {
     if (!H.cite) return '';
     var r = H.ramps && H.ramps.RULES && H.ramps.RULES[code], rr = r && r.unrestricted ? H.ramps.RULES[r.below] : r, m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(code, Date.now()) : null, out = [];
-    if (rr && rr.cite) out.push('Ramp limits: ' + H.cite.of(rr, rr.cite));
+    if (rr && rr.cite) out.push('Ramp limits: ' + (H.ramps.LINKS && H.ramps.LINKS[r.unrestricted ? r.below : code] ? H.cite.links(H.ramps.LINKS[r.unrestricted ? r.below : code]) : H.cite.esc(rr.cite)));
     if (m && m.cfs > 0) out.push('Minimum flow: ' + H.cite.of(m, (m.src || '').replace(/ \(row from.*$/, '')));
     return out.length ? '<br>' + out.join('<br>') : '';
   }
@@ -131,7 +131,7 @@
     var m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.code, t) : null;
     if (!m || !(m.cfs > 0) || !H.cite) return '';
     var ml = H.cite.minLabel(m);
-    return ' <span class="dd-cite">' + fmt(m.cfs) + ' cfs' + (ml.period ? ' (' + esc(ml.period) + ')' : '') + ' · ' + H.cite.link(ml.label, H.cite.urlOf(m)) + '</span>';
+    return ' <span class="dd-cite">' + fmt(m.cfs) + ' cfs' + (ml.period ? ' (' + esc(ml.period) + ')' : '') + ' · ' + H.cite.of(m, ml.label) + '</span>';
   }
   function moreIn(inner) { return '<details class="dd-more tl-more"><summary>More inputs</summary><div class="dd-rows">' + inner + '</div></details>'; }
 
@@ -310,7 +310,7 @@
         return;
       }
       el.value = m && m.cfs ? m.cfs : '';
-      hint.innerHTML = esc(text) + (m && H.cite && H.cite.urlOf(m) ? ' · ' + H.cite.of(m, 'source') : '');
+      hint.innerHTML = esc(text) + (m && H.cite && H.cite.urlOf(m) ? ' · ' + H.cite.of(m) : '');
       hint.title = m ? m.src + (m.note ? '. ' + m.note : '') : '';
     });
   }
