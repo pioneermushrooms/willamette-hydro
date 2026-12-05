@@ -20,6 +20,72 @@ Mock live data built from the real 2026 USGS daily values (data/temptargets/surr
   only the Docs page mentions them.
 - Live: the 29 release / inflow gauges are in the USGS batch (water temperature and flow).
 
+## Rule changes: 2026 WFOP (branch `claude/ui-rule-changes`, for review)
+
+| | |
+|---|---|
+| Tools (HCR): one-time notice, "2026" tag beside the cited table, opened | ![](rule-changes-tools.png) |
+| Tools (CGR) max down: tag beside WFOP 2026 Table MCK-2 | ![](rule-changes-cgr.png) |
+| Schedule rows HCR and FOS: tag on the Ramp and the new Maximum lines | ![](rule-changes-schedule.png) |
+| Docs → Rule changes (`#/docs/changes`) | ![](rule-changes-docs.png) |
+
+- **Tag:** a small amber "2026" right after the WFOP table link wherever a changed project's rule is cited (Tools ramp
+  line and Max line; Schedule row Ramp and Maximum). Grey where nothing changed is used here (DEX, BCL). Hover (mouse)
+  or tap shows "Changed 23 Feb 2026", each change from → to, used-here ones first, the new table link and "All rule
+  changes".
+- **Docs → Rule changes:** one table of every change from js/ramps.js CHANGES: project, table, change, from, to,
+  effective date, source link; "Used here" rows first, marked amber.
+- **Notice:** one line above Tools, "Ramp tables updated to the 2026 WFOP (from 23 Feb 2026) · what changed", with ×;
+  dismissed once per browser (localStorage).
+- Schedule rows also show the new seasonal maximum (`cap`) with its link.
+
+## Gate card: Max up / Max down (branch `claude/ui-cite-links`, for review)
+
+| | |
+|---|---|
+| BLU max up / max down (top), CGR max up / max down (bottom), daytime | ![](gate-max.png) |
+
+- **Max up / Max down** set the largest release change allowed in the next hour from the current release, and solve
+  the gate opening for it: "Max down (1 h): 300 → 241 cfs → 1 gate at 0.65 ft".
+- The limit, from js/ramps.js at the current time of day:
+  - A ft/hr gauge limit is converted to the flow that moves the gauge below the dam by exactly that much at its current
+    stage (USGS rating).
+  - cfs/hr rules are used as published, and down is never more than 50 % in an hour.
+  - Then come the daily caps (ft or % per 24 h), the BiOp minimum (down) and full open of the outlet as set (up).
+- The binding limit is named, with its source link: "limit: 0.2 ft/hr (≈ 59 cfs) day · WFOP 2025 MCK-3 ↗ · night rate
+  100 cfs/hr from 16:30", "limited by the minimum 1,350 cfs · 2024 BiOp Table 2.3-5 ↗" or "limited by full open".
+- Peaking dams (LOP, GPR, DET): js/ramps.js gives them no limit of their own, so the line reads "No ramp limit here
+  (re-regulated by Dexter)", capped only by the minimum or full open.
+
+## Citation links (branch `claude/ui-cite-links`, for review)
+
+| | |
+|---|---|
+| Amber lines: ramp limit exceeded, below the BiOp minimum, each ending with its source link | ![](cite-amber.png) |
+| Gate card "i" popover with source links, and the inline link after the ramp line | ![](cite-popover.png) |
+| The whole Tools page (BLU) | ![](cite-tools-blu.png) |
+| Schedule: water-supply designation, Methods (minimum flows, mainstem minimums, SEIS 2-12) | ![](cite-schedule.png) |
+| Water-temperature strip: target key with its sources (CGR, August) | ![](cite-temp-strip.png) |
+
+- **Amber warnings first:**
+  - the below-minimum line reads "Below BiOp minimum 50 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗";
+  - the ramp line ends with its table, "· WFOP 2025 MCK-3 ↗";
+  - the planner's "below min outflow" badge adds "1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗".
+  - The citation is always shown, as links to the documents.
+- The "i" on every Tools card (rating cards and planner cards) is now a click/tap popover that can hold links. One is
+  open at a time; Esc or a click outside closes it.
+- Real source links: `srcLinks: [{ text, url }]` from js/minflows.js, js/ramps.js (LINKS), js/wateryear.js and
+  js/temptargets.js (urls with `#page=` of the table). Several links render "·"-separated, each opening in a new tab:
+  - in the gate and planner popovers: ramp limits and minimum flow;
+  - inline after the gate card's ramp line, the Max line and the minimum-flow note ("WFOP 2025 Table MCK-3 ↗ · SEIS
+    App. A Tables 2-15–2-17 ↗");
+  - after the planner's minimum-outflow hint and badge;
+  - Schedule: Methods (BiOp Tables 2.3-5 / 2.3-3, House Doc 531 via WBR, SEIS App. A Table 2-12), each row's minimum,
+    and "SEIS 2-12 ↗" after the water-supply designation;
+  - trend: the water-temperature strip gets a dashed "target (metric) · source ↗" key; the main-chart legend links it too.
+- The gauge card links its USGS site.
+- Without a url the citation stays plain text, as before.
+
 ## Tools page (branch `claude/ui-tools`, for review)
 
 One page replaces Tables and Calculator (`#/tables`, `#/calc` → `#/tools`). Mocked live data; ratings from the saved

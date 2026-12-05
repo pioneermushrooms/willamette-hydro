@@ -262,12 +262,12 @@
    * Water temperature target band (°F) over [start, end] from js/temptargets.js (get(key, t) -> { kind, lo, hi, metric,
    * src } in °C, or null): one value per Pacific day, runs of equal days merged. TMDL targets have hi only (lo is
    * drawn for agency bands only).
-   * -> { segs: [{ t0, t1, lo, hi }], metric, src } or null (no module, or no target in the window).
+   * -> { segs: [{ t0, t1, lo, hi }], metric, src, srcLinks } or null (no module, or no target in the window).
    */
   function tempBand(code, start, end) {
     var TT = H.tempTargets;
     if (!TT || !TT.get || !code || !(end > start)) return null;
-    var segs = [], src = '', metric = '', PST = 8 * HOUR;
+    var segs = [], src = '', links = null, metric = '', PST = 8 * HOUR;
     for (var d = Math.floor((start - PST) / DAY) * DAY + PST; d < end; d += DAY) {
       var g = TT.get(code, d + DAY / 2);
       if (!g || g.kind === 'tmdl' || (g.lo == null && g.hi == null)) continue;   // the 2006 TMDL targets are superseded: not shown
@@ -275,9 +275,9 @@
       var a = Math.max(d, start), b = Math.min(d + DAY, end), last = segs[segs.length - 1];
       if (last && last.t1 === a && last.lo === lo && last.hi === hi) last.t1 = b;
       else segs.push({ t0: a, t1: b, lo: lo, hi: hi });
-      src = g.src || src; metric = g.metric || metric;
+      src = g.src || src; links = g.srcLinks || links; metric = g.metric || metric;
     }
-    return segs.length ? { segs: segs, metric: metric, src: src } : null;
+    return segs.length ? { segs: segs, metric: metric, src: src, srcLinks: links } : null;
   }
 
   function tmdlOnly(code) { return !!(H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0 && H.tempTargets && H.tempTargets.SURROGATE); }

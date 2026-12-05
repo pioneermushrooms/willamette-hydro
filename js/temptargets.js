@@ -5,7 +5,7 @@
  *   1. Resource-agency targets, monthly minimum/maximum of the DAILY AVERAGE temperature, °F: 2024 NMFS Willamette
  *      Valley System BiOp, Table 4.1-2 ("Daily average target temperatures originally developed by the resource
  *      agencies (NMFS, USFWS, ODFW) for the McKenzie River below Cougar Dam, and modified for the North and South
- *      Santiam River and Fall Creek"). The 2025 WFOP repeats two of them: Table NS-4 (North Santiam below Big Cliff,
+ *      Santiam River and Fall Creek"). The 2025 / 2026 WFOP repeat two of them: Table NS-4 (North Santiam below Big Cliff,
  *      verified at USGS 14181500 Niagara) and Table MCK-4 (South Fork McKenzie below Cougar).
  *      USACE publishes the same values as CWMS location levels (equal to the tables, month by month):
  *        BCLO.Temp-Water.{Max,Min}.1Day.COORD_Fisheries_Target (2017 version)  — Detroit / Big Cliff
@@ -49,6 +49,11 @@
     { label: 'DEQ: Willamette Subbasins temperature TMDL (2024)', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx' },
     { label: 'DEQ: Willamette mainstem and major tributaries temperature TMDL (2025)', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillmainstem.aspx' }
   ];
+  // Source documents (verified 2026-12-05): srcLinks beside src. BiOp Table 4.1-2 is on p198; WFOP 2026 (in force from 23 Feb 2026; MCK-4 / NS-4 unchanged from 2025).
+  var WF = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2026/final/2026%20WFOP%20Chapter%20';
+  var L_BIOP = { text: '2024 NMFS BiOp Table 4.1-2', url: 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf#page=198' }, L_TMDL = { text: 'ODEQ 2006 Willamette Basin TMDL', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx' };
+  var L_TABLE = { 'SF McKenzie column; 2026 WFOP Table MCK-4': { text: 'WFOP 2026 Table MCK-4', url: WF + '4%20McKenzie.pdf#page=11' },
+    'North Santiam column; 2026 WFOP Table NS-4': { text: 'WFOP 2026 Table NS-4', url: WF + '2%20North%20Santiam.pdf#page=11' } };
 
   // gauge: USGS site below the dam with water temperature (00010). band: { loc, max, min, table } (CWMS location + level
   // suffixes for the agency band); tmdl: CWMS location carrying the TMDL level; ref: reference bands (not judged).
@@ -64,13 +69,13 @@
     COT: { gauge: '14153500', gaugeName: 'Coast Fork blw Cottage Grove Dam (COTO)', tmdl: 'COT' },
     DOR: { gauge: '14155500', gaugeName: 'Row River nr Cottage Grove (DORO)', tmdl: 'DOR' },
     CGR: { gauge: '14159500', gaugeName: 'SF McKenzie nr Rainbow (CGRO)', tmdl: 'CGR',
-      band: { loc: 'CGRO', max: 'Temp-Water.Max.1Day.NMFS_USFWS_ODFW_Target', min: 'Temp-Water.Min.1Day.NMFS_USFWS_ODFW_Target', table: 'SF McKenzie column; 2025 WFOP Table MCK-4' } },
+      band: { loc: 'CGRO', max: 'Temp-Water.Max.1Day.NMFS_USFWS_ODFW_Target', min: 'Temp-Water.Min.1Day.NMFS_USFWS_ODFW_Target', table: 'SF McKenzie column; 2026 WFOP Table MCK-4' } },
     BLU: { gauge: '14162200', gaugeName: 'Blue River at Blue River (BLUO)', tmdl: 'BLU' },
     FRN: { gauge: '14169000', gaugeName: 'Long Tom River nr Alvadore', tmdl: 'FRN' },
     DET: { gauge: '14181500', gaugeName: 'North Santiam at Niagara (below Big Cliff)', tmdl: 'DET', via: 'BCL',
-      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2026 WFOP Table NS-4' } },
     BCL: { gauge: '14181500', gaugeName: 'North Santiam at Niagara', tmdl: 'BCL',
-      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2025 WFOP Table NS-4' } },
+      band: { loc: 'BCLO', max: 'Temp-Water.Max.1Day.COORD_Fisheries_Target', min: 'Temp-Water.Min.1Day.COORD_Fisheries_Target', table: 'North Santiam column; 2026 WFOP Table NS-4' } },
     GPR: { gauge: '14186200', gaugeName: 'Middle Santiam blw Green Peter Dam', tmdl: 'GPR', ref: { loc: 'GPRO', max: 'Temp-Water.Max.1Day.USACE_Biological_Reference', min: 'Temp-Water.Min.1Day.USACE_Biological_Reference', label: 'USACE biological reference' },
       note: 'Not operated for downstream temperature (2025 WFOP ch. 3).' },
     FOS: { gauge: '14187200', gaugeName: 'South Santiam nr Foster (FOSO)', tmdl: 'FOS',
@@ -143,12 +148,12 @@
       var month = new Date(t - PST).getUTCMonth() + 1;
       if (d.band.noLoMonths && d.band.noLoMonths.indexOf(month) >= 0) lo = null;
       if (hi != null || lo != null) return Object.assign(base, { kind: 'agency', lo: lo, hi: hi, metric: 'daily mean',
-        src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', table: d.band.table });
+        src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', srcLinks: L_TABLE[d.band.table] ? [L_BIOP, L_TABLE[d.band.table]] : [L_BIOP], table: d.band.table });
     }
     var th = val(levels, d.tmdl, TMDL_SUFFIX, t);
-    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL, id: d.tmdl + '.' + TMDL_SUFFIX, links: TMDL_LINKS });
+    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL, id: d.tmdl + '.' + TMDL_SUFFIX, links: TMDL_LINKS, srcLinks: [L_TMDL] });
     return Object.assign(base, { kind: 'none', lo: null, hi: null, metric: null,
-      src: 'No published temperature target for this date (the 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
+      src: 'No published temperature target for this date (the 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').', srcLinks: [L_TMDL] });
   }
 
   /*
@@ -348,5 +353,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, LINKS: { biop: L_BIOP, tmdl: L_TMDL, tables: L_TABLE }, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });

@@ -80,6 +80,28 @@
   }
   function a(url, text) { return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text) + ' ↗</a>'; }
 
+  // "Rule changes": every change of the operating tables this site follows (js/ramps.js CHANGES), the ones that change
+  // numbers used here first.
+  function changesHTML() {
+    var R = H.ramps, C = H.cite, cs = R && R.CHANGES;
+    if (!cs || !cs.length || !C) return '';
+    var name = function (c) { var p = (H.projects || []).filter(function (x) { return x.code === c; })[0]; return p ? p.name : c; };
+    var rows = cs.filter(function (c) { return c.affects; }).concat(cs.filter(function (c) { return !c.affects; }));
+    return '<section class="panel doc-sec" id="docs-changes"><div class="panel-head"><h2>Rule changes</h2></div>' +
+      '<p class="doc-note">The ' + esc(cs[0].eff.slice(0, 4)) + ' Willamette Fish Operations Plan replaced the 2025 tables from ' + esc(C.dateText(cs[0].eff)) + '. Rows marked <b>Used here</b> change numbers this site uses.</p>' +
+      '<div class="table-scroll doc-table"><table class="rc-table"><thead><tr><th>Project</th><th>Table</th><th>Change</th><th>From</th><th>To</th><th>Effective</th><th></th><th>Source</th></tr></thead><tbody>' +
+      rows.map(function (c) {
+        return '<tr' + (c.affects ? ' class="rc-used"' : '') + '><td>' + esc(name(c.code)) + '</td><td class="mono">' + esc(c.table) + '</td><td>' + esc(c.item) + '</td><td>' + esc(c.from) + '</td><td><b>' + esc(c.to) + '</b></td>' +
+          '<td class="mono">' + esc(C.dateText(c.eff)) + '</td><td>' + (c.affects ? '<span class="lbl rc-lbl">Used here</span>' : '<span class="hint">not used</span>') + '</td><td>' + C.link('WFOP ' + c.eff.slice(0, 4) + ' ' + c.table, c.url) + '</td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+  }
+  // "#/docs/<section>" scrolls to that section.
+  function scrollToSection() {
+    var m = /^#\/docs\/([a-z-]+)/.exec(location.hash), t = m && document.getElementById('docs-' + m[1]);
+    if (t) setTimeout(function () { t.scrollIntoView({ block: 'start' }); }, 0);
+  }
+  document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'docs') scrollToSection(); });
+
   function render(el) {
     var h = '';
     SECTIONS.forEach(function (sec) {
@@ -108,6 +130,8 @@
       '<p>Examples of the court-ordered 2021 injunction measures, as described on the USACE injunction page and later folded into the 2025 and 2026 RODs: Green Peter drawn down to 780 ft by Nov 15 and held to Dec 15; ' +
       'Cougar to 1,505 ft by Nov 15 until Dec 15, refilled to 1,532 ft, then drafted to 1,520 ft from Mar 1 to Apr 1; Lookout Point deep drawdown Nov 15–Dec 15, with spring spill once the pool reaches 890 ft, held at 890–893 ft.</p>' +
       '<p class="hint">Sources: ' + a(EIS, 'WVS EIS page') + ' · ' + a(INJ, 'injunction page') + '. Overview → More about … → Levels and targets shows the published CWMS target levels for LOP, GPR, CGR and HCR (published targets, not statements of current operations).</p></section>';
+
+    h += changesHTML();
 
     h += '<section class="panel doc-sec" id="docs-sources"><div class="panel-head"><h2>Data sources used on this site</h2></div>' +
       '<div class="table-scroll doc-table"><table><thead><tr><th>Source</th><th>What</th><th>Type</th><th>Link</th></tr></thead><tbody>' +

@@ -2196,6 +2196,7 @@ html, body { overflow-x: clip; }
 .ws-v.tp-crit { color: var(--crit); }
 
 /* Trend strips: water temperature target band (lo / hi), dashed like the main chart's target line */
+.st-key i.st-tgt { border-top: 2px dashed #e070ff; }
 .st-tband { stroke: #e070ff; stroke-width: 1.2; stroke-dasharray: 5 4; }
 /* Schedule: conservation-season designation (dry years amber text) and water-temperature deviation (as the board's Temp) */
 .sc3-wy { cursor: help; } .sc3-wy b { color: var(--text); font-weight: 600; } .sc3-wy.dry b { color: var(--warn); }
@@ -2393,3 +2394,25 @@ line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: 
 .tl-f select { min-height: 0; height: auto; padding: 3px 5px; }
 .tl-tbl th { z-index: 1; }
 .dd-card .btn { min-height: 0; padding: 3px 10px; font-size: 11px; }
+
+/* Citations as links; "i" popovers that can hold them (js/cite.js) */
+a.cite { color: var(--cyan); text-decoration: none; white-space: nowrap; font-size: 0.95em; } a.cite:hover { text-decoration: underline; }
+.pop-wrap { position: relative; display: inline-flex; }
+button.tl-i { padding: 0; background: none; }
+button.tl-i[aria-expanded="true"] { color: var(--amber); border-color: var(--amber); }
+.pop { position: absolute; z-index: 30; top: 20px; left: -8px; width: max-content; max-width: min(320px, 80vw); padding: 7px 9px; font: 12px/1.45 var(--sans, inherit); text-transform: none; letter-spacing: 0;
+  color: var(--text-2); background: #0d1013; border: 1px solid var(--bezel-hi, #3a4148); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); white-space: normal; }
+.pop[hidden] { display: none; }
+.tl-notice { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 5px 10px; font-size: 12px; color: var(--text-2); border: 1px solid var(--bezel-hi, #3a4148); border-left: 3px solid var(--amber); border-radius: 3px; }
+.tl-notice-x { margin-left: auto; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--text-3, #8a939c); background: none; border: 0; cursor: pointer; }
+.rc-table tr.rc-used td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+.rc-lbl { color: var(--amber); }
+/* "2026" rule-change tag beside a cited table (H.cite.changeTag): hover (pointer) or tap shows what changed. */
+button.rc-tag { margin-left: 4px; padding: 0 4px; font: 600 10px/14px var(--mono, monospace); color: var(--amber); background: none; border: 1px solid currentColor; border-radius: 3px; cursor: pointer; vertical-align: 1px; }
+button.rc-tag.rc-info { color: var(--text-3, #8a939c); }
+button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); border-color: var(--amber); }
+.rc-wrap .pop { top: 15px; max-width: min(420px, 86vw); }
+.rc-wrap .pop b { font-family: inherit; font-weight: 600; color: var(--text-1, #e6e8ea); }
+.pop-sub { color: var(--text-3, #8a939c); }
+@media (hover: hover) { .rc-wrap:hover > .pop[hidden] { display: block; } }
+.rc-table td.mono, .rc-table .rc-lbl { white-space: nowrap; }

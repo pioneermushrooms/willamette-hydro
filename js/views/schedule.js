@@ -73,8 +73,9 @@
       kv('Steps (cfs)', steps) +
       kv('Pool → target', fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + esc(day(s.t1)) + (p.Efinal != null ? '; ends ' + fmt(p.Efinal, 1) + ' ft' : '')) +
       kv('Inflow', fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + ')') +
-      kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + '</span>') +
-      (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
+      kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + minLinks(p.floorSrc) + '</span>') +
+      (p.ramp ? kv('Ramp', esc(p.ramp.text) + ruleCite(p.code, p.ramp.srcLinks)) : '') +
+      (p.cap ? kv('Maximum', fmt(p.cap.cfs) + ' cfs' + (p.cap.kept ? '' : ' <span class="hint">exceeded to reach the target</span>') + ruleCite(p.code, p.cap.srcLinks)) : '') +
       ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
       stripHTML(p.code) +
       (tempSum(p.code) ? kv('Water temp, 30 d', esc(tempSumText(tempSum(p.code)))) : '') +
@@ -128,9 +129,11 @@
     return 'Mid-May reservoir storage (approx.)' + (w.status === 'provisional' ? ', provisional' : '') + (w.past ? '. Last season; none Nov–Mar' : '') +
       '.\nSets the lower Salem / Albany minimum.';
   }
+  // "SEIS 2-12 ↗" (App. A Table 2-12) after the designation (js/wateryear.js SRC_LINKS).
+  function wyCite() { var l = H.waterYear && H.waterYear.SRC_LINKS; return l && l.length && H.cite ? ' <span class="hint">' + H.cite.links(l.map(function (x) { return { text: 'SEIS 2-12', url: x.url }; })) + '</span>' : ''; }
   // Insufficient / deficit years in amber text; abundant / adequate plain.
   function wySpan(w, pre) {
-    return '<span class="sc3-wy' + (w.d === 'insufficient' || w.d === 'deficit' ? ' dry' : '') + '" title="' + esc(wyTip(w)) + '">' + (pre || '') + '<b>' + esc(w.d) + '</b>' + (w.status === 'provisional' ? ' <span class="hint">prov.</span>' : '') + '</span>';
+    return '<span class="sc3-wy' + (w.d === 'insufficient' || w.d === 'deficit' ? ' dry' : '') + '" title="' + esc(wyTip(w)) + '">' + (pre || '') + '<b>' + esc(w.d) + '</b>' + (w.status === 'provisional' ? ' <span class="hint">prov.</span>' : '') + '</span>' + wyCite();
   }
 
   // ---- Water temperature below the dams (scores.json days[].temp, summary.d30.temp) ------------------------
@@ -199,17 +202,31 @@
       (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
 
+  // " · " + source links (srcLinks) and the "2026" tag where the project's rules changed (js/ramps.js CHANGES).
+  function ruleCite(code, links) {
+    var C = H.cite, R = H.ramps;
+    if (!C) return '';
+    var tag = R && R.CHANGES ? C.changeTag(R.CHANGES, code) : '';
+    return links && links.length ? ' <span class="hint">· ' + C.linksTagged(links, tag) + '</span>' : tag;
+  }
+  // A source name as a link to its document (srcLinks from js/minflows.js / js/wateryear.js), or plain text.
+  function srcA(text, l) { return H.cite && l && l.url ? H.cite.link(text, l.url) : esc(text); }
+  // Links for a minimum-flow source text in a schedule row (rows are stored as text): the table it names.
+  function minLinks(src) {
+    var L = H.minflows && H.minflows.LINKS, l = !L || !src ? null : /Table 2\.3-5/.test(src) ? L.trib : /Table 2\.3-3/.test(src) ? L.main : /House Document 531/.test(src) ? L.nav : null;
+    return l && H.cite ? ' · ' + H.cite.link(l.text, l.url) : '';
+  }
   function methodsHTML() {
-    var M = H.minflows;
+    var M = H.minflows, WL = H.waterYear && H.waterYear.SRC_LINKS && H.waterYear.SRC_LINKS[0], ML = M.LINKS || {};
     return '<details class="sc2-method"><summary>Methods</summary><ul>' +
       '<li><b>When</b>: a GitHub Actions job builds the schedule at 00:00 Pacific and checks it at 12:00 (GitHub may start it up to an hour late). Times are whole hours.</li>' +
-      '<li><b>Target</b>: the lower of the CWMS rule curve and the published IRRM / injunction target at the end of a 7-day window (the deep-drawdown targets govern when they exist); Dexter and Big Cliff hold inside their power pools; Cougar 1 Apr–30 Sep refills to at least 1,571 ft for its temperature tower (WFOP delayed refill) and holds above it. Mainstem minimums follow USACE’s conservation-season designation (deficit / insufficient / adequate / abundant, from mid-May system storage; SEIS App. A Table 2-12), computed here from the reservoirs.</li>' +
-      '<li><b>Minimum release</b>: ' + esc(M.SRC_TRIB) + ' (semi-monthly; two levels where the storage reservoir is above or below 90% of its rule curve; the Detroit/Big Cliff level applies to the Big Cliff release, Green Peter/Foster to the Foster release), and project operating minimums (1,350 cfs Lookout Point/Dexter; 50 cfs Green Peter dam discharge). Where none is published, the lowest release on record for the date.</li>' +
+      '<li><b>Target</b>: the lower of the CWMS rule curve and the published IRRM / injunction target at the end of a 7-day window (the deep-drawdown targets govern when they exist); Dexter and Big Cliff hold inside their power pools; Cougar 1 Apr–30 Sep refills to at least 1,571 ft for its temperature tower (WFOP delayed refill) and holds above it. Mainstem minimums follow USACE’s conservation-season designation (deficit / insufficient / adequate / abundant, from mid-May system storage; ' + srcA('SEIS App. A Table 2-12', WL) + '), computed here from the reservoirs.</li>' +
+      '<li><b>Minimum release</b>: ' + srcA(M.SRC_TRIB, ML.trib) + ' (semi-monthly; two levels where the storage reservoir is above or below 90% of its rule curve; the Detroit/Big Cliff level applies to the Big Cliff release, Green Peter/Foster to the Foster release), and project operating minimums (1,350 cfs Lookout Point/Dexter; 50 cfs Green Peter dam discharge). Where none is published, the lowest release on record for the date.</li>' +
       '<li><b>Inflow</b>: NWRFC inflow forecast hour by hour (held past its end); else the last 24 h. Dexter, Big Cliff and Foster get the schedule of the reservoir above them (Lookout Point, Detroit, Green Peter) plus local inflow; water for the river is taken from that reservoir’s storage and passes through them. Hills Creek → Lookout Point is not chained (Lookout Point uses the NWRFC forecast).</li>' +
       '<li><b>Release</b>: ramp-limited steady release that brings the pool to the target by the end of the window (the Calculator’s planner, js/drawdown.js), not below the minimum.</li>' +
       '<li><b>Ramping</b>: the published limits below each dam — 2025 Willamette Fish Operations Plan tables (Big Cliff NS-3, Foster SS-3, Cougar MCK-2, Blue River MCK-3, Hills Creek MFW-2, Fall Creek MFW-3, Dexter MFW-4) and the WVS SEIS / 2008 BiOp down-ramping goal of 0.1 ft/hr at night and 0.2 ft/hr by day at the gage below the dam (0.1 ft/hr all day 1 Jan–31 Mar), at most 1 ft (Dexter 0.5 ft) or 50% of the flow per 24 h, below each project’s threshold flow; faster flood-season rates above it (NMFS 2024 BiOp RPA 2.2 keeps these). Gage-height limits are converted to cfs through the USGS stage–discharge rating of that gage. Lookout Point, Green Peter and Detroit peak into re-regulating reservoirs and have no limit of their own. The plan ramps at the night rate; where nothing is published (up-ramps at Cottage Grove, Dorena, Fern Ridge) the Ramp setting applies. Flood operations and emergencies may ramp faster.</li>' +
       '<li><b>Response time</b>: a release change reaches the river points hours to days later (estimated from river distance at about 3 mph: Jasper ~3 h from Dexter, Harrisburg ~14 h, Albany ~30 h, Salem ~40 h; Mehama ~5 h from Big Cliff, Jefferson ~14 h and Salem ~20 h from Big Cliff and Foster). Each point is projected from the release that is reaching it now, so changes already on their way are not corrected twice. The schedule plans over 7 days, ramps within each dam’s limits, and keeps yesterday’s planned release when today’s plan is within 100 cfs / 10% of it, so it does not chase effects that have not arrived yet; minimum flows and flood limits override immediately.</li>' +
-      '<li><b>Basin</b>: Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Mehama, Jefferson and Salem projected as current flow + release changes above them once they arrive. Albany and Salem minimums: ' + esc(M.SRC_MAIN) + ' (Apr–Oct, by water-supply forecast; the 80–100% tier unless set otherwise) and ' + esc(M.SRC_NAV) + ' (Nov–Mar). If short, releases are raised where storage is spare, each reservoir giving only its share of stored water to last until 1 Nov (pools may end below target); the Santiam joins below Albany, so it helps Salem only; above the NWS action flow, releases are cut where they can be.</li>' +
+      '<li><b>Basin</b>: Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Mehama, Jefferson and Salem projected as current flow + release changes above them once they arrive. Albany and Salem minimums: ' + srcA(M.SRC_MAIN, ML.main) + ' (Apr–Oct, by water-supply forecast; the 80–100% tier unless set otherwise) and ' + srcA(M.SRC_NAV, ML.nav) + ' (Nov–Mar). If short, releases are raised where storage is spare, each reservoir giving only its share of stored water to last until 1 Nov (pools may end below target); the Santiam joins below Albany, so it helps Salem only; above the NWS action flow, releases are cut where they can be.</li>' +
       '<li><b>Not modeled</b>: flood-control evacuation rules, travel time within reservoirs, hydropower, maintenance, Sep 1–Oct 15 spawning maximums, the BiOp’s 7-day averaging and every-two-weeks level selection. Planning aid — confirm with the USACE Reservoir Control Center.</li></ul></details>';
   }
 

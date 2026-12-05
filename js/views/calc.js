@@ -116,7 +116,22 @@
   // on the card; the rest under "More inputs"; method and sources in the card's "i" tooltip.
   var CARDS = [['whatif', 'Level at a time'], ['plan', 'Target by a time'], ['vol', 'Volume · flow · time']];
   function cardHead(title, info, extra) {
-    return '<div class="tl-h"><h3>' + title + '</h3><span class="tl-i" tabindex="0" title="' + esc(info) + '" aria-label="About this card">i</span>' + (extra || '<span class="tl-tag mono"></span>') + '</div>';
+    return '<div class="tl-h"><h3>' + title + '</h3>' + (H.cite ? H.cite.info(esc(info) + citesFor(st.code), 'About ' + title) : '') + (extra || '<span class="tl-tag mono"></span>') + '</div>';
+  }
+  // Citation links (ramp rule, minimum flow) for the planner popovers; links where the source records carry a url.
+  function citesFor(code) {
+    if (!H.cite) return '';
+    var r = H.ramps && H.ramps.RULES && H.ramps.RULES[code], rr = r && r.unrestricted ? H.ramps.RULES[r.below] : r, m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(code, Date.now()) : null, out = [];
+    if (rr && rr.cite) out.push('Ramp limits: ' + (H.ramps.LINKS && H.ramps.LINKS[r.unrestricted ? r.below : code] ? H.cite.links(H.ramps.LINKS[r.unrestricted ? r.below : code]) : H.cite.esc(rr.cite)));
+    if (m && m.cfs > 0) out.push('Minimum flow: ' + H.cite.of(m, (m.src || '').replace(/ \(row from.*$/, '')));
+    return out.length ? '<br>' + out.join('<br>') : '';
+  }
+  // The minimum's citation after a below-minimum warning: "· 2024 BiOp Table 2.3-5 ↗" (a link where the record has a url).
+  function minCite(t) {
+    var m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.code, t) : null;
+    if (!m || !(m.cfs > 0) || !H.cite) return '';
+    var ml = H.cite.minLabel(m);
+    return ' <span class="dd-cite">' + fmt(m.cfs) + ' cfs' + (ml.period ? ' (' + esc(ml.period) + ')' : '') + ' · ' + H.cite.of(m, ml.label) + '</span>';
   }
   function moreIn(inner) { return '<details class="dd-more tl-more"><summary>More inputs</summary><div class="dd-rows">' + inner + '</div></details>'; }
 
@@ -276,7 +291,7 @@
     var mon = MON[+wall(t).slice(5, 7) - 1];
     var lvl = m.level === 'high' ? ' · pool ≥ 90% of rule' : m.level === 'low' ? ' · pool < 90% of rule' : '';
     var op = m.op && m.biop != null && m.op > m.biop ? ' (project operating min; BiOp ' + fmt(m.biop) + ')' : '';
-    return (m.biop != null ? 'BiOp min' : 'Operating min') + ' · ' + mon + lvl + ' · ' + fmt(m.cfs) + ' cfs' + op;
+    return (m.wfop ? 'WFOP min' : m.biop != null ? 'BiOp min' : 'Operating min') + ' · ' + mon + lvl + ' · ' + fmt(m.cfs) + ' cfs' + op;
   }
   // Prefill the min outflow from the BiOp table for the project and the start date. force: overwrite a value the
   // user typed (Use current conditions).
@@ -295,7 +310,7 @@
         return;
       }
       el.value = m && m.cfs ? m.cfs : '';
-      hint.textContent = text;
+      hint.innerHTML = esc(text) + (m && H.cite && H.cite.urlOf(m) ? ' · ' + H.cite.of(m) : '');
       hint.title = m ? m.src + (m.note ? '. ' + m.note : '') : '';
     });
   }
@@ -653,7 +668,7 @@
       : r.status === 'ramp-window' ? 'Ramps alone take longer than the window: pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd))
         : s[2] ? 'Pool only <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ' (target ' + fmt(tgtE, 2) + ')' + (r.earliest ? ' · earliest <b>' + esc(stamp(r.earliest)) + '</b>' : ' · not within 90 days')
           : 'Pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ', past the ' + fmt(tgtE, 2) + ' ft target';
-    var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
+    var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' + minCite(r.schedule[r.belowMin[0]].t) : '') + '</p>';
     h += '<p class="dd-plain">' + esc(r.plain) + '</p>';
     if (r.saved) h += '<p class="hint"><span class="badge plain">' + esc(r.saved) + '</span></p>';
     if (r.stage) h += '<p class="hint">Ramp limits apply to gage height at ' + esc(r.stage.label) + ', converted to flow with the ' + esc(r.stage.src) + ' (gage flow = release + other flow; travel time not modelled). Rating: <a href="#/tables" data-open-rating="' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '">' + esc(r.stage.label.split(' · ')[0]) + ' stage–discharge rating ▸ Tools</a> · <a href="https://waterdata.usgs.gov/monitoring-location/' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '/" target="_blank" rel="noopener">USGS gage page ↗</a>.</p>';

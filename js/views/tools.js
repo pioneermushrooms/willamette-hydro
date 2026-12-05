@@ -83,7 +83,7 @@
   // body: inputs + answer; xs: toggles offered ('graph' | 'table'); info: source / method (tooltip only).
   function card(id, title, info, body, xs, wide) {
     return '<section class="tl-card' + (wide ? ' tl-wide' : '') + '" data-tl-card="' + id + '"><div class="tl-h"><h3>' + title + '</h3>' +
-      (info ? '<span class="tl-i" tabindex="0" title="' + esc(info) + '" aria-label="About this card">i</span>' : '') + '<span class="tl-tag mono" data-tl-tag></span></div>' +
+      (info ? H.cite.info(info, 'About ' + title.replace(/<[^>]+>/g, '')) : '') + '<span class="tl-tag mono" data-tl-tag></span></div>' +
       '<div data-tl-body>' + body + '</div>' +
       '<div class="tl-ans" data-tl-ans aria-live="polite"></div>' +
       (xs && xs.length ? '<div class="tl-btns">' + xs.map(function (k) { return '<button type="button" class="tl-b" data-tl-x="' + id + '|' + k + '" aria-pressed="false">Show ' + k + '</button>'; }).join('') + '</div>' : '') +
@@ -127,7 +127,7 @@
   var C = {};
   C.stor = {
     title: 'Pool ↔ storage', xs: ['graph', 'table'],
-    info: function () { return 'CWMS elevation–storage and elevation–area ratings (' + st.sel + '), linear between points.'; },
+    info: function () { return 'CWMS elevation–storage and elevation–area ratings (' + esc(st.sel) + '), linear between points.'; },
     defs: function () { return [R.cwmsDefs('storage', st.sel)[0], R.cwmsDefs('area', st.sel)[0] || null]; },
     body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('stE', st.in.stMode === 'stor' ? 'Storage (ac-ft)' : 'Pool (ft)', st.in.stE != null ? st.in.stE : v && v.pool ? v.pool.v.toFixed(2) : '') + seg('stMode', [['elev', '→ storage'], ['stor', '← from storage']], st.in.stMode || 'elev') + '</div>'; },
     calc: function () {
@@ -148,7 +148,7 @@
   // ---- Card: spillway free flow ------------------------------------------------------------------------------
   C.spill = {
     title: 'Spillway free flow', xs: ['graph', 'table'],
-    info: function () { return 'CWMS free-flow spillway rating (' + st.sel + '-Spillway): flow over the crest with the gates fully out of the water.'; },
+    info: function () { return 'CWMS free-flow spillway rating (' + esc(st.sel) + '-Spillway): flow over the crest with the gates fully out of the water.'; },
     def: function () { return R.cwmsDefs('outlet', st.sel).filter(function (d) { return d.key === 'spillway'; })[0] || null; },
     body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('spE', 'Pool (ft)', st.in.spE != null ? st.in.spE : v && v.pool ? v.pool.v.toFixed(2) : '') + '</div>'; },
     calc: function () {
@@ -170,7 +170,7 @@
   // ---- Card: gauge stage ↔ flow (USGS) --------------------------------------------------------------------------
   C.gauge = {
     title: 'Gauge stage ↔ flow', xs: ['graph', 'table'],
-    info: function () { var s = gaugeSite(); return 'USGS stage–discharge rating (exsa, current shifts) for ' + (s ? 'USGS ' + s : 'the gauge') + '.'; },
+    info: function () { var s = gaugeSite(); return 'USGS stage–discharge rating (exsa, current shifts) for ' + (s ? H.cite.link('USGS ' + s, 'https://waterdata.usgs.gov/monitoring-location/' + s + '/') : 'the gauge') + '.'; },
     body: function () {
       var s = gaugeSite(), opts = R.SITES.map(function (x) { return '<option value="' + x.site + '"' + (x.site === s ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
       var cur = s && gaugeNow(s);
@@ -215,9 +215,12 @@
   C.gate = {
     title: 'Gate opening ↔ flow', xs: ['graph', 'table'], wide: true,
     info: function () {
-      var g = gInfo();
+      var g = gInfo(), r = H.ramps && H.ramps.RULES[st.sel], below = r && r.unrestricted && H.ramps.RULES[r.below], rr = below || r;
+      var mf = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.sel, Date.now()) : null, cites = [];
+      if (rr && rr.cite) cites.push('Ramp limits: ' + (H.ramps.LINKS && H.ramps.LINKS[r.unrestricted ? r.below : st.sel] ? H.cite.links(H.ramps.LINKS[r.unrestricted ? r.below : st.sel]) : H.cite.esc(rr.cite)));
+      if (mf && mf.cfs > 0) cites.push('Minimum flow: ' + H.cite.of(mf, (mf.src || '').replace(/ \(row from.*$/, '')));
       return 'CWMS 2-D outlet rating, ' + (g.total ? 'covering all gates' : 'per gate, equal openings') + '. Assumes all flow through this outlet: powerhouse flow is not published by CWMS, so it is not subtracted. ' +
-        'Gage change from the USGS rating below the dam; ramp limits from the 2025 WFOP / SEIS (js/ramps.js); minimum from the 2024 BiOp.';
+        'Gage change from the USGS rating below the dam.' + (cites.length ? '<br>' + cites.join('<br>') : '');
     },
     body: function () {
       var ds = gateDefs(), d = gateDef(), g = gInfo(), n = gN(), v = nowVals();
@@ -228,7 +231,9 @@
       return chips + '<div class="tl-in">' + inp('gE', 'Pool (ft)', e) + '<label class="tl-f">Gates' + gsel + '</label>' + seg('gmode', [['flow', 'flow → opening'], ['open', 'opening → flow']], st.gmode) +
         (st.gmode === 'open' ? inp('gop', 'Opening (ft)', st.gop) : inp('gq', 'Flow (cfs)', st.gq)) + '</div>' +
         (v && (v.inn || v.out) ? '<div class="tl-btns">' + (v.inn ? '<button type="button" class="tl-b act" data-tl-gmatch="in" title="Opening that passes the current inflow at the current pool">Match inflow ' + fmt(v.inn.v) + '</button>' : '') +
-          (v.out ? '<button type="button" class="tl-b act" data-tl-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out ' + fmt(v.out.v) + '</button>' : '') + '</div>' : '');
+          (v.out ? '<button type="button" class="tl-b act" data-tl-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out ' + fmt(v.out.v) + '</button>' +
+            '<button type="button" class="tl-b act" data-tl-gmatch="max-up" title="Largest increase allowed in the next hour">Max up</button>' +
+            '<button type="button" class="tl-b act" data-tl-gmatch="max-down" title="Largest decrease allowed in the next hour">Max down</button>' : '') + '</div>' : '');
     },
     calc: function () {
       var def = gateDef();
@@ -248,9 +253,14 @@
         if (r.out === 'above') return Object.assign(base, { msg: 'Largest rated opening ' + fmt(r.oMax, 2) + ' ft.', sub: full });
         return Object.assign(base, { html: who + ' at ' + fmt(+st.gop, 2) + ' ft → <b>' + fmt(r.flow) + ' cfs</b>', sub: full + ctxLines(r.flow), op: +st.gop, q: r.flow });
       }
+      var mx = /^max-/.test(st.gsrc || '') ? maxFor(st.gsrc.slice(4), cap.qMaxAll) : null;
+      if (mx && mx.waiting) return Object.assign(base, { msg: 'Loading the gauge rating…', sub: full });
+      if (mx) { st.gq = Math.round(mx.q1); var gi = st.el && st.el.querySelector('[data-tl-in="gq"]'); if (gi && document.activeElement !== gi) gi.value = st.gq; }
       var q = st.gq == null || st.gq === '' || !isFinite(+st.gq) ? null : +st.gq;
       if (q == null) return Object.assign(base, { msg: 'Enter a flow.', sub: full });
-      var rq = R.gateCalc(d, E, n, 'flow', q, g.total), lead = st.gsrc === 'in' ? 'Match inflow ' + fmt(q) + ' cfs' : st.gsrc === 'out' ? 'Current out ' + fmt(q) + ' cfs' : fmt(q) + ' cfs';
+      var rq = R.gateCalc(d, E, n, 'flow', q, g.total), lead = mx ? (mx.dir === 'up' ? 'Max up' : 'Max down') + ' (1 h): ' + fmt(mx.q0) + ' → ' + fmt(q) + ' cfs'
+        : st.gsrc === 'in' ? 'Match inflow ' + fmt(q) + ' cfs' : st.gsrc === 'out' ? 'Current out ' + fmt(q) + ' cfs' : fmt(q) + ' cfs';
+      if (mx) full = maxLine(mx) + '<br>' + full;
       if (rq.out === 'above') return Object.assign(base, { html: '<span class="warntext">' + lead + ': max <b>' + fmt(rq.qMaxAll) + ' cfs</b> fully open</span>', sub: ctxLines(rq.qMaxAll), op: rq.oMax, q: rq.qMaxAll });
       return Object.assign(base, { html: lead + ' → ' + who + ' at <b>' + fmt(rq.opening, 2) + ' ft</b>' + (n > 1 && !g.total ? ' each' : ''), sub: full + ctxLines(q), op: rq.opening, q: q });
     },
@@ -265,6 +275,49 @@
     },
     csv: function (r) { var c = r.curve, k = r.g.total ? 1 : r.n; return [['Opening ft', 'Flow cfs (' + k + ' gates, ' + r.E + ' ft)'], c.o.map(function (o, j) { return [o, c.q[j] * k]; })]; }
   };
+  // "Max up" / "Max down": the largest change in the next hour from the current release (js/gate-context.js maxStep).
+  function maxFor(dir, qFull) {
+    var v = nowVals(), G = H.gateContext;
+    if (!G || !v || !v.out) return null;
+    var code = st.sel, r = H.ramps && H.ramps.RULES[code], stage = r && r.gage ? stageFor(r.gage) : null, now = Date.now();
+    var mf = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(code, now) : null;
+    var m = G.maxStep(code, v.out.v, dir, now, stage, { qFull: qFull, qMin: mf && mf.cfs > 0 ? mf.cfs : 0 });
+    m.q0 = v.out.v; m.mf = mf; m.rule = r; m.waiting = !!(r && r.gage && st.stg[r.gage] === 'loading' && m.limit && m.limit.noRating);
+    return m;
+  }
+  // " · " + the ramp-limit source links (js/ramps.js LINKS), or its short cite as text, and the "2026" tag where
+  // the project's rules changed (js/ramps.js CHANGES).
+  function rampCite(r, links) {
+    var tag = H.ramps && H.ramps.CHANGES ? H.cite.changeTag(H.ramps.CHANGES, st.sel) : '';
+    return links && links.length ? ' · ' + H.cite.linksTagged(links, tag) : (r && r.cite ? ' · ' + esc(r.cite) : '') + tag;
+  }
+  // One-time notice above the Tools page when the ramp tables changed edition; dismissed per browser.
+  var NOTICE_KEY = 'wvhd:notice:wfop2026';
+  function noticeHTML() {
+    var cs = H.ramps && H.ramps.CHANGES;
+    if (!cs || !cs.length) return '';
+    try { if (localStorage.getItem(NOTICE_KEY)) return ''; } catch (e) { /* storage blocked: show it */ }
+    var yr = (cs[0].eff || '').slice(0, 4);
+    return '<p class="tl-notice" data-tl-notice>Ramp tables updated to the ' + esc(yr) + ' WFOP (from ' + esc(H.cite.dateText(cs[0].eff)) + ') · <a href="#/docs/changes">what changed</a>' +
+      '<button type="button" class="tl-notice-x" data-tl-notice-x aria-label="Dismiss">×</button></p>';
+  }
+  // Which limit binds, e.g. "limit: 0.1 ft/hr night · WFOP 2025 MCK-3 ↗ · day rate 0.2 ft/hr from 07:12".
+  function maxLine(m) {
+    var G = H.gateContext, r = m.rule || {}, cite = rampCite(r, m.srcLinks), txt;
+    if (m.into) return 'No ramp limit here (re-regulated by ' + esc(byCode[m.into] ? byCode[m.into].name : m.into) + ')' + (m.bind === 'min' ? ' · limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.of(m.mf, H.cite.minLabel(m.mf).label) : m.bind === 'full' ? ' · limited by full open' : '');
+    if (m.waiting) return 'Loading the gauge rating…';
+    var rate = m.limit && m.limit.band ? G.rateText(m.limit) + (m.limit.unit !== 'cfs' && m.limit.cfs != null ? ' (≈ ' + fmt(m.limit.cfs) + ' cfs)' : '') + (m.next ? (m.limit.night ? ' night' : ' day') : '') : null;
+    var set = r.low || {};
+    if (m.bind === 'hour') txt = 'limit: ' + rate + cite;
+    else if (m.bind === 'day-ft') txt = 'limit: ≤ ' + (m.dir === 'up' ? set.upDayFt : set.downDayFt) + ' ft/24 h' + cite;
+    else if (m.bind === 'day-frac') txt = 'limit: ≤ ' + Math.round((set.downDayFrac || 0.5) * 100) + '%/24 h' + cite;
+    else if (m.bind === 'min') txt = 'limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.of(m.mf, H.cite.minLabel(m.mf).label);
+    else if (m.bind === 'full') txt = 'limited by full open' + (rate ? ' (ramp ' + rate + ')' : m.none ? ' (no published ' + m.dir + '-ramp limit)' : '');
+    else txt = m.none ? 'no published ' + m.dir + '-ramp limit' : 'down to 0 cfs';
+    if (Math.abs(m.dq) < 0.5) txt = (m.bind === 'min' ? 'Already at the minimum' : m.bind === 'full' ? 'Already fully open' : 'No change allowed') + ' · ' + txt;
+    if (m.next && m.bind === 'hour') txt += ' · ' + (m.next.day ? 'day' : 'night') + ' rate ' + G.rateText(m.next.limit) + ' from ' + fHM.format(new Date(m.next.t));
+    return '<span class="tl-max">' + txt + '</span>';
+  }
   // Under the gate answer: release change → gage height below the dam, ramp limit and time at it, minimum flow.
   function ctxLines(q1) {
     var v = nowVals(), G = H.gateContext;
@@ -277,13 +330,17 @@
     else {
       out.push(rel + (c.gage ? ' → gage <b>' + (c.gage.dh >= 0 ? '+' : '−') + fmt(Math.abs(c.gage.dh), 2) + ' ft</b> (' + esc(c.gage.name) + ' ≈ ' + fmt(c.gage.h0, 2) + ' → ' + fmt(c.gage.h1, 2) + ')' : r && r.gage ? ' → gage …' : ''));
       var L = c.limit;
-      if (L.none) out.push('No published ' + c.dir + '-ramp limit');
+      if (/^max-/.test(st.gsrc || '')) { /* the Max line above names the limit */ }
+      else if (L.none) out.push('No published ' + c.dir + '-ramp limit');
       else {
         var nT = G.rateText(L.night), dT = G.rateText(L.day), tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' steps)' : '') : '';
-        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm);
+        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + rampCite(L, L.srcLinks));
       }
     }
-    if (c.min && c.min.below) out.push('<span class="warntext" title="' + esc(c.min.src) + '">Below the minimum flow ' + fmt(c.min.cfs) + ' cfs</span>');
+    if (c.min && c.min.below) {
+      var ml = H.cite.minLabel(c.min);
+      out.push('<span class="warntext">Below ' + (/BiOp/.test(ml.label) ? 'BiOp ' : '') + 'minimum ' + fmt(c.min.cfs) + ' cfs' + (ml.period ? ' (' + ml.period + ')' : '') + '</span> · ' + H.cite.of(c.min, ml.label));
+    }
     return '<br>' + out.join('<br>');
   }
   function stageFor(site) {
@@ -310,7 +367,7 @@
   function render() {
     if (!st.el) return;
     var cards = isDam() ? DAM_CARDS : ['gauge'];
-    st.el.querySelector('.view-body').innerHTML = pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' +
+    st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' +
       '<div class="tl-grid" data-tl-grid>' + cards.map(function (k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, C[k].wide); }).join('') +
       (isDam() ? '<div class="tl-calc" data-tl-calc></div>' : '') + '</div>';
     cards.forEach(paint);
@@ -345,6 +402,11 @@
   }
   function bind() {
     st.el.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-tl-notice-x]')) {
+        try { localStorage.setItem(NOTICE_KEY, String(Date.now())); } catch (er) { /* not remembered */ }
+        var nb = st.el.querySelector('[data-tl-notice]'); if (nb) nb.remove();
+        return;
+      }
       var b = e.target.closest ? e.target.closest('button') : null;
       if (!b) return;
       var a;
@@ -357,6 +419,7 @@
         else { st.in[p[0]] = p[1]; delete st.in[p[0] === 'stMode' ? 'stE' : 'gaH']; rebody(p[0] === 'stMode' ? 'stor' : 'gauge'); }
       } else if ((a = b.getAttribute('data-tl-gmatch'))) {
         var v = nowVals(), q = v && (a === 'in' ? v.inn : v.out);
+        if (/^max-/.test(a) && v && v.out) q = v.out;
         if (q) { st.gmode = 'flow'; st.gq = Math.round(q.v); st.gsrc = a; if (v.pool) st.gE = +v.pool.v.toFixed(2); rebody('gate'); }
       } else if ((a = b.getAttribute('data-tl-csv'))) {
         var k = b.closest('[data-tl-card]').getAttribute('data-tl-card'), r = st.res && st.res[k];

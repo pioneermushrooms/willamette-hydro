@@ -917,10 +917,11 @@ console.log('drawdown calculator');
   // The view in a sandbox (no DOM is touched at load) for its pure helpers.
   const vmC = require('vm'), MFc = require('./js/minflows.js'), sbH = { projects: H.projects, ratings: RT, drawdown: D, minflows: MFc };
   vmC.runInNewContext(calcSrc, { self: { HYDRO: sbH }, Intl, Date, Math, Promise });
-  const CV = sbH.views.calc, dec5 = Date.UTC(2026, 11, 5, 20);
+  const CV = sbH.views.calc, dec5 = Date.UTC(2025, 11, 5, 20);   // before the 2026 WFOP (23 Feb 2026): BiOp rows
   check(CV._minSrcText(MFc.projectMin('DEX', dec5, true), dec5) === 'BiOp min · Dec · pool ≥ 90% of rule · 1,440 cfs' &&
     CV._minSrcText(MFc.projectMin('DEX', dec5, false), dec5) === 'BiOp min · Dec · pool < 90% of rule · 1,350 cfs (project operating min; BiOp 1,200)' &&
-    CV._minSrcText(MFc.projectMin('HCR', dec5, null), dec5) === 'BiOp min · Dec · 400 cfs' && CV._minSrcText(MFc.projectMin('LOP', dec5, null), dec5) === 'Operating min · Dec · 1,350 cfs', 'calc2: min outflow source line (BiOp row, level, project operating minimum)');
+    CV._minSrcText(MFc.projectMin('HCR', dec5, null), dec5) === 'BiOp min · Dec · 400 cfs' && CV._minSrcText(MFc.projectMin('LOP', dec5, null), dec5) === 'Operating min · Dec · 1,350 cfs' &&
+    CV._minSrcText(MFc.projectMin('BCL', Date.UTC(2026, 8, 10, 20), true), Date.UTC(2026, 8, 10, 20)) === 'WFOP min · Sep · 1,500 cfs', 'calc2: min outflow source line (BiOp row, level, project operating minimum; WFOP minimum from 23 Feb 2026)');
   check(/^no minimum at this dam: Detroit releases into Big Cliff/.test(CV._minSrcText(MFc.projectMin('DET', dec5, null), dec5)) && MFc.projectMin('DET', dec5, null).cfs === 0, 'calc2: notes-only project (Detroit) shows the note and leaves the min blank');
   check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
     'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
@@ -1401,7 +1402,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 // ---- Minimum flows (js/minflows.js) and the schedule engine (js/schedule-engine.js) ----
 {
   const MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
-  const d = (m, dd) => Date.UTC(2026, m - 1, dd, 20);
+  const d = (m, dd) => Date.UTC(2025, m - 1, dd, 20);   // BiOp table dates: before the 2026 WFOP took over (23 Feb 2026)
   check(MF.projectMin('HCR', d(12, 3)).cfs === 400 && MF.projectMin('DEX', d(12, 3), true).cfs === 1440 && MF.projectMin('DEX', d(12, 3), false).cfs === 1350 && MF.projectMin('LOP', d(12, 3)).cfs === 1350 && MF.projectMin('GPR', d(6, 1)).cfs === 50,
     'minflows: Dec uses the 15-Nov row; Dexter high/low level with the 1,350 cfs Lookout Point/Dexter operating minimum; Green Peter 50 cfs');
   check(MF.projectMin('FAL', d(9, 5)).cfs === 200 && MF.projectMin('FAL', d(10, 20)).cfs === 50 && MF.projectMin('CGR', d(5, 20), false).cfs === 300 && MF.projectMin('DOR', d(7, 2)).cfs === 100 && MF.projectMin('COT', d(2, 3)).cfs === 75,
@@ -1417,8 +1418,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
   const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'FRN')[0];
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
-  check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 === 1300 && Math.round(salem.projected) === 8000 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
-    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+  check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 >= 1300 && salem.projected >= 8000 && salem.projected < 8640 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
+    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem toward the minimum + 8% (8,640 cfs; at least the minimum here, the rest limited by storage; Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
   // Same shortfall in early June: the stored water must last to 1 Nov, so the raise is limited to the season's share.
   const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.FRN.consBottom = 30000;
   inpJ.projects.FRN.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;
@@ -1583,7 +1584,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const RA = require('./js/ramps.js'), fsx = require('fs'), vmx = require('vm');
   const b = RA.get('BCL'), f = RA.get('FOS'), c = RA.get('CGR'), x = RA.get('COT');
-  check(b.unit === 'ft' && b.up === 0.3 && b.down === 0.1 && b.downDay === 0.2 && /^WFOP 2025 NS-3/.test(b.src) && f.unit === 'ft' && f.up === 0.25 && f.upCfs === 300 && /300 cfs\/hr ≈ 0\.25 ft\/hr/.test(f.src) &&
+  check(b.unit === 'ft' && b.up === 0.3 && b.down === 0.1 && b.downDay === 0.2 && /^WFOP 2026 NS-3/.test(b.src) && f.unit === 'ft' && f.up === 0.25 && f.upCfs === 300 && /300 cfs\/hr ≈ 0\.25 ft\/hr/.test(f.src) &&
     c.unit === 'cfs' && c.down === 150 && c.up === 200 && x.up === null && RA.get('LOP') === null && RA.get('GPR') === null && RA.get('DET') === null && RA.get('XXX') === null,
     'ramps.get: Big Cliff 0.3 up / 0.1 down ft/hr (night; 0.2 by day) citing WFOP NS-3; Foster up 300 cfs/hr as ≈ 0.25 ft/hr; Cougar 150 cfs/hr at night; Cottage Grove no up limit; peaking dams null');
   // The Calculator's own rampDefaults picks these up (view in a sandbox, as in the calc2 tests above).
@@ -2054,7 +2055,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   const body = src.slice(src.indexOf('  // ---- Conservation-season (water-year) designation'), src.indexOf('  // Expanded row: the last 30 graded days'));
   const mk = (scores) => new Function('st', 'esc', 'fmt', 'signed', 'md', 'H', body + '\nreturn { wyInfo: wyInfo, wySpan: wySpan, tempCell: tempCell, tempSum: tempSum };')(
-    { scores }, (x) => String(x), (v, d) => (v == null ? '—' : (+v).toFixed(d || 0)), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d), (x) => x, { tempSurrogate: require('./js/tempsurrogate.js') });
+    { scores }, (x) => String(x), (v, d) => (v == null ? '—' : (+v).toFixed(d || 0)), (n, d) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(d), (x) => x, { tempSurrogate: require('./js/tempsurrogate.js'), cite: require('./js/cite.js'), waterYear: require('./js/wateryear.js') });
   const days = [{ date: '2026-08-14', temp: { DEX: { k: 'tmdl', v: 19, d: 2.5, g: 'miss' } } }, { date: '2026-08-15', temp: { DEX: { k: 'tmdl', v: 19.1, d: 2.6, g: 'miss' }, FAL: { k: 'agency', v: 19.1, d: 2.6, g: 'miss' }, CGR: { k: 'agency', v: 10.1, d: -2.2, g: 'miss' }, FOS: { k: 'agency', v: 12, d: 0, g: 'hit' } } }];
   const A = mk({ days, waterYear: { years: { 2025: { designation: 'adequate', status: 'final' }, 2026: { designation: 'insufficient', status: 'final', asOf: '2026-11-01' } }, src: 'S' }, summary: { d30: { temp: { DEX: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'tmdl' }, FAL: { n: 30, hit: 0.2, close: 0.3, miss: 0.5, warm: 0.8, cold: 0, outC: 1.7, kind: 'agency' } } } } });
   const dex = A.tempCell('FAL'), dx6 = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
@@ -2067,6 +2068,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
   check(w1.year === 2026 && w1.d === 'insufficient' && w1.past && /class="sc3-wy dry"/.test(A.wySpan(w1)) && /Mid-May reservoir storage \(approx\.\)/.test(A.wySpan(w1)) && A.wySpan(w1).match(/title="([^"]*)"/)[1].length < 110 && w2.d === 'abundant' && /prov\./.test(A.wySpan(w2)) && !/dry/.test(A.wySpan(w2)),
     'schedule water year: the issued schedule\'s designation, else the latest season in the scores; dry years in amber; tooltip short (≤ 110 chars): mid-May storage, approx.');
+  check(/<a class="cite" href="https:\/\/www\.bpa\.gov\/[^"]*Appendix-A\.pdf#page=52" target="_blank" rel="noopener">SEIS 2-12 ↗<\/a>/.test(A.wySpan(w1)), 'schedule water year: the designation links its source (SEIS App. A Table 2-12)');
   check(/scoreLine\(\) \+ \(wyInfo\(s\) \? '<span class="sc3-sep">·<\/span>' \+ wySpan\(wyInfo\(s\), 'Water supply ' \+ wyInfo\(s\)\.year/.test(src) && /<b>Salem minimum met<\/b>' \+ \(wyInfo\(null\) \? ' \(' \+ wySpan/.test(src) &&
     />Temp Δ°C<\/th>/.test(src) && /colspan="7">' \+ detailHTML/.test(src) && /kv\('Water temp, 30 d'/.test(src) && /\.sc3-tc\.tp-warm \{ color: color-mix/.test(css) && /\.sc3-wy\.dry b \{ color: var\(--warn\); \}/.test(css),
     'schedule: designation beside the 30-day hit share and the Salem minimum-met line; Temp Δ°C column; 30-day temperature line in an opened row; text colour only');
@@ -2410,6 +2412,55 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'temp surrogate 2026: every dam judged ≥ 100 days; ' + codes.map((c) => c + ' ' + Math.round(sum[c].share * 100) + '%').join(', ') + ' warmer than inflow (Detroit cold in August, warm all of October)');
 }
 
+// ---- WFOP 2026 (effective 23 Feb 2026): ramp tables by date, change log, seasonal maximums as soft caps ----
+{
+  const RA = require('./js/ramps.js'), MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
+  const now = Date.UTC(2026, 6, 1, 8), old = Date.UTC(2026, 0, 10, 8);
+  const up = (c, q, t) => RA.limit(c, q, 'up', t, null, { night: true }).cfs, dn = (c, q, t) => RA.limit(c, q, 'down', t, null, { night: true }).cfs;
+  check(up('HCR', 2500, now) === 500 && up('HCR', 2500, old) === 1000 && up('HCR', 9000, now) === 1500 && up('HCR', 18000, old) === 2000 && up('HCR', 1000, now) === 200 &&
+    RA.limit('HCR', 1000, 'up', old, null, { night: true }).unit === 'ft' && dn('CGR', 3000, now) === 500 && dn('CGR', 3000, old) === 600 && dn('BCL', 3000, now) === dn('BCL', 3000, old) &&
+    /WFOP 2026/.test(RA.get('FOS').src) && /WFOP 2025/.test(RA.get('FOS', old).src) && RA.EFF_2026 === Date.UTC(2026, 1, 23, 8),
+    'ramps: 2026 WFOP from 23 Feb 2026 (Hills Creek up 300 / 500 / 800, max 1,500; low flow 200 cfs/hr; Cougar flood down-ramp 500 cfs/hr), 2025 tables before');
+  check(RA.CHANGES.length >= 10 && RA.CHANGES.every((c) => c.code && c.table && c.item && c.from && c.to && c.eff === '2026-02-23' && /^https:\/\/public\.crohms\.org\/.*2026.*#page=\d+$/.test(c.url) && typeof c.affects === 'boolean') &&
+    RA.CHANGES.filter((c) => c.affects).length === 12,
+    'ramps.CHANGES: what the 2026 WFOP changed, each with table, from → to, effective date, page link and whether the site\'s numbers changed');
+  const mx = (c, m, d) => MF.projectMax(c, Date.UTC(2026, m - 1, d, 20));
+  check(mx('FOS', 3, 16).cfs === 3000 && mx('FOS', 5, 15).cfs === 3000 && mx('FOS', 5, 16) === null && mx('FOS', 9, 30).cfs === 3000 && mx('FOS', 10, 1) === null && mx('CGR', 9, 1).cfs === 580 && mx('CGR', 10, 1) === null &&
+    MF.projectMax('FOS', Date.UTC(2025, 8, 10, 20)) === null && mx('FOS', 4, 1).srcLinks[0].url.indexOf('#page=8') > 0,
+    'minflows.projectMax: Foster 3,000 cfs 16 Mar – 15 May and 1 – 30 Sep, Cougar 580 cfs in September (2026 WFOP; none before 23 Feb 2026)');
+  // Minimums: from 23 Feb 2026 the WFOP table governs where it publishes one (owner decision), the BiOp elsewhere / before.
+  const mn = (c, m, d, hi) => MF.projectMin(c, Date.UTC(2026, m - 1, d, 20), hi);
+  check(mn('BCL', 9, 10, false).cfs === 1500 && mn('BCL', 8, 10, true).cfs === 1000 && mn('BCL', 10, 20, true).cfs === 1200 && mn('FOS', 3, 20, false).cfs === 1500 && mn('FOS', 7, 10, true).cfs === 800 &&
+    mn('CGR', 6, 10, false).cfs === 400 && mn('DEX', 5, 20, true).cfs === 1200 && mn('LOP', 5, 20).cfs === 0 && mn('BLU', 6, 10).cfs === 50 && mn('COT', 7, 2).cfs === 50 &&
+    mn('BCL', 9, 10, false).wfop && /#page=9$/.test(mn('BCL', 9, 10, false).srcLinks[0].url) && MF.projectMin('BCL', Date.UTC(2026, 1, 10, 20), true).biop === 1050 && MF.projectMin('DEX', Date.UTC(2026, 1, 20, 20), true).cfs === 1350,
+    'minflows: from 23 Feb 2026 the 2026 WFOP minimums govern (Big Cliff 1,500 Sep – mid-Oct, 1,000 Jul 16 – Aug; Foster 1,500 / 800; Cougar 400 in June; Dexter 1,200 year-round); Blue River, Coast Fork, Fern Ridge keep the BiOp; BiOp before');
+  check(MF.projectMax('DEX', Date.UTC(2026, 8, 10, 20)).cfs === 3500 && MF.projectMax('FAL', Date.UTC(2026, 8, 10, 20)).cfs === 400 && /Overview\.pdf#page=7$/.test(MF.projectMax('DEX', Date.UTC(2026, 8, 10, 20)).srcLinks[0].url),
+    'minflows.projectMax: Table OVE-3 adds Dexter 3,500 and Fall Creek 400 cfs through 30 Sep (when possible)');
+  const t0 = Date.UTC(2026, 8, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
+  const mk = (pool) => ({ t0, hours: 72, mode: 'rule', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag',
+    projects: { CGR: { name: 'Cougar', rating: rat, pool: { v: pool, t: t0 }, Q0: 400, inflowMean: 300, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null } }, gauges: {} });
+  const a = EN.build(mk(760.5)).projects[0], b = EN.build(mk(765)).projects[0];
+  check(a.cap && a.cap.cfs === 580 && a.cap.kept && Math.max.apply(null, a.profile) <= 580.5 && b.cap && !b.cap.kept && Math.max.apply(null, b.profile) > 580 && b.reasons.some((r) => /seasonal maximum of 580 cfs/.test(r)),
+    'schedule: the WFOP seasonal maximum caps the release (Cougar 580 cfs in September) unless the pool would then end above its target (soft cap)');
+}
+
+// ---- Cited sources link to the document: every rule-table citation carries srcLinks [{ text, url (https) }] ----
+{
+  const MF = require('./js/minflows.js'), RA = require('./js/ramps.js'), WY = require('./js/wateryear.js'), TT = require('./js/temptargets.js');
+  const HOSTS = /^https:\/\/(www\.fisheries\.noaa\.gov|www\.bpa\.gov|public\.crohms\.org|www\.oregon\.gov)\//, bad = [];
+  const ok = (r, what) => { if (!r) return; if (!r.src || !Array.isArray(r.srcLinks) || !r.srcLinks.length || !r.srcLinks.every((l) => l && l.text && HOSTS.test(l.url))) bad.push(what); };
+  for (let m = 0; m < 12; m++) {
+    const t = Date.UTC(2026, m, 15, 20);
+    Object.keys(MF.PROJECT).forEach((c) => { ok(MF.projectMin(c, t, true), 'minflows ' + c); ok(MF.projectMin(c, t, false), 'minflows ' + c + ' low'); });
+    ['low', 'mid', 'high'].forEach((k) => ok(MF.mainstemMin(t, k), 'mainstem ' + m + ' ' + k));
+    ok(WY.season(t, () => 1.1e6, () => 0.7), 'water year ' + m);
+  }
+  Object.keys(RA.RULES).forEach((c) => { [100, 5000, 20000].forEach((q) => ok(RA.describe(c, q, null, Date.UTC(2026, 6, 1, 20)), 'ramps ' + c + ' ' + q)); ok(RA.get(c), 'ramp default ' + c); });
+  const tl = [TT.LINKS.biop, TT.LINKS.tmdl].concat(Object.keys(TT.LINKS.tables).map((k) => TT.LINKS.tables[k]));
+  check(!bad.length && tl.every((l) => HOSTS.test(l.url)) && MF.LINKS.trib.url.indexOf('#page=71') > 0 && /#page=52$/.test(WY.SRC_LINKS[0].url) && RA.LINKS.BCL[0].text === 'WFOP 2026 Table NS-3' && RA.linksAt('BCL', Date.UTC(2026, 0, 10))[0].text === 'WFOP 2025 Table NS-3',
+    'cited sources: minimum flows, mainstem minimums, ramp limits, water year and temperature targets each carry srcLinks to the source document (NMFS 2024 BiOp, WVS SEIS App. A, 2025 WFOP chapters, 2025 / 2026 WFOP chapters by date, ODEQ TMDL, WBR 2019) with the table page' + (bad.length ? ' — missing: ' + bad.slice(0, 5).join(', ') : ''));
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -2592,8 +2643,98 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     !fs.existsSync(path.join(__dirname, 'js', 'views', 'tables.js')) && idx.indexOf('js/views/calc.js') < idx.indexOf('js/views/tools.js'),
     'tools: one Tools page replaces Tables and Calculator (old routes redirect; nav link Tools); the planner cards come from js/views/calc.js');
   check(['stor', 'gate', 'spill', 'gauge'].every((k) => T._C[k] && T._C[k].title) && T._C.stor.title === 'Pool ↔ storage' && T._C.gate.title === 'Gate opening ↔ flow' && T._C.spill.title === 'Spillway free flow' && T._C.gauge.title === 'Gauge stage ↔ flow' &&
-    /Show ' \+ k/.test(tsrc) && /function savedTag\(entries\)/.test(tsrc) && /'saved ' \+ fMD\.format/.test(tsrc) && /class="tl-i"/.test(tsrc) && !/<p class="hint"/.test(tsrc),
-    'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" tooltip, "saved Dec 4" tag offline, no description text');
+    /Show ' \+ k/.test(tsrc) && /function savedTag\(entries\)/.test(tsrc) && /'saved ' \+ fMD\.format/.test(tsrc) && /H\.cite\.info\(info, /.test(tsrc) && !/<p class="hint"/.test(tsrc),
+    'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" popover, "saved Dec 4" tag offline, no description text');
+}
+
+// ---- Max up / Max down (js/gate-context.js maxStep) ----
+{
+  const G = require('./js/gate-context.js'), RM = require('./js/ramps.js');
+  const stg = RM.stage({ xs: [4, 5, 6, 7], ys: [500, 1500, 3000, 5000] }, 0), night = Date.UTC(2026, 11, 5, 8), day = Date.UTC(2026, 6, 5, 20);
+  // 0.1 ft/hr at night at 2,000 cfs on the 1,500 cfs/ft segment: the flow that moves the stage by exactly 0.1 ft is 150 cfs.
+  const dn = G.maxStep('DEX', 2000, 'down', night, stg, { qMin: 1440 }), dd = G.maxStep('DEX', 2000, 'down', day, stg, { qMin: 500 });
+  check(Math.abs(dn.q1 - 1850) < 1e-6 && dn.bind === 'hour' && Math.abs(stg.stage(2000) - stg.stage(dn.q1) - 0.1) < 1e-9 && dn.next && dn.next.day && dn.next.limit.value === 0.2 &&
+    Math.abs(dd.q1 - 1700) < 1e-6 && dd.bind === 'hour' && dd.next && !dd.next.day,
+    'max step: the hourly gage-height limit becomes the flow that moves the gauge by exactly that much at the current stage (night 0.1 ft = 150 cfs, day 0.2 ft = 300 cfs at DEXO), with the next day / night rate');
+  const mn = G.maxStep('DEX', 1500, 'down', night, stg, { qMin: 1440 }), fu = G.maxStep('DEX', 2000, 'up', night, stg, { qFull: 2100 }), lop = G.maxStep('LOP', 3000, 'down', night, null, { qMin: 1350 });
+  const cot = G.maxStep('COT', 300, 'up', night, null, { qFull: 900 }), blu = G.maxStep('BLU', 300, 'down', night, null, { qMin: 50 }), atMin = G.maxStep('DEX', 1440, 'down', night, stg, { qMin: 1440 });
+  check(mn.q1 === 1440 && mn.bind === 'min' && fu.q1 === 2100 && fu.bind === 'full' && lop.into === 'DEX' && lop.q1 === 1350 && lop.bind === 'min' && cot.none && cot.q1 === 900 && cot.bind === 'full' &&
+    blu.q1 === 200 && blu.bind === 'hour' && blu.limit.unit === 'cfs' && atMin.q1 === 1440 && atMin.dq === 0,
+    'max step: the binding limit wins (hourly ramp, minimum flow, full open); peaking dams are capped only by the minimum / full open (re-regulated below); no published up limit → full open');
+  const tsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');
+  check(/data-tl-gmatch="max-up"/.test(tsrc) && /data-tl-gmatch="max-down"/.test(tsrc) && /'No ramp limit here \(re-regulated by '/.test(tsrc) && /'limited by full open'/.test(tsrc) && /' rate ' \+ G\.rateText\(m\.next\.limit\) \+ ' from '/.test(tsrc),
+    'max step: Max up / Max down buttons on the gate card; the line names the binding limit with its source link and the next day / night change');
+}
+
+// ---- Citations as links, "i" popovers (js/cite.js) ----
+{
+  const CI = require('./js/cite.js');
+  const l1 = CI.link('BiOp 2024 Table 2.3-5', 'https://example.gov/biop.pdf'), l2 = CI.link('WFOP <x>', 'javascript:alert(1)'), l3 = CI.of({ cite: 'WFOP 2025 MCK-3', url: 'https://x.gov/wfop' }), l4 = CI.of({ src: 'SEIS' });
+  check(/^<a class="cite" href="https:\/\/example\.gov\/biop\.pdf" target="_blank" rel="noopener">BiOp 2024 Table 2\.3-5 ↗<\/a>$/.test(l1) && l2 === 'WFOP &lt;x&gt;' && /target="_blank" rel="noopener">WFOP 2025 MCK-3 ↗<\/a>/.test(l3) && l4 === 'SEIS' &&
+    CI.urlOf({ srcUrl: 'https://a' }) === 'https://a' && CI.urlOf({ source: { url: 'https://b' } }) === 'https://b',
+    'citations: a source with an https url becomes <a target=_blank rel=noopener> with ↗; other schemes and records without a url stay plain text');
+  const pop = CI.info('Ramp: ' + l3, 'About');
+  check(/<button type="button" class="tl-i" data-pop="pop\d+" aria-expanded="false" aria-controls="pop\d+" aria-label="About">i<\/button><span class="pop" id="pop\d+" role="note" hidden>Ramp: <a class="cite"/.test(pop),
+    'citations: "i" is a click / tap popover (button + note) that can hold links, not a title tooltip');
+  const tools = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), calcS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'calc.js'), 'utf8'), gc = fs.readFileSync(path.join(__dirname, 'js', 'gate-context.js'), 'utf8');
+  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /rampCite\(L, L\.srcLinks\)/.test(tools) && /H\.cite\.of\(c\.min, ml\.label\)/.test(tools) && /function minCite\(t\)/.test(calcS) &&
+    /H\.cite\.links\(H\.ramps\.LINKS\[/.test(tools + calcS) && /function citesFor\(code\)/.test(calcS) && /H\.cite\.of\(m, ml\.label\)/.test(calcS) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/cite.js') > 0,
+    'citations: Tools and planner cards cite ramp limits and minimum flows as links (inline and in the "i" popover) from the sources\' srcLinks');
+  // srcLinks [{ text, url }] (js/minflows.js, js/ramps.js, js/wateryear.js, js/temptargets.js) rendered as "·"-separated links.
+  const GCt = require('./js/gate-context.js'), RMt = require('./js/ramps.js'), MFt = require('./js/minflows.js');
+  const two = CI.of({ src: 'x', srcLinks: [{ text: 'A', url: 'https://a.gov/x.pdf#page=9' }, { text: 'B', url: 'https://b.gov/' }] }), one = CI.of({ src: 'x', srcLinks: [] }, 'lbl');
+  const cBlu = GCt.context('BLU', 300, 200, Date.UTC(2026, 6, 1, 20), null), mBlu = GCt.maxStep('BLU', 300, 'down', Date.UTC(2026, 6, 1, 20), null, { qMin: 50 }), mn = MFt.projectMin('DEX', Date.UTC(2026, 10, 20));
+  check(two === '<a class="cite" href="https://a.gov/x.pdf#page=9" target="_blank" rel="noopener">A ↗</a> · <a class="cite" href="https://b.gov/" target="_blank" rel="noopener">B ↗</a>' && one === 'lbl' && CI.links(null) === '' &&
+    CI.urlOf({ srcLinks: [{ text: 'A', url: 'https://a.gov/' }] }) === 'https://a.gov/' &&
+    cBlu.limit.srcLinks === RMt.LINKS.BLU && /MCK-3/.test(cBlu.limit.srcLinks[0].text) && /#page=\d+$/.test(cBlu.limit.srcLinks[0].url) && mBlu.srcLinks === RMt.LINKS.BLU &&
+    mn && mn.wfop && mn.cfs === 1200 && /^<a class="cite" href="https:\/\/public\.crohms\.org\/[^"]*\/2026\/final\/2026%20WFOP%20Chapter%205%20MF%20Willamette\.pdf#page=13" target="_blank" rel="noopener">WFOP 2026 Table MFW-4 ↗<\/a>$/.test(CI.of(mn)),
+    'citations: srcLinks render as "·"-separated links (each https, new tab); the gate context and max step carry the ramp rule\'s and the minimum\'s source links');
+  const schS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), appS = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), laS = fs.readFileSync(path.join(__dirname, 'js', 'layers.js'), 'utf8');
+  check(/srcA\(M\.SRC_TRIB, ML\.trib\)/.test(schS) && /srcA\(M\.SRC_MAIN, ML\.main\)/.test(schS) && /srcA\(M\.SRC_NAV, ML\.nav\)/.test(schS) && /srcA\('SEIS App\. A Table 2-12', WL\)/.test(schS) && /minLinks\(p\.floorSrc\)/.test(schS) &&
+    /srcLinks: links/.test(laS) && /H\.cite\.links\(M\.tLinks\)/.test(appS) && /<i class="st-tgt"><\/i>target' \+ \(tb\.metric/.test(appS) && /H\.cite\.links\(tb\.srcLinks\)/.test(appS),
+    'citations: Schedule methods, row minimums and the water-supply designation link their documents; the trend legend and the water-temperature strip key link the temperature-target source');
+  const ml = CI.minLabel({ src: 'NMFS 2024 WVS Biological Opinion, Table 2.3-5 (row from Nov 15, pool ≥ 90% of rule curve)' }), mo = CI.minLabel({ src: 'Project operating minimum 1350 cfs (NMFS notes)' });
+  check(ml.label === '2024 BiOp Table 2.3-5' && ml.period === 'from Nov 15' && mo.label === 'Project operating minimum 1350 cfs' && mo.period === '',
+    'citations: the amber below-minimum line names its source and period, e.g. "Below BiOp minimum 1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗"; the ramp line ends with its WFOP / SEIS table');
+}
+
+// ---- Rule changes: "2026" tag, docs table, Tools notice (js/cite.js changeTag, js/views/docs.js, js/views/tools.js) ----
+{
+  const CI = require('./js/cite.js'), RA = require('./js/ramps.js'), CH = RA.CHANGES;
+  const hcr = CI.changeTag(CH, 'HCR'), dex = CI.changeTag(CH, 'DEX'), blu = CI.changeTag(CH, 'BLU');
+  const pop = (hcr.match(/<span class="pop"[^>]*>([\s\S]*)<\/span><\/span>$/) || [])[1] || '';
+  check(Array.isArray(CH) && CH.length >= 5 && CH.every((c) => c.code && c.table && c.item && c.from != null && c.to != null && /^\d{4}-\d\d-\d\d$/.test(c.eff) && /^https:\/\//.test(c.url) && typeof c.affects === 'boolean'),
+    'rule changes: js/ramps.js CHANGES rows carry code, table, item, from, to, effective date, https url and affects');
+  check(/^<span class="pop-wrap rc-wrap"><button type="button" class="rc-tag" data-pop="pop\d+"[^>]*aria-label="What changed in 2026">2026<\/button><span class="pop" id="pop\d+" role="note" hidden>/.test(hcr) &&
+    /^<b>Changed 23 Feb 2026<\/b> \(2026 WFOP\)<br>Up-ramp, high flow/.test(pop) && / → <b>300 \/ 500 \/ 800 cfs\/hr/.test(pop) && pop.indexOf('Not used here:') > pop.indexOf('Up-ramp, low flow') &&
+    /<a class="cite" href="https:\/\/public\.crohms\.org\/[^"]*2026[^"]*#page=11" target="_blank" rel="noopener">WFOP 2026 Table MFW-2 ↗<\/a>/.test(pop) && (pop.match(/WFOP 2026 Table MFW-2 ↗/g) || []).length === 1 &&
+    /<a href="#\/docs\/changes">All rule changes<\/a>$/.test(pop) && /class="rc-tag"/.test(dex) && /Minimum flow \(the site now follows the WFOP\)/.test(dex) && blu === '' &&
+    /class="rc-tag rc-info"/.test(CI.changeTag([{ code: 'X', table: 'T-1', item: 'i', from: 'a', to: 'b', eff: '2026-02-23', url: 'https://x.gov/t', affects: false }], 'X')) && CI.dateText('2026-02-23') === '23 Feb 2026' &&
+    CI.linksTagged([{ text: 'WFOP 2026 Table MFW-2', url: 'https://a.gov/w' }, { text: 'SEIS', url: 'https://b.gov/s' }], '<T>') === '<a class="cite" href="https://a.gov/w" target="_blank" rel="noopener">WFOP 2026 Table MFW-2 ↗</a><T> · <a class="cite" href="https://b.gov/s" target="_blank" rel="noopener">SEIS ↗</a>' &&
+    CI.changesOf(CH, 'CGR').length >= 2 && CI.changesOf(CH, 'HCR')[0].affects && !CI.changesOf(CH, 'HCR').slice(-1)[0].affects,
+    'rule changes: a "2026" tag where a project\'s rules changed (grey where none of it is used here); hover / tap shows "Changed 23 Feb 2026", each change from → to (used here first), one link per table and "All rule changes"; none where nothing changed');
+  const tsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), ssrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), dsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/H\.cite\.changeTag\(H\.ramps\.CHANGES, st\.sel\)/.test(tsrc) && /H\.cite\.linksTagged\(links, tag\)/.test(tsrc) && /C\.linksTagged\(links, tag\)/.test(ssrc) && /function rampCite\(r, links\)/.test(tsrc) && /cite = rampCite\(r, m\.srcLinks\)/.test(tsrc) && /rampCite\(L, L\.srcLinks\)/.test(tsrc) &&
+    /kv\('Ramp', esc\(p\.ramp\.text\) \+ ruleCite\(p\.code, p\.ramp\.srcLinks\)\)/.test(ssrc) && /kv\('Maximum', fmt\(p\.cap\.cfs\)/.test(ssrc) && /C\.changeTag\(R\.CHANGES, code\)/.test(ssrc) &&
+    /@media \(hover: hover\) \{ \.rc-wrap:hover > \.pop\[hidden\] \{ display: block; \} \}/.test(css),
+    'rule changes: the tag sits beside the cited table on the Tools ramp line and Max line, and on the Schedule row\'s Ramp and Maximum lines; hover opens it on a pointer, tap elsewhere');
+  // Docs "Rule changes" table, rendered with a minimal DOM.
+  const body = { innerHTML: '' }, el = { querySelector: () => body }, prevSelf = global.self, prevDoc = global.document;
+  global.document = { addEventListener: () => {}, getElementById: () => null };
+  global.self = { HYDRO: { views: {}, ramps: RA, cite: CI, projects: [{ code: 'HCR', name: 'Hills Creek' }, { code: 'CGR', name: 'Cougar' }] } };
+  delete require.cache[require.resolve('./js/views/docs.js')];
+  require('./js/views/docs.js');
+  global.self.HYDRO.views.docs.render(el);
+  const tb = (body.innerHTML.match(/<section class="panel doc-sec" id="docs-changes">([\s\S]*?)<\/section>/) || [])[1] || '';
+  const rows = tb.match(/<tr( class="rc-used")?><td>/g) || [], used = rows.filter((r) => /rc-used/.test(r)).length;
+  check(/<h2>Rule changes<\/h2>/.test(tb) && rows.length === CH.length && used === CH.filter((c) => c.affects).length && rows.slice(0, used).every((r) => /rc-used/.test(r)) &&
+    /<td>Hills Creek<\/td><td class="mono">MFW-2<\/td>/.test(tb) && /<td class="mono">23 Feb 2026<\/td>/.test(tb) && /WFOP 2026 MFW-2 ↗<\/a>/.test(tb) && /docs-changes[\s\S]*docs-sources/.test(body.innerHTML) &&
+    /\^#\\\/docs\\\/\(\[a-z-\]\+\)\//.test(dsrc),
+    'rule changes: Docs has one "Rule changes" table (project, table, change, from → to, effective date, source link), the changes used here first; #/docs/changes scrolls to it');
+  global.self = prevSelf; global.document = prevDoc;
+  check(/var NOTICE_KEY = 'wvhd:notice:wfop2026'/.test(tsrc) && />Ramp tables updated to the ' \+ esc\(yr\) \+ ' WFOP \(from '/.test(tsrc) && /<a href="#\/docs\/changes">what changed<\/a>/.test(tsrc) &&
+    /localStorage\.setItem\(NOTICE_KEY/.test(tsrc) && /innerHTML = noticeHTML\(\) \+ pickerHTML\(\)/.test(tsrc),
+    'rule changes: a one-time notice above Tools ("Ramp tables updated to the 2026 WFOP · what changed"), dismissed per browser');
 }
 
 // ---- Gate calculator (js/ratings.js gateCalc; Tools page card, js/views/tools.js) ----
