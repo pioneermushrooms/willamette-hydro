@@ -1458,6 +1458,13 @@
     if (tsCache.at !== sn.fetchedAt) tsCache = { at: sn.fetchedAt, sites: TS.sitesFromSeries(sn.tempSites) };
     return tsCache.sites;
   }
+  // Newest plausible water temperature (js/temptargets.js okTemp: 0–35 °C, no USGS sentinels), or null.
+  function latestTemp(s) {
+    var ok = H.tempTargets && H.tempTargets.okTemp;
+    if (!s || !s.t || !ok) return s ? H.latest(s) : null;
+    for (var i = s.t.length - 1; i >= 0; i--) if (ok(s.v[i])) return { t: s.t[i], v: s.v[i] };
+    return null;
+  }
   function tmdlOnly(code) { return !!(H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0); }
   if (H.tempSurrogate) H.tempSurrogate.setLive(tsSites);
   function loadTempTargets() {
@@ -1499,7 +1506,7 @@
     var none = '<span class="na">—</span>';
     if (via) return cell(none, '', 'Same gauge as ' + via.name + ': see that row');
     if (tmdlOnly(code)) return tmdlCell(code, s);
-    var l = s && H.latest(s);
+    var l = latestTemp(s);
     if (!l) return cell(none, '', 'No water temperature reported');
     var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null;
     if (tg && tg.kind === 'tmdl') tg = null;   // the 2006 TMDL targets are superseded: not shown
@@ -1521,7 +1528,7 @@
   // Shaded by the excess (°C, same tint rule); plain out of season or without 7 days of data. Reading: the release gauge.
   function tmdlCell(code, s0) {
     var none = '<span class="na">—</span>', TT = H.tempTargets, TS = H.tempSurrogate, sg = TT.SURROGATE[code], sn = state.snap;
-    var s = (sn && sn.tempSites && sn.tempSites[sg.release] && sn.tempSites[sg.release].tempC) || s0, l = s && H.latest(s);
+    var s = (sn && sn.tempSites && sn.tempSites[sg.release] && sn.tempSites[sg.release].tempC) || s0, l = latestTemp(s);
     if (!l) return cell(none, '', 'No water temperature reported (USGS ' + sg.release + ')');
     var now = Date.now(), sites = tsSites(), r = sites ? TS.latest(code, sites, now) : null, d = r && r.season ? Math.max(0, r.excess) : null;
     var w = tempTint(d), cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? 'tp-warm' : '');
@@ -2964,6 +2971,7 @@
     }
     var cells = obs.map(function (l) {
       var i = l.t.length - 1;
+      while (i >= 0 && l.v[i] == null) i--;   // a gap at the end (dropped readings): the last real value
       return i < 0 ? '' : cell(l.label.replace(/^Computed inflow$/, 'Inflow'), fmt(l.v[i], def.dec) + ' ' + esc(def.unit) + ' <span class="st-at">' + esc(fmtClock.format(l.t[i]).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(l.t[i]));
     }).join('');
     if (def.key === 'flows') {   // net = latest inflow − latest outflow (+ filling, − drafting)
@@ -2984,7 +2992,7 @@
       sd = Object.assign({}, sd, { lines: sd.lines.map(function (l) { if (l.fc) return l; var lv = l.cls === 'st-out' ? dl.out : dl.inflow, r = withLive(l, lv); return r === l ? l : Object.assign({}, l, { t: r.t, v: r.v }); }) });
     }
     // Each line's newest reading, so a series that reports later (hourly vs 15-min) is visible as such.
-    var lastOf = function (l) { if (l.fc || !l.t.length) return ''; var lt = l.t[l.t.length - 1];
+    var lastOf = function (l) { if (l.fc || !l.t.length) return ''; var li = l.t.length - 1; while (li > 0 && l.v[li] == null) li--; var lt = l.t[li];
       if (l.usgsFrom && lt >= l.usgsFrom) return ' <span class="st-last mono" title="USACE outflow stopped at ' + esc(stamp(l.cwmsLast)) + '; continued from the USGS gage below the dam">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + ' · USGS gage</span>'; return ' <span class="st-last mono" title="Newest reading of this series">' + esc(fmtClock.format(lt).replace(/^24/, '00').slice(0, 5)) + '</span>' + ageChip(lt); };
     // Forecast lines name their issue time and link to the forecaster's page.
     var keyLabel = function (l) {
@@ -3004,7 +3012,7 @@
       ? '<p class="st-msg st-err">Couldn’t load ' + esc(def.label.toLowerCase()) + ': ' + esc(sd.error) + '. <button type="button" class="py-move" data-strip-retry="' + def.key + '">Retry</button></p>'
       : '<p class="na st-msg">not reported for this window</p>', sd.src);
     var vals = [];
-    sd.lines.forEach(function (l) { l.t.forEach(function (t, i) { if (t >= M.start && t <= M.end) vals.push(l.v[i]); }); });
+    sd.lines.forEach(function (l) { l.t.forEach(function (t, i) { if (t >= M.start && t <= M.end && l.v[i] != null) vals.push(l.v[i]); }); });
     if (!vals.length) return wrap('<p class="na st-msg">no readings in this window</p>', sd.src);
     if (def.ref) vals.push(def.ref);
     var band = sd.band && sd.band.segs ? sd.band.segs.filter(function (b) { return b.t1 > M.start && b.t0 < M.end; }) : [];
@@ -3068,7 +3076,8 @@
         return;
       }
       var step = Math.max(1, Math.ceil((i1 - i0 + 1) / 700));
-      for (var i = i0; i <= i1; i += step) d += (d ? 'L' : 'M') + x(l.t[i]).toFixed(1) + ' ' + y(l.v[i]).toFixed(1);
+      // A null value (an impossible reading dropped by js/layers.js) breaks the line: a gap, not a dip.
+      for (var i = i0, pen = false; i <= i1; i += step) { if (l.v[i] == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(l.t[i]).toFixed(1) + ' ' + y(l.v[i]).toFixed(1); pen = true; }
       svg += '<path class="st-line ' + l.cls + '" d="' + d + '"/>';
     });
     var extra = '';

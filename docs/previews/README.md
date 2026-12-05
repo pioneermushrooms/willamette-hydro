@@ -10,6 +10,7 @@ Mock live data built from the real 2026 USGS daily values (data/temptargets/surr
 | Board, October | ![](temp-tsur-board-oct.png) |
 | Hills Creek strip, July / October: dashed = inflow 7DADM + allowance | ![](temp-tsur-strip-hills-creek-jul.png) ![](temp-tsur-strip-hills-creek-oct.png) |
 | Cougar strip, July / October: agency band, unchanged | ![](temp-tsur-strip-cougar-jul.png) ![](temp-tsur-strip-cougar-oct.png) |
+| Fern Ridge strip, October: USGS's stuck −0.1 °C (2–14 Oct) dropped, drawn as a gap; the last real reading is marked old | ![](temp-tsur-strip-fern-ridge-oct.png) |
 | Schedule Temp Δ°C with the 2025 TMDL grades (scores to 25 Nov): Hills Creek +5.0, Green Peter +4.4 | ![](temp-schedule-surrogate.png) |
 
 - **TMDL-only dams** (HCR, LOP, DEX, COT, DOR, BLU, FRN, GPR): Temp cell shaded by the release 7DADM above the inflow

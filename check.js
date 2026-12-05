@@ -1963,22 +1963,28 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     (v, d) => (v == null ? '—' : v.toFixed(d)), (x) => x, () => 'stamp', () => false, { snap }, null, cr);
   const parse = (h) => ({ cls: (h.match(/class="ws-v mono ?([^"]*)"/) || [])[1] || '', tt: +((h.match(/--tt:([\d.]+)/) || [])[1] || 0), v: h.replace(/<[^>]+>/g, ''), title: (h.match(/title="([^"]*)"/) || [])[1] || '' });
   const realNow = Date.now; Date.now = () => NOW;
-  let warm, cool, few, oos, lopVia;
+  let warm, cool, few, oos, lopVia, stuck;
   try {
     warm = parse(mk(snapOf(15.24, 13.04), crit).tempCell('HCR', null, ''));
     cool = parse(mk(snapOf(12.5, 13.04), null).tempCell('HCR', null, ''));
     const s3 = snapOf(15.24, 13.04); s3.tempSites['14144790'].tempC = { t: s3.tempSites['14144790'].tempC.t.slice(-60), v: s3.tempSites['14144790'].tempC.v.slice(-60) }; s3.tempSites['14144900'].tempC = s3.tempSites['14144790'].tempC;
     few = parse(mk(s3, null).tempCell('HCR', null, ''));
     lopVia = mk(snapOf(15, 13), null).tempVia({ code: 'LOP' });
+    const s4 = snapOf(15.24, 13.04), rs = s4.tempSites['14145500'].tempC; rs.v = rs.v.slice(0, -3).concat([-0.1, -0.1, -0.1]);
+    stuck = parse(mk(s4, null).tempCell('HCR', null, ''));
   } finally { Date.now = realNow; }
   Date.now = () => Date.parse('2026-12-03T22:00:00Z');
   try { oos = parse(mk(snapOf(15.24, 13.04), null).tempCell('HCR', null, '')); } finally { Date.now = realNow; }
+  check(stuck.v !== '31.8' && /^Now \d+\.\d °F/.test(stuck.title) && !/31\.8/.test(stuck.title), 'temp sanity: the board cell shows the newest plausible reading, not a stuck −0.1 °C (' + stuck.v + ')');
   check(warm.cls === 'tp-warm' && Math.abs(warm.tt - Math.pow(2.14 / 3, 2)) < 0.02 && warm.v === '59.4' && /^Now 59\.4 °F · Release 7DADM 15\.2 °C vs inflow 13\.0 \+ 0\.06 → \+2\.1 °C \(ODEQ 2025 TMDL\)\nReach limit 16 °C$/.test(warm.title) &&
     cool.cls === '' && cool.tt === 0 && /→ −0\.6 °C/.test(cool.title) && few.cls === '' && /TMDL: fewer than 7 days of data/.test(few.title) && oos.cls === '' && /outside the TMDL season/.test(oos.title) && lopVia === null,
     'temp TMDL: board cell shaded by the release 7DADM above inflow 7DADM + allowance (same (Δ/3)² tint; never red); plain when cooler, with < 7 days of data or out of season; Lookout Point reads its own release gauge — ' + JSON.stringify([warm.title, cool.title]));
   check(/sgr = key === 'temp' && tmdlOnly\(e\.code\) \? H\.tempTargets\.SURROGATE\[e\.code\] : null/.test(laySrc) && /usgs\(sgr\.release, key, start, end\), surSites\(e\.code, start, end\)/.test(laySrc) && /H\.tempSurrogate\.band\(e\.code, x\[1\], start, end\)/.test(laySrc) &&
     /dv\(s, '00010', '00001'\)/.test(laySrc) && /TS\.mergeSites\(out, TS\.liveSites\(\)\)/.test(laySrc) && /H\.tempSurrogate\.setLive\(tsSites\)/.test(appSrc),
     'temp TMDL: the trend strip of a TMDL-only dam reads the release gauge and draws inflow 7DADM + allowance dashed (USGS daily maxima, the live days on top)');
+  check(/v: r\.s\.v\.map\(function \(c\) \{ return okT && !okT\(c\) \? null : H\.cToF\(c\); \}\)/.test(laySrc) &&
+    /if \(l\.v\[i\] == null\) \{ pen = false; continue; \}/.test(appSrc) && /t <= M\.end && l\.v\[i\] != null\) vals\.push/.test(appSrc),
+    'temp sanity: impossible raw readings (TT.okTemp) on the water-temperature strip become nulls, drawn as a gap and left out of the scale (Fern Ridge −0.1 °C, Oct 2026)');
 }
 
 // ---- Water-temperature targets below the dams (js/temptargets.js; fixture data/temptargets/fixture-2026.json) ----
@@ -2028,7 +2034,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   // One year of real data: how often each dam met its target in 2026 (Jan 1 – Nov 30).
   const daysOf = (g) => { const o = {}; g.days.forEach((d, i) => { o[d] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); return o; };
   const sm = {}; Object.keys(TT.DAMS).forEach((c) => { sm[c] = TT.summary(c, daysOf(fx.gauges[TT.DAMS[c].gauge]), '2026-01-01', '2026-11-30', L); });
-  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= 200) && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
+  // FRN: 13 days of an impossible −0.1 °C (USGS 14169000, 2–14 Oct) are missing data, not 'inside target' (19 days without a 7DADM).
+  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= (c === 'FRN' ? 190 : 200)) && sm.FRN.nodata === 19 && Math.round(100 * sm.FRN.met) === 0 && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
     'temp targets (2026): share of days inside the published target — ' + Object.keys(sm).map((c) => c + ' ' + Math.round(100 * sm[c].met) + '%').join(', '));
 }
 
@@ -2467,6 +2474,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const tl = [TT.LINKS.biop, TT.LINKS.tmdl].concat(Object.keys(TT.LINKS.tables).map((k) => TT.LINKS.tables[k]));
   check(!bad.length && tl.every((l) => HOSTS.test(l.url)) && MF.LINKS.trib.url.indexOf('#page=71') > 0 && /#page=52$/.test(WY.SRC_LINKS[0].url) && RA.LINKS.BCL[0].text === 'WFOP 2026 Table NS-3' && RA.linksAt('BCL', Date.UTC(2026, 0, 10))[0].text === 'WFOP 2025 Table NS-3',
     'cited sources: minimum flows, mainstem minimums, ramp limits, water year and temperature targets each carry srcLinks to the source document (NMFS 2024 BiOp, WVS SEIS App. A, 2025 WFOP chapters, 2025 / 2026 WFOP chapters by date, ODEQ TMDL, WBR 2019) with the table page' + (bad.length ? ' — missing: ' + bad.slice(0, 5).join(', ') : ''));
+}
+
+// ---- Impossible water temperatures are missing data (js/temptargets.js okTemp) ----
+{
+  const TT = require('./js/temptargets.js'), zl = require('zlib'), t0 = Date.UTC(2026, 9, 2, 8), Hm = 3600e3;
+  const ser = { t: [], v: [] }; for (let i = 0; i < 24; i++) { ser.t.push(t0 + i * Hm); ser.v.push(i < 12 ? 14 : i < 20 ? -0.1 : i < 22 ? -999999 : 40); }
+  const ds = TT.dailyStats(ser), d = ds['2026-10-02'];
+  check(TT.okTemp(0) && TT.okTemp(22.5) && !TT.okTemp(-0.1) && !TT.okTemp(-999999) && !TT.okTemp(35.1) && !TT.okTemp(NaN) && !TT.okTemp(null) && (!d || (d.min >= 0 && d.max <= 35)),
+    'temp sanity: readings below 0 °C or above 35 °C and USGS sentinels are dropped before daily stats');
+  check(TT.dayMean({ max: 16.9, min: -0.1, mean: 7.2 }) === null && TT.dayMean({ max: 17.5, min: 16.7, mean: 17.2 }) === 17.2 && TT.dayMean({ mean: 12 }) === 12,
+    'temp sanity: a daily mean is dropped when that day\'s minimum is impossible (USGS 14169000, 1 Oct 2026: max 16.9, min −0.1, mean 7.2)');
+  const fx = JSON.parse(zl.gunzipSync(fs.readFileSync(path.join(__dirname, 'data', 'temptargets', 'surrogate-2026.json.gz'))).toString());
+  const oct = []; for (let k = 1; k <= 31; k++) { const r = TT.surrogate('FRN', '2026-10-' + String(k).padStart(2, '0'), fx.sites); if (r && r.season) oct.push(r); }
+  check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

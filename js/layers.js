@@ -169,7 +169,9 @@
         .then(function (r) { return r && r.s && r.s.t.length ? r : ivDaily(site, param, start, end); });
     }
     return p.then(function (r) {
-      if (r.s && param === 'temp') r.s = { t: r.s.t, v: r.s.v.map(H.cToF) };
+      // Impossible readings (below 0 °C or above 35 °C, USGS sentinels; js/temptargets.js okTemp) become gaps.
+      var okT = H.tempTargets && H.tempTargets.okTemp;
+      if (r.s && param === 'temp') r.s = { t: r.s.t, v: r.s.v.map(function (c) { return okT && !okT(c) ? null : H.cToF(c); }) };
       return r;
     });
   }
