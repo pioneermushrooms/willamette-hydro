@@ -1,4 +1,4 @@
-name: probe (temporary) ODEQ 2025 TMDL text
+name: probe (temporary) ODEQ 2025 TMDL text v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -8,13 +8,8 @@ jobs:
     steps:
       - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1 || true
       - run: |
-          get() { curl -sL --max-time 120 -A "Mozilla/5.0" -o "$1.pdf" "$2"; file "$1.pdf" | cut -c1-80; pdftotext -layout "$1.pdf" "$1.txt" 2>/dev/null; wc -l "$1.txt" 2>/dev/null; }
-          get tsd https://ormswd2.synergydcs.com/HPRMWebDrawer/Record/6900954/File/document
-          get eqc https://ormswd2.synergydcs.com/HPRMWebDrawer/Record/6900940/File/document
-          get draft https://www.oregon.gov/deq/rulemaking/Documents/wstTMDLm2TMDL.pdf
-          for f in tsd eqc draft; do
-            echo "##### $f: USACE / dam allocation lines"
-            grep -n -iE "(Detroit|Big Cliff|Lookout Point|Dexter|Cougar|Hills Creek|Fall Creek|Cottage Grove|Dorena|Fern Ridge|Green Peter|Foster|Blue River).{0,80}(allocation|target|°C|degrees|temperature)|(allocation|target).{0,60}(Detroit|Big Cliff|Lookout|Dexter|Cougar|Foster)" $f.txt | head -40
-            echo "##### $f: 2006 dam targets mentions"
-            grep -n -iE "2006.{0,60}(dam|target)|dam (temperature )?target|USACE.{0,40}(allocation|surrogate)|human use allowance|0\.(1|3) ?°C" $f.txt | head -25
-          done
+          curl -sL --max-time 120 -A "Mozilla/5.0" -o d.pdf https://www.oregon.gov/deq/rulemaking/Documents/wstTMDLm2TMDL.pdf; pdftotext -layout d.pdf d.txt
+          echo "##### Table 9.6"; sed -n '1898,1935p' d.txt
+          echo "##### 2290-2420"; sed -n '2290,2420p' d.txt
+          echo "##### reservoir/dam mentions"; grep -n -iE "reservoir|USACE|Corps|dam " d.txt | cut -c1-200 | head -60
+          echo "##### monthly / target"; grep -n -iE "monthly|surrogate|7DADM target|release temperature|outflow temperature|temperature management" d.txt | cut -c1-200 | head -40
