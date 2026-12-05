@@ -1,0 +1,13 @@
+name: probe (temporary) ODEQ 2025 TMDL documents
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://www.oregon.gov/deq/wq/tmdls/pages/tmdlrwillmainstem.aspx https://www.oregon.gov/deq/wq/tmdls/pages/tmdlrwillamette.aspx; do
+            echo "=== $u"
+            curl -sL --max-time 60 -A "Mozilla/5.0" "$u" | grep -oiE 'href="[^"]+\.(pdf|xlsx|zip)"[^>]*>[^<]{0,140}' | sed 's/href="//' | head -80
+          done
