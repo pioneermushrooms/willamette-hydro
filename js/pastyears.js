@@ -177,7 +177,8 @@
       var t = H.history.pacificMidnight(cy, 1, 1) + d * 864e5 + 12 * 3600e3, f = H.history.yearFrac(t, cy);
       if (f >= 1) break;
       var g = TT.get(code, t);
-      out.push({ f: f, lo: g && g.kind === 'agency' && g.lo != null ? g.lo * 9 / 5 + 32 : null, hi: g && g.hi != null ? g.hi * 9 / 5 + 32 : null });
+      if (g && g.kind !== 'agency') g = null;   // only the agency bands: the 2006 TMDL targets are superseded
+      out.push({ f: f, lo: g && g.lo != null ? g.lo * 9 / 5 + 32 : null, hi: g && g.hi != null ? g.hi * 9 / 5 + 32 : null });
     }
     return out;
   }

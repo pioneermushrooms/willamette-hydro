@@ -294,6 +294,12 @@
       var a = prev.stations[st.id] || {}, b = next.stations[st.id] || (next.stations[st.id] = {});
       Object.keys(a).forEach(function (k) { b[k] = H.spliceSeries(a[k], b[k], keepFrom); });
     });
+    // TMDL temperature gauges (snap.tempSites): kept on a failed request, spliced on an incremental one.
+    if (!next.sources.usgs.ok || !next.tempSites) next.tempSites = prev.tempSites || {};
+    else if (next.since) Object.keys(prev.tempSites || {}).forEach(function (s) {
+      var a = prev.tempSites[s] || {}, b = next.tempSites[s] || (next.tempSites[s] = {});
+      ['tempC', 'flow'].forEach(function (k) { b[k] = b[k] ? H.spliceSeries(a[k], b[k], keepFrom) : a[k] || null; });
+    });
     if (!next.sources.bpa.ok && prev.bpa) next.bpa = prev.bpa;
     return next;
   }
@@ -1444,11 +1450,21 @@
 
   // ---- Water temperature against its target (js/temptargets.js) ----------------------------------------
   // Levels for every dam's target are fetched once (CWMS location levels); the board and the trend redraw then.
-  var ttLoad = { started: false, done: false };
+  var ttLoad = { started: false, done: false }, ttCrit = null, tsCache = { at: null, sites: null };
+  // Daily max temperature / mean flow per TMDL gauge from the live snapshot (js/tempsurrogate.js), once per fetch.
+  function tsSites() {
+    var sn = state.snap, TS = H.tempSurrogate;
+    if (!sn || !sn.tempSites || !TS) return null;
+    if (tsCache.at !== sn.fetchedAt) tsCache = { at: sn.fetchedAt, sites: TS.sitesFromSeries(sn.tempSites) };
+    return tsCache.sites;
+  }
+  function tmdlOnly(code) { return !!(H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0); }
+  if (H.tempSurrogate) H.tempSurrogate.setLive(tsSites);
   function loadTempTargets() {
     var TT = H.tempTargets;
     if (!TT || ttLoad.started) return;
     ttLoad.started = true;
+    if (TT.loadCriteria) TT.loadCriteria().then(function (c) { ttCrit = c; if (c) renderList(); });
     TT.load().then(function () {
       ttLoad.done = true;
       if (L && L._clear) L._clear();
@@ -1467,7 +1483,7 @@
   // Tint weight 0..1: (|Δ| / 3 °C)², so ~1 °C off is barely tinted and 3 °C or more is full colour.
   function tempTint(d) { return d == null ? 0 : Math.min(1, Math.pow(Math.abs(d) / 3, 2)); }
   // Lookout Point / Detroit: their water reaches the gauge below Dexter / Big Cliff, shown on that row.
-  function tempVia(p) { var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
+  function tempVia(p) { if (tmdlOnly(p.code)) return null; var TT = H.tempTargets, v = TT && TT.DAMS[p.code] && TT.DAMS[p.code].via; return v ? H.projects.filter(function (x) { return x.code === v; })[0] || null : null; }
   function tempRange(tg) { return bandText(tg.kind === 'agency' ? tg.lo : null, tg.hi) + ' °C'; }
 
   // Board cell: the live reading in °F, its text shaded by degrees off the target (amber warm, blue cold; red only when
@@ -1482,15 +1498,36 @@
   function tempCell(code, s, siteLabel, via) {
     var none = '<span class="na">—</span>';
     if (via) return cell(none, '', 'Same gauge as ' + via.name + ': see that row');
+    if (tmdlOnly(code)) return tmdlCell(code, s);
     var l = s && H.latest(s);
     if (!l) return cell(none, '', 'No water temperature reported');
-    var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null, st = TT && tg ? TT.status(code, s, now) : null;
+    var now = Date.now(), TT = H.tempTargets, tg = TT ? TT.get(code, now) : null;
+    if (tg && tg.kind === 'tmdl') tg = null;   // the 2006 TMDL targets are superseded: not shown
+    var st = TT && tg ? TT.status(code, s, now) : null;
     var dF = function (c) { return fmt(H.cToF(c), 1) + ' °F'; }, d = tempDelta(tg, l.v), w = tempTint(d);
     var cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? (tg.kind === 'agency' && d > 2 && tempRedSeason(now) ? 'tp-crit' : 'tp-warm') : d < 0 ? 'tp-cold' : '');
     var line1 = 'Now ' + dF(l.v) + ' · ' + (tg ? (d ? fmt(Math.abs(d), 1) + ' °C ' + (d > 0 ? 'above' : 'below') + ' target ' : 'within target ') + tempRange(tg)
       : TT && !ttLoad.done && TT.DAMS[code] ? 'target loading' : 'no target' + (TT && TT.DAMS[code] ? ' today' : ''));
     var line2 = [st && st.sevenDadm != null ? '7-day avg max ' + dF(st.sevenDadm) : '', st && st.dailyMean != null ? 'daily mean ' + dF(st.dailyMean) : ''].filter(Boolean).join(' · ');
+    // Agency-band dams: the 2025 TMDL comparison and the reach criterion as extra lines (not judged here).
+    var TS = H.tempSurrogate, sur = TS && TT && TT.SURROGATE && TT.SURROGATE[code] && tsSites() ? TS.latest(code, tsSites(), now) : null;
+    if (sur && sur.season) line2 += (line2 ? '\n' : '') + TS.surText(sur);
+    var cr = TS && TT && TT.criterion && ttCrit ? TS.critText(TT.criterion(code, now, ttCrit), ttCrit) : '';
+    if (cr) line2 += (line2 ? '\n' : '') + cr;
     return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + (line2 ? '\n' + line2 : '')) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
+  }
+
+  // TMDL-only dams (2025 Oregon TMDL): the release 7DADM vs the inflow 7DADM + the dam's allowance, within its season.
+  // Shaded by the excess (°C, same tint rule); plain out of season or without 7 days of data. Reading: the release gauge.
+  function tmdlCell(code, s0) {
+    var none = '<span class="na">—</span>', TT = H.tempTargets, TS = H.tempSurrogate, sg = TT.SURROGATE[code], sn = state.snap;
+    var s = (sn && sn.tempSites && sn.tempSites[sg.release] && sn.tempSites[sg.release].tempC) || s0, l = s && H.latest(s);
+    if (!l) return cell(none, '', 'No water temperature reported (USGS ' + sg.release + ')');
+    var now = Date.now(), sites = tsSites(), r = sites ? TS.latest(code, sites, now) : null, d = r && r.season ? Math.max(0, r.excess) : null;
+    var w = tempTint(d), cls = (isStale(l.t) ? 'is-stale ' : '') + (d > 0 ? 'tp-warm' : '');
+    var line1 = 'Now ' + fmt(H.cToF(l.v), 1) + ' °F · ' + (!r ? 'TMDL: fewer than 7 days of data' : r.season === false ? 'outside the TMDL season' : TS.surText(r));
+    var cr = TT.criterion && ttCrit ? TS.critText(TT.criterion(code, now, ttCrit), ttCrit) : '';
+    return '<span class="ws-v mono' + (cls ? ' ' + cls.trim() : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(line1 + (cr ? '\n' + cr : '')) + '">' + fmt(H.cToF(l.v), 1) + '</span>';
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }

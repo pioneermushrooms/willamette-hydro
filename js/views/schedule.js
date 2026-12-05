@@ -138,10 +138,11 @@
   // dams run warm most of the season. Shaded like the board's Temp column: (|Δ| / 3 °C)², text colour only.
   function lastTemp(code) {
     var d = st.scores && st.scores.days, i = d ? d.length - 1 : -1;
-    for (; i >= 0; i--) { var g = d[i].temp && d[i].temp[code]; if (g && g.d != null) return { date: d[i].date, g: g }; }
+    // Grades against the 2006 TMDL targets (k 'tmdl') are not shown: those targets were superseded in 2024–25.
+    for (; i >= 0; i--) { var g = d[i].temp && d[i].temp[code]; if (g && g.d != null && g.k !== 'tmdl') return { date: d[i].date, g: g }; }
     return null;
   }
-  function tempSum(code) { var s30 = st.scores && st.scores.summary && st.scores.summary.d30; return s30 && s30.temp ? s30.temp[code] || null : null; }
+  function tempSum(code) { var s30 = st.scores && st.scores.summary && st.scores.summary.d30, t = s30 && s30.temp ? s30.temp[code] || null : null; return t && t.kind === 'tmdl' ? null : t; }
   function tempSumText(t) {
     return 'warm ' + Math.round(100 * t.warm) + '% · cold ' + Math.round(100 * t.cold) + '% of days' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C off' : '');
   }
@@ -149,7 +150,7 @@
     var x = lastTemp(code), dd0 = st.scores && st.scores.days && st.scores.days.length ? st.scores.days[st.scores.days.length - 1].date : null;
     // Older than a week before the latest graded day: out of season (TMDL targets end in November) -> no figure.
     if (x && dd0 && Date.parse(dd0) - Date.parse(x.date) > 7 * 864e5) return '<span class="na" title="' + esc('No target now (last ' + md(x.date) + ': ' + signed(x.g.d, 1) + ' °C)') + '">—</span>';
-    if (!x) return '<span class="na" title="No temperature target">—</span>';
+    if (!x) return '<span class="na" title="' + (H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0 ? 'Not graded here: see the board (2025 TMDL)' : 'No temperature target') + '">—</span>';
     var dd = x.g.d, w = Math.min(1, Math.pow(Math.abs(dd) / 3, 2)), t = tempSum(code), ts = t ? tempSumText(t) : '';
     var tip = md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above target' : dd < 0 ? fmt(-dd, 1) + ' °C below target' : 'within target') + (ts ? '\nLast 30 days: ' + ts : '');
     return '<span class="sc3-tc mono' + (dd > 0 ? ' tp-warm' : dd < 0 ? ' tp-cold' : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(tip) + '">' + (dd ? signed(dd, 1) : '0') + '</span>';

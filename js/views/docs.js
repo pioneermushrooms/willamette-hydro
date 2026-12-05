@@ -31,7 +31,9 @@
         ['Willamette mainstem and major tributaries temperature TMDL (Oregon DEQ, 2025)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillmainstem.aspx',
           'Adopted May 2025 as an amendment: the mainstem, Santiam, Middle Fork below Dexter and Coast Fork below Cottage Grove.'],
         ['2006 Willamette Basin TMDL (Oregon DEQ)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx',
-          'Source of the monthly dam targets USACE publishes in CWMS (ODEQ-2006TMDL-Target). Superseded, but still the only published monthly numbers, so the site shows them labelled “superseded 2024–25”.']
+          'Source of the monthly dam targets USACE still publishes in CWMS (ODEQ-2006TMDL-Target). Superseded in 2024–25, so the site no longer shows or judges them.'],
+        ['How this site compares water temperature', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx',
+          'Dams with a BiOp / USACE band (Detroit–Big Cliff, Cougar, Foster, Fall Creek): judged against that band. The others (Hills Creek, Lookout Point, Dexter, Cottage Grove, Dorena, Blue River, Fern Ridge, Green Peter): the 2025 TMDL rule, release 7DADM at the gauge below the dam vs the flow-weighted 7DADM of the gauges above the reservoir plus the dam’s allowance, in the dam’s season; at least 7 days of data are needed. Not modelled: the warming the reach would have without the dam. Tooltips also give the state criterion for the reach (13 °C while spawning, otherwise 16 or 18 °C, OAR 340-041-0028).']
       ]
     },
     {

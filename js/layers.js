@@ -224,8 +224,15 @@
           .then(function (r) { var o = one(r, 'Tailwater (' + e.tail.name + ')', 'st-gh', 'USACE CWMS ' + e.tail.series + ' (' + e.name + ' releases into ' + e.tail.name + ')'); return o; });
       } else p = Promise.resolve({ lines: [], src: 'No public gage height below ' + e.name + '.' });
     } else if (res && (key === 'temp' || key === 'turb')) {
-      var bd = belowSite(e.code, key);
-      p = bd ? usgs(bd.site, key, start, end).then(function (r) { return withBand(one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]), key, e.code, start, end); })
+      var bd = belowSite(e.code, key), sgr = key === 'temp' && tmdlOnly(e.code) ? H.tempTargets.SURROGATE[e.code] : null;
+      if (sgr) {
+        // TMDL-only dams: the release gauge, and the inflow 7DADM + allowance as the dashed target.
+        p = Promise.all([usgs(sgr.release, key, start, end), surSites(e.code, start, end)]).then(function (x) {
+          var o = one(x[0], 'Water temp', 'st-a', 'USGS ' + sgr.release + ' (release), ' + PCODE[key]), b = H.tempSurrogate.band(e.code, x[1], start, end);
+          if (b) { o.band = b; o.src += '; dashed: target (7DADM), ' + b.src; }
+          return o;
+        });
+      } else p = bd ? usgs(bd.site, key, start, end).then(function (r) { return withBand(one(r, key === 'temp' ? 'Water temp' : 'Turbidity', 'st-a', 'USGS ' + bd.site + ' ' + bd.name + ', ' + PCODE[key]), key, e.code, start, end); })
         : Promise.resolve({ lines: [], src: 'No USGS gage below ' + e.name + ' is configured on this site.' });
     } else if (res && key === 'tdg') {
       p = TDG[e.code] ? cwms({ name: TDG[e.code], unit: '%' }, start, end).then(function (r) { return one(r, 'TDG', 'st-a', 'USACE CWMS ' + TDG[e.code]); })
@@ -263,7 +270,7 @@
     var segs = [], src = '', metric = '', PST = 8 * HOUR;
     for (var d = Math.floor((start - PST) / DAY) * DAY + PST; d < end; d += DAY) {
       var g = TT.get(code, d + DAY / 2);
-      if (!g || (g.lo == null && g.hi == null)) continue;
+      if (!g || g.kind === 'tmdl' || (g.lo == null && g.hi == null)) continue;   // the 2006 TMDL targets are superseded: not shown
       var lo = g.lo == null || g.kind === 'tmdl' ? null : H.cToF(g.lo), hi = g.hi == null ? null : H.cToF(g.hi);
       var a = Math.max(d, start), b = Math.min(d + DAY, end), last = segs[segs.length - 1];
       if (last && last.t1 === a && last.lo === lo && last.hi === hi) last.t1 = b;
@@ -271,6 +278,29 @@
       src = g.src || src; metric = g.metric || metric;
     }
     return segs.length ? { segs: segs, metric: metric, src: src } : null;
+  }
+
+  function tmdlOnly(code) { return !!(H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0 && H.tempTargets && H.tempTargets.SURROGATE); }
+  /*
+   * TMDL-only dams (js/tempsurrogate.js): daily max water temperature at the release and inflow gauges over
+   * [start − 8 d, end] (USGS daily values; mean flow too where several gauges feed the reservoir), with the live
+   * snapshot's days on top. Resolves { site: { tmax, q } }.
+   */
+  function surSites(code, start, end) {
+    var TS = H.tempSurrogate, sg = H.tempTargets.SURROGATE[code], sites = TS.sitesOf(code), multi = sg.up.length > 1, from = start - 8 * DAY;
+    var dv = function (site, pc, stat) {
+      return H.usgsFetch({ sites: [site], codes: [pc], daily: true, stat: stat, start: from, end: end }, 45000)
+        .then(function (j) { return H.history.parseUsgs(j, true)[pc] || null; }, function () { return null; });
+    };
+    return Promise.all(sites.map(function (s) { return Promise.all([dv(s, '00010', '00001'), multi && s !== sg.release ? dv(s, '00060', '00003') : null]); }))
+      .then(function (rs) {
+        var out = {};
+        rs.forEach(function (r, i) {
+          var o = out[sites[i]] = { tmax: {}, q: {} };
+          [[r[0], 'tmax'], [r[1], 'q']].forEach(function (x) { if (x[0]) x[0].t.forEach(function (t, k) { o[x[1]][TS.dayKey(t - HOUR)] = x[0].v[k]; }); });
+        });
+        return TS.mergeSites(out, TS.liveSites());
+      });
   }
 
   // Water temperature strips: the target band (drawn dashed) where one applies.

@@ -5,6 +5,9 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Review the 2025 TMDL water-temperature display (branch `claude/ui-temp-surrogate`; previews in docs/previews/README.md) — (area: owner)
+- [ ] Schedule Temp Δ°C: re-grade the TMDL-only dams with the 2025 rule (TT.surrogate) in scripts/schedule-score.js; the view hides 2006-based grades until then — (area: schedule)
+- [ ] USGS 14169000 (Fern Ridge release) reports −0.1 °C daily maxima from 2 Oct 2026 (sensor out of water?): reject impossible temperatures (< 0 °C) in TT.surrogate / dailyStats — (area: data)
 - [ ] Review the Tools page (one page for Tables + Calculator, calculator cards; includes the gate-match work; branch `claude/ui-tools`) — (area: owner)
 - [ ] Review the alert settings page (branch `claude/ui-alerts-setup`; previews in docs/previews/README.md); the config schema needs the data session's agreement and alerts.js reading defaults / overrides / net / netAccel — (area: owner, data)
 - [ ] Review Past years: water temp (with target), gage height, turbidity, LOP release / DEX inflow est., snowpack strips and the water-supply class per year (branch `claude/ui-pastyears-metrics`; previews in docs/previews/README.md) and decide whether to merge — (area: owner)

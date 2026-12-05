@@ -183,6 +183,11 @@
   // Water temperature only (00010) where the dam has no below-dam discharge gage in BELOW_GAGE: Green Peter releases
   // into Foster, and its outlet gauge reports temperature (js/temptargets.js DAMS.GPR.gauge).
   var TEMP_GAGE = { GPR: { site: '14186200', short: 'GPRO', name: 'Middle Santiam blw Green Peter Dam' } };
+  // Gauges of the 2025 TMDL temperature comparison (release below each dam, inflow above it; js/temptargets.js
+  // SURROGATE): water temperature and flow in the live batch, kept per site in snap.tempSites.
+  var TEMP_SITES = ['14144790', '14144900', '14145500', '14148000', '14149011', '14150000', '14150250', '14150290', '14151000', '14152500',
+    '14153500', '14154500', '14155500', '14159200', '14159500', '14161100', '14161500', '14162200', '14166500', '14169000', '14178000',
+    '14179000', '14180520', '14181500', '14185000', '14185800', '14185900', '14186200', '14187200'];
 
   projects.forEach(function (p) {
     var c = p.code;
@@ -437,7 +442,9 @@
   function usgsSites() {
     return stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
       .concat(projects.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
-      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }));
+      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }))
+      .reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, [])
+      .concat(TEMP_SITES).reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, []);
   }
   // Legacy WaterServices URL for the live request (kept for the toggle, the tests and the Sources page).
   function usgsUrl(days, hours) {
@@ -600,7 +607,7 @@
     if (opts.since) begin = Math.max(begin, opts.since);
     var snap = {
       startedAt: now, fetchedAt: null, since: opts.since || null,
-      stations: {}, projects: {}, bpa: null,
+      stations: {}, projects: {}, tempSites: {}, bpa: null,
       sources: {
         usgs: { ok: false, error: null, series: 0 },
         cwms: { ok: 0, failed: 0, empty: 0, errors: [] },
@@ -630,6 +637,8 @@
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
         snap.projects[p.id].gageHt = (parsed[p.gage.site] || {}).stage || null;   // gage height (ft), same gage
       });
+      // TMDL temperature gauges: water temperature and flow per site.
+      TEMP_SITES.forEach(function (s) { var x = parsed[s] || {}; snap.tempSites[s] = { tempC: x.tempC || null, flow: x.flow || null }; });
       snap.sources.usgs.ok = true;
     }, function (err) {
       stations.forEach(function (st) { snap.stations[st.id] = {}; });
@@ -830,6 +839,7 @@
       disclaimer: 'Not an official agency site; not affiliated with USGS, USACE or BPA.'
     },
     SETTINGS: SETTINGS,
+    TEMP_SITES: TEMP_SITES,
     // Shared HTTP helper for the other modules (js/cwms-levels.js, js/nwps.js).
     http: { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/' },
     PARAM: PARAM,
