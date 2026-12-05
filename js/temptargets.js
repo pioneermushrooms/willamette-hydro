@@ -78,6 +78,32 @@
       note: 'Not operated for downstream temperature (2025 WFOP ch. 3).' }
   };
   var TMDL_SUFFIX = 'Temp-Water.Inst.0.ODEQ-2006TMDL-Target';
+  /*
+   * 2025 TMDL surrogate measure (Willamette Subbasins TMDL, amended May 2025, §9.1.5.1): just below the dam the release
+   * 7DADM should not exceed the 7DADM entering the reservoir (flow-weighted over the inflowing streams). Not modelled:
+   * the warming or cooling the reach would have without the dam. Per dam:
+   *   release  USGS gauge just below the dam (compliance point)
+   *   up       USGS gauges above the reservoir [{ site, area (sq mi) }]; area weights when a flow is missing
+   *   hua      the dam's assigned portion of the 0.3 °C human use allowance (USACE hydropower projects: NPDES wasteload
+   *            allocations, TMDL Table 9-12 / WLA table; others: "dam and reservoir operations", Tables 9-1–9-11)
+   *   season   allocation period [MM-DD, MM-DD] (the WLA period; others the Table 5-1 critical period below the dam)
+   */
+  var SURROGATE = {
+    HCR: { release: '14145500', up: [{ site: '14144790', area: 221 }, { site: '14144900', area: 52.7 }], hua: 0.06, season: ['05-01', '11-30'] },
+    LOP: { release: '14149011', up: [{ site: '14148000', area: 924 }], hua: 0.06, season: ['05-01', '11-15'] },
+    DEX: { release: '14150000', up: [{ site: '14149011', area: 991 }], hua: 0.001, season: ['04-01', '11-15'] },
+    FAL: { release: '14151000', up: [{ site: '14150290', area: 110 }, { site: '14150250', area: 29.8 }], hua: null, season: ['04-01', '11-15'] },
+    COT: { release: '14153500', up: [{ site: '14152500', area: 72.1 }], hua: null, season: ['04-01', '11-15'] },
+    DOR: { release: '14155500', up: [{ site: '14154500', area: 211 }], hua: null, season: ['04-01', '11-15'] },
+    CGR: { release: '14159500', up: [{ site: '14159200', area: 160 }], hua: 0.01, season: ['05-01', '10-31'] },
+    BLU: { release: '14162200', up: [{ site: '14161100', area: 45.8 }, { site: '14161500', area: 24.1 }], hua: null, season: ['05-01', '11-15'] },
+    FRN: { release: '14169000', up: [{ site: '14166500', area: 89.3 }], hua: null, season: ['04-01', '11-15'] },
+    DET: { release: '14180520', up: [{ site: '14178000', area: 216 }, { site: '14179000', area: 108 }], hua: 0.10, season: ['05-01', '10-31'] },
+    BCL: { release: '14181500', up: [{ site: '14180520', area: 438 }], hua: 0.004, season: ['04-01', '11-15'] },
+    GPR: { release: '14186200', up: [{ site: '14185800', area: 104 }, { site: '14185900', area: 99.2 }], hua: 0.10, season: ['05-01', '11-30'] },
+    FOS: { release: '14187200', up: [{ site: '14185000', area: 174 }, { site: '14186200', area: 273 }], hua: 0.003, season: ['04-01', '11-15'] }
+  };
+
   var WARN_C = 0.5;   // within 0.5 °C inside a limit -> 'warn'
 
   // CWMS locations whose levels get() needs for a project.
@@ -233,5 +259,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, SURROGATE: SURROGATE, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });
