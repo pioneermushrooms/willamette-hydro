@@ -2327,6 +2327,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
+// ---- Cited sources link to the document: every rule-table citation carries srcLinks [{ text, url (https) }] ----
+{
+  const MF = require('./js/minflows.js'), RA = require('./js/ramps.js'), WY = require('./js/wateryear.js'), TT = require('./js/temptargets.js');
+  const HOSTS = /^https:\/\/(www\.fisheries\.noaa\.gov|www\.bpa\.gov|public\.crohms\.org|www\.oregon\.gov)\//, bad = [];
+  const ok = (r, what) => { if (!r) return; if (!r.src || !Array.isArray(r.srcLinks) || !r.srcLinks.length || !r.srcLinks.every((l) => l && l.text && HOSTS.test(l.url))) bad.push(what); };
+  for (let m = 0; m < 12; m++) {
+    const t = Date.UTC(2026, m, 15, 20);
+    Object.keys(MF.PROJECT).forEach((c) => { ok(MF.projectMin(c, t, true), 'minflows ' + c); ok(MF.projectMin(c, t, false), 'minflows ' + c + ' low'); });
+    ['low', 'mid', 'high'].forEach((k) => ok(MF.mainstemMin(t, k), 'mainstem ' + m + ' ' + k));
+    ok(WY.season(t, () => 1.1e6, () => 0.7), 'water year ' + m);
+  }
+  Object.keys(RA.RULES).forEach((c) => { [100, 5000, 20000].forEach((q) => ok(RA.describe(c, q, null, Date.UTC(2026, 6, 1, 20)), 'ramps ' + c + ' ' + q)); ok(RA.get(c), 'ramp default ' + c); });
+  const tl = [TT.LINKS.biop, TT.LINKS.tmdl].concat(Object.keys(TT.LINKS.tables).map((k) => TT.LINKS.tables[k]));
+  check(!bad.length && tl.every((l) => HOSTS.test(l.url)) && MF.LINKS.trib.url.indexOf('#page=71') > 0 && /#page=52$/.test(WY.SRC_LINKS[0].url) && RA.LINKS.BCL[0].text === 'WFOP 2025 Table NS-3',
+    'cited sources: minimum flows, mainstem minimums, ramp limits, water year and temperature targets each carry srcLinks to the source document (NMFS 2024 BiOp, WVS SEIS App. A, 2025 WFOP chapters, ODEQ TMDL, WBR 2019) with the table page' + (bad.length ? ' — missing: ' + bad.slice(0, 5).join(', ') : ''));
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

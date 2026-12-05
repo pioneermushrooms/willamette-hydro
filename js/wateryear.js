@@ -36,6 +36,8 @@
     BLU: [1180, 1350], FRN: [353, 373.5], GPR: [922, 1010], FOS: [613, 637], DET: [1450, 1563.5] };
   var SRC = 'WVS Final SEIS (2025) App. A Table 2-12 (2008 BiOp RPA 2.3): mid-May system storage < 0.90 MAF deficit, 0.90–1.19 insufficient, 1.20–1.48 adequate, > 1.48 abundant; storage summed here from the 11 storage reservoirs (USACE does not publish the designation as data)';
 
+  var SRC_LINKS = [{ text: 'WVS Final SEIS (2025) App. A Table 2-12', url: 'https://www.bpa.gov/-/media/Aep/efw/nepa/active/willamette-valley-system-eis/final-supp/WVS_Final_SEIS_Appendix-A.pdf#page=52' }];   // verified 2026-12-05
+
   function designate(af) { if (af == null || !isFinite(af)) return null; for (var i = 0; i < THRESH.length; i++) if (af >= THRESH[i][0]) return THRESH[i][1]; return 'deficit'; }
   function tier(d) { return TIER[d] || 'mid'; }
 
@@ -68,23 +70,23 @@
   /*
    * Designation in force at t. storageAt(t) -> ac-ft (system storage at a time, or null); ruleShareAt(t) -> the
    * system storage the rule curves hold at t as a share of capacity (for the provisional projection; optional).
-   * -> { designation, tier, af (mid-May storage, actual or projected), status: 'final' | 'provisional' | 'none', year, src }
+   * -> { designation, tier, af (mid-May storage, actual or projected), status: 'final' | 'provisional' | 'none', year, src, srcLinks }
    */
   function season(t, storageAt, ruleShareAt) {
     var p = pdate(t), y = p.y;
-    if (p.md < 401 || p.md > 1031) return { designation: null, tier: 'mid', af: null, status: 'none', year: y, src: 'No conservation season (1 Nov – 31 Mar): navigation minimums apply.' };
+    if (p.md < 401 || p.md > 1031) return { designation: null, tier: 'mid', af: null, status: 'none', year: y, src: 'No conservation season (1 Nov – 31 Mar): navigation minimums apply.', srcLinks: SRC_LINKS };
     var mid = Date.UTC(y, 4, 10, 20), end = Date.UTC(y, 4, 20, 20);
     if (t >= end) {
       var s = 0, k = 0;
       for (var a = mid; a <= end; a += DAY) { var v = storageAt(a); if (v != null) { s += v; k++; } }
       var af = k ? s / k : null, d = designate(af);
-      return { designation: d, tier: tier(d), af: af == null ? null : Math.round(af), status: d ? 'final' : 'none', year: y, src: SRC };
+      return { designation: d, tier: tier(d), af: af == null ? null : Math.round(af), status: d ? 'final' : 'none', year: y, src: SRC, srcLinks: SRC_LINKS };
     }
     var now = storageAt(t), share = ruleShareAt ? ruleShareAt(t) : null, capTot = 1600000;
     var proj = now == null ? null : share && share > 0.05 ? Math.min(capTot, now / share) : now;
     var dp = designate(proj);
-    return { designation: dp, tier: tier(dp), af: proj == null ? null : Math.round(proj), status: dp ? 'provisional' : 'none', year: y, src: SRC + '; before 20 May projected from storage now as a share of the rule-curve storage' };
+    return { designation: dp, tier: tier(dp), af: proj == null ? null : Math.round(proj), status: dp ? 'provisional' : 'none', year: y, src: SRC + '; before 20 May projected from storage now as a share of the rule-curve storage', srcLinks: SRC_LINKS };
   }
 
-  return { THRESH: THRESH, TIER: TIER, RULE_RANGE: RULE_RANGE, SRC: SRC, designate: designate, tier: tier, projectStorage: projectStorage, capacity: capacity, systemStorage: systemStorage, season: season };
+  return { THRESH: THRESH, TIER: TIER, RULE_RANGE: RULE_RANGE, SRC: SRC, SRC_LINKS: SRC_LINKS, designate: designate, tier: tier, projectStorage: projectStorage, capacity: capacity, systemStorage: systemStorage, season: season };
 });

@@ -38,6 +38,19 @@
 
   var HOUR = 3600e3;
   var WFOP = '2025 Willamette Fish Operations Plan', SEIS = 'WVS Final SEIS (2025) App. A Tables 2-15–2-17';
+  // Source documents (verified 2026-12-05), with the page of each table: srcLinks beside src.
+  var WF = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2025/final/2025%20WFOP%20Chapter%20', BIOP_URL = 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf';
+  var L_SEIS = { text: 'SEIS App. A Tables 2-15–2-17', url: 'https://www.bpa.gov/-/media/Aep/efw/nepa/active/willamette-valley-system-eis/final-supp/WVS_Final_SEIS_Appendix-A.pdf#page=55' }, L_BIOP = { text: 'NMFS 2024 BiOp', url: BIOP_URL };
+  var wf = function (text, ch, page) { return { text: text, url: WF + ch + '.pdf' + (page ? '#page=' + page : '') }; };
+  var CH = { NS: '2%20North%20Santiam', SS: '3%20South%20Santiam', MCK: '4%20McKenzie', MFW: '5%20MF%20Willamette' };
+  var LINKS = {
+    HCR: [wf('WFOP 2025 Table MFW-2', CH.MFW, 11), L_SEIS], LOP: [wf('WFOP 2025 Middle Fork chapter', CH.MFW)],
+    DEX: [wf('WFOP 2025 Table MFW-4', CH.MFW, 13), L_SEIS, L_BIOP], FAL: [wf('WFOP 2025 Table MFW-3', CH.MFW, 13), L_SEIS],
+    COT: [L_SEIS], DOR: [L_SEIS], FRN: [L_SEIS],
+    CGR: [wf('WFOP 2025 Table MCK-2', CH.MCK, 9), L_SEIS], BLU: [wf('WFOP 2025 Table MCK-3', CH.MCK, 9), L_SEIS],
+    GPR: [wf('WFOP 2025 South Santiam chapter', CH.SS)], FOS: [wf('WFOP 2025 Table SS-3', CH.SS, 8), L_SEIS, L_BIOP],
+    DET: [wf('WFOP 2025 North Santiam chapter', CH.NS)], BCL: [wf('WFOP 2025 Table NS-3', CH.NS, 8), L_SEIS, L_BIOP]
+  };
   var LOW_FT = { downNight: [[0, 0.1, 'ft']], downDay: [[0, 0.2, 'ft']] };
   var HIGH_UP = [[0, 500, 'cfs'], [1000, 1000, 'cfs'], [3000, 1500, 'cfs']];
 
@@ -228,7 +241,7 @@
   function describe(code, q, stage, t) {
     var r = RULES[code];
     if (!r) return null;
-    if (r.unrestricted) return { text: 'no limit at the dam (' + (r.note || 're-regulated below') + ')', src: r.src, unrestricted: true };
+    if (r.unrestricted) return { text: 'no limit at the dam (' + (r.note || 're-regulated below') + ')', src: r.src, srcLinks: LINKS[code], unrestricted: true };
     var f = function (dir, night) {
       var l = limit(code, q, dir, night ? null : Date.UTC(2026, 6, 1, 20), stage, { night: night });
       if (!l.band) return dir === 'up' ? 'not published' : 'none';
@@ -238,11 +251,11 @@
     var regime = q >= r.threshold && r.high ? 'flood season (≥ ' + r.threshold.toLocaleString('en-US') + ' cfs)' : 'below ' + r.threshold.toLocaleString('en-US') + ' cfs';
     var dn = f('down', true), dd = f('down', false);
     return { text: 'down ' + (dn === dd ? dn : dn + ' night, ' + dd + ' day') + ' · up ' + f('up', true) + ' — ' + regime + (r.gage ? ' at ' + r.gageName.split(' · ')[0] : ''),
-      src: r.src, note: r.note || null, gage: r.gage || null, isDayNow: t != null ? isDay(t) : null };
+      src: r.src, srcLinks: LINKS[code], note: r.note || null, gage: r.gage || null, isDayNow: t != null ? isDay(t) : null };
   }
 
   /*
-   * Default ramp limits for the Calculator: get(code[, t]) -> { up, down, unit: 'cfs' | 'ft', src } or null.
+   * Default ramp limits for the Calculator: get(code[, t]) -> { up, down, unit: 'cfs' | 'ft', src, srcLinks: [{ text, url }] } or null.
    * The normal-operation (fish-protection) limits just below the project's threshold flow; down = the night
    * rate (the binding one for a ramp that runs through a night), downDay the daytime rate. unit 'ft' where the
    * rule is in gage height at the gage below the dam (the Calculator's RAMP_GAGE sites); cfs otherwise. Where
@@ -262,11 +275,11 @@
     if (u && (u[2] === 'ft') === (unit === 'ft')) up = u[1];
     else if (u && unit === 'ft' && low.upFtApprox) { up = low.upFtApprox; upNote = '; up ' + u[1] + ' cfs/hr ≈ ' + low.upFtApprox + ' ft/hr'; }
     var downDay = dd && (dd[2] === 'ft') === (unit === 'ft') ? dd[1] : null;
-    return { up: up, down: dn[1], unit: unit, src: r.cite + (unit === 'ft' ? ' · night rate at ' + r.gageName.split(' · ')[0] : ' · night rate') + upNote + (up == null ? '; no published up limit' : ''),
+    return { up: up, down: dn[1], unit: unit, src: r.cite + (unit === 'ft' ? ' · night rate at ' + r.gageName.split(' · ')[0] : ' · night rate') + upNote + (up == null ? '; no published up limit' : ''), srcLinks: LINKS[code],
       downDay: downDay, threshold: r.threshold, gage: r.gage || null, upCfs: u && u[2] === 'cfs' ? u[1] : null,
       daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null }, note: r.note || null };
   }
 
-  return { RULES: RULES, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe, get: get,
+  return { RULES: RULES, LINKS: LINKS, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe, get: get,
     stage: stageModel };
 });

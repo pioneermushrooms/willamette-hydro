@@ -12,3 +12,4 @@ WY.SRC_LINKS.forEach((l) => set.add(l.url));
     } catch (e) { console.log('URL ERR ' + u + ' ' + e.message); }
   }
 })();
+// run 2

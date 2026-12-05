@@ -39,6 +39,11 @@
   var DAY = 864e5, PST = 8 * 3600e3;
   var BIOP = '2024 NMFS BiOp Table 4.1-2 (daily average)';
   var TMDL = 'ODEQ 2006 Willamette Basin TMDL dam target (CWMS level)';
+  // Source documents (verified 2026-12-05): srcLinks beside src. Table 4.1-2 was not found in the BiOp text (link without page).
+  var WF = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2025/final/2025%20WFOP%20Chapter%20';
+  var L_BIOP = { text: '2024 NMFS BiOp', url: 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf' }, L_TMDL = { text: 'ODEQ 2006 Willamette Basin TMDL', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx' };
+  var L_TABLE = { 'SF McKenzie column; 2025 WFOP Table MCK-4': { text: 'WFOP 2025 Table MCK-4', url: WF + '4%20McKenzie.pdf#page=11' },
+    'North Santiam column; 2025 WFOP Table NS-4': { text: 'WFOP 2025 Table NS-4', url: WF + '2%20North%20Santiam.pdf#page=11' } };
 
   // gauge: USGS site below the dam with water temperature (00010). band: { loc, max, min, table } (CWMS location + level
   // suffixes for the agency band); tmdl: CWMS location carrying the TMDL level; ref: reference bands (not judged).
@@ -106,12 +111,12 @@
       var month = new Date(t - PST).getUTCMonth() + 1;
       if (d.band.noLoMonths && d.band.noLoMonths.indexOf(month) >= 0) lo = null;
       if (hi != null || lo != null) return Object.assign(base, { kind: 'agency', lo: lo, hi: hi, metric: 'daily mean',
-        src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', table: d.band.table });
+        src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', srcLinks: L_TABLE[d.band.table] ? [L_BIOP, L_TABLE[d.band.table]] : [L_BIOP], table: d.band.table });
     }
     var th = val(levels, d.tmdl, TMDL_SUFFIX, t);
-    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL + ' ' + d.tmdl + '.' + TMDL_SUFFIX });
+    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL + ' ' + d.tmdl + '.' + TMDL_SUFFIX, srcLinks: [L_TMDL] });
     return Object.assign(base, { kind: 'none', lo: null, hi: null, metric: null,
-      src: 'No published temperature target for this date (the ODEQ 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
+      src: 'No published temperature target for this date (the ODEQ 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').', srcLinks: [L_TMDL] });
   }
 
   /*
@@ -223,5 +228,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, LINKS: { biop: L_BIOP, tmdl: L_TMDL, tables: L_TABLE }, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });
