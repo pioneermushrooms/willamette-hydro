@@ -80,7 +80,8 @@
   /*
    * Seasonal maximum release (2026 WFOP, in force from 23 Feb 2026; none before): Foster 3,000 cfs during winter
    * steelhead spawning (16 Mar – 15 May) and "3,000 cfs through Sep 30 when possible" in the Chinook spawning period
-   * (1 – 30 Sep); Cougar 580 cfs 1 – 30 Sep "when possible". Soft: the WFOP allows higher outflows in flood events,
+   * (1 – 30 Sep); Cougar 580 cfs 1 – 30 Sep "when possible"; Table OVE-3: Dexter 3,500 and Fall Creek 400 cfs
+   * "through Sep 30, when possible". Soft: the WFOP allows higher outflows in flood events,
    * so the schedule keeps to them unless the pool would end above its governing target.
    * -> { cfs, soft: true, label, src, srcLinks } | null
    */
@@ -88,9 +89,12 @@
   var EFF_2026 = Date.UTC(2026, 1, 23, 8);
   var MAXES = {
     FOS: [[3, 16, 5, 15, 3000, 'winter steelhead spawning'], [9, 1, 9, 30, 3000, 'Chinook spawning, when possible']],
-    CGR: [[9, 1, 9, 30, 580, 'when possible']]
+    CGR: [[9, 1, 9, 30, 580, 'when possible']],
+    DEX: [[9, 1, 9, 30, 3500, 'Chinook spawning, when possible']],
+    FAL: [[9, 1, 9, 30, 400, 'Chinook spawning, when possible']]
   };
-  var MAX_LINK = { FOS: { text: 'WFOP 2026 Table SS-3', url: WFOP26 + '3%20South%20Santiam.pdf#page=8' }, CGR: { text: 'WFOP 2026 Table MCK-2', url: WFOP26 + '4%20McKenzie.pdf#page=9' } };
+  var OVE3 = { text: 'WFOP 2026 Table OVE-3', url: 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/2026/final/2026%20WFOP%20Chapter%201%20Overview.pdf#page=7' };
+  var MAX_LINK = { DEX: OVE3, FAL: OVE3, FOS: { text: 'WFOP 2026 Table SS-3', url: WFOP26 + '3%20South%20Santiam.pdf#page=8' }, CGR: { text: 'WFOP 2026 Table MCK-2', url: WFOP26 + '4%20McKenzie.pdf#page=9' } };
   function projectMax(code, t) {
     var list = MAXES[code];
     if (!list || t == null || t < EFF_2026) return null;
@@ -98,9 +102,38 @@
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (k >= r[0] * 100 + r[1] && k <= r[2] * 100 + r[3]) return { cfs: r[4], soft: true, label: r[5],
-        src: '2026 WFOP Table ' + (code === 'FOS' ? 'SS-3' : 'MCK-2') + ' maximum flow (' + r[5] + ')', srcLinks: [MAX_LINK[code]] };
+        src: MAX_LINK[code].text.replace('WFOP 2026', '2026 WFOP') + ' maximum flow (' + r[5] + ')', srcLinks: [MAX_LINK[code]] };
     }
     return null;
+  }
+
+  /*
+   * From 23 Feb 2026 the 2026 WFOP minimums govern where the WFOP publishes one (owner decision 2026-12-05: "use
+   * the latest guidance, if it supersedes previous guidance"); elsewhere, and before that date, the BiOp table.
+   * Low-flow minimums of the WFOP tables, unconditional (no BiOp high/low level, no water-year tier in the tables):
+   * rows [month, day, cfs] from 1 Feb (the last row runs to the next 1 Feb). Not taken: Blue River (MCK-3 repeats
+   * Cougar's 300 / 400 cfs, against 50 cfs in the BiOp and releases of 40–220 cfs in 2026 — likely a copy error).
+   * Lookout Point: no minimum of its own (the BiOp table's 1,350 cfs operating minimum for Lookout Point/Dexter is
+   * superseded by Dexter's 1,200 cfs "year-round"); Detroit and Green Peter as before.
+   */
+  var WFOP_MIN = {
+    HCR: { table: 'MFW-2', url: WFOP26 + '5%20MF%20Willamette.pdf#page=11', rows: [[2, 1, 400]] },
+    FAL: { table: 'MFW-3', url: WFOP26 + '5%20MF%20Willamette.pdf#page=13', rows: [[2, 1, 50], [4, 1, 80], [9, 1, 200], [10, 16, 50]] },
+    DEX: { table: 'MFW-4', url: WFOP26 + '5%20MF%20Willamette.pdf#page=13', rows: [[2, 1, 1200]] },
+    LOP: { table: 'MFW-4', url: WFOP26 + '5%20MF%20Willamette.pdf#page=13', rows: [[2, 1, 0]], note: 'Lookout Point releases into Dexter; Dexter’s WFOP minimum applies to the Dexter release' },
+    CGR: { table: 'MCK-2', url: WFOP26 + '4%20McKenzie.pdf#page=9', rows: [[2, 1, 300], [6, 1, 400], [7, 1, 300]] },
+    FOS: { table: 'SS-3', url: WFOP26 + '3%20South%20Santiam.pdf#page=8', rows: [[2, 1, 800], [3, 16, 1500], [5, 16, 1100], [7, 1, 800], [9, 1, 1500], [10, 16, 1100]] },
+    BCL: { table: 'NS-3', url: WFOP26 + '2%20North%20Santiam.pdf#page=9', rows: [[2, 1, 1000], [3, 16, 1500], [6, 1, 1200], [7, 16, 1000], [9, 1, 1500], [10, 16, 1200]] }
+  };
+  var MON = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function wfopMin(code, t) {
+    var w = WFOP_MIN[code];
+    if (!w || t == null || t < EFF_2026) return null;
+    var m = md(t), k = m[0] * 100 + m[1], r = w.rows[w.rows.length - 1];
+    for (var i = 0; i < w.rows.length; i++) if (k >= w.rows[i][0] * 100 + w.rows[i][1]) r = w.rows[i];
+    var link = { text: 'WFOP 2026 Table ' + w.table, url: w.url };
+    if (!r[2]) return { cfs: 0, biop: null, op: null, level: null, wfop: true, src: 'no minimum at the dam itself (' + w.note + ')', srcLinks: [link], note: w.note };
+    return { cfs: r[2], biop: null, op: null, level: null, wfop: true, src: '2026 WFOP Table ' + w.table + ' minimum (from ' + MON[r[0]] + ' ' + r[1] + ')', srcLinks: [link], note: PROJECT[code].note || null };
   }
 
   function rowLabel(i) { var r = ROWS[i]; return ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][r[0]] + ' ' + r[1]; }
@@ -113,6 +146,8 @@
   function projectMin(code, t, high) {
     var p = PROJECT[code];
     if (!p) return null;
+    var w = wfopMin(code, t);
+    if (w) return w;
     var i = rowIndex(t), col = p.col || (p.hi ? (high === false ? p.lo : p.hi) : null), biop = col ? T[col][i] : null;
     if (biop == null && !p.op) return { cfs: 0, biop: null, op: null, level: null, src: 'no minimum at the dam itself (' + p.note + ')', srcLinks: [LINK_TRIB], note: p.note || null };
     var cfs = Math.max(biop || 0, p.op || 0);
@@ -147,5 +182,5 @@
     return { salem7: null, salemInst: 6500, albany: 5000, src: SRC_NAV, srcLinks: [LINK_NAV] };
   }
 
-  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, LINKS: { trib: LINK_TRIB, main: LINK_MAIN, nav: LINK_NAV }, rowIndex: rowIndex, projectMin: projectMin, projectMax: projectMax, MAXES: MAXES, mainstemMin: mainstemMin };
+  return { ROWS: ROWS, T: T, PROJECT: PROJECT, SRC_TRIB: SRC_TRIB, SRC_MAIN: SRC_MAIN, SRC_NAV: SRC_NAV, LINKS: { trib: LINK_TRIB, main: LINK_MAIN, nav: LINK_NAV }, rowIndex: rowIndex, projectMin: projectMin, projectMax: projectMax, MAXES: MAXES, WFOP_MIN: WFOP_MIN, wfopMin: wfopMin, mainstemMin: mainstemMin };
 });

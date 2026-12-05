@@ -42,7 +42,7 @@
   // follows the date (2026 from 23 Feb 2026, see EFF_2026).
   var WFOP_DIR = 'https://public.crohms.org/tmt/documents/FPOM/2010/Willamette_Coordination/WFOP/', BIOP_URL = 'https://www.fisheries.noaa.gov/s3/2025-05/wcro-2023-00324-willamette-valley-system-20241226.pdf';
   var L_SEIS = { text: 'SEIS App. A Tables 2-15–2-17', url: 'https://www.bpa.gov/-/media/Aep/efw/nepa/active/willamette-valley-system-eis/final-supp/WVS_Final_SEIS_Appendix-A.pdf#page=55' }, L_BIOP = { text: 'NMFS 2024 BiOp', url: BIOP_URL };
-  var CH = { NS: '2%20North%20Santiam', SS: '3%20South%20Santiam', MCK: '4%20McKenzie', MFW: '5%20MF%20Willamette' };
+  var CH = { OVE: '1%20Overview', NS: '2%20North%20Santiam', SS: '3%20South%20Santiam', MCK: '4%20McKenzie', MFW: '5%20MF%20Willamette' };
   function wfopUrl(year, ch, page) { return WFOP_DIR + year + '/final/' + year + '%20WFOP%20Chapter%20' + CH[ch] + '.pdf' + (page ? '#page=' + page : ''); }
   // pages: table -> page in that year's chapter PDF.
   function linkSet(year, pg) {
@@ -120,8 +120,8 @@
   // The rules in force at time t (ms; null = now: the 2026 tables).
   /*
    * What the 2026 WFOP changed (effective 23 Feb 2026), for the site to show: { code, table, item, from, to, eff,
-   * url, affects } — affects: true where a number this site uses changed (ramp limits here, the schedule's seasonal
-   * maximums in js/minflows.js projectMax); false: informational (the site's minimums come from the NMFS 2024 BiOp).
+   * url, affects } — affects: true where a number this site uses changed (ramp limits here; minimums and seasonal
+   * maximums in js/minflows.js); false: informational.
    */
   var W26 = function (ch, page) { return wfopUrl(2026, ch, page); }, EFF = '2026-02-23';
   var CHANGES = [
@@ -130,10 +130,15 @@
     { code: 'CGR', table: 'MCK-2', item: 'Down-ramp, high flow (> 1,200 cfs)', from: '20% of the flow per hour', to: '500 cfs/hr', affects: true, url: W26('MCK', 9) },
     { code: 'FOS', table: 'SS-3', item: 'Maximum flow (new)', from: 'none', to: '3,000 cfs 16 Mar – 15 May; 3,000 cfs through 30 Sep when possible', affects: true, url: W26('SS', 8) },
     { code: 'CGR', table: 'MCK-2', item: 'Maximum flow (new)', from: 'none', to: '580 cfs 1 – 30 Sep when possible', affects: true, url: W26('MCK', 9) },
-    { code: 'HCR', table: 'MFW-2', item: 'Minimum flow', from: '1,000 – 1,500 cfs by season (Big Cliff’s table)', to: '400 cfs all year (as the NMFS 2024 BiOp)', affects: false, url: W26('MFW', 11) },
+    { code: 'BCL', table: 'NS-3', item: 'Minimum flow (the site now follows the WFOP)', from: 'NMFS 2024 BiOp: 1,050 – 1,600 cfs by half-month and pool level', to: '1,000 Feb 1 · 1,500 Mar 16 · 1,200 Jun 1 · 1,000 Jul 16 · 1,500 Sep 1 · 1,200 Oct 16 (dates moved from 2025: rearing to Aug 31, spawning Sep 1 – Oct 15)', affects: true, url: W26('NS', 9) },
+    { code: 'FOS', table: 'SS-3', item: 'Minimum flow (the site now follows the WFOP)', from: 'NMFS 2024 BiOp: 700 – 1,600 cfs by half-month and pool level', to: '800 Feb 1 · 1,500 Mar 16 · 1,100 May 16 · 800 Jul 1 · 1,500 Sep 1 · 1,100 Oct 16', affects: true, url: W26('SS', 8) },
+    { code: 'CGR', table: 'MCK-2', item: 'Minimum flow (the site now follows the WFOP)', from: 'NMFS 2024 BiOp: 250 – 480 cfs by half-month and pool level', to: '300 cfs; 400 cfs in June', affects: true, url: W26('MCK', 9) },
+    { code: 'DEX', table: 'MFW-4', item: 'Minimum flow (the site now follows the WFOP)', from: 'NMFS 2024 BiOp 1,000 – 1,920 cfs, at least the 1,350 cfs operating minimum (high-flow table: 500 cfs)', to: '1,200 cfs year-round', affects: true, url: W26('MFW', 13) },
+    { code: 'LOP', table: 'MFW-4', item: 'Minimum flow', from: '1,350 cfs operating minimum (BiOp table note)', to: 'none of its own; Dexter’s 1,200 cfs applies below it', affects: true, url: W26('MFW', 13) },
+    { code: 'DEX', table: 'OVE-3', item: 'Maximum flow (new)', from: 'none', to: '3,500 cfs through Sep 30, when possible', affects: true, url: W26('OVE', 7) },
+    { code: 'FAL', table: 'OVE-3', item: 'Maximum flow (new)', from: 'none', to: '400 cfs through Sep 30, when possible', affects: true, url: W26('OVE', 7) },
+    { code: 'HCR', table: 'MFW-2', item: 'Minimum flow', from: '1,000 – 1,500 cfs by season (Big Cliff’s table)', to: '400 cfs all year (as the NMFS 2024 BiOp; no change on the site)', affects: false, url: W26('MFW', 11) },
     { code: 'HCR', table: 'MFW-2', item: 'Flood evacuation', from: '17,000 cfs', to: '6,000 cfs normal, 8,000 cfs maximum', affects: false, url: W26('MFW', 11) },
-    { code: 'DEX', table: 'MFW-4', item: 'Minimum flow, high flow (> 3,000 cfs)', from: '500 cfs', to: '1,200 cfs (normal evacuation 12,000 cfs)', affects: false, url: W26('MFW', 13) },
-    { code: 'BCL', table: 'NS-3', item: 'Seasonal minimum dates', from: 'rearing 1,000 to 4 Sep; spawning 1,500 5 Sep – 30 Oct; incubation 1,200 from 1 Nov', to: 'rearing 1,000 to 31 Aug; spawning 1,500 1 Sep – 15 Oct; incubation 1,200 from 16 Oct', affects: false, url: W26('NS', 9) },
     { code: 'FOS', table: 'SS-3', item: 'Flood evacuation', from: '18,000 cfs', to: '12,000 – 15,000 cfs normal, 18,000 cfs maximum', affects: false, url: W26('SS', 8) }
   ].map(function (c) { c.eff = EFF; return c; });
 

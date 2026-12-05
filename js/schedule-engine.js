@@ -26,7 +26,7 @@
  * Detroit) has no limit of its own; basin changes passed through the re-regulating dam follow its limits.
  * Basin: river control points (Jasper, Goshen, Vida, Coburg, Harrisburg, Albany, Salem) are projected as
  * their current flow plus the release changes above them (no travel time). Where Albany or Salem would fall
- * below its BiOp mainstem minimum, releases are raised at the projects above it with the most storage to
+ * below its BiOp mainstem minimum plus an 8% margin (daily means and estimated travel times), releases are raised at the projects above it with the most storage to
  * spare; where a point would exceed its NWS action flow, releases are cut where they can be (not below a
  * project's minimum). Albany first, then Salem.
  * Output schedule: whole hours, the first 24 h as a table of (project, from, to, outflow).
@@ -51,6 +51,7 @@
   // release, which passes through the downstream dam hour by hour; the downstream minimum (BiOp level set by the
   // upstream reservoir's storage) is the upstream project's floor less the local inflow between them.
   var FEEDS = { DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+  var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
   // Long Tom (FRN) joins above Albany; the Santiam (Big Cliff, Foster) joins between Albany and Salem.
@@ -327,10 +328,13 @@
     // Mainstem minimums (Albany, then Salem), then NWS action flows everywhere.
     ['albany', 'salem'].forEach(function (id) {
       var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
-      if (pt.minimum != null && pr.projected != null && pr.projected < pt.minimum) {
-        var need = pt.minimum - pr.projected;
+      // Aimed a margin above the minimum (MAIN_MARGIN: the projection uses daily means and estimated travel times;
+      // a plan that lands exactly on an instantaneous minimum misses it on part of the days).
+      var aim = pt.minimum != null ? pt.minimum * (1 + MAIN_MARGIN) : null;
+      if (aim != null && pr.projected != null && pr.projected < aim) {
+        var need = aim - pr.projected;
         var moved = adjust(pt.codes, need, pt.name.replace('Willamette at ', '') + ' minimum ' + fmt(pt.minimum) + ' cfs (reaches it in about ' + Math.round((pr.arrives - inp.t0) / HOUR - 24) + ' h)');
-        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, below its minimum ' + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it' +
+        notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, ' + (pr.projected < pt.minimum ? 'below its minimum ' : 'within ' + Math.round(MAIN_MARGIN * 100) + '% of its minimum ') + fmt(pt.minimum) + ' cfs (' + mm.src + '): releases raised ' + fmt(moved) + ' cfs above it' +
           (need - moved > 50 ? '; ' + fmt(need - moved) + ' cfs short — more would spend these reservoirs’ stored water faster than it has to last (to 1 Nov) or draw them below their conservation pools' : '') + '.');
       }
     });
