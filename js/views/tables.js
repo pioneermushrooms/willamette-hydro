@@ -18,7 +18,8 @@
     el: null, group: 'storage', code: 'LOP', site: '14166000', structure: null,
     entry: null, err: null, loading: false, token: 0,
     page: 0, x: null, yIn: null, opening: null, geom: null,
-    gE: null, gN: 1, gMode: 'flow', gQ: null, gOp: null, oldView: false   // gate calculator
+    gE: null, gN: 1, gMode: 'flow', gQ: null, gOp: null, oldView: false,   // gate calculator
+    gSrc: null, stg: {}                                                     // "Match inflow" / "Use current out"; gage ratings below the dams
   };
 
   // ---- Formatting -------------------------------------------------------------
@@ -32,6 +33,8 @@
   var fDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' });
   // Rating effective/create dates are calendar dates stamped near 00:00 UTC: format in UTC so
   // "2014-01-01T02:00Z" reads Jan 1, 2014 (not Dec 31 in Pacific time).
+  var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)); }
   var fDayUTC = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
   function dayUTC(t) { return t ? fDayUTC.format(new Date(t)) : '—'; }
   function day(t) { return t ? fDay.format(new Date(t)) : '—'; }
@@ -272,7 +275,7 @@
     var gsel = g.total ? '<span class="gc-fixed">Rating covers both gates</span>' : g.n === 1 ? '<span class="gc-fixed">1 (the only one)</span>'
       : g.n ? '<span class="seg gc-n" role="group" aria-label="Gates open">' + counts().map(function (k) { return '<button type="button" data-gn="' + k + '" aria-pressed="' + (k === n) + '">' + k + '</button>'; }).join('') + '</span>'
         : '<input id="gc-n" type="number" min="1" max="12" step="1" value="' + n + '" class="gc-num">';
-    var h = '<div class="gc">' +
+    var nw = nowVals(), h = '<div class="gc">' + nowHTML(nw) +
       '<div class="gc-in">' +
       '<label class="field"><span class="field-label">Forebay elevation (ft)</span><input id="gc-e" type="number" inputmode="decimal" step="any" value="' + (st.gE != null ? st.gE : '') + '"></label>' +
       (lx ? '<button type="button" class="btn gc-use" id="gc-use" title="Current pool ' + fmt(lx.v, 2) + ' ft">Use current ' + fmt(lx.v, 2) + '</button>' : '') +
@@ -288,6 +291,58 @@
       (g.n === 1 || g.total ? '' : ' Equal openings assumed.') + ' Rated elevations ' + fmt(er[0], 1) + '–' + fmt(er[1], 1) + ' ft.</p></div>';
     return h;
   }
+  // Current conditions at the project, as on the board (H.live): inflow (CWMS 6-h average), outflow, pool.
+  function nowVals() {
+    var snap = H.live && H.live.snap, p = byCode[st.code], d = snap && p && snap.projects[p.id];
+    if (!d) return null;
+    var v = { pool: H.latest(d.pool || d.elev), out: H.latest(d.outNow || d.out), inn: H.latest(d.inflow) };
+    return v.pool || v.out || v.inn ? v : null;
+  }
+  function nowHTML(v) {
+    if (!v) return '<p class="gc-now"><span class="na">Now: no live data</span></p>';
+    var val = function (x, txt) { var f = x && H.freshness ? H.freshness(x.t) : 'fresh'; return x ? '<b class="' + (f === 'stale' || f === 'very-stale' ? 'stale' : '') + '" title="' + fHM.format(new Date(x.t)) + '">' + txt + '</b>' : '<b>—</b>'; };
+    var net = v.inn && v.out ? v.inn.v - v.out.v : null, t = (v.pool || v.out || v.inn).t;
+    return '<p class="gc-now mono"><span class="gc-now-l">Now</span> in (6-h avg) ' + val(v.inn, v.inn && fmt(v.inn.v)) + ' · out ' + val(v.out, v.out && fmt(v.out.v)) +
+      ' · net ' + (net == null ? '<b>—</b>' : '<b class="' + (net > 0 ? 'up' : net < 0 ? 'dn' : '') + '">' + signed(net) + '</b>') + ' cfs · pool ' + val(v.pool, v.pool && fmt(v.pool.v, 1)) + ' ft (' + fHM.format(new Date(t)) + ')' +
+      (v.inn ? ' <button type="button" class="chip small" data-gmatch="in" title="Opening that passes the current inflow at the current pool">Match inflow</button>' : '') +
+      (v.out ? ' <button type="button" class="chip small" data-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out</button>' : '') + '</p>';
+  }
+  // Below the answer: release change → gage height below the dam, ramp limit and time at it, minimum flow.
+  function ctxHTML(q1) {
+    var v = nowVals(), G = H.gateContext;
+    if (!G || !v || !v.out || q1 == null) return '';
+    var code = st.code, q0 = v.out.v, now = Date.now(), r = H.ramps && H.ramps.RULES[code];
+    if (Math.abs(q1 - q0) < 0.5) return '<span class="gc-ctx">Same as the current release (' + fmt(q0) + ' cfs).</span>';
+    var stage = r && r.gage ? stageFor(r.gage) : null, c = G.context(code, q0, q1, now, stage), lines = [];
+    var rel = 'Release ' + signed(c.dq) + ' cfs';
+    if (c.into) lines.push(rel + ' · releases into ' + esc(byCode[c.into] ? byCode[c.into].name : c.into) + ' pool (no ramp limit at the dam)');
+    else {
+      lines.push(rel + (c.gage ? ' → gage <b>' + (c.gage.dh >= 0 ? '+' : '−') + fmt(Math.abs(c.gage.dh), 2) + ' ft</b> <span class="hint">(' + esc(c.gage.name) + ' ≈ ' + fmt(c.gage.h0, 2) + ' → ' + fmt(c.gage.h1, 2) + ' ft)</span>'
+        : r && r.gage ? ' → gage <span class="hint">(loading rating…)</span>' : ' · no gage rating below the dam'));
+      var L = c.limit, word = c.dir === 'up' ? 'Up-ramp' : 'Down-ramp';
+      if (L.none) lines.push('No published ' + c.dir + '-ramp limit');
+      else {
+        var nowT = G.rateText(L.now), nT = G.rateText(L.night), dT = G.rateText(L.day);
+        var tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' hourly steps)' : '') : '';
+        lines.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + word + ' limit ' + nowT + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') +
+          (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm);
+      }
+    }
+    if (c.min && c.min.below) lines.push('<span class="warntext" title="' + esc(c.min.src) + '">Below the minimum flow ' + fmt(c.min.cfs) + ' cfs</span>');
+    return '<span class="gc-ctx">' + lines.join('<br>') + '</span>';
+  }
+  // USGS rating of the gage below the dam, loaded once (from the saved copy offline); redraws when it arrives.
+  function stageFor(site) {
+    var c = st.stg[site];
+    if (c && c !== 'loading') return c === 'err' ? null : c;
+    if (!c) {
+      st.stg[site] = 'loading';
+      R.load(R.usgsDef(site)).then(function (e) { st.stg[site] = H.ramps.stage({ xs: e.data.xs, ys: e.data.ys }, 0) || 'err'; if (isGate()) gateAnswer(); },
+        function () { st.stg[site] = 'err'; if (isGate()) gateAnswer(); });
+    }
+    return null;
+  }
+  var CAVEAT = '<span class="gc-sub">Assumes all flow through this outlet (the powerhouse and other outlets are not counted).</span>';
   function gateAnswer() {
     var d = st.entry && st.entry.data, box = st.el.querySelector('#gc-out');
     if (!box || !d) return null;
@@ -301,10 +356,13 @@
     var r = R.gateCalc(d, e, n, st.gMode === 'open' ? 'open' : 'flow', v, g.total);
     if (st.gMode === 'open') {
       if (r.out === 'above') { box.innerHTML = '<span class="warntext">Largest rated opening: ' + fmt(r.oMax, 2) + ' ft.</span>' + full; return null; }
-      box.innerHTML = '<span class="gc-big">' + (g.total ? 'Both gates' : who) + ' at ' + fmt(v, 2) + ' ft → <b>' + fmt(r.flow) + ' cfs</b></span><span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full;
+      box.innerHTML = '<span class="gc-big">' + (g.total ? 'Both gates' : who) + ' at ' + fmt(v, 2) + ' ft → <b>' + fmt(r.flow) + ' cfs</b></span><span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full + CAVEAT + ctxHTML(r.flow);
     } else {
-      if (r.out === 'above') { box.innerHTML = '<span class="gc-big warntext">Max at this elevation: <b>' + fmt(r.qMaxAll) + ' cfs</b> with ' + who + ' fully open</span>'; return { flow: r.qMaxAll, opening: r.oMax, over: true }; }
-      box.innerHTML = '<span class="gc-big">Opening needed: <b>' + fmt(r.opening, 2) + ' ft</b>' + (g.total || (g.n === 1) ? '' : ' per gate (' + who + ')') + ' → ' + fmt(v) + ' cfs</span><span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full;
+      var lead = st.gSrc === 'in' ? 'Match inflow ' + fmt(v) + ' cfs' : st.gSrc === 'out' ? 'Current out ' + fmt(v) + ' cfs' : null;
+      if (r.out === 'above') { box.innerHTML = '<span class="gc-big warntext">' + (lead ? lead + ': max ' : 'Max at this elevation: ') + '<b>' + fmt(r.qMaxAll) + ' cfs</b> with ' + who + ' fully open</span>' + CAVEAT + ctxHTML(r.qMaxAll); return { flow: r.qMaxAll, opening: r.oMax, over: true }; }
+      box.innerHTML = (lead ? '<span class="gc-big">' + lead + ' → ' + who + ' at <b>' + fmt(r.opening, 2) + ' ft</b>' + (g.total || n === 1 ? '' : ' each') + '</span>'
+        : '<span class="gc-big">Opening needed: <b>' + fmt(r.opening, 2) + ' ft</b>' + (g.total || (g.n === 1) ? '' : ' per gate (' + who + ')') + ' → ' + fmt(v) + ' cfs</span>') +
+        '<span class="gc-sub">at ' + fmt(e, 2) + ' ft forebay</span>' + full + CAVEAT + ctxHTML(v);
     }
     return { flow: r.flow, opening: r.opening };
   }
@@ -513,6 +571,11 @@
       if (t.id === 'gc-old') { st.oldView = !st.oldView; renderBody(); return; }
       if (t.id === 'gc-use') { var lg = liveX(); if (lg) { st.gE = +lg.v.toFixed(2); renderBody(); } return; }
       if (t.dataset.gn) { st.gN = +t.dataset.gn; renderBody(); return; }
+      if (t.dataset.gmatch) {
+        var nv = nowVals(), src = t.dataset.gmatch, q = nv && (src === 'in' ? nv.inn : nv.out);
+        if (q) { st.gMode = 'flow'; st.gQ = Math.round(q.v); st.gSrc = src; if (nv.pool) st.gE = +nv.pool.v.toFixed(2); renderBody(); }
+        return;
+      }
       if (t.dataset.gmode) { st.gMode = t.dataset.gmode; renderBody(); return; }
     });
     el.addEventListener('input', function (ev) {
@@ -520,7 +583,7 @@
       if (t.id === 'rt-x') { st.x = t.value === '' ? null : +t.value; updateOutputs(); }
       if (t.id === 'rt-yin') { st.yIn = t.value === '' ? null : +t.value; updateOutputs(); }
       if (t.id === 'gc-e') { st.gE = t.value === '' ? null : +t.value; gateRefresh(); }
-      if (t.id === 'gc-q') { st.gQ = t.value === '' ? null : +t.value; gateRefresh(); }
+      if (t.id === 'gc-q') { st.gQ = t.value === '' ? null : +t.value; st.gSrc = null; gateRefresh(); }
       if (t.id === 'gc-o') { st.gOp = t.value === '' ? null : +t.value; gateRefresh(); }
       if (t.id === 'gc-n') { st.gN = Math.max(1, Math.round(+t.value || 1)); gateRefresh(); }
     });

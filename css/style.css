@@ -2303,6 +2303,10 @@ line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: 
 .gc-big { font-size: 20px; line-height: 1.3; color: var(--text); } .gc-big b { color: var(--amber); font-family: var(--mono); }
 .gc-sub { font-size: 12.5px; color: var(--text-2); }
 .gc-basis { margin: 8px 0 0; }
+.gc-now { margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.gc-now b { color: var(--text); } .gc-now b.stale { color: var(--stale); } .gc-now b.up { color: var(--cyan); } .gc-now b.dn { color: #e0a060; }
+.gc-now-l { font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.gc-ctx { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--text-2); } .gc-ctx b { color: var(--text); font-family: var(--mono); }
 .gc-lab { font: 10px var(--mono); fill: var(--text-3, #7d848b); } .gc-lab.on { fill: var(--amber); font-weight: 700; }
 .gc-target { stroke: var(--amber); stroke-dasharray: 5 4; stroke-width: 1.2; }
 .rt-legend .lg-target { display: inline-block; width: 14px; border-top: 2px dashed var(--amber); vertical-align: middle; margin-right: 4px; }

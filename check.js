@@ -2502,7 +2502,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(R.gateInfo('ro', 'LOP').n === 4 && R.gateInfo('spillwayGated', 'LOP').n === 5 && R.gateInfo('sluice', 'FRN').n === 1 && R.gateInfo('ro', 'FRN').n === 4 && R.gateInfo('spillwayGated', 'FRN').n === null &&
     R.gateInfo('ro2', 'CGR').total === true && R.gateInfo('ro1', 'CGR').total === false && R.gateInfo('ro', 'DOR').n === 5 && R.gateInfo('spillwayGated', 'DEX').n === 7,
     'gate calc: gates per structure from the CWMS per-gate locations (LOP 4 ROs / 5 spillbays, FRN 4 ROs + 1 sluice, DOR 5, DEX 7; FRN spillway unknown); CGR 2-gate rating covers both');
-  check(/function gateHTML\(def, d\)/.test(src) && /Opening needed: <b>/.test(src) && /Max at this elevation: <b>/.test(src) && /Rating is per gate/.test(src) && /Rating covers both gates/.test(src) &&
+  check(/function gateHTML\(def, d\)/.test(src) && /Opening needed: <b>/.test(src) && /Max at this elevation: /.test(src) && /Rating is per gate/.test(src) && /Rating covers both gates/.test(src) &&
     /Opening per gate \(ft\)<\/text>/.test(src) && /Flow by opening at /.test(src) && /id="gc-old"/.test(src) && /CSV \(raw rating\)/.test(src),
     'gate calc: answer-first calculator, chart of flow vs opening per gate count, table of openings × gate counts, the old flow-vs-elevation view behind a toggle, raw CSV kept');
+  {
+    const G = require('./js/gate-context.js'), RM = require('./js/ramps.js');
+    const stg = RM.stage({ xs: [4, 5, 6, 7], ys: [500, 1500, 3000, 5000] }, 0), night = Date.UTC(2026, 11, 5, 8);
+    const c = G.context('DEX', 2000, 1500, night, stg);
+    check(Math.abs(c.gage.h0 - (5 + 500 / 1500)) < 1e-9 && Math.abs(c.gage.h1 - 5) < 1e-9 && Math.abs(c.gage.dh + 1 / 3) < 1e-9 && c.gage.name === 'DEXO' && c.dq === -500 && c.dir === 'down',
+      'gate context: a release change is converted to gage height through the USGS rating below the dam (Dexter 2,000 → 1,500 cfs: 5.33 → 5.00 ft)');
+    // Night 0.1 ft/hr at 2,000 cfs on a 1,500 cfs/ft segment = 150 cfs/hr: 1,850, 1,700, 1,550, then 50 of the next hour's 150 (≈ 0.33 h).
+    check(c.limit.nowCfs === 150 && c.limit.over && c.limit.dailyText === '≤ 0.5 ft/24 h' && Math.abs(c.time.hours - (3 + 50 / 150)) < 0.11 && c.time.steps === 4 &&
+      G.durText(3.43) === '3 h 26 m' && G.durText(0.5) === '30 m' && G.rateText(c.limit.now) === '0.1 ft/hr' && G.rateText(c.limit.day) === '0.2 ft/hr',
+      'gate context: ramp limit for the direction (night 0.1 / day 0.2 ft/hr at DEXO), daily limit, time at the limit (≈ 3 h 26 m in 4 hourly steps); one step over the limit is flagged');
+    const lop = G.context('LOP', 2000, 1500, night, null), blu = G.context('BLU', 300, 40, night, null), frn = G.context('FRN', 200, 100, night, null);
+    check(lop.into === 'DEX' && !lop.limit && blu.min && blu.min.below && blu.min.cfs === 50 && frn.gage === null && G.context('COT', 100, 300, night, null).limit.none,
+      'gate context: peaking dams release into the re-regulating pool (no limit at the dam); below the BiOp minimum is flagged; no gage rating (Fern Ridge); no published up limit (Cottage Grove)');
+    check(/data-gmatch="in"/.test(src) && /data-gmatch="out"/.test(src) && /Now: no live data/.test(src) && /in \(6-h avg\)/.test(src) && /Assumes all flow through this outlet/.test(src) &&
+      /'Match inflow ' \+ fmt\(v\) \+ ' cfs'/.test(src) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/gate-context.js') > fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/ramps.js'),
+      'gate calc: current conditions line (as the board; no live data offline), Match inflow / Use current out at the current pool, the outlet-only caveat');
+  }
 }
