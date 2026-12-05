@@ -285,9 +285,21 @@
     m.q0 = v.out.v; m.mf = mf; m.rule = r; m.waiting = !!(r && r.gage && st.stg[r.gage] === 'loading' && m.limit && m.limit.noRating);
     return m;
   }
-  // " · " + the ramp-limit source links (js/ramps.js LINKS), or its short cite as text.
+  // " · " + the ramp-limit source links (js/ramps.js LINKS), or its short cite as text, and the "2026" tag where
+  // the project's rules changed (js/ramps.js CHANGES).
   function rampCite(r, links) {
-    return links && links.length ? ' · ' + H.cite.links(links) : r && r.cite ? ' · ' + esc(r.cite) : '';
+    var tag = H.ramps && H.ramps.CHANGES ? H.cite.changeTag(H.ramps.CHANGES, st.sel) : '';
+    return links && links.length ? ' · ' + H.cite.linksTagged(links, tag) : (r && r.cite ? ' · ' + esc(r.cite) : '') + tag;
+  }
+  // One-time notice above the Tools page when the ramp tables changed edition; dismissed per browser.
+  var NOTICE_KEY = 'wvhd:notice:wfop2026';
+  function noticeHTML() {
+    var cs = H.ramps && H.ramps.CHANGES;
+    if (!cs || !cs.length) return '';
+    try { if (localStorage.getItem(NOTICE_KEY)) return ''; } catch (e) { /* storage blocked: show it */ }
+    var yr = (cs[0].eff || '').slice(0, 4);
+    return '<p class="tl-notice" data-tl-notice>Ramp tables updated to the ' + esc(yr) + ' WFOP (from ' + esc(H.cite.dateText(cs[0].eff)) + ') · <a href="#/docs/changes">what changed</a>' +
+      '<button type="button" class="tl-notice-x" data-tl-notice-x aria-label="Dismiss">×</button></p>';
   }
   // Which limit binds, e.g. "limit: 0.1 ft/hr night · WFOP 2025 MCK-3 ↗ · day rate 0.2 ft/hr from 07:12".
   function maxLine(m) {
@@ -355,7 +367,7 @@
   function render() {
     if (!st.el) return;
     var cards = isDam() ? DAM_CARDS : ['gauge'];
-    st.el.querySelector('.view-body').innerHTML = pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' +
+    st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' +
       '<div class="tl-grid" data-tl-grid>' + cards.map(function (k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, C[k].wide); }).join('') +
       (isDam() ? '<div class="tl-calc" data-tl-calc></div>' : '') + '</div>';
     cards.forEach(paint);
@@ -390,6 +402,11 @@
   }
   function bind() {
     st.el.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-tl-notice-x]')) {
+        try { localStorage.setItem(NOTICE_KEY, String(Date.now())); } catch (er) { /* not remembered */ }
+        var nb = st.el.querySelector('[data-tl-notice]'); if (nb) nb.remove();
+        return;
+      }
       var b = e.target.closest ? e.target.closest('button') : null;
       if (!b) return;
       var a;

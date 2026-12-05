@@ -6,6 +6,10 @@
  *   H.cite.of(rec, label)    -> the record's srcLinks, or one link from { url | srcUrl | source.url, cite | src } labelled
  *                               label (or the record's own text)
  *   H.cite.info(html, label) -> an "i" button with a popover holding html (links work); one open at a time; Esc / outside closes
+ *   H.cite.changeTag(changes, code) -> a small "2026" tag where a project's rules changed (js/ramps.js CHANGES); hover / tap
+ *                               shows what changed, from -> to, with links; '' where nothing changed
+ *   H.cite.linksTagged(list, tag) -> links(list) with tag right after the WFOP table link
+ *   H.cite.dateText('2026-02-23') -> '23 Feb 2026'
  * Browser: window.HYDRO.cite. Node: module.exports (check.js).
  */
 (function (root, factory) {
@@ -23,6 +27,14 @@
   }
   function links(list) {
     return (list || []).filter(function (l) { return l && l.text; }).map(function (l) { return link(l.text, l.url); }).join(' · ');
+  }
+  // links(list) with tag placed right after the WFOP table link (else at the end).
+  function linksTagged(list, tag) {
+    var ls = (list || []).filter(function (l) { return l && l.text; }), i = -1;
+    if (!tag) return links(ls);
+    for (var k = 0; k < ls.length && i < 0; k++) if (/^WFOP/.test(ls[k].text)) i = k;
+    if (i < 0) return links(ls) + tag;
+    return ls.map(function (l, k) { return link(l.text, l.url) + (k === i ? tag : ''); }).join(' · ');
   }
   function hasLinks(rec) { return !!(rec && rec.srcLinks && rec.srcLinks.length); }
   function urlOf(rec) { return rec ? rec.url || rec.srcUrl || (rec.source && rec.source.url) || (hasLinks(rec) ? rec.srcLinks[0].url : null) || null : null; }
@@ -42,6 +54,27 @@
   function info(html, label) {
     var id = 'pop' + (++n);
     return '<span class="pop-wrap"><button type="button" class="tl-i" data-pop="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + esc(label || 'About this') + '">i</button>' +
+      '<span class="pop" id="' + id + '" role="note" hidden>' + html + '</span></span>';
+  }
+
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dateText(d) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? +m[3] + ' ' + MON[+m[2] - 1] + ' ' + m[1] : String(d || ''); }
+  // Changes of one project, the ones that change numbers used here first.
+  function changesOf(list, code) {
+    var cs = (list || []).filter(function (c) { return c && c.code === code; });
+    return cs.filter(function (c) { return c.affects; }).concat(cs.filter(function (c) { return !c.affects; }));
+  }
+  function changeTag(list, code) {
+    var cs = changesOf(list, code);
+    if (!cs.length) return '';
+    var yr = (cs[0].eff || '').slice(0, 4), id = 'pop' + (++n), used = cs.filter(function (c) { return c.affects; }), other = cs.filter(function (c) { return !c.affects; });
+    var row = function (c) { return '<br>' + esc(c.item) + ': ' + esc(c.from) + ' → <b>' + esc(c.to) + '</b>'; };
+    var seen = {}, links = cs.filter(function (c) { var k = (c.url || '').replace(/#.*$/, '') + c.table; if (!c.url || seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (c) { return link('WFOP ' + yr + ' Table ' + c.table, c.url); });
+    var html = '<b>Changed ' + esc(dateText(cs[0].eff)) + '</b> (' + esc(yr) + ' WFOP)' + used.map(row).join('') +
+      (other.length ? '<br><span class="pop-sub">Not used here:</span>' + other.map(row).join('') : '') +
+      '<br>' + links.join(' · ') + ' · <a href="#/docs/changes">All rule changes</a>';
+    return '<span class="pop-wrap rc-wrap"><button type="button" class="rc-tag' + (used.length ? '' : ' rc-info') + '" data-pop="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="What changed in ' + esc(yr) + '">' + esc(yr) + '</button>' +
       '<span class="pop" id="' + id + '" role="note" hidden>' + html + '</span></span>';
   }
 
@@ -73,5 +106,5 @@
   }
   if (typeof document !== 'undefined') bind(document);
 
-  return { link: link, links: links, of: of, urlOf: urlOf, info: info, esc: esc, minLabel: minLabel };
+  return { link: link, links: links, linksTagged: linksTagged, changeTag: changeTag, changesOf: changesOf, dateText: dateText, of: of, urlOf: urlOf, info: info, esc: esc, minLabel: minLabel };
 });

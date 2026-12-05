@@ -2607,6 +2607,44 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'citations: the amber below-minimum line names its source and period, e.g. "Below BiOp minimum 1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗"; the ramp line ends with its WFOP / SEIS table');
 }
 
+// ---- Rule changes: "2026" tag, docs table, Tools notice (js/cite.js changeTag, js/views/docs.js, js/views/tools.js) ----
+{
+  const CI = require('./js/cite.js'), RA = require('./js/ramps.js'), CH = RA.CHANGES;
+  const hcr = CI.changeTag(CH, 'HCR'), dex = CI.changeTag(CH, 'DEX'), blu = CI.changeTag(CH, 'BLU');
+  const pop = (hcr.match(/<span class="pop"[^>]*>([\s\S]*)<\/span><\/span>$/) || [])[1] || '';
+  check(Array.isArray(CH) && CH.length >= 5 && CH.every((c) => c.code && c.table && c.item && c.from != null && c.to != null && /^\d{4}-\d\d-\d\d$/.test(c.eff) && /^https:\/\//.test(c.url) && typeof c.affects === 'boolean'),
+    'rule changes: js/ramps.js CHANGES rows carry code, table, item, from, to, effective date, https url and affects');
+  check(/^<span class="pop-wrap rc-wrap"><button type="button" class="rc-tag" data-pop="pop\d+"[^>]*aria-label="What changed in 2026">2026<\/button><span class="pop" id="pop\d+" role="note" hidden>/.test(hcr) &&
+    /^<b>Changed 23 Feb 2026<\/b> \(2026 WFOP\)<br>Up-ramp, high flow/.test(pop) && / → <b>300 \/ 500 \/ 800 cfs\/hr/.test(pop) && pop.indexOf('Not used here:') > pop.indexOf('Up-ramp, low flow') &&
+    /<a class="cite" href="https:\/\/public\.crohms\.org\/[^"]*2026[^"]*#page=11" target="_blank" rel="noopener">WFOP 2026 Table MFW-2 ↗<\/a>/.test(pop) && (pop.match(/WFOP 2026 Table MFW-2 ↗/g) || []).length === 1 &&
+    /<a href="#\/docs\/changes">All rule changes<\/a>$/.test(pop) && /class="rc-tag rc-info"/.test(dex) && blu === '' && CI.dateText('2026-02-23') === '23 Feb 2026' &&
+    CI.linksTagged([{ text: 'WFOP 2026 Table MFW-2', url: 'https://a.gov/w' }, { text: 'SEIS', url: 'https://b.gov/s' }], '<T>') === '<a class="cite" href="https://a.gov/w" target="_blank" rel="noopener">WFOP 2026 Table MFW-2 ↗</a><T> · <a class="cite" href="https://b.gov/s" target="_blank" rel="noopener">SEIS ↗</a>' &&
+    CI.changesOf(CH, 'CGR').length >= 2 && CI.changesOf(CH, 'HCR')[0].affects && !CI.changesOf(CH, 'HCR').slice(-1)[0].affects,
+    'rule changes: a "2026" tag where a project\'s rules changed (grey where none of it is used here); hover / tap shows "Changed 23 Feb 2026", each change from → to (used here first), one link per table and "All rule changes"; none where nothing changed');
+  const tsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), ssrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), dsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/H\.cite\.changeTag\(H\.ramps\.CHANGES, st\.sel\)/.test(tsrc) && /H\.cite\.linksTagged\(links, tag\)/.test(tsrc) && /C\.linksTagged\(links, tag\)/.test(ssrc) && /function rampCite\(r, links\)/.test(tsrc) && /cite = rampCite\(r, m\.srcLinks\)/.test(tsrc) && /rampCite\(L, L\.srcLinks\)/.test(tsrc) &&
+    /kv\('Ramp', esc\(p\.ramp\.text\) \+ ruleCite\(p\.code, p\.ramp\.srcLinks\)\)/.test(ssrc) && /kv\('Maximum', fmt\(p\.cap\.cfs\)/.test(ssrc) && /C\.changeTag\(R\.CHANGES, code\)/.test(ssrc) &&
+    /@media \(hover: hover\) \{ \.rc-wrap:hover > \.pop\[hidden\] \{ display: block; \} \}/.test(css),
+    'rule changes: the tag sits beside the cited table on the Tools ramp line and Max line, and on the Schedule row\'s Ramp and Maximum lines; hover opens it on a pointer, tap elsewhere');
+  // Docs "Rule changes" table, rendered with a minimal DOM.
+  const body = { innerHTML: '' }, el = { querySelector: () => body }, prevSelf = global.self, prevDoc = global.document;
+  global.document = { addEventListener: () => {}, getElementById: () => null };
+  global.self = { HYDRO: { views: {}, ramps: RA, cite: CI, projects: [{ code: 'HCR', name: 'Hills Creek' }, { code: 'CGR', name: 'Cougar' }] } };
+  delete require.cache[require.resolve('./js/views/docs.js')];
+  require('./js/views/docs.js');
+  global.self.HYDRO.views.docs.render(el);
+  const tb = (body.innerHTML.match(/<section class="panel doc-sec" id="docs-changes">([\s\S]*?)<\/section>/) || [])[1] || '';
+  const rows = tb.match(/<tr( class="rc-used")?><td>/g) || [], used = rows.filter((r) => /rc-used/.test(r)).length;
+  check(/<h2>Rule changes<\/h2>/.test(tb) && rows.length === CH.length && used === CH.filter((c) => c.affects).length && rows.slice(0, used).every((r) => /rc-used/.test(r)) &&
+    /<td>Hills Creek<\/td><td class="mono">MFW-2<\/td>/.test(tb) && /<td class="mono">23 Feb 2026<\/td>/.test(tb) && /WFOP 2026 MFW-2 ↗<\/a>/.test(tb) && /docs-changes[\s\S]*docs-sources/.test(body.innerHTML) &&
+    /\^#\\\/docs\\\/\(\[a-z-\]\+\)\//.test(dsrc),
+    'rule changes: Docs has one "Rule changes" table (project, table, change, from → to, effective date, source link), the changes used here first; #/docs/changes scrolls to it');
+  global.self = prevSelf; global.document = prevDoc;
+  check(/var NOTICE_KEY = 'wvhd:notice:wfop2026'/.test(tsrc) && />Ramp tables updated to the ' \+ esc\(yr\) \+ ' WFOP \(from '/.test(tsrc) && /<a href="#\/docs\/changes">what changed<\/a>/.test(tsrc) &&
+    /localStorage\.setItem\(NOTICE_KEY/.test(tsrc) && /innerHTML = noticeHTML\(\) \+ pickerHTML\(\)/.test(tsrc),
+    'rule changes: a one-time notice above Tools ("Ramp tables updated to the 2026 WFOP · what changed"), dismissed per browser');
+}
+
 // ---- Gate calculator (js/ratings.js gateCalc; Tools page card, js/views/tools.js) ----
 {
   const R = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');

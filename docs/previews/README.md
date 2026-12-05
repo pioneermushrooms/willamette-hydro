@@ -1,5 +1,24 @@
 # Previews
 
+## Rule changes: 2026 WFOP (branch `claude/ui-rule-changes`, for review)
+
+| | |
+|---|---|
+| Tools (HCR): one-time notice, "2026" tag beside the cited table, opened | ![](rule-changes-tools.png) |
+| Tools (CGR) max down: tag beside WFOP 2026 Table MCK-2 | ![](rule-changes-cgr.png) |
+| Schedule rows HCR and FOS: tag on the Ramp and the new Maximum lines | ![](rule-changes-schedule.png) |
+| Docs → Rule changes (`#/docs/changes`) | ![](rule-changes-docs.png) |
+
+- **Tag:** a small amber "2026" right after the WFOP table link wherever a changed project's rule is cited (Tools ramp
+  line and Max line; Schedule row Ramp and Maximum). Grey where nothing changed is used here (DEX, BCL). Hover (mouse)
+  or tap shows "Changed 23 Feb 2026", each change from → to, used-here ones first, the new table link and "All rule
+  changes".
+- **Docs → Rule changes:** one table of every change from js/ramps.js CHANGES: project, table, change, from, to,
+  effective date, source link; "Used here" rows first, marked amber.
+- **Notice:** one line above Tools, "Ramp tables updated to the 2026 WFOP (from 23 Feb 2026) · what changed", with ×;
+  dismissed once per browser (localStorage).
+- Schedule rows also show the new seasonal maximum (`cap`) with its link.
+
 ## Gate card: Max up / Max down (branch `claude/ui-cite-links`, for review)
 
 | | |

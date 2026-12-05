@@ -74,7 +74,8 @@
       kv('Pool → target', fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + esc(day(s.t1)) + (p.Efinal != null ? '; ends ' + fmt(p.Efinal, 1) + ' ft' : '')) +
       kv('Inflow', fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + ')') +
       kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + minLinks(p.floorSrc) + '</span>') +
-      (p.ramp ? kv('Ramp', esc(p.ramp.text)) : '') +
+      (p.ramp ? kv('Ramp', esc(p.ramp.text) + ruleCite(p.code, p.ramp.srcLinks)) : '') +
+      (p.cap ? kv('Maximum', fmt(p.cap.cfs) + ' cfs' + (p.cap.kept ? '' : ' <span class="hint">exceeded to reach the target</span>') + ruleCite(p.code, p.cap.srcLinks)) : '') +
       ((p.reasons || []).length ? kv('Note', '<span class="sc2-x">' + esc(p.reasons.join(' ')) + '</span>') : '') +
       stripHTML(p.code) +
       (tempSum(p.code) ? kv('Water temp, 30 d', esc(tempSumText(tempSum(p.code)))) : '') +
@@ -200,6 +201,13 @@
       (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
 
+  // " · " + source links (srcLinks) and the "2026" tag where the project's rules changed (js/ramps.js CHANGES).
+  function ruleCite(code, links) {
+    var C = H.cite, R = H.ramps;
+    if (!C) return '';
+    var tag = R && R.CHANGES ? C.changeTag(R.CHANGES, code) : '';
+    return links && links.length ? ' <span class="hint">· ' + C.linksTagged(links, tag) + '</span>' : tag;
+  }
   // A source name as a link to its document (srcLinks from js/minflows.js / js/wateryear.js), or plain text.
   function srcA(text, l) { return H.cite && l && l.url ? H.cite.link(text, l.url) : esc(text); }
   // Links for a minimum-flow source text in a schedule row (rows are stored as text): the table it names.
