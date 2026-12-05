@@ -177,12 +177,19 @@
 
   function dayKey(t) { return new Date(t - PST).toISOString().slice(0, 10); }   // USGS daily-value day (PST)
 
+  // A plausible river temperature, °C. Below 0 or above 35 (USGS sentinels such as −999999, a stuck −0.1 at Fern Ridge
+  // in Oct 2026) is treated as missing.
+  var T_MIN = 0, T_MAX = 35;
+  function okTemp(v) { return v != null && typeof v === 'number' && isFinite(v) && v >= T_MIN && v <= T_MAX; }
+  // A daily-values day { max, mean, … } usable at all (a plausible max or mean).
+  function okDay(d) { return !!d && (okTemp(d.max) || okTemp(d.mean)); }
+
   // {t, v} (any interval, °C) -> { 'YYYY-MM-DD': { max, min, mean, n } }, days with ≥ 18 h of record (or ≥ 20 readings) only.
   function dailyStats(s) {
     var m = {};
     if (!s || !s.t) return m;
     for (var i = 0; i < s.t.length; i++) {
-      if (s.v[i] == null || !isFinite(s.v[i])) continue;
+      if (!okTemp(s.v[i])) continue;
       var k = dayKey(s.t[i]), o = m[k] || (m[k] = { max: -Infinity, min: Infinity, sum: 0, n: 0, t0: s.t[i], t1: s.t[i] });
       o.max = Math.max(o.max, s.v[i]); o.min = Math.min(o.min, s.v[i]); o.sum += s.v[i]; o.n++; o.t1 = s.t[i];
     }
@@ -194,7 +201,7 @@
   // 7-day average of daily maxima ending on day `key` (all 7 days needed). days: { key: {max} }.
   function sevenDadm(days, key) {
     var t = Date.parse(key + 'T12:00:00Z'), sum = 0;
-    for (var i = 0; i < 7; i++) { var d = days[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (!d || d.max == null) return null; sum += d.max; }
+    for (var i = 0; i < 7; i++) { var d = days[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (!d || !okTemp(d.max)) return null; sum += d.max; }
     return sum / 7;
   }
 
@@ -209,12 +216,13 @@
     var tg = info(code, t, levels);
     if (!tg) return null;
     var key = dayKey(t == null ? Date.now() : t);
-    if (!days[key]) { var keys = Object.keys(days).filter(function (k) { return k <= key; }).sort(); key = keys[keys.length - 1]; }
+    if (!okDay(days[key])) { var keys = Object.keys(days).filter(function (k) { return k <= key && okDay(days[k]); }).sort(); key = keys[keys.length - 1]; }
     var d = key && days[key];
     if (!d) return { state: 'nodata', target: tg, day: null };
     if (tg.kind === 'none' || tg.kind === 'unloaded') return { state: tg.kind === 'none' ? 'none' : 'nodata', target: tg, day: key, value: d.max };
     var tgt = key === dayKey(t == null ? Date.now() : t) ? tg : info(code, Date.parse(key + 'T20:00:00Z'), levels);
-    var hiVal = tgt.metric === '7DADM' ? sevenDadm(days, key) : d.mean, loVal = tgt.lo != null ? d.mean : null;
+    var mean = okTemp(d.mean) ? d.mean : null;
+    var hiVal = tgt.metric === '7DADM' ? sevenDadm(days, key) : mean, loVal = tgt.lo != null ? mean : null;
     if (hiVal == null && loVal == null) return { state: 'nodata', target: tgt, day: key };
     var state = 'ok';
     if (tgt.hi != null && hiVal != null && hiVal > tgt.hi) state = 'over';
@@ -244,7 +252,7 @@
   function summary(code, days, a, b, levels) {
     var c = { days: 0, judged: 0, ok: 0, warn: 0, over: 0, under: 0, none: 0, nodata: 0, met: null };
     for (var t = Date.parse(a + 'T20:00:00Z'); dayKey(t) <= b; t += DAY) {
-      var k = dayKey(t), s = days[k] ? statusDays(code, days, t, levels) : { state: info(code, t, levels).kind === 'none' ? 'none' : 'nodata' };
+      var k = dayKey(t), s = okDay(days[k]) ? statusDays(code, days, t, levels) : { state: info(code, t, levels).kind === 'none' ? 'none' : 'nodata' };
       c.days++; c[s.state]++;
       if (s.state === 'ok' || s.state === 'warn' || s.state === 'over' || s.state === 'under') c.judged++;
     }
@@ -273,7 +281,7 @@
   function sevenOf(map, key) {
     if (!map) return null;
     var t = Date.parse(key + 'T12:00:00Z'), sum = 0;
-    for (var i = 0; i < 7; i++) { var v = map[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (v == null || !isFinite(v)) return null; sum += v; }
+    for (var i = 0; i < 7; i++) { var v = map[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (!okTemp(v)) return null; sum += v; }
     return sum / 7;
   }
   function meanOf(map, key) {
@@ -348,5 +356,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, okTemp: okTemp, T_MIN: T_MIN, T_MAX: T_MAX, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });

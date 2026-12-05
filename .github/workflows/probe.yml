@@ -1,0 +1,14 @@
+name: probe (temporary) FRN temperature live check
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          A=https://api.waterdata.usgs.gov/ogcapi/v0/collections
+          echo "### IV 00010, Sep 30 – Oct 16"; curl -sL --max-time 120 "$A/continuous/items?f=csv&limit=5000&monitoring_location_id=USGS-14169000&parameter_code=00010&time=2026-09-30T00:00:00Z/2026-10-16T00:00:00Z&properties=time,value,approval_status,qualifier" > iv.csv
+          wc -l < iv.csv; awk -F, 'NR>1{d=substr($1,1,10); n[d]++; if(!(d in mn)||$2<mn[d])mn[d]=$2; if(!(d in mx)||$2>mx[d])mx[d]=$2; q[d]=$3" "$4} END{for(d in n)print d, n[d], mn[d], mx[d], q[d]}' iv.csv | sort
+          echo "### DV 00010 max/mean"; curl -sL --max-time 120 "$A/daily/items?f=csv&limit=200&monitoring_location_id=USGS-14169000&parameter_code=00010&time=2026-09-28/2026-10-18&properties=time,statistic_id,value,approval_status,qualifier" | sort | head -60
+          echo "### latest IV"; curl -sL --max-time 60 "$A/continuous/items?f=csv&limit=20&monitoring_location_id=USGS-14169000&parameter_code=00010&time=P1D&properties=time,value,approval_status" | tail -5

@@ -1974,7 +1974,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   // One year of real data: how often each dam met its target in 2026 (Jan 1 – Nov 30).
   const daysOf = (g) => { const o = {}; g.days.forEach((d, i) => { o[d] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); return o; };
   const sm = {}; Object.keys(TT.DAMS).forEach((c) => { sm[c] = TT.summary(c, daysOf(fx.gauges[TT.DAMS[c].gauge]), '2026-01-01', '2026-11-30', L); });
-  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= 200) && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
+  // FRN: 13 days of an impossible −0.1 °C (USGS 14169000, 2–14 Oct) are missing data, not 'inside target' (19 days without a 7DADM).
+  check(Object.keys(sm).every((c) => sm[c].days === 334 && sm[c].judged >= (c === 'FRN' ? 190 : 200)) && sm.FRN.nodata === 19 && Math.round(100 * sm.FRN.met) === 0 && Math.round(100 * sm.DET.met) === 48 && Math.round(100 * sm.CGR.met) === 10 && Math.round(100 * sm.DEX.met) === 9 && Math.round(100 * sm.FOS.met) === 14,
     'temp targets (2026): share of days inside the published target — ' + Object.keys(sm).map((c) => c + ' ' + Math.round(100 * sm[c].met) + '%').join(', '));
 }
 
@@ -2353,6 +2354,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const sum = {}; codes.forEach((c) => { sum[c] = TT.surrogateSummary(c, fx.sites, '2026-01-01', '2026-12-03'); });
   check(codes.every((c) => sum[c].judged >= 100) && sum.BCL.over === 0 && sum.FRN.share > 0.8 && sum.DET.byMonth['08'][1] === 0 && sum.DET.byMonth['10'][1] === sum.DET.byMonth['10'][0],
     'temp surrogate 2026: every dam judged ≥ 100 days; ' + codes.map((c) => c + ' ' + Math.round(sum[c].share * 100) + '%').join(', ') + ' warmer than inflow (Detroit cold in August, warm all of October)');
+}
+
+// ---- Impossible water temperatures are missing data (js/temptargets.js okTemp) ----
+{
+  const TT = require('./js/temptargets.js'), zl = require('zlib'), t0 = Date.UTC(2026, 9, 2, 8), Hm = 3600e3;
+  const ser = { t: [], v: [] }; for (let i = 0; i < 24; i++) { ser.t.push(t0 + i * Hm); ser.v.push(i < 12 ? 14 : i < 20 ? -0.1 : i < 22 ? -999999 : 40); }
+  const ds = TT.dailyStats(ser), d = ds['2026-10-02'];
+  check(TT.okTemp(0) && TT.okTemp(22.5) && !TT.okTemp(-0.1) && !TT.okTemp(-999999) && !TT.okTemp(35.1) && !TT.okTemp(NaN) && !TT.okTemp(null) && (!d || (d.min >= 0 && d.max <= 35)),
+    'temp sanity: readings below 0 °C or above 35 °C and USGS sentinels are dropped before daily stats');
+  const fx = JSON.parse(zl.gunzipSync(fs.readFileSync(path.join(__dirname, 'data', 'temptargets', 'surrogate-2026.json.gz'))).toString());
+  const oct = []; for (let k = 1; k <= 31; k++) { const r = TT.surrogate('FRN', '2026-10-' + String(k).padStart(2, '0'), fx.sites); if (r && r.season) oct.push(r); }
+  check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
