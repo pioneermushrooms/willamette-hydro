@@ -2363,6 +2363,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const ds = TT.dailyStats(ser), d = ds['2026-10-02'];
   check(TT.okTemp(0) && TT.okTemp(22.5) && !TT.okTemp(-0.1) && !TT.okTemp(-999999) && !TT.okTemp(35.1) && !TT.okTemp(NaN) && !TT.okTemp(null) && (!d || (d.min >= 0 && d.max <= 35)),
     'temp sanity: readings below 0 °C or above 35 °C and USGS sentinels are dropped before daily stats');
+  check(TT.dayMean({ max: 16.9, min: -0.1, mean: 7.2 }) === null && TT.dayMean({ max: 17.5, min: 16.7, mean: 17.2 }) === 17.2 && TT.dayMean({ mean: 12 }) === 12,
+    'temp sanity: a daily mean is dropped when that day\'s minimum is impossible (USGS 14169000, 1 Oct 2026: max 16.9, min −0.1, mean 7.2)');
   const fx = JSON.parse(zl.gunzipSync(fs.readFileSync(path.join(__dirname, 'data', 'temptargets', 'surrogate-2026.json.gz'))).toString());
   const oct = []; for (let k = 1; k <= 31; k++) { const r = TT.surrogate('FRN', '2026-10-' + String(k).padStart(2, '0'), fx.sites); if (r && r.season) oct.push(r); }
   check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');

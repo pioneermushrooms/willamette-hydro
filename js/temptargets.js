@@ -181,8 +181,11 @@
   // in Oct 2026) is treated as missing.
   var T_MIN = 0, T_MAX = 35;
   function okTemp(v) { return v != null && typeof v === 'number' && isFinite(v) && v >= T_MIN && v <= T_MAX; }
-  // A daily-values day { max, mean, … } usable at all (a plausible max or mean).
-  function okDay(d) { return !!d && (okTemp(d.max) || okTemp(d.mean)); }
+  // The daily mean of a daily-values day, or null: a day whose minimum is impossible mixes bad readings into the mean
+  // (USGS 14169000, 1 and 15 Oct 2026: max 16.9 / 15.6 °C real, min −0.1, mean 7.2 / 8.9).
+  function dayMean(d) { return d && okTemp(d.mean) && (d.min == null || okTemp(d.min)) ? d.mean : null; }
+  // A daily-values day { max, min, mean } usable at all (a plausible max or mean).
+  function okDay(d) { return !!d && (okTemp(d.max) || dayMean(d) != null); }
 
   // {t, v} (any interval, °C) -> { 'YYYY-MM-DD': { max, min, mean, n } }, days with ≥ 18 h of record (or ≥ 20 readings) only.
   function dailyStats(s) {
@@ -221,7 +224,7 @@
     if (!d) return { state: 'nodata', target: tg, day: null };
     if (tg.kind === 'none' || tg.kind === 'unloaded') return { state: tg.kind === 'none' ? 'none' : 'nodata', target: tg, day: key, value: d.max };
     var tgt = key === dayKey(t == null ? Date.now() : t) ? tg : info(code, Date.parse(key + 'T20:00:00Z'), levels);
-    var mean = okTemp(d.mean) ? d.mean : null;
+    var mean = dayMean(d);
     var hiVal = tgt.metric === '7DADM' ? sevenDadm(days, key) : mean, loVal = tgt.lo != null ? mean : null;
     if (hiVal == null && loVal == null) return { state: 'nodata', target: tgt, day: key };
     var state = 'ok';
@@ -356,5 +359,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, okTemp: okTemp, T_MIN: T_MIN, T_MAX: T_MAX, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, okTemp: okTemp, dayMean: dayMean, T_MIN: T_MIN, T_MAX: T_MAX, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });
