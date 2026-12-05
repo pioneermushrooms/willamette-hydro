@@ -1,4 +1,4 @@
-name: probe (temporary) criteria at gauges v3
+name: probe (temporary) final TMDL text v4
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -6,21 +6,13 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: sudo apt-get install -y -q gdal-bin poppler-utils unzip >/dev/null 2>&1; echo ok
-      - name: criteria near each below-dam gauge
-        continue-on-error: true
-        run: |
-          curl -sL --http1.1 --retry 4 --retry-all-errors --max-time 600 -A "Mozilla/5.0" -o g.zip https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip; unzip -o -q g.zip -d g
-          DB=$(find g -name "*.gdb" | head -1)
-          curl -sL --max-time 120 "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json&limit=50&id=USGS-14145500,USGS-14150000,USGS-14151000,USGS-14153500,USGS-14155500,USGS-14159500,USGS-14162200,USGS-14169000,USGS-14181500,USGS-14186200,USGS-14187200,USGS-14180520,USGS-14149011&properties=id,monitoring_location_name" > g.json
-          node -e "require('./g.json').features.forEach(f=>console.log(f.id,f.geometry.coordinates[0],f.geometry.coordinates[1]))" > pts.txt; cat pts.txt
-          while read id lon lat; do
-            d=0.004; echo "=== $id"
-            ogr2ogr -f CSV /vsistdout/ "$DB" Fish_Use_Designations -spat_srs EPSG:4326 -spat $(node -e "console.log([$lon-$d,$lat-$d,$lon+$d,$lat+$d].join(' '))") -select GNIS_Name,Temperature_Criteria,Temperature_Criterion_7dADM_C,Temperature_Spawn_dates,ReachCode_txt 2>/dev/null | sort -u | head -8
-          done < pts.txt
-          echo "=== distinct criteria"; ogrinfo -ro -q "$DB" -sql "SELECT Temperature_Criteria, Temperature_Criterion_7dADM_C, COUNT(*) AS n FROM Fish_Use_Designations GROUP BY Temperature_Criteria, Temperature_Criterion_7dADM_C" | grep -E "Temperature_Crit|n \(" | paste - - - | head -20
-          echo "=== distinct spawn dates"; ogrinfo -ro -q "$DB" -sql "SELECT Temperature_Spawn_dates, COUNT(*) AS n FROM Fish_Use_Designations GROUP BY Temperature_Spawn_dates" | grep -E "Spawn_dates|n \(" | paste - - | head -30
-      - name: final TMDL link
-        if: always()
-        run: |
-          curl -sL --http1.1 --max-time 120 -A "Mozilla/5.0" https://digitalcollections.library.oregon.gov/nodes/download/318600 | tr '"' '\n' | grep -iE "\.pdf|download|bitstream" | sort -u | head -15
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1; echo ok
+      - run: |
+          for a in 1500797 1500861; do
+            curl -sL --http1.1 --retry 3 --max-time 300 -A "Mozilla/5.0" -o f$a.pdf https://digitalcollections.library.oregon.gov/assets/downloadwiz/$a; file f$a.pdf | cut -c1-90
+            pdftotext -layout f$a.pdf f$a.txt 2>/dev/null || continue; wc -l f$a.txt; pdfinfo f$a.pdf 2>/dev/null | grep -E "Title|CreationDate|ModDate|Pages"
+            grep -n -iE "^ *(Draft|Final)|EPA approv|Effective|August 2024|September 2024|2025" f$a.txt | head -8
+            L=$(grep -n -iE "Dam and reservoirs? operations have been allocated" f$a.txt | head -1 | cut -d: -f1); echo "allocation line: $L"
+            [ -n "$L" ] && sed -n "$((L)),$((L+30))p" f$a.txt
+            grep -n -iE "Dam and reservoirs? operations" f$a.txt | head -10
+          done
