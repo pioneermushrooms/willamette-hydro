@@ -276,7 +276,7 @@
     var mon = MON[+wall(t).slice(5, 7) - 1];
     var lvl = m.level === 'high' ? ' · pool ≥ 90% of rule' : m.level === 'low' ? ' · pool < 90% of rule' : '';
     var op = m.op && m.biop != null && m.op > m.biop ? ' (project operating min; BiOp ' + fmt(m.biop) + ')' : '';
-    return (m.biop != null ? 'BiOp min' : 'Operating min') + ' · ' + mon + lvl + ' · ' + fmt(m.cfs) + ' cfs' + op;
+    return (m.wfop ? 'WFOP min' : m.biop != null ? 'BiOp min' : 'Operating min') + ' · ' + mon + lvl + ' · ' + fmt(m.cfs) + ' cfs' + op;
   }
   // Prefill the min outflow from the BiOp table for the project and the start date. force: overwrite a value the
   // user typed (Use current conditions).

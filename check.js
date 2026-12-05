@@ -917,10 +917,11 @@ console.log('drawdown calculator');
   // The view in a sandbox (no DOM is touched at load) for its pure helpers.
   const vmC = require('vm'), MFc = require('./js/minflows.js'), sbH = { projects: H.projects, ratings: RT, drawdown: D, minflows: MFc };
   vmC.runInNewContext(calcSrc, { self: { HYDRO: sbH }, Intl, Date, Math, Promise });
-  const CV = sbH.views.calc, dec5 = Date.UTC(2026, 11, 5, 20);
+  const CV = sbH.views.calc, dec5 = Date.UTC(2025, 11, 5, 20);   // before the 2026 WFOP (23 Feb 2026): BiOp rows
   check(CV._minSrcText(MFc.projectMin('DEX', dec5, true), dec5) === 'BiOp min · Dec · pool ≥ 90% of rule · 1,440 cfs' &&
     CV._minSrcText(MFc.projectMin('DEX', dec5, false), dec5) === 'BiOp min · Dec · pool < 90% of rule · 1,350 cfs (project operating min; BiOp 1,200)' &&
-    CV._minSrcText(MFc.projectMin('HCR', dec5, null), dec5) === 'BiOp min · Dec · 400 cfs' && CV._minSrcText(MFc.projectMin('LOP', dec5, null), dec5) === 'Operating min · Dec · 1,350 cfs', 'calc2: min outflow source line (BiOp row, level, project operating minimum)');
+    CV._minSrcText(MFc.projectMin('HCR', dec5, null), dec5) === 'BiOp min · Dec · 400 cfs' && CV._minSrcText(MFc.projectMin('LOP', dec5, null), dec5) === 'Operating min · Dec · 1,350 cfs' &&
+    CV._minSrcText(MFc.projectMin('BCL', Date.UTC(2026, 8, 10, 20), true), Date.UTC(2026, 8, 10, 20)) === 'WFOP min · Sep · 1,500 cfs', 'calc2: min outflow source line (BiOp row, level, project operating minimum; WFOP minimum from 23 Feb 2026)');
   check(/^no minimum at this dam: Detroit releases into Big Cliff/.test(CV._minSrcText(MFc.projectMin('DET', dec5, null), dec5)) && MFc.projectMin('DET', dec5, null).cfs === 0, 'calc2: notes-only project (Detroit) shows the note and leaves the min blank');
   check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
     'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
@@ -1401,7 +1402,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 // ---- Minimum flows (js/minflows.js) and the schedule engine (js/schedule-engine.js) ----
 {
   const MF = require('./js/minflows.js'), EN = require('./js/schedule-engine.js');
-  const d = (m, dd) => Date.UTC(2026, m - 1, dd, 20);
+  const d = (m, dd) => Date.UTC(2025, m - 1, dd, 20);   // BiOp table dates: before the 2026 WFOP took over (23 Feb 2026)
   check(MF.projectMin('HCR', d(12, 3)).cfs === 400 && MF.projectMin('DEX', d(12, 3), true).cfs === 1440 && MF.projectMin('DEX', d(12, 3), false).cfs === 1350 && MF.projectMin('LOP', d(12, 3)).cfs === 1350 && MF.projectMin('GPR', d(6, 1)).cfs === 50,
     'minflows: Dec uses the 15-Nov row; Dexter high/low level with the 1,350 cfs Lookout Point/Dexter operating minimum; Green Peter 50 cfs');
   check(MF.projectMin('FAL', d(9, 5)).cfs === 200 && MF.projectMin('FAL', d(10, 20)).cfs === 50 && MF.projectMin('CGR', d(5, 20), false).cfs === 300 && MF.projectMin('DOR', d(7, 2)).cfs === 100 && MF.projectMin('COT', d(2, 3)).cfs === 75,
@@ -1417,8 +1418,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     gauges: { salem: { name: 'Salem', now: 7000, action: 60000 }, albany: { name: 'Albany', now: 6000, action: 60000 } } };
   const s = EN.build(inp), hcr = s.projects.filter((p) => p.code === 'HCR')[0], gpr = s.projects.filter((p) => p.code === 'FRN')[0];
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
-  check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 === 1300 && Math.round(salem.projected) === 8000 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
-    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem (Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+  check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 >= 1300 && salem.projected >= 8000 && salem.projected < 8640 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
+    'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem toward the minimum + 8% (8,640 cfs; at least the minimum here, the rest limited by storage; Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
   // Same shortfall in early June: the stored water must last to 1 Nov, so the raise is limited to the season's share.
   const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.FRN.consBottom = 30000;
   inpJ.projects.FRN.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;
@@ -2337,12 +2338,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /WFOP 2026/.test(RA.get('FOS').src) && /WFOP 2025/.test(RA.get('FOS', old).src) && RA.EFF_2026 === Date.UTC(2026, 1, 23, 8),
     'ramps: 2026 WFOP from 23 Feb 2026 (Hills Creek up 300 / 500 / 800, max 1,500; low flow 200 cfs/hr; Cougar flood down-ramp 500 cfs/hr), 2025 tables before');
   check(RA.CHANGES.length >= 10 && RA.CHANGES.every((c) => c.code && c.table && c.item && c.from && c.to && c.eff === '2026-02-23' && /^https:\/\/public\.crohms\.org\/.*2026.*#page=\d+$/.test(c.url) && typeof c.affects === 'boolean') &&
-    RA.CHANGES.filter((c) => c.affects).length === 5,
+    RA.CHANGES.filter((c) => c.affects).length === 12,
     'ramps.CHANGES: what the 2026 WFOP changed, each with table, from → to, effective date, page link and whether the site\'s numbers changed');
   const mx = (c, m, d) => MF.projectMax(c, Date.UTC(2026, m - 1, d, 20));
   check(mx('FOS', 3, 16).cfs === 3000 && mx('FOS', 5, 15).cfs === 3000 && mx('FOS', 5, 16) === null && mx('FOS', 9, 30).cfs === 3000 && mx('FOS', 10, 1) === null && mx('CGR', 9, 1).cfs === 580 && mx('CGR', 10, 1) === null &&
     MF.projectMax('FOS', Date.UTC(2025, 8, 10, 20)) === null && mx('FOS', 4, 1).srcLinks[0].url.indexOf('#page=8') > 0,
     'minflows.projectMax: Foster 3,000 cfs 16 Mar – 15 May and 1 – 30 Sep, Cougar 580 cfs in September (2026 WFOP; none before 23 Feb 2026)');
+  // Minimums: from 23 Feb 2026 the WFOP table governs where it publishes one (owner decision), the BiOp elsewhere / before.
+  const mn = (c, m, d, hi) => MF.projectMin(c, Date.UTC(2026, m - 1, d, 20), hi);
+  check(mn('BCL', 9, 10, false).cfs === 1500 && mn('BCL', 8, 10, true).cfs === 1000 && mn('BCL', 10, 20, true).cfs === 1200 && mn('FOS', 3, 20, false).cfs === 1500 && mn('FOS', 7, 10, true).cfs === 800 &&
+    mn('CGR', 6, 10, false).cfs === 400 && mn('DEX', 5, 20, true).cfs === 1200 && mn('LOP', 5, 20).cfs === 0 && mn('BLU', 6, 10).cfs === 50 && mn('COT', 7, 2).cfs === 50 &&
+    mn('BCL', 9, 10, false).wfop && /#page=9$/.test(mn('BCL', 9, 10, false).srcLinks[0].url) && MF.projectMin('BCL', Date.UTC(2026, 1, 10, 20), true).biop === 1050 && MF.projectMin('DEX', Date.UTC(2026, 1, 20, 20), true).cfs === 1350,
+    'minflows: from 23 Feb 2026 the 2026 WFOP minimums govern (Big Cliff 1,500 Sep – mid-Oct, 1,000 Jul 16 – Aug; Foster 1,500 / 800; Cougar 400 in June; Dexter 1,200 year-round); Blue River, Coast Fork, Fern Ridge keep the BiOp; BiOp before');
+  check(MF.projectMax('DEX', Date.UTC(2026, 8, 10, 20)).cfs === 3500 && MF.projectMax('FAL', Date.UTC(2026, 8, 10, 20)).cfs === 400 && /Overview\.pdf#page=7$/.test(MF.projectMax('DEX', Date.UTC(2026, 8, 10, 20)).srcLinks[0].url),
+    'minflows.projectMax: Table OVE-3 adds Dexter 3,500 and Fall Creek 400 cfs through 30 Sep (when possible)');
   const t0 = Date.UTC(2026, 8, 10, 7), rat = { xs: [700, 800], ys: [0, 100000] };
   const mk = (pool) => ({ t0, hours: 72, mode: 'rule', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag',
     projects: { CGR: { name: 'Cougar', rating: rat, pool: { v: pool, t: t0 }, Q0: 400, inflowMean: 300, fc: null, ruleNow: 760, ruleEnd: 760, pubEnd: null, hist: null } }, gauges: {} });
