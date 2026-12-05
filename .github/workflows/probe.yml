@@ -1,4 +1,4 @@
-name: probe (temporary) final TMDL text v4
+name: probe (temporary) final TMDL text v5
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -8,11 +8,9 @@ jobs:
     steps:
       - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1; echo ok
       - run: |
-          for a in 1500797 1500861; do
-            curl -sL --http1.1 --retry 3 --max-time 300 -A "Mozilla/5.0" -o f$a.pdf https://digitalcollections.library.oregon.gov/assets/downloadwiz/$a; file f$a.pdf | cut -c1-90
-            pdftotext -layout f$a.pdf f$a.txt 2>/dev/null || continue; wc -l f$a.txt; pdfinfo f$a.pdf 2>/dev/null | grep -E "Title|CreationDate|ModDate|Pages"
-            grep -n -iE "^ *(Draft|Final)|EPA approv|Effective|August 2024|September 2024|2025" f$a.txt | head -8
-            L=$(grep -n -iE "Dam and reservoirs? operations have been allocated" f$a.txt | head -1 | cut -d: -f1); echo "allocation line: $L"
-            [ -n "$L" ] && sed -n "$((L)),$((L+30))p" f$a.txt
-            grep -n -iE "Dam and reservoirs? operations" f$a.txt | head -10
-          done
+          curl -sL --http1.1 --retry 3 --max-time 300 -A "Mozilla/5.0" -o f.pdf https://digitalcollections.library.oregon.gov/assets/downloadwiz/1500797; pdftotext -layout f.pdf f.txt
+          echo "##### 9.1.5.1"; sed -n '5070,5135p' f.txt
+          echo "##### 1301 context"; sed -n '1290,1312p' f.txt
+          echo "##### 3415 context"; sed -n '3415,3432p' f.txt
+          echo "##### HUA dam rows"; grep -n -iE "^ *0\.[0-9]+ +Dam and reservoir|Dam and reservoirs? operations *$" f.txt | head -20
+          echo "##### USACE / named dams"; grep -n -iE "USACE|Corps of Engineers|Detroit|Lookout Point|Cougar|Hills Creek|Green Peter" f.txt | cut -c1-180 | head -30
