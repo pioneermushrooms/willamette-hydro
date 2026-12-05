@@ -2509,8 +2509,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     !fs.existsSync(path.join(__dirname, 'js', 'views', 'tables.js')) && idx.indexOf('js/views/calc.js') < idx.indexOf('js/views/tools.js'),
     'tools: one Tools page replaces Tables and Calculator (old routes redirect; nav link Tools); the planner cards come from js/views/calc.js');
   check(['stor', 'gate', 'spill', 'gauge'].every((k) => T._C[k] && T._C[k].title) && T._C.stor.title === 'Pool ↔ storage' && T._C.gate.title === 'Gate opening ↔ flow' && T._C.spill.title === 'Spillway free flow' && T._C.gauge.title === 'Gauge stage ↔ flow' &&
-    /Show ' \+ k/.test(tsrc) && /function savedTag\(entries\)/.test(tsrc) && /'saved ' \+ fMD\.format/.test(tsrc) && /class="tl-i"/.test(tsrc) && !/<p class="hint"/.test(tsrc),
-    'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" tooltip, "saved Dec 4" tag offline, no description text');
+    /Show ' \+ k/.test(tsrc) && /function savedTag\(entries\)/.test(tsrc) && /'saved ' \+ fMD\.format/.test(tsrc) && /H\.cite\.info\(info, /.test(tsrc) && !/<p class="hint"/.test(tsrc),
+    'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" popover, "saved Dec 4" tag offline, no description text');
+}
+
+// ---- Citations as links, "i" popovers (js/cite.js) ----
+{
+  const CI = require('./js/cite.js');
+  const l1 = CI.link('BiOp 2024 Table 2.3-5', 'https://example.gov/biop.pdf'), l2 = CI.link('WFOP <x>', 'javascript:alert(1)'), l3 = CI.of({ cite: 'WFOP 2025 MCK-3', url: 'https://x.gov/wfop' }), l4 = CI.of({ src: 'SEIS' });
+  check(/^<a class="cite" href="https:\/\/example\.gov\/biop\.pdf" target="_blank" rel="noopener">BiOp 2024 Table 2\.3-5 ↗<\/a>$/.test(l1) && l2 === 'WFOP &lt;x&gt;' && /target="_blank" rel="noopener">WFOP 2025 MCK-3 ↗<\/a>/.test(l3) && l4 === 'SEIS' &&
+    CI.urlOf({ srcUrl: 'https://a' }) === 'https://a' && CI.urlOf({ source: { url: 'https://b' } }) === 'https://b',
+    'citations: a source with an https url becomes <a target=_blank rel=noopener> with ↗; other schemes and records without a url stay plain text');
+  const pop = CI.info('Ramp: ' + l3, 'About');
+  check(/<button type="button" class="tl-i" data-pop="pop\d+" aria-expanded="false" aria-controls="pop\d+" aria-label="About">i<\/button><span class="pop" id="pop\d+" role="note" hidden>Ramp: <a class="cite"/.test(pop),
+    'citations: "i" is a click / tap popover (button + note) that can hold links, not a title tooltip');
+  const tools = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), calcS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'calc.js'), 'utf8'), gc = fs.readFileSync(path.join(__dirname, 'js', 'gate-context.js'), 'utf8');
+  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /H\.cite\.link\(L\.cite \|\| 'source', L\.url\)/.test(tools) && /H\.cite\.link\('BiOp', c\.min\.url\)/.test(tools) && /url: r\.url \|\| null/.test(gc) && /url: mf\.url \|\| mf\.srcUrl \|\| null/.test(gc) &&
+    /function citesFor\(code\)/.test(calcS) && /H\.cite\.of\(m, 'source'\)/.test(calcS) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/cite.js') > 0,
+    'citations: Tools and planner cards cite ramp limits and minimum flows as links (inline and in the "i" popover) where the source records carry a url');
 }
 
 // ---- Gate calculator (js/ratings.js gateCalc; Tools page card, js/views/tools.js) ----

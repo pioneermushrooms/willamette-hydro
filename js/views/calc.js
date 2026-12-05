@@ -116,7 +116,15 @@
   // on the card; the rest under "More inputs"; method and sources in the card's "i" tooltip.
   var CARDS = [['whatif', 'Level at a time'], ['plan', 'Target by a time'], ['vol', 'Volume · flow · time']];
   function cardHead(title, info, extra) {
-    return '<div class="tl-h"><h3>' + title + '</h3><span class="tl-i" tabindex="0" title="' + esc(info) + '" aria-label="About this card">i</span>' + (extra || '<span class="tl-tag mono"></span>') + '</div>';
+    return '<div class="tl-h"><h3>' + title + '</h3>' + (H.cite ? H.cite.info(esc(info) + citesFor(st.code), 'About ' + title) : '') + (extra || '<span class="tl-tag mono"></span>') + '</div>';
+  }
+  // Citation links (ramp rule, minimum flow) for the planner popovers; links where the source records carry a url.
+  function citesFor(code) {
+    if (!H.cite) return '';
+    var r = H.ramps && H.ramps.RULES && H.ramps.RULES[code], rr = r && r.unrestricted ? H.ramps.RULES[r.below] : r, m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(code, Date.now()) : null, out = [];
+    if (rr && rr.cite) out.push('Ramp limits: ' + H.cite.of(rr, rr.cite));
+    if (m && m.cfs > 0) out.push('Minimum flow: ' + H.cite.of(m, (m.src || '').replace(/ \(row from.*$/, '')));
+    return out.length ? '<br>' + out.join('<br>') : '';
   }
   function moreIn(inner) { return '<details class="dd-more tl-more"><summary>More inputs</summary><div class="dd-rows">' + inner + '</div></details>'; }
 
@@ -295,7 +303,7 @@
         return;
       }
       el.value = m && m.cfs ? m.cfs : '';
-      hint.textContent = text;
+      hint.innerHTML = esc(text) + (m && H.cite && H.cite.urlOf(m) ? ' · ' + H.cite.of(m, 'source') : '');
       hint.title = m ? m.src + (m.note ? '. ' + m.note : '') : '';
     });
   }

@@ -50,10 +50,10 @@
     var daily = dir === 'down' ? [set.downDayFt ? '≤ ' + set.downDayFt + ' ft/24 h' : '', set.downDayFrac ? '≤ ' + Math.round(set.downDayFrac * 100) + '%/24 h' : '']
       : [set.upDayFt ? '≤ ' + set.upDayFt + ' ft/24 h' : ''];
     out.limit = { none: !lNow.band, now: lNow, night: lN, day: lD, nowCfs: lNow.cfs, over: lNow.cfs != null && Math.abs(dq) > lNow.cfs + 0.5,
-      dailyText: daily.filter(Boolean).join(', '), src: r.src || '' };
+      dailyText: daily.filter(Boolean).join(', '), src: r.src || '', cite: r.cite || null, url: r.url || null };
     out.time = rampTime(code, q0, q1, t, stage);
     var mf = M() && M().projectMin ? M().projectMin(code, t) : null;
-    out.min = mf && mf.cfs > 0 ? { cfs: mf.cfs, below: q1 < mf.cfs, src: mf.src } : null;
+    out.min = mf && mf.cfs > 0 ? { cfs: mf.cfs, below: q1 < mf.cfs, src: mf.src, url: mf.url || mf.srcUrl || null } : null;
     return out;
   }
 

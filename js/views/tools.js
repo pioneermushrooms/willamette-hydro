@@ -83,7 +83,7 @@
   // body: inputs + answer; xs: toggles offered ('graph' | 'table'); info: source / method (tooltip only).
   function card(id, title, info, body, xs, wide) {
     return '<section class="tl-card' + (wide ? ' tl-wide' : '') + '" data-tl-card="' + id + '"><div class="tl-h"><h3>' + title + '</h3>' +
-      (info ? '<span class="tl-i" tabindex="0" title="' + esc(info) + '" aria-label="About this card">i</span>' : '') + '<span class="tl-tag mono" data-tl-tag></span></div>' +
+      (info ? H.cite.info(info, 'About ' + title.replace(/<[^>]+>/g, '')) : '') + '<span class="tl-tag mono" data-tl-tag></span></div>' +
       '<div data-tl-body>' + body + '</div>' +
       '<div class="tl-ans" data-tl-ans aria-live="polite"></div>' +
       (xs && xs.length ? '<div class="tl-btns">' + xs.map(function (k) { return '<button type="button" class="tl-b" data-tl-x="' + id + '|' + k + '" aria-pressed="false">Show ' + k + '</button>'; }).join('') + '</div>' : '') +
@@ -127,7 +127,7 @@
   var C = {};
   C.stor = {
     title: 'Pool ↔ storage', xs: ['graph', 'table'],
-    info: function () { return 'CWMS elevation–storage and elevation–area ratings (' + st.sel + '), linear between points.'; },
+    info: function () { return 'CWMS elevation–storage and elevation–area ratings (' + esc(st.sel) + '), linear between points.'; },
     defs: function () { return [R.cwmsDefs('storage', st.sel)[0], R.cwmsDefs('area', st.sel)[0] || null]; },
     body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('stE', st.in.stMode === 'stor' ? 'Storage (ac-ft)' : 'Pool (ft)', st.in.stE != null ? st.in.stE : v && v.pool ? v.pool.v.toFixed(2) : '') + seg('stMode', [['elev', '→ storage'], ['stor', '← from storage']], st.in.stMode || 'elev') + '</div>'; },
     calc: function () {
@@ -148,7 +148,7 @@
   // ---- Card: spillway free flow ------------------------------------------------------------------------------
   C.spill = {
     title: 'Spillway free flow', xs: ['graph', 'table'],
-    info: function () { return 'CWMS free-flow spillway rating (' + st.sel + '-Spillway): flow over the crest with the gates fully out of the water.'; },
+    info: function () { return 'CWMS free-flow spillway rating (' + esc(st.sel) + '-Spillway): flow over the crest with the gates fully out of the water.'; },
     def: function () { return R.cwmsDefs('outlet', st.sel).filter(function (d) { return d.key === 'spillway'; })[0] || null; },
     body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('spE', 'Pool (ft)', st.in.spE != null ? st.in.spE : v && v.pool ? v.pool.v.toFixed(2) : '') + '</div>'; },
     calc: function () {
@@ -170,7 +170,7 @@
   // ---- Card: gauge stage ↔ flow (USGS) --------------------------------------------------------------------------
   C.gauge = {
     title: 'Gauge stage ↔ flow', xs: ['graph', 'table'],
-    info: function () { var s = gaugeSite(); return 'USGS stage–discharge rating (exsa, current shifts) for ' + (s ? 'USGS ' + s : 'the gauge') + '.'; },
+    info: function () { var s = gaugeSite(); return 'USGS stage–discharge rating (exsa, current shifts) for ' + (s ? H.cite.link('USGS ' + s, 'https://waterdata.usgs.gov/monitoring-location/' + s + '/') : 'the gauge') + '.'; },
     body: function () {
       var s = gaugeSite(), opts = R.SITES.map(function (x) { return '<option value="' + x.site + '"' + (x.site === s ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
       var cur = s && gaugeNow(s);
@@ -215,9 +215,12 @@
   C.gate = {
     title: 'Gate opening ↔ flow', xs: ['graph', 'table'], wide: true,
     info: function () {
-      var g = gInfo();
+      var g = gInfo(), r = H.ramps && H.ramps.RULES[st.sel], below = r && r.unrestricted && H.ramps.RULES[r.below], rr = below || r;
+      var mf = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.sel, Date.now()) : null, cites = [];
+      if (rr && rr.cite) cites.push('Ramp limits: ' + H.cite.of(rr, rr.cite));
+      if (mf && mf.cfs > 0) cites.push('Minimum flow: ' + H.cite.of(mf, (mf.src || '').replace(/ \(row from.*$/, '')));
       return 'CWMS 2-D outlet rating, ' + (g.total ? 'covering all gates' : 'per gate, equal openings') + '. Assumes all flow through this outlet: powerhouse flow is not published by CWMS, so it is not subtracted. ' +
-        'Gage change from the USGS rating below the dam; ramp limits from the 2025 WFOP / SEIS (js/ramps.js); minimum from the 2024 BiOp.';
+        'Gage change from the USGS rating below the dam.' + (cites.length ? '<br>' + cites.join('<br>') : '');
     },
     body: function () {
       var ds = gateDefs(), d = gateDef(), g = gInfo(), n = gN(), v = nowVals();
@@ -280,10 +283,10 @@
       if (L.none) out.push('No published ' + c.dir + '-ramp limit');
       else {
         var nT = G.rateText(L.night), dT = G.rateText(L.day), tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' steps)' : '') : '';
-        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm);
+        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + (L.url ? ' · ' + H.cite.link(L.cite || 'source', L.url) : ''));
       }
     }
-    if (c.min && c.min.below) out.push('<span class="warntext" title="' + esc(c.min.src) + '">Below the minimum flow ' + fmt(c.min.cfs) + ' cfs</span>');
+    if (c.min && c.min.below) out.push('<span class="warntext" title="' + esc(c.min.src) + '">Below the minimum flow ' + fmt(c.min.cfs) + ' cfs</span>' + (c.min.url ? ' · ' + H.cite.link('BiOp', c.min.url) : ''));
     return '<br>' + out.join('<br>');
   }
   function stageFor(site) {

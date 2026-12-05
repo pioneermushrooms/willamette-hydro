@@ -2393,3 +2393,12 @@ line.cp-gl { stroke: #22272c; } .cp-base { stroke: #2a2f35; } .cp-now { stroke: 
 .tl-f select { min-height: 0; height: auto; padding: 3px 5px; }
 .tl-tbl th { z-index: 1; }
 .dd-card .btn { min-height: 0; padding: 3px 10px; font-size: 11px; }
+
+/* Citations as links; "i" popovers that can hold them (js/cite.js) */
+a.cite { color: var(--cyan); text-decoration: none; white-space: nowrap; font-size: 0.95em; } a.cite:hover { text-decoration: underline; }
+.pop-wrap { position: relative; display: inline-flex; }
+button.tl-i { padding: 0; background: none; }
+button.tl-i[aria-expanded="true"] { color: var(--amber); border-color: var(--amber); }
+.pop { position: absolute; z-index: 30; top: 20px; left: -8px; width: max-content; max-width: min(320px, 80vw); padding: 7px 9px; font: 12px/1.45 var(--sans, inherit); text-transform: none; letter-spacing: 0;
+  color: var(--text-2); background: #0d1013; border: 1px solid var(--bezel-hi, #3a4148); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); white-space: normal; }
+.pop[hidden] { display: none; }

@@ -1,5 +1,22 @@
 # Previews
 
+## Citation links (branch `claude/ui-cite-links`, for review)
+
+| | |
+|---|---|
+| Gate card "i" popover with source links, and the inline link after the ramp line | ![](cite-popover.png) |
+| The whole Tools page (BLU) | ![](cite-tools-blu.png) |
+
+- The "i" on every Tools card (rating cards and planner cards) is now a click/tap popover that can hold links. One is
+  open at a time; Esc or a click outside closes it.
+- Where a source record carries a url (the `url` the schedule session is adding to js/ramps.js / js/minflows.js; the
+  previews inject sample urls), the citation is a small link "WFOP 2025 MCK-3 ↗", opening in a new tab:
+  - in the gate and planner popovers: ramp limits and minimum flow;
+  - inline after the gate card's ramp line and minimum-flow note;
+  - after the planner's minimum-outflow hint.
+- The gauge card links its USGS site.
+- Without a url the citation stays plain text, as before.
+
 ## Tools page (branch `claude/ui-tools`, for review)
 
 One page replaces Tables and Calculator (`#/tables`, `#/calc` → `#/tools`). Mocked live data; ratings from the saved
