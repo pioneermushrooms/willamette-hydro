@@ -39,9 +39,11 @@
 
   var DAY = 864e5, PST = 8 * 3600e3;
   var BIOP = '2024 NMFS BiOp Table 4.1-2 (daily average)';
-  // The 2006 TMDL was replaced by the Willamette Subbasins (2024) and Mainstem (2025) temperature TMDLs, which set no
-  // monthly dam targets (dams: 0.0 °C of the human use allowance; compliance just below the dam = the warmer of the
-  // no-dam temperature and the applicable criterion). The 2006 monthly targets stay the only published ones (CWMS).
+  // The 2006 TMDL was replaced by the Willamette Subbasins (2024, amended May 2025) and Mainstem (2025) temperature
+  // TMDLs. They set no monthly dam targets: each dam has a share of the 0.3 °C human use allowance (USACE hydropower
+  // projects as NPDES sources, e.g. DET / GPR 0.10 °C, HCR / LOP 0.06 °C) and a surrogate measure just below the dam:
+  // release 7DADM ≤ the 7DADM entering the reservoir (adjusted for no-dam warming; more allowed only where the river
+  // downstream meets its criterion). The 2006 monthly targets stay the only published numbers (CWMS).
   var TMDL = 'ODEQ 2006 TMDL dam target (superseded 2024–25)';
   var TMDL_LINKS = [
     { label: 'DEQ: Willamette Subbasins temperature TMDL (2024)', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx' },

@@ -27,7 +27,7 @@
       id: 'temp', title: 'Water temperature targets',
       links: [
         ['Willamette Subbasins temperature TMDL (Oregon DEQ, 2024)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx',
-          'Replaced the 2006 Willamette TMDL. Dams get no share of the 0.3 °C human-use allowance: just below each dam the 7-day average of daily maxima may not exceed the warmer of the temperature the river would have without the dam and the state criterion for that reach. It publishes no monthly dam targets.'],
+          'Replaced the 2006 Willamette TMDL (amended May 2025). Each dam has a small share of the 0.3 °C human-use allowance (e.g. Detroit and Green Peter 0.10 °C, Hills Creek and Lookout Point 0.06 °C) over a set season. Just below the dam, the release (7-day average of daily maxima) should be no warmer than the river entering the reservoir; DEQ can allow more only where the river downstream still meets its criterion. It publishes no monthly dam targets.'],
         ['Willamette mainstem and major tributaries temperature TMDL (Oregon DEQ, 2025)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillmainstem.aspx',
           'Adopted May 2025 as an amendment: the mainstem, Santiam, Middle Fork below Dexter and Coast Fork below Cottage Grove.'],
         ['2006 Willamette Basin TMDL (Oregon DEQ)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx',
