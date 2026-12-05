@@ -10,12 +10,14 @@ Mock live data built from the real 2026 USGS daily values (data/temptargets/surr
 | Board, October | ![](temp-tsur-board-oct.png) |
 | Hills Creek strip, July / October: dashed = inflow 7DADM + allowance | ![](temp-tsur-strip-hills-creek-jul.png) ![](temp-tsur-strip-hills-creek-oct.png) |
 | Cougar strip, July / October: agency band, unchanged | ![](temp-tsur-strip-cougar-jul.png) ![](temp-tsur-strip-cougar-oct.png) |
+| Schedule Temp Δ°C with the 2025 TMDL grades (scores to 25 Nov): Hills Creek +5.0, Green Peter +4.4 | ![](temp-schedule-surrogate.png) |
 
 - **TMDL-only dams** (HCR, LOP, DEX, COT, DOR, BLU, FRN, GPR): Temp cell shaded by the release 7DADM above the inflow
   7DADM + allowance (same (Δ/3)² tint, never red), in the dam's season. Tooltip: "Release 7DADM 17.5 °C vs inflow
   11.5 + 0.06 → +5.9 °C (ODEQ 2025 TMDL)" and "Reach limit 13 °C (spawning to May 15)". Plain out of season or with
   fewer than 7 days of data. Lookout Point now reads its own release gauge (14149011).
 - **Agency-band dams** (DET/BCL, CGR, FOS, FAL): band unchanged; the TMDL comparison and the reach limit are extra tooltip lines.
+- Schedule Temp Δ°C: TMDL dams graded on the 2025 rule ("release 7DADM … above inflow + allowance", warm only).
 - The superseded 2006 TMDL numbers are no longer shown anywhere (board, trend band, past years, Schedule Temp Δ°C);
   only the Docs page mentions them.
 - Live: the 29 release / inflow gauges are in the USGS batch (water temperature and flow).

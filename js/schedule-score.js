@@ -121,6 +121,17 @@
   }
 
   /*
+   * The 2024–25 TMDL surrogate for one day (js/temptargets.js surrogate(): the release 7DADM vs the inflow 7DADM plus
+   * the dam's allowance). -> { k: 'surrogate', v (release 7DADM), i (inflow 7DADM + allowance), d (°C over, ≥ 0),
+   * g: hit (not over) | close (within 1 °C) | miss } or null (outside the season, or a 7DADM missing).
+   */
+  function gradeSurrogate(r) {
+    if (!r || r.season === false || r.release == null || r.inflow == null) return null;
+    var d = Math.max(0, r.excess);
+    return { k: 'surrogate', v: Math.round(r.release * 10) / 10, i: Math.round((r.inflow + (r.hua || 0)) * 10) / 10, d: Math.round(d * 10) / 10, g: d <= 0 ? 'hit' : d <= TEMP_CLOSE ? 'close' : 'miss' };
+  }
+
+  /*
    * River points: our projection vs what happened. pt: { id, projected, minimum }, actual daily mean flow.
    * -> { met (actual >= minimum), predMet (projected >= minimum), right (prediction of met/not met correct), err (%) }
    */
@@ -188,5 +199,5 @@
   }
 
   return { POWER_POOL: POWER_POOL, FLOW_MIN: FLOW_MIN, FLOW_FRAC: FLOW_FRAC, POOL_MIN: POOL_MIN, POOL_MAX: POOL_MAX, flowBand: flowBand, bands: bands, onTrack: onTrack,
-    grade: grade, gradePoint: gradePoint, gradeTemp: gradeTemp, TEMP_CLOSE: TEMP_CLOSE, summarize: summarize, load: load };
+    grade: grade, gradePoint: gradePoint, gradeTemp: gradeTemp, gradeSurrogate: gradeSurrogate, TEMP_CLOSE: TEMP_CLOSE, summarize: summarize, load: load };
 });

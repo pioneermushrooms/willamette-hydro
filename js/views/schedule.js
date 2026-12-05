@@ -147,15 +147,17 @@
   }
   function tempSum(code) { var s30 = st.scores && st.scores.summary && st.scores.summary.d30, t = s30 && s30.temp ? s30.temp[code] || null : null; return t && t.kind === 'tmdl' ? null : t; }
   function tempSumText(t) {
-    return 'warm ' + Math.round(100 * t.warm) + '% · cold ' + Math.round(100 * t.cold) + '% of days' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C off' : '');
+    return 'warm ' + Math.round(100 * t.warm) + '%' + (t.kind === 'surrogate' ? '' : ' · cold ' + Math.round(100 * t.cold) + '%') + ' of days' + (t.outC != null ? ' · median ' + fmt(t.outC, 1) + ' °C off' : '');
   }
   function tempCell(code) {
     var x = lastTemp(code), dd0 = st.scores && st.scores.days && st.scores.days.length ? st.scores.days[st.scores.days.length - 1].date : null;
     // Older than a week before the latest graded day: out of season (TMDL targets end in November) -> no figure.
     if (x && dd0 && Date.parse(dd0) - Date.parse(x.date) > 7 * 864e5) return '<span class="na" title="' + esc('No target now (last ' + md(x.date) + ': ' + signed(x.g.d, 1) + ' °C)') + '">—</span>';
-    if (!x) return '<span class="na" title="' + (H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0 ? 'Not graded here: see the board (2025 TMDL)' : 'No temperature target') + '">—</span>';
-    var dd = x.g.d, w = Math.min(1, Math.pow(Math.abs(dd) / 3, 2)), t = tempSum(code), ts = t ? tempSumText(t) : '';
-    var tip = md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above target' : dd < 0 ? fmt(-dd, 1) + ' °C below target' : 'within target') + (ts ? '\nLast 30 days: ' + ts : '');
+    if (!x) return '<span class="na" title="' + (H.tempSurrogate && H.tempSurrogate.TMDL_ONLY.indexOf(code) >= 0 ? 'Not graded yet (2025 TMDL: release vs inflow + allowance)' : 'No temperature target') + '">—</span>';
+    var sur = x.g.k === 'surrogate', dd = sur ? Math.max(0, x.g.d) : x.g.d, w = Math.min(1, Math.pow(Math.abs(dd) / 3, 2)), t = tempSum(code), ts = t ? tempSumText(t) : '';
+    // 2025 TMDL dams: release 7DADM vs inflow 7DADM + allowance (warm only).
+    var tip = sur ? md(x.date) + ': release 7DADM ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above' : 'not above') + ' inflow + allowance (' + fmt(x.g.i, 1) + ' °C)' + (ts ? '\nLast 30 days: ' + ts : '')
+      : md(x.date) + ': ' + fmt(x.g.v, 1) + ' °C, ' + (dd > 0 ? fmt(dd, 1) + ' °C above target' : dd < 0 ? fmt(-dd, 1) + ' °C below target' : 'within target') + (ts ? '\nLast 30 days: ' + ts : '');
     return '<span class="sc3-tc mono' + (dd > 0 ? ' tp-warm' : dd < 0 ? ' tp-cold' : '') + '"' + (w ? ' style="--tt:' + w.toFixed(2) + '"' : '') + ' title="' + esc(tip) + '">' + (dd ? signed(dd, 1) : '0') + '</span>';
   }
 

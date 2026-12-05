@@ -2043,11 +2043,14 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const T = SC.fixtureTemp(), dex = T('DEX', '2026-08-10'), cg = T('CGR', '2026-08-10');
   const days = {}; const g = fx.gauges[TT.DAMS.DEX.gauge]; g.days.forEach((k, i) => { days[k] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; });
   const st = TT.status('DEX', days, Date.parse('2026-08-10T20:00:00Z'), fx.levels);
-  check(dex.k === 'tmdl' && Math.abs(dex.v - st.value) < 0.06 && st.state === 'over' && dex.g === 'miss' && cg.k === 'agency' && cg.d < 0 && T('DEX', '2026-01-15') === null,
-    'scores temp: Dexter 10 Aug 2026 7DADM ' + dex.v + ' °C vs TMDL (over, as temptargets.status); Cougar colder than its band; no target in January');
+  const sur = JSON.parse(require('zlib').gunzipSync(fs.readFileSync('data/temptargets/surrogate-2026.json.gz')).toString()).sites, sr = TT.surrogate('DEX', '2026-08-10', sur);
+  check(dex.k === 'surrogate' && Math.abs(dex.v - sr.release) < 0.06 && Math.abs(dex.i - sr.inflow - sr.hua) < 0.06 && dex.g === (sr.excess <= 0 ? 'hit' : sr.excess <= 1 ? 'close' : 'miss') && cg.k === 'agency' && cg.d < 0 && T('DEX', '2026-01-15') === null &&
+    SS.gradeSurrogate({ season: true, release: 15, inflow: 14, hua: 0.1, excess: 0.9 }).g === 'close' && SS.gradeSurrogate({ season: true, release: 14, inflow: 14.5, hua: 0, excess: -0.5 }).d === 0 && SS.gradeSurrogate({ season: false }) === null,
+    'scores temp: TMDL dams graded on the 2024–25 surrogate (Dexter 10 Aug 2026: release 7DADM ' + dex.v + ' vs inflow + allowance ' + dex.i + ' °C, as temptargets.surrogate); Cougar colder than its band; nothing outside the season (January)');
   const sc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), t = sc.summary.d365.temp;
-  check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'tmdl' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 200,
-    'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge over its TMDL ~94%)');
+  check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'surrogate' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 120 &&
+    sc.days.every((x) => !x.temp || Object.keys(x.temp).every((c) => x.temp[c].k !== 'tmdl')),
+    'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge warmer than its inflow ~93% of in-season days); no 2006 TMDL grades left');
 }
 
 // ---- Schedule tab: conservation-season designation and water-temperature deviation (js/views/schedule.js) ----
@@ -2061,8 +2064,13 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const dex = A.tempCell('FAL'), dx6 = A.tempCell('DEX'), cgr = A.tempCell('CGR'), fos = A.tempCell('FOS'), frn = A.tempCell('FRN');
   check(/class="sc3-tc mono tp-warm" style="--tt:0\.75"[^>]*>\+2\.6</.test(dex) && /tp-cold" style="--tt:0\.54"[^>]*>−2\.2</.test(cgr) && />0<\/span>$/.test(fos) && !/tp-/.test(fos) && /na/.test(frn) && /Aug 15|2026-08-15: 19\.1 °C, 2\.6 °C above target\nLast 30 days: warm 80% · cold 0% of days · median 1\.7 °C off"/.test(dex),
     'schedule temp: deviation °C (+ warm amber / − cold blue, tint (|Δ|/3)²; 0 inside, plain), with the 30-day warm/cold shares in the tooltip');
-  check(/^<span class="na" title="Not graded here: see the board \(2025 TMDL\)">—<\/span>$/.test(dx6) && A.tempSum('DEX') === null && A.tempSum('FAL').kind === 'agency',
-    'schedule temp: grades against the superseded 2006 TMDL targets are not shown (TMDL-only dams: —, "see the board")');
+  const S = mk({ days: days.concat([{ date: '2026-08-16', temp: { HCR: { k: 'surrogate', v: 17.0, i: 15.8, d: 1.2, g: 'miss' }, DOR: { k: 'surrogate', v: 14.1, i: 15.0, d: 0, g: 'hit' } } }]),
+    summary: { d30: { temp: { HCR: { n: 30, hit: 0.1, close: 0.2, miss: 0.7, warm: 0.9, cold: 0, outC: 1.4, kind: 'surrogate' } } } } });
+  const hcr = S.tempCell('HCR'), dor = S.tempCell('DOR');
+  check(/^<span class="na" title="Not graded yet \(2025 TMDL: release vs inflow \+ allowance\)">—<\/span>$/.test(dx6) && A.tempSum('DEX') === null && A.tempSum('FAL').kind === 'agency' &&
+    /^<span class="sc3-tc mono tp-warm" style="--tt:0\.16" title="2026-08-16: release 7DADM 17\.0 °C, 1\.2 °C above inflow \+ allowance \(15\.8 °C\)\nLast 30 days: warm 90% of days · median 1\.4 °C off">\+1\.2<\/span>$/.test(hcr) &&
+    /title="2026-08-16: release 7DADM 14\.1 °C, not above inflow \+ allowance \(15\.0 °C\)">0<\/span>$/.test(dor) && !/tp-cold/.test(dor),
+    'schedule temp: TMDL dams graded on the 2025 rule ("release 7DADM … above inflow + allowance", warm only, no cold share); grades against the superseded 2006 targets are not shown — ' + JSON.stringify([hcr, dor]));
   const old = mk({ days: days.concat([{ date: '2026-08-30', temp: {} }]) }).tempCell('FAL');
   check(/>—</.test(old) && /No target now \(last 2026-08-15: \+2\.6 °C\)/.test(old), 'schedule temp: a deviation older than a week before the latest graded day shows — (out of season)');
   const w1 = A.wyInfo(null), w2 = A.wyInfo({ waterYear: { designation: 'abundant', status: 'provisional', year: 2027 } });
