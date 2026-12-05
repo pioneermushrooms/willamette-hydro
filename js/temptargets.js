@@ -85,19 +85,20 @@
    *   release  USGS gauge just below the dam (compliance point)
    *   up       USGS gauges above the reservoir [{ site, area (sq mi) }]; area weights when a flow is missing
    *   hua      the dam's assigned portion of the 0.3 °C human use allowance (USACE hydropower projects: NPDES wasteload
-   *            allocations, TMDL Table 9-12 / WLA table; others: "dam and reservoir operations", Tables 9-1–9-11)
+   *            allocations, TMDL Table 9-12; FAL / COT / DOR / FRN / BLU: the nonpoint "dam and reservoir operations"
+   *            column of Tables 9-1–9-11, 0.00 °C in every row read)
    *   season   allocation period [MM-DD, MM-DD] (the WLA period; others the Table 5-1 critical period below the dam)
    */
   var SURROGATE = {
     HCR: { release: '14145500', up: [{ site: '14144790', area: 221 }, { site: '14144900', area: 52.7 }], hua: 0.06, season: ['05-01', '11-30'] },
     LOP: { release: '14149011', up: [{ site: '14148000', area: 924 }], hua: 0.06, season: ['05-01', '11-15'] },
     DEX: { release: '14150000', up: [{ site: '14149011', area: 991 }], hua: 0.001, season: ['04-01', '11-15'] },
-    FAL: { release: '14151000', up: [{ site: '14150290', area: 110 }, { site: '14150250', area: 29.8 }], hua: null, season: ['04-01', '11-15'] },
-    COT: { release: '14153500', up: [{ site: '14152500', area: 72.1 }], hua: null, season: ['04-01', '11-15'] },
-    DOR: { release: '14155500', up: [{ site: '14154500', area: 211 }], hua: null, season: ['04-01', '11-15'] },
+    FAL: { release: '14151000', up: [{ site: '14150290', area: 110 }, { site: '14150250', area: 29.8 }], hua: 0, season: ['04-01', '11-15'] },
+    COT: { release: '14153500', up: [{ site: '14152500', area: 72.1 }], hua: 0, season: ['04-01', '11-15'] },
+    DOR: { release: '14155500', up: [{ site: '14154500', area: 211 }], hua: 0, season: ['04-01', '11-15'] },
     CGR: { release: '14159500', up: [{ site: '14159200', area: 160 }], hua: 0.01, season: ['05-01', '10-31'] },
-    BLU: { release: '14162200', up: [{ site: '14161100', area: 45.8 }, { site: '14161500', area: 24.1 }], hua: null, season: ['05-01', '11-15'] },
-    FRN: { release: '14169000', up: [{ site: '14166500', area: 89.3 }], hua: null, season: ['04-01', '11-15'] },
+    BLU: { release: '14162200', up: [{ site: '14161100', area: 45.8 }, { site: '14161500', area: 24.1 }], hua: 0, season: ['05-01', '11-15'] },
+    FRN: { release: '14169000', up: [{ site: '14166500', area: 89.3 }], hua: 0, season: ['04-01', '11-15'] },
     DET: { release: '14180520', up: [{ site: '14178000', area: 216 }, { site: '14179000', area: 108 }], hua: 0.10, season: ['05-01', '10-31'] },
     BCL: { release: '14181500', up: [{ site: '14180520', area: 438 }], hua: 0.004, season: ['04-01', '11-15'] },
     GPR: { release: '14186200', up: [{ site: '14185800', area: 104 }, { site: '14185900', area: 99.2 }], hua: 0.10, season: ['05-01', '11-30'] },
@@ -251,6 +252,94 @@
     return c;
   }
 
+  // ---- State criteria and the 2025 surrogate (release no warmer than inflow) -------------------------------------
+
+  // MM-DD inside [a, b] (inclusive; the range may wrap the new year).
+  function inRange(r, mmdd) { return r[0] <= r[1] ? mmdd >= r[0] && mmdd <= r[1] : mmdd >= r[0] || mmdd <= r[1]; }
+
+  /*
+   * Applicable state criterion below a dam on the day containing t, from data/temptargets/criteria.json (crit):
+   * { c (°C, null when narrative), kind: 'spawning' | 'year-round' | 'narrative', use, gauge } or null when unknown.
+   */
+  function criterion(code, t, crit) {
+    var sg = SURROGATE[code], g = sg && crit && crit.gauges && crit.gauges[sg.release];
+    if (!g) return null;
+    var md = dayKey(t).slice(5);
+    if (g.spawn && inRange(g.spawn, md)) return { c: crit.spawnC || 13, kind: 'spawning', use: g.use, gauge: sg.release };
+    return g.c7dadm == null ? { c: null, kind: 'narrative', use: g.use, gauge: sg.release } : { c: g.c7dadm, kind: 'year-round', use: g.use, gauge: sg.release };
+  }
+
+  // 7DADM ending on day `key` from a { day: daily max °C } map (null unless all 7 days are there).
+  function sevenOf(map, key) {
+    if (!map) return null;
+    var t = Date.parse(key + 'T12:00:00Z'), sum = 0;
+    for (var i = 0; i < 7; i++) { var v = map[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (v == null || !isFinite(v)) return null; sum += v; }
+    return sum / 7;
+  }
+  function meanOf(map, key) {
+    if (!map) return null;
+    var t = Date.parse(key + 'T12:00:00Z'), sum = 0, n = 0;
+    for (var i = 0; i < 7; i++) { var v = map[new Date(t - i * DAY).toISOString().slice(0, 10)]; if (v != null && isFinite(v)) { sum += v; n++; } }
+    return n ? sum / n : null;
+  }
+
+  /*
+   * The surrogate on day `key` (YYYY-MM-DD): sites = { site: { tmax: { day: °C }, q: { day: cfs } } } (USGS daily values).
+   * inflow = 7DADM of each upstream gauge, weighted by its mean flow over the same 7 days (drainage area when a flow is
+   * missing); release = 7DADM at the gauge below the dam. over = release > inflow + the dam's allowance (hua; 0 when
+   * not published here). Outside the allocation season: { season: false }. null when a 7DADM is missing.
+   */
+  function surrogate(code, key, sites) {
+    var sg = SURROGATE[code];
+    if (!sg || !sites) return null;
+    if (!inRange(sg.season, key.slice(5))) return { code: code, day: key, season: false };
+    var rel = sevenOf(sites[sg.release] && sites[sg.release].tmax, key);
+    if (rel == null) return null;
+    var w = 0, sum = 0, byArea = false, ups = [];
+    sg.up.forEach(function (u) {
+      var x = sites[u.site], v = sevenOf(x && x.tmax, key);
+      if (v == null) return;
+      var q = meanOf(x && x.q, key);
+      ups.push({ site: u.site, t7: v, q: q, area: u.area });
+    });
+    if (!ups.length) return null;
+    if (ups.length > 1 && ups.some(function (u) { return u.q == null; })) byArea = true;
+    ups.forEach(function (u) { var k = ups.length === 1 ? 1 : byArea ? u.area : u.q; w += k; sum += k * u.t7; });
+    if (!(w > 0)) return null;
+    var inflow = sum / w, hua = sg.hua || 0, excess = rel - (inflow + hua);
+    return { code: code, day: key, season: true, release: rel, inflow: inflow, hua: sg.hua, excess: excess, over: excess > 0, weights: byArea ? 'area' : 'flow', up: ups };
+  }
+
+  // Days from `a` to `b` (YYYY-MM-DD, inclusive): { days (in season), judged, over, share, meanExcess (over days), maxExcess, byMonth: { MM: [judged, over] } }.
+  function surrogateSummary(code, sites, a, b) {
+    var o = { code: code, days: 0, judged: 0, over: 0, share: null, meanExcess: null, maxExcess: null, byMonth: {} }, ex = 0;
+    for (var t = Date.parse(a + 'T12:00:00Z'); new Date(t).toISOString().slice(0, 10) <= b; t += DAY) {
+      var k = new Date(t).toISOString().slice(0, 10), r = surrogate(code, k, sites);
+      if (r && r.season === false) continue;
+      o.days++;
+      if (!r) continue;
+      var m = o.byMonth[k.slice(5, 7)] || (o.byMonth[k.slice(5, 7)] = [0, 0]);
+      o.judged++; m[0]++;
+      if (r.over) { o.over++; m[1]++; ex += r.excess; o.maxExcess = o.maxExcess == null ? r.excess : Math.max(o.maxExcess, r.excess); }
+    }
+    o.share = o.judged ? o.over / o.judged : null;
+    o.meanExcess = o.over ? ex / o.over : null;
+    return o;
+  }
+
+  var critCache = null;
+  // data/temptargets/criteria.json (browser: fetched once; Node: read from disk). Resolves the parsed file or null.
+  function loadCriteria() {
+    if (critCache) return critCache;
+    if (typeof module === 'object' && module.exports && typeof window === 'undefined') {
+      try { critCache = Promise.resolve(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'data', 'temptargets', 'criteria.json'), 'utf8'))); }
+      catch (e) { critCache = Promise.resolve(null); }
+      return critCache;
+    }
+    critCache = H.http.fetchJson('data/temptargets/criteria.json', {}, 15000, 2).then(null, function () { critCache = null; return null; });
+    return critCache;
+  }
+
   // Load the CWMS levels needed for these codes (all by default). Resolves { <loc>: compact }.
   function load(codes) {
     var locs = [];
@@ -259,5 +348,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, SURROGATE: SURROGATE, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, SURROGATE: SURROGATE, criterion: criterion, surrogate: surrogate, surrogateSummary: surrogateSummary, loadCriteria: loadCriteria, inRange: inRange, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });

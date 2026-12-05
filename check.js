@@ -2331,6 +2331,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
+// ---- State criteria and the 2025 TMDL surrogate (js/temptargets.js, data/temptargets/criteria.json) ----
+{
+  const TT = require('./js/temptargets.js'), zl = require('zlib'), D = 864e5;
+  const crit = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'temptargets', 'criteria.json'), 'utf8'));
+  const codes = Object.keys(TT.SURROGATE), at = (s) => Date.parse(s + 'T20:00:00Z');
+  check(codes.length === 13 && codes.every((c) => crit.gauges[TT.SURROGATE[c].release]) && crit.gauges['14169000'].c7dadm === null &&
+    Object.keys(crit.gauges).every((g) => { const x = crit.gauges[g]; return (x.c7dadm === null || x.c7dadm === 16 || x.c7dadm === 18) && (x.spawn === null || (x.spawn.length === 2 && x.spawn.every((d) => /^\d\d-\d\d$/.test(d)))); }),
+    'temp criteria: a DEQ criterion (16 / 18 °C, spawning dates) for every dam\'s release gauge; Fern Ridge narrative (null)');
+  const c1 = TT.criterion('HCR', at('2026-01-10'), crit), c2 = TT.criterion('HCR', at('2026-07-10'), crit), c3 = TT.criterion('LOP', at('2026-10-10'), crit), c4 = TT.criterion('FRN', at('2026-07-10'), crit);
+  check(c1.c === 13 && c1.kind === 'spawning' && c2.c === 16 && c2.kind === 'year-round' && c3.c === 18 && c4.c === null && c4.kind === 'narrative' && TT.criterion('XXX', 0, crit) === null,
+    'temp criteria: 13 °C inside the spawning dates (Sep 15 – May 15 wraps the new year), else 16 / 18 °C; narrative stays null');
+  // Synthetic: release 15 °C, upstream 12 °C (2000 cfs) and 14 °C (1000 cfs) -> inflow 12.67, over by 2.27 (DET allowance 0.10).
+  const days = (v) => { const o = {}; for (let i = 0; i < 9; i++) o[new Date(Date.UTC(2026, 6, 1 + i, 12)).toISOString().slice(0, 10)] = v; return o; };
+  const sites = { '14180520': { tmax: days(15) }, '14178000': { tmax: days(12), q: days(2000) }, '14179000': { tmax: days(14), q: days(1000) } };
+  const r = TT.surrogate('DET', '2026-07-09', sites), rA = TT.surrogate('DET', '2026-07-09', Object.assign({}, sites, { '14179000': { tmax: days(14) } })), rOff = TT.surrogate('DET', '2026-12-20', sites);
+  check(r.season && Math.abs(r.inflow - 12.667) < 0.01 && r.weights === 'flow' && Math.abs(r.excess - (15 - 12.667 - 0.1)) < 0.01 && r.over && rA.weights === 'area' && Math.abs(rA.inflow - (12 * 216 + 14 * 108) / 324) < 0.01 &&
+    rOff.season === false && TT.surrogate('DET', '2026-07-03', sites) === null,
+    'temp surrogate: release 7DADM vs the flow-weighted 7DADM entering the reservoir (area weights without flows) plus the dam\'s allowance; only in its season; null without 7 days');
+  const fx = JSON.parse(zl.gunzipSync(fs.readFileSync(path.join(__dirname, 'data', 'temptargets', 'surrogate-2026.json.gz'))).toString());
+  const sum = {}; codes.forEach((c) => { sum[c] = TT.surrogateSummary(c, fx.sites, '2026-01-01', '2026-12-03'); });
+  check(codes.every((c) => sum[c].judged >= 100) && sum.BCL.over === 0 && sum.FRN.share > 0.8 && sum.DET.byMonth['08'][1] === 0 && sum.DET.byMonth['10'][1] === sum.DET.byMonth['10'][0],
+    'temp surrogate 2026: every dam judged ≥ 100 days; ' + codes.map((c) => c + ' ' + Math.round(sum[c].share * 100) + '%').join(', ') + ' warmer than inflow (Detroit cold in August, warm all of October)');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
