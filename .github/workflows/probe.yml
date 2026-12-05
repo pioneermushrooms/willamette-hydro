@@ -1,4 +1,4 @@
-name: probe (temporary) final TMDL text v5
+name: probe (temporary) final TMDL text v6
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -9,8 +9,6 @@ jobs:
       - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1; echo ok
       - run: |
           curl -sL --http1.1 --retry 3 --max-time 300 -A "Mozilla/5.0" -o f.pdf https://digitalcollections.library.oregon.gov/assets/downloadwiz/1500797; pdftotext -layout f.pdf f.txt
-          echo "##### 9.1.5.1"; sed -n '5070,5135p' f.txt
-          echo "##### 1301 context"; sed -n '1290,1312p' f.txt
-          echo "##### 3415 context"; sed -n '3415,3432p' f.txt
-          echo "##### HUA dam rows"; grep -n -iE "^ *0\.[0-9]+ +Dam and reservoir|Dam and reservoirs? operations *$" f.txt | head -20
-          echo "##### USACE / named dams"; grep -n -iE "USACE|Corps of Engineers|Detroit|Lookout Point|Cougar|Hills Creek|Green Peter" f.txt | cut -c1-180 | head -30
+          echo "##### dam LA table"; sed -n '4600,4675p' f.txt
+          echo "##### critical periods"; sed -n '1325,1405p' f.txt
+          echo "##### 1900-1945"; sed -n '1895,1945p' f.txt
