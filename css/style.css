@@ -1456,6 +1456,7 @@ main, .site-footer { max-width: 1680px; }
 .st-svg .axis line.st-xaxis, .st-svg .axis line.st-xt { stroke: #3a4249; }
 .cur-t-bg { fill: #1a1f24; stroke: var(--bezel-hi); stroke-width: 1; }
 .cur-t-txt { fill: var(--text); font: 600 10.5px var(--mono); }
+.cur-t.rest { opacity: 0.6; }
 .st-rt { color: var(--amber); }
 /* The readout floats over the top of the plot, so hovering never changes the strip's height. */
 .strip { position: relative; }

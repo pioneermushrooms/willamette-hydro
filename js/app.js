@@ -2606,7 +2606,8 @@
     var dot = $('#cross-dot');
     if (cy == null) dot.style.display = 'none';
     else { dot.style.display = ''; dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); }
-    placeCurT($('#cross-t'), cx, rest ? null : tc);   // the time tag only while hovering
+    placeCurT($('#cross-t'), cx, tc);   // time tag on the axis; dimmer at rest (latest reading)
+    $('#cross-t').classList.toggle('rest', !!rest);
     var side = crossDots(dots, cx, g);
     tip.hidden = !html;
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
@@ -3094,7 +3095,7 @@
     box.querySelectorAll('.strip').forEach(function (el) {
       var view = state.stripView.filter(function (v) { return v.def.key === el.getAttribute('data-strip'); })[0], cur = el.querySelector('.st-cursor'), rd = el.querySelector('.st-read');
       if (!view || !cur || !rd) return;
-      var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, rest ? null : t); }   // cursor time on every chart's axis, while hovering
+      var ct = el.querySelector('.cur-t'); if (ct) { ct.style.display = ''; placeCurT(ct, x, t); ct.classList.toggle('rest', !!rest); }   // cursor time on every chart's axis (dimmer at rest)
       cur.classList.toggle('rest', !!rest);
       var dg = el.querySelector('.st-dots');
       if (t == null) { cur.style.display = 'none'; rd.textContent = ''; if (dg) { dg.innerHTML = ''; dg.__h = ''; } return; }
