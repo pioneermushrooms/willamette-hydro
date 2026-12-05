@@ -16,7 +16,8 @@
  *      minimum is not applied in those months.
  *      The 2025 WFOP: Hills Creek, Lookout Point, Green Peter and Foster are not operated for downstream temperature;
  *      Fall Creek matches its inflow temperature.
- *   2. ODEQ 2006 Willamette Basin TMDL dam targets, monthly, April–October only, °C, as published by USACE in CWMS:
+ *   2. ODEQ 2006 Willamette Basin TMDL dam targets, monthly, April–October only, °C, as published by USACE in CWMS
+ *      (superseded by the 2024 / 2025 temperature TMDLs, which publish no monthly dam targets; see TMDL below):
  *        <P>.Temp-Water.Inst.0.ODEQ-2006TMDL-Target for every project. Metric: 7-day average of daily maxima (7DADM).
  *   Nothing else is applied: outside a target's season the answer is "no published target".
  *   Reference only (shown, not judged): USACE "Biological Reference" / "Temporary Target" bands at HCRO, DEXO, FALO,
@@ -38,7 +39,14 @@
 
   var DAY = 864e5, PST = 8 * 3600e3;
   var BIOP = '2024 NMFS BiOp Table 4.1-2 (daily average)';
-  var TMDL = 'ODEQ 2006 Willamette Basin TMDL dam target (CWMS level)';
+  // The 2006 TMDL was replaced by the Willamette Subbasins (2024) and Mainstem (2025) temperature TMDLs, which set no
+  // monthly dam targets (dams: 0.0 °C of the human use allowance; compliance just below the dam = the warmer of the
+  // no-dam temperature and the applicable criterion). The 2006 monthly targets stay the only published ones (CWMS).
+  var TMDL = 'ODEQ 2006 TMDL dam target (superseded 2024–25)';
+  var TMDL_LINKS = [
+    { label: 'DEQ: Willamette Subbasins temperature TMDL (2024)', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx' },
+    { label: 'DEQ: Willamette mainstem and major tributaries temperature TMDL (2025)', url: 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillmainstem.aspx' }
+  ];
 
   // gauge: USGS site below the dam with water temperature (00010). band: { loc, max, min, table } (CWMS location + level
   // suffixes for the agency band); tmdl: CWMS location carrying the TMDL level; ref: reference bands (not judged).
@@ -109,9 +117,9 @@
         src: BIOP + ', ' + d.band.table + ' (CWMS ' + d.band.loc + '.' + d.band.max + ')', table: d.band.table });
     }
     var th = val(levels, d.tmdl, TMDL_SUFFIX, t);
-    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL + ' ' + d.tmdl + '.' + TMDL_SUFFIX });
+    if (th != null) return Object.assign(base, { kind: 'tmdl', lo: null, hi: th, metric: '7DADM', src: TMDL, id: d.tmdl + '.' + TMDL_SUFFIX, links: TMDL_LINKS });
     return Object.assign(base, { kind: 'none', lo: null, hi: null, metric: null,
-      src: 'No published temperature target for this date (the ODEQ 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
+      src: 'No published temperature target for this date (the 2006 TMDL dam targets cover April–November' + (d.band ? '' : '; no resource-agency target for this reach') + ').' });
   }
 
   /*
@@ -223,5 +231,5 @@
     return Promise.all(locs.map(function (l) { return H.levels.fetchProjectLevels(l).then(function (d) { out[l] = d; }, function () { /* that location stays missing */ }); })).then(function () { return out; });
   }
 
-  return { DAMS: DAMS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
+  return { DAMS: DAMS, TMDL: TMDL, TMDL_LINKS: TMDL_LINKS, TMDL_SUFFIX: TMDL_SUFFIX, WARN_C: WARN_C, locations: locations, get: get, info: info, resolve: resolve, status: status, statusDays: statusDays, summary: summary, dailyStats: dailyStats, sevenDadm: sevenDadm, dayKey: dayKey, load: load };
 });

@@ -1947,6 +1947,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(det.kind === 'agency' && det.metric === 'daily mean' && det.gauge === '14181500' && /NS-4/.test(det.src) && /BiOp/.test(det.src), 'temp targets: Detroit uses the agency band (BiOp / WFOP NS-4, daily average) at Niagara 14181500');
   check(dex.kind === 'tmdl' && dex.lo === null && Math.abs(dex.hi - 17.39) < 0.01 && dex.metric === '7DADM' && dex.gauge === '14150000' && dexJan.kind === 'none' && dexJan.hi === null && /No published temperature target/.test(dexJan.src),
     'temp targets: Dexter uses the ODEQ 2006 TMDL target (7DADM, Jul 17.4 °C); none published in January, said plainly');
+  const docsTxt = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8');
+  check(dex.src === 'ODEQ 2006 TMDL dam target (superseded 2024–25)' && /Temp-Water\.Inst\.0\.ODEQ-2006TMDL-Target$/.test(dex.id) && dex.links.length === 2 && dex.links.every((l) => /^https:\/\/www\.oregon\.gov\/deq\/wq\/tmdls\//.test(l.url)) &&
+    /id: 'temp', title: 'Water temperature targets'/.test(docsTxt) && /tmdlRwillamette\.aspx/.test(docsTxt) && /tmdlRwillmainstem\.aspx/.test(docsTxt),
+    'temp targets: the 2006 TMDL target is labelled superseded (2024–25), with links to DEQ’s current TMDL pages; the Docs page explains the replacement');
   check(TT.get('XXX', 0, L) === null && TT.info('CGR', at('2026-07-15'), {}).kind === 'unloaded' && TT.get('CGR', at('2026-07-15'), {}) === null && TT.get('DEX', at('2026-01-15'), L) === null && TT.get('HCR', at('2026-07-15'), L).ref.label === 'USACE biological reference',
     'temp targets: get() null for an unknown key, for no published target, and before levels load (info() says which); reference bands returned but not judged');
   // Daily stats, 7DADM and status.

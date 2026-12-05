@@ -24,6 +24,17 @@
       ]
     },
     {
+      id: 'temp', title: 'Water temperature targets',
+      links: [
+        ['Willamette Subbasins temperature TMDL (Oregon DEQ, 2024)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillamette.aspx',
+          'Replaced the 2006 Willamette TMDL. Dams get no share of the 0.3 °C human-use allowance: just below each dam the 7-day average of daily maxima may not exceed the warmer of the temperature the river would have without the dam and the state criterion for that reach. It publishes no monthly dam targets.'],
+        ['Willamette mainstem and major tributaries temperature TMDL (Oregon DEQ, 2025)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/tmdlRwillmainstem.aspx',
+          'Adopted May 2025 as an amendment: the mainstem, Santiam, Middle Fork below Dexter and Coast Fork below Cottage Grove.'],
+        ['2006 Willamette Basin TMDL (Oregon DEQ)', 'https://www.oregon.gov/deq/wq/tmdls/Pages/willamette2006.aspx',
+          'Source of the monthly dam targets USACE publishes in CWMS (ODEQ-2006TMDL-Target). Superseded, but still the only published monthly numbers, so the site shows them labelled “superseded 2024–25”.']
+      ]
+    },
+    {
       id: 'court', title: 'Court & consultation',
       links: [
         ['Willamette injunction (USACE Portland District)', INJ,
@@ -53,7 +64,7 @@
     ['USGS NWIS rating files (exsa)', 'Stage–discharge ratings in the Tools gauge card', 'PUBLISHED', 'https://nwis.waterdata.usgs.gov/nwisweb/get_ratings?site_no=14166000&file_type=exsa'],
     ['USACE CWMS Data API (office NWDP) — time series', 'Pool elevation, storage, outflow, computed inflow, daily rule curve', 'LIVE', 'https://cwms-data.usace.army.mil/cwms-data/'],
     ['USACE CWMS — TDG time series', 'Total dissolved gas % saturation below Dexter and Cougar (CWMS reported, provisional)', 'LIVE', 'https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DEXO.%25-Saturation-TDG.Inst.0.0.MIXED-REV&unit=%25'],
-    ['USACE CWMS — location levels', 'Structural elevations, conservation pool limits, 30-yr statistics, published targets (incl. ODEQ 2006 TMDL temperature targets)', 'PUBLISHED', 'https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=LOP.Elev.Inst.0.Top%20of%20Dam'],
+    ['USACE CWMS — location levels', 'Structural elevations, conservation pool limits, 30-yr statistics, published targets (incl. the superseded ODEQ 2006 TMDL temperature targets)', 'PUBLISHED', 'https://cwms-data.usace.army.mil/cwms-data/levels?office=NWDP&level-id-mask=LOP.Elev.Inst.0.Top%20of%20Dam'],
     ['USACE CWMS — ratings', 'Elevation–storage, elevation–area, spillway and outlet ratings', 'PUBLISHED', 'https://cwms-data.usace.army.mil/cwms-data/ratings/LOP-Spillway.Elev-Forebay%3BFlow-Free.Standard.CENWP?office=NWDP'],
     ['NOAA National Water Prediction Service (NWPS)', 'Flood categories, NWS/NWRFC river forecasts, historic crests', 'LIVE', 'https://water.noaa.gov/'],
     ['NRCS AWDB / SNOTEL', 'Snowpack panel on Overview: SWE, snow depth, 7-day SWE (8 Willamette-basin stations)', 'LIVE (daily)', 'https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html'],
