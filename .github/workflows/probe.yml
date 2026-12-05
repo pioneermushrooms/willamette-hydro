@@ -1,0 +1,11 @@
+name: probe
+on:
+  push:
+    paths: ['.github/probe/**', '.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y poppler-utils >/dev/null 2>&1; bash .github/probe/wfop.sh
