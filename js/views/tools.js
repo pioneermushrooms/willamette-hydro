@@ -231,7 +231,9 @@
       return chips + '<div class="tl-in">' + inp('gE', 'Pool (ft)', e) + '<label class="tl-f">Gates' + gsel + '</label>' + seg('gmode', [['flow', 'flow → opening'], ['open', 'opening → flow']], st.gmode) +
         (st.gmode === 'open' ? inp('gop', 'Opening (ft)', st.gop) : inp('gq', 'Flow (cfs)', st.gq)) + '</div>' +
         (v && (v.inn || v.out) ? '<div class="tl-btns">' + (v.inn ? '<button type="button" class="tl-b act" data-tl-gmatch="in" title="Opening that passes the current inflow at the current pool">Match inflow ' + fmt(v.inn.v) + '</button>' : '') +
-          (v.out ? '<button type="button" class="tl-b act" data-tl-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out ' + fmt(v.out.v) + '</button>' : '') + '</div>' : '');
+          (v.out ? '<button type="button" class="tl-b act" data-tl-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out ' + fmt(v.out.v) + '</button>' +
+            '<button type="button" class="tl-b act" data-tl-gmatch="max-up" title="Largest increase allowed in the next hour">Max up</button>' +
+            '<button type="button" class="tl-b act" data-tl-gmatch="max-down" title="Largest decrease allowed in the next hour">Max down</button>' : '') + '</div>' : '');
     },
     calc: function () {
       var def = gateDef();
@@ -251,9 +253,14 @@
         if (r.out === 'above') return Object.assign(base, { msg: 'Largest rated opening ' + fmt(r.oMax, 2) + ' ft.', sub: full });
         return Object.assign(base, { html: who + ' at ' + fmt(+st.gop, 2) + ' ft → <b>' + fmt(r.flow) + ' cfs</b>', sub: full + ctxLines(r.flow), op: +st.gop, q: r.flow });
       }
+      var mx = /^max-/.test(st.gsrc || '') ? maxFor(st.gsrc.slice(4), cap.qMaxAll) : null;
+      if (mx && mx.waiting) return Object.assign(base, { msg: 'Loading the gauge rating…', sub: full });
+      if (mx) { st.gq = Math.round(mx.q1); var gi = st.el && st.el.querySelector('[data-tl-in="gq"]'); if (gi && document.activeElement !== gi) gi.value = st.gq; }
       var q = st.gq == null || st.gq === '' || !isFinite(+st.gq) ? null : +st.gq;
       if (q == null) return Object.assign(base, { msg: 'Enter a flow.', sub: full });
-      var rq = R.gateCalc(d, E, n, 'flow', q, g.total), lead = st.gsrc === 'in' ? 'Match inflow ' + fmt(q) + ' cfs' : st.gsrc === 'out' ? 'Current out ' + fmt(q) + ' cfs' : fmt(q) + ' cfs';
+      var rq = R.gateCalc(d, E, n, 'flow', q, g.total), lead = mx ? (mx.dir === 'up' ? 'Max up' : 'Max down') + ' (1 h): ' + fmt(mx.q0) + ' → ' + fmt(q) + ' cfs'
+        : st.gsrc === 'in' ? 'Match inflow ' + fmt(q) + ' cfs' : st.gsrc === 'out' ? 'Current out ' + fmt(q) + ' cfs' : fmt(q) + ' cfs';
+      if (mx) full = maxLine(mx) + '<br>' + full;
       if (rq.out === 'above') return Object.assign(base, { html: '<span class="warntext">' + lead + ': max <b>' + fmt(rq.qMaxAll) + ' cfs</b> fully open</span>', sub: ctxLines(rq.qMaxAll), op: rq.oMax, q: rq.qMaxAll });
       return Object.assign(base, { html: lead + ' → ' + who + ' at <b>' + fmt(rq.opening, 2) + ' ft</b>' + (n > 1 && !g.total ? ' each' : ''), sub: full + ctxLines(q), op: rq.opening, q: q });
     },
@@ -268,6 +275,33 @@
     },
     csv: function (r) { var c = r.curve, k = r.g.total ? 1 : r.n; return [['Opening ft', 'Flow cfs (' + k + ' gates, ' + r.E + ' ft)'], c.o.map(function (o, j) { return [o, c.q[j] * k]; })]; }
   };
+  // "Max up" / "Max down": the largest change in the next hour from the current release (js/gate-context.js maxStep).
+  function maxFor(dir, qFull) {
+    var v = nowVals(), G = H.gateContext;
+    if (!G || !v || !v.out) return null;
+    var code = st.sel, r = H.ramps && H.ramps.RULES[code], stage = r && r.gage ? stageFor(r.gage) : null, now = Date.now();
+    var mf = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(code, now) : null;
+    var m = G.maxStep(code, v.out.v, dir, now, stage, { qFull: qFull, qMin: mf && mf.cfs > 0 ? mf.cfs : 0 });
+    m.q0 = v.out.v; m.mf = mf; m.rule = r; m.waiting = !!(r && r.gage && st.stg[r.gage] === 'loading' && m.limit && m.limit.noRating);
+    return m;
+  }
+  // Which limit binds, e.g. "limit: 0.1 ft/hr night · WFOP 2025 MCK-3 ↗ · day rate 0.2 ft/hr from 07:12".
+  function maxLine(m) {
+    var G = H.gateContext, r = m.rule || {}, cite = r.cite ? ' · ' + H.cite.link(r.cite, r.url) : '', txt;
+    if (m.into) return 'No ramp limit here (re-regulated by ' + esc(byCode[m.into] ? byCode[m.into].name : m.into) + ')' + (m.bind === 'min' ? ' · limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.link(H.cite.minLabel(m.mf).label, H.cite.urlOf(m.mf)) : m.bind === 'full' ? ' · limited by full open' : '');
+    if (m.waiting) return 'Loading the gauge rating…';
+    var rate = m.limit && m.limit.band ? G.rateText(m.limit) + (m.limit.unit !== 'cfs' && m.limit.cfs != null ? ' (≈ ' + fmt(m.limit.cfs) + ' cfs)' : '') + (m.next ? (m.limit.night ? ' night' : ' day') : '') : null;
+    var set = r.low || {};
+    if (m.bind === 'hour') txt = 'limit: ' + rate + cite;
+    else if (m.bind === 'day-ft') txt = 'limit: ≤ ' + (m.dir === 'up' ? set.upDayFt : set.downDayFt) + ' ft/24 h' + cite;
+    else if (m.bind === 'day-frac') txt = 'limit: ≤ ' + Math.round((set.downDayFrac || 0.5) * 100) + '%/24 h' + cite;
+    else if (m.bind === 'min') txt = 'limited by the minimum ' + fmt(m.mf.cfs) + ' cfs · ' + H.cite.link(H.cite.minLabel(m.mf).label, H.cite.urlOf(m.mf));
+    else if (m.bind === 'full') txt = 'limited by full open' + (rate ? ' (ramp ' + rate + ')' : m.none ? ' (no published ' + m.dir + '-ramp limit)' : '');
+    else txt = m.none ? 'no published ' + m.dir + '-ramp limit' : 'down to 0 cfs';
+    if (Math.abs(m.dq) < 0.5) txt = (m.bind === 'min' ? 'Already at the minimum' : m.bind === 'full' ? 'Already fully open' : 'No change allowed') + ' · ' + txt;
+    if (m.next && m.bind === 'hour') txt += ' · ' + (m.next.day ? 'day' : 'night') + ' rate ' + G.rateText(m.next.limit) + ' from ' + fHM.format(new Date(m.next.t));
+    return '<span class="tl-max">' + txt + '</span>';
+  }
   // Under the gate answer: release change → gage height below the dam, ramp limit and time at it, minimum flow.
   function ctxLines(q1) {
     var v = nowVals(), G = H.gateContext;
@@ -280,7 +314,8 @@
     else {
       out.push(rel + (c.gage ? ' → gage <b>' + (c.gage.dh >= 0 ? '+' : '−') + fmt(Math.abs(c.gage.dh), 2) + ' ft</b> (' + esc(c.gage.name) + ' ≈ ' + fmt(c.gage.h0, 2) + ' → ' + fmt(c.gage.h1, 2) + ')' : r && r.gage ? ' → gage …' : ''));
       var L = c.limit;
-      if (L.none) out.push('No published ' + c.dir + '-ramp limit');
+      if (/^max-/.test(st.gsrc || '')) { /* the Max line above names the limit */ }
+      else if (L.none) out.push('No published ' + c.dir + '-ramp limit');
       else {
         var nT = G.rateText(L.night), dT = G.rateText(L.day), tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' steps)' : '') : '';
         out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + (L.cite ? ' · ' + H.cite.link(L.cite, L.url) : ''));
@@ -363,6 +398,7 @@
         else { st.in[p[0]] = p[1]; delete st.in[p[0] === 'stMode' ? 'stE' : 'gaH']; rebody(p[0] === 'stMode' ? 'stor' : 'gauge'); }
       } else if ((a = b.getAttribute('data-tl-gmatch'))) {
         var v = nowVals(), q = v && (a === 'in' ? v.inn : v.out);
+        if (/^max-/.test(a) && v && v.out) q = v.out;
         if (q) { st.gmode = 'flow'; st.gq = Math.round(q.v); st.gsrc = a; if (v.pool) st.gE = +v.pool.v.toFixed(2); rebody('gate'); }
       } else if ((a = b.getAttribute('data-tl-csv'))) {
         var k = b.closest('[data-tl-card]').getAttribute('data-tl-card'), r = st.res && st.res[k];

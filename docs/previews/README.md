@@ -1,5 +1,23 @@
 # Previews
 
+## Gate card: Max up / Max down (branch `claude/ui-cite-links`, for review)
+
+| | |
+|---|---|
+| BLU max up / max down (top), CGR max up / max down (bottom), daytime | ![](gate-max.png) |
+
+- **Max up / Max down** set the largest release change allowed in the next hour from the current release, and solve
+  the gate opening for it: "Max down (1 h): 300 → 241 cfs → 1 gate at 0.65 ft".
+- The limit, from js/ramps.js at the current time of day:
+  - A ft/hr gauge limit is converted to the flow that moves the gauge below the dam by exactly that much at its current
+    stage (USGS rating).
+  - cfs/hr rules are used as published, and down is never more than 50 % in an hour.
+  - Then come the daily caps (ft or % per 24 h), the BiOp minimum (down) and full open of the outlet as set (up).
+- The binding limit is named, with its source link: "limit: 0.2 ft/hr (≈ 59 cfs) day · WFOP 2025 MCK-3 ↗ · night rate
+  100 cfs/hr from 16:30", "limited by the minimum 1,350 cfs · 2024 BiOp Table 2.3-5 ↗" or "limited by full open".
+- Peaking dams (LOP, GPR, DET): js/ramps.js gives them no limit of their own, so the line reads "No ramp limit here
+  (re-regulated by Dexter)", capped only by the minimum or full open.
+
 ## Citation links (branch `claude/ui-cite-links`, for review)
 
 | | |

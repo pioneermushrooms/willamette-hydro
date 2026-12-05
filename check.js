@@ -2513,6 +2513,25 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" popover, "saved Dec 4" tag offline, no description text');
 }
 
+// ---- Max up / Max down (js/gate-context.js maxStep) ----
+{
+  const G = require('./js/gate-context.js'), RM = require('./js/ramps.js');
+  const stg = RM.stage({ xs: [4, 5, 6, 7], ys: [500, 1500, 3000, 5000] }, 0), night = Date.UTC(2026, 11, 5, 8), day = Date.UTC(2026, 6, 5, 20);
+  // 0.1 ft/hr at night at 2,000 cfs on the 1,500 cfs/ft segment: the flow that moves the stage by exactly 0.1 ft is 150 cfs.
+  const dn = G.maxStep('DEX', 2000, 'down', night, stg, { qMin: 1440 }), dd = G.maxStep('DEX', 2000, 'down', day, stg, { qMin: 500 });
+  check(Math.abs(dn.q1 - 1850) < 1e-6 && dn.bind === 'hour' && Math.abs(stg.stage(2000) - stg.stage(dn.q1) - 0.1) < 1e-9 && dn.next && dn.next.day && dn.next.limit.value === 0.2 &&
+    Math.abs(dd.q1 - 1700) < 1e-6 && dd.bind === 'hour' && dd.next && !dd.next.day,
+    'max step: the hourly gage-height limit becomes the flow that moves the gauge by exactly that much at the current stage (night 0.1 ft = 150 cfs, day 0.2 ft = 300 cfs at DEXO), with the next day / night rate');
+  const mn = G.maxStep('DEX', 1500, 'down', night, stg, { qMin: 1440 }), fu = G.maxStep('DEX', 2000, 'up', night, stg, { qFull: 2100 }), lop = G.maxStep('LOP', 3000, 'down', night, null, { qMin: 1350 });
+  const cot = G.maxStep('COT', 300, 'up', night, null, { qFull: 900 }), blu = G.maxStep('BLU', 300, 'down', night, null, { qMin: 50 }), atMin = G.maxStep('DEX', 1440, 'down', night, stg, { qMin: 1440 });
+  check(mn.q1 === 1440 && mn.bind === 'min' && fu.q1 === 2100 && fu.bind === 'full' && lop.into === 'DEX' && lop.q1 === 1350 && lop.bind === 'min' && cot.none && cot.q1 === 900 && cot.bind === 'full' &&
+    blu.q1 === 200 && blu.bind === 'hour' && blu.limit.unit === 'cfs' && atMin.q1 === 1440 && atMin.dq === 0,
+    'max step: the binding limit wins (hourly ramp, minimum flow, full open); peaking dams are capped only by the minimum / full open (re-regulated below); no published up limit → full open');
+  const tsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');
+  check(/data-tl-gmatch="max-up"/.test(tsrc) && /data-tl-gmatch="max-down"/.test(tsrc) && /'No ramp limit here \(re-regulated by '/.test(tsrc) && /'limited by full open'/.test(tsrc) && /' rate ' \+ G\.rateText\(m\.next\.limit\) \+ ' from '/.test(tsrc),
+    'max step: Max up / Max down buttons on the gate card; the line names the binding limit with its source link and the next day / night change');
+}
+
 // ---- Citations as links, "i" popovers (js/cite.js) ----
 {
   const CI = require('./js/cite.js');

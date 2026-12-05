@@ -57,6 +57,44 @@
     return out;
   }
 
+  /*
+   * Largest release change allowed in the next hour from q0 in direction dir ('up' | 'down') at time t, and which
+   * limit binds. opts: { qFull: full-open capacity (cfs) of the outlet as set, qMin: minimum flow (cfs) }.
+   * Hourly limit from js/ramps.js limit() (ft/hr converted through the gauge rating at the current stage; down never
+   * more than 50% in an hour); daily caps of the low-flow regime (ft or share per 24 h, assuming no other change in
+   * the last 24 h); the minimum flow (down) and full open (up). Peaking dams have no limit of their own (ramps.js
+   * treats them as unrestricted: re-regulated below), so only full open / the minimum apply there.
+   * -> { q1, dq, bind: 'hour' | 'day-ft' | 'day-frac' | 'min' | 'full' | 'none', limit, into, none, next: { t, rate } | null }
+   */
+  function maxStep(code, q0, dir, t, stage, opts) {
+    var rm = R(), r = rm.RULES[code] || {}, o = opts || {}, up = dir === 'up', cands = [], out = { dir: dir };
+    if (r.unrestricted) out.into = r.below;
+    var l = r.unrestricted ? null : rm.limit(code, q0, dir, t, stage);
+    out.limit = l;
+    if (l && l.cfs != null) cands.push({ q: up ? q0 + l.cfs : q0 - l.cfs, bind: 'hour' });
+    else if (!r.unrestricted) out.none = true;
+    var set = q0 >= r.threshold && r.high ? r.high : r.low || {};
+    if (!r.unrestricted && !(q0 >= r.threshold && r.high)) {
+      if (!up && set.downDayFt && stage) cands.push({ q: stage.flow(stage.stage(q0) - set.downDayFt), bind: 'day-ft' });
+      if (!up && set.downDayFrac) cands.push({ q: set.downDayFrac * q0, bind: 'day-frac' });
+      if (up && set.upDayFt && stage) cands.push({ q: stage.flow(stage.stage(q0) + set.upDayFt), bind: 'day-ft' });
+    }
+    if (up && o.qFull != null) cands.push({ q: o.qFull, bind: 'full' });
+    if (!up) cands.push({ q: o.qMin > 0 ? Math.min(q0, o.qMin) : 0, bind: o.qMin > 0 ? 'min' : 'zero' });
+    var best = null;
+    cands.forEach(function (c) { if (!isFinite(c.q)) return; if (!best || (up ? c.q < best.q - 0.5 : c.q > best.q + 0.5)) best = c; });
+    out.q1 = best ? Math.max(0, best.q) : q0;
+    if (up && out.q1 < q0) out.q1 = q0;
+    out.dq = out.q1 - q0; out.bind = best ? best.bind : 'none';
+    // When the hourly rate changes with the time of day: the next sunrise / sunset, and the rate after it.
+    if (l && l.band && !r.unrestricted) {
+      var s = rm.sun(t), day = rm.isDay(t), tn = day ? s.set : t < s.rise ? s.rise : rm.sun(t + 864e5).rise;
+      var ln = rm.limit(code, q0, dir, tn + 60e3, stage);
+      if (ln.band && (ln.value !== l.value || ln.unit !== l.unit)) out.next = { t: tn, limit: ln, day: !day };
+    }
+    return out;
+  }
+
   // "0.1 ft/hr" | "500 cfs/hr" | "20%/hr" for a js/ramps.js limit() result.
   function rateText(l) {
     if (!l || !l.band) return null;
@@ -70,5 +108,5 @@
     return m < 60 ? m + ' m' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' m' : '');
   }
 
-  return { context: context, rampTime: rampTime, rateText: rateText, durText: durText };
+  return { context: context, rampTime: rampTime, maxStep: maxStep, rateText: rateText, durText: durText };
 });
