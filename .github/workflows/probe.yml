@@ -1,4 +1,4 @@
-name: probe (temporary) fish use designations and final TMDL
+name: probe (temporary) fish use designations and final TMDL v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -8,8 +8,9 @@ jobs:
     steps:
       - run: sudo apt-get install -y -q gdal-bin poppler-utils unzip >/dev/null 2>&1; echo ok
       - name: fish use layer
+        continue-on-error: true
         run: |
-          curl -sL --max-time 300 -A "Mozilla/5.0" -o g.zip https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip; unzip -o -q g.zip -d g
+          curl -sL --http1.1 --retry 4 --retry-all-errors --max-time 600 -A "Mozilla/5.0" -o g.zip https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip; unzip -o -q g.zip -d g
           DB=$(find g -name "*.gdb" | head -1)
           for L in Fish_Use_Designations Temperature_303d_2022_AU_River TMDL_Scope_AU_Flowlines; do echo "### FIELDS $L"; ogrinfo -ro -so "$DB" "$L" | sed -n '/Feature Count/,$p' | head -45; done
           echo "### SAMPLE"; ogrinfo -ro -q "$DB" Fish_Use_Designations -fid 1 | head -40
@@ -22,7 +23,8 @@ jobs:
           const near=(pt)=>{let best=null;for(const f of fu.features){const gs=f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates];for(const ln of gs)for(const c of ln){const d=d2(pt,c);if(!best||d<best.d)best={d,p:f.properties}}}return best};
           for(const s of g.features){const b=near(s.geometry.coordinates);console.log('GAUGE',s.id,'dist_km',(b.d*111).toFixed(2),JSON.stringify(b.p))}"
       - name: final TMDL (State Library)
+        if: always()
         run: |
-          curl -sL --max-time 300 -A "Mozilla/5.0" -o f.pdf https://digitalcollections.library.oregon.gov/nodes/download/318600; file f.pdf | cut -c1-90; pdftotext -layout f.pdf f.txt; wc -l f.txt; head -60 f.txt | grep -iE "final|draft|date|2024|2025|order|approved" | head -10
+          curl -sL --http1.1 --retry 3 --max-time 300 -A "Mozilla/5.0" -o f.pdf https://digitalcollections.library.oregon.gov/nodes/download/318600; file f.pdf | cut -c1-90; pdftotext -layout f.pdf f.txt; wc -l f.txt; head -60 f.txt | grep -iE "final|draft|date|2024|2025|order|approved" | head -10
           grep -n -iE "Dam and reservoirs? operations have been allocated|surrogate measure is the warmer|7DADM temperatures immediately upstream|applicable temperature criteria immediately downstream" f.txt | head -8
           L=$(grep -n -iE "Dam and reservoirs? operations have been allocated" f.txt | head -1 | cut -d: -f1); [ -n "$L" ] && sed -n "${L},$((L+30))p" f.txt
