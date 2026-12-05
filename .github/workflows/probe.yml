@@ -10,4 +10,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node .github/probe/urls.js
+      - run: sudo apt-get install -y poppler-utils >/dev/null 2>&1; bash .github/probe/pages.sh
