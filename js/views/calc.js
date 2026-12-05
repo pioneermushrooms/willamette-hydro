@@ -126,6 +126,13 @@
     if (m && m.cfs > 0) out.push('Minimum flow: ' + H.cite.of(m, (m.src || '').replace(/ \(row from.*$/, '')));
     return out.length ? '<br>' + out.join('<br>') : '';
   }
+  // The minimum's citation after a below-minimum warning: "· 2024 BiOp Table 2.3-5 ↗" (a link where the record has a url).
+  function minCite(t) {
+    var m = H.minflows && H.minflows.projectMin ? H.minflows.projectMin(st.code, t) : null;
+    if (!m || !(m.cfs > 0) || !H.cite) return '';
+    var ml = H.cite.minLabel(m);
+    return ' <span class="dd-cite">' + fmt(m.cfs) + ' cfs' + (ml.period ? ' (' + esc(ml.period) + ')' : '') + ' · ' + H.cite.link(ml.label, H.cite.urlOf(m)) + '</span>';
+  }
   function moreIn(inner) { return '<details class="dd-more tl-more"><summary>More inputs</summary><div class="dd-rows">' + inner + '</div></details>'; }
 
   function render() {
@@ -661,7 +668,7 @@
       : r.status === 'ramp-window' ? 'Ramps alone take longer than the window: pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd))
         : s[2] ? 'Pool only <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ' (target ' + fmt(tgtE, 2) + ')' + (r.earliest ? ' · earliest <b>' + esc(stamp(r.earliest)) + '</b>' : ' · not within 90 days')
           : 'Pool <b>' + fmt(r.Efinal, 2) + ' ft</b> at ' + esc(stamp(r.tEnd)) + ', past the ' + fmt(tgtE, 2) + ' ft target';
-    var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' : '') + '</p>';
+    var h = '<p class="dd-answer"><span class="badge ' + s[0] + '">' + s[1] + '</span> ' + ans + (r.belowMin.length ? ' <span class="badge warn">BELOW MIN OUTFLOW</span>' + minCite(r.schedule[r.belowMin[0]].t) : '') + '</p>';
     h += '<p class="dd-plain">' + esc(r.plain) + '</p>';
     if (r.saved) h += '<p class="hint"><span class="badge plain">' + esc(r.saved) + '</span></p>';
     if (r.stage) h += '<p class="hint">Ramp limits apply to gage height at ' + esc(r.stage.label) + ', converted to flow with the ' + esc(r.stage.src) + ' (gage flow = release + other flow; travel time not modelled). Rating: <a href="#/tables" data-open-rating="' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '">' + esc(r.stage.label.split(' · ')[0]) + ' stage–discharge rating ▸ Tools</a> · <a href="https://waterdata.usgs.gov/monitoring-location/' + esc((r.stage.label.match(/USGS (\d{8})/) || [])[1] || '') + '/" target="_blank" rel="noopener">USGS gage page ↗</a>.</p>';

@@ -2524,9 +2524,12 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/<button type="button" class="tl-i" data-pop="pop\d+" aria-expanded="false" aria-controls="pop\d+" aria-label="About">i<\/button><span class="pop" id="pop\d+" role="note" hidden>Ramp: <a class="cite"/.test(pop),
     'citations: "i" is a click / tap popover (button + note) that can hold links, not a title tooltip');
   const tools = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), calcS = fs.readFileSync(path.join(__dirname, 'js', 'views', 'calc.js'), 'utf8'), gc = fs.readFileSync(path.join(__dirname, 'js', 'gate-context.js'), 'utf8');
-  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /H\.cite\.link\(L\.cite \|\| 'source', L\.url\)/.test(tools) && /H\.cite\.link\('BiOp', c\.min\.url\)/.test(tools) && /url: r\.url \|\| null/.test(gc) && /url: mf\.url \|\| mf\.srcUrl \|\| null/.test(gc) &&
+  check(!/class="tl-i" tabindex="0" title=/.test(tools + calcS) && /H\.cite\.link\(L\.cite, L\.url\)/.test(tools) && /H\.cite\.link\(ml\.label, c\.min\.url\)/.test(tools) && /function minCite\(t\)/.test(calcS) && /url: r\.url \|\| null/.test(gc) && /url: mf\.url \|\| mf\.srcUrl \|\| null/.test(gc) &&
     /function citesFor\(code\)/.test(calcS) && /H\.cite\.of\(m, 'source'\)/.test(calcS) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/cite.js') > 0,
     'citations: Tools and planner cards cite ramp limits and minimum flows as links (inline and in the "i" popover) where the source records carry a url');
+  const ml = CI.minLabel({ src: 'NMFS 2024 WVS Biological Opinion, Table 2.3-5 (row from Nov 15, pool ≥ 90% of rule curve)' }), mo = CI.minLabel({ src: 'Project operating minimum 1350 cfs (NMFS notes)' });
+  check(ml.label === '2024 BiOp Table 2.3-5' && ml.period === 'from Nov 15' && mo.label === 'Project operating minimum 1350 cfs' && mo.period === '',
+    'citations: the amber below-minimum line names its source and period, e.g. "Below BiOp minimum 1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗"; the ramp line ends with its WFOP / SEIS table');
 }
 
 // ---- Gate calculator (js/ratings.js gateCalc; Tools page card, js/views/tools.js) ----

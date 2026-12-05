@@ -283,10 +283,13 @@
       if (L.none) out.push('No published ' + c.dir + '-ramp limit');
       else {
         var nT = G.rateText(L.night), dT = G.rateText(L.day), tm = c.time && c.time.hours != null ? ' · ≈ ' + G.durText(c.time.hours) + ' at the limit' + (c.time.steps > 1 ? ' (' + c.time.steps + ' steps)' : '') : '';
-        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + (L.url ? ' · ' + H.cite.link(L.cite || 'source', L.url) : ''));
+        out.push('<span class="' + (L.over ? 'warntext' : '') + '" title="' + esc(L.src) + '">' + (c.dir === 'up' ? 'Up' : 'Down') + '-ramp ' + G.rateText(L.now) + ' now' + (nT !== dT && dT ? ' (night ' + nT + ', day ' + dT + ')' : '') + (L.dailyText ? ' · ' + L.dailyText : '') + '</span>' + tm + (L.cite ? ' · ' + H.cite.link(L.cite, L.url) : ''));
       }
     }
-    if (c.min && c.min.below) out.push('<span class="warntext" title="' + esc(c.min.src) + '">Below the minimum flow ' + fmt(c.min.cfs) + ' cfs</span>' + (c.min.url ? ' · ' + H.cite.link('BiOp', c.min.url) : ''));
+    if (c.min && c.min.below) {
+      var ml = H.cite.minLabel(c.min);
+      out.push('<span class="warntext">Below ' + (/BiOp/.test(ml.label) ? 'BiOp ' : '') + 'minimum ' + fmt(c.min.cfs) + ' cfs' + (ml.period ? ' (' + ml.period + ')' : '') + '</span> · ' + H.cite.link(ml.label, c.min.url));
+    }
     return '<br>' + out.join('<br>');
   }
   function stageFor(site) {

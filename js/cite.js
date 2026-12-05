@@ -25,6 +25,12 @@
     return link(label || rec.cite || rec.src || '', urlOf(rec));
   }
 
+  // Short label and period for a js/minflows.js minimum: "2024 BiOp Table 2.3-5" and "from Nov 15".
+  function minLabel(m) {
+    var src = (m && m.src) || '', t = /Table ([0-9.\-]+)/.exec(src), y = /(19|20)\d\d/.exec(src), row = /row from ([A-Z][a-z]{2} \d+)/.exec(src);
+    return { label: /Biological Opinion|BiOp/.test(src) ? (y ? y[0] + ' ' : '') + 'BiOp' + (t ? ' Table ' + t[1] : '') : src.replace(/ \(.*$/, ''), period: row ? 'from ' + row[1] : '' };
+  }
+
   var n = 0;
   function info(html, label) {
     var id = 'pop' + (++n);
@@ -60,5 +66,5 @@
   }
   if (typeof document !== 'undefined') bind(document);
 
-  return { link: link, of: of, urlOf: urlOf, info: info, esc: esc };
+  return { link: link, of: of, urlOf: urlOf, info: info, esc: esc, minLabel: minLabel };
 });

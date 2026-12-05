@@ -4,9 +4,15 @@
 
 | | |
 |---|---|
+| Amber lines: ramp limit exceeded, below the BiOp minimum, each ending with its source link | ![](cite-amber.png) |
 | Gate card "i" popover with source links, and the inline link after the ramp line | ![](cite-popover.png) |
 | The whole Tools page (BLU) | ![](cite-tools-blu.png) |
 
+- **Amber warnings first:**
+  - the below-minimum line reads "Below BiOp minimum 50 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗";
+  - the ramp line ends with its table, "· WFOP 2025 MCK-3 ↗";
+  - the planner's "below min outflow" badge adds "1,440 cfs (from Nov 15) · 2024 BiOp Table 2.3-5 ↗".
+  - The citation is always shown, and is a link where the record has a url.
 - The "i" on every Tools card (rating cards and planner cards) is now a click/tap popover that can hold links. One is
   open at a time; Esc or a click outside closes it.
 - Where a source record carries a url (the `url` the schedule session is adding to js/ramps.js / js/minflows.js; the
