@@ -1,5 +1,31 @@
 # Previews
 
+## Tools page (branch `claude/ui-tools`, for review)
+
+One page replaces Tables and Calculator (`#/tables`, `#/calc` → `#/tools`). Mocked live data; ratings from the saved
+copies in `data/ref/` (hence "saved Dec 4").
+
+| | |
+|---|---|
+| LOP: Match inflow, gate graph and gauge table open | ![](tools-lop.png) |
+| BLU: gage change, ramp limit and time under the gate answer | ![](tools-blu.png) |
+| A river gauge (Jasper): only the gauge card | ![](tools-gauge.png) |
+| Planner cards after running (target by a time expanded) | ![](tools-planner.png) |
+| Phone | ![](tools-phone.png) |
+
+- **Site picker:** text buttons, valley → river → dams · gauges. The pick is remembered and bookmarkable
+  (`#/tools?s=BLU`).
+- **Now line:** in (6-h avg), out, net, pool, rule, time; stale values purple.
+- **Cards:** pool ↔ storage (+ area); gate opening ↔ flow (structures, gates, Match inflow / Use current out, gage
+  change, ramp limit and time, minimum flow); spillway free flow; gauge stage ↔ flow (the gauge below the dam or a
+  river gauge); level at a time; target by a time (with When?); volume · flow · time.
+- Each card shows one answer; Show graph / Show table (with CSV) expand inside it. Sources are in the "i" tooltip
+  (including "powerhouse flow not published, so all flow is assumed through the outlet"), and offline cards carry a
+  "saved <date>" tag.
+- Planner cards: primary inputs on the card, the rest under "More inputs"; results answer first, details under "Show
+  graph · table".
+- Retired: the paged 50-row tables, the flow-vs-elevation-by-opening view and the separate rating-type tabs.
+
 ## Hover tweaks (branch `claude/ui-hover-tweaks`, for review)
 
 | | |

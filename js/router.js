@@ -1,15 +1,18 @@
 /*
- * Hash router: #/overview (default), #/tables, #/calc, #/docs. The old #/teacup lands on Overview.
+ * Hash router: #/overview (default), #/compare, #/tools, #/schedule, #/alerts, #/sources, #/docs. The old #/teacup lands
+ * on Overview; #/tables and #/calc land on Tools.
  * Plain in-page anchors (#trends, #reservoirs, ...) keep the Overview view and scroll as usual.
  * Views register in HYDRO.views[name] = { title, render(el) } and render once, lazily, on first visit.
  */
 (function (root) {
   'use strict';
   var H = root.HYDRO;
-  var ROUTES = ['overview', 'compare', 'tables', 'calc', 'schedule', 'alerts', 'sources', 'docs'];   // #/teacup (retired) falls back to Overview
+  var ROUTES = ['overview', 'compare', 'tools', 'schedule', 'alerts', 'sources', 'docs'];
+  // Retired pages that now live in Tools.
+  var ALIAS = { tables: 'tools', calc: 'tools' };   // #/teacup (retired) falls back to Overview
   // Unlinked diagnostic views: rendered only for their exact hash, never listed in a menu.
   var HIDDEN = { '#/x-outflow': 'x-outflow' };
-  var TITLES = { overview: 'Overview', compare: 'Compare', tables: 'Reports & Tables', calc: 'Storage / Drawdown Calculator', schedule: 'Automatic Schedule', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs' };
+  var TITLES = { overview: 'Overview', compare: 'Compare', tools: 'Tools', schedule: 'Automatic Schedule', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs' };
   var BASE_TITLE = document.title;
   var rendered = {};
   var last = null;
@@ -19,6 +22,7 @@
   function current() {
     if (HIDDEN.hasOwnProperty(location.hash)) return HIDDEN[location.hash];
     var m = /^#\/([a-z]+)/.exec(location.hash);
+    if (m && ALIAS[m[1]]) { if (history.replaceState) history.replaceState(null, '', '#/' + ALIAS[m[1]]); return ALIAS[m[1]]; }
     return m && ROUTES.indexOf(m[1]) >= 0 ? m[1] : 'overview';
   }
 

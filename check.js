@@ -799,7 +799,7 @@ console.log('snapshot / history');
   const html2 = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   check(!html2.includes('id="snapshot"') && !html2.includes('js/snapshot.js'), 'Hourly Snapshot removed from the page (js/snapshot.js kept, unused)');
   check(['24h', '7d', '30d', '6m', '1y'].every((r) => html2.includes('data-range="' + r + '"')), 'trend: 24 H, 7 D, 30 D, 6 MO, 1 YR buttons');
-  check(html2.indexOf('js/history.js') > html2.indexOf('js/data.js') && html2.indexOf('js/history.js') < html2.indexOf('js/views/tables.js'), 'script order: history after data, before views');
+  check(html2.indexOf('js/history.js') > html2.indexOf('js/data.js') && html2.indexOf('js/history.js') < html2.indexOf('js/views/tools.js'), 'script order: history after data, before views');
   check(!html2.includes('#/teacup') && !html2.includes('views/teacup.js') && html2.includes('id="res-list"') && html2.includes('id="basin-map"'), 'Teacup page folded into Overview (mini teacups in the list, levels in More)');
 }
 
@@ -925,20 +925,21 @@ console.log('drawdown calculator');
   check(/fillQmin\(true\)/.test(calcSrc.slice(calcSrc.indexOf('function useCurrent'), calcSrc.indexOf('// ---- Calculator 1'))) && /st\.qminEdited = true/.test(calcSrc) && /M\.projectMin\(code, t, high\)/.test(calcSrc) && /FEEDS = \{ DEX: 'LOP', BCL: 'DET', FOS: 'GPR' \}/.test(calcSrc),
     'calc2: min outflow prefilled from js/minflows.js (start date, level from the storage project upstream), refilled unless edited, and by Use current conditions');
   check(/put\('c2-qmin', m\.cfs/.test(calcSrc.slice(calcSrc.indexOf('function fillEmpty'), calcSrc.indexOf('function ready'))) && /!st\.qminEdited && H\.minflows/.test(calcSrc), 'calc2: auto-fill of empty fields also fills the min outflow (not when the user cleared it)');
-  check(/<h2>Hit a target by a time<\/h2>/.test(calcSrc) && /DRAWDOWN \/ FILL/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner named for drawdown and fill; button label follows the target');
+  check(/cardHead\('Target by a time'/.test(calcSrc) && /drawdown: 'Plan drawdown', fill: 'Plan fill'/.test(calcSrc) && !/'Net drawdown'/.test(calcSrc) && !/-drawdown-plan\.csv/.test(calcSrc), 'calc2: planner card named for a target by a time (drawdown or fill); button label follows the target');
   const rd0 = CV._rampDefaults('LOP', 'cfs');
   sbH.ramps = { get: (c) => (c === 'LOP' ? { up: 50, down: 75, unit: 'cfs', src: 'test table' } : null) };
   check(rd0.up === 100 && rd0.down === 100 && CV._rampDefaults('LOP', 'cfs').down === 75 && CV._rampDefaults('LOP', 'ft').up === 0.2 && CV._rampDefaults('HCR', 'cfs').up === 100, 'calc2: ramp defaults come from HYDRO.ramps.get(code) when present, else 100 cfs/hr / 0.2 ft/hr');
   const RTs = require('./js/ratings.js'), belowSites = RTs.SITES.filter((x) => x.below);
   // Calculator redesign: one question at a time, answer first, readable labels, secondary options folded away.
-  const tabs = (calcSrc.match(/\['(whatif|plan|vol)', '([^']+)'/g) || []).map((x) => /'([^']+)', '([^']+)'/.exec(x)[2]);
-  check(tabs.join(' | ') === 'Level at a time | Hit a target by a time | Volume / flow / time' && /role="tablist"/.test(calcSrc) && /aria-selected/.test(calcSrc) && /localStorage\.setItem\(TAB_KEY/.test(calcSrc),
-    'calc: three questions as tabs (level at a time, hit a target by a time, volume / flow / time), choice remembered');
+  const cards = (calcSrc.match(/\['(whatif|plan|vol)', '([^']+)'\]/g) || []).map((x) => /'([^']+)', '([^']+)'/.exec(x)[2]);
+  check(cards.join(' | ') === 'Level at a time | Target by a time | Volume · flow · time' && /H\.calc = \{\s*mount: function \(el, code\)/.test(calcSrc) && !/role="tablist"/.test(calcSrc),
+    'calc: three planner cards (level at a time, target by a time, volume · flow · time) mounted on the Tools page; no tabs');
   const ansIn = (fn) => { const i = calcSrc.indexOf('function ' + fn + '('), j = calcSrc.indexOf('\n  function ', i + 10); return /class="dd-answer"/.test(calcSrc.slice(i, j)); };
   check(['runC1', 'renderPlan', 'runWhen', 'renderWhatIf'].every(ansIn), 'calc: every calculator opens its result with a one-line answer');
-  const moreAt = calcSrc.indexOf("more(row('Ramps'");
-  check(moreAt > 0 && calcSrc.indexOf("sel('c2-rmode'", moreAt) > moreAt && calcSrc.indexOf('gateFields()', moreAt) > moreAt && calcSrc.indexOf("sel('c2-dt'", moreAt) > moreAt && /<summary>More options<\/summary>/.test(calcSrc),
-    'calc: ramp mode, gage, ending outflow, time step, rounding and gates behind “More options”');
+  const moreAt = calcSrc.indexOf("moreIn(row('Start', field('c2-e0'");
+  check(moreAt > 0 && calcSrc.indexOf("sel('c2-rmode'", moreAt) > moreAt && calcSrc.indexOf('gateFields()', moreAt) > moreAt && calcSrc.indexOf("sel('c2-dt'", moreAt) > moreAt && /<summary>More inputs<\/summary>/.test(calcSrc) &&
+    /function fold\(h\)/.test(calcSrc) && /Show graph · table/.test(calcSrc),
+    'calc: start, inflow, limits, ramp mode, gage, ending outflow, time step, rounding and gates behind “More inputs”; results answer first, the rest behind “Show graph · table”');
   const cssC = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), varOf = (n) => (new RegExp('--' + n + ':\\s*(#[0-9a-f]{6})', 'i').exec(cssC) || [])[1];
   const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -1098,8 +1099,8 @@ check(!/illustrative/i.test(html), 'no "illustrative" wording left in page');
   const ref = m.replace(/^(?:src|href)="/, '').replace(/"$/, '').replace(/\?.*$/, '');
   check(fs.existsSync(path.join(__dirname, ref)), 'referenced file exists: ' + ref);
 });
-['README.md', 'LICENSE', '.nojekyll', 'data/bpa.json', '.github/workflows/update-bpa.yml', 'scripts/stamp-version.js', 'js/router.js', 'js/teacup-core.js', 'js/ratings.js', 'scripts/check-links.js', 'js/tdg.js', 'js/snotel.js', 'js/views/tables.js', 'js/views/docs.js', 'js/views/sources.js'].forEach((f) => check(fs.existsSync(path.join(__dirname, f)), f + ' exists'));
-['overview', 'tables', 'calc', 'sources', 'docs'].forEach((r) => {
+['README.md', 'LICENSE', '.nojekyll', 'data/bpa.json', '.github/workflows/update-bpa.yml', 'scripts/stamp-version.js', 'js/router.js', 'js/teacup-core.js', 'js/ratings.js', 'scripts/check-links.js', 'js/tdg.js', 'js/snotel.js', 'js/views/tools.js', 'js/views/docs.js', 'js/views/sources.js'].forEach((f) => check(fs.existsSync(path.join(__dirname, f)), f + ' exists'));
+['overview', 'tools', 'sources', 'docs'].forEach((r) => {
   check(html.includes('href="#/' + r + '"') && html.includes('data-view="' + r + '"'), 'route + view exist: ' + r);
 });
 check(html.indexOf('js/teacup-core.js') > html.indexOf('js/cwms-levels.js') && html.indexOf('js/teacup-core.js') < html.indexOf('js/app.js'), 'script order: teacup-core after levels, before app');
@@ -1630,8 +1631,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'whatIf: target time after the start; flow lists with commas, spaces and thousands separators');
   sb.interpolate = require('./js/data.js').interpolate;
   const fcI = sb.views.calc._fcInflow(1000, { t: [tq, tq + 48 * 3600e3], v: [3000, 3000] }, tq);
-  check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /<h2>Level at a time<\/h2>/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
-    'whatIf: inflow moves to the NWRFC forecast over 12 h; panel 3 with the answer line first, empty fields auto-filled');
+  check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /cardHead\('Level at a time'/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
+    'whatIf: inflow moves to the NWRFC forecast over 12 h; level-at-a-time card with the answer line first, empty fields auto-filled');
 }
 
 // ---- Lookout Point outflow check (js/outflowcheck.js; hidden route #/x-outflow) ----
@@ -2489,9 +2490,32 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, same span / fit each, governing target, updates in place on the poll');
 }
 
-// ---- Gate calculator (js/ratings.js gateCalc; Reports & Tables, js/views/tables.js) ----
+// ---- Tools page (#/tools, js/views/tools.js; #/tables and #/calc land on it) ----
 {
-  const R = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tables.js'), 'utf8');
+  const vm = require('vm'), D0 = require('./js/data.js'), tsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');
+  const sb = { projects: D0.projects, stations: D0.stations, ratings: require('./js/ratings.js'), ramps: require('./js/ramps.js'), views: {} };
+  vm.runInNewContext(tsrc, { self: { HYDRO: sb }, Intl, Date, Math, location: { hash: '' } });
+  const T = sb.views.tools, picked = [];
+  T._PICK.forEach((v) => v[1].forEach((r) => picked.push(...r[1])));
+  const gauges = []; T._PICK.forEach((v) => v[1].forEach((r) => gauges.push(...r[2])));
+  check(picked.slice().sort().join() === D0.projects.map((p) => p.code).sort().join() && gauges.slice().sort().join() === D0.stations.map((x) => x.short).sort().join() &&
+    T._PICK.map((v) => v[0]).join() === 'Willamette,Santiam' && T._PICK[0][1][0][0] === 'Middle Fork' && T._PICK[0][1][0][1].join() === 'HCR,LOP,DEX,FAL' && T._PICK[1][1][0][1].join() === 'DET,BCL',
+    'tools: site picker by valley and river (Middle Fork HCR LOP DEX FAL …; Santiam North DET BCL, South GPR FOS), every dam and river gauge once');
+  const gs = (k) => { T._st.sel = k; T._st.gsite = null; return T._gaugeSite(); };
+  check(gs('DEX') === '14150000' && gs('LOP') === '14150000' && gs('BLU') === '14162200' && gs('DET') === '14181500' && gs('GPR') === '14187200' && gs('FRN') === null && gs('JASPER') === '14152000',
+    'tools: the gauge card follows the site: the gauge below the dam (for a peaking dam, below its re-regulating dam), or the river gauge picked');
+  const rsrc = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  check(/var ALIAS = \{ tables: 'tools', calc: 'tools' \}/.test(rsrc) && /'tools'/.test(rsrc) && !/'tables', 'calc'/.test(rsrc) && /<a href="#\/tools" data-route="tools">Tools<\/a>/.test(idx) && !/data-route="tables"|data-route="calc"/.test(idx) &&
+    !fs.existsSync(path.join(__dirname, 'js', 'views', 'tables.js')) && idx.indexOf('js/views/calc.js') < idx.indexOf('js/views/tools.js'),
+    'tools: one Tools page replaces Tables and Calculator (old routes redirect; nav link Tools); the planner cards come from js/views/calc.js');
+  check(['stor', 'gate', 'spill', 'gauge'].every((k) => T._C[k] && T._C[k].title) && T._C.stor.title === 'Pool ↔ storage' && T._C.gate.title === 'Gate opening ↔ flow' && T._C.spill.title === 'Spillway free flow' && T._C.gauge.title === 'Gauge stage ↔ flow' &&
+    /Show ' \+ k/.test(tsrc) && /function savedTag\(entries\)/.test(tsrc) && /'saved ' \+ fMD\.format/.test(tsrc) && /class="tl-i"/.test(tsrc) && !/<p class="hint"/.test(tsrc),
+    'tools: rating cards (pool ↔ storage + area, gate opening ↔ flow, spillway free flow, gauge stage ↔ flow): one answer, Show graph / Show table collapsed, source in an "i" tooltip, "saved Dec 4" tag offline, no description text');
+}
+
+// ---- Gate calculator (js/ratings.js gateCalc; Tools page card, js/views/tools.js) ----
+{
+  const R = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');
   const rt = { kind: '2d', others: [1, 2, 4], curves: [{ xs: [100, 110], ys: [100, 200] }, { xs: [100, 110], ys: [200, 400] }, { xs: [100, 110], ys: [300, 700] }] };
   const c = R.openingCurve(rt, 105), op = R.gateOpening(rt, 300, 105), back = R.gateFlow(rt, op.opening, 105), mid = R.gateOpening(rt, 225, 105);
   check(JSON.stringify(c) === JSON.stringify({ o: [0, 1, 2, 4], q: [0, 150, 300, 500] }) && op.opening === 2 && back.q === 300 && Math.abs(mid.opening - 1.5) < 1e-9 && R.gateFlow(rt, 0.5, 105).q === 75 && R.openingCurve(rt, 120) === null,
@@ -2502,7 +2526,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(R.gateInfo('ro', 'LOP').n === 4 && R.gateInfo('spillwayGated', 'LOP').n === 5 && R.gateInfo('sluice', 'FRN').n === 1 && R.gateInfo('ro', 'FRN').n === 4 && R.gateInfo('spillwayGated', 'FRN').n === null &&
     R.gateInfo('ro2', 'CGR').total === true && R.gateInfo('ro1', 'CGR').total === false && R.gateInfo('ro', 'DOR').n === 5 && R.gateInfo('spillwayGated', 'DEX').n === 7,
     'gate calc: gates per structure from the CWMS per-gate locations (LOP 4 ROs / 5 spillbays, FRN 4 ROs + 1 sluice, DOR 5, DEX 7; FRN spillway unknown); CGR 2-gate rating covers both');
-  check(/function gateHTML\(def, d\)/.test(src) && /Opening needed: <b>/.test(src) && /Max at this elevation: <b>/.test(src) && /Rating is per gate/.test(src) && /Rating covers both gates/.test(src) &&
-    /Opening per gate \(ft\)<\/text>/.test(src) && /Flow by opening at /.test(src) && /id="gc-old"/.test(src) && /CSV \(raw rating\)/.test(src),
-    'gate calc: answer-first calculator, chart of flow vs opening per gate count, table of openings × gate counts, the old flow-vs-elevation view behind a toggle, raw CSV kept');
+  check(/C\.gate = \{/.test(src) && /' at <b>' \+ fmt\(rq\.opening, 2\) \+ ' ft<\/b>'/.test(src) && /fully open<\/span>/.test(src) && /per gate, equal openings/.test(src) && /covering all gates/.test(src) &&
+    /'opening per gate \(ft\)'/.test(src) && /data-tl-csv/.test(src) && !/gc-old/.test(src),
+    'gate calc: answer-first card, small chart of flow vs opening per gate count and a short table with its CSV behind toggles; the flow-vs-elevation view is gone');
+  {
+    const G = require('./js/gate-context.js'), RM = require('./js/ramps.js');
+    const stg = RM.stage({ xs: [4, 5, 6, 7], ys: [500, 1500, 3000, 5000] }, 0), night = Date.UTC(2026, 11, 5, 8);
+    const c = G.context('DEX', 2000, 1500, night, stg);
+    check(Math.abs(c.gage.h0 - (5 + 500 / 1500)) < 1e-9 && Math.abs(c.gage.h1 - 5) < 1e-9 && Math.abs(c.gage.dh + 1 / 3) < 1e-9 && c.gage.name === 'DEXO' && c.dq === -500 && c.dir === 'down',
+      'gate context: a release change is converted to gage height through the USGS rating below the dam (Dexter 2,000 → 1,500 cfs: 5.33 → 5.00 ft)');
+    // Night 0.1 ft/hr at 2,000 cfs on a 1,500 cfs/ft segment = 150 cfs/hr: 1,850, 1,700, 1,550, then 50 of the next hour's 150 (≈ 0.33 h).
+    check(c.limit.nowCfs === 150 && c.limit.over && c.limit.dailyText === '≤ 0.5 ft/24 h' && Math.abs(c.time.hours - (3 + 50 / 150)) < 0.11 && c.time.steps === 4 &&
+      G.durText(3.43) === '3 h 26 m' && G.durText(0.5) === '30 m' && G.rateText(c.limit.now) === '0.1 ft/hr' && G.rateText(c.limit.day) === '0.2 ft/hr',
+      'gate context: ramp limit for the direction (night 0.1 / day 0.2 ft/hr at DEXO), daily limit, time at the limit (≈ 3 h 26 m in 4 hourly steps); one step over the limit is flagged');
+    const lop = G.context('LOP', 2000, 1500, night, null), blu = G.context('BLU', 300, 40, night, null), frn = G.context('FRN', 200, 100, night, null);
+    check(lop.into === 'DEX' && !lop.limit && blu.min && blu.min.below && blu.min.cfs === 50 && frn.gage === null && G.context('COT', 100, 300, night, null).limit.none,
+      'gate context: peaking dams release into the re-regulating pool (no limit at the dam); below the BiOp minimum is flagged; no gage rating (Fern Ridge); no published up limit (Cottage Grove)');
+    check(/data-tl-gmatch="in"/.test(src) && /data-tl-gmatch="out"/.test(src) && /no live data/.test(src) && /in \(6-h avg\)/.test(src) && /Assumes all flow through this outlet: powerhouse flow is not published/.test(src) &&
+      /'Match inflow ' \+ fmt\(q\) \+ ' cfs'/.test(src) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/gate-context.js') > fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/ramps.js'),
+      'gate calc: now line (as the board; "no live data" offline), Match inflow / Use current out at the current pool; the outlet-only caveat (no published powerhouse flow) in the card\'s "i" tooltip');
+  }
 }

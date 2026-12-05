@@ -39,7 +39,7 @@ Willamette Valley, Oregon, built on **live public data** from USGS and USACE.
 | TDG, % saturation (Dexter, Cougar tailwater) | DEX/CGR reservoir cards and details, Teacup detail | USACE CWMS time series | `DEXO.%-Saturation-TDG.Inst.0.0.MIXED-REV`, `CGRO.%-Saturation-TDG.Inst.0.0.MIXED-REV` (`%` URL-encoded as `%25`) | **live** (CWMS reported, provisional); 110 % line is a reference only |
 | ODEQ 2006 TMDL temperature target | Jasper water-temperature chart (dashed) and Jasper details | USACE CWMS location level | `DEX.Temp-Water.Inst.0.ODEQ-2006TMDL-Target` (°C → °F; monthly steps) | **published target**; defined at the dam tailwater, shown at the nearest gauge for context |
 | Snowpack: SWE, snow depth (in) | Overview → Snowpack (SNOTEL) | NRCS AWDB REST `/services/v1/data` | 8 SNOTEL stations: 388, 729, 710, 529, 719, 619, 1166, 733 (`:OR:SNTL`) | **live** (daily) |
-| Published rating tables | Tables page | CWMS ratings, USGS exsa | see Reports & Tables | **published** |
+| Published rating tables | Tools page cards | CWMS ratings, USGS exsa | see Tools | **published** |
 | Structural levels, 30-yr stats, injunction / interim targets | Teacup page | CWMS location levels | see Teacup view | **published / derived** |
 | Per-dam generation MW, units online | removed | n/a | USACE power series are not public | **unavailable** |
 | Status lights | map, cards | this site | see below | **derived** (not an agency determination) |
@@ -193,11 +193,11 @@ The Trend Recorder (Overview) is the one time chart: **24 H · 7 D · 30 D · 6 
 - **Rule curve:** the CWMS daily rule curve for the whole window. Rivers use USGS IV (30 D) or USGS daily means (6 MO / 1 YR); NWS forecasts are only drawn on 24 H / 7 D.
 - History is fetched when a range is picked and cached for 30 minutes.
 
-### Storage / Drawdown Calculator (`#/calc`)
+### Tools: planner cards (Level at a time, Target by a time, Volume · flow · time; `js/views/calc.js`)
 
 A planning aid — verify against the water control manual and current operating orders. Every output carries that label.
 
-- **Data:** the project's published CWMS elevation–storage rating (`<P>.Elev-Forebay;Stor.Standard.CENWP`, same loader and 7-day cache as the Tables page), linear interpolation both ways; values outside the table are errors. Current pool, outflow and USACE computed inflow prefill the inputs from the live data. The rule curve for the window is read from `<P>.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC`.
+- **Data:** the project's published CWMS elevation–storage rating (`<P>.Elev-Forebay;Stor.Standard.CENWP`, same loader and 7-day cache as the rating cards), linear interpolation both ways; values outside the table are errors. Current pool, outflow and USACE computed inflow prefill the inputs from the live data. The rule curve for the window is read from `<P>.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC`.
 - **Units:** cfs, ac-ft, ft. 1 ac-ft = 43,560 ft³; 1 cfs·hr = 3600 / 43,560 = 0.082645 ac-ft.
 - **1 · Volume / Flow / Time:** enter any two of volume change, net flow (or outflow and inflow) and duration; the third is solved with the arithmetic shown. Instead of a duration you can set a **target date**: the duration is the time from the start (default now) to the target, e.g. volume + target date gives the net flow needed. When the duration is given or solved, the result shows when it ends. With a starting elevation, the end elevation and change are given (positive volume = net release).
 - **2 · Target Drawdown Planner:** a trapezoid release Q0 → plateau Qp → Q_end, ramp-limited (separate up/down rates), arriving exactly at the target time; Q_end defaults to the inflow at the target time. Simulation per step: `S[i+1] = S[i] + (I[i] − O[i]) × 0.082645 × Δt` (outflow held from each step's start; 1 h, 30 min or 15 min). Qp is found by bisection on the ending storage (±1 ac-ft). Reports: not reachable by the deadline (elevation reached, earliest achievable time within 90 days), ramps alone longer than the window (best achievable ramp), overshoot below target even at the lowest plateau, and any step below the minimum outflow. Outputs a summary, a plain-language schedule line, elevation vs rule curve and outflow/inflow charts, the step table and a CSV. Optional rounding of the plateau to 25/50/100 cfs.
@@ -252,7 +252,7 @@ Secondary notes (formulas, "derived"/"model", reading counts) on the totals tile
 
 ## Pages (hash routes)
 
-`#/overview` is the live dashboard (default; `#/teacup` also lands here). `#/sources` is Derivation & Sources. `#/tables` has the published rating tables, `#/calc` the storage / drawdown calculator and `#/docs` the documents and data sources.
+`#/overview` is the live dashboard (default; `#/teacup` also lands here). `#/sources` is Derivation & Sources. `#/tools` has the calculator cards (rating look-ups and the planners; the old `#/tables` and `#/calc` land there) and `#/docs` the documents and data sources.
 Plain anchors (`#workspace`, `#trends`, `#snow`) stay on Overview and scroll.
 
 ## Teacup (folded into Overview)
@@ -276,15 +276,15 @@ The separate Teacup page is gone (`#/teacup` now opens Overview). What it showed
   - **What's shown:** a section on Overview (jump link "Snow") with 8 Willamette-basin stations, each with SWE, snow depth, a 7-day SWE sparkline, last report date, elevation and sub-basin (from the station HUC).
   - **Data:** daily values, refetched at most hourly. 0 is shown as 0, and median normals are not shown because the API returned none.
 
-## Reports & Tables (`#/tables`)
+## Tools (`#/tools`)
 
-These are **published** rating tables, not live data.
-- Pick a rating type, then a project, gauge or structure. Each rating is fetched only when selected, with 3 tries, and cached for 7 days in memory and localStorage as compact arrays.
-- Each rating shows:
-  - its provenance: source, effective and create dates, the number of published versions, a link to the API, and "use for reference only";
-  - a lookup with reverse lookup where the curve is monotonic, flagging out-of-range input, plus a **Use current** button with the LIVE pool or gage height;
-  - a curve chart with hover readout and published-level markers when those levels are already cached;
-  - a paged table (50 rows) with "jump to lookup", and a CSV download.
+One page of small calculator cards for the site picked at the top (grouped by valley and river; `#/tools?s=LOP` bookmarks a site). `#/tables` and `#/calc` land here.
+- **Now line:** inflow (CWMS 6-h average), outflow, net, pool, rule curve and time, as on the board; stale values purple; "no live data" offline.
+- **Rating cards** (`js/views/tools.js`; **published** ratings, not live data, fetched when needed with 3 tries and cached 7 days; the bundled copy in `data/ref/` offline, tagged "saved <date>"):
+  - **Pool ↔ storage** (and area), **Spillway free flow** (pool → cfs, with the crest), **Gauge stage ↔ flow** (USGS; the gauge below the dam, or any river gauge);
+  - **Gate opening ↔ flow** (2-D outlet ratings; structure, gates opened equally, flow ↔ opening at the current pool). **Match inflow** / **Use current out** solve the opening for today's inflow or release. Under the answer: the release change as a gage-height change below the dam (its USGS rating; "into Dexter / Foster / Big Cliff pool" for the peaking dams), the ramp limit that way with the time the change takes at it (`js/gate-context.js` over `js/ramps.js`; amber when one step exceeds it), and a note when the release falls below the BiOp minimum. All flow is assumed to pass the chosen outlet: CWMS lists powerhouse (Flow-Gen) series but publishes no values (checked 2026-12-05), so none is subtracted.
+- Each card: inputs, one answer, **Show graph** / **Show table** (collapsed; the table has the CSV). Sources and method are in the card's "i" tooltip; there is no description text on the page.
+- **Planner cards:** see "Tools: planner cards" above; primary inputs on the card, the rest under "More inputs"; results answer first, the rest under "Show graph · table".
 
 | Type | CWMS / USGS id | Available | Unavailable |
 |---|---|---|---|
