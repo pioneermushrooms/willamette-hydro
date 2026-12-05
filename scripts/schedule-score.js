@@ -83,27 +83,32 @@ function gradeSchedule(s, A, now) {
   return { date, t0, t1: s.t1, wy, projects, points, temp };
 }
 
-// Temperature accessor: (code, 'YYYY-MM-DD') -> grade (js/schedule-score.js gradeTemp) from the published target
-// (js/temptargets.js get) and the gauge's daily statistics { day: { max, min, mean } } (°C) by USGS site.
-function tempAccessor(levels, bySite) {
+// Temperature accessor: (code, 'YYYY-MM-DD') -> grade. Dams with a resource-agency band (js/temptargets.js get kind
+// 'agency'): js/schedule-score.js gradeTemp on the gauge's daily statistics { day: { max, min, mean } } (°C) by USGS
+// site. The other dams (ODEQ TMDL): the 2024–25 TMDL surrogate (release 7DADM no warmer than the inflow 7DADM plus
+// the dam's allowance, js/temptargets.js surrogate) within each dam's allocation season, from sur = { site: { tmax,
+// q } } (USGS daily); applied to the whole record (backdated before the TMDL's adoption in 2025).
+function tempAccessor(levels, bySite, sur) {
   const TT = require('../js/temptargets.js');
   return (code, key) => {
-    const d = TT.DAMS[code], days = d && bySite[d.gauge];
-    if (!days) return null;
+    const d = TT.DAMS[code];
+    if (!d) return null;
     const tg = TT.get(code, Date.parse(key + 'T20:00:00Z'), levels);
-    if (!tg) return null;
-    const v = tg.metric === '7DADM' ? TT.sevenDadm(days, key) : days[key] ? days[key].mean : null;
-    return SS.gradeTemp(tg, v);
+    if (tg && tg.kind === 'agency') { const days = bySite[d.gauge]; return days ? SS.gradeTemp(tg, days[key] ? days[key].mean : null) : null; }
+    if (TT.SURROGATE && TT.SURROGATE[code] && sur) return SS.gradeSurrogate(TT.surrogate(code, key, sur));
+    return null;
   };
 }
-function fixtureTemp(file) {
+function fixtureTemp(file, surFile) {
   const fx = JSON.parse(fs.readFileSync(file || path.join(__dirname, '..', 'data', 'temptargets', 'fixture-2026.json'), 'utf8')), bySite = {};
   Object.keys(fx.gauges).forEach((s) => { const g = fx.gauges[s], o = {}; g.days.forEach((k, i) => { o[k] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; }); bySite[s] = o; });
-  return tempAccessor(fx.levels, bySite);
+  let sur = null;
+  try { sur = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(surFile || path.join(__dirname, '..', 'data', 'temptargets', 'surrogate-2026.json.gz'))).toString()).sites; } catch (e) { sur = null; }
+  return tempAccessor(fx.levels, bySite, sur);
 }
 
 function summaries(days) { return { d7: SS.summarize(days, 7), d30: SS.summarize(days, 30), d365: SS.summarize(days, 365) }; }
-const METHOD = 'Outcome grades: the actual pool at 24:00 vs the pool the schedule expected (a pool that ended closer to the governing target than planned counts as on plan): hit within the pool band, close within twice it, miss beyond. Pool band = max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; flow band = max(200 cfs, 15%) on 24-h means; Dexter / Big Cliff: inside the power pool (close within 1 ft). agree = suggested vs USACE 24-h mean release within the flow band (reported, never a miss). model = pool predicted from USACE’s actual releases and the schedule’s inflow − actual pool. tg = the actual pool at the target date vs a feasible target (the governing target, but a fill no higher than reachable releasing only the minimum with the inflow that came; tf); tc = vs the rule-curve ceiling. wy = the conservation-season designation (js/wateryear.js) the schedule was issued under. temp (per day, informational) = water temperature below each dam vs its published target (js/temptargets.js: agency band on the daily mean, ODEQ TMDL on the 7DADM): d = °C outside the band (+ over, − under), hit inside, close within 1 °C, miss beyond. Backfill days: issued from the actual pool each day with persistence inflow (no archived forecasts).';
+const METHOD = 'Outcome grades: the actual pool at 24:00 vs the pool the schedule expected (a pool that ended closer to the governing target than planned counts as on plan): hit within the pool band, close within twice it, miss beyond. Pool band = max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; flow band = max(200 cfs, 15%) on 24-h means; Dexter / Big Cliff: inside the power pool (close within 1 ft). agree = suggested vs USACE 24-h mean release within the flow band (reported, never a miss). model = pool predicted from USACE’s actual releases and the schedule’s inflow − actual pool. tg = the actual pool at the target date vs a feasible target (the governing target, but a fill no higher than reachable releasing only the minimum with the inflow that came; tf); tc = vs the rule-curve ceiling. wy = the conservation-season designation (js/wateryear.js) the schedule was issued under. temp (per day, informational) = water temperature below each dam: where a resource-agency band is published, the daily mean vs the band (k agency); elsewhere the 2024–25 ODEQ TMDL surrogate within the dam’s allocation season — the release 7DADM no warmer than the inflow 7DADM plus the dam’s allowance (k surrogate; v release, i inflow + allowance; applied back to Dec 2025, before its adoption): d = °C outside (+ over, − under), hit inside, close within 1 °C, miss beyond. Backfill days: issued from the actual pool each day with persistence inflow (no archived forecasts).';
 
 function readScores() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { return { days: [] }; } }
 function writeScores(days, stdout) {
@@ -185,7 +190,22 @@ async function liveActuals(H, from, to) {
         s.t.forEach((t, i) => { const k = new Date(t - 8 * HOUR + 12 * HOUR).toISOString().slice(0, 10); (o[k] = o[k] || {})[key] = s.v[i]; });
       });
     }
-    temp = tempAccessor(levels, bySite);
+    // Surrogate (TMDL dams): daily max temperature and mean flow at each dam's release and upstream gauges.
+    const sur = {}, ssites = [];
+    Object.keys(TT.SURROGATE || {}).forEach((c) => { const g = TT.SURROGATE[c]; [g.release].concat(g.up.map((u) => u.site)).forEach((x) => { if (ssites.indexOf(x) < 0) ssites.push(x); }); });
+    for (const [code, stat, key] of [['00010', '00001', 'tmax'], ['00060', '00003', 'q']]) {
+      try {
+        const j = await H.usgsFetch({ sites: ssites, codes: [code], daily: true, stat, start: from - 9 * DAY, end: to + DAY }, 60000);
+        ((j && j.value && j.value.timeSeries) || []).forEach((ts) => {
+          const site = ts.sourceInfo.siteCode[0].value, s = H.history.parseUsgs({ value: { timeSeries: [ts] } }, true)[code];
+          if (!s) return;
+          sur[site] = sur[site] || {};
+          const o = sur[site][key] = sur[site][key] || {};
+          s.t.forEach((t, i) => { o[new Date(t - 8 * HOUR + 12 * HOUR).toISOString().slice(0, 10)] = s.v[i]; });
+        });
+      } catch (e) { /* surrogate not graded */ }
+    }
+    temp = tempAccessor(levels, bySite, sur);
   } catch (e) { /* temperature not graded */ }
   const meanOver = (s, a, b) => { if (!s || !s.t) return null; let sum = 0, k = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b) { sum += s.v[i]; k++; } return k ? sum / k : null; };
   const at = (s, t) => (s && s.t && s.t.length ? H.interpolate(s, t) : null);

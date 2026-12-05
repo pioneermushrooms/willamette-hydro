@@ -1989,11 +1989,14 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const T = SC.fixtureTemp(), dex = T('DEX', '2026-08-10'), cg = T('CGR', '2026-08-10');
   const days = {}; const g = fx.gauges[TT.DAMS.DEX.gauge]; g.days.forEach((k, i) => { days[k] = { max: g.max[i], min: g.min[i], mean: g.mean[i] }; });
   const st = TT.status('DEX', days, Date.parse('2026-08-10T20:00:00Z'), fx.levels);
-  check(dex.k === 'tmdl' && Math.abs(dex.v - st.value) < 0.06 && st.state === 'over' && dex.g === 'miss' && cg.k === 'agency' && cg.d < 0 && T('DEX', '2026-01-15') === null,
-    'scores temp: Dexter 10 Aug 2026 7DADM ' + dex.v + ' °C vs TMDL (over, as temptargets.status); Cougar colder than its band; no target in January');
+  const sur = JSON.parse(require('zlib').gunzipSync(fs.readFileSync('data/temptargets/surrogate-2026.json.gz')).toString()).sites, sr = TT.surrogate('DEX', '2026-08-10', sur);
+  check(dex.k === 'surrogate' && Math.abs(dex.v - sr.release) < 0.06 && Math.abs(dex.i - sr.inflow - sr.hua) < 0.06 && dex.g === (sr.excess <= 0 ? 'hit' : sr.excess <= 1 ? 'close' : 'miss') && cg.k === 'agency' && cg.d < 0 && T('DEX', '2026-01-15') === null &&
+    SS.gradeSurrogate({ season: true, release: 15, inflow: 14, hua: 0.1, excess: 0.9 }).g === 'close' && SS.gradeSurrogate({ season: true, release: 14, inflow: 14.5, hua: 0, excess: -0.5 }).d === 0 && SS.gradeSurrogate({ season: false }) === null,
+    'scores temp: TMDL dams graded on the 2024–25 surrogate (Dexter 10 Aug 2026: release 7DADM ' + dex.v + ' vs inflow + allowance ' + dex.i + ' °C, as temptargets.surrogate); Cougar colder than its band; nothing outside the season (January)');
   const sc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), t = sc.summary.d365.temp;
-  check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'tmdl' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 200,
-    'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge over its TMDL ~94%)');
+  check(Object.keys(t).length === 13 && t.DET.kind === 'agency' && t.FRN.kind === 'surrogate' && t.DET.n >= 300 && Math.abs(t.DET.hit - 0.46) < 0.05 && t.FRN.warm > 0.8 && sc.days.filter((x) => x.temp && x.temp.DEX).length >= 120 &&
+    sc.days.every((x) => !x.temp || Object.keys(x.temp).every((c) => x.temp[c].k !== 'tmdl')),
+    'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge warmer than its inflow ~93% of in-season days); no 2006 TMDL grades left');
 }
 
 // ---- Schedule tab: conservation-season designation and water-temperature deviation (js/views/schedule.js) ----
