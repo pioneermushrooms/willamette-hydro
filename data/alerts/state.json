@@ -1,4 +1,10 @@
 {
+ "rain:North Santiam": {
+  "active": true,
+  "at": 1796706919159,
+  "next24": 0.82,
+  "next72": 2.22
+ },
  "rain:South Santiam": {
   "active": true,
   "at": 1796695234097,
