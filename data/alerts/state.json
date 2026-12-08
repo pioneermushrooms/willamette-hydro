@@ -1,4 +1,10 @@
 {
+ "rain:South Santiam": {
+  "active": true,
+  "at": 1796695234097,
+  "next24": 0.92,
+  "next72": 2.07
+ },
  "release:DET": {
   "t": 1796644800000,
   "at": 1796644830186,
