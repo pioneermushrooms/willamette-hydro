@@ -1,9 +1,33 @@
 {
- "fetchedAt": "2026-12-08T07:32:13.764Z",
+ "fetchedAt": "2026-12-08T19:42:24.919Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 264,
+ "rowsParsed": 258,
  "errors": [],
  "items": [
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Alvey 500/230kV Tie Line No 1 500kV line",
+   "kv": 500,
+   "out": "2026-12-07T16:00:00.000Z",
+   "in": "2026-12-07T23:41:00.000Z",
+   "stillOut": false,
+   "type": "Plan",
+   "cause": "Urgent",
+   "district": "EUG",
+   "id": "236304"
+  },
+  {
+   "table": "Transformer Interruptions",
+   "name": "Alvey: 500/230kV Transformer 5",
+   "kv": 500,
+   "out": "2026-12-07T16:00:00.000Z",
+   "in": "2026-12-07T23:41:00.000Z",
+   "stillOut": false,
+   "type": "Plan",
+   "cause": "Urgent",
+   "district": "EUG",
+   "id": "236303"
+  },
   {
    "table": "Transmission Line Interruptions",
    "name": "Danebo-Prairie (EWEB) 115kV line",
@@ -51,30 +75,6 @@
    "cause": "Maintenance",
    "district": "EUG",
    "id": "236249"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Holden Creek-Thurston No 1 115kV line",
-   "kv": 115,
-   "out": "2026-11-30T13:24:00.000Z",
-   "in": "2026-11-30T13:24:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236246"
-  },
-  {
-   "table": "Customer Service Interruptions",
-   "name": "Mapleton: Central Linc PUD 12.5kV Feeder 1",
-   "kv": 12.5,
-   "out": "2026-11-30T12:40:00.000Z",
-   "in": "2026-11-30T20:01:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Emergency",
-   "district": "EUG",
-   "id": "236245"
   },
   {
    "table": "Transmission Line Interruptions",
