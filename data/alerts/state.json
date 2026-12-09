@@ -5,6 +5,12 @@
   "next24": 0.37,
   "next72": 2.07
  },
+ "rain:Middle Fork Willamette": {
+  "active": true,
+  "at": 1796794224444,
+  "next24": 0,
+  "next72": 2.1
+ },
  "rain:North Santiam": {
   "active": true,
   "at": 1796706919159,
