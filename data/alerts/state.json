@@ -13,12 +13,21 @@
   "out": 495
  },
  "poolfc:DOR": {
-  "active": false,
+  "active": true,
   "dir": "above",
-  "t": 1797005700000,
-  "at": 1796939121206,
+  "t": 1797023700000,
+  "at": 1796942720070,
   "target": 770.5,
-  "lead": 19,
+  "lead": 23,
+  "band": true
+ },
+ "poolfc:GPR": {
+  "active": true,
+  "dir": "below",
+  "t": 1797070500000,
+  "at": 1796942720070,
+  "target": 780,
+  "lead": 36,
   "band": true
  },
  "rain:Coast Fork / Row River": {
