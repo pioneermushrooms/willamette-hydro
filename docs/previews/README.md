@@ -1,5 +1,19 @@
 # Previews
 
+## Alerts page: forecast alerts (branch `claude/ui-alerts-brief`, with the morning brief row below)
+
+| | |
+|---|---|
+| Dams table, Pool forecast columns (scrolled right) | ![](alerts-forecast-cols.png) |
+| Mainstem forecast row under Flood forecasts, brief row below | ![](alerts-forecast-mainstem.png) |
+
+- **Pool forecast** (`poolfc`, `claude/data-alerts-forecast`):
+  - On · within h (6–120) · when (line / band) · "~1.5 · 22%": alerts a month and false-alarm share from data/alerts/forecast-backtest.json for that hours / confidence.
+  - "≈" marks the nearest run with the same confidence. The tooltip adds "warned of 12 of 15 crossings".
+  - Dexter and Big Cliff show "—" (power pools).
+- **Mainstem forecast:** one row, "Salem / Albany forecast below their minimum within [5] days" (`mainstemFc`), validated (days 1–10).
+- Preview edits: LOP line, GPR 48 h (≈ 36 h run), FOS on, mainstem on 3 days.
+
 ## Alerts page: morning brief row (branch `claude/ui-alerts-brief`, for review)
 
 | | |

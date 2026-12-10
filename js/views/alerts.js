@@ -51,8 +51,9 @@
   function siteConfig() { return getJSON(FILE).then(function (c) { return { cfg: c, sha: null, src: 'the site' }; }); }
   function load() {
     st.busy = true; paint();
-    Promise.all([loadConfig(), getJSON('data/alerts/state.json').catch(function () { return null; }), getJSON('data/alerts/backtest.json').catch(function () { return null; })]).then(function (r) {
-      st.base = A.normalize(r[0].cfg); st.cfg = A.normalize(r[0].cfg); st.sha = r[0].sha; st.src = r[0].src; st.state = r[1]; st.bt = r[2]; st.busy = false;
+    Promise.all([loadConfig(), getJSON('data/alerts/state.json').catch(function () { return null; }), getJSON('data/alerts/backtest.json').catch(function () { return null; }),
+      getJSON('data/alerts/forecast-backtest.json').catch(function () { return null; })]).then(function (r) {
+      st.base = A.normalize(r[0].cfg); st.cfg = A.normalize(r[0].cfg); st.sha = r[0].sha; st.src = r[0].src; st.state = r[1]; st.bt = r[2]; st.fbt = r[3]; st.busy = false;
       render();
     }, function (e) { st.busy = false; st.msg = 'Couldn’t load the settings: ' + e.message; st.msgCls = 'bad'; render(); });
   }
@@ -98,20 +99,29 @@
   function inputHTML(group, key, type, field) {
     var spec = A.SPEC[group === 'project' ? type : group][field], id = [group, key, type, field].join('|');
     if (spec.kind === 'bool') return '<input type="checkbox" data-al="' + id + '" aria-label="' + esc(field) + '">';
+    if (spec.kind === 'choice') return '<select data-al="' + id + '" title="' + esc(CHOICE_TIP[field] || '') + '">' + spec.values.map(function (v) { return '<option value="' + v + '">' + v + '</option>'; }).join('') + '</select>';
     if (spec.kind === 'cat') return '<select data-al="' + id + '">' + A.CATS.map(function (c) { return '<option value="' + c + '">' + (H.nwps ? H.nwps.LABEL[c] : c) + '</option>'; }).join('') + '</select>';
     var lim = field === 'pct' ? [spec.min * 100, spec.max * 100] : [spec.min, spec.max];
     return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" data-lim="' + lim[0] + '–' + fmt(lim[1]) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
   }
   function rateHTML(group, key, type) { return A.hasRates(st.bt, group) ? '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>' : ''; }
-  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'] };
-  var HEAD = { on: 'On', pct: '%', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
+  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'], poolfc: ['on', 'hours', 'confidence'] };
+  var CHOICE_TIP = { confidence: 'line: the forecast line passes the target · band: its whole band does' };
+  var HEAD = { confidence: 'when', on: 'On', pct: '%', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
   var HTIP = { meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
   var TYPE_HEAD = { release: ['Release change', 'Alert when the release changes by both this % and these cfs'], net: ['Net flow', 'Alert when inflow − outflow stays past ± this'],
-    netAccel: ['Net flow change', 'Alert when net flow changes this fast'] };
+    netAccel: ['Net flow change', 'Alert when net flow changes this fast'], poolfc: ['Pool forecast', 'Alert when the pool forecast passes the target within these hours'] };
+  var FC_TH = '<th title="Alerts a month and share of false alarms at this setting, last year">~/mo · false</th>';
+  // Forecast-alert rate cell (painted from data/alerts/forecast-backtest.json).
+  function fcRateHTML(key) { return st.fbt ? '<td class="al-rate mono" data-al-fc="' + key + '"></td>' : ''; }
   var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
   function projRow(code) {
     var p = code === '*' ? null : proj(code), cells = '';
-    A.PROJECT_TYPES.forEach(function (t) { COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; }); cells += rateHTML('project', p ? code : '*', t); });
+    A.PROJECT_TYPES.forEach(function (t) {
+      if (t === 'poolfc' && p && A.NO_POOLFC.indexOf(code) >= 0) { cells += '<td colspan="' + (COLS[t].length + (st.fbt ? 1 : 0)) + '" class="al-na" title="Power pool: no forecast alert">—</td>'; return; }
+      COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; });
+      cells += t === 'poolfc' ? fcRateHTML(p ? code : '*') : rateHTML('project', p ? code : '*', t);
+    });
     return '<tr class="' + (p ? '' : 'al-def') + '"><th scope="row">' + (p ? '<b>' + code + '</b> <span class="al-nm">' + esc(p.name) + '</span>' : '<b>Defaults</b>') +
       (p ? '<button type="button" class="al-reset" data-al-reset="project|' + code + '" title="Use the defaults">↺</button>' : '') + '</th>' + cells + '</tr>';
   }
@@ -125,9 +135,9 @@
     var pr = A.hasRates(st.bt, 'project'), ncol = 1;
     var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
     A.PROJECT_TYPES.forEach(function (t) {
-      var n = COLS[t].length + (pr ? 1 : 0); ncol += n;
+      var fc = t === 'poolfc', n = COLS[t].length + ((fc ? st.fbt : pr) ? 1 : 0); ncol += n;
       h += '<th colspan="' + n + '" title="' + TYPE_HEAD[t][1] + '">' + TYPE_HEAD[t][0] + '</th>';
-      h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] ? ' title="' + HTIP[f] + '"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : HEAD[f]) + '</th>'; }).join('') + (pr ? RATE_TH : '');
+      h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] && !fc ? ' title="' + HTIP[f] + '"' : fc && f === 'hours' ? ' title="Forecast hours ahead"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : fc && f === 'hours' ? 'within h' : HEAD[f]) + '</th>'; }).join('') + (fc ? (st.fbt ? FC_TH : '') : pr ? RATE_TH : '');
     });
     h += '</tr>' + h2 + '</tr></thead><tbody>' + projRow('*');
     GROUPS.forEach(function (g) {
@@ -137,7 +147,9 @@
     h += '<div class="al-two"><div><h3 class="al-h">Heavy rain (basin average)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Basin</th><th>On</th><th title="Rain in the next 24 h, in">24 h in</th><th title="Rain in the next 72 h, in">72 h in</th>' + (A.hasRates(st.bt, 'rain') ? RATE_TH : '') + '</tr></thead><tbody>' +
       simpleRow('rain', '*') + basins().map(function (b) { return simpleRow('rain', b, b); }).join('') + '</tbody></table></div></div>';
     h += '<div><h3 class="al-h">Flood forecasts (NWS)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Gauge</th><th>On</th><th title="Lowest NWS flood category that alerts">From</th>' + (A.hasRates(st.bt, 'flood') ? RATE_TH : '') + '</tr></thead><tbody>' +
-      simpleRow('flood', '*') + gauges().map(function (id) { var s = station(id); return simpleRow('flood', id, s ? s.name : id); }).join('') + '</tbody></table></div></div></div>';
+      simpleRow('flood', '*') + gauges().map(function (id) { var s = station(id); return simpleRow('flood', id, s ? s.name : id); }).join('') + '</tbody></table></div>' +
+      '<div class="al-brief al-ms" data-al-ms-row><label class="al-bi" title="NWS flow forecast at Salem / Albany below the minimum"><input type="checkbox" data-al-ms="on"> Salem / Albany forecast below their minimum</label>' +
+      '<label class="al-bi">within <input type="number" inputmode="numeric" min="1" max="10" step="1" data-al-ms="days"> days</label></div></div></div>';
     return h;
   }
 
@@ -159,6 +171,30 @@
   }
 
   // ---- Page -------------------------------------------------------------------------------------------------
+  // ---- Forecast alerts: rates (pool forecast) and the mainstem row ----
+  function fcText(r) { return r ? (r.approx ? '≈' : '~') + fmt(r.perMonth, 1) + (r.falseAlarm != null ? ' · ' + Math.round(r.falseAlarm * 100) + '%' : '') : ''; }
+  function paintFc(c) {
+    if (!st.el || !c) return;
+    st.el.querySelectorAll('[data-al-fc]').forEach(function (td) {
+      var key = td.getAttribute('data-al-fc'), r = key === '*' ? null : A.fcRate(st.fbt, key, A.effective(c, 'project', key, 'poolfc'));
+      td.textContent = fcText(r);
+      td.title = r ? '~' + fmt(r.perMonth, 1) + ' alerts a month' + (r.falseAlarm != null ? ', ' + Math.round(r.falseAlarm * 100) + '% false alarms' : '') + '; warned of ' + r.warned + ' of ' + r.realCrossings + ' crossings (' + r.hours + ' h, ' + r.confidence + (r.approx ? ', nearest run' : '') + ')' : '';
+    });
+    var row = st.el.querySelector('[data-al-ms-row]'), m = c.mainstemFc;
+    if (!row || !m) return;
+    row.querySelectorAll('[data-al-ms]').forEach(function (i) {
+      if (document.activeElement === i) return;
+      if (i.type === 'checkbox') i.checked = !!m.on; else { i.value = String(m.days); i.disabled = !m.on; }
+    });
+  }
+  function onMs(inp) {
+    var m = st.cfg && st.cfg.mainstemFc, k = inp.getAttribute('data-al-ms');
+    if (!m) return;
+    if (k === 'on') m.on = inp.checked;
+    else { var v = Math.round(+inp.value), ok = v >= 1 && v <= 10; inp.classList.toggle('bad', !ok); if (!ok) return; m.days = v; }
+    paint();
+  }
+
   // ---- Morning brief (one message a day; scripts/brief.js) ----
   var BRIEF_LAB = { releases: ['Releases', 'Overnight release changes'], pools: ['Pools', 'Pools far from target or moving fast'], rain: ['Rain', 'Basin rain, past and next 24 h'],
     crests: ['Crests', 'NWS crests at or above action stage'], mainstem: ['Mainstem', 'Salem and Albany vs their minimum'], alerts: ['Alerts', 'Alerts still active or sent in the last 24 h'] };
@@ -229,6 +265,7 @@
     if (!st.el) return;
     var c = st.cfg;
     paintBrief(c);
+    paintFc(c);
     if (c) {
       st.el.querySelectorAll('[data-al]').forEach(function (inp) {
         var p = inp.getAttribute('data-al').split('|'), key = p[1] === '*' ? null : p[1], eff = A.effective(c, p[0], key, p[2]), v = eff[p[3]];
@@ -270,7 +307,7 @@
   function onInput(inp) {
     var p = inp.getAttribute('data-al').split('|'), key = p[1] === '*' ? null : p[1], spec = A.SPEC[p[0] === 'project' ? p[2] : p[0]][p[3]], v;
     if (spec.kind === 'bool') v = inp.checked;
-    else if (spec.kind === 'cat') v = inp.value;
+    else if (spec.kind === 'cat' || spec.kind === 'choice') v = inp.value;
     else {
       v = parseFloat(inp.value);
       if (p[3] === 'pct') v = Math.round(v * 10) / 1000;
@@ -284,7 +321,7 @@
     paint();
   }
   function bind() {
-    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); });
+    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ms')) onMs(e.target); });
     st.el.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || t.disabled) return;

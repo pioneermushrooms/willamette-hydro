@@ -45,6 +45,19 @@
     return e;
   }
 
+  // NWS mainstem forecast alert (Salem / Albany below their minimum within `days`): { on, days 1–10 }.
+  var MSFC_DEF = { on: false, days: 5 };
+  function msfcProblems(m) {
+    var e = [];
+    if (m == null) return e;
+    if (typeof m !== 'object' || Array.isArray(m)) return ['Mainstem forecast: not an object'];
+    if (own(m, 'on') && typeof m.on !== 'boolean') e.push('Mainstem forecast on: not true / false');
+    if (own(m, 'days') && !(typeof m.days === 'number' && Math.round(m.days) === m.days && m.days >= 1 && m.days <= 10)) e.push('Mainstem forecast days: 1–10');
+    return e;
+  }
+  // Pool-forecast alerts do not apply to the re-regulating power pools.
+  var NO_POOLFC = ['DEX', 'BCL'];
+
   function normalize(cfg0) {
     var c = clone(cfg0) || {};
     c.release = c.release || {};
@@ -62,6 +75,10 @@
       Object.keys(SPEC[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = SPEC[t][f].def; });
       c[t].overrides = c[t].overrides || {};
     });
+    if (c.mainstemFc == null || (typeof c.mainstemFc === 'object' && !Array.isArray(c.mainstemFc))) {
+      var ms = c.mainstemFc = c.mainstemFc || {};
+      Object.keys(MSFC_DEF).forEach(function (k) { if (!own(ms, k)) ms[k] = MSFC_DEF[k]; });
+    }
     if (c.brief == null || (typeof c.brief === 'object' && !Array.isArray(c.brief))) {
       var b = c.brief = c.brief || {};
       Object.keys(BRIEF_DEF).forEach(function (k) { if (!own(b, k)) b[k] = BRIEF_DEF[k]; });
@@ -145,7 +162,7 @@
         chk(k, SPEC[g], c[g].overrides[k]);
       });
     });
-    errs = errs.concat(briefProblems(c.brief));
+    errs = errs.concat(briefProblems(c.brief), msfcProblems(c.mainstemFc));
     if (c.rain && c.rain.in72 < c.rain.in24) errs.push('Rain defaults: 72 h total is below the 24 h one');
     return errs;
   }
@@ -223,9 +240,20 @@
   }
   // The backtest's suggestion for a project and type (lowest threshold at <= 2 alerts a month), or null.
   function suggested(bt, key, type) { var p = bt && bt.projects && bt.projects[key]; return (p && p.suggested && p.suggested[type]) || null; }
+  /*
+   * Forecast-alert backtest (data/alerts/forecast-backtest.json) for a project at { hours, confidence }: the run with
+   * those hours and confidence, else the nearest hours with the same confidence (approx: true). -> { perMonth,
+   * falseAlarm, warned, realCrossings, hours, confidence, approx } or null.
+   */
+  function fcRate(fbt, code, eff) {
+    var runs = (fbt && fbt.runs || []).filter(function (r) { return r.confidence === eff.confidence && r.projects && r.projects[code]; });
+    if (!runs.length) return null;
+    var best = runs.slice().sort(function (a, b) { return Math.abs(a.hours - eff.hours) - Math.abs(b.hours - eff.hours) || a.hours - b.hours; })[0], p = best.projects[code];
+    return { perMonth: p.perMonth, falseAlarm: p.falseAlarm, warned: p.warned, realCrossings: p.realCrossings, hours: best.hours, confidence: best.confidence, approx: best.hours !== eff.hours };
+  }
   function hasRates(bt, group) { var g = bt && (group === 'project' ? bt.projects : bt[group]); return !!g && Object.keys(g).length > 0; }
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
 });

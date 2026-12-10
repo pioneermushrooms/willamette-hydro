@@ -2425,3 +2425,5 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .al-brief .al-bs .chip[aria-pressed="false"] { opacity: 0.55; }
 .al-brief .al-bs .chip[aria-pressed="true"] { color: var(--amber); background: transparent; border-color: var(--amber); }
 .al-brief select { min-height: 0; height: 26px; width: 84px; padding: 0 22px 0 6px; }
+.al-tbl td.al-na { color: var(--text-3, #7d848b); text-align: center; }
+.al-brief.al-ms { margin: 6px 0 0; }

@@ -2637,6 +2637,16 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/briefHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
     /if \(i >= 0\) s\.splice\(i, 1\); else s\.push\(k\);/.test(avs) && /x\.textContent = BRIEF_LAB\[k\]\[0\] \+ \(n >= 0 && ord\.length > 1 \? ' ' \+ \(n \+ 1\) : ''\)/.test(avs) && /if \(k !== 'on'\) i\.disabled = !b\.on;/.test(avs),
     'alert settings: one Morning brief row (On, hour 00–17 Pacific, six line chips numbered in send order: a line switched on goes last, pool thresholds), greyed when off');
+  // Forecast alerts on the page: Pool forecast columns (on · within h · line / band · ~/mo · false %) and the mainstem row.
+  const fbt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'forecast-backtest.json'), 'utf8'));
+  const r36 = A.fcRate(fbt, 'LOP', { hours: 36, confidence: 'band' }), r48 = A.fcRate(fbt, 'LOP', { hours: 48, confidence: 'line' }), rx = A.fcRate(fbt, 'DEX', { hours: 36, confidence: 'band' });
+  const okM = (m) => A.validate(Object.assign(A.normalize(cfg0), { mainstemFc: m }), null).filter((e) => /^Mainstem forecast/.test(e));
+  check(r36 && !r36.approx && r36.hours === 36 && r36.perMonth === fbt.runs.find((r) => r.hours === 36 && r.confidence === 'band').projects.LOP.perMonth && r48 && r48.approx && r48.hours === 36 && r48.confidence === 'line' && rx === null &&
+    JSON.stringify(A.normalize({}).mainstemFc) === '{"on":false,"days":5}' && okM({ on: true, days: 3 }).length === 0 && okM({ days: 11 }).length === 1 && okM({ on: 1 }).length === 1 &&
+    /poolfc: \['on', 'hours', 'confidence'\]/.test(avs) && /if \(t === 'poolfc' && p && A\.NO_POOLFC\.indexOf\(code\) >= 0\)/.test(avs) && JSON.stringify(A.NO_POOLFC) === '["DEX","BCL"]' &&
+    /function fcText\(r\) \{ return r \? \(r\.approx \? '≈' : '~'\) \+ fmt\(r\.perMonth, 1\) \+ \(r\.falseAlarm != null \? ' · ' \+ Math\.round\(r\.falseAlarm \* 100\) \+ '%' : ''\)/.test(avs) &&
+    /data-al-ms="on"> Salem \/ Albany forecast below their minimum/.test(avs) && /spec\.kind === 'cat' \|\| spec\.kind === 'choice'/.test(avs),
+    'alert settings: Pool forecast columns (on, within h, line / band, "~1.5 · 22%" from the forecast backtest, ≈ for the nearest run; Dexter / Big Cliff —) and one mainstem forecast row (on, days 1–10)');
 }
 
 // ---- Compare view (#/compare, js/views/compare.js) ----
