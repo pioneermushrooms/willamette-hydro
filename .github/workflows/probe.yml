@@ -1,13 +1,19 @@
-name: probe (temporary) McKenzie canal gauges
+name: probe (temporary) routing fixture v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/routing-fixture.js
       - run: |
-          for huc in 17090004 17090005 17090006 17090003; do
-            echo "== HUC $huc flow sites with IV"
-            curl -s --retry 3 "https://waterservices.usgs.gov/nwis/site/?format=rdb&huc=$huc&parameterCd=00060&hasDataTypeCd=iv&siteType=ST,ST-CA,ST-DCH,FA-DV" | grep -v '^#' | cut -f2,3,5,6,7 | head -60
-          done
+          ls -la data/routing
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add data/routing/hourly.json.gz && git commit -m "Routing: hourly USGS fixture with the McKenzie, Santiam and mainstem gauges (probe)" && git pull --rebase && git push
