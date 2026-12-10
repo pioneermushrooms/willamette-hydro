@@ -1,5 +1,40 @@
 # Previews
 
+## Mockups (design only, branch `claude/ui-tools-org`): Tools organization and What-if
+
+Built by rearranging the real rendered page (mock data); dashed purple outlines mark what changes.
+
+| | |
+|---|---|
+| Tools now (wide) | ![](mock-tools-now-wide.png) |
+| Tools proposed (wide): sections Release · River · Volume (left), Pool (right) | ![](mock-tools-org-wide.png) |
+| Tools now (phone, two halves) | ![](mock-tools-now-phone.png) |
+| Tools proposed (phone): Release and Pool open, River and Volume collapsed | ![](mock-tools-org-phone.png) |
+| What-if on Compare: one control on the dam, one dashed line + one note per downstream panel | ![](mock-whatif-compare.png) |
+
+**Tools plan**
+1. Site picker from eleven lines to two: "Dams" grouped by basin with small labels, then "Gauges".
+2. One pool field in the Now line feeds every card. The three "Pool (ft)" inputs go.
+   "Saved Dec 4" goes once in the Now line, and only when a saved copy is in use.
+3. Free spillway becomes the gate card's last outlet tab, "Spillway (free)", so there is one card per release structure. The separate card goes.
+4. Sections by objective, with compact headings and a one-line subtitle, collapsible and remembered per browser.
+   On a phone, River and Volume start collapsed.
+   - **Release:** gate ↔ flow, with Match, Max and gage change/ramp.
+   - **Pool:** storage, level at a time, target by a time.
+   - **River:** gauge stage ↔ flow.
+   - **Volume:** volume · flow · time.
+5. Wide screens get two columns: Release / River / Volume on the left, Pool on the right, cards full column width.
+   Columns stack with no ragged gaps; the grid rows that leave dead space today go.
+6. Planner cards: the 44-px "More inputs" row shrinks to a text line, and buttons sit right under the inputs.
+   Phone page height: 5,650 → 4,060 px.
+
+**What-if plan** (needs the schedule session's routing model)
+- **Where:** a small "What if" toggle in a dam panel's header on Compare. Later the same control can sit under the Tools Release section.
+- **Control:** one slim row: ± or = release (cfs), from a time, ramped at the published limit, ✕ to close. One what-if at a time.
+- **Downstream panels:** the river panels below that dam get one faint dashed purple line from now, shifted by travel time.
+  The header gets one note, "what-if Δ +500 cfs · +0.42 ft by 18:00". Panels it doesn't reach are unchanged.
+- **Persistence:** not remembered across visits, and nothing changes on the Overview.
+
 ## Water temperature: 2025 TMDL rule (branch `claude/ui-temp-surrogate`, for review)
 
 Mock live data built from the real 2026 USGS daily values (data/temptargets/surrogate-2026.json.gz), 20 Jul and 10 Oct 2026.
