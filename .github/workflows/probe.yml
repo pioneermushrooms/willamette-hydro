@@ -1,0 +1,13 @@
+name: probe (temporary) McKenzie canal gauges
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for huc in 17090004 17090005 17090006 17090003; do
+            echo "== HUC $huc flow sites with IV"
+            curl -s --retry 3 "https://waterservices.usgs.gov/nwis/site/?format=rdb&huc=$huc&parameterCd=00060&hasDataTypeCd=iv&siteType=ST,ST-CA,ST-DCH,FA-DV" | grep -v '^#' | cut -f2,3,5,6,7 | head -60
+          done
