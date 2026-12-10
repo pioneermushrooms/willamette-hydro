@@ -2415,6 +2415,41 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
 }
 
+// ---- Routing below the dams (js/routing.js, scripts/routing-fit.js -> data/routing/) ----
+{
+  const RO = require('./js/routing.js'), RF2 = require('./scripts/routing-fit.js'), rdir = path.join(__dirname, 'data', 'routing');
+  const P = JSON.parse(fs.readFileSync(path.join(rdir, 'params.json'), 'utf8')), RTG = JSON.parse(fs.readFileSync(path.join(rdir, 'ratings.json'), 'utf8')), V = JSON.parse(fs.readFileSync(path.join(rdir, 'validation.json'), 'utf8'));
+  const u = RO.kernel({ lag: 2.5, n: 2, k: 1.5, g: 0.9 }), tot = u.reduce((a, v) => a + v, 0), mtt = u.reduce((a, v, i) => a + v * (i + 0.5), 0) / tot;
+  check(Math.abs(tot - 0.9) < 1e-4 && Math.abs(mtt - (2.5 + 3 + 0.5)) < 0.05 && RO.kernel({ lag: 0, n: 0, k: 1 }).join() === '1',
+    'routing: a reach response (lag + n reservoirs of k h) carries the gain g and arrives on average lag + n·k h later');
+  const pp = { reaches: { 'a>b': { lag: 3, n: 2, k: 1, g: 1 } } }, flat = RO.routeArray('a>b', Array(60).fill(1000), pp);
+  check(flat.slice(30).every((v) => Math.abs(v - 1000) < 0.01) && flat[0] < 1, 'routing: a steady flow comes out unchanged once the reach has filled (no water lost or made)');
+  // Synthetic event: a 400 cfs step at the upstream gauge, the downstream gauge following 4 h later.
+  const xs = Array(200).fill(1500).map((v, i) => (i >= 80 ? 1900 : v)), ys = xs.map((v, i) => 3000 + (i >= 84 ? 400 : 0)), ev = RF2.findEvents({ up: xs, dn: ys }, 'up', 'dn', [], { reaches: { 'up>dn': { lag: 3, n: 0, k: 1, g: 1 } } });
+  const f = RF2.fit(ev.steps);
+  check(ev.steps.length === 1 && Math.abs(ev.steps[0].dq - 400) < 1 && Math.abs(f.travelH - 4.5) <= 1 && f.g === 1,
+    'routing fit: a clean 400 cfs release step is found and its 4 h travel time is recovered (fitted ' + f.travelH + ' h incl. the hourly half step)');
+  const ids = []; RO.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => ids.push(i + '>' + n.site)));
+  const okP = ids.every((id) => { const r = P.reaches[id]; return r && r.lag >= 0 && r.n >= 0 && r.k > 0 && r.g > 0.5 && r.g < 1.5 && r.travelH > 0; });
+  check(ids.length === 12 && okP && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
+    'routing: data/routing/params.json has all 12 reaches; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
+  const mono = Object.keys(RTG.sites).every((s) => { const r = RTG.sites[s]; return r.h.length >= 5 && r.h.every((v, i) => !i || v >= r.h[i - 1]) && r.q.every((v, i) => !i || v > r.q[i - 1]); });
+  check(Object.keys(RTG.sites).length === 6 && mono && RO.stage('14166000', 6500, RTG) > RO.stage('14166000', 4000, RTG), 'routing: stage tables for the 6 river gauges (Eugene from routed flow), each rising with flow');
+  RO.setParams(P); RO.setRatings(RTG);
+  const t0 = Date.UTC(2026, 11, 10, 20), d = RO.delta('DEX', 500, t0, 0), dc = RO.delta('LOP', -300, t0, 4);
+  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && d['14166000'].dq[47] === 500 && d['14152000'].dstage[47] > 0.1 && !d['14162500'] && dc['14166000'].dq[47] === -300,
+    'routing: +500 cfs at Dexter is half-way at Jasper in ' + d['14152000'].lagH + ' h (+' + d['14152000'].dstage[47] + ' ft) and at Harrisburg in ' + d['14166000'].lagH + ' h; Lookout Point changes pass through Dexter; the McKenzie is untouched');
+  // Forward route: Dexter steps up 600 cfs at t0; Jasper's local inflow (observed − routed) is carried forward.
+  const H1 = 3600e3, t = [], v = [], tj = [], vj = [];
+  for (let k = -72; k < 48; k++) { t.push(t0 + k * H1); v.push(k < 0 ? 2000 : 2600); if (k < 0) { tj.push(t0 + k * H1); vj.push(2300); } }
+  const fr = RO.route(null, { DEX: { t, v }, FAL: { t, v: v.map(() => 200) } }, t0, 48, { observed: { '14152000': { t: tj, v: vj } } });
+  check(fr['14152000'].local === 100 && Math.abs(fr['14152000'].q[0] - 2300) <= 5 && fr['14152000'].q[12] === 2900 && fr['14166000'] == null && fr['14158050'] == null,
+    'routing: a forward route keeps Jasper’s local inflow (+' + fr['14152000'].local + ' cfs) and adds the routed release step (2,300 → 2,900 cfs); gauges with an unknown input are left out');
+  const fw = V.forward, hb = fw.model['14166000'], jp = fw.model['14152000'];
+  check(hb.mae[6] < fw.persist['14166000'].mae[6] && jp.mae[24] < fw.persist['14152000'].mae[24] && hb.n > 1000 && V.events['14150000>14152000'].model.n >= 5,
+    'routing validation: over the held-out year the route beats persistence (Harrisburg 6 h MAE ' + hb.mae[6] + ' vs ' + fw.persist['14166000'].mae[6] + ' cfs; Jasper 24 h ' + jp.mae[24] + ' vs ' + fw.persist['14152000'].mae[24] + ')');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
