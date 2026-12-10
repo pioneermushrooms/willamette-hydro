@@ -159,7 +159,7 @@
     var stage = rules && rp.gage ? RA.stage(rp.gage) : null;
     row.rampRule = rules; row.stage = stage; row.rampCode = rc;
     row.rampFn = rules ? function (a, b, n) { return RA.profile(rc, a, b, t0, n, stage, inp.ramp); } : function (a, b, n) { return rampTo(a, b, inp.ramp, n); };
-    row.rm = rules ? RA.model(rc, stage, inp.ramp, null, t0) : null;
+    row.rm = rules ? RA.timed(rc, stage, inp.ramp, t0) : null;   // by the clock: day / night rates, daily limits
     row.ramp = rules ? RA.describe(code, p.Q0, stage, t0) : { text: fmt(inp.ramp) + ' cfs/hr up and down (flat)', src: null };
     if (rules && rc !== code) row.ramp.text += '; planned at ' + (inp.projects[rc] && inp.projects[rc].name || NAMES[rc]) + '’s limits';
     if (rules && RA.RULES[rc].gage && !stage) row.ramp.text += ' (no gage rating: ft/hr limits not applied)';
