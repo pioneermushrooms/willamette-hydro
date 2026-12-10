@@ -285,6 +285,9 @@
     };
     return attempt();
   }
+  // Shared HTTP helper, also exported for the other modules (js/cwms-levels.js, js/nwps.js). Calls go through
+  // http.fetchJson so one replacement (tests, an outage) covers every fetch.
+  var http = { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/' };
 
   // ---- USGS: Water Data API (default) or the legacy WaterServices, one interface ---------------
   //
@@ -327,7 +330,7 @@
   function apiLocations(sites) {
     var need = sites.filter(function (x) { return !locCache[x]; });
     if (!need.length) return Promise.resolve(locCache);
-    return fetchJson(USGS_API + 'monitoring-locations/items?f=json&limit=200&id=' + need.map(function (x) { return 'USGS-' + x; }).join(','), {}, 30000, 1).then(function (j) {
+    return http.fetchJson(USGS_API + 'monitoring-locations/items?f=json&limit=200&id=' + need.map(function (x) { return 'USGS-' + x; }).join(','), {}, 30000, 1).then(function (j) {
       ((j && j.features) || []).forEach(function (f) {
         var id = String((f.properties && (f.properties.monitoring_location_number || f.properties.id)) || f.id || '').replace(/^USGS-/, ''), c = f.geometry && f.geometry.coordinates;
         if (id) locCache[id] = { name: f.properties && f.properties.monitoring_location_name, lat: c ? +c[1] : null, lon: c ? +c[0] : null };
@@ -387,7 +390,7 @@
   function fetchApiJson(q, ms) {
     var feats = [], pages = 0;
     var page = function (url) {
-      return fetchJson(url, {}, ms || SETTINGS.timeoutMs, 2).then(function (j) {
+      return http.fetchJson(url, {}, ms || SETTINGS.timeoutMs, 2).then(function (j) {
         feats = feats.concat((j && j.features) || []);
         var next = ((j && j.links) || []).filter(function (l) { return l.rel === 'next'; })[0];
         if (next && next.href && ++pages < 20 && (j.features || []).length) return page(next.href);
@@ -409,7 +412,7 @@
     return Promise.all([Promise.all(groups.map(function (g) { return fetchApiCsv(g, ms); })), q.withLocations ? apiLocations(q.sites) : Promise.resolve(null)])
       .then(function (r) { return apiToLegacy([].concat.apply([], r[0]), q, r[1]); });
   }
-  function fetchLegacy(q, ms) { return fetchJson(legacyUrl(q), {}, ms || SETTINGS.timeoutMs, 2).then(function (j) { if (j) j.source = 'legacy'; return j; }); }
+  function fetchLegacy(q, ms) { return http.fetchJson(legacyUrl(q), {}, ms || SETTINGS.timeoutMs, 2).then(function (j) { if (j) j.source = 'legacy'; return j; }); }
   function usgsFetch(q, ms) {
     var first = usgsState.source, other = first === 'api' ? 'legacy' : 'api', go = function (src) { return src === 'api' ? fetchApi(q, ms) : fetchLegacy(q, ms); };
     return go(first).then(function (j) { usgsState.lastUsed = first; usgsState.fellBack = false; usgsState.error = null; return j; }, function (err) {
@@ -561,7 +564,7 @@
     var s = emptySeries({ source: 'USACE CWMS', name: spec.name, unit: spec.unit });
     var guard = 0;
     function page(cursor) {
-      return fetchJson(cwmsUrl(spec.name, spec.unit, begin, end, cursor), { headers: { Accept: CWMS_ACCEPT } }).then(function (j) {
+      return http.fetchJson(cwmsUrl(spec.name, spec.unit, begin, end, cursor), { headers: { Accept: CWMS_ACCEPT } }).then(function (j) {
         (j.values || []).forEach(function (row) {
           if (row && row[1] != null && isFinite(row[1])) { s.t.push(row[0]); s.v.push(row[1]); }
         });
@@ -670,7 +673,7 @@
       });
     });
 
-    var bpaP = !opts.bpaUrl ? Promise.resolve() : fetchJson(opts.bpaUrl + (opts.bpaUrl.indexOf('?') < 0 ? '?' : '&') + 't=' + now, { cache: 'no-store' }, 15000)
+    var bpaP = !opts.bpaUrl ? Promise.resolve() : http.fetchJson(opts.bpaUrl + (opts.bpaUrl.indexOf('?') < 0 ? '?' : '&') + 't=' + now, { cache: 'no-store' }, 15000)
       .then(function (j) {
         if (!j || !j.latest || !isFinite(j.latest.hydroMW)) throw new Error('bad file');
         snap.bpa = j;
@@ -840,8 +843,7 @@
     },
     SETTINGS: SETTINGS,
     TEMP_SITES: TEMP_SITES,
-    // Shared HTTP helper for the other modules (js/cwms-levels.js, js/nwps.js).
-    http: { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/' },
+    http: http,
     PARAM: PARAM,
     endpoints: { usgs: USGS_IV, cwms: CWMS_TS, cwmsAccept: CWMS_ACCEPT, usacePortal: USACE_PORTAL },
     stations: stations,

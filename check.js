@@ -2357,7 +2357,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'saved reference data: one short note names what is saved and its date');
   // Offline: every fetch fails, no browser cache -> ratings, levels and the rule curve come from data/ref.
   const realFetch = HD.http.fetchJson;
-  HD.http.fetchJson = () => Promise.reject(new Error('HTTP 503'));
+  const asked = [];
+  HD.http.fetchJson = (u) => { asked.push(u); return Promise.reject(new Error('HTTP 503')); };
   HD.ref = RF; RT._clearMemory();
   const sdef = RT.cwmsDefs('storage', 'LOP')[0], gdef = Object.assign({ source: 'cwms' }, RT.cwmsDefs('outlet', 'LOP').find((d) => d.key === 'ro'));
   OFFLINE_ASYNC.push(Promise.all([RT.load(sdef, { force: true }), RT.load(gdef, { force: true }), LVm.fetchProjectLevels('CGR', { force: true }), HD.fetchCwms(HD.projects.find((p) => p.code === 'GPR').series.rule, Date.UTC(2027, 5, 1), Date.UTC(2027, 5, 10))]).then((r) => {
@@ -2366,6 +2367,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
       'saved reference data: with CWMS down, the elevation–storage and gate ratings load from data/ref (marked saved)');
     check(r[2].saved && Object.keys(r[2].levels).length > 3 && r[3].saved && r[3].t.length >= 10 && r[3].t[0] === Date.UTC(2027, 5, 1) && r[3].v.every((v) => v > 800),
       'saved reference data: with CWMS down, location levels and the rule curve (even a future window) load from data/ref');
+    check(asked.some((u) => /timeseries\?.*name=GPR\.Elev-RuleCurve/.test(u)) && asked.some((u) => /\/levels\?/.test(u)),
+      'saved reference data: CWMS requests go through the shared fetch helper (the offline test reaches them even where CWMS is reachable)');
   }, (e) => { HD.http.fetchJson = realFetch; delete HD.ref; check(false, 'saved reference data: offline fallback failed — ' + e.message); }));
   const foot = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), docsJs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), appJs = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
   check(/Weather data by Open-Meteo\.com/.test(foot) && /CC BY 4\.0/.test(foot) && /NRCS SNOTEL/.test(foot) && /Terms\./.test(docsJs) && /Saved copies/.test(docsJs) && !fs.readdirSync(dir).some((f) => /weather|meteo|nwps/i.test(f)),
