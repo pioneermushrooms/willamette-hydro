@@ -1,4 +1,4 @@
-name: probe (temporary) brief + forecast alerts dry run
+name: probe (temporary) brief + forecast alerts dry run v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']

@@ -391,6 +391,7 @@ async function main() {
   if (!fixture && (cfg.mainstemFc.on || H.projects.some((p) => eff(cfg, 'poolfc', p.code).on))) {
     const g = await AF.gather(H, cfg, now, eff); g.errors.forEach((e) => console.log('warning: ' + e));
     const f = AF.evaluate(g.inputs, r.state, cfg, now, namesFrom(H), eff);
+    console.log('forecast: pool forecast for ' + (Object.keys(g.inputs.poolfc).join(', ') || 'none') + (cfg.mainstemFc.on ? '; mainstem ' + Object.keys(g.inputs.mainstem).join(', ') : '') + ' → ' + f.msgs.length + ' alert(s)');
     r.msgs.push(...f.msgs); Object.assign(r.state, f.state);
   }
   // Morning brief: once a day, on the first run at or after brief.hour (Pacific). After the forecast alerts, so its
