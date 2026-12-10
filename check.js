@@ -2450,6 +2450,27 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'routing validation: over the held-out year the route beats persistence (Harrisburg 6 h MAE ' + hb.mae[6] + ' vs ' + fw.persist['14166000'].mae[6] + ' cfs; Jasper 24 h ' + jp.mae[24] + ' vs ' + fw.persist['14152000'].mae[24] + ')');
 }
 
+// ---- Routing: rain-scaled local inflow (scripts/routing-rain.js -> data/routing/rain.json) ----
+{
+  const RO = require('./js/routing.js'), RN = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'rain.json'), 'utf8'));
+  const P = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8'));
+  // 1 in of rain in the hour before t0 raises the rain-driven flow over the next hours, then it recedes.
+  const rain = Array(288).fill(0); rain[239] = 1;
+  const f6 = RO.rainFeature(rain, 6, 6), f48 = RO.rainFeature(rain, 48, 6), dry = RO.rainFeature(Array(288).fill(0), 24, 12);
+  check(f6 > 0 && f48 < f6 && dry === 0, 'routing rain: rain just before t0 raises the local flow over the next hours and then recedes; no rain, no change');
+  // route(…, { rain }) adds exactly the fitted correction at a gauge with a rain fit.
+  const H1 = 3600e3, t0 = Date.UTC(2026, 11, 10, 20), t = [], v = [], tr = [], vr = [], tj = [], vj = [];
+  for (let k = -240; k < 48; k++) { if (k >= -72) { t.push(t0 + k * H1); v.push(2000); } tr.push(t0 + k * H1); vr.push(k >= -12 && k < 6 ? 0.1 : 0); if (k < 0 && k >= -72) { tj.push(t0 + k * H1); vj.push(2300); } }
+  const rel = { DEX: { t, v }, FAL: { t, v: v.map(() => 200) } }, obs = { '14152000': { t: tj, v: vj } }, rr = { LOP: { t: tr, v: vr }, DEX: { t: tr, v: vr }, FAL: { t: tr, v: vr } };
+  const a = RO.route(null, rel, t0, 48, { observed: obs, params: P }), b = RO.route(null, rel, t0, 48, { observed: obs, params: P, rain: rr, rainParams: RN });
+  const want = RO.rainCorrection(RN.sites['14152000'], vr, 24);
+  check(b['14152000'].rain && !a['14152000'].rain && Math.abs(b['14152000'].q[23] - a['14152000'].q[23] - want) <= 1 && want > 0,
+    'routing rain: 1.8 in over the 18 h around t0 adds +' + Math.round(want) + ' cfs at Jasper 24 h ahead (route with rain = route + the fitted correction)');
+  const better = ['14158050', '14165500', '14166000'].every((s) => [24, 48].every((h) => RN.sites[s].mae[h].rain < RN.sites[s].mae[h].persisted));
+  const hb = RN.sites['14166000'].mae;
+  check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg and Harrisburg 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');

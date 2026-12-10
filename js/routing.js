@@ -11,6 +11,7 @@
  *   route(net, releases, t0, hours, opts)      -> { site: { t, q, stage } } hourly from t0
  *   delta(code, dq, tStart, ramp, opts)        -> { site: { t, dq, dstage } } change downstream of a release change
  *   stage(site, q)                             gage height from the site's rating (data/routing/ratings.json)
+ * route(…, { rain }) adds rain-driven local inflow from basin rain (data/routing/rain.json).
  * Times epoch ms, flows cfs, stage ft.
  */
 (function (root, factory) {
@@ -142,6 +143,32 @@
     return v == null ? null : Math.round(v * 100) / 100;
   }
 
+  // ---- Rain-scaled local inflow (data/routing/rain.json, scripts/routing-rain.js) ----
+  // rain: hourly basin rain (in) for the hours t0 − 240 h … t0 + 47 h (index 240 = the hour from t0). The change in
+  // rain-driven local flow between t0 and t0 + h through a 2-reservoir response of mean lag T.
+  var RAIN_PAST = 240, ucache = {};
+  function rainFeature(rain, h, T) {
+    var u = ucache[T] || (ucache[T] = kernel({ lag: 0, n: 2, k: T / 2, g: 1 })), f = 0;
+    for (var i = 0; i < rain.length; i++) {
+      if (!rain[i]) continue;
+      var tau = i - RAIN_PAST, a = h - 1 - tau, b = -1 - tau;
+      f += rain[i] * ((a >= 0 && a < u.length ? u[a] : 0) - (b >= 0 && b < u.length ? u[b] : 0));
+    }
+    return f;
+  }
+  // Correction (cfs) at lead h for a site from its per-lead fits { lead: coef [fast, slow] }, lagH { lead: T }:
+  // the two nearest fitted leads, blended linearly.
+  function rainCorrection(rs, rain, h) {
+    var leads = Object.keys(rs.coef).map(Number).sort(function (a, b) { return a - b; });
+    if (!leads.length) return 0;
+    var at = function (L) { var T = rs.lagH[L], c = rs.coef[L]; return c[0] * rainFeature(rain, h, T) + c[1] * rainFeature(rain, h, 4 * T); };
+    if (h <= leads[0]) return at(leads[0]);
+    for (var i = 1; i < leads.length; i++) if (h <= leads[i]) { var w = (h - leads[i - 1]) / (leads[i] - leads[i - 1]); return (1 - w) * at(leads[i - 1]) + w * at(leads[i]); }
+    return at(leads[leads.length - 1]);
+  }
+  var rainParams = null;
+  function setRain(r) { rainParams = r; }
+
   /*
    * Forward route. releases: { CODE or site: {t, v} } (the dams' planned releases, or observed release-gauge flow),
    * covering at least `memory` hours before t0. opts.observed: { site: {t, v} } observed flow at downstream gauges, used
@@ -179,8 +206,19 @@
       if (local == null) local = 0;
       // Before t0 the gauge's observed flow (when given) feeds the gauges below it; from t0, routed + local inflow.
       var q = sum.map(function (v, i) { return obs && i < mem && obs[i] != null ? obs[i] : v + local; });
+      // Rain: opts.rain { DAM CODE: {t, v} hourly basin rain, in } over the 10 days before t0 and the hours ahead.
+      var RP = opts.rainParams || rainParams, rsite = RP && RP.sites && RP.sites[node.site], rained = false;
+      if (opts.rain && rsite && rsite.coef && RP.basins[node.site]) {
+        var t0h = Math.floor(t0 / HOUR) * HOUR, codes = RP.basins[node.site].filter(function (c) { return opts.rain[c]; });
+        if (codes.length) {
+          var rainH = zeros(RAIN_PAST + hours);
+          codes.forEach(function (c) { var hr = hourly(opts.rain[c], t0h - RAIN_PAST * HOUR, RAIN_PAST + hours); for (var j = 0; j < hr.length; j++) rainH[j] += (hr[j] || 0) / codes.length; });
+          for (k = mem; k < n; k++) q[k] += rainCorrection(rsite, rainH, k - mem + 1);
+          rained = true;
+        }
+      }
       flow[node.site] = q;
-      var res = { t: [], q: [], stage: [], local: Math.round(local) };
+      var res = { t: [], q: [], stage: [], local: Math.round(local), rain: rained };
       for (k = mem; k < n; k++) {
         res.t.push(start + k * HOUR);
         res.q.push(Math.round(q[k]));
@@ -258,7 +296,7 @@
       var H = (typeof self !== 'undefined' && self.HYDRO) || {};
       get = function (f) { return H.http.fetchJson('data/routing/' + f, {}, 20000, 2); };
     }
-    loading = Promise.all([get('params.json'), get('ratings.json')]).then(function (r) { setParams(r[0]); setRatings(r[1]); return r[0]; },
+    loading = Promise.all([get('params.json'), get('ratings.json'), get('rain.json').then(null, function () { return null; })]).then(function (r) { setParams(r[0]); setRatings(r[1]); setRain(r[2]); return r[0]; },
       function (e) { loading = null; throw e; });
     return loading;
   }
@@ -266,7 +304,7 @@
   return {
     load: load,
     HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK,
-    setParams: setParams, setRatings: setRatings, getParams: getParams, reachParams: reachParams,
+    setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
     kernel: kernel, routeArray: routeArray, hourly: hourly, interp: interp, stage: stage,
     route: route, delta: delta, downstreamOf: downstreamOf
   };
