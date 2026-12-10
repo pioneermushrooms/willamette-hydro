@@ -22,12 +22,12 @@
   "band": true
  },
  "poolfc:GPR": {
-  "active": false,
+  "active": true,
   "dir": "below",
-  "t": 1797070500000,
-  "at": 1796942720070,
+  "t": 1797066600000,
+  "at": 1796945427115,
   "target": 780,
-  "lead": 36,
+  "lead": 34,
   "band": true
  },
  "rain:Coast Fork / Row River": {
