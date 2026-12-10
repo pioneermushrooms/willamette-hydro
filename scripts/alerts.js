@@ -164,6 +164,7 @@ function normalize(raw) {
   cfg.flood = Object.assign({ on: D.flood.on, category: D.flood.category }, pick('flood', only(ff, ['on', 'category']), 'flood', w),
     { days: num(ff.days, 1, 10, D.flood.days), overrides: {} });
   Object.keys(ff.overrides && typeof ff.overrides === 'object' ? ff.overrides : {}).forEach((id) => { cfg.flood.overrides[id] = pick('flood', ff.overrides[id], 'flood.overrides.' + id, w); });
+  cfg.brief = require('./brief.js').normalizeBrief(r.brief, w);
   cfg._normalized = true;
   return { cfg, warnings: w };
 }
@@ -381,10 +382,18 @@ async function main() {
   const cnt = (o) => Object.keys(o || {}).length;
   console.log('inputs: release ' + cnt(inputs.release) + ' projects, inflow ' + cnt(inputs.inflow) + ', rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
+  // Morning brief: once a day, on the first run at or after brief.hour (Pacific).
+  const B = require('./brief.js');
+  if (fixture ? argv.includes('--brief') : B.due(cfg.brief, state, now)) {
+    let bd = fixture ? JSON.parse(fs.readFileSync(fixture, 'utf8')).brief : null;
+    if (!bd) { const g = await B.gather(H, cfg, now, state, inputs); g.errors.forEach((e) => console.log('warning: ' + e)); bd = g.d; }
+    const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
+    r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
+  }
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {
-    console.log('  ' + m.title + ' | ' + m.message + ' | ' + m.click);
+    console.log('  ' + m.title + ' | ' + m.message.replace(/\n/g, ' ⏎ ') + ' | ' + m.click);
     if (dry) continue;
     try { await post(m, topic); sent[m.key] = r.state[m.key]; } catch (e) { console.log('warning: not sent (' + e.message + '): ' + m.key); }
   }

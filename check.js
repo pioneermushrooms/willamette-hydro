@@ -2495,6 +2495,31 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');
 }
 
+// ---- Morning brief (scripts/brief.js via scripts/alerts.js) ----
+{
+  const B = require('./scripts/brief.js'), AL = require('./scripts/alerts.js'), W = require('./js/weather.js'), HR = 3600e3;
+  const cfg = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
+  const six = Date.parse('2026-12-10T14:05:00Z'), b = cfg.brief;
+  check(b.on && b.hour === 6 && b.sections.length === 6 && B.due(b, {}, six) && !B.due(b, {}, six - 20 * 60e3) && !B.due(b, { brief: { day: '2026-12-10' } }, six) && B.due(b, { brief: { day: '2026-12-09' } }, six) &&
+    !B.due(b, {}, Date.parse('2026-12-11T02:30:00Z')) && !B.due(Object.assign({}, b, { on: false }), {}, six),
+    'brief: due once a day at or after 06:00 Pacific (not before, not twice, not after 18:00, not when off)');
+  const w = []; const nb = B.normalizeBrief({ on: 'yes', hour: 25, sections: ['rain', 'bogus'], offFt: 3 }, w);
+  check(w.length === 3 && nb.on === true && nb.hour === 6 && nb.sections.length === 6 && nb.offFt === 3, 'brief: bad config fields fall back to defaults with a warning');
+  const ser = (vals, t1) => ({ t: vals.map((_, i) => t1 - (vals.length - 1 - i) * HR), v: vals });
+  const out = {}, elev = {};
+  out.FOS = ser(Array(15).fill(1374).concat(Array(12).fill(2082)), six); out.HCR = ser(Array(27).fill(400), six);
+  elev.GPR = ser(Array(27).fill(780).map((v, i) => v + i * 0.06), six); elev.HCR = ser(Array(27).fill(1447), six);
+  const d = { out, elev, targets: { GPR: 920, HCR: 1448 }, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.1, next24: 1.0 } },
+    crests: [{ id: 'willamette-harrisburg', name: 'Willamette at Harrisburg', stage: 12.4, units: 'ft', t: six + 2 * 864e5, category: 'action' }],
+    mainstem: { salem: { now: 10300, min: 6500 }, albany: { now: 4840, min: 5000 } },
+    state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 } } };
+  const m = B.build(d, cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea }), L = m.message.split('\n');
+  check(m.title === 'Willamette brief · Thu, Dec 10' && L[0] === 'Releases overnight: FOS 1,374→2,082' && /^Pools: GPR −138\.4 ft vs target, \+1\.4 ft\/d$/.test(L[1]) &&
+    /^Rain past\/next 24 h, in: McK 0\.\d\/1\.\d$/.test(L[2]) && /Harrisburg 12\.4 ft Sat \(action\)/.test(L[3]) && L[4] === 'Salem 10,300 (min 6,500) · Albany 4,840 (min 5,000, BELOW) cfs' &&
+    L[5] === 'Alerts: heavy rain LT, McK · BLU net −112 · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
+    'brief: one line per section — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
