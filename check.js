@@ -2464,6 +2464,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'schedule: the WFOP seasonal maximum caps the release (Cougar 580 cfs in September) unless the pool would then end above its target (soft cap)');
 }
 
+// ---- Time-aware ramp model for the Calculator (js/ramps.js timed(): clock day / night rates, daily limits, rules by date) ----
+{
+  const RA = require('./js/ramps.js'), D = require('./js/drawdown.js'), H6 = 3600e3;
+  const st = RA.stage({ xs: [1, 2, 3, 4, 5, 6, 8, 10], ys: [100, 400, 900, 1600, 2500, 3600, 6400, 10000] }, 0);
+  const t0 = Date.UTC(2026, 6, 10, 15), tm = RA.timed('CGR', st, 100, t0), nm = RA.model('CGR', st, 100);
+  const a = tm.time(1100, 300, 0), b = nm.time(1100, 300), p = []; for (let h = 0; h <= Math.ceil(a); h++) p.push(tm.along(1100, 300, h, 0));
+  const over = p.some((q, h) => h && Math.abs(q - p[h - 1]) > RA.limit('CGR', p[h - 1], 'down', t0 + (h - 1) * H6, st).cfs + 0.5);
+  const day24 = p.slice(0, 25), dropFrac = 1 - Math.min.apply(null, day24) / Math.max.apply(null, day24);
+  const hcrJul = RA.timed('HCR', st, 100, t0).time(400, 1400, 0), hcrFeb = RA.timed('HCR', st, 100, Date.UTC(2026, 1, 10, 15)).time(400, 1400, 0);
+  const rt = D.makeRating([600, 650], [0, 50000]), plan = D.plan({ rating: rt, S0: rt.stor(630), St: rt.stor(625), t0, tEnd: t0 + 5 * 24 * H6, Q0: 1100, inflow: 300, ru: 1, rd: 1, rampModel: tm, Qmin: 300, dtHr: 1 });
+  check(a > b && !over && dropFrac <= 0.5 + 1e-6 && hcrJul < 6 && hcrFeb > 24 && plan.status === 'ok' && plan.schedule.every((r, i, s) => !i || r.O == null || s[i - 1].O == null || Math.abs(r.O - s[i - 1].O) <= RA.limit('CGR', s[i - 1].O, r.O > s[i - 1].O ? 'up' : 'down', s[i - 1].t, st).cfs + 0.5),
+    'ramps.timed: the Calculator plans with the clock (day / night) rate and the daily limits (Cougar 1,100 → 300 cfs: ' + a.toFixed(1) + ' h vs ' + b.toFixed(1) + ' h night-only without daily limits; never above the hour\'s limit; ≤ 50% a day) and the rules in force on the date (Hills Creek up 400 → 1,400 cfs: ' + hcrJul.toFixed(0) + ' h in July 2026, ' + hcrFeb.toFixed(0) + ' h under the 2025 table)');
+}
+
 // ---- Cited sources link to the document: every rule-table citation carries srcLinks [{ text, url (https) }] ----
 {
   const MF = require('./js/minflows.js'), RA = require('./js/ramps.js'), WY = require('./js/wateryear.js'), TT = require('./js/temptargets.js');

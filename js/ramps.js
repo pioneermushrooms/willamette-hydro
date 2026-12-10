@@ -248,6 +248,41 @@
   }
 
   /*
+   * Time-aware ramp model for js/drawdown.js plan() / whatIf() (opts.rampModel), bound to the plan's start t0 (ms):
+   * the hourly limit by the clock (day / night, the all-night rate 1 Jan – 31 Mar), the daily limits (rolling 24 h)
+   * and the rules in force on the date, as profile() applies them. { linear: false, timed: true, time(f, t, h),
+   * along(f, t, tau, h), stage }, h = hours after t0 when the ramp starts (default 0). def: cfs/hr where no limit is
+   * published.
+   */
+  function timed(code, stage, def, t0, qMax) {
+    qMax = qMax || 40000;
+    var memo = {}, n0 = 0;
+    var run = function (f, t, h, n) {
+      var k = f + '|' + t + '|' + h, m = memo[k];
+      if (m && m.length > n) return m;
+      if (++n0 > 5000) { memo = {}; n0 = 0; }
+      return (memo[k] = profile(code, f, t, t0 + (h || 0) * HOUR, n, stage, def));
+    };
+    var time = function (f, t, h) {
+      if (Math.abs(t - f) < 1e-9) return 0;
+      for (var n = 48; n <= 24 * 120; n *= 2) {
+        var p = run(f, t, h, n), i = p.indexOf(t);
+        if (i < 0) continue;
+        var prev = p[i - 1], lim = limit(code, prev, t > f ? 'up' : 'down', t0 + ((h || 0) + i - 1) * HOUR, stage), full = lim.cfs == null ? def : lim.cfs;
+        return i - 1 + Math.min(1, full > 0 ? Math.abs(t - prev) / full : 1);
+      }
+      return Infinity;
+    };
+    var along = function (f, t, tau, h) {
+      if (tau <= 0) return f;
+      var p = run(f, t, h, Math.ceil(tau) + 1), k = Math.floor(tau), w = tau - k;
+      if (k >= p.length - 1) return p[p.length - 1];
+      return p[k] + (p[k + 1] - p[k]) * w;
+    };
+    return { linear: false, timed: true, code: code, t0: t0, stage: { qMin: 0, qMax: qMax }, time: time, along: along };
+  }
+
+  /*
    * Time-invariant ramp model for js/drawdown.js plan() (opts.rampModel): flow-dependent limits at the night
    * (slower) rate, without the daily limits — conservative for planning. { linear: false, time(f, t), along(f, t,
    * tau), stage: { qMin, qMax } }. Built on a flow grid: U(q) = hours to ramp from 0 to q (up) / down from qMax.
@@ -329,6 +364,6 @@
       daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null }, note: r.note || null };
   }
 
-  return { RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, describe: describe, get: get,
+  return { RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, timed: timed, describe: describe, get: get,
     stage: stageModel };
 });
