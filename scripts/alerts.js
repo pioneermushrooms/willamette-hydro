@@ -103,13 +103,16 @@ const SPEC = {
   release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
   net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  poolfc: { on: ['b'], hours: ['i', 6, 120], confidence: ['c', ['line', 'band']] },
+  mainstemFc: { on: ['b'], days: ['i', 1, 10] },
   rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
   flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
 };
 const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
-  defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 } },
+  defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
+    poolfc: { on: false, hours: 36, confidence: 'line' } },
   projects: {},
   rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, overrides: {},
     basins: { 'Middle Fork Willamette': ['HCR', 'LOP', 'FAL'], 'Coast Fork / Row River': ['COT', 'DOR'], McKenzie: ['CGR', 'BLU'], 'Long Tom': ['FRN'], 'North Santiam': ['DET'], 'South Santiam': ['GPR', 'FOS'] } },
@@ -146,13 +149,13 @@ function normalize(raw) {
   const rd = r.defaults && typeof r.defaults === 'object' ? r.defaults : {};
   // Old flat files: release.pct / release.cfs are the release defaults.
   const legacy = {}; ['pct', 'cfs'].forEach((k) => { if (rel[k] !== undefined) legacy[k] = rel[k]; });
-  ['release', 'net', 'netAccel'].forEach((t) => {
+  ['release', 'net', 'netAccel', 'poolfc'].forEach((t) => {
     cfg.defaults[t] = Object.assign({}, D.defaults[t], t === 'release' ? pick('release', legacy, 'release', w) : {}, pick(t, rd[t], 'defaults.' + t, w));
   });
   Object.keys(r.projects && typeof r.projects === 'object' ? r.projects : {}).forEach((code) => {
     if (!/^[A-Z]{3}$/.test(code)) { w.push('projects.' + code + ': not a project code'); return; }
     const o = {}, src = r.projects[code] || {};
-    Object.keys(src).forEach((t) => { if (SPEC[t] && ['release', 'net', 'netAccel'].indexOf(t) >= 0) o[t] = pick(t, src[t], 'projects.' + code + '.' + t, w); else w.push('projects.' + code + '.' + t + ': unknown alert type'); });
+    Object.keys(src).forEach((t) => { if (SPEC[t] && ['release', 'net', 'netAccel', 'poolfc'].indexOf(t) >= 0) o[t] = pick(t, src[t], 'projects.' + code + '.' + t, w); else w.push('projects.' + code + '.' + t + ': unknown alert type'); });
     cfg.projects[code] = o;
   });
   const rr = r.rain && typeof r.rain === 'object' ? r.rain : {}, ff = r.flood && typeof r.flood === 'object' ? r.flood : {};
@@ -164,6 +167,7 @@ function normalize(raw) {
   cfg.flood = Object.assign({ on: D.flood.on, category: D.flood.category }, pick('flood', only(ff, ['on', 'category']), 'flood', w),
     { days: num(ff.days, 1, 10, D.flood.days), overrides: {} });
   Object.keys(ff.overrides && typeof ff.overrides === 'object' ? ff.overrides : {}).forEach((id) => { cfg.flood.overrides[id] = pick('flood', ff.overrides[id], 'flood.overrides.' + id, w); });
+  cfg.mainstemFc = Object.assign({ on: false, days: 5 }, pick('mainstemFc', r.mainstemFc, 'mainstemFc', w));
   cfg._normalized = true;
   return { cfg, warnings: w };
 }
@@ -381,6 +385,13 @@ async function main() {
   const cnt = (o) => Object.keys(o || {}).length;
   console.log('inputs: release ' + cnt(inputs.release) + ' projects, inflow ' + cnt(inputs.inflow) + ', rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
+  // Forecast alerts (off by default): pool forecast passing its target, NWS mainstem flow below the minimum.
+  const AF = require('./alerts-forecast.js');
+  if (!fixture && (cfg.mainstemFc.on || H.projects.some((p) => eff(cfg, 'poolfc', p.code).on))) {
+    const g = await AF.gather(H, cfg, now, eff); g.errors.forEach((e) => console.log('warning: ' + e));
+    const f = AF.evaluate(g.inputs, r.state, cfg, now, namesFrom(H), eff);
+    r.msgs.push(...f.msgs); Object.assign(r.state, f.state);
+  }
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {
