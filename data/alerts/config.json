@@ -83,5 +83,19 @@
   "days": 5,
   "overrides": {}
  },
- "maxPerRun": 8
+ "maxPerRun": 8,
+ "brief": {
+  "on": true,
+  "hour": 6,
+  "sections": [
+   "releases",
+   "pools",
+   "rain",
+   "crests",
+   "mainstem",
+   "alerts"
+  ],
+  "offFt": 5,
+  "fastFt": 1.5
+ }
 }
