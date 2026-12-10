@@ -1,5 +1,5 @@
 /*
- * Flow routing below the dams (phase 1: Middle Fork, Coast Fork, McKenzie, upper mainstem to Harrisburg).
+ * Flow routing below the dams: Middle Fork, Coast Fork, McKenzie, Santiam and the mainstem to Salem.
  *
  * Each reach carries an upstream gauge's flow to a downstream gauge through a unit response: a pure lag followed by
  * a cascade of n equal linear reservoirs (time constant k hours) and a gain g, i.e. a lagged gamma response. The
@@ -24,23 +24,38 @@
 
   var HOUR = 3600e3, MAXK = 96;
 
-  // Release gauges below each dam, and the gauges they feed. LOP / HCR releases reach the river through Dexter.
-  var RELEASE = { DEX: '14150000', LOP: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200' };
+  // Release gauges below each dam, and the gauges they feed. LOP / HCR releases reach the river through Dexter, DET's
+  // through Big Cliff, GPR's through Foster.
+  var RELEASE = { DEX: '14150000', LOP: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200',
+    BCL: '14181500', DET: '14181500', FOS: '14187200', GPR: '14187200' };
   var SITES = {
     '14150000': 'Middle Fork below Dexter', '14151000': 'Fall Creek below dam', '14153500': 'Coast Fork below Cottage Grove',
     '14155500': 'Row River near Dorena', '14159500': 'South Fork McKenzie near Rainbow', '14162200': 'Blue River at Blue River',
     '14152000': 'Middle Fork at Jasper', '14157500': 'Coast Fork near Goshen', '14158050': 'Willamette at Eugene',
-    '14162500': 'McKenzie near Vida', '14165500': 'McKenzie near Coburg', '14166000': 'Willamette at Harrisburg'
+    '14162500': 'McKenzie near Vida', '14165500': 'McKenzie near Coburg', '14166000': 'Willamette at Harrisburg',
+    '14165000': 'Mohawk River near Springfield',
+    '14181500': 'North Santiam at Niagara (below Big Cliff)', '14182500': 'Little North Santiam near Mehama', '14183000': 'North Santiam at Mehama',
+    '14187200': 'South Santiam near Foster', '14187500': 'South Santiam at Waterloo', '14188750': 'Crabtree Creek near Scio', '14188800': 'Thomas Creek near Scio',
+    '14189000': 'Santiam at Jefferson', '14170000': 'Long Tom at Monroe', '14171600': 'Willamette at Corvallis', '14171000': 'Marys River near Philomath',
+    '14173500': 'Calapooia at Albany', '14174000': 'Willamette at Albany', '14190500': 'Luckiamute near Suver', '14191000': 'Willamette at Salem'
   };
+  // Unregulated tributaries fed in as inputs: observed up to the issue time, then held at the last value.
+  var TRIBUTARIES = ['14165000', '14182500', '14188750', '14188800', '14170000', '14171000', '14173500', '14190500'];
   // Downstream gauge -> its upstream inputs (reach id = from + '>' + to). Order: upstream first.
   var NETWORK = {
     nodes: [
       { site: '14152000', inputs: ['14150000', '14151000'] },
       { site: '14157500', inputs: ['14153500', '14155500'] },
       { site: '14162500', inputs: ['14159500', '14162200'] },
-      { site: '14165500', inputs: ['14162500'] },
+      { site: '14165500', inputs: ['14162500', '14165000'] },
       { site: '14158050', inputs: ['14152000', '14157500'], stageOnly: true },
-      { site: '14166000', inputs: ['14152000', '14157500', '14165500'] }
+      { site: '14166000', inputs: ['14152000', '14157500', '14165500'] },
+      { site: '14183000', inputs: ['14181500', '14182500'] },
+      { site: '14187500', inputs: ['14187200'] },
+      { site: '14189000', inputs: ['14183000', '14187500', '14188750', '14188800'] },
+      { site: '14171600', inputs: ['14166000', '14170000'] },
+      { site: '14174000', inputs: ['14171600', '14171000', '14173500'] },
+      { site: '14191000', inputs: ['14174000', '14189000', '14190500'] }
     ]
   };
 
@@ -170,8 +185,8 @@
   function setRain(r) { rainParams = r; }
 
   /*
-   * Forward route. releases: { CODE or site: {t, v} } (the dams' planned releases, or observed release-gauge flow),
-   * covering at least `memory` hours before t0. opts.observed: { site: {t, v} } observed flow at downstream gauges, used
+   * Forward route. releases: { CODE or site: {t, v} } (the dams' planned releases, or observed release-gauge flow,
+   * and the tributaries' observed flow — held at the last value beyond it), covering at least `memory` hours before t0. opts.observed: { site: {t, v} } observed flow at downstream gauges, used
    * to set each gauge's local inflow (observed − routed, mean of the 3 h before t0, persisted). opts.local: { site: cfs }
    * overrides it. opts.params / opts.ratings override the loaded ones. -> { site: { t, q, stage } } for t0 … t0 + hours.
    */
@@ -303,7 +318,7 @@
 
   return {
     load: load,
-    HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK,
+    HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK, TRIBUTARIES: TRIBUTARIES,
     setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
     kernel: kernel, routeArray: routeArray, hourly: hourly, interp: interp, stage: stage,
     route: route, delta: delta, downstreamOf: downstreamOf

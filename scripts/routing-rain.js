@@ -16,9 +16,14 @@ const DIR = path.join(__dirname, '..', 'data', 'routing'), HOUR = 3600e3;
 const LEADS = [6, 12, 24, 48];
 const LOCAL_BASINS = {
   '14152000': ['LOP', 'DEX', 'FAL'], '14157500': ['COT', 'DOR'], '14162500': ['CGR', 'BLU'], '14165500': ['CGR', 'BLU'],
-  '14158050': ['LOP', 'DEX', 'FAL', 'COT', 'DOR'], '14166000': ['LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN']
+  '14158050': ['LOP', 'DEX', 'FAL', 'COT', 'DOR'], '14166000': ['LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'],
+  '14183000': ['DET', 'BCL'], '14187500': ['FOS', 'GPR'], '14189000': ['DET', 'BCL', 'FOS', 'GPR'],
+  '14171600': ['FRN', 'LOP', 'CGR', 'BLU'], '14174000': ['FRN', 'FOS', 'GPR'], '14191000': ['FRN', 'DET', 'BCL', 'FOS', 'GPR']
 };
-const RELS = ['14150000', '14151000', '14153500', '14155500', '14159500', '14162200'], OBS = ['14152000', '14157500', '14162500', '14165500', '14166000'];
+const NODES = RT.NETWORK.nodes.map((n) => n.site), SRCS = [];
+RT.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => { if (NODES.indexOf(i) < 0 && SRCS.indexOf(i) < 0) SRCS.push(i); }));
+const RELS = SRCS.filter((s) => RT.TRIBUTARIES.indexOf(s) < 0), TRIBS = SRCS.filter((s) => RT.TRIBUTARIES.indexOf(s) >= 0);
+const OBS = NODES.filter((s) => s !== '14158050');
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
 // Basin-mean rain (in) between a and b (ms) from 6-h steps; `lead` picks the forecast vintage for each step.
@@ -39,18 +44,18 @@ function rainSum(R, codes, a, b, vintage) {
   return n ? tot / n : null;
 }
 
-function series(F, site, a, b, arr) { const q = arr || (F.sites[site] && F.sites[site].q); const t = [], v = []; for (let k = Math.max(0, a); k < Math.min(q.length, b); k++) if (q[k] != null) { t.push(F.from + k * HOUR); v.push(q[k]); } return { t, v }; }
+function series(F, site, a, b, arr) { const q = arr || (F.sites[site] && F.sites[site].q) || []; const t = [], v = []; for (let k = Math.max(0, a); k < Math.min(q.length, b); k++) if (q[k] != null) { t.push(F.from + k * HOUR); v.push(q[k]); } return { t, v }; }
 
 // Rows per issue time: for each site and lead, the persisted-route error (obs − route) and the features.
 function rows(F, P, R, ratings, eugQ) {
   const rs = R.LOP, from = Math.max(rs.t0 + 4 * 864e5, F.from), to = Math.min(rs.t0 + rs.p1.length * rs.step, F.from + F.hours * HOUR) - 49 * HOUR, out = [];
   const truthOf = (s) => (s === '14158050' ? eugQ : F.sites[s].q);
   for (let t0 = Math.ceil(from / (6 * HOUR)) * 6 * HOUR; t0 < to; t0 += 6 * HOUR) {
-    const k0 = Math.round((t0 - F.from) / HOUR), mk = (tt) => { const rel = {}, obs = {}; RELS.forEach((s) => { rel[s] = series(F, s, k0 - 96, k0 + 48); }); OBS.forEach((s) => { obs[s] = series(F, s, k0 - 96, k0 - tt); }); obs['14158050'] = series(F, '14158050', k0 - 96, k0 - tt, eugQ); return { rel, obs }; };
+    const k0 = Math.round((t0 - F.from) / HOUR), mk = (tt) => { const rel = {}, obs = {}; RELS.forEach((s) => { rel[s] = series(F, s, k0 - 96, k0 + 48); }); TRIBS.forEach((s) => { rel[s] = series(F, s, k0 - 96, k0 - tt); }); OBS.forEach((s) => { obs[s] = series(F, s, k0 - 96, k0 - tt); }); obs['14158050'] = series(F, '14158050', k0 - 96, k0 - tt, eugQ); return { rel, obs }; };
     const a = mk(0), now = RT.route(null, a.rel, t0, 48, { observed: a.obs, params: P, ratings });
     const b = mk(24), then = RT.route(null, b.rel, t0 - 24 * HOUR, 24, { observed: b.obs, params: P, ratings });
     Object.keys(LOCAL_BASINS).forEach((s) => {
-      const r = now[s], truth = truthOf(s); if (!r || !then[s]) return;
+      const r = now[s], truth = truthOf(s); if (!r || !then[s] || !truth) return;
       const codes = LOCAL_BASINS[s], past24 = rainSum(R, codes, t0 - 24 * HOUR, t0, () => 'past'), past72 = rainSum(R, codes, t0 - 72 * HOUR, t0, () => 'past');
       // hourly basin rain from 10 days before t0 to t0 + 48 h: past = reanalysis, ahead = the forecast vintage allowed
       const rain = [];

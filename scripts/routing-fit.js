@@ -45,11 +45,14 @@ function ratingFrom(pairs) {
 }
 
 // ---- 2. Events --------------------------------------------------------------------------------------------------------
-const STEP = { '14150000': 200, '14151000': 150, '14153500': 100, '14155500': 150, '14159500': 150, '14162200': 100, '14152000': 200, '14157500': 150, '14162500': 200, '14165500': 200 };
+const STEP = { '14150000': 200, '14151000': 150, '14153500': 100, '14155500': 150, '14159500': 150, '14162200': 100, '14152000': 200, '14157500': 150, '14162500': 200, '14165500': 200,
+  '14181500': 200, '14183000': 250, '14187200': 200, '14187500': 200, '14166000': 300, '14171600': 400, '14174000': 400, '14189000': 300 };
+// Rough travel time (h) into each gauge: the first-pass guess, and the length of the event window.
+const GUESS = { '14152000': 2, '14157500': 6, '14162500': 3, '14165500': 8, '14166000': 9, '14183000': 3, '14187500': 2, '14189000': 8, '14171600': 12, '14174000': 4, '14191000': 10 };
 // Reaches with too few clean steps borrow a reach of similar length into the same gauge.
 const BORROW = { '14157500>14166000': '14152000>14166000' };
 const tol = (a) => Math.max(40, 0.04 * Math.abs(a));
-function windowFor(from, to) { return to === '14166000' ? 60 : to === '14165500' || to === '14158050' ? 48 : 42; }
+function windowFor(from, to) { return Math.max(42, Math.min(72, 2 * (GUESS[to] || 3) + 30)); }
 
 // Clean events at the upstream gauge of reach from>to. The downstream response is taken net of the reach's other
 // inputs routed with the current parameters (P), and an event is clean when the remaining local inflow is flat:
@@ -154,10 +157,46 @@ function summarize(evs, p, pulses) {
   };
 }
 
+// Fallback fit for reaches without clean release steps: kernel shape that best matches the hourly changes of the
+// downstream gauge (net of its other inputs, routed) in 48-h windows around the upstream gauge's largest rises before
+// the test year. A coarser grid than fit().
+function fitContinuous(D, from, to, others, P, kTest) {
+  const x = D[from]; let y = D[to].slice();
+  others.forEach((o) => { const r = RT.routeArray(o + '>' + to, D[o], P); if (r) y = y.map((v, i) => (v == null || D[o][i] == null ? null : v - r[i])); });
+  const rises = [];
+  for (let k = 25; k < kTest - 60; k++) { if (x[k] == null || x[k - 6] == null) continue; rises.push([x[k] - x[k - 6], k]); }
+  rises.sort((a, b) => b[0] - a[0]);
+  const wins = [], used = new Uint8Array(x.length);
+  for (const [d, k] of rises) {
+    if (wins.length >= 150 || d < 50) break;
+    if (used[k]) continue;
+    const xs = slice(x, k - 24, k + 36), ys = slice(y, k - 24, k + 37);
+    if (!xs || !ys) continue;
+    for (let j = k - 48; j < k + 48; j++) if (j >= 0 && j < used.length) used[j] = 1;
+    wins.push({ xs, ys, A: xs[0], dq: d });
+  }
+  if (wins.length < 10) return null;
+  let best = null, bestLag = null;
+  const LG = []; for (let l = 0; l <= 24; l += 1) LG.push(l);
+  LG.forEach((lag) => [0, 1, 2, 3].forEach((nn) => (nn === 0 ? [1] : [0.5, 1, 2, 4, 8]).forEach((k) => {
+    const u = RT.kernel({ lag, n: nn, k, g: 1 });
+    let sse = 0;
+    wins.forEach((w) => { const m = respond(w, u); for (let t = 25; t < w.ys.length; t++) { const dm = m[t] - m[t - 1], dy = w.ys[t] - w.ys[t - 1]; sse += (dy - dm) ** 2 / (w.dq * w.dq); } });
+    const cand = { lag, n: nn, k, g: 1, sse };
+    if (!best || sse < best.sse) best = cand;
+    if (nn === 0 && (!bestLag || sse < bestLag.sse)) bestLag = cand;
+  })));
+  const tr = (f) => r1(f.lag + f.n * f.k + 0.5);
+  return { lag: best.lag, n: best.n, k: best.k, g: 1, travelH: tr(best), nWindows: wins.length, pure: { lag: bestLag.lag, n: 0, k: 1, g: 1, travelH: tr(bestLag) } };
+}
+
 // ---- 4. Forward route over the held-out year ------------------------------------------------------------------------
 function series(F, site, a, b) { const q = F.sites[site] && F.sites[site].q; if (!q) return null; const t = [], v = []; for (let k = Math.max(0, a); k < Math.min(q.length, b); k++) if (q[k] != null) { t.push(F.from + k * HOUR); v.push(q[k]); } return { t, v }; }
 function forward(F, D, P, ratings, eugQ) {
-  const RELS = ['14150000', '14151000', '14153500', '14155500', '14159500', '14162200'], OBS = ['14152000', '14157500', '14162500', '14165500', '14166000'];
+  const nodes = RT.NETWORK.nodes.map((n) => n.site), srcs = [];
+  RT.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => { if (nodes.indexOf(i) < 0 && srcs.indexOf(i) < 0) srcs.push(i); }));
+  const RELS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) < 0), TRIBS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) >= 0);
+  const OBS = nodes.filter((s) => s !== '14158050' && D[s]);
   const H = [1, 3, 6, 12, 24, 48], kTest = Math.ceil((TEST_FROM - F.from) / HOUR), res = {};
   const sites = OBS.concat(['14158050']);
   const blank = () => ({ err: H.map(() => []), errStage: H.map(() => []), changeErr: H.map(() => []) });
@@ -165,7 +204,8 @@ function forward(F, D, P, ratings, eugQ) {
   Object.keys(acc).forEach((m) => sites.forEach((s) => { acc[m][s] = blank(); }));
   for (let k0 = kTest + 72; k0 < F.hours - 48; k0 += 6) {
     const t0 = F.from + k0 * HOUR, rel = {}, obs = {};
-    RELS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0 + 48); });
+    RELS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0 + 48); });     // releases: the plan (here: what happened)
+    TRIBS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0); });          // tributaries: observed to t0, then held
     OBS.forEach((s) => { obs[s] = series(F, s, k0 - 72, k0); });
     obs['14158050'] = eugQ ? { t: [], v: [] } : null;
     if (eugQ) for (let k = k0 - 72; k < k0; k++) if (eugQ[k] != null) { obs['14158050'].t.push(F.from + k * HOUR); obs['14158050'].v.push(eugQ[k]); }
@@ -206,7 +246,7 @@ function main() {
   // Eugene: flow = Jasper + Goshen routed; fitted after those reaches exist (uses the Harrisburg-reach shapes scaled).
   // Pass 1 with a rough guess for every reach, pass 2 with pass 1's fits (for the other inputs' routed flow).
   const guess = { reaches: {} };
-  reaches.forEach((r) => { guess.reaches[r.id] = { lag: r.to === '14166000' ? 8 : 3, n: 1, k: 1, g: 1 }; });
+  reaches.forEach((r) => { guess.reaches[r.id] = { lag: Math.max(0, (GUESS[r.to] || 3) - 1.5), n: 1, k: 1, g: 1 }; });
   for (let pass = 1; pass <= 2; pass++) reaches.filter((r) => !r.stageOnly).forEach((r) => {
     const prior = pass === 1 ? guess : { reaches: Object.assign({}, guess.reaches, P.model.reaches) };
     const ev = findEvents(D, r.from, r.to, r.others, prior);
@@ -217,7 +257,14 @@ function main() {
       const from = BORROW[r.id] && P.model.reaches[BORROW[r.id]];
       if (pass === 2) console.log(r.id, 'too few events', train.length, from ? '-> borrows ' + BORROW[r.id] : '');
       if (from) { P.model.reaches[r.id] = Object.assign({}, from, { borrowed: BORROW[r.id] }); P.lag.reaches[r.id] = Object.assign({}, P.lag.reaches[BORROW[r.id]], { borrowed: BORROW[r.id] }); }
-      report[r.id] = { nTrain: train.length, nTest: test.length, note: 'too few clean events to fit' + (from ? '; uses the parameters of ' + BORROW[r.id] : '') };
+      else {
+        // No release steps (a tributary, or a gauge whose upstream flow rarely steps): fit on the hourly changes
+        // around its biggest rises in the training years instead.
+        const c = fitContinuous(D, r.from, r.to, r.others, prior, kTest);
+        if (c) { P.model.reaches[r.id] = Object.assign({}, c, { method: 'continuous' }); P.lag.reaches[r.id] = Object.assign({}, c.pure, { method: 'continuous' }); delete P.model.reaches[r.id].pure; }
+        if (pass === 2 && c) console.log(r.id, '   continuous fit on', c.nWindows, 'rises: travel', c.travelH, 'h');
+      }
+      report[r.id] = { nTrain: train.length, nTest: test.length, note: 'too few clean events to fit' + (from ? '; uses the parameters of ' + BORROW[r.id] : P.model.reaches[r.id] && P.model.reaches[r.id].method ? '; fitted on hourly changes around ' + P.model.reaches[r.id].nWindows + ' rises (continuous)' : '') };
       return;
     }
     const all = fit(train), lag = fit(train, true);
@@ -307,7 +354,7 @@ function main() {
 
 if (require.main === module) {
   const { fwd } = main();
-  ['14152000', '14157500', '14162500', '14165500', '14158050', '14166000'].forEach((s) => {
+  RT.NETWORK.nodes.map((n) => n.site).filter((s) => fwd.model[s]).forEach((s) => {
     const f = (m) => [1, 6, 12, 24, 48].map((h) => fwd[m][s].mae[h]).join('/'), c = (m) => [6, 24, 48].map((h) => fwd[m][s].maeWhenReleasesChange[h]).join('/');
     console.log(s, RT.SITES[s], '| MAE 1/6/12/24/48 h model', f('model'), 'lag', f('lag'), 'persist', f('persist'), '| release-change 6/24/48 model', c('model'), 'lag', c('lag'), 'persist', c('persist'), '| stage 12/24 h', fwd.model[s].stageMae[12], fwd.model[s].stageMae[24]);
   });
