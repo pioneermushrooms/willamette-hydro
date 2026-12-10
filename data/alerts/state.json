@@ -1,4 +1,10 @@
 {
+ "rain:Long Tom": {
+  "active": true,
+  "at": 1796882427243,
+  "next24": 1.17,
+  "next72": 1.56
+ },
  "rain:McKenzie": {
   "active": true,
   "at": 1796738438340,
