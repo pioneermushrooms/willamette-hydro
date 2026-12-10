@@ -166,8 +166,8 @@ async function issue(stdout) {
   const coverTo = pacificMidnight(Date.parse(next + 'T12:00:00Z')) + DAY;
   const snap = await live(), old = readIssue(), prev = {};
   if (old) old.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, old.schedule.t0); if (q && q.length > 24) prev[p.code] = q[24]; });
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG, { expectHours: Math.round((coverTo - t0) / HOUR) }));
-  inp.t0 = t0;
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG));
+  inp.t0 = t0; inp.expectHours = Math.round((coverTo - t0) / HOUR);
   const s = H.scheduleEngine.build(inp);
   const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
     changesByDay: changesByDay(s), sources: sources(snap, inp) };

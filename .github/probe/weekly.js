@@ -9,3 +9,4 @@ const day = JSON.parse(fs.readFileSync(D + 'latest.json', 'utf8'));
 console.log('DAY FILE', day.date, 'dayAt', day.dayAt || '-', 'issue', JSON.stringify(day.schedule.issue));
 day.schedule.projects.forEach((p) => console.log(' ', p.code, p.error ? 'ERR' : p.release24 + ' cfs, E24 ' + p.expect.E[24] + ', steps ' + p.steps.length + ', ' + (p.reasons || [])[0]));
 if (day.check) { console.log('CHECK', JSON.stringify(day.check.reissue || null)); day.check.projects.forEach((x) => console.log(' ', x.code, x.action, x.why || '', 'pool', x.pool, 'exp', x.expectE)); }
+// run 2: issue expect over the cover
