@@ -1566,6 +1566,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
 }
 
+// ---- Yearly scorecards (scripts/scorecards.js) on the real-data fixture's 2026 (6-hour means as hourly values) ----
+{
+  const SC = require('./scripts/scorecards.js'), FX = require('./scripts/schedule-fixture.js'), BT = require('./scripts/schedule-backtest.js');
+  const fx = FX.load(), inp = BT.fromDoc(fx), y = 2026, a = SC.yearStart(y), end = Math.min(SC.yearStart(y + 1), inp.today - 8 * 864e5), n = Math.round((end - a) / 36e5);
+  const hrs = (srs) => { const o = []; for (let h = 0; h < n; h++) { const v = BT.at(srs, a + h * 36e5 + 18e5); o.push(v == null ? null : Math.round(v * 100) / 100); } return o; };
+  const raw = { year: y, start: a, end, hours: n, projects: {}, gages: fx.gages || {}, ms: { salem: {}, albany: {} }, temp: null };
+  Object.keys(fx.raw).forEach((c) => { const x = inp.data[c]; raw.projects[c] = { E: hrs(x.elev), Q: hrs(x.out), I: hrs(x.inflow), rule: x.rule, rating: x.rating, lv: fx.raw[c].lv }; });
+  ['salem', 'albany'].forEach((k) => { inp.ms[k].t.forEach((t, i) => { raw.ms[k][new Date(t + 4 * 36e5).toISOString().slice(0, 10)] = inp.ms[k].v[i]; }); });
+  const wy = JSON.parse(fs.readFileSync('data/schedule/wateryear.json', 'utf8'));
+  const base = SC.scoreYear(raw, wy, 'test');
+  // Inject a 2,000 cfs one-hour jump at Fall Creek in July and a week of zero release at Cottage Grove in August.
+  const hJ = Math.round((Date.UTC(2026, 6, 10, 10) - a) / 36e5), dA = Math.round((Date.UTC(2026, 7, 10, 7) - a) / 864e5);
+  raw.projects.FAL.Q = raw.projects.FAL.Q.slice(); raw.projects.FAL.Q[hJ] += 2000;
+  raw.projects.COT.Q = raw.projects.COT.Q.map((q, h) => (h >= dA * 24 && h < (dA + 7) * 24 ? 0 : q));
+  const hit = SC.scoreYear(raw, wy, 'test'), P = (d, c) => d.projects[c];
+  const size = JSON.stringify(base).length;
+  check(Object.keys(base.projects).length === 13 && base.year === 2026 && base.days >= 300 && P(base, 'DEX').pool.withinBand >= 95 && P(base, 'DEX').refill === null && P(base, 'DET').ramps.unrestricted &&
+    P(base, 'HCR').refill && P(base, 'HCR').refill.date === '2026-05-15' && P(base, 'FAL').minimum.n > 200 && P(base, 'FAL').ramps.hours > 7000 && base.basin.designation === wy.years['2026'].designation && base.basin.salem.n > 300 && base.notes.length >= 6 && size < 20000,
+    'scorecards: 13 projects with n per metric (pool vs governing target, refill 15 May, minimums, ramps, peaks), basin with the year’s designation; a year file < 20 kB (' + size + ' B)');
+  check(P(hit, 'FAL').ramps.breaches === P(base, 'FAL').ramps.breaches + 2 && P(hit, 'FAL').ramps.worst.ratio > 3 && P(hit, 'FAL').ramps.up >= 1 && P(hit, 'FAL').ramps.down >= 1 &&
+    P(hit, 'COT').minimum.met < P(base, 'COT').minimum.met && P(hit, 'COT').minimum.worst.release === 0 && /2026-08-1/.test(P(hit, 'COT').minimum.worst.date),
+    'scorecards: an injected 2,000 cfs hourly jump counts as two ramp breaches (up, then down) and is the worst; a week of zero release lowers minimum-met with the worst day dated');
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));

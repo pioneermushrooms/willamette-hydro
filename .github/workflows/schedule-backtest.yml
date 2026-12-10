@@ -13,6 +13,9 @@ on:
       debug:
         description: 'project codes to trace (comma separated), or blank'
         default: ''
+      scorecards:
+        description: 'scorecard years to build (e.g. 2015 2016 …), or current'
+        default: 'current'
 
 permissions:
   contents: write
@@ -43,12 +46,18 @@ jobs:
       # shown on the alert setup page as "would have alerted N times a month").
       - name: Alert backtest
         run: node scripts/alerts-fixture.js && node scripts/alerts-backtest.js || echo "alert backtest failed (kept previous files)"
+      # Yearly scorecards (data/scorecards): the current year each month; past years when asked (workflow input).
+      - name: Scorecards
+        env:
+          YEARS: ${{ github.event.inputs.scorecards || 'current' }}
+        run: node scripts/scorecards.js $(echo "$YEARS" | tr -cd '0-9 a-z') || echo "scorecards failed (kept previous files)"
       - name: Commit and push
         run: |
-          if [ -z "$(git status --porcelain -- data/schedule data/poolfc data/outflowest data/alerts/backtest.json data/alerts/year-fixture.json.gz)" ]; then echo "no change"; exit 0; fi
+          if [ -z "$(git status --porcelain -- data/schedule data/poolfc data/outflowest data/alerts/backtest.json data/alerts/year-fixture.json.gz data/scorecards)" ]; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/schedule/backtest.json data/poolfc/skill.json data/outflowest data/alerts/backtest.json data/alerts/year-fixture.json.gz
+          if [ -d data/scorecards ]; then git add data/scorecards; fi
           git commit -m "Automatic schedule backtest"
           for i in 1 2 3; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
