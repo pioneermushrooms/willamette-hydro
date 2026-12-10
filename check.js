@@ -1566,6 +1566,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
 }
 
+// ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
+{
+  const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));
+  const mon9 = Date.parse('2026-12-14T17:00:00Z'), mon13 = Date.parse('2026-12-14T21:00:00Z');   // Mon 09:00 / 13:00 PST
+  const a = SD.due(mon9, dir);
+  fs.writeFileSync(path.join(dir, '2026-12-14.json'), JSON.stringify({ date: '2026-12-14', check: null }));
+  const b = SD.due(mon9, dir), c = SD.due(mon13, dir);
+  fs.writeFileSync(path.join(dir, '2026-12-14.json'), JSON.stringify({ date: '2026-12-14', check: { at: mon13 } }));
+  const d = SD.due(mon13, dir), al = fs.readFileSync('.github/workflows/alerts.yml', 'utf8');
+  check(a.due && !b.due && c.due && /noon check/.test(c.why) && !d.due && /schedule-due\.js/.test(al) && /gh workflow run schedule\.yml/.test(al) && /actions: write/.test(al),
+    'schedule due: no file for today -> due (issue / day file); before 12:00 written -> not; after 12:00 without its check -> due; the alerts workflow starts schedule.yml then');
+}
+
 // ---- Twice-weekly issue: issue -> day files -> mid-week revision (scripts/schedule.js, js/schedule-engine.js reissueCheck) ----
 {
   const EN = require('./js/schedule-engine.js'), SJ = require('./scripts/schedule.js'), t0 = Date.UTC(2026, 9, 12, 7), rat = { xs: [0, 2000], ys: [0, 2000000] };
