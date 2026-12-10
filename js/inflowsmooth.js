@@ -72,5 +72,27 @@
     return out;
   }
 
-  return { HOUR: HOUR, CFS_PER_ACFT_HR: CFS_PER_ACFT_HR, rate: rate, massBalance: massBalance, median: median, series: series };
+  /*
+   * Which inflow to use where USACE's is noisy (data/inflowcheck/eval-2026.json, Dec 2025 – Nov 2026, vs gauged inflow):
+   *   BCL  12-h median: hour-to-hour noise 300 → 4 cfs, negative hours 16.5 → 10 %, daily MAE 187 → 208 cfs
+   *        (Detroit's hourly peaking into a tiny pool; the rest of the negatives are hours Detroit releases nothing)
+   *   DOR  6-h mass balance: daily MAE 37 → 32 cfs, r 0.994 → 0.996
+   * Not changed: FRN and COT — their summer negatives are not noise: the monthly mean computed inflow is −64 / −68 cfs
+   * (FRN Jul / Aug), −10 cfs (COT Aug): evaporation and withdrawals from the lake exceed the inflow; no method removes them.
+   */
+  var BEST = { BCL: { method: 'median', hours: 12 }, DOR: { method: 'massBalance', hours: 6 } };
+
+  /*
+   * The inflow series to use for `code` over [a, b] (hourly): the BEST method where one is listed, else `inflow` as is.
+   * d = { inflow, out, elev } ({t, v}), rt = elevation–storage rating (massBalance only). Pure.
+   */
+  function best(code, d, rt, a, b) {
+    var m = BEST[code];
+    if (!m || !d) return d && d.inflow;
+    if (m.method === 'median') return series(function (t) { return median(d.inflow, t, m.hours); }, a, b);
+    if (m.method === 'massBalance' && rt) return series(function (t) { return massBalance(d.out, d.elev, rt, t, m.hours); }, a, b);
+    return d.inflow;
+  }
+
+  return { HOUR: HOUR, CFS_PER_ACFT_HR: CFS_PER_ACFT_HR, BEST: BEST, rate: rate, massBalance: massBalance, median: median, series: series, best: best };
 });
