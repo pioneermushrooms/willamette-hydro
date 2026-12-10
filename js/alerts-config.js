@@ -20,9 +20,11 @@
     net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.01, max: 50, def: 1 }, in72: { kind: 'num', min: 0.01, max: 100, def: 2 } },
-    flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } }
+    flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } },
+    // Forecast alert (scripts/alerts-forecast.js): the pool forecast passes the governing target within `hours`.
+    poolfc: { on: { kind: 'bool', def: false }, hours: { kind: 'int', min: 6, max: 120, def: 36 }, confidence: { kind: 'choice', values: ['line', 'band'], def: 'line' } }
   };
-  var PROJECT_TYPES = ['release', 'net', 'netAccel'];
+  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'poolfc'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
@@ -117,6 +119,7 @@
   function checkField(spec, v) {
     if (spec.kind === 'bool') return typeof v === 'boolean';
     if (spec.kind === 'cat') return CATS.indexOf(v) >= 0;
+    if (spec.kind === 'choice') return spec.values.indexOf(v) >= 0;
     if (typeof v !== 'number' || !isFinite(v) || v < spec.min || v > spec.max) return false;
     return spec.kind !== 'int' || Math.round(v) === v;
   }

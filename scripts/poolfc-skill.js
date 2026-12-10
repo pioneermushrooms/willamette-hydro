@@ -185,4 +185,4 @@ if (require.main === module && process.argv.includes('--nwrfc')) {
   console.log('code  c/Tm   horizon wet/dry | MAE ft line drawn / model / flat / trend / perfect-rain at 24, 72 h: wet | dry | storm  (* = trend drawn)');
   Object.keys(doc.projects).forEach((c) => { const p = doc.projects[c]; console.log(c.padEnd(4) + ' ' + (p.rain ? p.rain.c + '/' + p.rain.tm : '-').padEnd(7) + String(p.horizon.wet).padStart(4) + '/' + String(p.horizon.dry).padEnd(4) + ' | ' + ['wet', 'dry', 'storm'].map((k) => [24, 72].map((L) => { const a = p.leads[L][k]; return L + 'h ' + a.mae + (a.use === 'trend' ? '*' : '') + '/' + a.model + '/' + a.flat + '/' + a.trend + '/' + a.perfect + ' (' + a.n + ')'; }).join(' ')).join(' | ')); });
 }
-module.exports = { hindcast, nwrfcSkill, summarize, NW_MIN_DAYS, NW_MIN_STORM };
+module.exports = { hindcast, nwrfcSkill, summarize, rainFor, NW_MIN_DAYS, NW_MIN_STORM };
