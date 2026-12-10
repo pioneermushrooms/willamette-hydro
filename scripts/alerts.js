@@ -386,20 +386,21 @@ async function main() {
   const cnt = (o) => Object.keys(o || {}).length;
   console.log('inputs: release ' + cnt(inputs.release) + ' projects, inflow ' + cnt(inputs.inflow) + ', rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
-  // Morning brief: once a day, on the first run at or after brief.hour (Pacific).
-  const B = require('./brief.js');
-  if (fixture ? argv.includes('--brief') : B.due(cfg.brief, state, now)) {
-    let bd = fixture ? JSON.parse(fs.readFileSync(fixture, 'utf8')).brief : null;
-    if (!bd) { const g = await B.gather(H, cfg, now, state, inputs); g.errors.forEach((e) => console.log('warning: ' + e)); bd = g.d; }
-    const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
-    r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
-  }
   // Forecast alerts (off by default): pool forecast passing its target, NWS mainstem flow below the minimum.
   const AF = require('./alerts-forecast.js');
   if (!fixture && (cfg.mainstemFc.on || H.projects.some((p) => eff(cfg, 'poolfc', p.code).on))) {
     const g = await AF.gather(H, cfg, now, eff); g.errors.forEach((e) => console.log('warning: ' + e));
     const f = AF.evaluate(g.inputs, r.state, cfg, now, namesFrom(H), eff);
     r.msgs.push(...f.msgs); Object.assign(r.state, f.state);
+  }
+  // Morning brief: once a day, on the first run at or after brief.hour (Pacific). After the forecast alerts, so its
+  // alerts line includes what this run found.
+  const B = require('./brief.js');
+  if (fixture ? argv.includes('--brief') : B.due(cfg.brief, state, now)) {
+    let bd = fixture ? JSON.parse(fs.readFileSync(fixture, 'utf8')).brief : null;
+    if (!bd) { const g = await B.gather(H, cfg, now, r.state, inputs); g.errors.forEach((e) => console.log('warning: ' + e)); bd = g.d; }
+    const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
+    r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
   }
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);

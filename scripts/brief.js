@@ -121,6 +121,8 @@ function build(d, cfg, now, names, A) {
       else if (type === 'net' && x.active) act.push(id + ' net ' + sgn(x.net, 0));
       else if (type === 'netAccel' && x.active) act.push(id + ' net changing ' + sgn(x.rate, 0) + '/h');
       else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + '→' + fmt(x.to));
+      else if (type === 'poolfc' && x.active) act.push(id + ' forecast ' + x.dir + ' target');
+      else if (type === 'mainstemFc' && x.active) act.push((id === 'salem' ? 'Salem' : 'Albany') + ' forecast below min');
     });
     if (wet.length) act.unshift('heavy rain ' + wet.join(', '));
     if (act.length) lines.push('Alerts: ' + act.join(' · '));

@@ -2512,11 +2512,12 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const d = { out, elev, targets: { GPR: 920, HCR: 1448 }, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.1, next24: 1.0 } },
     crests: [{ id: 'willamette-harrisburg', name: 'Willamette at Harrisburg', stage: 12.4, units: 'ft', t: six + 2 * 864e5, category: 'action' }],
     mainstem: { salem: { now: 10300, min: 6500 }, albany: { now: 4840, min: 5000 } },
-    state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 } } };
+    state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 },
+      'poolfc:GPR': { active: true, dir: 'below' }, 'mainstemFc:albany': { active: true } } };
   const m = B.build(d, cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea }), L = m.message.split('\n');
   check(m.title === 'Willamette brief · Thu, Dec 10' && L[0] === 'Releases overnight: FOS 1,374→2,082' && /^Pools: GPR −138\.4 ft vs target, \+1\.4 ft\/d$/.test(L[1]) &&
     /^Rain past\/next 24 h, in: McK 0\.\d\/1\.\d$/.test(L[2]) && /Harrisburg 12\.4 ft Sat \(action\)/.test(L[3]) && L[4] === 'Salem 10,300 (min 6,500) · Albany 4,840 (min 5,000, BELOW) cfs' &&
-    L[5] === 'Alerts: heavy rain LT, McK · BLU net −112 · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
+    L[5] === 'Alerts: heavy rain LT, McK · Albany forecast below min · BLU net −112 · GPR forecast below target · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
     'brief: one line per section — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
 }
 
