@@ -113,15 +113,16 @@ function build(d, cfg, now, names, A) {
     if (m.length) lines.push(m.join(' · ') + ' cfs');
   }
   if (has('alerts')) {
-    const st = d.state || {}, act = [];
+    const st = d.state || {}, act = [], wet = [];
     Object.keys(st).sort().forEach((k) => {
       const x = st[k], [type, id] = k.split(':');
-      if (type === 'rain' && x.active) act.push('heavy rain ' + id);
+      if (type === 'rain' && x.active) wet.push(SHORT_BASIN[id] || id);
       else if (type === 'flood' && x.cat) act.push(id.replace(/-/g, ' ') + ' ' + x.cat);
       else if (type === 'net' && x.active) act.push(id + ' net ' + sgn(x.net, 0));
       else if (type === 'netAccel' && x.active) act.push(id + ' net changing ' + sgn(x.rate, 0) + '/h');
       else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + '→' + fmt(x.to));
     });
+    if (wet.length) act.unshift('heavy rain ' + wet.join(', '));
     if (act.length) lines.push('Alerts: ' + act.join(' · '));
   }
   return {
