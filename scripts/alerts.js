@@ -337,7 +337,16 @@ async function gather(H, cfg, now) {
     const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), er = eff(cfg, 'release', p.code),
       span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0) + 3;
     await one('release', p.code, p.series.out, span);
-    if (en.on || ea.on) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 4); }
+    if (en.on || ea.on) {
+      const IS = require('../js/inflowsmooth.js'), m = IS.BEST[p.code], extra = m ? m.hours + 2 : 0;
+      await one('inflow', p.code, p.series.inflow, span + extra); await one('elev', p.code, p.series.elev, Math.max(4, extra + 1));
+      // Small pools with a noisy computed inflow: the better series (js/inflowsmooth.js BEST).
+      if (m && inputs.inflow[p.code]) {
+        let rt = null;
+        if (m.method === 'massBalance') { try { rt = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', require('../js/ref.js').ratingFile(p.code + '.Elev-Forebay;Stor.Standard.CENWP')), 'utf8')).data; } catch (e) { errors.push('inflow rating ' + p.code + ': ' + e.message); } }
+        inputs.inflow[p.code] = IS.best(p.code, { inflow: inputs.inflow[p.code], out: inputs.release[p.code], elev: inputs.elev[p.code] }, rt, now - (span + 1) * HOUR, now);
+      }
+    }
   }
   try {
     const w = await W.load({ force: true });

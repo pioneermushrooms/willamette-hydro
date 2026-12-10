@@ -2416,3 +2416,28 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .pop-sub { color: var(--text-3, #8a939c); }
 @media (hover: hover) { .rc-wrap:hover > .pop[hidden] { display: block; } }
 .rc-table td.mono, .rc-table .rc-lbl { white-space: nowrap; }
+
+/* Tools: two-line site picker, sections by objective, two columns on wide screens (js/views/tools.js). */
+.tl-sites { display: block; }
+.tl-prow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 2px; }
+.tl-plab { min-width: 58px; font: 600 10px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3, #7d848b); }
+.tl-grp { margin: 0 0 0 10px; font-size: 11px; color: var(--text-3, #7d848b); }
+.tl-plab + .tl-grp { margin-left: 0; }
+.tl-pool { width: 72px; padding: 0 4px; font: 600 12px var(--mono); color: var(--text); background: var(--panel-2, #0d1013); border: 1px solid var(--bezel-hi, #3a4148); border-radius: 3px; }
+.tl-pool.typed { color: var(--amber); border-color: var(--amber); }
+.tl-now .tl-b { padding: 0 5px; font-size: 11px; }
+.tl-saved { color: var(--text-3, #7d848b); }
+.tl-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 14px; align-items: start; }
+@media (min-width: 1100px) { .tl-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } .tl-cols.one { grid-template-columns: minmax(0, 720px); } }
+.tl-sec { margin: 0 0 6px; }
+.tl-sh { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 2px 5px; margin: 0 0 8px; background: none; border: 0; border-bottom: 1px solid var(--bezel-hi, #3a4148); color: inherit; text-align: left; cursor: pointer; }
+.tl-sh b { font: 700 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); }
+.tl-sh .tl-car { width: 10px; font-size: 11px; color: var(--amber); }
+.tl-sh .tl-sub2 { font-size: 12px; color: var(--text-3, #7d848b); }
+.tl-sec.closed .tl-sb { display: none; }
+.tl-sec.closed .tl-sh { margin-bottom: 2px; }
+.tl-sb > .tl-card, .tl-sb > [data-calc-slot] > .tl-card { margin: 0 0 10px; }
+.tl-col > .tl-card { margin: 0 0 10px; }
+.tl-sb .dd-card .dd-more > summary { min-height: 0; }
+.tl-sb .dd-card .dd-actions { padding-top: 2px; }
+@media (max-width: 1099px) { .tl-cols > .tl-col { display: contents; } .tl-sec[data-tl-sec="release"] { order: 1; } .tl-sec[data-tl-sec="pool"] { order: 2; } .tl-sec[data-tl-sec="river"] { order: 3; } .tl-sec[data-tl-sec="volume"] { order: 4; } }

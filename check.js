@@ -933,8 +933,8 @@ console.log('drawdown calculator');
   const RTs = require('./js/ratings.js'), belowSites = RTs.SITES.filter((x) => x.below);
   // Calculator redesign: one question at a time, answer first, readable labels, secondary options folded away.
   const cards = (calcSrc.match(/\['(whatif|plan|vol)', '([^']+)'\]/g) || []).map((x) => /'([^']+)', '([^']+)'/.exec(x)[2]);
-  check(cards.join(' | ') === 'Level at a time | Target by a time | Volume · flow · time' && /H\.calc = \{\s*mount: function \(el, code\)/.test(calcSrc) && !/role="tablist"/.test(calcSrc),
-    'calc: three planner cards (level at a time, target by a time, volume · flow · time) mounted on the Tools page; no tabs');
+  check(cards.join(' | ') === 'Level at a time | Target by a time | Volume · flow · time' && /H\.calc = \{\s*mount: function \(el, code, host\)/.test(calcSrc) && /if \(slot && c\) slot\.appendChild\(c\);/.test(calcSrc) && /st\.el = host;/.test(calcSrc) && !/role="tablist"/.test(calcSrc),
+    'calc: three planner cards (level at a time, target by a time, volume · flow · time) mounted on the Tools page, moved into its section slots; no tabs');
   const ansIn = (fn) => { const i = calcSrc.indexOf('function ' + fn + '('), j = calcSrc.indexOf('\n  function ', i + 10); return /class="dd-answer"/.test(calcSrc.slice(i, j)); };
   check(['runC1', 'renderPlan', 'runWhen', 'renderWhatIf'].every(ansIn), 'calc: every calculator opens its result with a one-line answer');
   const moreAt = calcSrc.indexOf("moreIn(row('Start', field('c2-e0'");
@@ -2464,6 +2464,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'schedule: the WFOP seasonal maximum caps the release (Cougar 580 cfs in September) unless the pool would then end above its target (soft cap)');
 }
 
+// ---- Time-aware ramp model for the Calculator (js/ramps.js timed(): clock day / night rates, daily limits, rules by date) ----
+{
+  const RA = require('./js/ramps.js'), D = require('./js/drawdown.js'), H6 = 3600e3;
+  const st = RA.stage({ xs: [1, 2, 3, 4, 5, 6, 8, 10], ys: [100, 400, 900, 1600, 2500, 3600, 6400, 10000] }, 0);
+  const t0 = Date.UTC(2026, 6, 10, 15), tm = RA.timed('CGR', st, 100, t0), nm = RA.model('CGR', st, 100);
+  const a = tm.time(1100, 300, 0), b = nm.time(1100, 300), p = []; for (let h = 0; h <= Math.ceil(a); h++) p.push(tm.along(1100, 300, h, 0));
+  const over = p.some((q, h) => h && Math.abs(q - p[h - 1]) > RA.limit('CGR', p[h - 1], 'down', t0 + (h - 1) * H6, st).cfs + 0.5);
+  const day24 = p.slice(0, 25), dropFrac = 1 - Math.min.apply(null, day24) / Math.max.apply(null, day24);
+  const hcrJul = RA.timed('HCR', st, 100, t0).time(400, 1400, 0), hcrFeb = RA.timed('HCR', st, 100, Date.UTC(2026, 1, 10, 15)).time(400, 1400, 0);
+  const rt = D.makeRating([600, 650], [0, 50000]), plan = D.plan({ rating: rt, S0: rt.stor(630), St: rt.stor(625), t0, tEnd: t0 + 5 * 24 * H6, Q0: 1100, inflow: 300, ru: 1, rd: 1, rampModel: tm, Qmin: 300, dtHr: 1 });
+  check(a > b && !over && dropFrac <= 0.5 + 1e-6 && hcrJul < 6 && hcrFeb > 24 && plan.status === 'ok' && plan.schedule.every((r, i, s) => !i || r.O == null || s[i - 1].O == null || Math.abs(r.O - s[i - 1].O) <= RA.limit('CGR', s[i - 1].O, r.O > s[i - 1].O ? 'up' : 'down', s[i - 1].t, st).cfs + 0.5),
+    'ramps.timed: the Calculator plans with the clock (day / night) rate and the daily limits (Cougar 1,100 → 300 cfs: ' + a.toFixed(1) + ' h vs ' + b.toFixed(1) + ' h night-only without daily limits; never above the hour\'s limit; ≤ 50% a day) and the rules in force on the date (Hills Creek up 400 → 1,400 cfs: ' + hcrJul.toFixed(0) + ' h in July 2026, ' + hcrFeb.toFixed(0) + ' h under the 2025 table)');
+}
+
 // ---- Cited sources link to the document: every rule-table citation carries srcLinks [{ text, url (https) }] ----
 {
   const MF = require('./js/minflows.js'), RA = require('./js/ramps.js'), WY = require('./js/wateryear.js'), TT = require('./js/temptargets.js');
@@ -2518,6 +2532,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /^Rain past\/next 24 h, in: McK 0\.\d\/1\.\d$/.test(L[2]) && /Harrisburg 12\.4 ft Sat \(action\)/.test(L[3]) && L[4] === 'Salem 10,300 (min 6,500) · Albany 4,840 (min 5,000, BELOW) cfs' &&
     L[5] === 'Alerts: heavy rain LT, McK · BLU net −112 · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
     'brief: one line per section — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
+}
+
+// ---- Small-pool inflow (js/inflowsmooth.js, scripts/inflow-smooth-eval.js) ----
+{
+  const IS = require('./js/inflowsmooth.js'), HR = 3600e3, t0 = Date.UTC(2026, 6, 1);
+  const rt = { xs: [100, 110], ys: [1000, 2000] };   // 100 ac-ft per ft
+  const elev = { t: [], v: [] }, out = { t: [], v: [] }, spiky = { t: [], v: [] };
+  for (let i = 0; i <= 12; i++) { elev.t.push(t0 + i * HR); elev.v.push(100 + 0.1 * i + (i % 2 ? 0.01 : -0.01)); out.t.push(t0 + i * HR); out.v.push(500); spiky.t.push(t0 + i * HR); spiky.v.push(i % 3 === 0 ? 2500 : 600); }
+  const mb = IS.massBalance(out, elev, rt, t0 + 12 * HR, 6), md = IS.median(spiky, t0 + 12 * HR, 12);
+  check(Math.abs(mb - (500 + 10 * IS.CFS_PER_ACFT_HR)) < 15 && md === 600 && IS.massBalance(out, { t: [t0], v: [100] }, rt, t0 + 12 * HR, 6) === null,
+    'inflow smoothing: mass balance = mean outflow + least-squares storage slope (10 ac-ft/h → +121 cfs, reading jitter ignored); 12-h median drops spikes');
+  const b = IS.best('BCL', { inflow: spiky }, null, t0 + 6 * HR, t0 + 12 * HR), same = IS.best('FRN', { inflow: spiky }, null, t0, t0 + 12 * HR);
+  check(IS.BEST.BCL.method === 'median' && IS.BEST.DOR.method === 'massBalance' && !IS.BEST.FRN && !IS.BEST.COT && b.v.every((v) => v === 600) && same === spiky,
+    'inflow smoothing: Big Cliff uses a 12-h median, Dorena a 6-h mass balance; Fern Ridge / Cottage Grove unchanged (their summer negatives are evaporation, not noise)');
+  const ev = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'inflowcheck', 'eval-2026.json'), 'utf8')), P = ev.projects;
+  check(P.BCL.methods.median12.noise < 20 && P.BCL.methods.current.noise > 200 && P.DOR.methods.mb6.mae < P.DOR.methods.current.mae && P.FRN.methods.current.negHours > 0.25 && P.FRN.methods.median12.negHours > 0.25,
+    'inflow smoothing: the year evaluation backs the choices (BCL noise ' + P.BCL.methods.current.noise + ' → ' + P.BCL.methods.median12.noise + ' cfs/h; DOR daily MAE ' + P.DOR.methods.current.mae + ' → ' + P.DOR.methods.mb6.mae + ' cfs; FRN negatives persist under every method)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
@@ -2681,6 +2712,34 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /\.cp-name\.s-watch \{ color: var\(--warn\); \}/.test(css) && /\.cp-age\.stale \{ color: var\(--stale\); \}/.test(css) && /data-cp-all="dams"/.test(src) && /data-cp-scale/.test(src) && /function update\(\)/.test(src) &&
     /document\.addEventListener\('hydro:data', update\)/.test(src) && /govSeries: function \(id, a, b\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
     'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, same span / fit each, governing target, updates in place on the poll');
+}
+
+// ---- Smoothed inflow on the board (js/inflowsmooth.js BEST) and the negative-inflow note ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), docs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), IS = require('./js/inflowsmooth.js');
+  check(JSON.stringify(Object.keys(IS.BEST).sort()) === '["BCL","DOR"]' && /sm = smoothInflow\(p, d\), inn = sm \|\| inn0;/.test(app) && /S\.best\(p\.code, \{ inflow: d\.inflow, out: outOf\(d\), elev: poolOf\(d\) \}, rt, now - 6 \* HOUR, now\)/.test(app) &&
+    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
+    /Negative summer inflow at Fern Ridge and Cottage Grove is real, not an error: lake evaporation and withdrawals then exceed what flows in\./.test(docs),
+    'inflow: the board\'s inflow and net at Big Cliff (12-h median) and Dorena (6-h mass balance) use the smoothed series, tooltip "smoothed (…)" with the latest reading; Docs explains negative summer inflow at Fern Ridge / Cottage Grove');
+}
+
+// ---- Tools page organization: two-line picker, one pool field, sections by objective, two columns ----
+{
+  const ts = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/<div class="tl-prow"><span class="tl-plab">Dams<\/span>' \+ dams \+ '<\/div><div class="tl-prow"><span class="tl-plab">Gauges<\/span>' \+ gauges/.test(ts) && !/tl-vh|tl-riv/.test(ts),
+    'tools org: the site picker is two lines (dams grouped by river with small labels, then gauges)');
+  check(/function poolNow\(\) \{ if \(st\.pool != null/.test(ts) && /data-tl-pool inputmode="decimal"/.test(ts) && !/inp\('gE'|inp\('spE'|'Pool \(ft\)'/.test(ts) &&
+    /x = rev \? num\('stE'\) : poolNow\(\)/.test(ts) && /var d = e\.data, x = poolNow\(\);/.test(ts) && /E = poolNow\(\)/.test(ts) && /data-tl-pool-live/.test(ts),
+    'tools org: one pool field in the now line (live by default, typed value shown amber with "live …" to go back) feeds pool ↔ storage, the gates and the free spillway; the cards have no pool inputs');
+  check(/concat\(free \? \[\['spillFree', 'Spillway \(free\)'\]\] : \[\]\)/.test(ts) && /if \(freeOn\(\) \|\| \(!gateDef\(\) && C\.spill\.def\(\)\)\) return C\.spill\.calc\(\);/.test(ts) && /var DAM_CARDS = \['gate', 'gauge', 'stor'\];/.test(ts),
+    'tools org: the free spillway is the gate card\'s last tab ("Spillway (free)"), not a card of its own');
+  check(/secHTML\('release', cardOf\('gate'\)\) \+ secHTML\('river', cardOf\('gauge'\)\) \+ secHTML\('volume', '<div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
+    /secHTML\('pool', cardOf\('stor'\) \+ '<div data-calc-slot="whatif"><\/div><div data-calc-slot="plan"><\/div>'\)/.test(ts) && /var SEC_KEY = 'wvhd:tools-sections';/.test(ts) &&
+    /return !\(narrow && \(k === 'river' \|\| k === 'volume'\)\);/.test(ts) && /aria-expanded="' \+ o \+ '"/.test(ts),
+    'tools org: sections Release (gate) · River (gauge) · Volume | Pool (storage, level at a time, target by a time); collapsible, remembered per browser; River and Volume start closed on a phone');
+  check(/@media \(min-width: 1100px\) \{ \.tl-cols \{ grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 1fr\); \}/.test(css) && /\.tl-sec\[data-tl-sec="pool"\] \{ order: 2; \}/.test(css) &&
+    /' · ratings saved ' \+ fMD\.format/.test(ts) && /tag\.textContent = r\.tag \|\| '';/.test(ts),
+    'tools org: two columns from 1,100 px (one column below, Pool right after Release); the saved-rating date once in the now line, not on every card');
 }
 
 // ---- Tools page (#/tools, js/views/tools.js; #/tables and #/calc land on it) ----

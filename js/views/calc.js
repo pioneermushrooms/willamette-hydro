@@ -244,13 +244,14 @@
     var r = rulesFor(code), d = r && H.ramps.describe ? H.ramps.describe(code, numv('c2-q0') || 0, null, null) : null;
     if (!r) return '';
     var dl = r.low || {}, daily = [dl.downDayFt ? 'down ≤ ' + dl.downDayFt + ' ft/day' : '', dl.downDayFrac ? 'down ≤ ' + Math.round(dl.downDayFrac * 100) + '%/day' : '', dl.upDayFt ? 'up ≤ ' + dl.upDayFt + ' ft/day' : ''].filter(Boolean);
-    return 'Published rules: ' + esc(d ? d.text : '') + ' · planned at the night rate at all hours' + (daily.length ? '; daily limits (' + daily.join(', ') + ') not applied' : '') + ' · ' + esc(r.src) + (r.note ? ' · ' + esc(r.note) : '');
+    return 'Published rules: ' + esc(d ? d.text : '') + ' · planned with the day / night rates by the clock' + (daily.length ? ' and the daily limits (' + daily.join(', ') + ')' : '') + ' · ' + esc(r.src) + (r.note ? ' · ' + esc(r.note) : '');
   }
   // Resolves the js/ramps.js ramp model for the selected dam, with its gage's USGS rating where the rule is in ft.
-  function rulesModel() {
+  // t0 (ms): the plan's start — the limits follow the clock (day / night, daily limits) from it (js/ramps.js timed()).
+  function rulesModel(t0) {
     var code = st.code, r = rulesFor(code);
     if (!r) return Promise.reject(new Error('no published ramp rule of its own at ' + byCode[code].name));
-    var mk = function (stage) { return H.ramps.model(code, stage, 100); };
+    var mk = function (stage) { return H.ramps.timed && t0 != null ? H.ramps.timed(code, stage, 100, t0) : H.ramps.model(code, stage, 100); };
     if (!r.gage) return Promise.resolve(mk(null));
     return R.load(R.usgsDef(r.gage)).then(function (e) {
       var sm = H.ramps.stage({ xs: e.data.xs, ys: e.data.ys }, numv('c2-ro') || 0);
@@ -565,10 +566,10 @@
     var rules = val('c2-rmode') === 'rules';
     box.innerHTML = '<p class="na loading">' + (val('c2-rmode') !== 'cfs' ? 'Loading the stage–discharge rating…' : 'Planning…') + '</p>';
     var token = st.runToken = (st.runToken || 0) + 1;
-    (rules ? rulesModel() : stageRating()).then(function (m) {
+    (rules ? rulesModel(t0) : stageRating()).then(function (m) {
       if (token !== st.runToken) return;
       try {
-        if (rules) { opts.rampModel = m; opts.rampLabel = 'the published limits (' + rulesFor(st.code).cite + ', night rate)'; opts.ru = opts.rd = 1; }
+        if (rules) { opts.rampModel = m; opts.rampLabel = 'the published limits (' + rulesFor(st.code).cite + (m.timed ? ', day / night rates and daily limits)' : ', night rate)'); opts.ru = opts.rd = 1; }
         else opts.stage = m;
         st.plan = D.plan(opts);
       } catch (err) { return fail(err.message); }
@@ -755,7 +756,7 @@
     var code = st.code, ramp = st.el.querySelector('#w-ramp').checked, useFc = st.el.querySelector('#w-fc').checked;
     box.innerHTML = '<p class="na loading">Working it out…</p>';
     var tok = st.wTok = (st.wTok || 0) + 1;
-    var rmP = ramp && rulesFor(code) ? rulesModel().then(function (m) { return m; }, function () { return null; }) : Promise.resolve(null);
+    var rmP = ramp && rulesFor(code) ? rulesModel(t0).then(function (m) { return m; }, function () { return null; }) : Promise.resolve(null);
     var fcP = useFc && H.inflowFc ? H.inflowFc.load().then(function (r) { return r && r.projects && r.projects[code] || null; }, function () { return null; }) : Promise.resolve(null);
     var ruleP = ruleFor(t0, t1).then(function (x) { return x && x.t && x.t.length ? x : null; }, function () { return null; });
     Promise.all([rmP, fcP, ruleP]).then(function (res) {
@@ -959,11 +960,20 @@
   }
 
   // Mounted by the Tools page (js/views/tools.js) into its card grid, for one project.
+  // host (optional): an element holding [data-calc-slot="whatif|plan|vol"] slots; the three cards move into them and the
+  // host becomes the root for lookups and events (the Tools page's sections).
   H.calc = {
-    mount: function (el, code) {
+    mount: function (el, code, host) {
       st.el = st.root = el;
       if (byCode[code]) { if (code !== st.code) { st.plan = null; st.rule = null; st.qminEdited = false; } st.code = code; }
       render();
+      if (host) {
+        ['whatif', 'plan', 'vol'].forEach(function (x) {
+          var slot = host.querySelector('[data-calc-slot="' + x + '"]'), c = el.querySelector('#calc-' + x);
+          if (slot && c) slot.appendChild(c);
+        });
+        st.el = host;
+      }
       bind();
       loadRating();
       loadTarget();
