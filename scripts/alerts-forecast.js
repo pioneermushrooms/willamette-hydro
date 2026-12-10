@@ -91,10 +91,12 @@ async function gather(H, cfg, now, eff) {
   try { skill = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'poolfc', 'skill.json'), 'utf8')); } catch (e) { errors.push('poolfc: no skill.json'); }
   try { ifc = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'inflow-fcst.json'), 'utf8')); } catch (e) { /* no NWRFC copy */ }
   try { sched = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'schedule', 'latest.json'), 'utf8')).schedule; } catch (e) { /* tier: mid */ }
+  // CWMS refuses some requests in quick succession: one more try per project after a pause.
+  const retry = async (fn) => { try { return await fn(); } catch (x) { await new Promise((r) => setTimeout(r, 4000)); return fn(); } };
   for (const p of H.projects) {
     const e = eff(cfg, 'poolfc', p.code);
     if (!e.on || NO_TARGET[p.code]) continue;
-    try {
+    try { await retry(async () => {
       const rt = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'ref', REF.ratingFile(p.code + '.Elev-Forebay;Stor.Standard.CENWP')), 'utf8')).data;
       const elev = await H.fetchCwms(p.series.elev, now - 30 * HOUR, now), out = await H.fetchCwms(p.series.out, now - 26 * HOUR, now);
       const inflow = await H.history.cwmsChunks(p.series.inflow, now - 31 * DAY, now), rule = await H.fetchCwms(p.series.rule, now - 2 * DAY, now + (e.hours + 48) * HOUR);
@@ -105,11 +107,11 @@ async function gather(H, cfg, now, eff) {
       const q = ifc && ifc.projects && ifc.projects[p.code];
       const f = pool && PF.project(p.code, now, { rating: { xs: rt.xs, ys: rt.ys }, pool, poolHist: elev, out, inflow, rain: w && w.s ? { t: w.s.t, p: w.s.p, fz: w.s.fz, temp: w.s.temp } : null,
         fc: q && q.fcst ? { t: q.fcst.map((x) => x[0]), v: q.fcst.map((x) => x[1]) } : null, fcIssued: q && q.issued ? Date.parse(q.issued) : null, skill: skill && skill.projects[p.code], horizon: e.hours + 6 });
-      if (!f) { errors.push('poolfc ' + p.code + ': no forecast (no skill this season or no inflow)'); continue; }
+      if (!f) { errors.push('poolfc ' + p.code + ': no forecast (no skill this season or no inflow)'); return; }
       const at = (s, t) => { let v = null; for (let i = 0; i < s.t.length && s.t[i] <= t; i++) v = s.v[i]; return v; };
       const tgt = (t) => { const g = C.governing(p.code, t, at(rule, t), tg ? (() => { const x = L.pick(lv, tg.id, t); return x ? L.evalSeasonal(x, t) : null; })() : null, 'limit', null); return g ? g.v : null; };
       inputs.poolfc[p.code] = { f: { t0: f.t[0], v: f.v, lo: f.lo, hi: f.hi }, tgt };
-    } catch (x) { errors.push('poolfc ' + p.code + ': ' + x.message); }
+    }); } catch (x) { errors.push('poolfc ' + p.code + ': ' + x.message); }
   }
   if (cfg.mainstemFc && cfg.mainstemFc.on) {
     const N = require('../js/nwps.js'), mm = M.mainstemMin(now, sched && sched.tier);

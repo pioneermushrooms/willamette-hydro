@@ -2495,6 +2495,33 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');
 }
 
+// ---- Forecast alerts (scripts/alerts-forecast.js): pool forecast passing its target, NWS mainstem below minimum ----
+{
+  const AF = require('./scripts/alerts-forecast.js'), AL = require('./scripts/alerts.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 10, 16);
+  const nf = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
+  check(nf.defaults.poolfc.on === false && nf.mainstemFc.on === false && nf.defaults.poolfc.hours === 36, 'forecast alerts: off by default (pool forecast 36 h, mainstem 5 days)');
+  // Pool falling 0.15 ft/h from 782.7 against a 780 ft target: line crosses at 19 h (780.0 at 18 h is still on target); the band (±1 ft) at 25 h.
+  const v = [], lo = [], hi = []; for (let h = 0; h <= 80; h++) { v.push(782.7 - 0.15 * h); lo.push(v[h] - 1); hi.push(v[h] + 1); }
+  const f = { t0, v, lo, hi }, tgt = () => 780;
+  const cl = AF.crossing(f, tgt, 36, 'line'), cb = AF.crossing(f, tgt, 36, 'band'), cn = AF.crossing(f, tgt, 12, 'line');
+  check(cl.lead === 19 && cl.dir === 'below' && !cl.band && cb.lead === 25 && cb.band && cn === null && AF.crossing(f, () => null, 36, 'line') === null,
+    'forecast alerts: crossing = first hour the forecast line (or its whole band) passes the target within the window');
+  const cfg = AL.normalize({ projects: { GPR: { poolfc: { on: true, hours: 36, confidence: 'line' } } }, mainstemFc: { on: true, days: 5 }, rain: { basins: {} } }).cfg;
+  const names = { GPR: { name: 'Green Peter', id: 'green-peter' } };
+  const fcA = { t: [t0 + 30 * HR, t0 + 60 * HR, t0 + 200 * HR], flow: [5600, 4810, 4500] };
+  const a1 = AF.evaluate({ poolfc: { GPR: { f, tgt } }, mainstem: { albany: { fc: fcA, min: 5000 } } }, {}, cfg, t0, names, AL.eff);
+  const a2 = AF.evaluate({ poolfc: { GPR: { f, tgt } }, mainstem: { albany: { fc: fcA, min: 5000 } } }, a1.state, cfg, t0 + 6 * HR, names, AL.eff);
+  const flat = { t0, v: v.map(() => 782.7), lo: v.map(() => 781.7), hi: v.map(() => 783.7) };
+  const a3 = AF.evaluate({ poolfc: { GPR: { f: flat, tgt } } }, a1.state, cfg, t0 + 12 * HR, names, AL.eff);
+  const gm = a1.msgs.find((m) => m.key === 'poolfc:GPR'), am = a1.msgs.find((m) => m.key === 'mainstemFc:albany');
+  check(gm && /^Green Peter forecast to fall below its target \(780\.0 ft\) in ~19 h · −3\.6 ft\/day · forecast line/.test(gm.message) && am && /Albany forecast 4,810 cfs .*below its 5,000 cfs minimum/.test(am.message) &&
+    a2.msgs.length === 0 && a3.state['poolfc:GPR'].active === false && AF.evaluate({ poolfc: { DEX: { f, tgt } } }, {}, AL.normalize({ defaults: { poolfc: { on: true } } }).cfg, t0, {}, AL.eff).msgs.length === 0,
+    'forecast alerts: pool and mainstem forecast alerts fire once per event, re-arm when the forecast clears; Dexter / Big Cliff have no target crossing — got ' + (gm && gm.message));
+  const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'forecast-backtest.json'), 'utf8')), r36 = bt.runs.find((r) => r.hours === 36 && r.confidence === 'band');
+  check(r36 && Object.keys(r36.projects).length === 11 && r36.projects.LOP.falseAlarm <= 0.1 && r36.projects.DET.warned >= 4,
+    'forecast alerts: backtest of the pool alert on the fixture year (36 h, band: LOP ' + Math.round(r36.projects.LOP.falseAlarm * 100) + '% false alarms, DET ' + r36.projects.DET.warned + ' of ' + r36.projects.DET.realCrossings + ' crossings warned)');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
