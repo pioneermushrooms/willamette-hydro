@@ -2415,6 +2415,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
 }
 
+// ---- What-if on Compare (js/whatif.js on js/routing.js; js/views/compare.js) ----
+{
+  const RO = require('./js/routing.js'), WI = require('./js/whatif.js'), RAm = require('./js/ramps.js'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  RO.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8'))); RO.setRatings(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'ratings.json'), 'utf8')));
+  const t = Date.UTC(2026, 11, 10, 22), hm = (x) => new Date(x).toISOString().slice(11, 16);
+  const r = WI.plan('DEX', 1640, '±', 500, t, null, { base: { '14152000': 2800 } }), j = r && r.sites['14152000'];
+  const rq = WI.plan('DEX', 1640, '=', 2140, t, null, {}), rl = WI.plan('LOP', 1640, '±', 500, t, null, {}), rc = WI.plan('CGR', 440, '±', -140, t, null, {}), rs = WI.plan('DET', 1400, '±', 500, t, null, {});
+  // ramped at the published limit: Dexter's gage limit through a stage model (0.1 ft/hr at night ~ a few hours)
+  const stg = RAm.stage({ xs: [1, 2, 3, 4, 5, 6], ys: [0, 500, 1200, 2100, 3200, 4500] }), rr = WI.plan('DEX', 1640, '±', 500, Date.UTC(2026, 11, 11, 10), stg, {});
+  const ln = WI.line(r, '14152000', 2800), lf = WI.line(r, '14152000', 4.6, true);
+  check(JSON.stringify(Object.keys(WI.OK).sort()) === '["BLU","CGR","COT","DEX","DOR","FAL","LOP"]' && WI.OK.CGR === 'rough' && WI.OK.BLU === 'rough' && !('DET' in WI.OK) && !('GPR' in WI.OK) && !('HCR' in WI.OK) && rs === null &&
+    r.dq === 500 && rq.dq === 500 && rq.q1 === 2140 && rl.dq === 500 && Object.keys(rl.sites).join() === Object.keys(r.sites).join() && rc.rough && Object.keys(rc.sites)[0] === '14162500' &&
+    j && j.final === 500 && j.by > t && j.finalFt > 0.1 && j.finalFt < 0.6 && rr.rampH >= 7 && rr.rampH <= 48 &&
+    ln.t[0] === t && ln.v[0] === 2800 && ln.v[ln.v.length - 1] === 3300 && lf.v[lf.v.length - 1] > 4.6 &&
+    /^\+500 cfs · \+0\.\d\d ft by \d\d:\d\d$/.test(WI.note(j, hm)) && WI.note({ final: 500, finalFt: 0, by: t }, hm) === '+500 cfs by ' + hm(t),
+    'what-if: offered for the modelled dams (Middle Fork, Coast Fork; McKenzie "rough"; not the Santiam or Hills Creek); ± or = cfs, ramped at the published limits incl. the daily cap (Dexter +500 cfs ≈ a day at 0.5 ft/day), routed to the gauges below; note "+500 cfs · +0.31 ft by 16:00" — ' + WI.note(j, hm) + ', ramp ' + rr.rampH + ' h');
+  check(idx.indexOf('js/routing.js') > 0 && idx.indexOf('js/whatif.js') > idx.indexOf('js/routing.js') && idx.indexOf('js/whatif.js') < idx.indexOf('js/views/compare.js') &&
+    /wiOk = s\.kind === 'res' && H\.whatIf && H\.routing && \(k in H\.whatIf\.OK\)/.test(cmp) && /data-cp-wi="' \+ k \+ '"/.test(cmp) && /data-cp-wi-x aria-label="Close what-if"/.test(cmp) &&
+    /'<path class="cp-wi" d="' \+ pathOf\(wl, x, y\) \+ '"\/>'/.test(cmp) && /n\.textContent = s && st\.wiR\.dq \? 'what-if ' \+ H\.whatIf\.note\(s, hmT\) \+ \(st\.wiR\.rough \? ' · rough' : ''\)/.test(cmp) &&
+    /off screen: /.test(cmp) && /\.cp-wi \{ fill: none; stroke: #e070ff; stroke-width: 1\.4; stroke-dasharray: 5 4;/.test(css),
+    'what-if: one control row on the dam panel (± / =, cfs, start hour, ✕), one faint dashed line and one note per river panel below; gauges off screen listed in the row; not remembered');
+}
+
 // ---- Routing below the dams (js/routing.js, scripts/routing-fit.js -> data/routing/) ----
 {
   const RO = require('./js/routing.js'), RF2 = require('./scripts/routing-fit.js'), rdir = path.join(__dirname, 'data', 'routing');

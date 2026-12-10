@@ -12,6 +12,9 @@
  *   localStorage; "All dams" / "All gauges".
  * Data: 24 h – 7 d from what the Overview already loads (HYDRO.live); 30 d per site on screen, cached. Panels draw only
  *   on screen (IntersectionObserver) and update in place on the 3-min poll (no re-layout).
+ * What-if (js/whatif.js, js/routing.js): on a modelled dam a small "What if" opens one control row (release ± or = cfs,
+ *   from an hour, ramped at the published limit); the river panels below get one faint dashed line (flow + the routed
+ *   change) and one note "+500 cfs · +0.31 ft by 16:00". ✕ closes it. Not remembered.
  * Browser only: window.HYDRO.views.compare (pure helpers exposed with a leading underscore for check.js).
  */
 (function (root) {
@@ -32,7 +35,7 @@
   var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);
   function ordered(list) { return ORDER.filter(function (k) { return list.indexOf(k) >= 0; }); }
   function sections(list) { return GROUPS.map(function (g) { return { key: g.key, label: g.label, sites: g.sites.filter(function (k) { return list.indexOf(k) >= 0; }) }; }).filter(function (g) { return g.sites.length; }); }
-  var st = { el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, fit: true, kiosk: false, lay: null, g: null };
+  var st = { wi: null, wiR: null, wiStg: {}, el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, fit: true, kiosk: false, lay: null, g: null };
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0), x = Math.round(n * r) / r; if (x === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -261,7 +264,8 @@
     if (now < b) svg += '<rect class="cp-future" x="' + x(now).toFixed(1) + '" y="' + top + '" width="' + (W - MR - x(now)).toFixed(1) + '" height="' + (bottom - top) + '"/>';
     if (S.loading) svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">loading 30 days…</text>';
     else if (S.main) {
-      var fcv = S.fc ? S.fc.v : [], refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
+      var wl = !res && st.wiR ? wiLineFor(site, S) : null;
+      var fcv = (S.fc ? S.fc.v : []).concat(wl ? wl.v : []), refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
       var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * D.PH; };   // D: this panel's sizes (the globals change per panel)
       D.y = y; D.inRef = sc.inRef;
@@ -273,7 +277,7 @@
         var band = 'M' + S.fc.t.map(function (t, i) { return x(t).toFixed(1) + ' ' + y(S.fc.hi[i]).toFixed(1); }).join('L') + 'L' + S.fc.t.slice().reverse().map(function (t, i) { var k = S.fc.t.length - 1 - i; return x(t).toFixed(1) + ' ' + y(S.fc.lo[k]).toFixed(1); }).join('L') + 'Z';
         svg += '<path class="cp-fcband" d="' + band + '"/><path class="cp-fc" d="' + pathOf(S.fc, x, y) + '"/>';
       }
-      svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/></g>';
+      svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/>' + (wl ? '<path class="cp-wi" d="' + pathOf(wl, x, y) + '"/>' : '') + '</g>';
       if (!sc.inRef && refVals.length) {
         var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
         svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 * K : top + PH - 3) + '" text-anchor="end">' + rl + ' ' + fmt(rv, res ? 1 : S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
@@ -486,8 +490,10 @@
     for (var i = cells.length - 1; i > 0 && row.scrollWidth > row.clientWidth + 1; i--) cells[i].classList.add('cv-off');
   }
   function panelHTML(k, tag) {
-        var s = SITES[k];
-        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span></header>' +
+        var s = SITES[k], wiOk = s.kind === 'res' && H.whatIf && H.routing && (k in H.whatIf.OK), on = st.wi && st.wi.code === k;
+        return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span>' +
+          (wiOk ? '<button type="button" class="wi-btn" data-cp-wi="' + k + '" aria-pressed="' + !!on + '" title="What if the release changes: its effect downstream">What if</button>' : '') +
+          (s.kind === 'riv' ? '<span class="wi-note mono" data-cp-winote="' + k + '"></span>' : '') + '</header>' + (on ? wiBarHTML(k) : '') +
           '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
           '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
   }
@@ -591,9 +597,71 @@
     if (fx < D.ML || fx > D.W - D.MR) return null;
     return st.win[0] + (fx - D.ML) / (D.W - D.ML - D.MR) * (st.win[1] - st.win[0]);
   }
+  // ---- What-if ----
+  function hmT(t) { return fHM.format(new Date(t)).replace(/^24/, '00'); }
+  function liveOut(code) { var p = SITES[code] && SITES[code].e, d = H.live && H.live.snap && p && H.live.snap.projects[p.id], o = d && (d.outNow || d.out); return o && o.t.length ? o.v[o.v.length - 1] : null; }
+  function liveFlow(site) { var s = H.stations.filter(function (x) { return x.site === site; })[0], d = s && H.live && H.live.snap && H.live.snap.stations[s.id], f = d && d.flow; return f && f.t.length ? f.v[f.v.length - 1] : null; }
+  function wiStarts() { var t0 = Math.ceil(Date.now() / HOUR) * HOUR, o = []; for (var i = 0; i < 24; i++) o.push(t0 + i * HOUR); return o; }
+  function wiBarHTML(k) {
+    var w = st.wi, r = st.wiR, nm = SITES[k].e.name, shown = {}, extra = [];
+    st.sites.forEach(function (x) { if (SITES[x].kind === 'riv') shown[SITES[x].e.site] = true; });
+    if (r) Object.keys(r.sites).forEach(function (s) { if (!shown[s] && r.sites[s].finalFt != null) extra.push(r.sites[s].name.replace(/^(Willamette|Middle Fork|McKenzie|Coast Fork) (at|near) /, '') + ' ' + H.whatIf.note(r.sites[s], hmT)); });
+    var sum = !r ? '<span class="hint">routing…</span>' : r.dq === 0 ? '<span class="hint">no change</span>' :
+      '<span class="hint">→ ' + fmt(r.q1) + ' cfs' + (r.rampH ? ', ramped over ' + r.rampH + ' h' : '') + (r.rough ? ' · rough (McKenzie)' : '') + (extra.length ? ' · off screen: ' + esc(extra.join(', ')) : '') + '</span>';
+    return '<div class="wi-bar" data-cp-wibar>What if ' + esc(nm) + ' releases <span class="wi-seg" role="group"><button type="button" data-cp-wi-mode="±" aria-pressed="' + (w.mode === '±') + '" title="Change by">±</button><button type="button" data-cp-wi-mode="=" aria-pressed="' + (w.mode === '=') + '" title="New release">=</button></span>' +
+      '<input class="wi-v" data-cp-wi-v inputmode="decimal" value="' + esc(w.mode === '±' ? (w.v > 0 ? '+' : '') + w.v : w.v) + '" aria-label="cfs"> cfs from <select data-cp-wi-t aria-label="Start">' +
+      wiStarts().map(function (t) { return '<option value="' + t + '"' + (t === w.start ? ' selected' : '') + '>' + hmT(t) + (t - Date.now() > 20 * HOUR ? ' tomorrow' : '') + '</option>'; }).join('') + '</select> ' + sum +
+      '<button type="button" class="wi-x" data-cp-wi-x aria-label="Close what-if" title="Close">✕</button></div>';
+  }
+  // The dashed line for a river panel: its latest flow plus the routed change, from the change's start.
+  function wiLineFor(site, S) {
+    var lp = last(S.main), r = st.wiR;
+    return lp && r ? H.whatIf.line(r, site.e.site, lp.v, S.unit === 'ft') : null;   // stage-only gauges: Δ stage
+  }
+  // Stage model of the gauge below the dam (USGS rating), for ft/hr ramp limits. -> Promise (model | null).
+  function wiStage(code) {
+    var R = H.ramps && H.ramps.RULES[H.whatIf.rampCode(code)], g = R && R.gage;
+    if (!g || !H.ratings) return Promise.resolve(null);
+    if (st.wiStg[g] !== undefined) return Promise.resolve(st.wiStg[g]);
+    return H.ratings.load(H.ratings.usgsDef(g)).then(function (e) { st.wiStg[g] = e && e.data && e.data.xs ? H.ramps.stage({ xs: e.data.xs, ys: e.data.ys }) : null; return st.wiStg[g]; }, function () { st.wiStg[g] = null; return null; });
+  }
+  function wiRun() {
+    var w = st.wi;
+    if (!w) return;
+    var q0 = liveOut(w.code), base = {};
+    st.sites.forEach(function (x) { var e = SITES[x].e; if (SITES[x].kind === 'riv') { var f = liveFlow(e.site); if (f != null) base[e.site] = f; } });
+    Promise.all([H.routing.load(), wiStage(w.code)]).then(function (r) {
+      if (st.wi !== w) return;
+      st.wiR = H.whatIf.plan(w.code, q0, w.mode, w.v, w.start, r[1], { base: base });
+      wiPaint();
+    }).then(null, function () { st.wiR = null; wiPaint(); });
+  }
+  // Bar text, the notes and the dashed lines, in place.
+  function wiPaint() {
+    var bar = st.el.querySelector('[data-cp-wibar]');
+    if (bar && st.wi) { var tmp = document.createElement('div'); tmp.innerHTML = wiBarHTML(st.wi.code); bar.replaceWith(tmp.firstChild); }
+    st.el.querySelectorAll('[data-cp-winote]').forEach(function (n) {
+      var k = n.getAttribute('data-cp-winote'), s = st.wiR && st.wiR.sites[SITES[k].e.site];
+      n.textContent = s && st.wiR.dq ? 'what-if ' + H.whatIf.note(s, hmT) + (st.wiR.rough ? ' · rough' : '') : '';
+      n.title = n.textContent ? n.textContent + ' (' + st.wiR.code + ' ' + (st.wiR.dq > 0 ? '+' : '−') + fmt(Math.abs(st.wiR.dq)) + ' cfs from ' + hmT(st.wiR.start) + ')' : '';
+    });
+    st.drawn = {}; st.sites.forEach(function (k) { draw(k); });
+  }
+  function wiOpen(k) {
+    st.wi = st.wi && st.wi.code === k ? null : { code: k, mode: '±', v: 500, start: wiStarts()[0] };
+    st.wiR = null;
+    var grid = st.el.querySelector('[data-cp-grid]'); if (grid) grid.innerHTML = '';
+    layout();
+    if (st.wi) wiRun(); else wiPaint();
+  }
+
   function bind() {
     st.el.addEventListener('click', function (e) {
       var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
+      var wb = e.target.closest('[data-cp-wi]'), wm = e.target.closest('[data-cp-wi-mode]'), wx = e.target.closest('[data-cp-wi-x]');
+      if (wb) { wiOpen(wb.getAttribute('data-cp-wi')); return; }
+      if (wx) { wiOpen(st.wi.code); return; }
+      if (wm && st.wi) { var md = wm.getAttribute('data-cp-wi-mode'); if (md !== st.wi.mode) { var q0w = liveOut(st.wi.code); st.wi.v = md === '=' ? Math.round((q0w || 0) + st.wi.v) : Math.round(st.wi.v - (q0w || 0)); st.wi.mode = md; } st.wiR = null; wiPaint(); wiRun(); return; }
       var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
@@ -628,6 +696,11 @@
       if (e.key === 'Escape') { cross(null); return; }
       var step = rangeH() * HOUR / 48, t = st.t == null ? Date.now() : st.t + (e.key === 'ArrowRight' ? step : -step);
       cross(Math.max(st.win[0], Math.min(st.win[1], t)));
+    });
+    st.el.addEventListener('change', function (e) {
+      if (!st.wi) return;
+      if (e.target.hasAttribute('data-cp-wi-v')) { var v = +String(e.target.value).replace(/[,+\s]/g, ''); if (!isFinite(v)) return; st.wi.v = v; st.wiR = null; wiRun(); }
+      else if (e.target.hasAttribute('data-cp-wi-t')) { st.wi.start = +e.target.value; st.wiR = null; wiRun(); }
     });
     document.addEventListener('hydro:data', update);
     document.addEventListener('hydro:poolfc', update);
@@ -667,5 +740,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);

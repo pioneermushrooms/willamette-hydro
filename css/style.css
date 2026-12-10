@@ -2470,3 +2470,16 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
   .sc3-pastl { display: block; width: 100%; padding: 4px 8px; text-align: left; font: 600 11px var(--mono); color: var(--text-2); background: none; border: 1px solid var(--line, #2a3036); border-radius: 3px; cursor: pointer; }
   .sc3-days:not(.show-past) .sc3-day.past { display: none; }
 }
+
+/* Compare: What-if (js/whatif.js) — one control row on a dam panel, one faint dashed line + one note per panel below. */
+.wi-btn { margin-left: 8px; padding: 0 6px; font: 600 10px/16px var(--mono); color: var(--text-2); background: none; border: 1px solid var(--bezel-hi, #3a4148); border-radius: 3px; cursor: pointer; }
+.wi-btn[aria-pressed="true"] { color: #e070ff; border-color: #e070ff; }
+.wi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 4px; padding: 3px 8px; font-size: 12px; color: var(--text-2); border: 1px solid #e070ff55; border-left: 3px solid #e070ff; border-radius: 3px; background: #e070ff0d; }
+.wi-bar .wi-v { width: 68px; padding: 0 4px; height: 20px; font: 12px var(--mono); color: var(--text); background: var(--panel-2, #0d1013); border: 1px solid var(--bezel-hi, #3a4148); border-radius: 3px; }
+.wi-bar select { width: auto !important; flex: none; height: 20px; min-height: 0; padding: 0 18px 0 4px; font: 12px var(--mono); }
+.wi-seg button { padding: 0 6px; font: 11px var(--mono); color: var(--text-2); background: none; border: 1px solid var(--bezel-hi, #3a4148); cursor: pointer; }
+.wi-seg button[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+.wi-bar .hint { font-size: 11.5px; }
+.wi-x { margin-left: auto; padding: 0 4px; font-size: 14px; color: var(--text-2); background: none; border: 0; cursor: pointer; }
+.cp-wi { fill: none; stroke: #e070ff; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: 0.85; }
+.wi-note { margin-left: 8px; font-size: 11px; color: #e070ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
