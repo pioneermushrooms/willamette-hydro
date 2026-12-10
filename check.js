@@ -2509,6 +2509,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(fx.sites['14169000'].tmax['2026-10-05'] === -0.1 && oct.length && oct.every((r) => r.release >= 0 && r.excess > -10), 'temp sanity: Fern Ridge\'s stuck −0.1 °C (2–14 Oct 2026) no longer gives "−14 °C vs inflow"');
 }
 
+// ---- Small-pool inflow (js/inflowsmooth.js, scripts/inflow-smooth-eval.js) ----
+{
+  const IS = require('./js/inflowsmooth.js'), HR = 3600e3, t0 = Date.UTC(2026, 6, 1);
+  const rt = { xs: [100, 110], ys: [1000, 2000] };   // 100 ac-ft per ft
+  const elev = { t: [], v: [] }, out = { t: [], v: [] }, spiky = { t: [], v: [] };
+  for (let i = 0; i <= 12; i++) { elev.t.push(t0 + i * HR); elev.v.push(100 + 0.1 * i + (i % 2 ? 0.01 : -0.01)); out.t.push(t0 + i * HR); out.v.push(500); spiky.t.push(t0 + i * HR); spiky.v.push(i % 3 === 0 ? 2500 : 600); }
+  const mb = IS.massBalance(out, elev, rt, t0 + 12 * HR, 6), md = IS.median(spiky, t0 + 12 * HR, 12);
+  check(Math.abs(mb - (500 + 10 * IS.CFS_PER_ACFT_HR)) < 15 && md === 600 && IS.massBalance(out, { t: [t0], v: [100] }, rt, t0 + 12 * HR, 6) === null,
+    'inflow smoothing: mass balance = mean outflow + least-squares storage slope (10 ac-ft/h → +121 cfs, reading jitter ignored); 12-h median drops spikes');
+  const b = IS.best('BCL', { inflow: spiky }, null, t0 + 6 * HR, t0 + 12 * HR), same = IS.best('FRN', { inflow: spiky }, null, t0, t0 + 12 * HR);
+  check(IS.BEST.BCL.method === 'median' && IS.BEST.DOR.method === 'massBalance' && !IS.BEST.FRN && !IS.BEST.COT && b.v.every((v) => v === 600) && same === spiky,
+    'inflow smoothing: Big Cliff uses a 12-h median, Dorena a 6-h mass balance; Fern Ridge / Cottage Grove unchanged (their summer negatives are evaporation, not noise)');
+  const ev = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'inflowcheck', 'eval-2026.json'), 'utf8')), P = ev.projects;
+  check(P.BCL.methods.median12.noise < 20 && P.BCL.methods.current.noise > 200 && P.DOR.methods.mb6.mae < P.DOR.methods.current.mae && P.FRN.methods.current.negHours > 0.25 && P.FRN.methods.median12.negHours > 0.25,
+    'inflow smoothing: the year evaluation backs the choices (BCL noise ' + P.BCL.methods.current.noise + ' → ' + P.BCL.methods.median12.noise + ' cfs/h; DOR daily MAE ' + P.DOR.methods.current.mae + ' → ' + P.DOR.methods.mb6.mae + ' cfs; FRN negatives persist under every method)');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

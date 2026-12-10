@@ -1,0 +1,609 @@
+{
+ "generated": 1796920103007,
+ "from": 1764576000000,
+ "to": 1796112000000,
+ "projects": {
+  "FRN": {
+   "ref": "USGS 14166500 × 2.82",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 351,
+     "mae": 128,
+     "bias": -95,
+     "r": 0.931,
+     "refMean": 334,
+     "negHours": 0.299,
+     "noise": 18,
+     "hours": 8482
+    },
+    "median6": {
+     "days": 351,
+     "mae": 128,
+     "bias": -96,
+     "r": 0.929,
+     "refMean": 334,
+     "negHours": 0.309,
+     "noise": 7,
+     "hours": 8484
+    },
+    "median12": {
+     "days": 353,
+     "mae": 130,
+     "bias": -97,
+     "r": 0.919,
+     "refMean": 333,
+     "negHours": 0.326,
+     "noise": 2,
+     "hours": 8514
+    },
+    "median24": {
+     "days": 356,
+     "mae": 141,
+     "bias": -99,
+     "r": 0.886,
+     "refMean": 331,
+     "negHours": 0.341,
+     "noise": 0,
+     "hours": 8572
+    },
+    "mb6": {
+     "days": 353,
+     "mae": 129,
+     "bias": -94,
+     "r": 0.93,
+     "refMean": 333,
+     "negHours": 0.273,
+     "noise": 27,
+     "hours": 8536
+    },
+    "mb9": {
+     "days": 354,
+     "mae": 128,
+     "bias": -94,
+     "r": 0.93,
+     "refMean": 332,
+     "negHours": 0.306,
+     "noise": 16,
+     "hours": 8538
+    },
+    "mb12": {
+     "days": 355,
+     "mae": 127,
+     "bias": -94,
+     "r": 0.929,
+     "refMean": 332,
+     "negHours": 0.33,
+     "noise": 13,
+     "hours": 8540
+    },
+    "mb24": {
+     "days": 354,
+     "mae": 131,
+     "bias": -94,
+     "r": 0.909,
+     "refMean": 332,
+     "negHours": 0.355,
+     "noise": 5,
+     "hours": 8543
+    }
+   }
+  },
+  "COT": {
+   "ref": "USGS 14152500 × 1.44",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 357,
+     "mae": 22,
+     "bias": -5,
+     "r": 0.986,
+     "refMean": 128,
+     "negHours": 0.161,
+     "noise": 3,
+     "hours": 8630
+    },
+    "median6": {
+     "days": 358,
+     "mae": 24,
+     "bias": -5,
+     "r": 0.98,
+     "refMean": 128,
+     "negHours": 0.163,
+     "noise": 2,
+     "hours": 8630
+    },
+    "median12": {
+     "days": 359,
+     "mae": 27,
+     "bias": -6,
+     "r": 0.966,
+     "refMean": 127,
+     "negHours": 0.155,
+     "noise": 1,
+     "hours": 8654
+    },
+    "median24": {
+     "days": 362,
+     "mae": 34,
+     "bias": -6,
+     "r": 0.913,
+     "refMean": 127,
+     "negHours": 0.164,
+     "noise": 1,
+     "hours": 8708
+    },
+    "mb6": {
+     "days": 364,
+     "mae": 20,
+     "bias": -8,
+     "r": 0.988,
+     "refMean": 126,
+     "negHours": 0.167,
+     "noise": 6,
+     "hours": 8742
+    },
+    "mb9": {
+     "days": 364,
+     "mae": 21,
+     "bias": -8,
+     "r": 0.986,
+     "refMean": 126,
+     "negHours": 0.165,
+     "noise": 3,
+     "hours": 8739
+    },
+    "mb12": {
+     "days": 364,
+     "mae": 22,
+     "bias": -8,
+     "r": 0.983,
+     "refMean": 126,
+     "negHours": 0.157,
+     "noise": 2,
+     "hours": 8736
+    },
+    "mb24": {
+     "days": 363,
+     "mae": 28,
+     "bias": -8,
+     "r": 0.954,
+     "refMean": 126,
+     "negHours": 0.163,
+     "noise": 1,
+     "hours": 8727
+    }
+   }
+  },
+  "DOR": {
+   "ref": "USGS 14154500 × 1.26",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 352,
+     "mae": 37,
+     "bias": -8,
+     "r": 0.994,
+     "refMean": 382,
+     "negHours": 0.058,
+     "noise": 8,
+     "hours": 8511
+    },
+    "median6": {
+     "days": 353,
+     "mae": 47,
+     "bias": -8,
+     "r": 0.986,
+     "refMean": 381,
+     "negHours": 0.041,
+     "noise": 3,
+     "hours": 8515
+    },
+    "median12": {
+     "days": 354,
+     "mae": 60,
+     "bias": -9,
+     "r": 0.968,
+     "refMean": 381,
+     "negHours": 0.028,
+     "noise": 2,
+     "hours": 8553
+    },
+    "median24": {
+     "days": 357,
+     "mae": 92,
+     "bias": -14,
+     "r": 0.888,
+     "refMean": 378,
+     "negHours": 0.016,
+     "noise": 1,
+     "hours": 8616
+    },
+    "mb6": {
+     "days": 356,
+     "mae": 32,
+     "bias": -9,
+     "r": 0.996,
+     "refMean": 379,
+     "negHours": 0.054,
+     "noise": 12,
+     "hours": 8578
+    },
+    "mb9": {
+     "days": 356,
+     "mae": 35,
+     "bias": -9,
+     "r": 0.994,
+     "refMean": 379,
+     "negHours": 0.035,
+     "noise": 6,
+     "hours": 8581
+    },
+    "mb12": {
+     "days": 357,
+     "mae": 41,
+     "bias": -9,
+     "r": 0.99,
+     "refMean": 378,
+     "negHours": 0.023,
+     "noise": 4,
+     "hours": 8583
+    },
+    "mb24": {
+     "days": 356,
+     "mae": 68,
+     "bias": -9,
+     "r": 0.947,
+     "refMean": 379,
+     "negHours": 0.008,
+     "noise": 2,
+     "hours": 8588
+    }
+   }
+  },
+  "BCL": {
+   "ref": "DET release",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 359,
+     "mae": 187,
+     "bias": 183,
+     "r": 0.992,
+     "refMean": 1570,
+     "negHours": 0.165,
+     "noise": 300,
+     "hours": 8648
+    },
+    "median6": {
+     "days": 359,
+     "mae": 188,
+     "bias": 170,
+     "r": 0.988,
+     "refMean": 1570,
+     "negHours": 0.144,
+     "noise": 168,
+     "hours": 8647
+    },
+    "median12": {
+     "days": 359,
+     "mae": 208,
+     "bias": 120,
+     "r": 0.98,
+     "refMean": 1570,
+     "negHours": 0.101,
+     "noise": 4,
+     "hours": 8665
+    },
+    "median24": {
+     "days": 360,
+     "mae": 369,
+     "bias": 51,
+     "r": 0.938,
+     "refMean": 1569,
+     "negHours": 0.109,
+     "noise": 0,
+     "hours": 8705
+    },
+    "mb6": {
+     "days": 361,
+     "mae": 184,
+     "bias": 182,
+     "r": 0.993,
+     "refMean": 1569,
+     "negHours": 0.225,
+     "noise": 336,
+     "hours": 8685
+    },
+    "mb9": {
+     "days": 360,
+     "mae": 186,
+     "bias": 183,
+     "r": 0.992,
+     "refMean": 1571,
+     "negHours": 0.139,
+     "noise": 253,
+     "hours": 8681
+    },
+    "mb12": {
+     "days": 360,
+     "mae": 191,
+     "bias": 183,
+     "r": 0.99,
+     "refMean": 1571,
+     "negHours": 0.085,
+     "noise": 186,
+     "hours": 8677
+    },
+    "mb24": {
+     "days": 359,
+     "mae": 209,
+     "bias": 183,
+     "r": 0.981,
+     "refMean": 1569,
+     "negHours": 0,
+     "noise": 65,
+     "hours": 8666
+    }
+   }
+  },
+  "BLU": {
+   "ref": "USGS 14161500 × 3.65",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 359,
+     "mae": 62,
+     "bias": -11,
+     "r": 0.983,
+     "refMean": 329,
+     "negHours": 0.054,
+     "noise": 3,
+     "hours": 8648
+    },
+    "median6": {
+     "days": 359,
+     "mae": 67,
+     "bias": -12,
+     "r": 0.971,
+     "refMean": 329,
+     "negHours": 0.053,
+     "noise": 2,
+     "hours": 8647
+    },
+    "median12": {
+     "days": 360,
+     "mae": 74,
+     "bias": -13,
+     "r": 0.954,
+     "refMean": 329,
+     "negHours": 0.051,
+     "noise": 1,
+     "hours": 8665
+    },
+    "median24": {
+     "days": 362,
+     "mae": 81,
+     "bias": -19,
+     "r": 0.932,
+     "refMean": 327,
+     "negHours": 0.049,
+     "noise": 1,
+     "hours": 8705
+    },
+    "mb6": {
+     "days": 361,
+     "mae": 60,
+     "bias": -10,
+     "r": 0.987,
+     "refMean": 328,
+     "negHours": 0.058,
+     "noise": 5,
+     "hours": 8685
+    },
+    "mb9": {
+     "days": 360,
+     "mae": 61,
+     "bias": -11,
+     "r": 0.983,
+     "refMean": 328,
+     "negHours": 0.057,
+     "noise": 3,
+     "hours": 8681
+    },
+    "mb12": {
+     "days": 361,
+     "mae": 64,
+     "bias": -11,
+     "r": 0.977,
+     "refMean": 328,
+     "negHours": 0.055,
+     "noise": 2,
+     "hours": 8677
+    },
+    "mb24": {
+     "days": 360,
+     "mae": 75,
+     "bias": -11,
+     "r": 0.955,
+     "refMean": 328,
+     "negHours": 0.05,
+     "noise": 2,
+     "hours": 8666
+    }
+   }
+  },
+  "FAL": {
+   "ref": "USGS 14150250 × 6.17",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 180,
+     "mae": 77,
+     "bias": -71,
+     "r": 0.966,
+     "refMean": 234,
+     "negHours": 0.033,
+     "noise": 6,
+     "hours": 8650
+    },
+    "median6": {
+     "days": 180,
+     "mae": 77,
+     "bias": -71,
+     "r": 0.961,
+     "refMean": 234,
+     "negHours": 0.024,
+     "noise": 3,
+     "hours": 8649
+    },
+    "median12": {
+     "days": 181,
+     "mae": 78,
+     "bias": -71,
+     "r": 0.956,
+     "refMean": 234,
+     "negHours": 0.012,
+     "noise": 2,
+     "hours": 8667
+    },
+    "median24": {
+     "days": 183,
+     "mae": 77,
+     "bias": -71,
+     "r": 0.95,
+     "refMean": 232,
+     "negHours": 0.006,
+     "noise": 1,
+     "hours": 8707
+    },
+    "mb6": {
+     "days": 182,
+     "mae": 76,
+     "bias": -71,
+     "r": 0.968,
+     "refMean": 233,
+     "negHours": 0.06,
+     "noise": 12,
+     "hours": 8686
+    },
+    "mb9": {
+     "days": 182,
+     "mae": 76,
+     "bias": -70,
+     "r": 0.965,
+     "refMean": 233,
+     "negHours": 0.037,
+     "noise": 7,
+     "hours": 8682
+    },
+    "mb12": {
+     "days": 182,
+     "mae": 76,
+     "bias": -70,
+     "r": 0.963,
+     "refMean": 233,
+     "negHours": 0.025,
+     "noise": 4,
+     "hours": 8678
+    },
+    "mb24": {
+     "days": 182,
+     "mae": 76,
+     "bias": -69,
+     "r": 0.955,
+     "refMean": 233,
+     "negHours": 0.01,
+     "noise": 2,
+     "hours": 8667
+    }
+   }
+  },
+  "CGR": {
+   "ref": "USGS 14159200 × 1.30",
+   "rating": true,
+   "methods": {
+    "current": {
+     "days": 359,
+     "mae": 62,
+     "bias": -27,
+     "r": 0.99,
+     "refMean": 552,
+     "negHours": 0,
+     "noise": 6,
+     "hours": 8649
+    },
+    "median6": {
+     "days": 359,
+     "mae": 66,
+     "bias": -27,
+     "r": 0.987,
+     "refMean": 552,
+     "negHours": 0,
+     "noise": 3,
+     "hours": 8648
+    },
+    "median12": {
+     "days": 360,
+     "mae": 72,
+     "bias": -29,
+     "r": 0.979,
+     "refMean": 551,
+     "negHours": 0,
+     "noise": 1,
+     "hours": 8666
+    },
+    "median24": {
+     "days": 362,
+     "mae": 85,
+     "bias": -32,
+     "r": 0.938,
+     "refMean": 550,
+     "negHours": 0,
+     "noise": 1,
+     "hours": 8706
+    },
+    "mb6": {
+     "days": 362,
+     "mae": 64,
+     "bias": -23,
+     "r": 0.99,
+     "refMean": 550,
+     "negHours": 0.001,
+     "noise": 11,
+     "hours": 8711
+    },
+    "mb9": {
+     "days": 363,
+     "mae": 65,
+     "bias": -23,
+     "r": 0.989,
+     "refMean": 549,
+     "negHours": 0.001,
+     "noise": 6,
+     "hours": 8718
+    },
+    "mb12": {
+     "days": 364,
+     "mae": 67,
+     "bias": -23,
+     "r": 0.987,
+     "refMean": 549,
+     "negHours": 0,
+     "noise": 4,
+     "hours": 8725
+    },
+    "mb24": {
+     "days": 363,
+     "mae": 76,
+     "bias": -23,
+     "r": 0.969,
+     "refMean": 549,
+     "negHours": 0,
+     "noise": 2,
+     "hours": 8737
+    }
+   }
+  }
+ }
+}
