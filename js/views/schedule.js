@@ -178,7 +178,8 @@
       var stt = statusOf(p), id = key + ':' + p.code;
       if (p.error) return '<tr class="sc3-row"><td><span class="light low" title="No data"></span></td><th>' + esc(p.name) + '</th><td colspan="6" class="na">' + esc(p.error) + '</td></tr>';
       var d = p.release24 - p.Q0, ck = checkFor(doc, p), a = ck ? actionOf(ck) : null;
-      var act = a === 'change' ? ' <span class="badge warn" title="12:00 check: off track; re-planned release">noon: ' + fmt(ck.newRelease) + '</span>' : a === 'hold' ? ' <span class="badge plain" title="12:00 check: off the expected path, but the re-plan is within the dead band; recent changes are still taking effect">noon: hold</span>' : '';
+      var act = a === 'revised' ? ' <span class="badge warn" title="' + esc('12:00 check revised the issue: ' + (ck.why || '')) + '">noon: revised</span>' : a === 'watch' ? ' <span class="badge plain" title="12:00 check: off its band, within the re-issue rule">noon: watch</span>' :
+        a === 'change' ? ' <span class="badge warn" title="12:00 check: off track; re-planned release">noon: ' + fmt(ck.newRelease) + '</span>' : a === 'hold' ? ' <span class="badge plain" title="12:00 check: off the expected path, but the re-plan is within the dead band; recent changes are still taking effect">noon: hold</span>' : '';
       var op = !!st.open[id];
       return '<tr class="sc3-row' + (op ? ' open' : '') + '" data-sc3-row="' + esc(id) + '" tabindex="0" aria-expanded="' + op + '"><td><span class="light ' + stt.level + '" title="' + esc(stt.label) + '"></span></td>' +
         '<th>' + esc(p.name) + '</th><td class="mono num">' + fmt(p.Q0) + ' → <b class="sc3-sug">' + fmt(p.release24) + '</b></td>' +
@@ -199,7 +200,8 @@
   function checkLine(doc) {
     var c = doc.check;
     if (!c) return '<span class="hint" title="The daily job checks the schedule against live data at noon">12:00 check not run yet</span>';
-    var off = c.projects.filter(function (x) { return actionOf(x) === 'change'; }).length;
+    var off = c.projects.filter(function (x) { return actionOf(x) === 'change'; }).length, rev = c.projects.filter(function (x) { return x.action === 'revised'; }).length, wat = c.projects.filter(function (x) { return x.action === 'watch'; }).length;
+    if (rev || wat) return '<span title="Watch: off its band, within the re-issue rule. Revised: the issue changed for that project (and its pass-through partner).">12:00 check: ' + [rev ? '<b class="sc3-chg">' + rev + ' revised</b>' : '', wat ? wat + ' watch' : ''].filter(Boolean).join(' · ') + '</span>';
     return '<span title="On track = pool inside its band around where the schedule expected it at noon: max(0.5 ft, one day of the flow band over the pool area), at most 2 ft; Dexter and Big Cliff inside their power pool. The outflow difference is shown but never decides. Off its band: hold if keeping the scheduled release still ends within the band of the target (or the re-plan is within the flow band, max(200 cfs, 15%), of it); change (noon: cfs in the row) only when keeping it would miss the target by more than the band and the re-plan does better.">12:00 check ' + esc(hm(c.at)) + ': ' +
       (off ? '<b class="sc3-chg">' + off + ' change' + (off > 1 ? 's' : '') + '</b>' : 'no changes') + '</span>';
   }
@@ -276,6 +278,35 @@
 
   // ---- Page -----------------------------------------------------------------------------------
 
+  // ---- Twice-weekly issue (data/schedule/issue.json) ----
+  // "Issued Mon Dec 14 · next Thu Dec 17 · revised Wed (GPR, FOS)", the reasons on hover.
+  function wd(date) { return date ? fDay.format(new Date(date + 'T20:00:00Z')).replace(',', '') : ''; }
+  function issueLine(doc) {
+    var iss = st.iss, si = doc && doc.schedule && doc.schedule.issue, date = iss ? iss.date : si && si.date, next = iss ? iss.nextIssue : si && si.next, rv = iss ? iss.revised : si && si.revised;
+    if (!date) return '';
+    var why = rv && rv.why ? Object.keys(rv.why).map(function (k) { return k + ': ' + rv.why[k]; }).join('\n') : '';
+    return '<span class="sc3-iss">Issued ' + esc(wd(date)) + (next ? ' · next ' + esc(wd(next)) : '') +
+      (rv ? ' · <b class="sc3-rev" tabindex="0" title="' + esc('Revised ' + rv.day + (why ? ':\n' + why : '')) + '">revised ' + esc(rv.day) + (rv.codes && rv.codes.length ? ' (' + esc(rv.codes.join(', ')) + ')' : '') + '</b>' : '') + '</span>';
+  }
+  // The issue's release changes, one block per day of its cover; today marked, past days dimmed, "no changes" days kept.
+  function changesHTML() {
+    var iss = st.iss;
+    if (!iss || !iss.cover || !iss.changesByDay) return '';
+    var td = today(), rv = iss.revised, revCodes = rv && rv.codes || [], h = '', past = [], pastN = 0;
+    for (var t = iss.cover.from; t < iss.cover.to; t += 24 * HOUR) {
+      var key = fDate.format(new Date(t + 12 * HOUR)), list = iss.changesByDay[key] || [], cls = key === td ? ' today' : key < td ? ' past' : '';
+      if (key < td) { past.push(wd(key).slice(0, 3)); pastN += list.length; }
+      h += '<div class="sc3-day' + cls + '"><div class="sc3-dh">' + esc(day(t + 12 * HOUR)) + (key === td ? ' <span class="hint">today</span>' : '') + '</div>' +
+        (list.length ? '<ul>' + list.map(function (c) {
+          var r = revCodes.indexOf(c.code) >= 0 && rv && key >= rv.date;
+          return '<li class="mono' + (r ? ' rev' : '') + '"' + (r ? ' title="Revised ' + esc(rv.day) + '"' : '') + '><b>' + esc(c.code) + '</b> ' + hm(c.from) + '–' + hm(c.to) + ' · ' + fmt(c.q0) + ' → ' + fmt(c.q1) + ' cfs</li>';
+        }).join('') + '</ul>' : '<p class="hint">no changes</p>') + '</div>';
+    }
+    // Phone: the past days fold into one line ("Mon–Tue: 5 changes ▸") that opens them.
+    var pl = past.length ? '<button type="button" class="sc3-pastl" data-sc3-past aria-expanded="' + !!st.showPast + '">' + esc(past[0] + (past.length > 1 ? '–' + past[past.length - 1] : '')) + ': ' + pastN + ' change' + (pastN === 1 ? '' : 's') + ' ' + (st.showPast ? '▾' : '▸') + '</button>' : '';
+    return '<div class="sc3-days' + (st.showPast ? ' show-past' : '') + '" aria-label="Release changes by day">' + pl + h + '</div>';
+  }
+
   function render() {
     if (!st.el) return;
     var body = st.el.querySelector('.view-body'), h = '';
@@ -284,9 +315,10 @@
     else if (!doc) h += '<p class="na loading">Loading today’s schedule…</p>';
     else {
       var s = doc.schedule, isToday = doc.date === today();
-      h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3><span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + (isToday ? '' : ' — not today’s; the next is issued at 00:00') + '</span>' +
+      var il = issueLine(doc);
+      h += '<div class="sc3-head"><h3>Suggested releases · ' + esc(day(s.t0)) + '</h3>' + (il || '<span class="hint">issued ' + esc(hm(Date.parse(doc.issuedAt))) + '</span>') + (isToday ? '' : '<span class="hint"> — not today’s</span>') +
         '<span class="sc3-sep">·</span>' + checkLine(doc) + scoreLine() + (wyInfo(s) ? '<span class="sc3-sep">·</span>' + wySpan(wyInfo(s), 'Water supply ' + wyInfo(s).year + ': ') : '') + '</div>';
-      h += summaryHTML(s, doc, 'i');
+      h += changesHTML() + summaryHTML(s, doc, 'i');
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
     h += '<details class="sc2-sec"' + (st.live || st.liveBusy ? ' open' : '') + '><summary>Options · recompute from live data</summary>' + liveControls() +
@@ -300,6 +332,8 @@
     H.http.fetchJson('data/schedule/latest.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }, 15000, 1)
       .then(function (j) { st.issued = j; st.issuedErr = null; }, function (e) { st.issuedErr = /404/.test(e.message) ? 'not published yet' : e.message; })
       .then(render);
+    H.http.fetchJson('data/schedule/issue.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }, 15000, 1)
+      .then(function (j) { st.iss = j; }, function () { st.iss = null; }).then(render);
     if (H.scheduleScores) H.scheduleScores.load().then(function (j) { st.scores = j; }, function () { st.scores = null; }).then(render);
     H.http.fetchJson('data/schedule/backtest.json?t=' + Math.floor(Date.now() / 3600000), {}, 15000, 1)
       .then(function (j) { st.back = j; }, function () { st.back = null; }).then(render);
@@ -316,6 +350,7 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-sc3-past]')) { st.showPast = !st.showPast; render(); return; }
       var row = e.target.closest && e.target.closest('[data-sc3-row]');
       if (row) { toggleRow(row); return; }
       var b = e.target.closest && e.target.closest('[data-sc2]');

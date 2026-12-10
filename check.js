@@ -2113,6 +2113,39 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scores temp: a year of daily temperature grades for the 13 dams (Detroit inside its band ~46% of days; Fern Ridge warmer than its inflow ~93% of in-season days); no 2006 TMDL grades left');
 }
 
+// ---- Schedule tab: twice-weekly issue line, day-by-day change list, noon watch / revised (js/views/schedule.js) ----
+{
+  const src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const body = src.slice(src.indexOf('  // ---- Twice-weekly issue'), src.indexOf('  function render() {'));
+  const TZ = 'America/Los_Angeles', HOUR = 3600e3, Hm = 3600e3, mon = Date.parse('2026-12-14T08:00:00Z');
+  const fDay = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }), fHM = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const fDate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const rv = { date: '2026-12-16', day: 'Wed', codes: ['GPR', 'FOS'], why: { GPR: 'pool 2.6 ft above the plan', FOS: 'with Green Peter (pass-through)' } };
+  const c = (code, d, h0, h1, q0, q1) => ({ code, from: mon + (d * 24 + h0) * Hm, to: mon + (d * 24 + h1) * Hm, q0, q1 });
+  const iss = { date: '2026-12-14', nextIssue: '2026-12-17', cover: { from: mon, to: mon + 4 * 24 * Hm }, revised: rv,
+    changesByDay: { '2026-12-14': [c('LOP', 0, 6, 9.5, 1300, 2000)], '2026-12-16': [c('GPR', 2, 13, 16, 1200, 900), c('FRN', 2, 9, 10, 131, 250)] } };
+  const mk = (st, todayKey) => new Function('st', 'esc', 'fmt', 'fDay', 'fDate', 'HOUR', 'today', 'day', 'hm', body + '\nreturn { issueLine: issueLine, changesHTML: changesHTML, wd: wd };')(
+    st, (x) => String(x), (v) => Number(v).toLocaleString('en-US'), fDay, fDate, HOUR, () => todayKey, (t) => fDay.format(new Date(t)), (t) => fHM.format(new Date(t)).replace(/^24/, '00'));
+  const W = mk({ iss }, '2026-12-16'), il = W.issueLine({ schedule: {} }), ch = W.changesHTML();
+  const days = ch.match(/<div class="sc3-day[^"]*">/g) || [];
+  check(/^<span class="sc3-iss">Issued Mon Dec 14 · next Thu Dec 17 · <b class="sc3-rev" tabindex="0" title="Revised Wed:\nGPR: pool 2\.6 ft above the plan\nFOS: with Green Peter \(pass-through\)">revised Wed \(GPR, FOS\)<\/b><\/span>$/.test(il) &&
+    mk({ iss: null }, '2026-12-16').issueLine({ schedule: { issue: { date: '2026-12-14', next: '2026-12-17', revised: null } } }) === '<span class="sc3-iss">Issued Mon Dec 14 · next Thu Dec 17</span>' && mk({ iss: null }, 'x').issueLine({ schedule: {} }) === '',
+    'schedule weekly: header "Issued Mon Dec 14 · next Thu Dec 17 · revised Wed (GPR, FOS)", the revision in amber with its reasons on hover; from the day file when issue.json is missing');
+  const W2 = mk({ iss, showPast: true }, '2026-12-16').changesHTML();
+  check(/^<div class="sc3-days" aria-label="Release changes by day"><button type="button" class="sc3-pastl" data-sc3-past aria-expanded="false">Mon–Tue: 1 change ▸<\/button>/.test(ch) &&
+    /^<div class="sc3-days show-past"[^>]*><button[^>]*aria-expanded="true">Mon–Tue: 1 change ▾<\/button>/.test(W2) && mk({ iss }, '2026-12-14').changesHTML().indexOf('sc3-pastl') < 0 &&
+    /@media \(max-width: 640px\) \{[^}]*\}\s*\.sc3-days:not\(\.show-past\) \.sc3-day\.past \{ display: none; \}/.test(css),
+    'schedule weekly: on a phone the past days fold into one line, "Mon–Tue: 1 change ▸", that opens them');
+  check(days.length === 4 && days[0] === '<div class="sc3-day past">' && days[2] === '<div class="sc3-day today">' && days[3] === '<div class="sc3-day">' &&
+    /<li class="mono"><b>LOP<\/b> 06:00–09:30 · 1,300 → 2,000 cfs<\/li>/.test(ch) && /<li class="mono rev" title="Revised Wed"><b>GPR<\/b> 13:00–16:00 · 1,200 → 900 cfs<\/li>/.test(ch) && /<li class="mono"><b>FRN<\/b>/.test(ch) &&
+    (ch.match(/<p class="hint">no changes<\/p>/g) || []).length === 2 && mk({ iss: null }, 'x').changesHTML() === '' &&
+    /h \+= changesHTML\(\) \+ summaryHTML\(s, doc, 'i'\);/.test(src) && /data\/schedule\/issue\.json/.test(src) && /\.sc3-day\.past \{ opacity: 0\.5; \}/.test(css) && /\.sc3-day\.today \{ border-color: var\(--amber\); \}/.test(css),
+    'schedule weekly: one block per day of the issue (past dimmed, today marked), each change "LOP 06:00–09:30 · 1,300 → 2,000 cfs", revised projects amber from the revision day, "no changes" days kept; above the project table');
+  check(/a === 'revised' \? ' <span class="badge warn" title="' \+ esc\('12:00 check revised the issue: '/.test(src) && /a === 'watch' \? ' <span class="badge plain" title="12:00 check: off its band, within the re-issue rule">noon: watch<\/span>'/.test(src) &&
+    /12:00 check: ' \+ \[rev \? '<b class="sc3-chg">' \+ rev \+ ' revised<\/b>' : '', wat \? wat \+ ' watch' : ''\]/.test(src),
+    'schedule weekly: the 12:00 check shows "noon: watch" (plain) or "noon: revised" (amber, reason on hover) in the row, and "12:00 check: 2 revised · 1 watch" in the header');
+}
+
 // ---- Schedule tab: conservation-season designation and water-temperature deviation (js/views/schedule.js) ----
 {
   const src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
