@@ -147,20 +147,32 @@
    * Returns { a, c, b (segment hours), ok (hold >= 0), at(tau) }.
    */
   function profile(Q0, Qp, Qend, rm, H) {
-    var a = rm.time(Q0, Qp), b = rm.time(Qp, Qend), c = H - a - b;
+    var a = rm.time(Q0, Qp, 0), b = tailTime(rm, Qp, Qend, H), c = H - a - b;
+    // A time-aware model: the closing ramp starts on a whole hour (its hours are clock hours, as the limits are), so
+    // it may reach Qend a little before H and hold it.
+    var ts = rm.timed ? Math.floor(H - b + 1e-9) : a + c;
+    if (rm.timed) c = ts - a;
     return {
       a: a, b: b, c: c, ok: c >= -1e-9,
       at: function (tau) {
-        if (tau <= a) return a ? rm.along(Q0, Qp, tau) : Qp;
-        if (tau <= a + c) return Qp;
-        return rm.along(Qp, Qend, tau - a - c);
+        if (tau <= a) return a ? rm.along(Q0, Qp, tau, 0) : Qp;
+        if (tau <= ts) return Qp;
+        return rm.along(Qp, Qend, tau - ts, ts);
       }
     };
+  }
+  // Hours of the closing ramp q -> Qend that arrives at H. A time-aware model (ramps.js timed()) depends on when the
+  // ramp starts (H − its own length): a few fixed-point steps.
+  function tailTime(rm, q, Qend, H) {
+    if (!rm.timed) return rm.time(q, Qend);
+    var b = rm.time(q, Qend, Math.max(0, H));
+    for (var i = 0; i < 4; i++) { var nb = rm.time(q, Qend, Math.max(0, H - b)); if (Math.abs(nb - b) < 0.05) { b = nb; break; } b = nb; }
+    return b;
   }
 
   // Ramp from Q0 toward Qend for the whole window at the allowed rate (used when ramps alone exceed it).
   function bestRampProfile(Q0, Qend, rm) {
-    return { a: null, b: null, c: null, ok: false, at: function (tau) { return rm.along(Q0, Qend, tau); } };
+    return { a: null, b: null, c: null, ok: false, at: function (tau) { return rm.along(Q0, Qend, tau, 0); } };
   }
 
   /*
@@ -202,12 +214,12 @@
   // Feasible plateau range where the hold segment is >= 0 (null if the ramps alone exceed H).
   // Gage-height ramps: found by bisection inside the rating's flow range.
   function plateauRange(Q0, Qend, rm, H) {
-    if (rm.time(Q0, Qend) > H + 1e-9) return null;
+    if (rm.time(Q0, Qend, 0) > H + 1e-9) return null;
     if (rm.linear) {
       var ru = rm.ru, rd = rm.rd;
       return { lo: (Q0 / rd + Qend / ru - H) / (1 / rd + 1 / ru), hi: (H + Q0 / ru + Qend / rd) / (1 / ru + 1 / rd) };
     }
-    var span = function (q) { return rm.time(Q0, q) + rm.time(q, Qend); };
+    var span = function (q) { return rm.time(Q0, q, 0) + tailTime(rm, q, Qend, H); };
     var solve = function (a, b, up) {   // span(a) <= H; find the limit toward b
       if (span(b) <= H) return b;
       for (var i = 0; i < 60; i++) { var m = (a + b) / 2; if (span(m) <= H) a = m; else b = m; }
@@ -281,7 +293,7 @@
     if (!range) {
       status = 'ramp-window';
       prof = bestRampProfile(Q0, Qend, rm);
-      var need = rm.time(Q0, Qend);
+      var need = rm.time(Q0, Qend, 0);
       messages.push('Ramping from ' + fmt(Q0) + ' to ' + fmt(Qend) + ' cfs alone takes ' + fmt(need, 2) + ' hr, longer than the ' + fmt(Hh, 2) + ' hr window. Showing the best achievable profile: ramp toward ' + fmt(Qend) + ' cfs for the whole window.');
     } else {
       var lo = Math.max(Qmin, range.lo), hi = Math.min(Qmax, range.hi);
@@ -431,7 +443,7 @@
       outs.forEach(function (O) {
         var S = S0, E = E0, prevE = E0, prevG = g0, cross = null, oot = null, pts = [{ t: t0, E: E0 }];
         for (var i = 0; i < n; i++) {
-          var tauM = (i + 0.5) * dt, tm = t0 + tauM * HOUR, q = rm ? rm.along(Q0, O, tauM) : O;
+          var tauM = (i + 0.5) * dt, tm = t0 + tauM * HOUR, q = rm ? rm.along(Q0, O, tauM, 0) : O;
           S += (Iat(tm) - q) * AF_PER_CFS_HR * dt;
           var t = t0 + (i + 1) * dt * HOUR;
           try { E = rt.elev(S); } catch (e) { oot = t; E = null; break; }
