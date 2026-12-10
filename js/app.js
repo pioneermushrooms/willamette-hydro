@@ -610,7 +610,7 @@
     if (!def) return (roRt[code] = { error: 'no rating' });
     roRt[code] = { loading: true };
     H.ratings.load(def).then(function (en) { roRt[code] = en.data && en.data.kind === '1d' ? { xs: en.data.xs, ys: en.data.ys } : { error: 'shape' }; },
-      function () { roRt[code] = { error: 'failed' }; }).then(function () { renderBalance(); renderSnow(); });
+      function () { roRt[code] = { error: 'failed' }; }).then(function () { renderBalance(); renderSnow(); if (H.inflowSmooth && H.inflowSmooth.BEST[code]) renderList(); });
     return roRt[code];
   }
   // { CODE: { code, area, o, pack } } for every basin with a weather series, or null.
@@ -1417,11 +1417,27 @@
     return null;
   }
 
+  // Steadier inflow where USACE's is noisy (js/inflowsmooth.js BEST: Big Cliff 12-h median, Dorena 6-h mass balance):
+  // the latest smoothed value { t, v, note } for the board, or null (other dams, or the storage rating still loading).
+  var smCache = {};
+  function smoothInflow(p, d) {
+    var S = H.inflowSmooth, m = S && S.BEST[p.code];
+    if (!m || !d || !d.inflow) return null;
+    var rt = null;
+    if (m.method === 'massBalance') { rt = roRating(p.code); if (!rt || !rt.xs) return null; }   // the board redraws when the rating arrives
+    var key = p.code + '|' + (state.snap && state.snap.fetchedAt), c = smCache[p.code];
+    if (!c || c.key !== key) {
+      var now = Date.now(), s = S.best(p.code, { inflow: d.inflow, out: outOf(d), elev: poolOf(d) }, rt, now - 6 * HOUR, now), l = s && H.latest(s);
+      c = smCache[p.code] = { key: key, v: l ? { t: l.t, v: l.v, note: 'smoothed (' + m.hours + '-h ' + (m.method === 'median' ? 'median' : 'mass balance') + ')' } : null };
+    }
+    return c.v;
+  }
+
   function renderList() {
     var none = '<span class="na">—</span>';
     if (state.snap) { loadOest(); loadTempTargets(); }
     setHTML($('#res-list'), H.projects.map(function (p) {
-      var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn = d && H.latest(d.inflow);
+      var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn0 = d && H.latest(d.inflow), sm = smoothInflow(p, d), inn = sm || inn0;
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
@@ -1430,10 +1446,10 @@
           gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt(r.v, 1) + ' ft today') : '') +
         rateCell(d && poolOf(d)) +
         (oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
-          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
+          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
+        netCell(inn, out, sm && sm.note) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -1539,12 +1555,12 @@
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
   // Net = inflow − outflow (+ filling, − drafting); coloured past the divergence threshold; old when inflow or outflow is.
-  function netCell(inn, out) {
+  function netCell(inn, out, note) {
     if (!inn || !out) return cell('<span class="na">—</span>');
     var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit();
     var cls = old ? 'is-stale' : Math.abs(n) >= lim ? (n > 0 ? 'net-up' : 'net-dn') : '';
     return cell(signed(n, 0), cls,
-      'Inflow ' + fmt(inn.v, 0) + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
+      'Inflow ' + fmt(inn.v, 0) + (note ? ', ' + note + ',' : '') + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
   }
 
   // Pool rate of change, ft/hr (fitted over the last 6 h; js/data.js poolRate).

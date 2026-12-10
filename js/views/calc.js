@@ -960,11 +960,20 @@
   }
 
   // Mounted by the Tools page (js/views/tools.js) into its card grid, for one project.
+  // host (optional): an element holding [data-calc-slot="whatif|plan|vol"] slots; the three cards move into them and the
+  // host becomes the root for lookups and events (the Tools page's sections).
   H.calc = {
-    mount: function (el, code) {
+    mount: function (el, code, host) {
       st.el = st.root = el;
       if (byCode[code]) { if (code !== st.code) { st.plan = null; st.rule = null; st.qminEdited = false; } st.code = code; }
       render();
+      if (host) {
+        ['whatif', 'plan', 'vol'].forEach(function (x) {
+          var slot = host.querySelector('[data-calc-slot="' + x + '"]'), c = el.querySelector('#calc-' + x);
+          if (slot && c) slot.appendChild(c);
+        });
+        st.el = host;
+      }
       bind();
       loadRating();
       loadTarget();

@@ -4,6 +4,8 @@
  * opening ↔ flow, spillway free flow, gauge stage ↔ flow) from js/ratings.js; the planner cards (level at a time,
  * target by a time, volume · flow · time) from js/views/calc.js, mounted into the same grid.
  * Each card: inputs, one answer, Show graph / Show table (collapsed). Sources and method in the card's "i" tooltip.
+ * Layout: a two-line site picker; the now line holds the one pool value every card uses; the cards sit in sections by
+ * objective (Release, River, Volume | Pool), collapsible and remembered per browser, two columns on wide screens.
  */
 (function (root) {
   'use strict';
@@ -22,7 +24,9 @@
     ['Santiam', [['North', ['DET', 'BCL'], []], ['South', ['GPR', 'FOS'], []]]]
   ];
   var KEY = 'wvhd:tools-site';
-  var st = { el: null, sel: 'LOP', open: {}, in: {}, ent: {}, gq: null, gop: null, gn: 1, gmode: 'flow', gsrc: null, gkey: null, gE: null, stg: {} };
+  var st = { el: null, sel: 'LOP', open: {}, in: {}, ent: {}, gq: null, gop: null, gn: 1, gmode: 'flow', gsrc: null, gkey: null, pool: null, stg: {}, saved: {} };
+  // The pool every card uses: the one typed in the now line, else the live pool (ft) or null.
+  function poolNow() { if (st.pool != null && isFinite(st.pool)) return st.pool; var v = nowVals(); return v && v.pool ? +v.pool.v.toFixed(2) : null; }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -54,8 +58,14 @@
     if (!v) return '<p class="tl-now mono"><b class="tl-nm">' + esc(p.name) + '</b> · <span class="na">no live data</span></p>';
     var net = v.inn && v.out ? v.inn.v - v.out.v : null, t = (v.pool || v.out || v.inn).t;
     return '<p class="tl-now mono"><b class="tl-nm">' + esc(p.name) + '</b> · in (6-h avg) ' + liveVal(v.inn, v.inn && fmt(v.inn.v)) + ' · out ' + liveVal(v.out, v.out && fmt(v.out.v)) +
-      ' · net ' + (net == null ? '<b>—</b>' : '<b class="' + (net > 0 ? 'up' : net < 0 ? 'dn' : '') + '">' + signed(net) + '</b>') + ' cfs · pool ' + liveVal(v.pool, v.pool && fmt(v.pool.v, 1)) + ' ft' +
-      (v.rule ? ' · rule ' + fmt(v.rule.v, 1) + ' ft' : '') + ' (' + fHM.format(new Date(t)) + ')</p>';
+      ' · net ' + (net == null ? '<b>—</b>' : '<b class="' + (net > 0 ? 'up' : net < 0 ? 'dn' : '') + '">' + signed(net) + '</b>') + ' cfs · pool ' + poolField(v) + ' ft' +
+      (v.rule ? ' · rule ' + fmt(v.rule.v, 1) + ' ft' : '') + ' (' + fHM.format(new Date(t)) + ')<span class="tl-saved" data-tl-saved></span></p>';
+  }
+  // The pool field: live pool, or the value typed (used by every card); "live …" puts the live value back.
+  function poolField(v) {
+    var live = v && v.pool ? v.pool.v : null, typed = st.pool != null && isFinite(st.pool);
+    return '<input class="tl-pool' + (typed ? ' typed' : '') + '" data-tl-pool inputmode="decimal" aria-label="Pool for the cards (ft)" title="Pool used by every card; type another to try it" value="' +
+      (typed ? st.pool : live != null ? live.toFixed(2) : '') + '">' + (typed && live != null ? ' <button type="button" class="tl-b" data-tl-pool-live title="Back to the live pool">live ' + fmt(live, 2) + '</button>' : '');
   }
 
   // ---- Ratings ---------------------------------------------------------------------------------------------
@@ -129,16 +139,16 @@
     title: 'Pool ↔ storage', xs: ['graph', 'table'],
     info: function () { return 'CWMS elevation–storage and elevation–area ratings (' + esc(st.sel) + '), linear between points.'; },
     defs: function () { return [R.cwmsDefs('storage', st.sel)[0], R.cwmsDefs('area', st.sel)[0] || null]; },
-    body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('stE', st.in.stMode === 'stor' ? 'Storage (ac-ft)' : 'Pool (ft)', st.in.stE != null ? st.in.stE : v && v.pool ? v.pool.v.toFixed(2) : '') + seg('stMode', [['elev', '→ storage'], ['stor', '← from storage']], st.in.stMode || 'elev') + '</div>'; },
+    body: function () { return '<div class="tl-in">' + (st.in.stMode === 'stor' ? inp('stE', 'Storage (ac-ft)', st.in.stE) : '') + seg('stMode', [['elev', 'pool → storage'], ['stor', 'storage → pool']], st.in.stMode || 'elev') + '</div>'; },
     calc: function () {
       var ds = C.stor.defs(), s = rating(ds[0], 'stor'), a = rating(ds[1], 'stor');
       if (!s) return { msg: ratingErr(ds[0]) ? 'Rating unavailable: ' + ratingErr(ds[0]) : 'Loading rating…' };
-      var x = num('stE'); if (x == null) { var v = nowVals(); x = v && v.pool ? +v.pool.v.toFixed(2) : null; }
-      if (x == null) return { msg: 'Enter a value.', ents: [s, a] };
-      var d = s.data, rev = st.in.stMode === 'stor', e = rev ? inverse(d, x) : x, sv = rev ? x : interp(d, x);
+      var rev = st.in.stMode === 'stor', x = rev ? num('stE') : poolNow();
+      if (x == null) return { msg: rev ? 'Enter a storage.' : 'Enter a pool (top line).', ents: [s, a] };
+      var d = s.data, e = rev ? inverse(d, x) : x, sv = rev ? x : interp(d, x);
       if (e == null || sv == null || !isFinite(sv)) return { msg: 'Outside the rating (' + fmt(d.xs[0], 1) + '–' + fmt(d.xs[d.xs.length - 1], 1) + ' ft).', ents: [s, a] };
       var ar = a && a.data && a.data.xs ? interp(a.data, e) : null;
-      return { html: rev ? 'Pool <b>' + fmt(e, 2) + ' ft</b>' : '<b>' + fmt(sv) + ' ac-ft</b>' + (ar != null && isFinite(ar) ? ' · area ' + fmt(ar) + ' ac' : ''), x: e, y: sv, d: d, ents: [s, a] };
+      return { html: rev ? 'Pool <b>' + fmt(e, 2) + ' ft</b>' : fmt(e, 2) + ' ft → <b>' + fmt(sv) + ' ac-ft</b>' + (ar != null && isFinite(ar) ? ' · area ' + fmt(ar) + ' ac' : ''), x: e, y: sv, d: d, ents: [s, a] };
     },
     graph: function (r) { return miniChart([{ xs: r.d.xs, ys: r.d.ys }], { x: r.x, y: r.y }, 'pool (ft)', 'ac-ft'); },
     table: function (r) { var d = r.d, i = R.nearestIndex(d.xs, r.x); return miniTable(['Pool ft', 'Storage ac-ft'], d.xs.map(function (x, k) { return [fmt(x, 2), fmt(d.ys[k])]; }), i, st.sel + '-elev-storage.csv'); },
@@ -150,17 +160,17 @@
     title: 'Spillway free flow', xs: ['graph', 'table'],
     info: function () { return 'CWMS free-flow spillway rating (' + esc(st.sel) + '-Spillway): flow over the crest with the gates fully out of the water.'; },
     def: function () { return R.cwmsDefs('outlet', st.sel).filter(function (d) { return d.key === 'spillway'; })[0] || null; },
-    body: function () { var v = nowVals(); return '<div class="tl-in">' + inp('spE', 'Pool (ft)', st.in.spE != null ? st.in.spE : v && v.pool ? v.pool.v.toFixed(2) : '') + '</div>'; },
+    body: function () { return ''; },
     calc: function () {
-      var def = C.spill.def(), e = rating(def, 'spill');
+      var def = C.spill.def(), e = rating(def, 'gate');   // shown on the gate card's "Spillway (free)" tab
       if (!def) return { msg: 'No free-flow spillway rating.' };
       if (!e) return { msg: ratingErr(def) ? 'Rating unavailable: ' + ratingErr(def) : 'Loading rating…' };
-      var d = e.data, x = num('spE'); if (x == null) { var v = nowVals(); x = v && v.pool ? +v.pool.v.toFixed(2) : null; }
+      var d = e.data, x = poolNow();
       var crest = null; for (var i = 0; i < d.ys.length; i++) if (d.ys[i] > 0) { crest = d.xs[Math.max(0, i - 1)]; break; }
-      if (x == null) return { msg: 'Enter a pool.', ents: [e] };
+      if (x == null) return { msg: 'Enter a pool (top line).', ents: [e] };
       var q = x < d.xs[0] ? 0 : x > d.xs[d.xs.length - 1] ? null : interp(d, x);
       if (q == null) return { msg: 'Above the rating (' + fmt(d.xs[d.xs.length - 1], 1) + ' ft).', ents: [e] };
-      return { html: '<b>' + fmt(q) + ' cfs</b>' + (crest != null ? ' · crest ' + fmt(crest, 1) + ' ft' : ''), x: x, y: q, d: d, ents: [e] };
+      return { html: 'Free flow at ' + fmt(x, 2) + ' ft → <b>' + fmt(q) + ' cfs</b>' + (crest != null ? ' · crest ' + fmt(crest, 1) + ' ft' : ''), x: x, y: q, d: d, ents: [e] };
     },
     graph: function (r) { return miniChart([{ xs: r.d.xs, ys: r.d.ys }], { x: r.x, y: r.y }, 'pool (ft)', 'cfs'); },
     table: function (r) { return miniTable(['Pool ft', 'Flow cfs'], r.d.xs.map(function (x, k) { return [fmt(x, 2), fmt(r.d.ys[k])]; }), R.nearestIndex(r.d.xs, r.x), st.sel + '-spillway.csv'); },
@@ -208,6 +218,8 @@
   // Regulating outlets / sluice first (the day-to-day structures), spillway gates last.
   function gateDefs() { var ds = R.cwmsDefs('outlet', st.sel).filter(function (d) { return d.o && /Opening/.test(d.id); }); return ds.filter(function (d) { return d.key !== 'spillwayGated'; }).concat(ds.filter(function (d) { return d.key === 'spillwayGated'; })); }
   function gateDef() { var ds = gateDefs(); return ds.filter(function (d) { return d.key === st.gkey; })[0] || ds[0] || null; }
+  // The free (ungated) spillway is the gate card's last tab.
+  function freeOn() { return st.gkey === 'spillFree' && !!C.spill.def(); }
   function gInfo() { var d = gateDef(); return d ? R.gateInfo(d.key, st.sel) : { n: null, total: false }; }
   function gN() { var g = gInfo(); return g.total ? 1 : Math.max(1, Math.min(g.n || 12, st.gn || 1)); }
   function gateWord(n) { return n === 1 ? 'gate' : 'gates'; }
@@ -223,12 +235,13 @@
         'Gage change from the USGS rating below the dam.' + (cites.length ? '<br>' + cites.join('<br>') : '');
     },
     body: function () {
-      var ds = gateDefs(), d = gateDef(), g = gInfo(), n = gN(), v = nowVals();
-      if (!ds.length) return '<p class="na">No gated outlet rating published.</p>';
-      var chips = ds.length > 1 ? '<div class="tl-in tl-chips">' + seg('gkey', ds.map(function (x) { var gi = R.gateInfo(x.key, st.sel); return [x.key, (SHORT[x.key] || x.label) + (gi.n && !gi.total ? ' (' + gi.n + ')' : '')]; }), d.key) + '</div>' : '';
+      var ds = gateDefs(), d = gateDef(), g = gInfo(), n = gN(), v = nowVals(), free = !!C.spill.def();
+      if (!ds.length && !free) return '<p class="na">No outlet rating published.</p>';
+      var tabs = ds.map(function (x) { var gi = R.gateInfo(x.key, st.sel); return [x.key, (SHORT[x.key] || x.label) + (gi.n && !gi.total ? ' (' + gi.n + ')' : '')]; }).concat(free ? [['spillFree', 'Spillway (free)']] : []);
+      var chips = tabs.length > 1 ? '<div class="tl-in tl-chips">' + seg('gkey', tabs, freeOn() || !d ? 'spillFree' : d.key) + '</div>' : '';
+      if (freeOn() || !d) return chips;
       var gsel = g.total ? '<span class="tl-fixed">all</span>' : g.n === 1 ? '<span class="tl-fixed">1</span>' : '<input data-tl-in="gn" inputmode="numeric" value="' + n + '" style="width:3.5em">';
-      var e = st.gE != null ? st.gE : v && v.pool ? +v.pool.v.toFixed(2) : '';
-      return chips + '<div class="tl-in">' + inp('gE', 'Pool (ft)', e) + '<label class="tl-f">Gates' + gsel + '</label>' + seg('gmode', [['flow', 'flow → opening'], ['open', 'opening → flow']], st.gmode) +
+      return chips + '<div class="tl-in"><label class="tl-f">Gates' + gsel + '</label>' + seg('gmode', [['flow', 'flow → opening'], ['open', 'opening → flow']], st.gmode) +
         (st.gmode === 'open' ? inp('gop', 'Opening (ft)', st.gop) : inp('gq', 'Flow (cfs)', st.gq)) + '</div>' +
         (v && (v.inn || v.out) ? '<div class="tl-btns">' + (v.inn ? '<button type="button" class="tl-b act" data-tl-gmatch="in" title="Opening that passes the current inflow at the current pool">Match inflow ' + fmt(v.inn.v) + '</button>' : '') +
           (v.out ? '<button type="button" class="tl-b act" data-tl-gmatch="out" title="Opening that passes today’s total release through this outlet">Use current out ' + fmt(v.out.v) + '</button>' +
@@ -236,13 +249,13 @@
             '<button type="button" class="tl-b act" data-tl-gmatch="max-down" title="Largest decrease allowed in the next hour">Max down</button>' : '') + '</div>' : '');
     },
     calc: function () {
+      if (freeOn() || (!gateDef() && C.spill.def())) return C.spill.calc();
       var def = gateDef();
       if (!def) return { msg: '' };
       var e = rating(def, 'gate');
       if (!e) return { msg: ratingErr(def) ? 'Rating unavailable: ' + ratingErr(def) : 'Loading rating…' };
-      var d = e.data, g = gInfo(), n = gN(), E = st.gE != null && isFinite(st.gE) ? st.gE : null, who = g.total ? 'all gates' : n + ' ' + gateWord(n);
-      if (E == null) { var v0 = nowVals(); E = v0 && v0.pool ? +v0.pool.v.toFixed(2) : null; }
-      if (E == null) return { msg: 'Enter a pool.', ents: [e] };
+      var d = e.data, g = gInfo(), n = gN(), E = poolNow(), who = g.total ? 'all gates' : n + ' ' + gateWord(n);
+      if (E == null) return { msg: 'Enter a pool (top line).', ents: [e] };
       var cap = R.gateCalc(d, E, n, 'flow', null, g.total);
       if (cap.out === 'no-curve' || cap.qMaxAll == null) return { msg: fmt(E, 1) + ' ft is outside the rating.', ents: [e] };
       var full = 'Full open ' + fmt(cap.qMaxAll) + ' cfs (' + fmt(cap.oMax, 1) + ' ft)', curve = R.openingCurve(d, E);
@@ -265,15 +278,17 @@
       return Object.assign(base, { html: lead + ' → ' + who + ' at <b>' + fmt(rq.opening, 2) + ' ft</b>' + (n > 1 && !g.total ? ' each' : ''), sub: full + ctxLines(q), op: rq.opening, q: q });
     },
     graph: function (r) {
+      if (!r.curve) return C.spill.graph(r);
       var c = r.curve, lines = [];
       for (var k = 1; k <= (r.g.total ? 1 : Math.max(r.n, 1)); k++) lines.push({ xs: c.o, ys: c.q.map(function (v) { return v * (r.g.total ? 1 : k); }), faint: k !== r.n });
       return miniChart(lines, r.op != null ? { x: r.op, y: r.q } : null, 'opening per gate (ft)', 'cfs');
     },
     table: function (r) {
+      if (!r.curve) return C.spill.table(r);
       var c = r.curve, k = r.g.total ? 1 : r.n, i = r.op != null ? R.nearestIndex(c.o, r.op) : -1;
       return miniTable(['Opening ft', (r.g.total ? 'All gates' : k + ' ' + gateWord(k)) + ' cfs'], c.o.map(function (o, j) { return [fmt(o, 2), fmt(c.q[j] * k)]; }), i, st.sel + '-' + gateDef().key + '-at-' + r.E + 'ft.csv');
     },
-    csv: function (r) { var c = r.curve, k = r.g.total ? 1 : r.n; return [['Opening ft', 'Flow cfs (' + k + ' gates, ' + r.E + ' ft)'], c.o.map(function (o, j) { return [o, c.q[j] * k]; })]; }
+    csv: function (r) { if (!r.curve) return C.spill.csv(r); var c = r.curve, k = r.g.total ? 1 : r.n; return [['Opening ft', 'Flow cfs (' + k + ' gates, ' + r.E + ' ft)'], c.o.map(function (o, j) { return [o, c.q[j] * k]; })]; }
   };
   // "Max up" / "Max down": the largest change in the next hour from the current release (js/gate-context.js maxStep).
   function maxFor(dir, qFull) {
@@ -354,25 +369,61 @@
   }
 
   // ---- Page ----------------------------------------------------------------------------------------------------
+  // Two lines: dams grouped by river (small labels), then the river gauges.
+  var PICK_SHORT = { 'Coast Fork / Row': 'Coast Fork', North: 'N Santiam', South: 'S Santiam' };
   function pickerHTML() {
     var btn = function (k, label, title, cls) { return '<button type="button" class="tl-s' + (cls ? ' ' + cls : '') + '" data-tl-site="' + k + '" aria-pressed="' + (k === st.sel) + '" title="' + esc(title) + '">' + esc(label) + '</button>'; };
-    return '<nav class="tl-sites" aria-label="Site">' + PICK.map(function (v) {
-      return '<span class="tl-vh">' + v[0] + '</span>' + v[1].map(function (r) {
-        var gs = r[2].map(function (sh) { var s = H.stations.filter(function (x) { return x.short === sh; })[0]; return s ? btn(sh, sh.charAt(0) + sh.slice(1).toLowerCase(), s.name, 'g') : ''; }).join('');
-        return '<span class="tl-riv">' + r[0] + '</span><span class="tl-row">' + r[1].map(function (c) { return btn(c, c, byCode[c].name); }).join('') + (r[1].length && gs ? '<span class="tl-sep">·</span>' : '') + gs + '</span>';
-      }).join('');
-    }).join('') + '</nav>';
+    var dams = '', gauges = '';
+    PICK.forEach(function (v) {
+      v[1].forEach(function (r) {
+        if (r[1].length) dams += '<span class="tl-grp">' + esc(PICK_SHORT[r[0]] || r[0]) + '</span>' + r[1].map(function (c) { return btn(c, c, byCode[c].name); }).join('');
+        r[2].forEach(function (sh) { var s = H.stations.filter(function (x) { return x.short === sh; })[0]; if (s) gauges += btn(sh, sh.charAt(0) + sh.slice(1).toLowerCase(), s.name, 'g'); });
+      });
+    });
+    return '<nav class="tl-sites" aria-label="Site"><div class="tl-prow"><span class="tl-plab">Dams</span>' + dams + '</div><div class="tl-prow"><span class="tl-plab">Gauges</span>' + gauges + '</div></nav>';
   }
-  var DAM_CARDS = ['stor', 'gate', 'spill', 'gauge'];
+  // ---- Sections (by objective; open / closed remembered per browser) ----------------------------------------------
+  var SEC_KEY = 'wvhd:tools-sections';
+  var SECTIONS = {
+    release: ['Release', 'gate opening · spillway · gage change and ramp'], river: ['River', 'gauge stage ↔ flow'],
+    volume: ['Volume', 'volume · net flow · time'], pool: ['Pool', 'pool ↔ storage · level at a time · target by a time']
+  };
+  function secOpen(k) {
+    var m = null; try { m = JSON.parse(root.localStorage.getItem(SEC_KEY) || 'null'); } catch (e) { m = null; }
+    if (m && typeof m[k] === 'boolean') return m[k];
+    var narrow = root.matchMedia && root.matchMedia('(max-width: 640px)').matches;
+    return !(narrow && (k === 'river' || k === 'volume'));
+  }
+  function setSecOpen(k, on) {
+    var m = {}; try { m = JSON.parse(root.localStorage.getItem(SEC_KEY) || '{}') || {}; } catch (e) { m = {}; }
+    m[k] = on; try { root.localStorage.setItem(SEC_KEY, JSON.stringify(m)); } catch (e) { /* not remembered */ }
+  }
+  function secHTML(k, inner) {
+    var o = secOpen(k);
+    return '<section class="tl-sec' + (o ? '' : ' closed') + '" data-tl-sec="' + k + '"><button type="button" class="tl-sh" data-tl-sec-t="' + k + '" aria-expanded="' + o + '">' +
+      '<span class="tl-car" aria-hidden="true">' + (o ? '▾' : '▸') + '</span><b>' + SECTIONS[k][0] + '</b><span class="tl-sub2">' + SECTIONS[k][1] + '</span></button><div class="tl-sb">' + inner + '</div></section>';
+  }
+  function cardOf(k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, false); }
+  // Rating cards on the page (the free spillway is the gate card's last tab).
+  var DAM_CARDS = ['gate', 'gauge', 'stor'];
   function render() {
     if (!st.el) return;
-    var cards = isDam() ? DAM_CARDS : ['gauge'];
-    st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' +
-      '<div class="tl-grid" data-tl-grid>' + cards.map(function (k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, C[k].wide); }).join('') +
-      (isDam() ? '<div class="tl-calc" data-tl-calc></div>' : '') + '</div>';
+    var cards = isDam() ? DAM_CARDS : ['gauge'], body;
+    if (isDam()) {
+      body = '<div class="tl-cols" data-tl-grid><div class="tl-col">' + secHTML('release', cardOf('gate')) + secHTML('river', cardOf('gauge')) + secHTML('volume', '<div data-calc-slot="vol"></div>') + '</div>' +
+        '<div class="tl-col">' + secHTML('pool', cardOf('stor') + '<div data-calc-slot="whatif"></div><div data-calc-slot="plan"></div>') + '</div></div><div class="tl-calc" data-tl-calc hidden></div>';
+    } else body = '<div class="tl-cols one" data-tl-grid><div class="tl-col">' + cardOf('gauge') + '</div></div>';
+    st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' + body;
     cards.forEach(paint);
+    if (isDam() && C.spill.def()) rating(C.spill.def(), 'gate');   // the "Spillway (free)" tab answers at once
     var cv = st.el.querySelector('[data-tl-calc]');
-    if (cv && H.views.calc && H.views.calc.mount) H.views.calc.mount(cv, st.sel);
+    if (cv && H.views.calc && H.views.calc.mount) H.views.calc.mount(cv, st.sel, st.el.querySelector('[data-tl-grid]'));
+  }
+  // The rating date once, in the now line, when a saved copy (data/ref) is in use.
+  function paintSaved() {
+    var at = null; Object.keys(st.saved).forEach(function (k) { if (st.saved[k] != null) at = at == null ? st.saved[k] : Math.min(at, st.saved[k]); });
+    var el = st.el && st.el.querySelector('[data-tl-saved]');
+    if (el) el.textContent = at == null ? '' : ' · ratings saved ' + fMD.format(new Date(at));
   }
   // Answer, sub-lines, tag and any open graph / table of one card, in place.
   function paint(k) {
@@ -380,7 +431,9 @@
     if (!el || !C[k]) return;
     var r = C[k].calc() || {}, ans = el.querySelector('[data-tl-ans]'), tag = el.querySelector('[data-tl-tag]'), xb = el.querySelector('[data-tl-xbox]');
     ans.innerHTML = (r.html ? '<p class="tl-a">' + r.html + '</p>' : r.msg ? '<p class="tl-a na">' + esc(r.msg) + '</p>' : '') + (r.sub ? '<p class="tl-sub">' + r.sub + '</p>' : '');
-    tag.textContent = savedTag(r.ents || []) || r.tag || '';
+    var sv = savedTag(r.ents || []); st.saved[k] = sv ? Math.min.apply(null, (r.ents || []).filter(function (e) { return e && e.saved && e.saved.at; }).map(function (e) { return e.saved.at; })) : null;
+    tag.textContent = r.tag || '';
+    paintSaved();
     if (r.fill && st.in[r.fill[0]] == null) { var fi = el.querySelector('[data-tl-in="' + r.fill[0] + '"]'); if (fi && fi.value === '' && document.activeElement !== fi) fi.value = r.fill[1]; }
     st.res = st.res || {}; st.res[k] = r;
     var open = (C[k].xs || []).filter(function (x) { return st.open[k + '|' + x]; });
@@ -388,9 +441,22 @@
     el.querySelectorAll('[data-tl-x]').forEach(function (b) { var on = !!st.open[b.getAttribute('data-tl-x')]; b.setAttribute('aria-pressed', on); b.textContent = (on ? 'Hide ' : 'Show ') + b.getAttribute('data-tl-x').split('|')[1]; });
     scrollHl(xb);
   }
+  // After typing a pool: the "live …" button beside the field (added / removed in place, the field is not rebuilt).
+  function poolLiveBtn(inpEl) {
+    var old = inpEl.parentNode.querySelector('[data-tl-pool-live]'), v = nowVals(), live = v && v.pool ? v.pool.v : null;
+    if (old) { if (old.previousSibling && old.previousSibling.nodeType === 3) old.previousSibling.remove(); old.remove(); }
+    if (st.pool == null || live == null) return;
+    inpEl.insertAdjacentHTML('afterend', ' <button type="button" class="tl-b" data-tl-pool-live title="Back to the live pool">live ' + fmt(live, 2) + '</button>');
+  }
+  // Pool for the cards: null = live. Repaints the now line and the cards that use it.
+  function setPool(v) {
+    st.pool = v;
+    var n = st.el && st.el.querySelector('[data-tl-now]'); if (n) { n.innerHTML = nowLine(); paintSaved(); }
+    ['gate', 'stor'].forEach(paint);
+  }
   function rebody(k) { var el = st.el.querySelector('[data-tl-card="' + k + '"] [data-tl-body]'); if (el) el.innerHTML = C[k].body(); paint(k); }
   function select(k) {
-    st.sel = k; st.in = {}; st.gq = null; st.gop = null; st.gsrc = null; st.gkey = null; st.gE = null; st.gsite = null; st.gn = 1;
+    st.sel = k; st.in = {}; st.gq = null; st.gop = null; st.gsrc = null; st.gkey = null; st.pool = null; st.gsite = null; st.gn = 1; st.saved = {};
     try { root.localStorage.setItem(KEY, k); } catch (e) { /* storage blocked */ }
     if (history.replaceState) history.replaceState(null, '', '#/tools?s=' + k);
     render();
@@ -411,6 +477,10 @@
       if (!b) return;
       var a;
       if ((a = b.getAttribute('data-tl-site'))) select(a);
+      else if ((a = b.getAttribute('data-tl-sec-t'))) {
+        var sec = b.closest('[data-tl-sec]'), on = sec.classList.contains('closed');
+        sec.classList.toggle('closed', !on); b.setAttribute('aria-expanded', String(on)); b.querySelector('.tl-car').textContent = on ? '▾' : '▸'; setSecOpen(a, on);
+      } else if (b.hasAttribute('data-tl-pool-live')) setPool(null);
       else if ((a = b.getAttribute('data-tl-x'))) { st.open[a] = !st.open[a]; paint(a.split('|')[0]); }
       else if ((a = b.getAttribute('data-tl-seg'))) {
         var p = a.split('|');
@@ -420,28 +490,31 @@
       } else if ((a = b.getAttribute('data-tl-gmatch'))) {
         var v = nowVals(), q = v && (a === 'in' ? v.inn : v.out);
         if (/^max-/.test(a) && v && v.out) q = v.out;
-        if (q) { st.gmode = 'flow'; st.gq = Math.round(q.v); st.gsrc = a; if (v.pool) st.gE = +v.pool.v.toFixed(2); rebody('gate'); }
+        if (q) { st.gmode = 'flow'; st.gq = Math.round(q.v); st.gsrc = a; if (st.gkey === 'spillFree') st.gkey = null; if (st.pool != null) setPool(null); rebody('gate'); }
       } else if ((a = b.getAttribute('data-tl-csv'))) {
         var k = b.closest('[data-tl-card]').getAttribute('data-tl-card'), r = st.res && st.res[k];
         if (r && r.d) { var t = C[k].csv(r); download(a, t[0], t[1]); }
       }
     });
     st.el.addEventListener('input', function (e) {
+      if (e.target.hasAttribute && e.target.hasAttribute('data-tl-pool')) { var pv = +String(e.target.value).replace(/,/g, ''); st.pool = e.target.value.trim() === '' || !isFinite(pv) ? null : pv; e.target.classList.toggle('typed', st.pool != null); ['gate', 'stor'].forEach(paint); return; }
       var id = e.target.getAttribute && e.target.getAttribute('data-tl-in');
       if (!id) return;
       var card = e.target.closest('[data-tl-card]'), k = card && card.getAttribute('data-tl-card');
-      if (id === 'gq') { st.gq = e.target.value; st.gsrc = null; } else if (id === 'gop') st.gop = e.target.value; else if (id === 'gE') st.gE = e.target.value === '' ? null : +e.target.value;
+      if (id === 'gq') { st.gq = e.target.value; st.gsrc = null; } else if (id === 'gop') st.gop = e.target.value;
       else if (id === 'gn') st.gn = Math.max(1, Math.round(+e.target.value || 1));
       st.in[id] = e.target.value;
       if (k) paint(k);
     });
     st.el.addEventListener('change', function (e) {
+      if (e.target.hasAttribute && e.target.hasAttribute('data-tl-pool')) { poolLiveBtn(e.target); return; }   // done typing: "live …" to go back
       if (e.target.getAttribute && e.target.getAttribute('data-tl-sel') === 'gsite') { st.gsite = e.target.value; delete st.in.gaH; rebody('gauge'); }
     });
     // New live values: the now line and the cards' prefilled values (fields the user typed keep their value).
     document.addEventListener('hydro:data', function () {
       if (!st.el || st.el.hidden) return;
-      var n = st.el.querySelector('[data-tl-now]'); if (n) n.innerHTML = nowLine();
+      var n = st.el.querySelector('[data-tl-now]'), pf = n && n.querySelector('[data-tl-pool]');
+      if (n && document.activeElement !== pf) { n.innerHTML = nowLine(); paintSaved(); }
       (isDam() ? DAM_CARDS : ['gauge']).forEach(function (k) { var ae = document.activeElement; if (!(ae && ae.closest && ae.closest('[data-tl-card="' + k + '"]'))) rebody(k); });
     });
   }

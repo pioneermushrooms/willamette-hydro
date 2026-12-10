@@ -933,8 +933,8 @@ console.log('drawdown calculator');
   const RTs = require('./js/ratings.js'), belowSites = RTs.SITES.filter((x) => x.below);
   // Calculator redesign: one question at a time, answer first, readable labels, secondary options folded away.
   const cards = (calcSrc.match(/\['(whatif|plan|vol)', '([^']+)'\]/g) || []).map((x) => /'([^']+)', '([^']+)'/.exec(x)[2]);
-  check(cards.join(' | ') === 'Level at a time | Target by a time | Volume · flow · time' && /H\.calc = \{\s*mount: function \(el, code\)/.test(calcSrc) && !/role="tablist"/.test(calcSrc),
-    'calc: three planner cards (level at a time, target by a time, volume · flow · time) mounted on the Tools page; no tabs');
+  check(cards.join(' | ') === 'Level at a time | Target by a time | Volume · flow · time' && /H\.calc = \{\s*mount: function \(el, code, host\)/.test(calcSrc) && /if \(slot && c\) slot\.appendChild\(c\);/.test(calcSrc) && /st\.el = host;/.test(calcSrc) && !/role="tablist"/.test(calcSrc),
+    'calc: three planner cards (level at a time, target by a time, volume · flow · time) mounted on the Tools page, moved into its section slots; no tabs');
   const ansIn = (fn) => { const i = calcSrc.indexOf('function ' + fn + '('), j = calcSrc.indexOf('\n  function ', i + 10); return /class="dd-answer"/.test(calcSrc.slice(i, j)); };
   check(['runC1', 'renderPlan', 'runWhen', 'renderWhatIf'].every(ansIn), 'calc: every calculator opens its result with a one-line answer');
   const moreAt = calcSrc.indexOf("moreIn(row('Start', field('c2-e0'");
@@ -2687,6 +2687,34 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /\.cp-name\.s-watch \{ color: var\(--warn\); \}/.test(css) && /\.cp-age\.stale \{ color: var\(--stale\); \}/.test(css) && /data-cp-all="dams"/.test(src) && /data-cp-scale/.test(src) && /function update\(\)/.test(src) &&
     /document\.addEventListener\('hydro:data', update\)/.test(src) && /govSeries: function \(id, a, b\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
     'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, same span / fit each, governing target, updates in place on the poll');
+}
+
+// ---- Smoothed inflow on the board (js/inflowsmooth.js BEST) and the negative-inflow note ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), docs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), IS = require('./js/inflowsmooth.js');
+  check(JSON.stringify(Object.keys(IS.BEST).sort()) === '["BCL","DOR"]' && /sm = smoothInflow\(p, d\), inn = sm \|\| inn0;/.test(app) && /S\.best\(p\.code, \{ inflow: d\.inflow, out: outOf\(d\), elev: poolOf\(d\) \}, rt, now - 6 \* HOUR, now\)/.test(app) &&
+    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
+    /Negative summer inflow at Fern Ridge and Cottage Grove is real, not an error: lake evaporation and withdrawals then exceed what flows in\./.test(docs),
+    'inflow: the board\'s inflow and net at Big Cliff (12-h median) and Dorena (6-h mass balance) use the smoothed series, tooltip "smoothed (…)" with the latest reading; Docs explains negative summer inflow at Fern Ridge / Cottage Grove');
+}
+
+// ---- Tools page organization: two-line picker, one pool field, sections by objective, two columns ----
+{
+  const ts = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/<div class="tl-prow"><span class="tl-plab">Dams<\/span>' \+ dams \+ '<\/div><div class="tl-prow"><span class="tl-plab">Gauges<\/span>' \+ gauges/.test(ts) && !/tl-vh|tl-riv/.test(ts),
+    'tools org: the site picker is two lines (dams grouped by river with small labels, then gauges)');
+  check(/function poolNow\(\) \{ if \(st\.pool != null/.test(ts) && /data-tl-pool inputmode="decimal"/.test(ts) && !/inp\('gE'|inp\('spE'|'Pool \(ft\)'/.test(ts) &&
+    /x = rev \? num\('stE'\) : poolNow\(\)/.test(ts) && /var d = e\.data, x = poolNow\(\);/.test(ts) && /E = poolNow\(\)/.test(ts) && /data-tl-pool-live/.test(ts),
+    'tools org: one pool field in the now line (live by default, typed value shown amber with "live …" to go back) feeds pool ↔ storage, the gates and the free spillway; the cards have no pool inputs');
+  check(/concat\(free \? \[\['spillFree', 'Spillway \(free\)'\]\] : \[\]\)/.test(ts) && /if \(freeOn\(\) \|\| \(!gateDef\(\) && C\.spill\.def\(\)\)\) return C\.spill\.calc\(\);/.test(ts) && /var DAM_CARDS = \['gate', 'gauge', 'stor'\];/.test(ts),
+    'tools org: the free spillway is the gate card\'s last tab ("Spillway (free)"), not a card of its own');
+  check(/secHTML\('release', cardOf\('gate'\)\) \+ secHTML\('river', cardOf\('gauge'\)\) \+ secHTML\('volume', '<div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
+    /secHTML\('pool', cardOf\('stor'\) \+ '<div data-calc-slot="whatif"><\/div><div data-calc-slot="plan"><\/div>'\)/.test(ts) && /var SEC_KEY = 'wvhd:tools-sections';/.test(ts) &&
+    /return !\(narrow && \(k === 'river' \|\| k === 'volume'\)\);/.test(ts) && /aria-expanded="' \+ o \+ '"/.test(ts),
+    'tools org: sections Release (gate) · River (gauge) · Volume | Pool (storage, level at a time, target by a time); collapsible, remembered per browser; River and Volume start closed on a phone');
+  check(/@media \(min-width: 1100px\) \{ \.tl-cols \{ grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 1fr\); \}/.test(css) && /\.tl-sec\[data-tl-sec="pool"\] \{ order: 2; \}/.test(css) &&
+    /' · ratings saved ' \+ fMD\.format/.test(ts) && /tag\.textContent = r\.tag \|\| '';/.test(ts),
+    'tools org: two columns from 1,100 px (one column below, Pool right after Release); the saved-rating date once in the now line, not on every card');
 }
 
 // ---- Tools page (#/tools, js/views/tools.js; #/tables and #/calc land on it) ----

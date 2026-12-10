@@ -1,5 +1,24 @@
 # Previews
 
+## Tools page organized (branch `claude/ui-tools-org`, for review)
+
+| | |
+|---|---|
+| Wide: Release · River · Volume left, Pool right | ![](tools-org-wide.png) |
+| Phone: Release, Pool open; River, Volume collapsed | ![](tools-org-phone.png) |
+
+Built as in the mockups below:
+- **Site picker:** two lines.
+- **One pool field** in the now line feeds every card. A typed value shows amber with a "live …" button to go back.
+- **Spillway (free)** is the gate card's last tab.
+- **Sections:** Release, River, Volume, Pool. They are collapsible and remembered per browser; on a phone River and Volume start closed.
+- **Layout:** two columns from 1,100 px; one column below, with Pool right after Release.
+- **Saved date:** "ratings saved …" appears once, in the now line.
+- **Planner cards:** shorter (no empty "More inputs" row).
+- **Merged in:**
+  - `claude/schedule-timed-ramps`: the planner's ramp wording;
+  - `claude/data-inflow-smooth`: the board's inflow and net at Big Cliff (12-h median) and Dorena (6-h mass balance) use the smoothed value, with tooltip "smoothed (…)" and the latest reading. A Docs line explains negative summer inflow at Fern Ridge and Cottage Grove.
+
 ## Mockups (design only, branch `claude/ui-tools-org`): Tools organization and What-if
 
 Built by rearranging the real rendered page (mock data); dashed purple outlines mark what changes.

@@ -138,6 +138,7 @@
       SOURCES.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td>' + esc(s[1]) + '</td><td><span class="lbl">' + esc(s[2]) + '</span></td><td>' + a(s[3], 'open') + '</td></tr>'; }).join('') +
       '</tbody></table></div>' +
       '<p class="hint doc-note">LIVE = fetched while you use the page; PUBLISHED = reference tables or levels, not measurements; DERIVED = computed on this site and labelled as such where shown.</p>' +
+      '<p class="hint doc-note"><b>Inflow.</b> USACE computes reservoir inflow from outflow and the change in storage. At small pools that is noisy, so the board shows a steadier value for Big Cliff (12-hour median) and Dorena (6-hour mass balance). Negative summer inflow at Fern Ridge and Cottage Grove is real, not an error: lake evaporation and withdrawals then exceed what flows in.</p>' +
       '<p class="hint doc-note"><b>Saved copies.</b> The ratings, location levels and rule curves are also saved with the site each week (data/ref). When CWMS or USGS is down, the calculators and tables use that copy and say “Using saved … (date)”. Forecasts and weather are never saved.</p>' +
       '<p class="hint doc-note"><b>Terms.</b> USACE, USGS, NOAA / NWS / NWRFC, NRCS and BPA data are U.S. Government works in the public domain; they are credited here and not presented as official. ' +
       'Weather model data: ' + a('https://open-meteo.com/', 'Weather data by Open-Meteo.com') + ', used under ' + a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0') + ' through its free non-commercial API.</p></section>';
