@@ -1,4 +1,13 @@
 {
+ "net:BLU": {
+  "active": true,
+  "sign": -1,
+  "t": 1796936400000,
+  "at": 1796936431569,
+  "net": -113,
+  "in": 382,
+  "out": 495
+ },
  "rain:Coast Fork / Row River": {
   "active": true,
   "at": 1796886027247,
@@ -6,10 +15,8 @@
   "next72": 1.43
  },
  "rain:Long Tom": {
-  "active": true,
-  "at": 1796882427243,
-  "next24": 1.17,
-  "next72": 1.56
+  "active": false,
+  "at": 1796882427243
  },
  "rain:McKenzie": {
   "active": true,
