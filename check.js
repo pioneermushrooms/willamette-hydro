@@ -2131,6 +2131,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/^<span class="sc3-iss">Issued Mon Dec 14 · next Thu Dec 17 · <b class="sc3-rev" tabindex="0" title="Revised Wed:\nGPR: pool 2\.6 ft above the plan\nFOS: with Green Peter \(pass-through\)">revised Wed \(GPR, FOS\)<\/b><\/span>$/.test(il) &&
     mk({ iss: null }, '2026-12-16').issueLine({ schedule: { issue: { date: '2026-12-14', next: '2026-12-17', revised: null } } }) === '<span class="sc3-iss">Issued Mon Dec 14 · next Thu Dec 17</span>' && mk({ iss: null }, 'x').issueLine({ schedule: {} }) === '',
     'schedule weekly: header "Issued Mon Dec 14 · next Thu Dec 17 · revised Wed (GPR, FOS)", the revision in amber with its reasons on hover; from the day file when issue.json is missing');
+  const W2 = mk({ iss, showPast: true }, '2026-12-16').changesHTML();
+  check(/^<div class="sc3-days" aria-label="Release changes by day"><button type="button" class="sc3-pastl" data-sc3-past aria-expanded="false">Mon–Tue: 1 change ▸<\/button>/.test(ch) &&
+    /^<div class="sc3-days show-past"[^>]*><button[^>]*aria-expanded="true">Mon–Tue: 1 change ▾<\/button>/.test(W2) && mk({ iss }, '2026-12-14').changesHTML().indexOf('sc3-pastl') < 0 &&
+    /@media \(max-width: 640px\) \{[^}]*\}\s*\.sc3-days:not\(\.show-past\) \.sc3-day\.past \{ display: none; \}/.test(css),
+    'schedule weekly: on a phone the past days fold into one line, "Mon–Tue: 1 change ▸", that opens them');
   check(days.length === 4 && days[0] === '<div class="sc3-day past">' && days[2] === '<div class="sc3-day today">' && days[3] === '<div class="sc3-day">' &&
     /<li class="mono"><b>LOP<\/b> 06:00–09:30 · 1,300 → 2,000 cfs<\/li>/.test(ch) && /<li class="mono rev" title="Revised Wed"><b>GPR<\/b> 13:00–16:00 · 1,200 → 900 cfs<\/li>/.test(ch) && /<li class="mono"><b>FRN<\/b>/.test(ch) &&
     (ch.match(/<p class="hint">no changes<\/p>/g) || []).length === 2 && mk({ iss: null }, 'x').changesHTML() === '' &&

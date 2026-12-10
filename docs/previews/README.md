@@ -15,6 +15,7 @@ Mock issue, Mon Dec 14, revised Wed for GPR and FOS; the page is viewed on Wed D
   - Revised projects are amber from the revision day.
   - The list sits above the project table, which keeps its grades, minimums, caps and links.
 - **12:00 check:** "noon: watch" (plain) or "noon: revised" (amber, reason on hover) in the row. The header reads "12:00 check: 2 revised · 1 watch".
+- **Phone:** past days fold into one line, "Mon–Tue: 5 changes ▸", which opens them.
 
 ## Tools page organized (branch `claude/ui-tools-org`, for review)
 

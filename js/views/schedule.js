@@ -292,16 +292,19 @@
   function changesHTML() {
     var iss = st.iss;
     if (!iss || !iss.cover || !iss.changesByDay) return '';
-    var td = today(), rv = iss.revised, revCodes = rv && rv.codes || [], h = '';
+    var td = today(), rv = iss.revised, revCodes = rv && rv.codes || [], h = '', past = [], pastN = 0;
     for (var t = iss.cover.from; t < iss.cover.to; t += 24 * HOUR) {
       var key = fDate.format(new Date(t + 12 * HOUR)), list = iss.changesByDay[key] || [], cls = key === td ? ' today' : key < td ? ' past' : '';
+      if (key < td) { past.push(wd(key).slice(0, 3)); pastN += list.length; }
       h += '<div class="sc3-day' + cls + '"><div class="sc3-dh">' + esc(day(t + 12 * HOUR)) + (key === td ? ' <span class="hint">today</span>' : '') + '</div>' +
         (list.length ? '<ul>' + list.map(function (c) {
           var r = revCodes.indexOf(c.code) >= 0 && rv && key >= rv.date;
           return '<li class="mono' + (r ? ' rev' : '') + '"' + (r ? ' title="Revised ' + esc(rv.day) + '"' : '') + '><b>' + esc(c.code) + '</b> ' + hm(c.from) + '–' + hm(c.to) + ' · ' + fmt(c.q0) + ' → ' + fmt(c.q1) + ' cfs</li>';
         }).join('') + '</ul>' : '<p class="hint">no changes</p>') + '</div>';
     }
-    return '<div class="sc3-days" aria-label="Release changes by day">' + h + '</div>';
+    // Phone: the past days fold into one line ("Mon–Tue: 5 changes ▸") that opens them.
+    var pl = past.length ? '<button type="button" class="sc3-pastl" data-sc3-past aria-expanded="' + !!st.showPast + '">' + esc(past[0] + (past.length > 1 ? '–' + past[past.length - 1] : '')) + ': ' + pastN + ' change' + (pastN === 1 ? '' : 's') + ' ' + (st.showPast ? '▾' : '▸') + '</button>' : '';
+    return '<div class="sc3-days' + (st.showPast ? ' show-past' : '') + '" aria-label="Release changes by day">' + pl + h + '</div>';
   }
 
   function render() {
@@ -347,6 +350,7 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-sc3-past]')) { st.showPast = !st.showPast; render(); return; }
       var row = e.target.closest && e.target.closest('[data-sc3-row]');
       if (row) { toggleRow(row); return; }
       var b = e.target.closest && e.target.closest('[data-sc2]');
