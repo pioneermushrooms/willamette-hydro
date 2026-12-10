@@ -2451,3 +2451,17 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .al-brief select { min-height: 0; height: 26px; width: 84px; padding: 0 22px 0 6px; }
 .al-tbl td.al-na { color: var(--text-3, #7d848b); text-align: center; }
 .al-brief.al-ms { margin: 6px 0 0; }
+
+/* Schedule: twice-weekly issue line and the day-by-day change list (js/views/schedule.js). */
+.sc3-iss { font-size: 12px; color: var(--text-2); }
+.sc3-rev { color: var(--amber); font-weight: 600; cursor: help; }
+.sc3-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.sc3-day { padding: 4px 8px 6px; border: 1px solid var(--line, #2a3036); border-radius: 3px; }
+.sc3-day.today { border-color: var(--amber); }
+.sc3-day.past { opacity: 0.5; }
+.sc3-dh { font: 600 11px var(--mono); letter-spacing: 0.06em; color: var(--text); margin-bottom: 2px; }
+.sc3-day ul { margin: 0; padding: 0; list-style: none; }
+.sc3-day li { font-size: 11.5px; line-height: 1.5; color: var(--text-2); white-space: nowrap; }
+.sc3-day li b { color: var(--text); }
+.sc3-day li.rev b { color: var(--amber); }
+.sc3-day .hint { margin: 0; font-size: 11.5px; }

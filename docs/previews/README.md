@@ -1,5 +1,21 @@
 # Previews
 
+## Schedule: twice-weekly issue (branch `claude/ui-schedule-weekly`, for review)
+
+Mock issue, Mon Dec 14, revised Wed for GPR and FOS; the page is viewed on Wed Dec 16.
+
+| | |
+|---|---|
+| Wide | ![](schedule-weekly.png) |
+| Phone | ![](schedule-weekly-phone.png) |
+
+- **Header:** "Issued Mon Dec 14 · next Thu Dec 17 · revised Wed (GPR, FOS)". The revision is amber, with the reasons on hover or tap (data/schedule/issue.json, else the day file's `schedule.issue`).
+- **Change list:** one block per day of the cover. Today is outlined, past days are dimmed, and days without changes say "no changes".
+  - Each change on one line: "LOP 06:00–09:30 · 1,300 → 2,000 cfs".
+  - Revised projects are amber from the revision day.
+  - The list sits above the project table, which keeps its grades, minimums, caps and links.
+- **12:00 check:** "noon: watch" (plain) or "noon: revised" (amber, reason on hover) in the row. The header reads "12:00 check: 2 revised · 1 watch".
+
 ## Tools page organized (branch `claude/ui-tools-org`, for review)
 
 | | |
