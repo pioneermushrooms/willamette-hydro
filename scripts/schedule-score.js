@@ -78,7 +78,8 @@ function gradeSchedule(s, A, now) {
   });
   const wy = s.waterYear && s.waterYear.designation ? { d: s.waterYear.designation, s: s.waterYear.status } : null;
   // Water temperature below each dam that day vs its published target (informational).
-  const date = pdate(t0 + 12 * HOUR), temp = {};
+  // The issue day (Pacific) of the schedule: its window starts that day (00:00 normally, later when the job ran late).
+  const date = pdate(t0), temp = {};
   if (A.temp) EN.ORDER.forEach((c) => { const g = A.temp(c, date); if (g) temp[c] = g; });
   return { date, t0, t1: s.t1, wy, projects, points, temp };
 }
@@ -112,6 +113,11 @@ const METHOD = 'Outcome grades: the actual pool at 24:00 vs the pool the schedul
 
 function readScores() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { return { days: [] }; } }
 function writeScores(days, stdout) {
+  // One grade per issue day: the date comes from the schedule's start; a repeat of a day keeps the live grade, then the
+  // latest-issued schedule.
+  const by = {};
+  days.forEach((d) => { if (d.t0 != null) d.date = pdate(d.t0); const o = by[d.date]; if (!o || (d.src === 'live') > (o.src === 'live') || ((d.src === 'live') === (o.src === 'live') && d.t0 >= o.t0)) by[d.date] = d; });
+  days = Object.keys(by).map((k) => by[k]);
   days.sort((a, b) => (a.date < b.date ? -1 : 1));
   // Conservation-season designation per year: the final one (from 20 May), else the latest provisional.
   const wyYears = {};
@@ -225,13 +231,13 @@ async function gradeLive(stdout) {
   const files = fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
   const todo = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))).filter((doc) => {
     const s = doc.schedule; if (!s || s.t0 + DAY + 2 * HOUR > now) return false;
-    const g = have[doc.date];
+    const g = have[pdate(s.t0)];
     return !g || g.src === 'backfill' || (s.t1 + 2 * HOUR <= now && Object.keys(g.projects).some((c) => g.projects[c].tg == null && g.projects[c].b != null));
   });
   if (!todo.length) { console.log('nothing to grade'); return; }
   const from = Math.min.apply(null, todo.map((d) => d.schedule.t0)), to = Math.min(now, Math.max.apply(null, todo.map((d) => Math.max(d.schedule.t1, d.schedule.t0 + DAY))));
   const A = await liveActuals(H, from, to);
-  todo.forEach((doc) => { const g = gradeSchedule(doc.schedule, A, now); g.src = 'live'; have[doc.date] = g; console.log('graded ' + doc.date + ': ' + Object.keys(g.projects).map((c) => c + ' ' + g.projects[c].g).join(' · ')); });
+  todo.forEach((doc) => { const g = gradeSchedule(doc.schedule, A, now); g.src = 'live'; have[g.date] = g; console.log('graded ' + doc.date + ': ' + Object.keys(g.projects).map((c) => c + ' ' + g.projects[c].g).join(' · ')); });
   writeScores(Object.keys(have).map((k) => have[k]), stdout);
 }
 
@@ -248,4 +254,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { gradeSchedule, fixtureActuals, fixtureTemp, tempAccessor, backfill, summaries, METHOD, liveActuals };
+module.exports = { writeScores, readScores, gradeSchedule, fixtureActuals, fixtureTemp, tempAccessor, backfill, summaries, METHOD, liveActuals };
