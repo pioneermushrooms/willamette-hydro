@@ -2441,3 +2441,13 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .tl-sb .dd-card .dd-more > summary { min-height: 0; }
 .tl-sb .dd-card .dd-actions { padding-top: 2px; }
 @media (max-width: 1099px) { .tl-cols > .tl-col { display: contents; } .tl-sec[data-tl-sec="release"] { order: 1; } .tl-sec[data-tl-sec="pool"] { order: 2; } .tl-sec[data-tl-sec="river"] { order: 3; } .tl-sec[data-tl-sec="volume"] { order: 4; } }
+/* Alerts page: morning brief row (one line on wide screens). */
+.al-brief { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 4px 0 14px; font-size: 13px; color: var(--text-2); }
+.al-brief .al-bi { display: inline-flex; align-items: center; gap: 5px; }
+.al-brief input[type="number"] { width: 58px; }
+.al-brief .al-bs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.al-brief .al-bs .chip[aria-pressed="false"] { opacity: 0.55; }
+.al-brief .al-bs .chip[aria-pressed="true"] { color: var(--amber); background: transparent; border-color: var(--amber); }
+.al-brief select { min-height: 0; height: 26px; width: 84px; padding: 0 22px 0 6px; }
+.al-tbl td.al-na { color: var(--text-3, #7d848b); text-align: center; }
+.al-brief.al-ms { margin: 6px 0 0; }

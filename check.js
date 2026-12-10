@@ -2526,11 +2526,12 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const d = { out, elev, targets: { GPR: 920, HCR: 1448 }, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.1, next24: 1.0 } },
     crests: [{ id: 'willamette-harrisburg', name: 'Willamette at Harrisburg', stage: 12.4, units: 'ft', t: six + 2 * 864e5, category: 'action' }],
     mainstem: { salem: { now: 10300, min: 6500 }, albany: { now: 4840, min: 5000 } },
-    state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 } } };
+    state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 },
+      'poolfc:GPR': { active: true, dir: 'below' }, 'mainstemFc:albany': { active: true } } };
   const m = B.build(d, cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea }), L = m.message.split('\n');
   check(m.title === 'Willamette brief · Thu, Dec 10' && L[0] === 'Releases overnight: FOS 1,374→2,082' && /^Pools: GPR −138\.4 ft vs target, \+1\.4 ft\/d$/.test(L[1]) &&
     /^Rain past\/next 24 h, in: McK 0\.\d\/1\.\d$/.test(L[2]) && /Harrisburg 12\.4 ft Sat \(action\)/.test(L[3]) && L[4] === 'Salem 10,300 (min 6,500) · Albany 4,840 (min 5,000, BELOW) cfs' &&
-    L[5] === 'Alerts: heavy rain LT, McK · BLU net −112 · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
+    L[5] === 'Alerts: heavy rain LT, McK · Albany forecast below min · BLU net −112 · GPR forecast below target · DET release 2,242→1,380' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
     'brief: one line per section — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
 }
 
@@ -2549,6 +2550,33 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const ev = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'inflowcheck', 'eval-2026.json'), 'utf8')), P = ev.projects;
   check(P.BCL.methods.median12.noise < 20 && P.BCL.methods.current.noise > 200 && P.DOR.methods.mb6.mae < P.DOR.methods.current.mae && P.FRN.methods.current.negHours > 0.25 && P.FRN.methods.median12.negHours > 0.25,
     'inflow smoothing: the year evaluation backs the choices (BCL noise ' + P.BCL.methods.current.noise + ' → ' + P.BCL.methods.median12.noise + ' cfs/h; DOR daily MAE ' + P.DOR.methods.current.mae + ' → ' + P.DOR.methods.mb6.mae + ' cfs; FRN negatives persist under every method)');
+}
+
+// ---- Forecast alerts (scripts/alerts-forecast.js): pool forecast passing its target, NWS mainstem below minimum ----
+{
+  const AF = require('./scripts/alerts-forecast.js'), AL = require('./scripts/alerts.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 10, 16);
+  const nf = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
+  check(nf.defaults.poolfc.on === false && nf.mainstemFc.on === false && nf.defaults.poolfc.hours === 36, 'forecast alerts: off by default (pool forecast 36 h, mainstem 5 days)');
+  // Pool falling 0.15 ft/h from 782.7 against a 780 ft target: line crosses at 19 h (780.0 at 18 h is still on target); the band (±1 ft) at 25 h.
+  const v = [], lo = [], hi = []; for (let h = 0; h <= 80; h++) { v.push(782.7 - 0.15 * h); lo.push(v[h] - 1); hi.push(v[h] + 1); }
+  const f = { t0, v, lo, hi }, tgt = () => 780;
+  const cl = AF.crossing(f, tgt, 36, 'line'), cb = AF.crossing(f, tgt, 36, 'band'), cn = AF.crossing(f, tgt, 12, 'line');
+  check(cl.lead === 19 && cl.dir === 'below' && !cl.band && cb.lead === 25 && cb.band && cn === null && AF.crossing(f, () => null, 36, 'line') === null,
+    'forecast alerts: crossing = first hour the forecast line (or its whole band) passes the target within the window');
+  const cfg = AL.normalize({ projects: { GPR: { poolfc: { on: true, hours: 36, confidence: 'line' } } }, mainstemFc: { on: true, days: 5 }, rain: { basins: {} } }).cfg;
+  const names = { GPR: { name: 'Green Peter', id: 'green-peter' } };
+  const fcA = { t: [t0 + 30 * HR, t0 + 60 * HR, t0 + 200 * HR], flow: [5600, 4810, 4500] };
+  const a1 = AF.evaluate({ poolfc: { GPR: { f, tgt } }, mainstem: { albany: { fc: fcA, min: 5000 } } }, {}, cfg, t0, names, AL.eff);
+  const a2 = AF.evaluate({ poolfc: { GPR: { f, tgt } }, mainstem: { albany: { fc: fcA, min: 5000 } } }, a1.state, cfg, t0 + 6 * HR, names, AL.eff);
+  const flat = { t0, v: v.map(() => 782.7), lo: v.map(() => 781.7), hi: v.map(() => 783.7) };
+  const a3 = AF.evaluate({ poolfc: { GPR: { f: flat, tgt } } }, a1.state, cfg, t0 + 12 * HR, names, AL.eff);
+  const gm = a1.msgs.find((m) => m.key === 'poolfc:GPR'), am = a1.msgs.find((m) => m.key === 'mainstemFc:albany');
+  check(gm && /^Green Peter forecast to fall below its target \(780\.0 ft\) in ~19 h · −3\.6 ft\/day · forecast line/.test(gm.message) && am && /Albany forecast 4,810 cfs .*below its 5,000 cfs minimum/.test(am.message) &&
+    a2.msgs.length === 0 && a3.state['poolfc:GPR'].active === false && AF.evaluate({ poolfc: { DEX: { f, tgt } } }, {}, AL.normalize({ defaults: { poolfc: { on: true } } }).cfg, t0, {}, AL.eff).msgs.length === 0,
+    'forecast alerts: pool and mainstem forecast alerts fire once per event, re-arm when the forecast clears; Dexter / Big Cliff have no target crossing — got ' + (gm && gm.message));
+  const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'forecast-backtest.json'), 'utf8')), r36 = bt.runs.find((r) => r.hours === 36 && r.confidence === 'band');
+  check(r36 && Object.keys(r36.projects).length === 11 && r36.projects.LOP.falseAlarm <= 0.1 && r36.projects.DET.warned >= 4,
+    'forecast alerts: backtest of the pool alert on the fixture year (36 h, band: LOP ' + Math.round(r36.projects.LOP.falseAlarm * 100) + '% false alarms, DET ' + r36.projects.DET.warned + ' of ' + r36.projects.DET.realCrossings + ' crossings warned)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
@@ -2595,7 +2623,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
   A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'HCR', 'release', 'cfs', c.defaults.release.cfs);
   const lop = A.effective(c, 'project', 'LOP', 'release');
-  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.HCR,
+  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !(c.projects.HCR && c.projects.HCR.release),
     'alert settings: a site inherits each default it does not override; an override equal to the default is not stored');
   A.setValue(c, 'project', null, 'release', 'cfs', 300);
   check(!(c.projects.LOP.release && 'cfs' in c.projects.LOP.release) && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
@@ -2627,6 +2655,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     idx.indexOf('js/alerts-config.js') < idx.indexOf('js/views/alerts.js') && fetches.length === 2 && fetches.every((f) => f === 'path' || /^API \+ /.test(f)) &&
     /API = 'https:\/\/api\.github\.com\/repos\/' \+ REPO/.test(vsrc) && !/console\./.test(vsrc) && /Alert settings \(from setup page\)/.test(vsrc) && /data-al-token-forget/.test(vsrc) && /data-al-copy/.test(vsrc),
     'alert settings page: own route and nav link; the token goes only to api.github.com (the one other fetch reads site files) and is never logged; commit message, Forget token, Copy settings');
+  // Morning brief row (data/alerts/config.json "brief"; same rules as scripts/brief.js normalizeBrief).
+  const B = require('./scripts/brief.js'), nbA = A.normalize({}), nbF = A.normalize(cfg0);
+  const okB = (b) => A.validate(Object.assign(A.normalize(cfg0), { brief: b }), null).filter((e) => /^Morning brief/.test(e));
+  const wb = []; const ref = B.normalizeBrief(cfg0.brief, wb);
+  check(JSON.stringify(nbA.brief) === JSON.stringify({ on: true, hour: 6, offFt: 5, fastFt: 1.5, sections: ['releases', 'pools', 'rain', 'crests', 'mainstem', 'alerts'] }) &&
+    JSON.stringify(Object.keys(ref).sort().map((k) => [k, ref[k]])) === JSON.stringify(Object.keys(nbF.brief).sort().map((k) => [k, nbF.brief[k]])) && !wb.length &&
+    okB({ on: true, hour: 7, sections: ['alerts', 'rain'], offFt: 2, fastFt: 0.5 }).length === 0 && okB({ on: 'yes' }).length === 1 && okB({ hour: 24 }).length === 1 && okB({ hour: 6.5 }).length === 1 &&
+    okB({ offFt: 0 }).length === 1 && okB({ fastFt: -1 }).length === 1 && okB({ sections: ['rain', 'bogus'] }).length === 1 && JSON.parse(A.serialize(nbF)).brief.hour === nbF.brief.hour &&
+    A.changes(A.normalize(cfg0), A.normalize(cfg0)).length === 0,
+    'alert settings: the morning brief block gets the brief.js defaults, validates with the same rules (on, hour 0–23, offFt / fastFt > 0, sections from the six) and is saved with the file');
+  const avs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  check(/briefHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
+    /if \(i >= 0\) s\.splice\(i, 1\); else s\.push\(k\);/.test(avs) && /x\.textContent = BRIEF_LAB\[k\]\[0\] \+ \(n >= 0 && ord\.length > 1 \? ' ' \+ \(n \+ 1\) : ''\)/.test(avs) && /if \(k !== 'on'\) i\.disabled = !b\.on;/.test(avs),
+    'alert settings: one Morning brief row (On, hour 00–17 Pacific, six line chips numbered in send order: a line switched on goes last, pool thresholds), greyed when off');
+  // Forecast alerts on the page: Pool forecast columns (on · within h · line / band · ~/mo · false %) and the mainstem row.
+  const fbt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'forecast-backtest.json'), 'utf8'));
+  const r36 = A.fcRate(fbt, 'LOP', { hours: 36, confidence: 'band' }), r48 = A.fcRate(fbt, 'LOP', { hours: 48, confidence: 'line' }), rx = A.fcRate(fbt, 'DEX', { hours: 36, confidence: 'band' });
+  const okM = (m) => A.validate(Object.assign(A.normalize(cfg0), { mainstemFc: m }), null).filter((e) => /^Mainstem forecast/.test(e));
+  check(r36 && !r36.approx && r36.hours === 36 && r36.perMonth === fbt.runs.find((r) => r.hours === 36 && r.confidence === 'band').projects.LOP.perMonth && r48 && r48.approx && r48.hours === 36 && r48.confidence === 'line' && rx === null &&
+    JSON.stringify(A.normalize({}).mainstemFc) === '{"on":false,"days":5}' && okM({ on: true, days: 3 }).length === 0 && okM({ days: 11 }).length === 1 && okM({ on: 1 }).length === 1 &&
+    /poolfc: \['on', 'hours', 'confidence'\]/.test(avs) && /if \(t === 'poolfc' && p && A\.NO_POOLFC\.indexOf\(code\) >= 0\)/.test(avs) && JSON.stringify(A.NO_POOLFC) === '["DEX","BCL"]' &&
+    /function fcText\(r\) \{ return r \? \(r\.approx \? '≈' : '~'\) \+ fmt\(r\.perMonth, 1\) \+ \(r\.falseAlarm != null \? ' · ' \+ Math\.round\(r\.falseAlarm \* 100\) \+ '%' : ''\)/.test(avs) &&
+    /data-al-ms="on"> Salem \/ Albany forecast below their minimum/.test(avs) && /spec\.kind === 'cat' \|\| spec\.kind === 'choice'/.test(avs),
+    'alert settings: Pool forecast columns (on, within h, line / band, "~1.5 · 22%" from the forecast backtest, ≈ for the nearest run; Dexter / Big Cliff —) and one mainstem forecast row (on, days 1–10)');
 }
 
 // ---- Compare view (#/compare, js/views/compare.js) ----

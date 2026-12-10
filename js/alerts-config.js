@@ -20,14 +20,44 @@
     net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.01, max: 50, def: 1 }, in72: { kind: 'num', min: 0.01, max: 100, def: 2 } },
-    flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } }
+    flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } },
+    // Forecast alert (scripts/alerts-forecast.js): the pool forecast passes the governing target within `hours`.
+    poolfc: { on: { kind: 'bool', def: false }, hours: { kind: 'int', min: 6, max: 120, def: 36 }, confidence: { kind: 'choice', values: ['line', 'band'], def: 'line' } }
   };
-  var PROJECT_TYPES = ['release', 'net', 'netAccel'];
+  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'poolfc'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 
   // Fill in the new structure around an older file. Legacy release.pct / cfs seed defaults.release.
+  // Morning brief (scripts/brief.js normalizeBrief has the same rules): { on, hour 0–23 Pacific, sections (ordered
+  // subset of BRIEF_SECTIONS = line order), offFt, fastFt (> 0) }.
+  var BRIEF_SECTIONS = ['releases', 'pools', 'rain', 'crests', 'mainstem', 'alerts'];
+  var BRIEF_DEF = { on: true, hour: 6, offFt: 5, fastFt: 1.5 };
+  function briefProblems(b) {
+    var e = [];
+    if (b == null) return e;
+    if (typeof b !== 'object' || Array.isArray(b)) return ['Morning brief: not an object'];
+    if (own(b, 'on') && typeof b.on !== 'boolean') e.push('Morning brief on: not true / false');
+    if (own(b, 'hour') && !(typeof b.hour === 'number' && Math.round(b.hour) === b.hour && b.hour >= 0 && b.hour <= 23)) e.push('Morning brief hour: 0–23');
+    ['offFt', 'fastFt'].forEach(function (k) { if (own(b, k) && !(typeof b[k] === 'number' && b[k] > 0 && b[k] < 200)) e.push('Morning brief ' + k + ': a positive number'); });
+    if (own(b, 'sections') && !(Array.isArray(b.sections) && b.sections.every(function (x) { return BRIEF_SECTIONS.indexOf(x) >= 0; }))) e.push('Morning brief sections: from ' + BRIEF_SECTIONS.join(', '));
+    return e;
+  }
+
+  // NWS mainstem forecast alert (Salem / Albany below their minimum within `days`): { on, days 1–10 }.
+  var MSFC_DEF = { on: false, days: 5 };
+  function msfcProblems(m) {
+    var e = [];
+    if (m == null) return e;
+    if (typeof m !== 'object' || Array.isArray(m)) return ['Mainstem forecast: not an object'];
+    if (own(m, 'on') && typeof m.on !== 'boolean') e.push('Mainstem forecast on: not true / false');
+    if (own(m, 'days') && !(typeof m.days === 'number' && Math.round(m.days) === m.days && m.days >= 1 && m.days <= 10)) e.push('Mainstem forecast days: 1–10');
+    return e;
+  }
+  // Pool-forecast alerts do not apply to the re-regulating power pools.
+  var NO_POOLFC = ['DEX', 'BCL'];
+
   function normalize(cfg0) {
     var c = clone(cfg0) || {};
     c.release = c.release || {};
@@ -45,6 +75,15 @@
       Object.keys(SPEC[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = SPEC[t][f].def; });
       c[t].overrides = c[t].overrides || {};
     });
+    if (c.mainstemFc == null || (typeof c.mainstemFc === 'object' && !Array.isArray(c.mainstemFc))) {
+      var ms = c.mainstemFc = c.mainstemFc || {};
+      Object.keys(MSFC_DEF).forEach(function (k) { if (!own(ms, k)) ms[k] = MSFC_DEF[k]; });
+    }
+    if (c.brief == null || (typeof c.brief === 'object' && !Array.isArray(c.brief))) {
+      var b = c.brief = c.brief || {};
+      Object.keys(BRIEF_DEF).forEach(function (k) { if (!own(b, k)) b[k] = BRIEF_DEF[k]; });
+      if (!own(b, 'sections')) b.sections = BRIEF_SECTIONS.slice();
+    }
     return c;
   }
 
@@ -97,6 +136,7 @@
   function checkField(spec, v) {
     if (spec.kind === 'bool') return typeof v === 'boolean';
     if (spec.kind === 'cat') return CATS.indexOf(v) >= 0;
+    if (spec.kind === 'choice') return spec.values.indexOf(v) >= 0;
     if (typeof v !== 'number' || !isFinite(v) || v < spec.min || v > spec.max) return false;
     return spec.kind !== 'int' || Math.round(v) === v;
   }
@@ -122,6 +162,7 @@
         chk(k, SPEC[g], c[g].overrides[k]);
       });
     });
+    errs = errs.concat(briefProblems(c.brief), msfcProblems(c.mainstemFc));
     if (c.rain && c.rain.in72 < c.rain.in24) errs.push('Rain defaults: 72 h total is below the 24 h one');
     return errs;
   }
@@ -199,9 +240,20 @@
   }
   // The backtest's suggestion for a project and type (lowest threshold at <= 2 alerts a month), or null.
   function suggested(bt, key, type) { var p = bt && bt.projects && bt.projects[key]; return (p && p.suggested && p.suggested[type]) || null; }
+  /*
+   * Forecast-alert backtest (data/alerts/forecast-backtest.json) for a project at { hours, confidence }: the run with
+   * those hours and confidence, else the nearest hours with the same confidence (approx: true). -> { perMonth,
+   * falseAlarm, warned, realCrossings, hours, confidence, approx } or null.
+   */
+  function fcRate(fbt, code, eff) {
+    var runs = (fbt && fbt.runs || []).filter(function (r) { return r.confidence === eff.confidence && r.projects && r.projects[code]; });
+    if (!runs.length) return null;
+    var best = runs.slice().sort(function (a, b) { return Math.abs(a.hours - eff.hours) - Math.abs(b.hours - eff.hours) || a.hours - b.hours; })[0], p = best.projects[code];
+    return { perMonth: p.perMonth, falseAlarm: p.falseAlarm, warned: p.warned, realCrossings: p.realCrossings, hours: best.hours, confidence: best.confidence, approx: best.hours !== eff.hours };
+  }
   function hasRates(bt, group) { var g = bt && (group === 'project' ? bt.projects : bt[group]); return !!g && Object.keys(g).length > 0; }
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
 });

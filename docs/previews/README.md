@@ -53,6 +53,23 @@ Built by rearranging the real rendered page (mock data); dashed purple outlines 
 - **Downstream panels:** the river panels below that dam get one faint dashed purple line from now, shifted by travel time.
   The header gets one note, "what-if Δ +500 cfs · +0.42 ft by 18:00". Panels it doesn't reach are unchanged.
 - **Persistence:** not remembered across visits, and nothing changes on the Overview.
+## Alerts page: forecast alerts (branch `claude/ui-alerts-brief`, with the morning brief row below)
+| Dams table, Pool forecast columns (scrolled right) | ![](alerts-forecast-cols.png) |
+| Mainstem forecast row under Flood forecasts, brief row below | ![](alerts-forecast-mainstem.png) |
+- **Pool forecast** (`poolfc`, `claude/data-alerts-forecast`):
+  - On · within h (6–120) · when (line / band) · "~1.5 · 22%": alerts a month and false-alarm share from data/alerts/forecast-backtest.json for that hours / confidence.
+  - "≈" marks the nearest run with the same confidence. The tooltip adds "warned of 12 of 15 crossings".
+  - Dexter and Big Cliff show "—" (power pools).
+- **Mainstem forecast:** one row, "Salem / Albany forecast below their minimum within [5] days" (`mainstemFc`), validated (days 1–10).
+- Preview edits: LOP line, GPR 48 h (≈ 36 h run), FOS on, mainstem on 3 days.
+## Alerts page: morning brief row (branch `claude/ui-alerts-brief`, for review)
+| Wide: one row under Flood forecasts | ![](alerts-brief-wide.png) |
+| Phone | ![](alerts-brief-phone.png) |
+- Reads and writes `brief` in data/alerts/config.json (`claude/data-brief`): On, hour (00:00–17:00 Pacific; the
+  brief is never sent after 18:00), six line chips numbered in send order, and the pool thresholds (off target ft,
+  moving ft/day). Switching a line on adds it last; off removes it. Greyed when the brief is off.
+- Same rules as scripts/brief.js normalizeBrief: a file without `brief` shows the defaults; bad values block saving.
+- Preview: Releases switched off and on again (now line 5), Crests off, 05:00, pools > 3 ft (3 unsaved changes).
 
 ## Water temperature: 2025 TMDL rule (branch `claude/ui-temp-surrogate`, for review)
 

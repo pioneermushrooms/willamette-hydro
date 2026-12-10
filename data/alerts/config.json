@@ -22,6 +22,11 @@
    "cfsPerHour": 300,
    "hours": 3,
    "meanHours": 1
+  },
+  "poolfc": {
+   "on": false,
+   "hours": 36,
+   "confidence": "band"
   }
  },
  "projects": {
@@ -31,19 +36,55 @@
     "cfs": 100
    }
   },
+  "CGR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   }
+  },
   "DET": {
    "release": {
     "meanHours": 24
+   },
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   }
+  },
+  "DOR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
    }
   },
   "GPR": {
    "release": {
     "meanHours": 24
+   },
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   }
+  },
+  "HCR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
    }
   },
   "LOP": {
    "release": {
     "meanHours": 24
+   },
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
    }
   }
  },
@@ -97,5 +138,9 @@
   ],
   "offFt": 5,
   "fastFt": 1.5
+ },
+ "mainstemFc": {
+  "on": false,
+  "days": 5
  }
 }
