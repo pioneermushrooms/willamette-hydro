@@ -416,6 +416,8 @@
   // ---- Page -----------------------------------------------------------------------------------------------
   function render() {
     if (!st.el) return;
+    // What-if needs the routing tables; without them it is not offered.
+    if (H.routing && !st.wiNo && !st.wiLoad) st.wiLoad = H.routing.load().then(null, function () { st.wiNo = true; st.wi = null; st.wiR = null; render(); });
     st.drawn = {};
     var chip = function (k, label, title) { var on = st.sites.indexOf(k) >= 0; return '<button type="button" class="chip small" data-cp-site="' + k + '" aria-pressed="' + on + '" title="' + esc(title) + '">' + esc(label) + '</button>'; };
     var seg = function (attr, val, label, on, title) { return '<button type="button" ' + attr + '="' + val + '" aria-pressed="' + on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>'; };
@@ -490,7 +492,7 @@
     for (var i = cells.length - 1; i > 0 && row.scrollWidth > row.clientWidth + 1; i--) cells[i].classList.add('cv-off');
   }
   function panelHTML(k, tag) {
-        var s = SITES[k], wiOk = s.kind === 'res' && H.whatIf && H.routing && (k in H.whatIf.OK), on = st.wi && st.wi.code === k;
+        var s = SITES[k], wiOk = s.kind === 'res' && H.whatIf && H.routing && !st.wiNo && (k in H.whatIf.OK), on = st.wi && st.wi.code === k;
         return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span>' +
           (wiOk ? '<button type="button" class="wi-btn" data-cp-wi="' + k + '" aria-pressed="' + !!on + '" title="What if the release changes: its effect downstream">What if</button>' : '') +
           (s.kind === 'riv' ? '<span class="wi-note mono" data-cp-winote="' + k + '"></span>' : '') + '</header>' + (on ? wiBarHTML(k) : '') +
@@ -607,7 +609,7 @@
     st.sites.forEach(function (x) { if (SITES[x].kind === 'riv') shown[SITES[x].e.site] = true; });
     if (r) Object.keys(r.sites).forEach(function (s) { if (!shown[s] && r.sites[s].finalFt != null) extra.push(r.sites[s].name.replace(/^(Willamette|Middle Fork|McKenzie|Coast Fork) (at|near) /, '') + ' ' + H.whatIf.note(r.sites[s], hmT)); });
     var sum = !r ? '<span class="hint">routing…</span>' : r.dq === 0 ? '<span class="hint">no change</span>' :
-      '<span class="hint">→ ' + fmt(r.q1) + ' cfs' + (r.rampH ? ', ramped over ' + r.rampH + ' h' : '') + (r.rough ? ' · rough (McKenzie)' : '') + (extra.length ? ' · off screen: ' + esc(extra.join(', ')) : '') + '</span>';
+      '<span class="hint">→ ' + fmt(r.q1) + ' cfs' + (r.rampH ? ', ramped over ' + r.rampH + ' h' : '') + (r.rough ? ' · rough' : '') + (extra.length ? ' · off screen: ' + esc(extra.join(', ')) : '') + '</span>';
     return '<div class="wi-bar" data-cp-wibar>What if ' + esc(nm) + ' releases <span class="wi-seg" role="group"><button type="button" data-cp-wi-mode="±" aria-pressed="' + (w.mode === '±') + '" title="Change by">±</button><button type="button" data-cp-wi-mode="=" aria-pressed="' + (w.mode === '=') + '" title="New release">=</button></span>' +
       '<input class="wi-v" data-cp-wi-v inputmode="decimal" value="' + esc(w.mode === '±' ? (w.v > 0 ? '+' : '') + w.v : w.v) + '" aria-label="cfs"> cfs from <select data-cp-wi-t aria-label="Start">' +
       wiStarts().map(function (t) { return '<option value="' + t + '"' + (t === w.start ? ' selected' : '') + '>' + hmT(t) + (t - Date.now() > 20 * HOUR ? ' tomorrow' : '') + '</option>'; }).join('') + '</select> ' + sum +

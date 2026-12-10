@@ -1,7 +1,7 @@
 /*
  * What-if on Compare: a release change at one dam, ramped at its published limit, routed to the gauges below it
  * (js/routing.js delta). Pure helpers; js/views/compare.js draws the control and the dashed lines.
- *   OK[code]                 '' (modelled) | 'rough' (McKenzie) — dams the control is offered for; the Santiam is not
+ *   OK[code]                 '' (modelled) | 'rough' (Coast Fork, McKenzie) — dams the control is offered for; the Santiam is not
  *                            modelled yet (phase 2), Hills Creek reaches the river through Lookout Point / Dexter
  *   plan(code, q0, mode, v, start, stage, opts)
  *        mode '±' (change by v cfs) | '=' (new release v cfs); stage: js/ramps.js stage model of the gauge below
@@ -20,7 +20,8 @@
   var HOUR = 3600e3;
   function RT() { return RTN || (typeof self !== 'undefined' && self.HYDRO && self.HYDRO.routing); }
   function GC() { return GCN || (typeof self !== 'undefined' && self.HYDRO && self.HYDRO.gateContext); }
-  var OK = { DEX: '', LOP: '', FAL: '', COT: '', DOR: '', CGR: 'rough', BLU: 'rough' };
+  // How well each path is fitted (held-out year): Dexter / Fall Creek good; Coast Fork (few events) and McKenzie rough.
+  var OK = { DEX: '', LOP: '', FAL: '', COT: 'rough', DOR: 'rough', CGR: 'rough', BLU: 'rough' };
   // Lookout Point's releases pass Dexter: its change is ramped and routed as Dexter's.
   function rampCode(code) { return code === 'LOP' ? 'DEX' : code; }
 
