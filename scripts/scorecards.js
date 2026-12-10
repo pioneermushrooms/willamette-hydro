@@ -110,8 +110,10 @@ async function fetchYear(y, now) {
   for (const code of Object.keys(RA.RULES)) {
     const site = RA.RULES[code].gage;
     if (!site || raw.gages[site]) continue;
-    try { const e = await H.ratings.load(H.ratings.usgsDef(site)); raw.gages[site] = { xs: e.data.xs, ys: e.data.ys }; } catch (e) { console.log('gage rating ' + site + ' failed'); }
+    try { const e = await H.ratings.load(H.ratings.usgsDef(site)); raw.gages[site] = { xs: e.data.xs, ys: e.data.ys }; } catch (e) { console.log('gage rating ' + site + ' failed: ' + e.message); }
   }
+  // Fallback: the USGS stage–discharge ratings stored with the schedule fixture (fetched for the backtest).
+  try { const g = require('./schedule-fixture.js').load().gages || {}; Object.keys(g).forEach((site) => { if (!raw.gages[site] && g[site]) { raw.gages[site] = { xs: g[site].xs, ys: g[site].ys }; raw.gagesFrom = 'schedule fixture'; } }); } catch (e) { /* ft limits not graded */ }
   const ms = await usgsDaily(['14191000', '14174000'], '00060', '00003', a - 8 * DAY, end);
   raw.ms = { salem: ms['14191000'] || {}, albany: ms['14174000'] || {} };
   // Temperature: daily mean at the gauges below the dams; surrogate: daily max and mean flow at release / upstream gauges.

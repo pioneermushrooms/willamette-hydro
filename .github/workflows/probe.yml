@@ -24,3 +24,4 @@ jobs:
           git commit -m "Scorecards 2015–2026 (probe build)" || exit 0
           for i in 1 2 3; do git pull --rebase origin claude/schedule-scorecards && git push origin HEAD:claude/schedule-scorecards && exit 0; sleep 5; done
           exit 1
+# rebuild 2: gage ratings fallback
