@@ -159,6 +159,23 @@
     } };
   }
 
+  /*
+   * Hourly inflow forecast for the schedule engine: the same model as the pool line (NWRFC where its case is on and the
+   * forecast fresh, else base recession + forecast rain + melt). inputs: { inflow, rain, pack?, fc?, fcIssued?, skill }.
+   * -> { t[] (t0 + h, h = 0..hours), v[] (cfs), src: 'nwrfc' | 'rain', hasRain } or null (no recent inflow).
+   */
+  function inflowSeries(code, inputs, t0, hours) {
+    inputs = inputs || {};
+    var sk = inputs.skill && inputs.skill.projects ? inputs.skill.projects[code] : inputs.skill || null, sKey = season(t0);
+    var nw = sk && sk.nwrfc && sk.nwrfc.on && sk.nwrfc.on[sKey];
+    if (sk && sk.leads && !nw) inputs = Object.assign({}, inputs, { fc: null });
+    var inf = inflowModel(code, inputs, t0, hours, sk && sk.rain ? sk.rain : DEFAULT_RAIN, 0);
+    if (!inf) return null;
+    var o = { t: [], v: [], src: inf.src, hasRain: inf.hasRain };
+    for (var h = 0; h <= hours; h++) { o.t.push(t0 + h * HOUR); o.v.push(Math.round(inf.f(Math.max(0.5, h - 0.5)).total)); }
+    return o;
+  }
+
   function fmtQ(q) { return Math.round(q / 10) * 10; }
   var fHM = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : null;
 
@@ -260,5 +277,5 @@
     return cache;
   }
 
-  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, trendSlope: trendSlope, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
+  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, inflowSeries: inflowSeries, trendSlope: trendSlope, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
 });
