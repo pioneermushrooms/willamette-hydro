@@ -2596,6 +2596,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     idx.indexOf('js/alerts-config.js') < idx.indexOf('js/views/alerts.js') && fetches.length === 2 && fetches.every((f) => f === 'path' || /^API \+ /.test(f)) &&
     /API = 'https:\/\/api\.github\.com\/repos\/' \+ REPO/.test(vsrc) && !/console\./.test(vsrc) && /Alert settings \(from setup page\)/.test(vsrc) && /data-al-token-forget/.test(vsrc) && /data-al-copy/.test(vsrc),
     'alert settings page: own route and nav link; the token goes only to api.github.com (the one other fetch reads site files) and is never logged; commit message, Forget token, Copy settings');
+  // Morning brief row (data/alerts/config.json "brief"; same rules as scripts/brief.js normalizeBrief).
+  const B = require('./scripts/brief.js'), nbA = A.normalize({}), nbF = A.normalize(cfg0);
+  const okB = (b) => A.validate(Object.assign(A.normalize(cfg0), { brief: b }), null).filter((e) => /^Morning brief/.test(e));
+  const wb = []; const ref = B.normalizeBrief(cfg0.brief, wb);
+  check(JSON.stringify(nbA.brief) === JSON.stringify({ on: true, hour: 6, offFt: 5, fastFt: 1.5, sections: ['releases', 'pools', 'rain', 'crests', 'mainstem', 'alerts'] }) &&
+    JSON.stringify(Object.keys(ref).sort().map((k) => [k, ref[k]])) === JSON.stringify(Object.keys(nbF.brief).sort().map((k) => [k, nbF.brief[k]])) && !wb.length &&
+    okB({ on: true, hour: 7, sections: ['alerts', 'rain'], offFt: 2, fastFt: 0.5 }).length === 0 && okB({ on: 'yes' }).length === 1 && okB({ hour: 24 }).length === 1 && okB({ hour: 6.5 }).length === 1 &&
+    okB({ offFt: 0 }).length === 1 && okB({ fastFt: -1 }).length === 1 && okB({ sections: ['rain', 'bogus'] }).length === 1 && JSON.parse(A.serialize(nbF)).brief.hour === nbF.brief.hour &&
+    A.changes(A.normalize(cfg0), A.normalize(cfg0)).length === 0,
+    'alert settings: the morning brief block gets the brief.js defaults, validates with the same rules (on, hour 0–23, offFt / fastFt > 0, sections from the six) and is saved with the file');
+  const avs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  check(/briefHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
+    /if \(i >= 0\) s\.splice\(i, 1\); else s\.push\(k\);/.test(avs) && /x\.textContent = BRIEF_LAB\[k\]\[0\] \+ \(n >= 0 && ord\.length > 1 \? ' ' \+ \(n \+ 1\) : ''\)/.test(avs) && /if \(k !== 'on'\) i\.disabled = !b\.on;/.test(avs),
+    'alert settings: one Morning brief row (On, hour 00–17 Pacific, six line chips numbered in send order: a line switched on goes last, pool thresholds), greyed when off');
 }
 
 // ---- Compare view (#/compare, js/views/compare.js) ----

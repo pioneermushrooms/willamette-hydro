@@ -1,5 +1,18 @@
 # Previews
 
+## Alerts page: morning brief row (branch `claude/ui-alerts-brief`, for review)
+
+| | |
+|---|---|
+| Wide: one row under Flood forecasts | ![](alerts-brief-wide.png) |
+| Phone | ![](alerts-brief-phone.png) |
+
+- Reads and writes `brief` in data/alerts/config.json (`claude/data-brief`): On, hour (00:00–17:00 Pacific; the
+  brief is never sent after 18:00), six line chips numbered in send order, and the pool thresholds (off target ft,
+  moving ft/day). Switching a line on adds it last; off removes it. Greyed when the brief is off.
+- Same rules as scripts/brief.js normalizeBrief: a file without `brief` shows the defaults; bad values block saving.
+- Preview: Releases switched off and on again (now line 5), Crests off, 05:00, pools > 3 ft (3 unsaved changes).
+
 ## Water temperature: 2025 TMDL rule (branch `claude/ui-temp-surrogate`, for review)
 
 Mock live data built from the real 2026 USGS daily values (data/temptargets/surrogate-2026.json.gz), 20 Jul and 10 Oct 2026.

@@ -159,6 +159,53 @@
   }
 
   // ---- Page -------------------------------------------------------------------------------------------------
+  // ---- Morning brief (one message a day; scripts/brief.js) ----
+  var BRIEF_LAB = { releases: ['Releases', 'Overnight release changes'], pools: ['Pools', 'Pools far from target or moving fast'], rain: ['Rain', 'Basin rain, past and next 24 h'],
+    crests: ['Crests', 'NWS crests at or above action stage'], mainstem: ['Mainstem', 'Salem and Albany vs their minimum'], alerts: ['Alerts', 'Alerts still active or sent in the last 24 h'] };
+  function briefHTML() {
+    var hrs = ''; for (var h = 0; h < 18; h++) hrs += '<option value="' + h + '">' + (h < 10 ? '0' : '') + h + ':00</option>';
+    return '<h3 class="al-h">Morning brief</h3><div class="al-brief" data-al-brief-row>' +
+      '<label class="al-bi"><input type="checkbox" data-al-brief="on"> On</label>' +
+      '<label class="al-bi">at <select data-al-brief="hour" aria-label="Hour (Pacific)">' + hrs + '</select></label>' +
+      '<span class="al-bs" role="group" aria-label="Lines, in order">' + A.BRIEF_SECTIONS.map(function (k) { return '<button type="button" class="chip small" data-al-brief-sec="' + k + '" aria-pressed="false" title="' + esc(BRIEF_LAB[k][1]) + '">' + BRIEF_LAB[k][0] + '</button>'; }).join('') + '</span>' +
+      '<label class="al-bi" title="List a pool this far from its target">pools off target &gt; <input type="number" inputmode="decimal" min="0.1" max="199" step="0.5" data-al-brief="offFt"> ft</label>' +
+      '<label class="al-bi" title="…or moving this fast">or moving &gt; <input type="number" inputmode="decimal" min="0.1" max="199" step="0.1" data-al-brief="fastFt"> ft/day</label></div>';
+  }
+  function paintBrief(c) {
+    var row = st.el.querySelector('[data-al-brief-row]'), b = c && c.brief;
+    if (!row || !b) return;
+    row.querySelectorAll('[data-al-brief]').forEach(function (i) {
+      var k = i.getAttribute('data-al-brief');
+      if (document.activeElement === i) return;
+      if (i.type === 'checkbox') i.checked = !!b.on; else i.value = b[k] == null ? '' : String(b[k]);
+      if (k !== 'on') i.disabled = !b.on;
+    });
+    var ord = b.sections || [];
+    row.querySelectorAll('[data-al-brief-sec]').forEach(function (x) {
+      var k = x.getAttribute('data-al-brief-sec'), n = ord.indexOf(k);
+      x.setAttribute('aria-pressed', String(n >= 0)); x.disabled = !b.on;
+      x.textContent = BRIEF_LAB[k][0] + (n >= 0 && ord.length > 1 ? ' ' + (n + 1) : '');
+    });
+  }
+  // Toggling a line on adds it at the end (sections order = line order); off removes it.
+  function onBrief(inp) {
+    var b = st.cfg && st.cfg.brief, k = inp.getAttribute('data-al-brief'), v;
+    if (!b) return;
+    if (k === 'on') v = inp.checked;
+    else if (k === 'hour') v = parseInt(inp.value, 10);
+    else { v = parseFloat(inp.value); var ok = isFinite(v) && v > 0 && v < 200; inp.classList.toggle('bad', !ok); if (!ok) return; }
+    b[k] = v;
+    paint();
+  }
+  function toggleSec(k) {
+    var b = st.cfg && st.cfg.brief;
+    if (!b) return;
+    var s = (b.sections || []).slice(), i = s.indexOf(k);
+    if (i >= 0) s.splice(i, 1); else s.push(k);
+    b.sections = s;
+    paint();
+  }
+
   function render() {
     if (!st.el) return;
     var body = st.el.querySelector('.view-body'), tk = token();
@@ -174,13 +221,14 @@
       '<div class="al-tk-row"><input type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" data-al-token-in aria-label="GitHub token">' +
       '<button type="button" class="chip small" data-al-token-set>Use token</button><button type="button" class="chip small" data-al-token-forget' + (tk ? '' : ' disabled') + '>Forget token</button></div></details>' +
       (st.cfg ? tables() : '<p class="na">' + (st.busy ? 'Loading…' : 'No settings loaded.') + '</p>') +
-      '<h3 class="al-h">Last alerts</h3>' + lastAlerts();
+      briefHTML() + '<h3 class="al-h">Last alerts</h3>' + lastAlerts();
     paint();
   }
   // Values, inherited (grey) vs set, rates, reset buttons, status: updated in place.
   function paint() {
     if (!st.el) return;
     var c = st.cfg;
+    paintBrief(c);
     if (c) {
       st.el.querySelectorAll('[data-al]').forEach(function (inp) {
         var p = inp.getAttribute('data-al').split('|'), key = p[1] === '*' ? null : p[1], eff = A.effective(c, p[0], key, p[2]), v = eff[p[3]];
@@ -236,11 +284,12 @@
     paint();
   }
   function bind() {
-    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); });
+    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); });
     st.el.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || t.disabled) return;
-      if (t.hasAttribute('data-al-save')) save();
+      if (t.hasAttribute('data-al-brief-sec')) toggleSec(t.getAttribute('data-al-brief-sec'));
+      else if (t.hasAttribute('data-al-save')) save();
       else if (t.hasAttribute('data-al-copy')) copy();
       else if (t.hasAttribute('data-al-undo')) { st.cfg = JSON.parse(JSON.stringify(st.base)); st.msg = ''; paint(); st.el.querySelectorAll('.bad').forEach(function (x) { x.classList.remove('bad'); }); }
       else if (t.hasAttribute('data-al-sug')) {

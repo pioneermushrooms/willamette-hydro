@@ -2416,3 +2416,12 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .pop-sub { color: var(--text-3, #8a939c); }
 @media (hover: hover) { .rc-wrap:hover > .pop[hidden] { display: block; } }
 .rc-table td.mono, .rc-table .rc-lbl { white-space: nowrap; }
+
+/* Alerts page: morning brief row (one line on wide screens). */
+.al-brief { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 4px 0 14px; font-size: 13px; color: var(--text-2); }
+.al-brief .al-bi { display: inline-flex; align-items: center; gap: 5px; }
+.al-brief input[type="number"] { width: 58px; }
+.al-brief .al-bs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.al-brief .al-bs .chip[aria-pressed="false"] { opacity: 0.55; }
+.al-brief .al-bs .chip[aria-pressed="true"] { color: var(--amber); background: transparent; border-color: var(--amber); }
+.al-brief select { min-height: 0; height: 26px; width: 84px; padding: 0 22px 0 6px; }

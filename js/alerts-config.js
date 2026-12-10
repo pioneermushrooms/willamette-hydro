@@ -28,6 +28,21 @@
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 
   // Fill in the new structure around an older file. Legacy release.pct / cfs seed defaults.release.
+  // Morning brief (scripts/brief.js normalizeBrief has the same rules): { on, hour 0–23 Pacific, sections (ordered
+  // subset of BRIEF_SECTIONS = line order), offFt, fastFt (> 0) }.
+  var BRIEF_SECTIONS = ['releases', 'pools', 'rain', 'crests', 'mainstem', 'alerts'];
+  var BRIEF_DEF = { on: true, hour: 6, offFt: 5, fastFt: 1.5 };
+  function briefProblems(b) {
+    var e = [];
+    if (b == null) return e;
+    if (typeof b !== 'object' || Array.isArray(b)) return ['Morning brief: not an object'];
+    if (own(b, 'on') && typeof b.on !== 'boolean') e.push('Morning brief on: not true / false');
+    if (own(b, 'hour') && !(typeof b.hour === 'number' && Math.round(b.hour) === b.hour && b.hour >= 0 && b.hour <= 23)) e.push('Morning brief hour: 0–23');
+    ['offFt', 'fastFt'].forEach(function (k) { if (own(b, k) && !(typeof b[k] === 'number' && b[k] > 0 && b[k] < 200)) e.push('Morning brief ' + k + ': a positive number'); });
+    if (own(b, 'sections') && !(Array.isArray(b.sections) && b.sections.every(function (x) { return BRIEF_SECTIONS.indexOf(x) >= 0; }))) e.push('Morning brief sections: from ' + BRIEF_SECTIONS.join(', '));
+    return e;
+  }
+
   function normalize(cfg0) {
     var c = clone(cfg0) || {};
     c.release = c.release || {};
@@ -45,6 +60,11 @@
       Object.keys(SPEC[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = SPEC[t][f].def; });
       c[t].overrides = c[t].overrides || {};
     });
+    if (c.brief == null || (typeof c.brief === 'object' && !Array.isArray(c.brief))) {
+      var b = c.brief = c.brief || {};
+      Object.keys(BRIEF_DEF).forEach(function (k) { if (!own(b, k)) b[k] = BRIEF_DEF[k]; });
+      if (!own(b, 'sections')) b.sections = BRIEF_SECTIONS.slice();
+    }
     return c;
   }
 
@@ -122,6 +142,7 @@
         chk(k, SPEC[g], c[g].overrides[k]);
       });
     });
+    errs = errs.concat(briefProblems(c.brief));
     if (c.rain && c.rain.in72 < c.rain.in24) errs.push('Rain defaults: 72 h total is below the 24 h one');
     return errs;
   }
@@ -203,5 +224,5 @@
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF };
 });
