@@ -1556,7 +1556,38 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(['DEX', 'BCL', 'FOS'].every((c) => dg[c].localAF > 0 && dg[c].phantomAF / dg[c].inflowAF <= 0.01), 'schedule replay: local inflow is clipped only as daily totals — water not in the record ≤ 1% of inflow (' + ['DEX', 'BCL', 'FOS'].map((c) => c + ' ' + (100 * dg[c].phantomAF / dg[c].inflowAF).toFixed(2) + '%').join(', ') + ')');
   check(['salem', 'albany'].every((k) => r.basin[k].days >= 40 && r.basin[k].suggested >= r.basin[k].actual - 0.05), 'schedule replay: Salem / Albany minimum met with the suggested releases no worse than actual less 5 points (Salem ' + Math.round(100 * r.basin.salem.suggested) + '% vs ' + Math.round(100 * r.basin.salem.actual) + '%, Albany ' + Math.round(100 * r.basin.albany.suggested) + '% vs ' + Math.round(100 * r.basin.albany.actual) + '%)');
   check(EN_CODES_ALL(r).every((c) => dg[c].belowFloor === 0), 'schedule replay: suggested daily release never below the engine’s own floor (days still ramping up to it excepted: ' + EN_CODES_ALL(r).filter((c) => dg[c].rampDays).map((c) => c + ' ' + dg[c].rampDays).join(', ') + ')');
+  // Twice-weekly issue (Mon / Thu) followed hour by hour, revised mid-week by the re-issue rule: fewer release changes,
+  // minimums and Salem / Albany still met.
+  const rw = BT.replay(inp, { windows: [w('2025-12-01', '2025-12-21'), w('2026-05-07', '2026-05-27'), w('2026-08-01', '2026-08-21')], cadence: { days: [1, 4] } });
+  const sumEv = (rr) => rr.projects.reduce((a, p) => a + (p.eventsPerDay || 0), 0), dgw = rw.diag;
+  check(sumEv(rw) < 0.75 * sumEv(r) && rw.reissues.issues >= 15 && rw.reissues.issues <= 21 && ['salem', 'albany'].every((k) => rw.basin[k].suggested >= r.basin[k].suggested - 0.05) &&
+    rw.projects.every((p) => p.minMet == null || p.minMet >= P(p.code).minMet - 0.05) && EN_CODES_ALL(rw).every((c) => dgw[c].belowFloor <= 2),
+    'schedule replay, issued Mon / Thu: release changes (ramps a day, all projects) ' + sumEv(r).toFixed(1) + ' → ' + sumEv(rw).toFixed(1) + ' (< 75 %); ' + rw.reissues.issues + ' issues, ' + rw.reissues.days + ' days revised; Salem / Albany ' + Math.round(100 * rw.basin.salem.suggested) + ' / ' + Math.round(100 * rw.basin.albany.suggested) + '%; minimums met as often (−5 pts at most)');
   function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
+}
+
+// ---- Twice-weekly issue: issue -> day files -> mid-week revision (scripts/schedule.js, js/schedule-engine.js reissueCheck) ----
+{
+  const EN = require('./js/schedule-engine.js'), SJ = require('./scripts/schedule.js'), t0 = Date.UTC(2026, 9, 12, 7), rat = { xs: [0, 2000], ys: [0, 2000000] };
+  const P = (name, pool, q, inflow, rule) => ({ name, rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: q, inflowMean: inflow, fc: null, ruleNow: rule, ruleEnd: rule, pubEnd: null, hist: null });
+  const base = (t, pool, extra) => Object.assign({ t0: t, hours: 168, mode: 'limit', ramps: 'flat', ramp: 100, tier: 'mid', bounds: 'flag', gauges: { salem: { name: 'Salem', now: 30000, action: 90000 }, albany: { name: 'Albany', now: 30000, action: 90000 } },
+    projects: { FRN: P('Fern Ridge', pool, 1000, 1000, 1350) } }, extra || {});
+  // Monday 2026-10-12 issue, covering to Friday 00:00 (next issue Thursday + 1 day).
+  const s1 = EN.build(base(t0, 1360, { expectHours: 96 })), f1 = s1.projects[0];
+  const issue = { date: '2026-10-12', nextIssue: SJ.nextIssue('2026-10-12'), schedule: s1, revised: null };
+  const byDay = SJ.changesByDay(s1), nCh = Object.keys(byDay).reduce((a, d) => a + byDay[d].length, 0);
+  check(issue.nextIssue === '2026-10-15' && SJ.nextIssue('2026-10-15') === '2026-10-19' && SJ.isIssueDay('2026-10-19') && !SJ.isIssueDay('2026-10-14') && f1.expect.E.length === 97 && f1.changes.length >= 1 && nCh === f1.changes.length && byDay['2026-10-12'] && byDay['2026-10-12'][0].code === 'FRN',
+    'schedule issue: Mon / Thu, covering to the next issue + 1 day (expect 96 h); its ramps listed per day (changesByDay)');
+  // Tuesday's file: the issued releases from 24 h on, the pool expected with them from the pool now.
+  const t2 = t0 + 24 * 3600e3, q2 = SJ.issuedFrom(f1, t2, s1.t0), pool2 = f1.expect.E[24] + 0.2;
+  const b2 = EN.build(base(t2, pool2, { holdProfile: { FRN: q2 } })), d2 = SJ.dayFromIssue(issue, b2), p2 = d2.projects[0];
+  check(q2[0] === f1.profile[24] && p2.profile[5] === f1.profile[29] && p2.expect.E.length === 25 && Math.abs(p2.expect.E[0] - pool2) < 0.01 && d2.issue.date === '2026-10-12' && d2.issue.next === '2026-10-15' && /As issued 2026-10-12/.test(p2.reasons[0]),
+    'schedule day file: the issue in force for that day (issued releases from that hour; pool expected with them from the pool now; labelled with the issue)');
+  // Re-issue rule: on plan -> none; a pool well off the plan, away from target -> revise; issued release below the minimum -> revise.
+  const ex = f1.expect.E[72], keep = (pool) => EN.build(base(t2, pool, { holdProfile: { FRN: q2 }, keepHours: 48 })).projects[0];
+  const on = EN.reissueCheck(q2, keep(pool2), ex), off = EN.reissueCheck(q2, keep(pool2 + 6), ex), lowQ = EN.reissueCheck(q2.map(() => 10), Object.assign({}, keep(pool2), { minimum: 50 }), ex);
+  check(!on.need && off.need && /above the issued plan/.test(off.why) && lowQ.need && /below the minimum/.test(lowQ.why),
+    'schedule re-issue rule: none on plan; revised when the pool would end more than max(1 ft, 2 × band) off the issued plan away from target, or below the minimum');
 }
 
 // ---- Ramping limits below the dams (js/ramps.js) ----

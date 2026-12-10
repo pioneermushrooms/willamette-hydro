@@ -142,13 +142,14 @@ async function mainstem(start, end) {
  *                  that start below it (the release is still ramping up to it); rampDays those flagged days;
  *    days, minLocal (lowest daily local inflow before clipping, cfs).
  */
+const CHANGE_MIN = 10;   // cfs: a smaller hour-to-hour difference is not counted as a release change
 function replay(inputs, opts) {
   const data = inputs.data, ms = inputs.ms, log = (opts && opts.log) || (() => {}), debug = (opts && opts.debug) || [];
   const rts = {};
   EN.ORDER.forEach((c) => { if (data[c] && data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
   const stat = {}, diag = {};
   EN.ORDER.forEach((c) => {
-    stat[c] = { days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} };
+    stat[c] = { chDays: 0, changes: 0, events: 0, chMax: 0, days: 0, absErr: 0, err: 0, within: 0, simMiss: 0, actMiss: 0, missN: 0, minOk: 0, actMinOk: 0, minN: 0, monthly: {} };
     diag[c] = { days: 0, pinnedHours: 0, inflowAF: 0, localAF: 0, phantomAF: 0, minLocal: null, belowFloor: 0, rampDays: 0 };
   });
   const basin = { salem: { n: 0, act: 0, sug: 0 }, albany: { n: 0, act: 0, sug: 0 } };
@@ -161,13 +162,19 @@ function replay(inputs, opts) {
     if (!wyCache[k]) wyCache[k] = WY.season(t, (a) => { const s = sysAt(a, false); return s.n >= 9 ? s.af : null; }, (a) => { const s = sysAt(a, true); return s.n >= 9 && s.cap ? s.af / s.cap : null; });
     return wyCache[k];
   };
+  // opts.cadence { days: [Pacific weekdays, 0 = Sun], reissue: true }: schedules issued on those days only and followed
+  // hour by hour in between; each other day the re-issue rule (EN.reissueCheck) replaces a project's issued schedule
+  // (with its pass-through partner) where keeping it would miss.
+  const cad = opts.cadence || null, reissues = { issues: 0, days: 0, projects: {} };
   opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
   let prevPlan = null;   // yesterday's planned release for today (dead band)
+  let issued = null;     // cadence: per project { t0, profile, E }
+  let sinceIssue = 0;    // re-issues since the last regular issue (opts.cadence.maxReissue)
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: 100 };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100 };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -186,10 +193,32 @@ function replay(inputs, opts) {
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
+    const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
+    const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
+    const fromNow = (c) => { const o = offOf(c); return o == null || o + 24 >= issued[c].profile.length ? null : issued[c].profile.slice(o); };
+    let keepH = 24;
+    if (cad) { inp.expectHours = 168; for (let k = 1; k <= 7; k++) if (cad.days.indexOf((wd + k) % 7) >= 0) { keepH = 24 * k; break; } inp.keepHours = keepH; }
+    if (cad && issued) {
+      inp.prev = {}; inp.holdProfile = {};
+      Object.keys(issued).forEach((c) => { const f = fromNow(c); if (f) { inp.prev[c] = f[Math.min(24, f.length - 1)]; if (!isIssue) inp.holdProfile[c] = f; } });
+    }
     let s;
     try { s = EN.build(inp); } catch (e) { log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
     prevPlan = {};
     s.projects.forEach((p) => { if (p.profile && p.profile.length > 48) prevPlan[p.code] = p.profile[48]; });
+    if (cad) {
+      const take = {};
+      if (isIssue) { s.projects.forEach((p) => { if (!p.error && p.profile) take[p.code] = true; }); reissues.issues++; issued = issued || {}; sinceIssue = 0; }
+      else if (cad.reissue !== false && !(cad.maxReissue != null && sinceIssue >= cad.maxReissue)) {
+        s.projects.forEach((p) => { if (p.error || !p.profile) return; const f = fromNow(p.code); const o = offOf(p.code), ex = issued[p.code] && issued[p.code].E ? issued[p.code].E[o + keepH] : null; const rc = f ? EN.reissueCheck(f, p, ex) : { need: true, why: 'issue ran out' }; if (rc.need) { take[p.code] = true; if (opts.onReissue) opts.onReissue(t0, p.code, rc); } });
+        Object.keys(take).forEach((c) => { if (EN.FEEDS[c]) take[EN.FEEDS[c]] = true; if (EN.FEEDS_INTO[c]) take[EN.FEEDS_INTO[c]] = true; });
+        const k = Object.keys(take).filter((c) => fromNow(c));
+        if (k.length) { reissues.days++; sinceIssue++; k.forEach((c) => { reissues.projects[c] = (reissues.projects[c] || 0) + 1; }); }
+      } else s.projects.forEach((p) => { if (!p.error && p.profile && !fromNow(p.code)) take[p.code] = true; });
+      s.projects.forEach((p) => { if (take[p.code] && !p.error && p.profile) issued[p.code] = { t0, profile: p.profile, E: p.expect.E }; });
+      // The day follows the schedule in force.
+      s = Object.assign({}, s, { projects: s.projects.map((p) => { const f = fromNow(p.code); return f && !p.error ? Object.assign({}, p, { profile: f }) : p; }) });
+    }
     if (opts.onDay) opts.onDay(t0, s, inp);
     const sug = {}, act = {};
     s.projects.forEach((p) => {
@@ -209,6 +238,11 @@ function replay(inputs, opts) {
         if (dg.minLocal == null || raw < dg.minLocal) dg.minLocal = raw;
         inH = q24.map((q, h) => (sim[uc].day[h] || 0) + local);
       } else { const ih = hourly(x.inflow, t0, 24); inH = q24.map((q, h) => ih[h] || 0); }
+      // Release changes this day: hours whose release differs from the hour before by ≥ CHANGE_MIN cfs (each hourly step of a
+      // ramp is one); events = runs of consecutive changing hours (one ramp).
+      { let prevQ = sim[c].Q, ch = 0, ev = 0, run = false;
+        q24.forEach((q) => { const c1 = Math.abs(q - prevQ) >= CHANGE_MIN; if (c1) { ch++; if (!run) ev++; } run = c1; prevQ = q; });
+        st.chDays++; st.changes += ch; st.events += ev; if (ch > st.chMax) st.chMax = ch; }
       let S = sim[c].S;
       dg.inflowAF += inH.reduce((a, b) => a + b, 0) * AF;
       for (let h = 0; h < 24; h++) {
@@ -243,11 +277,11 @@ function replay(inputs, opts) {
 
   const projects = EN.ORDER.map((c) => {
     const st = stat[c];
-    return { code: c, name: EN.NAMES[c], days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
+    return { code: c, name: EN.NAMES[c], changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
-  return { projects, diag,
+  return { projects, diag, reissues: cad ? reissues : null,
     basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
       albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } } };
 }
