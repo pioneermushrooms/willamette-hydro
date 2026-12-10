@@ -1819,6 +1819,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const predE = rt.elev(rt.stor(745) + fr.expect.I.slice(0, 24).reduce((a, b) => a + b, 0) * 3600 / 43560 - 24 * fr.expect.O[0] * 3600 / 43560);
   check(gs.date === '2026-10-10' && gf.g === 'hit' && gf.b === 0.5 && gf.bf === 200 && Math.abs(gf.model - (predE - (fr.expect.E[24] + 0.2))) < 0.011 && gf.agree === true && gf.dq === -150,
     'scores: an issued schedule graded from actuals (outcome, flow agreement, model skill from the actual releases and the planned inflow)');
+  // A schedule issued late in the day (the job ran in the afternoon) is still graded under its issue day, once.
+  const late = SC.gradeSchedule(Object.assign({}, s, { t0: s.t0 + 13 * 3600e3 }), A, t0 + 2 * DAY);
+  const pd = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(t)), scd = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')).days;
+  check(late.date === '2026-10-10' && scd.every((d) => d.t0 == null || d.date === pd(d.t0)) && new Set(scd.map((d) => d.date)).size === scd.length,
+    'scores: graded under the issue day (a 13:00 issue stays on its day; one grade per day in scores.json)');
   // The backfilled history (data/schedule/scores.json) and the browser loader.
   const doc = JSON.parse(fs.readFileSync('data/schedule/scores.json', 'utf8')), last = doc.days[doc.days.length - 1];
   const html = fs.readFileSync('index.html', 'utf8');
