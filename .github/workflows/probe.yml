@@ -1,4 +1,4 @@
-name: probe (temporary) inflow reference fixture
+name: probe (temporary) inflow reference fixture v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']

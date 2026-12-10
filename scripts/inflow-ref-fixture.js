@@ -24,5 +24,6 @@ const DAY = 864e5;
   const j = await H.usgsFetch({ sites: SITES, codes: ['00060'], daily: true, stat: '00003', start: a, end: b }, 120000);
   ((j && j.value && j.value.timeSeries) || []).forEach((ts) => { const s = ts.sourceInfo.siteCode[0].value, m = out.usgs[s] = {}; (ts.values || []).forEach((v) => (v.value || []).forEach((p) => { const x = parseFloat(p.value); if (isFinite(x) && x >= 0) m[String(p.dateTime).slice(0, 10)] = x; })); });
   Object.keys(out.usgs).forEach((s) => console.log('USGS', s, Object.keys(out.usgs[s]).length));
+  fs.mkdirSync(path.join(__dirname, '..', 'data', 'inflowcheck'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, '..', 'data', 'inflowcheck', 'ref-2026.json.gz'), zlib.gzipSync(JSON.stringify(out), { level: 9 }));
 })();
