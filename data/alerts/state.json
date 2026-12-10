@@ -1,4 +1,10 @@
 {
+ "rain:Coast Fork / Row River": {
+  "active": true,
+  "at": 1796886027247,
+  "next24": 1,
+  "next72": 1.43
+ },
  "rain:Long Tom": {
   "active": true,
   "at": 1796882427243,
