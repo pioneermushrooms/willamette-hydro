@@ -22,7 +22,7 @@
   "band": true
  },
  "poolfc:GPR": {
-  "active": true,
+  "active": false,
   "dir": "below",
   "t": 1797070500000,
   "at": 1796942720070,
