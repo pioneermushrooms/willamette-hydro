@@ -9,7 +9,8 @@
  *   ramp (cfs/hr: the flat rate, and the rate where no limit is published),
  *   tier ('low' | 'mid' | 'high': NWRFC water-supply forecast class for the mainstem thresholds),
  *   projects: { CODE: { name, rating: { xs, ys } (elev ft -> storage ac-ft), pool: { v, t }, Q0 (cfs),
- *               inflowMean (cfs, last 24 h), fc: { t, v } | null (NWRFC inflow forecast),
+ *               inflowMean (cfs, last 24 h), fc: { t, v } | null (NWRFC inflow forecast), fcRain: { t, v, src } | null
+ *               (js/poolfc.js inflowSeries; takes precedence over fc),
  *               ruleNow, ruleEnd, pubEnd, pubLabel (ft / text), hist: { p10, p50, p90, min, max } | null,
  *               gage: { xs, ys } | null (USGS stage–discharge rating of the gage below the dam, for ramp limits
  *               given in ft/hr) } },
@@ -210,8 +211,12 @@
       inflow = up.out.map(function (q) { return q + local; });
       src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
     } else {
-      var hi = C.hourlyInflow(p.fc, p.inflowMean, t0, n);
-      inflow = hi.series; src = hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
+      // The pool forecast's inflow where given (js/poolfc.js inflowSeries, p.fcRain: NWRFC where its case is switched on,
+      // else recession + forecast rain + melt); else the NWRFC series; else the last 24 h held.
+      var useRain = p.fcRain && p.fcRain.t && p.fcRain.t.length >= 2;
+      var hi = C.hourlyInflow(useRain ? p.fcRain : p.fc, p.inflowMean, t0, n);
+      inflow = hi.series;
+      src = useRain ? (p.fcRain.src === 'nwrfc' ? 'NWRFC forecast (pool-forecast model)' : 'rain outlook (inflow model)') : hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
     }
     if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
     row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);

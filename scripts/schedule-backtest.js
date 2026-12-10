@@ -36,6 +36,8 @@ const EN = require('../js/schedule-engine.js');
 const D = require('../js/drawdown.js');
 const RA = require('../js/ramps.js');
 const WY = require('../js/wateryear.js');
+const PF = require('../js/poolfc.js');
+const rainFor = (...a) => require('./poolfc-skill.js').rainFor(...a);   // lazy: poolfc-skill requires this module
 const { pacificMidnight } = require('./schedule.js');
 
 const HOUR = 3600e3, DAY = 24 * HOUR, AF = 3600 / 43560;
@@ -174,7 +176,10 @@ function replay(inputs, opts) {
       if (!sim[c] || opts.fromActual) { try { sim[c] = Object.assign({}, sim[c], { S: rt.stor(actPool), Q: actQ }); } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
-      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null,
+      // opts.rainInflow { R (data/poolfc rain fixture), skill (data/poolfc/skill.json) }: the pool forecast's inflow model
+      // with the rain as forecast at the time (Open-Meteo previous runs) instead of persistence; storage projects only.
+      const ri = opts && opts.rainInflow, fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
     });

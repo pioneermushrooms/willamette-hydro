@@ -1420,6 +1420,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const salem = s.basin.points.filter((p) => p.id === 'salem')[0];
   check(hcr.floor === 400 && hcr.release24 === 500 && gpr.release24 >= 1300 && salem.projected >= 8000 && salem.projected < 8640 && s.basin.notes.some((n) => /Salem/.test(n)) && gpr.reasons.some((r) => /Salem minimum/.test(r)) && gpr.Efinal < 745,
     'engine: Salem below its October minimum (8,000 cfs) -> releases raised at the projects above Salem toward the minimum + 8% (8,640 cfs; at least the minimum here, the rest limited by storage; Fern Ridge here; Hills Creek reaches it via Dexter), pool drawn below target to supply it');
+  // Inflow from the pool-forecast model (fcRain) takes precedence over the NWRFC series and persistence.
+  const inpR = JSON.parse(JSON.stringify(inp)), tR = inpR.t0;
+  inpR.projects.FRN.fc = { t: [tR, tR + 80 * 3600e3], v: [900, 900] };
+  inpR.projects.FRN.fcRain = { t: [tR, tR + 80 * 3600e3], v: [2000, 2000], src: 'rain' };
+  const fR = EN.build(inpR).projects.filter((p) => p.code === 'FRN')[0];
+  const PFm = require('./js/poolfc.js'), fs6 = PFm.inflowSeries('DET', { inflow: { t: [tR - 48 * 3600e3, tR - 3600e3], v: [1500, 1500] }, rain: { t: [tR - 24 * 3600e3, tR + 6 * 3600e3, tR + 72 * 3600e3], p: [0, 1, 0], fz: [12000, 12000, 12000], temp: [50, 45, 50] }, skill: { rain: { c: 0.5, tm: 12 } } }, tR, 72);
+  check(fR.inflowSrc === 'rain outlook (inflow model)' && Math.abs(fR.inflowMean - 2000) < 1 && fs6 && fs6.t.length === 73 && fs6.src === 'rain' && Math.max.apply(null, fs6.v) > 1500 + 1000,
+    'engine: inflow from the pool-forecast model (js/poolfc.js inflowSeries: recession + forecast rain) when given, ahead of the NWRFC series and persistence');
+  // Per-project / season switch (data/poolfc/skill.json inflow, picked by the schedule backtest): null keeps persistence;
+  // hold flattens the series after that lead.
+  const inR = { inflow: { t: [tR - 48 * 3600e3, tR - 3600e3], v: [1500, 1500] }, rain: { t: [tR - 24 * 3600e3, tR + 6 * 3600e3, tR + 72 * 3600e3], p: [0, 1, 0], fz: [12000, 12000, 12000], temp: [50, 45, 50] } };
+  const sR = PFm.season(tR), swOff = {}, swHold = {}; swOff[sR] = null; swHold[sR] = { c: 0.5, k: 96, hold: 10 };
+  const fOff = PFm.inflowSeries('DET', Object.assign({}, inR, { skill: { rain: { c: 0.5, tm: 12 }, inflow: swOff } }), tR, 72);
+  const fHold = PFm.inflowSeries('DET', Object.assign({}, inR, { skill: { rain: { c: 0.5, tm: 12 }, inflow: swHold } }), tR, 72);
+  const skPick = JSON.parse(fs.readFileSync('data/poolfc/skill.json', 'utf8')), picked = Object.keys(skPick.projects).filter((c) => skPick.projects[c].inflowPick);
+  check(fOff === null && fHold && fHold.v.slice(10).every((v) => v === fHold.v[10]) && picked.length >= 8 && picked.every((c) => { const y = skPick.projects[c].inflowPick.year; return y.final.sim <= y.persistence.sim + 0.5 && y.final.w15 >= y.persistence.w15 - 2; }),
+    'schedule inflow switch: persistence where skill.json inflow[season] is null, flat after hold; the picked set does not do worse than persistence in the backtest (pool miss, within ±15 %)');
   // Same shortfall in early June: the stored water must last to 1 Nov, so the raise is limited to the season's share.
   const tj = Date.UTC(2026, 5, 5, 7), inpJ = JSON.parse(JSON.stringify(inp)); inpJ.t0 = tj; inpJ.projects.FRN.consBottom = 30000;
   inpJ.projects.FRN.pool.t = tj; inpJ.projects.HCR.pool.t = tj; inpJ.gauges.salem.now = 5000;

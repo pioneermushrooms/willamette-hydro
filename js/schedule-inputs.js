@@ -136,8 +136,25 @@
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
       });
-      return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] };
+      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] }; });
     });
+    // Inflow forecast for the storage projects from the pool-forecast model (js/poolfc.js inflowSeries: NWRFC where its
+    // case is switched on, else recession + forecast rain + melt), from 10 days of basin rain plus the forecast
+    // (js/weather.js loadRange). env.rainInflow === false: off. Skill: env.poolSkill, else poolFc.load().
+    function rainInflow(projects) {
+      var PF = H.poolFc, W = H.weather;
+      if (env.rainInflow === false || !PF || !W || !W.loadRange) return Promise.resolve();
+      var skillP = env.poolSkill ? Promise.resolve(env.poolSkill) : PF.load ? PF.load().then(null, function () { return null; }) : Promise.resolve(null);
+      return skillP.then(function (skill) {
+        return Promise.all(codes.filter(function (c) { return !E.FEEDS[c] && W.BASINS && W.BASINS[c]; }).map(function (code) {
+          var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, pr = projects[code];
+          return W.loadRange(code, t0 - 10 * DAY, t0 + 7 * DAY).then(function (r) {
+            var f = r && r.s ? PF.inflowSeries(code, { inflow: d.inflow, rain: r.s, fc: pr.fc, fcIssued: pr.fc && pr.fc.issued, skill: skill }, t0, env.hours) : null;
+            if (f) pr.fcRain = { t: f.t, v: f.v, src: f.src };
+          }, function () { /* no rain series: the NWRFC / persistence inflow stands */ });
+        }));
+      });
+    }
   }
 
   return { gather: gather, NWPS: NWPS };

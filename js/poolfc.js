@@ -140,7 +140,9 @@
   function fcFresh(inputs, t0) {
     return !!(inputs.fc && inputs.fc.t && inputs.fc.t.length && inputs.fc.t[inputs.fc.t.length - 1] > t0 && (inputs.fcIssued == null || t0 - inputs.fcIssued <= FC_FRESH_H * HOUR));
   }
+  // prm: { c, tm, k (base recession time constant, h; default K_HOURS) }.
   function inflowModel(code, inputs, t0, hours, prm, poolAc) {
+    var K = prm.k || K_HOURS;
     var i24 = meanOver(inputs.inflow, t0 - DAY, t0 + 1), low = Infinity;
     for (var a = t0 - BASE_DAYS * DAY; a < t0; a += DAY) { var m = meanOver(inputs.inflow, a, a + DAY); if (m != null) low = Math.min(low, m); }
     if (i24 == null) return null;
@@ -152,11 +154,34 @@
     var b0 = Math.max(0, i24 - q24), lowB = Math.min(low, b0);
     var fresh = fcFresh(inputs, t0) ? inputs.fc : null;
     return { src: fresh ? 'nwrfc' : 'rain', issued: fresh ? inputs.fcIssued || null : null, hasRain: !!ro, f: function (tau) {
-      var base = lowB + (b0 - lowB) * Math.exp(-tau / K_HOURS), r = at(ro && ro.rain, tau), s = at(ro && ro.snow, tau);
+      var base = lowB + (b0 - lowB) * Math.exp(-tau / K), r = at(ro && ro.rain, tau), s = at(ro && ro.snow, tau);
       var o = { base: base, rain: r, snow: s, rainFut: at(ro && ro.rainFut, tau), snowFut: at(ro && ro.snowFut, tau), total: base + r + s };
       if (fresh) { var v = interp(fresh, t0 + tau * HOUR); if (v != null) o.total = Math.max(0, v); }
       return o;
     } };
+  }
+
+  /*
+   * Hourly inflow forecast for the schedule engine: the same model as the pool line (NWRFC where its case is on and the
+   * forecast fresh, else base recession + forecast rain + melt). inputs: { inflow, rain, pack?, fc?, fcIssued?, skill }.
+   * -> { t[] (t0 + h, h = 0..hours), v[] (cfs), src: 'nwrfc' | 'rain', hasRain } or null (no recent inflow, or
+   * persistence chosen for this project and season).
+   */
+  function inflowSeries(code, inputs, t0, hours) {
+    inputs = inputs || {};
+    var sk = inputs.skill && inputs.skill.projects ? inputs.skill.projects[code] : inputs.skill || null, sKey = season(t0);
+    var nw = sk && sk.nwrfc && sk.nwrfc.on && sk.nwrfc.on[sKey];
+    if (sk && sk.leads && !nw) inputs = Object.assign({}, inputs, { fc: null });
+    // sk.inflow[season]: the schedule's own inflow fit { c, k, hold? (h: flat after that lead) }; null = the schedule
+    // backtest kept persistence there (no series).
+    var prm = sk && sk.rain ? sk.rain : DEFAULT_RAIN, ip = sk && sk.inflow ? sk.inflow[sKey] : undefined;
+    if (ip === null && !(nw && fcFresh(inputs, t0))) return null;
+    if (ip) prm = { c: ip.c, tm: prm.tm, k: ip.k };
+    var inf = inflowModel(code, inputs, t0, hours, prm, 0);
+    if (!inf) return null;
+    var o = { t: [], v: [], src: inf.src, hasRain: inf.hasRain }, hold = ip && ip.hold ? ip.hold : Infinity;
+    for (var h = 0; h <= hours; h++) { o.t.push(t0 + h * HOUR); o.v.push(h > hold ? o.v[h - 1] : Math.round(inf.f(Math.max(0.5, h - 0.5)).total)); }
+    return o;
   }
 
   function fmtQ(q) { return Math.round(q / 10) * 10; }
@@ -260,5 +285,5 @@
     return cache;
   }
 
-  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, trendSlope: trendSlope, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
+  return { LEADS: LEADS, K_HOURS: K_HOURS, HOLD: HOLD, DEFAULT_RAIN: DEFAULT_RAIN, FC_FRESH_H: FC_FRESH_H, project: project, inflowSeries: inflowSeries, trendSlope: trendSlope, bandAt: bandAt, season: season, meanOver: meanOver, uh: uh, runoffSeries: runoffSeries, load: load };
 });
