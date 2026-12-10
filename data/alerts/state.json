@@ -1,4 +1,8 @@
 {
+ "brief": {
+  "day": "2026-12-10",
+  "at": 1796939121206
+ },
  "net:BLU": {
   "active": true,
   "sign": -1,
@@ -7,6 +11,15 @@
   "net": -113,
   "in": 382,
   "out": 495
+ },
+ "poolfc:DOR": {
+  "active": true,
+  "dir": "above",
+  "t": 1797005700000,
+  "at": 1796939121206,
+  "target": 770.5,
+  "lead": 19,
+  "band": true
  },
  "rain:Coast Fork / Row River": {
   "active": true,
