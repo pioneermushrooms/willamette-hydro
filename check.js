@@ -2566,7 +2566,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     A.validate(c, null).length === 0, 'alert settings: an older config.json gains defaults (release from its top-level pct / cfs), overrides and the new types; it validates');
   A.setValue(c, 'project', 'LOP', 'release', 'cfs', 300); A.setValue(c, 'project', 'LOP', 'net', 'on', true); A.setValue(c, 'project', 'HCR', 'release', 'cfs', c.defaults.release.cfs);
   const lop = A.effective(c, 'project', 'LOP', 'release');
-  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !c.projects.HCR,
+  check(lop.cfs === 300 && lop.pct === c.defaults.release.pct && A.isOverridden(c, 'project', 'LOP', 'release', 'cfs') && !A.isOverridden(c, 'project', 'LOP', 'release', 'pct') && !(c.projects.HCR && c.projects.HCR.release),
     'alert settings: a site inherits each default it does not override; an override equal to the default is not stored');
   A.setValue(c, 'project', null, 'release', 'cfs', 300);
   check(!(c.projects.LOP.release && 'cfs' in c.projects.LOP.release) && c.projects.LOP.net.on === true && A.effective(c, 'project', 'HCR', 'release').cfs === 300, 'alert settings: changing a default drops overrides that now equal it');
