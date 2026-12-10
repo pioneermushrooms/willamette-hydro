@@ -1,6 +1,8 @@
 name: Automatic Schedule (00:00 issue, 12:00 check, Pacific)
 
-# Builds the day's suggested release schedule at 00:00 Pacific and checks it against live data at 12:00.
+# Issues the suggested release schedule Monday and Thursday at 00:00 Pacific (covering to the next issue + 1 day), writes
+# each day's file from the issue in force at 00:00, and checks it against live data at 12:00 (revising the issue mid-week
+# only where the re-issue rule calls for it).
 # GitHub cron is UTC and runs late, so several slots cover PST/PDT; scripts/schedule.js "auto" decides
 # whether to issue, check, or do nothing. Writes data/schedule/*.json. Planning aid, not an operating schedule.
 on:

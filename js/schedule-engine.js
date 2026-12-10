@@ -184,7 +184,7 @@
     // Minimum release: published, else the lowest on record for the date.
     var high = highLevel(code, inp.projects);
     var mf = MF.projectMin(code, t0, high);
-    row.floor = mf ? mf.cfs : p.hist ? p.hist.min : 0;
+    row.floor = mf ? mf.cfs : p.hist ? p.hist.min : 0; row.minimum = mf ? mf.cfs : null;
     row.floorSrc = mf ? mf.src : p.hist ? 'lowest release on record for this time of year (no published minimum)' : 'none';
     // An upstream project (Lookout Point, Detroit, Green Peter) must cover the downstream dam's minimum less
     // the local inflow between them.
@@ -372,31 +372,39 @@
   function build(inp) {
     var rows = {};
     ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
-    var b = basin(rows, inp), n = inp.hours;
+    var b = basin(rows, inp), n = inp.hours, eh = Math.min(n, inp.expectHours || 24);
     var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, waterYear: inp.waterYear || null, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
       var r = rows[code];
       if (!r) return;
       if (r.error) { out.projects.push({ code: code, name: r.name, error: r.error }); return; }
-      var sim = simulate(r.rt, r.S0, r.inflow, r.out);
+      var sim = simulate(r.rt, r.S0, r.inflow, r.out), hp = inp.holdProfile && inp.holdProfile[code];
+      var keep = hp && hp.length ? { E: simulate(r.rt, r.S0, r.inflow, r.out.map(function (q, h) { return hp[Math.min(h, hp.length - 1)]; })).E.map(function (x) { return Math.round(x * 100) / 100; }) } : null;
       r.Efinal = sim.E[sim.E.length - 1];
       var reached = Math.abs(r.Efinal - r.target) <= 0.3;
       if (!reached) r.reasons.push(r.Efinal > r.target ? 'Ends ' + (r.Efinal - r.target).toFixed(1) + ' ft above target: ' + (r.out[r.out.length - 1] <= r.floor + 1 ? 'inflow is too low to draft further while holding the minimum release' : 'release limited') + '.' : 'Ends ' + (r.target - r.Efinal).toFixed(1) + ' ft below target' + (r.out[24] <= r.floor + 1 ? ': already at the minimum release (' + fmt(r.floor) + ' cfs), inflow too low to fill' : r.basin > 0 ? ': releasing extra water for the river downstream' : '') + '.');
       out.projects.push({
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
-        Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
+        Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
         basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
-        steps: table(r, inp.t0, 24),
+        steps: table(r, inp.t0, Math.min(r.out.length - 1, inp.expectHours || 24)),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
-        // Expected pool and outflow each hour of the first 24 h (for the 12:00 check).
-        expect: { E: sim.E.slice(0, 25).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, 25).map(function (x) { return Math.round(x); }),
-          I: r.inflow.slice(0, 25).map(function (x) { return Math.round(x); }), local: r.local == null ? null : Math.round(r.local) },
+        // Expected pool and outflow each hour of the first 24 h, or of inp.expectHours (an issue covering several days),
+        // for the 12:00 check and the grades.
+        expect: { E: sim.E.slice(0, eh + 1).map(function (x) { return Math.round(x * 100) / 100; }), O: r.out.slice(0, eh + 1).map(function (x) { return Math.round(x); }),
+          I: r.inflow.slice(0, eh + 1).map(function (x) { return Math.round(x); }), local: r.local == null ? null : Math.round(r.local) },
         // Tolerances for checking and grading this schedule (js/schedule-score.js), set from the pool and release now.
         band: SS ? SS.bands(code, { rt: r.rt, pool: r.pool, release: day1(r) }) : null,
         // Pool at the end of the window if the release were held at inp.hold[code] (the noon check: keep the
         // schedule as issued?).
-        holdE: inp.hold && inp.hold[code] != null ? Math.round(simulate(r.rt, r.S0, r.inflow, r.rampFn(r.Q0, inp.hold[code], r.out.length - 1)).E[r.out.length - 1] * 100) / 100 : null
+        holdE: inp.hold && inp.hold[code] != null ? Math.round(simulate(r.rt, r.S0, r.inflow, r.rampFn(r.Q0, inp.hold[code], r.out.length - 1)).E[r.out.length - 1] * 100) / 100 : null,
+        // ...or, at hour inp.keepHours (default the window's end), if the issued schedule's hourly releases from now on
+        // (inp.holdProfile[code]; its last value held) were kept.
+        keepE: keep ? keep.E[Math.min(keep.E.length - 1, inp.keepHours || keep.E.length - 1)] : null,
+        keep: keep ? { E: keep.E.slice(0, eh + 1) } : null,
+        // Release changes in the first expectHours (one row per ramp: from, to (ms), q0 → q1 cfs).
+        changes: table(r, inp.t0, Math.min(r.out.length - 1, eh)).filter(function (x) { return x.q0 !== x.q1; })
       });
     });
     return out;
@@ -449,5 +457,34 @@
     return c;
   }
 
-  return { ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
+  /*
+   * Mid-week re-issue (schedules issued twice a week): does project p of a fresh plan need its issued schedule replaced?
+   * p: build() with inp.holdProfile = the issued hourly releases from now (issuedQ) and inp.keepHours = hours to the next
+   * issue; expectE: the pool the issue expected then. Yes when keeping the issued releases would
+   *   - go below the minimum release in the next 24 h (p.floor; minimums change by date), or
+   *   - put the pool at the next issue more than max(1 ft, twice its band: a daily grade's miss) away from where the
+   *     issue expected it, on the far side from the governing target (a pool that drifts toward its target is left
+   *     alone); re-regulating pools: more than 0.5 ft outside their power pool.
+   * -> { need, why, dev (ft, kept − expected) }.
+   */
+  function reissueCheck(issuedQ, p, expectE) {
+    if (!p || p.error || !issuedQ || !issuedQ.length) return { need: false, why: null };
+    var lo = Infinity; for (var h = 0; h < Math.min(24, issuedQ.length); h++) lo = Math.min(lo, issuedQ[h]);
+    var b = p.band || { kind: 'pool', pool: 0.5, flow: 200 };
+    if (p.minimum != null && lo < p.minimum - 1) return { need: true, why: 'issued release ' + fmt(lo) + ' cfs would be below the minimum ' + fmt(p.minimum) + ' cfs' };
+    // A floor set by the dam below (its minimum less the local inflow) moves with that inflow: only a shortfall beyond the flow band.
+    if (lo < p.floor - Math.max(1, b.flow || 0)) return { need: true, why: 'issued release ' + fmt(lo) + ' cfs would be well below the ' + fmt(p.floor) + ' cfs needed downstream' };
+    if (p.keepE == null || p.target == null) return { need: false, why: null };
+    var g = { v: p.target, band: p.targetBand };
+    // Re-regulating pools: only when they would leave their power pool by more than half a foot.
+    if (b.kind === 'power') { var out = C.missFrom(g, p.keepE); return out > 0.5 ? { need: true, why: 'the pool would be ' + out.toFixed(1) + ' ft outside its power pool by the next issue' } : { need: false, why: null }; }
+    if (expectE == null) return { need: false, why: null };
+    // Off by more than a daily grade's "miss" (twice the pool band), at least 1 ft.
+    var tol = Math.max(1, 2 * b.pool), dev = Math.round((p.keepE - expectE) * 100) / 100;
+    if (Math.abs(dev) > tol && C.missFrom(g, p.keepE) > C.missFrom(g, expectE))
+      return { need: true, why: 'the pool would be ' + Math.abs(dev).toFixed(1) + ' ft ' + (dev > 0 ? 'above' : 'below') + ' the issued plan by the next issue (band ' + tol.toFixed(1) + ' ft)', dev: dev };
+    return { need: false, why: null, dev: dev };
+  }
+
+  return { reissueCheck: reissueCheck, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
 });

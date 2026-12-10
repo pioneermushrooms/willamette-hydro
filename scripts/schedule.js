@@ -2,9 +2,18 @@
 /*
  * Daily Automatic Schedule job (GitHub Actions: .github/workflows/schedule.yml). Node 20+, no dependencies.
  *
- *   node scripts/schedule.js issue        build today's schedule (meant for 00:00 Pacific) -> data/schedule/<date>.json
- *   node scripts/schedule.js check        12:00 check of today's schedule against live data (adds .check)
- *   node scripts/schedule.js auto         issue if today's schedule is missing (before 12:00 Pacific), check if due (after)
+ * Cadence: a schedule is ISSUED twice a week (ISSUE_DAYS: Monday and Thursday, 00:00 Pacific), covering the days to the
+ * next issue plus one day of overlap, with each project's release changes listed (data/schedule/issue.json, history in
+ * data/schedule/issues/<date>.json). Every day at 00:00 the day's file (data/schedule/<date>.json, latest.json: what
+ * the Schedule tab and the grades read) is the issue in force for that day — its releases, the pool expected with them
+ * from the pool now. The 12:00 check monitors; it REVISES the issue mid-week only for a project (and its pass-through
+ * partner) whose issued releases would go below the minimum or leave the pool off the issued plan by more than the
+ * re-issue band (js/schedule-engine.js reissueCheck); the issue is then flagged "revised <weekday>".
+ *
+ *   node scripts/schedule.js issue        issue a schedule now (normally Mon / Thu 00:00 Pacific)
+ *   node scripts/schedule.js day          today's file from the issue in force (issues one if none covers today)
+ *   node scripts/schedule.js check        12:00 check of today's schedule against live data (adds .check; may revise)
+ *   node scripts/schedule.js auto         before 12:00: issue on an issue day, else the day file; after: check if due
  *   --stdout                              print instead of writing
  *
  * The engine and the input gathering are the site's own modules (js/schedule-engine.js, js/schedule-inputs.js),
@@ -46,6 +55,46 @@ function pacificMidnight(t) {
   return Date.parse(d + 'T08:00:00Z');
 }
 
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const ISSUE_DAYS = [1, 4];   // Pacific weekdays (0 = Sunday): Monday and Thursday
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function weekday(date) { return new Date(date + 'T12:00:00Z').getUTCDay(); }
+function addDays(date, k) { return new Date(Date.parse(date + 'T12:00:00Z') + k * DAY).toISOString().slice(0, 10); }
+function isIssueDay(date) { return ISSUE_DAYS.indexOf(weekday(date)) >= 0; }
+// The next issue day after `date`.
+function nextIssue(date) { for (let k = 1; k <= 7; k++) { const d = addDays(date, k); if (isIssueDay(d)) return d; } return addDays(date, 7); }
+
+// The issued hourly releases of project p from time t (its own t0 where it was revised); null past the issue's end.
+function issuedFrom(p, t, t0) {
+  if (!p || p.error || !p.profile) return null;
+  const off = Math.round((t - (p.t0 != null ? p.t0 : t0)) / HOUR);
+  return off >= 0 && off < p.profile.length - 1 ? p.profile.slice(off) : null;
+}
+
+/*
+ * A day's schedule from the issue in force. issue: the issue doc; s: build() from the day's start with inp.holdProfile =
+ * the issued releases (so keep.E is the pool expected with them from the pool now). Each project keeps the build's
+ * target, floor, band and inflow, with the issued releases: profile, expect.O, steps, changes, release24; expect.E =
+ * keep.E. A project the issue does not cover keeps the build's own plan.
+ */
+function dayFromIssue(issue, s) {
+  const t0 = s.t0, byCode = {};
+  issue.schedule.projects.forEach((p) => { byCode[p.code] = p; });
+  const projects = s.projects.map((p) => {
+    const q = issuedFrom(byCode[p.code], t0, issue.schedule.t0);
+    if (p.error || !q || !p.keep) return p;
+    const n = p.profile.length, out = p.profile.map((x, h) => q[Math.min(h, q.length - 1)]);
+    const row = { out };
+    return Object.assign({}, p, {
+      profile: out, release24: H.scheduleCore.roundFlow(out[Math.min(24, n - 1)]), Efinal: p.keepE, held: null, holdE: null, keepE: undefined, keep: undefined,
+      expect: Object.assign({}, p.expect, { E: p.keep.E.slice(0, 25), O: out.slice(0, 25).map(Math.round) }),
+      steps: H.scheduleEngine.table(row, t0, 24), changes: H.scheduleEngine.table(row, t0, 24).filter((x) => x.q0 !== x.q1),
+      reasons: ['As issued ' + issue.date + (issue.revised ? ' (revised ' + issue.revised.day + ')' : '') + '.']
+    });
+  });
+  return Object.assign({}, s, { projects, basin: issue.schedule.basin, issue: { date: issue.date, revised: issue.revised || null, next: issue.nextIssue } });
+}
+
 function live() {
   return H.loadAll({}).then((snap) => {
     H.projects.forEach((p) => {
@@ -75,6 +124,24 @@ function write(doc, stdout) {
   fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f) && days.indexOf(f.slice(0, 10)) < 0).forEach((f) => fs.unlinkSync(path.join(DIR, f)));
 }
 
+function readIssue() { try { return JSON.parse(fs.readFileSync(path.join(DIR, 'issue.json'), 'utf8')); } catch (e) { return null; } }
+function writeIssue(doc, stdout) {
+  if (stdout) { process.stdout.write(JSON.stringify({ date: doc.date, nextIssue: doc.nextIssue, cover: doc.cover, revised: doc.revised }, null, 1) + '\n'); return; }
+  const txt = JSON.stringify(doc) + '\n', hd = path.join(DIR, 'issues');
+  fs.mkdirSync(hd, { recursive: true });
+  fs.writeFileSync(path.join(DIR, 'issue.json'), txt);
+  fs.writeFileSync(path.join(hd, doc.date + '.json'), txt);
+  const keep = fs.readdirSync(hd).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse();
+  keep.slice(30).forEach((f) => fs.unlinkSync(path.join(hd, f)));   // about 15 weeks of issues
+}
+// Release changes per day of an issue: { 'YYYY-MM-DD': [{ code, name, from, to, q0, q1 }] } (Pacific days).
+function changesByDay(sched) {
+  const days = {};
+  sched.projects.forEach((p) => (p.changes || []).forEach((c) => { const d = pacific(c.from).date; (days[d] = days[d] || []).push({ code: p.code, name: p.name, from: c.from, to: c.to, q0: c.q0, q1: c.q1 }); }));
+  Object.keys(days).forEach((d) => days[d].sort((a, b) => a.from - b.from));
+  return days;
+}
+
 // Yesterday's planned release for each project during the first 24 h of `t0` (for the dead band).
 function prevPlan(t0) {
   const y = read(pacific(t0 - 12 * 3600e3).date === pacific(t0).date ? pacific(t0 - 36 * 3600e3).date : pacific(t0 - 12 * 3600e3).date);
@@ -87,19 +154,40 @@ function prevPlan(t0) {
   return out;
 }
 
+function sources(snap, inp) { return { cwms: snap.sources.cwms.ok + '/' + (snap.sources.cwms.ok + snap.sources.cwms.failed + snap.sources.cwms.empty), usgs: snap.sources.usgs.ok, forecast: !!(inp.projects.LOP && inp.projects.LOP.fc) }; }
+// The schedule starts at 00:00 Pacific when the job runs within 4 h of midnight (GitHub runs scheduled jobs late),
+// else at the next whole hour.
+function startOf(now) { const start = pacificMidnight(now); return now - start < 4 * HOUR ? start : Math.ceil(now / HOUR) * HOUR; }
+
+// Issue: plan the window from now; the issue covers to the next issue day + 1 day (overlap). The dead band holds a
+// project at the release the previous issue had planned (fewer changes).
 async function issue(stdout) {
-  const now = Date.now(), date = pacific(now).date, start = pacificMidnight(now);
-  const snap = await live();
-  const t0guess = now - start < 4 * 3600e3 ? start : Math.ceil(now / 3600e3) * 3600e3;
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: prevPlan(t0guess), deadband: 100 }, CFG));
-  // The schedule starts at 00:00 Pacific when the job runs within 4 h of midnight (GitHub runs scheduled jobs
-  // late), else at the next whole hour.
-  inp.t0 = now - start < 4 * 3600e3 ? start : Math.ceil(now / 3600e3) * 3600e3;
+  const now = Date.now(), date = pacific(now).date, t0 = startOf(now), next = nextIssue(date);
+  const coverTo = pacificMidnight(Date.parse(next + 'T12:00:00Z')) + DAY;
+  const snap = await live(), old = readIssue(), prev = {};
+  if (old) old.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, old.schedule.t0); if (q && q.length > 24) prev[p.code] = q[24]; });
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG, { expectHours: Math.round((coverTo - t0) / HOUR) }));
+  inp.t0 = t0;
   const s = H.scheduleEngine.build(inp);
-  const doc = { date, issuedAt: new Date(now).toISOString(), cfg: CFG, schedule: s, check: null,
-    sources: { cwms: snap.sources.cwms.ok + '/' + (snap.sources.cwms.ok + snap.sources.cwms.failed + snap.sources.cwms.empty), usgs: snap.sources.usgs.ok, forecast: !!(inp.projects.LOP && inp.projects.LOP.fc) } };
-  write(doc, stdout);
-  console.log('issued ' + date + ': ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR ' + p.error : p.release24)).join(' · '));
+  const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
+    changesByDay: changesByDay(s), sources: sources(snap, inp) };
+  writeIssue(doc, stdout);
+  // Today's file: the issue's first day.
+  write({ date, issuedAt: doc.issuedAt, cfg: CFG, schedule: Object.assign({}, s, { issue: { date, revised: null, next } }), check: null, sources: doc.sources }, stdout);
+  console.log('issued ' + date + ' (next ' + next + '): ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR ' + p.error : p.release24 + ' (' + (p.changes || []).length + ' changes)')).join(' · '));
+}
+
+// Day file from the issue in force (a new issue if none covers today).
+async function day(stdout) {
+  const now = Date.now(), date = pacific(now).date, t0 = startOf(now), iss = readIssue();
+  if (!iss || !iss.cover || iss.cover.to < t0 + DAY || isIssueDay(date) && iss.date !== date) return issue(stdout);
+  const snap = await live(), hp = {};
+  iss.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, iss.schedule.t0); if (q) hp[p.code] = q; });
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG));
+  inp.t0 = t0; inp.holdProfile = hp;
+  const s = dayFromIssue(iss, H.scheduleEngine.build(inp));
+  write({ date, issuedAt: iss.issuedAt, dayAt: new Date(now).toISOString(), cfg: CFG, schedule: s, check: null, sources: sources(snap, inp) }, stdout);
+  console.log('day ' + date + ' from issue ' + iss.date + (iss.revised ? ' (revised ' + iss.revised.day + ')' : '') + ': ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR' : p.release24)).join(' · '));
 }
 
 async function check(stdout) {
@@ -117,26 +205,60 @@ async function check(stdout) {
   // Also project the pool if the issued release is kept (the scheduled outflow for this hour).
   inp.hold = {};
   c.projects.forEach((x) => { if (x.expectQ != null) inp.hold[x.code] = x.expectQ; });
+  // Re-issue rule: keep the issued releases (holdProfile) to the next issue (keepHours) vs what the issue expected then.
+  const iss = readIssue(), t1 = Math.ceil(now / HOUR) * HOUR, hp = {}, exp = {};
+  let keepH = 24;
+  if (iss) {
+    keepH = Math.max(24, Math.round((pacificMidnight(Date.parse(iss.nextIssue + 'T12:00:00Z')) - t1) / HOUR));
+    iss.schedule.projects.forEach((p) => {
+      const q = issuedFrom(p, t1, iss.schedule.t0); if (!q) return;
+      hp[p.code] = q;
+      const off = Math.round((t1 - (p.t0 != null ? p.t0 : iss.schedule.t0)) / HOUR) + keepH;
+      exp[p.code] = p.expect && p.expect.E && off < p.expect.E.length ? p.expect.E[off] : null;
+      inp.prev = inp.prev || {}; inp.prev[p.code] = q[Math.min(24, q.length - 1)];
+    });
+    inp.holdProfile = hp; inp.keepHours = keepH; inp.expectHours = Math.round((iss.cover.to - t1) / HOUR); inp.deadband = 100;
+  }
   const re = H.scheduleEngine.build(inp);
   const replan = {};
   re.projects.forEach((p) => { if (!p.error) replan[p.code] = { release24: p.release24, Efinal: p.Efinal, holdE: p.holdE }; });
   H.scheduleEngine.decide(c, replan, 100);
-  c.projects.forEach((x) => { const r = re.projects.filter((p) => p.code === x.code)[0]; if (r && !r.error && x.action === 'change') x.newSteps = r.steps; });
+  const flag = {};
+  if (iss) re.projects.forEach((p) => { if (!hp[p.code]) return; const r = H.scheduleEngine.reissueCheck(hp[p.code], p, exp[p.code]); if (r.need) flag[p.code] = r.why; });
+  const E = H.scheduleEngine;
+  Object.keys(flag).forEach((k) => { [E.FEEDS[k], E.FEEDS_INTO[k]].forEach((c2) => { if (c2 && hp[c2] && !flag[c2]) flag[c2] = 'with ' + (E.NAMES[k] || k) + ' (pass-through)'; }); });
+  // Monitoring only: 'change' becomes 'watch' (off its band, within the re-issue rule); 'revised' where the issue is revised.
+  c.projects.forEach((x) => {
+    const r = re.projects.filter((p) => p.code === x.code)[0];
+    if (flag[x.code]) { x.action = 'revised'; x.why = flag[x.code]; if (r && !r.error) x.newSteps = r.steps; }
+    else if (x.action === 'change') x.action = 'watch';
+  });
+  const codes = Object.keys(flag);
+  if (iss && codes.length) {
+    const dayName = WEEKDAY[weekday(date)];
+    iss.schedule.projects = iss.schedule.projects.map((p) => { const r = re.projects.filter((q) => q.code === p.code)[0]; return flag[p.code] && r && !r.error ? Object.assign({}, r, { t0: re.t0, keep: undefined, keepE: undefined }) : p; });
+    iss.revised = { at: new Date(now).toISOString(), date, day: dayName, codes, why: flag };
+    iss.revisions = (iss.revisions || []).concat([iss.revised]);
+    iss.changesByDay = changesByDay(iss.schedule);
+    writeIssue(iss, stdout);
+    c.reissue = { date, day: dayName, codes, why: flag };
+  }
   doc.check = c;
   write(doc, stdout);
-  console.log('checked ' + date + ': ' + c.projects.map((p) => p.code + ' ' + p.action + (p.action === 'change' ? ' →' + p.newRelease : '')).join(' · '));
+  console.log('checked ' + date + ': ' + c.projects.map((p) => p.code + ' ' + p.action).join(' · ') + (codes.length ? ' — issue revised for ' + codes.join(', ') : ''));
 }
 
 async function main() {
   const mode = process.argv[2] || 'auto', stdout = process.argv.includes('--stdout');
   if (mode === 'issue') return issue(stdout);
+  if (mode === 'day') return day(stdout);
   if (mode === 'check') return check(stdout);
   const p = pacific(Date.now()), doc = read(p.date);
-  if (p.hour < 12) { if (!doc) return issue(stdout); console.log('already issued for ' + p.date); return; }
-  if (!doc) return issue(stdout).then(() => check(stdout));
+  if (p.hour < 12) { if (!doc) return isIssueDay(p.date) ? issue(stdout) : day(stdout); console.log('already written for ' + p.date); return; }
+  if (!doc) return (isIssueDay(p.date) ? issue(stdout) : day(stdout)).then(() => check(stdout));
   if (!doc.check) return check(stdout);
   console.log('issued and checked for ' + p.date);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { pacific, pacificMidnight };
+module.exports = { pacific, pacificMidnight, ISSUE_DAYS, isIssueDay, nextIssue, issuedFrom, dayFromIssue, changesByDay };
