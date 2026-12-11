@@ -2609,6 +2609,32 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg, Harrisburg, Jefferson and Salem 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
 }
 
+// ---- Weather page data (scripts/weather-fetch.js, scripts/weather-geo.js -> data/weather/, data/geo/) ----
+{
+  const WF = require('./scripts/weather-fetch.js'), WG = require('./scripts/weather-geo.js'), WX = require('./js/weather.js'), wd = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', f), 'utf8'));
+  check(WF.quantile([1, 2, 3, 4, 5], 0.5) === 3 && WF.quantile([0, 10], 0.9) === 9 && WF.agreement([1, 1.1, 0.9, 1.05]).label === 'agree' && WF.agreement([0.4, 1.4, 0.6]).label === 'split' && WF.agreement([0.02, 0.05, 0.03]).label === 'dry' && WF.agreement([1, 2]) === null,
+    'weather: model agreement from the spread of the models’ totals (agree / differ / split; dry below 0.1 in; needs 3 models)');
+  check(WF.ivtProxy(30, 15, 247.5) === 450 && WF.ivtProxy(30, 15, 90) === 0 && Math.round(WF.ivtProxy(30, 15, 200)) === Math.round(450 * Math.cos(47.5 * Math.PI / 180)) && WF.arLevel(300) === 'weak' && WF.arLevel(800) === 'strong' && WF.arLevel(100) === 'none',
+    'weather: atmospheric-river proxy = water vapour × onshore 850 hPa wind (offshore wind counts 0); weak ≥ 250, moderate ≥ 500, strong ≥ 750');
+  const ring = []; for (let i = 0; i <= 360; i += 5) ring.push([Math.cos(i * Math.PI / 180), Math.sin(i * Math.PI / 180)]); ring[ring.length - 1] = ring[0];
+  const sr = WG.simplify(ring, 0.01);
+  check(sr.length > 10 && sr.length < ring.length && sr[0] === ring[0] && sr[sr.length - 1] === ring[0], 'weather map: a closed ring simplifies to fewer points and stays closed');
+  const R = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(__dirname, 'data', 'poolfc', 'rain-fixture.json.gz')))), vf = WF.verifyFrom(R), vj = wd('weather/verify.json');
+  check(vf.leads[1].hitRate >= vf.leads[4].hitRate && vf.leads[1].heavyDays > 50 && vj.leads[1].hitRate === vf.leads[1].hitRate && /Heavy-rain days called 1 day ahead: \d+ %/.test(vj.line),
+    'weather: verification of the basin rain forecast — ' + vj.line + ' (' + vj.leads[1].heavyDays + ' heavy days, ERA5 as truth)');
+  const m = wd('weather/models.json'), e = wd('weather/ensemble.json'), a = wd('weather/ar.json'), h8 = wd('geo/willamette-huc8.json'), pb = wd('geo/project-basins.json');
+  const okM = WX.CODES.every((c) => { const b = m.basins[c]; return b && b.precip.length === 168 && b.freezingFt.length === 168 && Object.keys(b.models).length >= 5 && b.t72 === (b.agree72 ? b.agree72.median : b.t72); });
+  const okE = WX.CODES.every((c) => { const b = e.basins[c]; return b && b.members >= 100 && b.cum.p10.length === 168 && b.t72 && b.t72.p10 <= b.t72.p50 && b.t72.p50 <= b.t72.p90; });
+  check(okM && okE && Object.keys(e.ensembles).length >= 3 && a.blocks.length === 28 && a.blocks.every((x) => ['none', 'weak', 'moderate', 'strong', null].indexOf(x.level) >= 0) && /Open-Meteo/.test(m.src),
+    'weather: models.json (6 models, hourly mean, totals = median of the models), ensemble.json (' + e.basins.CGR.members + ' members pooled, p10 ≤ p50 ≤ p90) and ar.json (28 six-hour blocks) for all 13 basins');
+  const pts = (g) => (g.type === 'Polygon' ? g.coordinates : [].concat.apply([], g.coordinates)).reduce((t, r) => t + r.length, 0);
+  check(h8.features.length === 12 && h8.features.every((f) => /^1709/.test(f.properties.huc8) && pts(f.geometry) >= 20) && pb.features.length === 13 && pb.features.every((f) => pts(f.geometry) >= 10),
+    'weather map: the 12 Willamette HUC-8 subbasins and the 13 drainages above the dams, simplified');
+  const wfy = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8');
+  check(/cron:/.test(wfy) && /weather-fetch\.js all/.test(wfy) && /git add data\/weather/.test(wfy) && typeof WX.pageData === 'function' && Math.abs(WX.groupValue(['CGR', 'BLU'], { CGR: 1, BLU: 2 }) - (WX.localArea('CGR') + 2 * WX.localArea('BLU')) / (WX.localArea('CGR') + WX.localArea('BLU'))) < 1e-9,
+    'weather: weather.yml refreshes data/weather every 6 h; js/weather.js loads the page files and area-weights basin groups');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');

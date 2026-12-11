@@ -51,8 +51,18 @@ if (require.main === module) (async () => {
   fs.writeFileSync(path.join(OUT, 'willamette-huc8.json'), JSON.stringify(huc) + '\n');
   console.log('huc8', huc.features.length, huc.features.map((f) => f.properties.huc8 + ' ' + f.properties.name).join('; '));
   const feats = [];
+  // Where the dam point snaps to a small side reach, the basin of the USGS gauge just below the dam (LOP and DEX share
+  // 14150000: the area between them is small; DET's includes Big Cliff's few square miles).
+  const GAUGE = { LOP: '14150000', DEX: '14150000', DOR: '14155500', DET: '14181500', GPR: '14186200' };
   for (const c of W.CODES) {
     try {
+      if (GAUGE[c]) {
+        try {
+          const b = await get('https://api.water.usgs.gov/nldi/linked-data/nwissite/USGS-' + GAUGE[c] + '/basin?simplified=true&splitCatchment=false');
+          feats.push({ type: 'Feature', properties: { code: c, gauge: GAUGE[c] }, geometry: simplifyGeom(b.features[0].geometry) });
+          console.log(c, 'gauge', GAUGE[c], 'ok'); continue;
+        } catch (e) { console.log(c, 'gauge', GAUGE[c], 'failed', e.message, '— dam point instead'); }
+      }
       const [lat, lon] = W.BASINS[c].pts[0];
       const pos = await get('https://api.water.usgs.gov/nldi/linked-data/comid/position?f=json&coords=POINT(' + lon + '%20' + lat + ')');
       const comid = pos.features[0].properties.identifier || pos.features[0].properties.comid;
