@@ -2840,6 +2840,58 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
+// ---- River lines for the home map (data/geo/rivers.json, scripts/rivers-geo.js) ----
+{
+  const RG = require('./scripts/rivers-geo.js'), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8')), F = rv.features;
+  const want = []; Object.keys(RG.SEG).forEach((r) => { for (let k = 1; k < RG.SEG[r].length; k++) want.push(r + ':' + RG.SEG[r][k - 1] + '>' + RG.SEG[r][k]); });
+  const got = F.map((f) => f.properties.river + ':' + f.properties.from + '>' + f.properties.to);
+  const codes = H.projects.map((p) => p.code), confIds = rv.confluences.map((c) => c.id), ok = (x) => /^\d{8}$/.test(x) || codes.indexOf(x) >= 0 || confIds.indexOf(x) >= 0;
+  const lonlat = (c) => c[0] > -124 && c[0] < -121.9 && c[1] > 43.5 && c[1] < 45.1;
+  const kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  // each segment starts where the one before it on the same river ends; confluence ends sit on the listed point
+  const joined = F.every((f, i) => { const pv = F[i - 1]; return !pv || pv.properties.river !== f.properties.river || kmOf(pv.geometry.coordinates[pv.geometry.coordinates.length - 1], f.geometry.coordinates[0]) < 0.2; });
+  const atConf = F.every((f) => ['from', 'to'].every((k) => { const id = f.properties[k], c = rv.confluences.find((x) => x.id === id); if (!c) return true; const cs = f.geometry.coordinates, e = k === 'from' ? cs[0] : cs[cs.length - 1]; return kmOf(e, [c.lon, c.lat]) < 0.3; }));
+  const size = fs.statSync(path.join(__dirname, 'data', 'geo', 'rivers.json')).size;
+  check(rv.type === 'FeatureCollection' && got.join() === want.join() && F.length === 33 && F.every((f) => f.geometry.type === 'LineString' && f.geometry.coordinates.length >= 2 && f.geometry.coordinates.every(lonlat) && ok(f.properties.from) && ok(f.properties.to)) &&
+    rv.confluences.length === 9 && joined && atConf && size <= 60 * 1024 && codes.every((c) => F.some((f) => f.properties.from === c || f.properties.to === c)),
+    'rivers.json: 33 river segments (13 rivers) split at every dam, gauge and confluence, lon / lat LineStrings that join end to end, 9 confluence points, every project on a line, ≤ 60 KB (' + (size / 1024).toFixed(1) + ' KB)');
+  const mi = (r, a, b) => { const f = F.find((x) => x.properties.river === r && x.properties.from === a && x.properties.to === b); return f && f.properties.km * 0.6214; };
+  check(Math.abs(mi('nsan', '14183000', 'c:nsan-ssan') + mi('san', 'c:nsan-ssan', '14189000') - 27.9) < 1.5 && Math.abs(mi('mf', 'DEX', '14152000') - 8) < 1.5,
+    'rivers.json: lengths agree with the routing distances (Mehama → Jefferson ~27.9 mi, Dexter → Jasper ~8 mi)');
+}
+
+// ---- Headwater stems above the dams and river labels (data/geo/headwaters.json, rivers.json labels) ----
+{
+  const RG = require('./scripts/rivers-geo.js'), hw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'headwaters.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const F = hw.features, codes = H.projects.map((p) => p.code), kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  const damsFed = ['HCR', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'GPR', 'FOS'];
+  // a stem ends at its dam (the start of that dam's first river segment) or at its listed confluence
+  const startOf = (code) => { const f = rv.features.find((x) => x.properties.from === code); return f && f.geometry.coordinates[0]; };
+  const ends = F.every((f) => { const cs = f.geometry.coordinates, e = cs[cs.length - 1], to = f.properties.to, c = hw.confluences.concat(rv.confluences).find((x) => x.id === to), at = c ? [c.lon, c.lat] : startOf(to); return at && kmOf(e, at) < 2; });
+  check(F.length === 13 && F.every((f) => /^hw:[a-z-]+$/.test(f.properties.from) && f.geometry.coordinates.length >= 5 && f.properties.km >= 15 && f.properties.km <= 60 && (f.properties.inflowOf == null ? f.properties.river === 'mck' : codes.indexOf(f.properties.inflowOf) >= 0)) &&
+    damsFed.every((c) => F.some((f) => f.properties.to === c && f.properties.inflowOf === c)) && hw.confluences.length === 2 && ends && fs.statSync(path.join(__dirname, 'data', 'geo', 'headwaters.json')).size <= 40 * 1024,
+    'headwaters.json: the inflow stem above each of the 10 head dams (15–60 km, ending at the dam) plus the upper McKenzie, Breitenbush and Quartzville; inflowOf names the dam');
+  const L = rv.labels || [];
+  check(L.length === Object.keys(RG.NAMES).length && L.every((l) => l.name && l.angle >= -90 && l.angle <= 90 && l.lon > -124 && l.lon < -121.7 && l.lat > 43.4 && l.lat < 45.1) && L.find((l) => l.river === 'mck').name === 'McKenzie',
+    'rivers.json: one label anchor per river ({ river, name, lon, lat, angle within ±90° })');
+}
+
+// ---- Gauge positions and gauged tributaries (data/geo/gauges.json, tributaries.json) ----
+{
+  const RT = require('./js/routing.js'), RG = require('./scripts/rivers-geo.js'), G = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'gauges.json'), 'utf8')).gauges;
+  const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'tributaries.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const segIds = []; rv.features.forEach((f) => [f.properties.from, f.properties.to].forEach((x) => { if (/^\d{8}$/.test(x)) segIds.push(x); }));
+  const kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  // every gauge that a river segment starts or ends at sits on that end
+  const onEnds = rv.features.every((f) => ['from', 'to'].every((k) => { const id = f.properties[k]; if (!/^\d{8}$/.test(id)) return true; const cs = f.geometry.coordinates, e = k === 'from' ? cs[0] : cs[cs.length - 1]; return kmOf(e, [G[id][1], G[id][0]]) < 1.5; }));
+  check(Object.keys(RT.SITES).concat(segIds).every((id) => G[id] && G[id][0] > 43.4 && G[id][0] < 45.1 && G[id][1] > -124 && G[id][1] < -121.7 && typeof G[id][2] === 'string') && onEnds,
+    'gauges.json: [lat, lon, name] for every routing site (tributaries and the Lebanon canal included) and every gauge on the river lines, which sit on their segment ends');
+  const tribs = Object.keys(RG.TRIBS);
+  check(T.features.length === tribs.length && T.features.every((f) => tribs.indexOf(f.properties.gauge) >= 0 && f.properties.name && f.properties.km > 5 && f.properties.km < 60 && T.confluences.some((c) => c.id === f.properties.to) &&
+    f.geometry.coordinates.some((c) => kmOf(c, [G[f.properties.gauge][1], G[f.properties.gauge][0]]) < 1.5)),
+    'tributaries.json: a stem for each gauged tributary of the routing model (not the canal), through its gauge to its confluence');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
@@ -3269,6 +3321,43 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /h \+= mainstemHTML\(b, key\);/.test(sv) && /x\.routed\.slice\(0, 4\)/.test(sv) && />For the ' \+ esc\(g\.k\) \+ ':</.test(sv) && /data-cfg="mainstemPriority"/.test(sv) && /data-cfg="protectMode"/.test(sv) && /data-sc2="explore"/.test(sv) &&
     /Exploration: /.test(sv) && /Not the issued schedule\./.test(sv) && /sup\.slice\(\)\.sort\(function \(a, c\) \{ return \(c\.cfs \|\| 0\) - \(a\.cfs \|\| 0\); \}\)/.test(sv) && /class="sc3-exl">Explore</.test(sv) && /\.sc3-explore select \{[^}]*height: 28px; min-height: 0/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')) && /set\.priority === D\.mainstemPriority && set\.protect === D\.protectMode/.test(sv),
     'schedule tab: Salem / Albany routed daily means vs the minimum (low days amber), the dams supplying a shortfall grouped by what it is for, largest cfs first, with each one\'s reason, an Explore control (priority + Lookout Point mode, default standard + strict) that re-runs live, results with other settings labelled an exploration');
+}
+
+// ---- Overview basin map, geographic mockup (?map=geo): schematic markers + rivers by flow on real geography ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8');
+  global.self = global.self || global; const D = require('./js/data.js'), RV = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const ll = /var GEO_LL = \{([\s\S]*?)\};/.exec(app)[1];
+  const placed = D.projects.every((p) => new RegExp('\\b' + p.code + ':').test(ll)) && D.stations.every((st) => ll.indexOf("'" + st.site + "'") >= 0);
+  const nodes = {}; RV.features.forEach((f) => { nodes[f.properties.from] = 1; nodes[f.properties.to] = 1; });
+  const ends = Object.keys(nodes).every((k) => /^c:/.test(k) ? RV.confluences.some((c) => c.id === k) : /^\d{8}$/.test(k) || D.projects.some((p) => p.code === k));
+  check(placed && ends && D.projects.every((p) => nodes[p.code]) && /function geoFlow\(node, memo\)/.test(app) && /class="gm-river gm-q/.test(app) && /class="node gm-node /.test(app) && /statusOf\(e\)/.test(app) &&
+    /var GEO_KEY = 'wvhd:map'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /embedChart\(box\.querySelector\('\[data-gm-chart\]'\), code\)/.test(ws.indexOf('function embedChart') >= 0 ? app : '') && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
+    'overview geographic map (mockup, ?map=geo): every dam and gauge placed and drawn with its status like the schematic, rivers from data/geo/rivers.json (every end a dam, gauge or listed confluence; every dam on the network) sized and coloured by flow, drainages shaded by 72 h rain, the selected basin\'s rain chart below');
+}
+
+// ---- Geographic map v3: river names, downstream gauges with flows, smoothed geometry, toned colours ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const fnS = new Function(app.slice(app.indexOf('  function geoSimplify(pts, tol)'), app.indexOf('  function geoSmooth(pts, closed)')) + '\nreturn { s: geoSimplify, r: geoSimplifyRing };')();
+  const line = [[0, 0], [1, 0.05], [2, -0.05], [3, 0], [4, 5], [5, 0]], ring = [[0, 0], [10, 0.1], [20, 0], [20, 20], [10, 20.1], [0, 20], [0, 0]];
+  const sl = fnS.s(line, 1), sr = fnS.r(ring, 1);
+  check(sl.length === 4 && sl[0] === line[0] && sl[sl.length - 1] === line[5] && sr.length >= 4 && sr.length < ring.length &&
+    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
+    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow, which also feeds the segments below them');
+}
+
+// ---- Geographic map v4: headwater stems into the reservoirs by inflow, every routing gauge with its flow, labels placed clear ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), RT = fs.readFileSync(path.join(__dirname, 'js', 'routing.js'), 'utf8');
+  const hwj = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'headwaters.json'), 'utf8'));
+  const sites = Object.keys(eval('(' + RT.slice(RT.indexOf('var SITES = ') + 12, RT.indexOf('};', RT.indexOf('var SITES = ')) + 1) + ')'));
+  const placed = sites.filter((k) => new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
+  const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
+  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\('data\/geo\/tributaries\.json'\), get\('data\/geo\/gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
+    placed.length === sites.length && /var PL = geoPlace\(P, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /\(!dam && PL\.at\[geoKey\(e\)\]\)/.test(app) &&
+    hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /gm-label .gm-dsq|<tspan class="gm-dsq">' \+ fmt\(gq\.v, 0\)/.test(app),
+    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

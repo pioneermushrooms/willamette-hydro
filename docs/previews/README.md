@@ -856,3 +856,20 @@ ratings, so judge the look, not the numbers.
 - `schedule-mainstem-{desktop,phone}.png`: under the summary, a Salem / Albany block. It shows the routed daily means for today and the next 3 days against the minimum (days below it in amber), then the dams supplying the shortfall, grouped by what it is for, each with its reason ("Fall Creek +738 cfs · water it releases anyway by 1 Nov (fall drawdown)"). This is the 20 Jul replay from the schedule fixture.
 - `schedule-explore-{desktop,phone}.png`: "Explore" (priority: Pools first / Standard / More mainstem / Mainstem first; Lookout Point: at target / fall water only; the 12-year cost on hover) re-runs the schedule live. Results with other than the default settings carry "Exploration: …" and "Not the issued schedule". The preview stubs the live run with the replayed schedule for More mainstem + LOP fall.
 - Round 2: the "Explore" label and both selects sit on one line at the same 28 px height as Run; the supplying dams are listed largest cfs first.
+## Home basin map on real geography (MOCKUP, claude/ui-home-geomap)
+- `home-geomap2-desktop.png`, `home-geomap2-phone.png`: `#/overview?map=geo` (remembered; the heading button switches back to the schematic) shows:
+  - the schematic's dams and gauges, with the same status colours and selection ring, at their real positions;
+  - the rivers from data/geo/rivers.json (NHDPlus) as real lines, width and colour by flow (dam release or gauge flow, summed at confluences), with the measured flow on the longer segments and the confluences as small nodes;
+  - the drainages above the dams faintly shaded by 72 h rain (the selected one outlined);
+  - the selected basin's rain chart underneath.
+- Clicking a dam or gauge selects its board row; the chart follows the selected dam's basin. The reservoir and gauge rows are unchanged beside it.
+- `home-geomap3-desktop.png`, `home-geomap3-phone.png` (round 3):
+  - River names at fixed spots, as on the schematic.
+  - The downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) are drawn small with their USGS flow; the preview's mock gives most of them the same flow.
+  - River and flow-label colours are toned down (same bands).
+  - River and basin outlines are simplified (Douglas–Peucker) and smoothed (Catmull–Rom).
+  - The headwater stems above the dams come next, once data adds them.
+- `home-geomap5-desktop.png`, `home-geomap5-phone.png` (round 4):
+  - The rivers above each dam (data/geo/headwaters.json) run into the reservoirs, styled by that dam's inflow; McKenzie above the South Fork is a neutral thin line.
+  - Every gauge the routing reads is on the map: board gauges carry their flow (Eugene its stage), downstream gauges are small, and tributary gauges (Mohawk, Little North Santiam, Crabtree, Thomas, Marys, Calapooia, Luckiamute) are smaller still. Positions from data/geo/gauges.json; the tributaries' own rivers (data/geo/tributaries.json) are drawn by their gauge's flow, and the Lebanon canal (a diversion) is a point only.
+  - Each gauge label takes the first side clear of markers, other labels and river names.
