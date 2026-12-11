@@ -2609,6 +2609,53 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg, Harrisburg, Jefferson and Salem 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
 }
 
+// ---- Forecast vintages (js/fcstvintage.js, data/forecast-archive/; alerts and brief) ----
+{
+  const FV = require('./js/fcstvintage.js'), AL = require('./scripts/alerts.js'), BR = require('./scripts/brief.js'), AR = require('./scripts/archive-inflow-fcst.js'), W = require('./js/weather.js');
+  const HR = 3600e3, t0 = Date.UTC(2026, 11, 11, 5);
+  check(FV.slotOf(t0) === Date.UTC(2026, 11, 11, 0) && FV.slotOf(Date.UTC(2026, 11, 11, 3, 59)) === Date.UTC(2026, 11, 10, 18), 'forecast vintages: issuances are grouped by 6-h model cycle (a cycle counts 4 h after its run)');
+  // hourly rain series: `rate` in/h from t until t + 168 h
+  const ser = (t, rate) => { const o = { t: [], p: [] }; for (let k = 1; k <= 170; k++) { o.t.push(Math.floor(t / HR) * HR + k * HR); o.p.push(rate); } return o; };
+  const mk = (t, rate) => ({ CGR: ser(t, rate), BLU: ser(t, rate) });
+  let a = FV.addRain(null, t0 - 24 * HR, mk(t0 - 24 * HR, 0.01));
+  const a2 = FV.addRain(a.arc, t0 - 23 * HR, mk(t0 - 23 * HR, 0.05));
+  a = FV.addRain(a2.arc, t0 - 6 * HR, mk(t0 - 6 * HR, 0.02));
+  const old = FV.addRain({ issues: [{ slot: 0, at: t0 - 80 * HR, t0: t0 - 80 * HR, codes: { CGR: [1] } }] }, t0, mk(t0, 0.03));
+  check(a.arc.issues.length === 2 && a2.added === false && old.arc.issues.length === 1 && old.added, 'forecast vintages: one issuance per cycle is stored; issuances older than ~2 days are dropped');
+  const ch = FV.rainChange(a.arc, mk(t0, 0.03), ['CGR', 'BLU'], t0, 24, W.localArea);
+  check(ch.now === 0.72 && ch.dayAgo === 0.24 && ch.dDay === 0.48 && ch.prev === 0.48 && ch.dPrev === 0.24 && ch.dayAgoAt === t0 - 24 * HR,
+    'forecast vintages: next 24 h now 0.72 in vs 0.24 in the forecast issued 24 h ago (+0.48) and 0.48 the previous cycle — over the same hours');
+  const cr = FV.addCrest(FV.addCrest(null, 'g', t0 - 12 * HR, { t: t0 + 48 * HR, stage: 13.2 }).arc, 'g', t0, { t: t0 + 40 * HR, stage: 14.1 }), cc = FV.crestChange(cr.arc, 'g');
+  check(cc.stage === 14.1 && cc.prevStage === 13.2 && cc.dStage === 0.9 && FV.addCrest(cr.arc, 'g', t0, { t: 1, stage: 1 }).added === false, 'forecast vintages: NWS crest per issuance — now 14.1 ft, was 13.2');
+  // alerts: an active rain event re-alerts on a material rise, notes when it eases; a flood crest re-alerts when it rises
+  const cfg = AL.normalize({}).cfg, names = AL.namesFrom(H), ev = (inp, st) => AL.evaluate(inp, st, cfg, t0, names, W.localArea);
+  const rain = (n24, n72) => ({ CGR: { next24: n24, next72: n72 }, BLU: { next24: n24, next72: n72 } });
+  const up = ev({ rain: rain(1.2, 2.0), rainChange: { McKenzie: { h72: { dDay: 0.7 } } } }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 1.2 } });
+  const flat = ev({ rain: rain(1.2, 1.5) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 1.2 } });
+  const eased = ev({ rain: rain(0.2, 0.6) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 2.3 } });
+  const mu = up.msgs.find((m) => m.key === 'rain:McKenzie'), me = eased.msgs.find((m) => m.key === 'rain:McKenzie');
+  check(mu && mu.title === 'Rain forecast up: McKenzie' && /2\.0 in next 72 h, up from 1\.2 at the last alert \(\+0\.7 vs yesterday’s forecast\)/.test(mu.message) && up.state['rain:McKenzie'].next72 === 2 &&
+    !flat.msgs.some((m) => m.key === 'rain:McKenzie') && me && /0\.6 in next 72 h now \(was 2\.3\)/.test(me.message) && eased.state['rain:McKenzie'].active === false && cfg.rain.riseFrac === 0.5 && cfg.rain.riseIn === 0.5,
+    'alerts: a rain event re-alerts when its forecast rises ≥ 50 % and ≥ 0.5 in ("2.0 in next 72 h, up from 1.2"), and says when it eases');
+  const fl = (stage) => ({ 'willamette-harrisburg': { name: 'Willamette at Harrisburg', units: 'ft', peak: { t: t0 + 40 * HR, stage, category: 'action' } } });
+  const f1 = ev({ flood: fl(14.1), crestPrev: { 'willamette-harrisburg': { stage: 14.1, prevStage: 13.2 } } }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } });
+  const f0 = ev({ flood: fl(13.4) }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } }), fm = f1.msgs.find((m) => m.key === 'flood:willamette-harrisburg');
+  check(fm && fm.title === 'Flood crest up: Willamette at Harrisburg' && /Crest now 14\.1 ft .*\(was 13\.2 at the last alert\)/.test(fm.message) && !f0.msgs.length && cfg.flood.riseFt === 0.5,
+    'alerts: an active flood forecast re-alerts when the crest rises ≥ 0.5 ft ("crest now 14.1 ft … was 13.2")');
+  // brief: rain change since yesterday, crest vs the previous issuance
+  const bcfg = Object.assign({}, cfg, { brief: Object.assign({}, cfg.brief, { sections: ['rain', 'crests'] }) });
+  const bm = BR.build({ out: {}, elev: {}, targets: {}, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.2, next24: 1.4 } }, rainChange: { McKenzie: { h24: { dDay: 0.7 } } },
+    crests: [{ id: 'willamette-harrisburg', name: 'Harrisburg', stage: 14.1, units: 'ft', t: t0 + 40 * HR, category: 'action' }], crestPrev: { 'willamette-harrisburg': { prevStage: 13.2 } }, state: {} }, bcfg, t0, names, { eff: AL.eff, localArea: W.localArea });
+  check(/McK 0\.2\/1\.4 \(\+0\.7 since yesterday\)/.test(bm.message) && /Harrisburg 14\.1 ft \w+ \(action, was 13\.2\)/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
+  // NWRFC: latest vs previous issuance
+  const ln = (i, f) => ({ c: 'FOS', lid: 'FOSO3', i, f });
+  const vi = AR.vintages([ln('2026-12-09T22:29:00Z', [[6, 3000], [30, 3800], [54, 3500]]), ln('2026-12-10T23:33:00Z', [[6, 4200], [30, 6281], [54, 5000], [78, 4000]])]).FOS;
+  check(vi.peak === 6281 && vi.samePeak === 4200 && vi.prevPeak === 3500 && vi.dPeak === 700 && vi.prev.length >= 1 && vi.prevIssued === Date.parse('2026-12-09T22:29:00Z'),
+    'forecast vintages: NWRFC latest vs previous issuance — the new peak (6,281 cfs), and the change over the hours both cover (+700)');
+  const aw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), bw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
+  check(/git add data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');

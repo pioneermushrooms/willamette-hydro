@@ -52,6 +52,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for f in data/bpa.json data/bpa-outages.json data/inflow-fcst.json; do [ -f "$f" ] && git add "$f"; done
           [ -d data/inflowfc-archive ] && git add data/inflowfc-archive
+          [ -f data/forecast-archive/inflow.json ] && git add data/forecast-archive/inflow.json
           git commit -m "Update BPA hydro data"
           for i in 1 2 3; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
