@@ -2415,6 +2415,44 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
 }
 
+// ---- Fish counts (scripts/fish-fetch.js -> data/fish/) ----
+{
+  const FF = require('./scripts/fish-fetch.js'), fdir = path.join(__dirname, 'data', 'fish'), fx = (f) => fs.readFileSync(path.join(fdir, 'fixtures', f), 'utf8');
+  const sum = (a) => a.reduce((t, v) => t + (v || 0), 0);
+  const d24 = FF.parseDart(fx('dart-2024.csv'), 2024), wa = FF.parseWfAnnual(fx('wf-annual.txt'));
+  check(d24.days === 366 && sum(d24.species.springChinook) === 21989 && sum(d24.species.springChinookJack) === 603 && wa.years['2024'].springChinook === 21989 && wa.years['2024'].springChinookJack === 603 && d24.species.coho.filter((v) => v == null).length > 0,
+    'fish: Willamette Falls 2024 from DART (daily) adds up to ODFW’s annual sheet: 21,989 spring Chinook adults and 603 jacks; days without data stay empty, not zero');
+  check(Object.keys(wa.years).length === 54 && wa.skipped.length === 0 && wa.years['1971'].springChinookMiniJack === null && wa.years['1998'].springChinookMiniJack === 1096 && wa.sumsOff['1983'].join() === 'coho' && wa.years['1983'].cohoTotal === 3689,
+    'fish: the ODFW annual sheet parses for all 54 years (1971–2024), mini-jacks only where counted, published totals kept (rows that do not add up are listed)');
+  const mt = FF.monthTotals(d24.species.springChinook, 2024);
+  check(mt.length === 12 && sum(mt) === 21989 && mt[4] > mt[0], 'fish: monthly totals add up to the year');
+  // summary: 10 earlier years with 100 fish on 1 May each, this year 150 by 1 May
+  const mk = (y, n) => { const sp = {}; Object.keys(FF.WFF_SPECIES).forEach((k) => { sp[k] = new Array(365).fill(0); }); sp.springChinook[FF.dayIndex(y, y + '-05-01')] = n; return { year: y, days: 365, species: sp, last: y + '-12-31' }; };
+  const files = {}; for (let y = 2015; y <= 2025; y++) files[y] = mk(y, y === 2020 ? 40 : 100); files[2025].last = '2025-06-30'; files[2025].species.springChinook[FF.dayIndex(2025, '2025-05-01')] = 150;
+  const sm = FF.summarize(files, 2025), sc = sm.species.springChinook;
+  check(sm.years10.join() === '2015,2024' && sc.toDate === 150 && sc.avg10ToDate === 94 && sc.pctOfAvg === 160 && sc.months[4] === 150 && sc.min10[4] === 40 && sc.max10[4] === 100 && sc.months[6] === null,
+    'fish: this year vs the 10 years before — to date 150 vs a 94 average (160 %), May range 40–100, months after the last count left empty');
+  const f10 = FF.parseFoster(fx('foster-2026-10.bbox.html')), f06 = FF.parseFoster(fx('foster-2026-06.bbox.html')), f01 = FF.parseFoster(fx('foster-2019-01.bbox.html')), f05 = FF.parseFoster(fx('foster-2025-05.bbox.html')), f03 = FF.parseFoster(fx('foster-2024-03.bbox.html'));
+  check(f10.year === 2026 && f10.month === 10 && f10.carry.springChinook === 5031 && f10.end.springChinook === 5033 && f10.end.summerSteelhead === 1820 && f10.days[7].springChinook === 2 && f10.mismatches === 0 &&
+    f03.end.winterSteelhead === 149 && f03.end.summerSteelhead === 6,
+    'fish: Foster Dam sheets — columns found from the numbers (Oct 2026: 5,031 → 5,033 spring Chinook, 1,820 summer steelhead; Mar 2024: 149 winter steelhead)');
+  check(f06.end.springChinook === 1971 && f06.mismatches === 2 && f01.month === 1 && f01.year === 2019 && f01.end.summerSteelhead === 1409 && f05.end.springChinookJack === 1,
+    'fish: Foster sheets with arithmetic slips (June 2026, 2 counted), the older layout with outplanting columns (Jan 2019) and a blank cumulative cell (May 2025) still parse');
+  const fy = FF.fosterYear(2026, [f06, f10]);
+  check(fy.through === '2026-10' && fy.missingMonths.join() === '1,2,3,4,5,7,8,9' && fy.cum.springChinook === 5033 && fy.daily[0].date === '2026-06-03', 'fish: a Foster year lists its months, the missing ones, the latest printed cumulative and the daily counts');
+  const mi = FF.parseMinto(fx('minto.html'));
+  check(mi.length === 2 && mi[0].from === '2026-01-01' && mi[0].to === '2026-09-30' && mi[0].counts['Spring chinook -- Ad-clipped'] === 4034 && mi[0].counts['Winter steelhead'] === 444,
+    'fish: Minto year-to-date tables (1 Jan–30 Sep 2026: 4,034 ad-clipped spring Chinook)');
+  // the published files
+  const yNow = new Date(Date.now() - 8 * 3600e3).getUTCFullYear(), wffYears = fs.readdirSync(fdir).filter((f) => /^wff-\d{4}\.json$/.test(f)).map((f) => +f.slice(4, 8)).sort();
+  const sumDoc = JSON.parse(fs.readFileSync(path.join(fdir, 'wff-summary.json'), 'utf8')), w26 = JSON.parse(fs.readFileSync(path.join(fdir, 'wff-' + wffYears[wffYears.length - 1] + '.json'), 'utf8'));
+  const okFiles = wffYears[0] <= 2000 && wffYears[wffYears.length - 1] >= yNow - 1 && wffYears.length >= 26 && Object.keys(w26.species).length === 7 && w26.src && /DART/.test(sumDoc.src) && sumDoc.years10 && sumDoc.years10[1] === sumDoc.year - 1;
+  const fosterNow = fs.existsSync(path.join(fdir, 'foster-' + sumDoc.year + '.json')) || fs.existsSync(path.join(fdir, 'foster-' + (sumDoc.year - 1) + '.json'));
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'fish.yml'), 'utf8');
+  check(okFiles && fosterNow && fs.existsSync(path.join(fdir, 'minto.json')) && fs.existsSync(path.join(fdir, 'wf-annual.json')) && /cron:/.test(wf) && /fish-fetch\.js" "\$@"|fish-fetch\.js "\$@"/.test(wf) && /git add data\/fish/.test(wf),
+    'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them');
+}
+
 // ---- What-if on Compare (js/whatif.js on js/routing.js; js/views/compare.js) ----
 {
   const RO = require('./js/routing.js'), WI = require('./js/whatif.js'), RAm = require('./js/ramps.js'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
