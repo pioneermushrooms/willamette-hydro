@@ -2990,6 +2990,28 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alerts: forecast-rise settings (rain: again if up ≥ in and ≥ %, note when it eases; flood: again if the crest rises ≥ ft) — top level only, defaults 0.5 in / 50 % / on / 0.5 ft, validated; per-basin overrides of them rejected');
 }
 
+// ---- How the forecast moved, on the page (js/fcstghost.js on js/fcstvintage.js) ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const FVm = require('./js/fcstvintage.js'); global.HYDRO.fcstVintage = FVm;
+  const G = require('./js/fcstghost.js'), HR = 3600e3, now = Date.UTC(2026, 11, 11, 18), t0 = Math.floor((now - 24 * HR) / HR) * HR, v = [];
+  for (let k = 1; k <= 168; k++) v.push(t0 + k * HR > now && t0 + k * HR <= now + 24 * HR ? 0.02 : 0);
+  G.set({ issues: [{ slot: FVm.slotOf(now - 24 * HR), at: now - 24 * HR, t0, codes: { DET: v } }] },
+    { projects: { DET: { issued: now, prevIssued: now - 24 * HR, prev: [[now, 1000], [now + 6 * HR, 1500]], dPeak: 2479, peak: 7775, prevPeak: 3802 }, FOS: { prev: [[now, 1]], dPeak: 40 } } },
+    { gauges: { HARO3: [{ issued: 1, t: now, stage: 13.2 }, { issued: 2, t: now + HR, stage: 14.1 }], JASO3: [{ issued: 1, t: now, stage: 9 }, { issued: 2, t: now, stage: 9.05 }] } });
+  const ser = { t: [], p: [] }; for (let h = -2; h <= 48; h++) { ser.t.push(now + h * HR); ser.p.push(h > 0 && h <= 24 ? 0.05 : 0); }
+  const gh = G.rainGhost('DET', now, now + 48 * HR, now), rd = G.rainDelta(['DET'], { DET: ser }, 24, null, now), ip = G.inflowPrev('DET');
+  check(gh && gh.t.length === 48 && gh.v.filter((x) => x > 0).length === 24 && gh.v[0] === 0.02 && G.rainGhost('FOS', now, now + 48 * HR, now) === null && rd && Math.abs(rd.d - 0.72) < 1e-9 && G.rainTag(rd) === '+0.7 in vs yesterday' && G.rainTag({ d: 0.05 }) === '' && G.rainTag(null) === '' &&
+    ip && ip.prev.t.length === 2 && G.inflowTag(ip) === '+2,479 cfs vs previous run' && G.inflowTag(G.inflowPrev('FOS')) === '' &&
+    G.crestWas(G.crest('HARO3')) === '(was 13.2 ft)' && G.crestWas(G.crest('JASO3')) === '' && G.crest('NONE') === null,
+    'vintage: yesterday\'s rain forecast per basin for the same hours, "+0.7 in vs yesterday" (hidden under 0.1 in), previous NWRFC run with "+2,479 cfs vs previous run" (≥ 100 cfs), "(was 13.2 ft)" when the crest moved ≥ 0.1 ft');
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  check(/sd = withVintage\(def, sd, M\);/.test(app) && /cls: 'st-a st-ghost', bars: true, fc: true, ghost: true/.test(app) && /cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true/.test(app) && /return !l\.ghost && \(ahead \? l\.fc : !l\.fc\)/.test(app) &&
+    /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
+    /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
+    'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

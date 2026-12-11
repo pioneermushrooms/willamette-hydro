@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Forecast movement on the page (`claude/ui-alerts-rise`, with data-forecast-vintages merged in): js/fcstghost.js reads data/forecast-archive. Yesterday’s rain forecast shows as ghost bars on the trend-card and Compare rain strips, and "+x in vs yesterday" appears on the strip, the basin-balance rain column and Compare. The previous NWRFC run is drawn on the inflow strip with "+x cfs vs previous run", and "(was x ft)" on the NWS crest line.
 - Alert settings for forecast updates (`claude/ui-alerts-rise`): rain riseIn / riseFrac / downgrade and flood riseFt in alerts-config (RISE, top level, validated) and one line under each table. Works with main now: the alerts script ignores the extra keys until data-forecast-vintages lands.
 - What-if horizon (`claude/ui-whatif-hours`): routing.delta called with hours max(96, ramp + 72) instead of 48, ready for the data-routing-2 refit (slower mainstem; Salem about 93 % at 48 h).
 - Scorecard clarity (`claude/ui-scorecard-clarity`): score beside its class average ("insufficient-yr avg 64", tooltip lists class years and scores); actual vs true upper bounds (reachable / possible; model plan in tooltips); refill: pool ft · % of possible, possible and target underneath. Awaiting owner review.

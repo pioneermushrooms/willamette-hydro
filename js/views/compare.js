@@ -170,7 +170,8 @@
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
       return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
-        flowsIn: slice(src.inflow, a, now), flowsOut: out, rain: rainSeries(src.rain, a, b), steps: releaseSteps(out, H.events && H.events.T),
+        flowsIn: slice(src.inflow, a, now), flowsOut: out, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
+        rainD: H.fcstGhost && src.rain ? H.fcstGhost.rainDelta([site.e.code], (function () { var o = {}; o[site.e.code] = src.rain; return o; })(), 24, null, now) : null, steps: releaseSteps(out, H.events && H.events.T),
         rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
     }
     var g = L.snap && L.snap.stations ? L.snap.stations[site.e.id] : null, src2 = longR || g || {};
@@ -206,6 +207,7 @@
         if (S.main) { var v = S.main.v.concat(S.fc ? S.fc.v : []); span = Math.max(span, Math.max.apply(null, v) - Math.min.apply(null, v)); }
         [S.flowsIn, S.flowsOut].forEach(function (q) { if (q) fmax = Math.max(fmax, Math.max.apply(null, q.v)); });
         if (S.rain) rmax = Math.max(rmax, Math.max.apply(null, S.rain.v));
+        if (S.rain && S.rainGhost) rmax = Math.max(rmax, Math.max.apply(null, S.rainGhost.v));
       }
     });
     return { span: span, fmax: fmax, rmax: rmax };
@@ -312,6 +314,8 @@
     if (hasRain && !S.loading) {
       var rmax = g.rmax, bw = Math.max(1, (W - ML - MR) * HOUR / (b - a) - 0.4);
       D.rmax = rmax; D.bw = bw;
+      // Yesterday's rain forecast for the same hours: faint bars behind (js/fcstghost.js).
+      if (S.rainGhost) S.rainGhost.t.forEach(function (t, i) { if (!(S.rainGhost.v[i] > 0)) return; var h = Math.min(RH, S.rainGhost.v[i] / rmax * RH); svg += '<rect class="cp-rain-gh" x="' + (x(t) - bw).toFixed(1) + '" y="' + (ry0 + RH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>'; });
       S.rain.t.forEach(function (t, i) { if (!(S.rain.v[i] > 0)) return; var h = Math.min(RH, S.rain.v[i] / rmax * RH); svg += '<rect class="cp-rain' + (t > now ? ' fc' : '') + '" x="' + (x(t) - bw).toFixed(1) + '" y="' + (ry0 + RH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>'; });
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (ry0 + RH) + '" y2="' + (ry0 + RH) + '"/>' + axLab(ry0, fmt(rmax, 2), 'in/h');
     }
@@ -357,7 +361,8 @@
       o['in'] = { text: fmt(vi) }; o.out = { text: fmt(vo) }; o.net = { text: vi != null && vo != null ? signed(vi - vo, 0) : '—', cls: vi != null && vo != null ? (vi - vo > 0 ? 'up' : vi - vo < 0 ? 'dn' : '') : '' };
       var f24 = S.fc && S.fc.t.length > 24 ? S.fc.v[24] : null;
       o.fc = { text: fmt(f24, 1) };
-      o.rain = { text: t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + '→' + fmt(sumOver(S.rain, now, now + DAY), 2) : fmt(valAt(S.rain, t, HOUR), 2) + '/h' };
+      var rtag = t == null && H.fcstGhost ? H.fcstGhost.rainTag(S.rainD) : '';
+      o.rain = { text: t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + '→' + fmt(sumOver(S.rain, now, now + DAY), 2) + (rtag ? ' (' + rtag.replace(' in vs yesterday', ' vs yest.') + ')' : '') : fmt(valAt(S.rain, t, HOUR), 2) + '/h', cls: rtag ? 'vt' : '' };
     } else {
       var fv = at(S.main), f0 = S.main ? valAt(S.main, (t == null ? now : t) - DAY, 3 * HOUR) : null;
       o.flow = { text: fmt(fv, S.mainDec) }; o.d24 = { text: fv != null && f0 != null ? signed(fv - f0, S.mainDec) : '—' };
@@ -710,6 +715,7 @@
     });
     document.addEventListener('hydro:data', update);
     document.addEventListener('hydro:poolfc', update);
+    document.addEventListener('hydro:vintage', update);
     var rt = null, relayout = function () { clearTimeout(rt); rt = setTimeout(function () { if (!onPage()) return; if (st.fit) layout(); else update(); }, 150); };
     window.addEventListener('resize', relayout);
     document.addEventListener('fullscreenchange', function () {

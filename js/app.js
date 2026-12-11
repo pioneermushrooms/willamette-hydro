@@ -363,6 +363,7 @@
       loadGaugeWeather();
     }
     if (H.inflowFc) H.inflowFc.load().then(function (r) { state.ifc = r; renderBalance(); });
+    if (H.fcstGhost) { document.addEventListener('hydro:vintage', function () { renderStrips(); renderBalance(); renderDetails(); }); H.fcstGhost.load(); }
     if (H.outages) H.outages.load().then(function (r) { state.pw = r; renderHazards(); renderMapHazards(); trackEvents(); });
     if (H.hazards) H.hazards.load().then(function (r) {
       // Keep the last good half when one source fails on a later poll.
@@ -592,6 +593,13 @@
       '</div>');
   }
 
+  // Basin rain next 24 h vs the forecast of 24 h ago (all basins, area-weighted): a short tag, or ''.
+  function rainVintage() {
+    var G = H.fcstGhost, W = H.weather;
+    if (!G || !W || !state.wx || !state.wx.basins) return '';
+    var codes = Object.keys(state.wx.basins), rd = G.rainDelta(codes, state.wx.basins, 24, W.localArea), tag = G.rainTag(rd);
+    return tag ? '<div class="bal-s"><span class="vt-tag" title="' + esc('Next 24 h over the basin: ' + inch(rd.now) + ' in now, ' + inch(rd.was) + ' in in the forecast of ' + stamp(rd.at)) + '">' + esc(tag) + '</span></div>' : '';
+  }
   // Basin rain (a column of the basin balance card): rain expected over the whole basin, next 24 h, with the
   // 72 h / 96 h totals and the past 24 h beneath, and one weather icon for the next 24 h (js/weather.js basinOutlook).
   function rainCol() {
@@ -603,7 +611,7 @@
     return '<div class="bal-k bal-rain' + (big ? ' rj-' + big : '') + '" title="' + esc(tip) + '">' + head +
       '<div class="bal-v">' + (o.cond ? '<span class="bal-wx" title="' + esc(o.cond.label + ', next 24 h') + '">' + wxIcon(o.cond) + '</span>' : '') + '<b class="mono">' + rainAmt(o.next24) + '</b><i>in</i></div>' +
       '<div class="bal-s">72 h ' + rainAmt(o.next72) + ' · 96 h ' + rainAmt(o.horizon >= 90 ? o.next96 : null) + '</div>' +
-      '<div class="bal-s">past 24 h ' + rainAmt(o.past24) + (o.raining ? ' · <span class="rain-on">raining ' + o.raining + '/' + o.n + '</span>' : '') + '</div>' + runoffLine() + '</div>';
+      '<div class="bal-s">past 24 h ' + rainAmt(o.past24) + (o.raining ? ' · <span class="rain-on">raining ' + o.raining + '/' + o.n + '</span>' : '') + '</div>' + rainVintage() + runoffLine() + '</div>';
   }
 
   // ---- Expected runoff, next 72 h (js/snowmelt.js): rain vs snow by freezing level, rain-on-snow melt ------------
@@ -1071,6 +1079,11 @@
   }
 
   // Flood block for a river card (full=false) or the details panel (full=true).
+  // " (was 13.2 ft)" when the NWS crest moved ≥ 0.1 ft since the previous issuance (js/fcstghost.js), else ''.
+  function crestWasHTML(s) {
+    var G = H.fcstGhost, c = G ? G.crest(s.id) : null, w = G ? G.crestWas(c) : '';
+    return w ? ' <span class="vt-tag" title="' + esc('Previous NWS forecast crest ' + fmt(c.prevStage, 2) + ' ft' + (c.prevT ? ' at ' + stamp(c.prevT) : '') + (c.prevIssued ? ', issued ' + stamp(c.prevIssued) : '')) + '">' + esc(w) + '</span>' : '';
+  }
   function floodBlock(s, full) {
     if (!N) return '';
     var lid = N.LIDS[s.id];
@@ -1090,7 +1103,7 @@
     if (th) h += floodRuler(th, stage, peak) + '<p class="flood-note mono">' + thresholdsLine(th) + '</p>';
     else h += '<p class="flood-note">No NWS flood stages published for this gauge.</p>';
     h += peak
-      ? '<p class="flood-note">Forecast peak (7 d): <b>' + fmt(peak.stage, 2) + ' ft</b>' + (peak.flow != null ? ' · ' + fmt(peak.flow) + ' cfs' : '') + ' · ' + stamp(peak.t) + '</p>'
+      ? '<p class="flood-note">Forecast peak (7 d): <b>' + fmt(peak.stage, 2) + ' ft</b>' + (peak.flow != null ? ' · ' + fmt(peak.flow) + ' cfs' : '') + ' · ' + stamp(peak.t) + crestWasHTML(s) + '</p>'
       : '<p class="flood-note">No current NWS forecast.</p>';
     if (full) {
       if (g.forecast) h += '<p class="flood-note hint">NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(g.forecast.issued) + '.</p>';
@@ -2981,15 +2994,38 @@
 
   // One line under each strip with the numbers that matter now (the source is on the strip title's tooltip
   // and on the Sources page): latest inflow/outflow, or rain in the last 4 h / 24 h and the next 24 h.
+  // How the forecast moved (js/fcstghost.js): yesterday's rain forecast as faint bars behind today's, and the previous
+  // NWRFC inflow run dashed beside the current one; sd.vtag is the short tag for the strip's summary.
+  function withVintage(def, sd, M) {
+    var G = H.fcstGhost, e = M.e, now = Date.now();
+    if (!G || !sd || !sd.lines || !sd.lines.length || e.kind !== 'reservoir' || !M.fz) return sd;
+    if (def.key === 'precip') {
+      var gh = G.rainGhost(e.code, Math.max(now, M.start), M.end, now);
+      var cur = sd.lines.filter(function (l) { return l.bars && !l.ghost; }), ser = { t: [], p: [] };
+      cur.forEach(function (l) { ser.t = ser.t.concat(l.t); ser.p = ser.p.concat(l.v); });
+      var rd = G.rainDelta([e.code], (function () { var o = {}; o[e.code] = ser; return o; })(), 24, null, now), tag = G.rainTag(rd);
+      if (!gh && !tag) return sd;
+      return Object.assign({}, sd, { lines: (gh ? [{ label: 'Yesterday’s forecast', t: gh.t, v: gh.v, cls: 'st-a st-ghost', bars: true, fc: true, ghost: true }] : []).concat(sd.lines),
+        vtag: tag, vtip: rd ? 'Next 24 h: ' + fmt(rd.now, 2) + ' in now, ' + fmt(rd.was, 2) + ' in in the forecast of ' + stamp(rd.at) : '' });
+    }
+    if (def.key === 'flows') {
+      var nw = sd.lines.filter(function (l) { return l.fc && /NWRFC/.test(l.label); })[0], ip = nw ? G.inflowPrev(e.code) : null;
+      if (!ip) return sd;
+      var it = G.inflowTag(ip);
+      return Object.assign({}, sd, { lines: sd.lines.concat([{ label: 'Previous run (NWRFC)', t: ip.prev.t, v: ip.prev.v, cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true, issued: ip.prevIssued }]),
+        vtag: it, vtip: it ? 'Peak over the hours both runs cover: ' + fmt(ip.prevPeak) + ' → ' + fmt(ip.prevPeak + ip.d) + ' cfs (issued ' + stamp(ip.prevIssued) + ' → ' + stamp(ip.issued) + ')' : '' });
+    }
+    return sd;
+  }
   function stripSummary(def, sd) {
     if (!sd || !sd.lines || !sd.lines.length) return '';
-    var now = Date.now(), obs = sd.lines.filter(function (l) { return !l.fc; }), fc = sd.lines.filter(function (l) { return l.fc; });
+    var now = Date.now(), obs = sd.lines.filter(function (l) { return !l.fc; }), fc = sd.lines.filter(function (l) { return l.fc && !l.ghost; });
     var sum = function (l, a, b) { var x = 0, n = 0; for (var i = 0; i < l.t.length; i++) if (l.t[i] > a && l.t[i] <= b) { x += l.v[i]; n++; } return n ? x : null; };
     var cell = function (lab, val) { return '<span class="st-sv"><span class="st-sl">' + esc(lab) + '</span> <b class="mono">' + val + '</b></span>'; };
     if (def.key === 'precip') {
       var p = obs[0], f = fc[0], out = [];
       if (p) { var s4 = sum(p, now - 4 * HOUR, now), s24 = sum(p, now - 24 * HOUR, now); out.push(cell('Last 4 h', s4 == null ? '—' : fmt(s4, 2) + ' in'), cell('Last 24 h', s24 == null ? '—' : fmt(s24, 2) + ' in')); }
-      if (f) { var n24 = sum(f, now, now + 24 * HOUR); if (n24 != null) out.push(cell('Next 24 h', fmt(n24, 2) + ' in')); }
+      if (f) { var n24 = sum(f, now, now + 24 * HOUR); if (n24 != null) out.push(cell('Next 24 h', fmt(n24, 2) + ' in') + (sd.vtag ? ' <span class="vt-tag" title="' + esc(sd.vtip || '') + '">' + esc(sd.vtag) + '</span>' : '')); }
       return out.join('');
     }
     var cells = obs.map(function (l) {
@@ -3005,11 +3041,13 @@
         cells += '<span class="st-sv st-net ' + (nt > 0 ? 'up' : nt < 0 ? 'dn' : '') + (isStale(oldest) ? ' is-stale' : '') + '" title="Latest inflow − latest outflow; × 1.98 = ac-ft/day"><span class="st-sl">Net</span> <b class="mono">' + signed(nt, 0) + ' cfs</b> <span class="st-at">' + signed(nt * 1.9835, 0) + ' ac-ft/d · ' + (nt > 0 ? 'filling' : nt < 0 ? 'drafting' : 'balanced') + '</span>' + ageChip(oldest) + '</span>';
       }
     }
+    if (sd.vtag) cells += ' <span class="vt-tag" title="' + esc(sd.vtip || '') + '">' + esc(sd.vtag) + '</span>';
     return cells;
   }
 
   function stripHTML(def, sd, g) {
     var M = g.M, unit = esc(def.unit);
+    sd = withVintage(def, sd, M);
     if (def.key === 'flows' && M.long && sd.lines && M.e.kind === 'reservoir') {
       var dl = projData(M.e) || {};
       sd = Object.assign({}, sd, { lines: sd.lines.map(function (l) { if (l.fc) return l; var lv = l.cls === 'st-out' ? dl.out : dl.inflow, r = withLive(l, lv); return r === l ? l : Object.assign({}, l, { t: r.t, v: r.v }); }) });
@@ -3122,7 +3160,7 @@
   // Values of a strip's lines at time t: [{ lab, val }]. Forecast lines ahead of now, observed ones before.
   function stripVals(view, t, g) {
     var tol = Math.max(2 * HOUR, (g.M.end - g.M.start) / 150), ahead = !!g.M.fz && t > g.M.now;
-    var lines = view.sd.lines.filter(function (l) { return ahead ? l.fc : !l.fc; });
+    var lines = view.sd.lines.filter(function (l) { return !l.ghost && (ahead ? l.fc : !l.fc); });
     if (!lines.length) return [{ lab: '', val: ahead ? 'no forecast' : '—' }];
     var bseg = view.sd.band && view.sd.band.segs ? view.sd.band.segs.filter(function (b) { return b.t0 <= t && t < b.t1; })[0] : null;
     var tgt = bseg ? [{ lab: 'Target', val: bandText(bseg.lo, bseg.hi) + ' ' + view.def.unit }] : [];
