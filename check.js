@@ -2909,6 +2909,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard: folded notes start with how the upper bounds read, and say every minimum miss was an operating choice only when the minimum was 100 % possible everywhere that year');
 }
 
+// ---- Alert settings: forecast updates during an active alert (rain riseIn / riseFrac / downgrade, flood riseFt) ----
+{
+  const A = require('./js/alerts-config.js'), av = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  const n = A.normalize({ rain: { in24: 1 }, flood: {} });
+  const bad = A.normalize({ rain: { riseIn: 0, riseFrac: 0.5, downgrade: 'yes', overrides: { MF: { riseIn: 1 } } }, flood: { riseFt: 30 } });
+  const errs = A.validate(bad, null);
+  check(n.rain.riseIn === 0.5 && n.rain.riseFrac === 0.5 && n.rain.downgrade === true && n.flood.riseFt === 0.5 && A.validate(n, null).length === 0 &&
+    errs.some((e) => /Forecast rise rain riseIn/.test(e)) && errs.some((e) => /Forecast rise rain downgrade/.test(e)) && errs.some((e) => /Forecast rise flood riseFt/.test(e)) && errs.some((e) => /MF: unknown setting "riseIn"/.test(e)) &&
+    /data-al-rise="rain\|riseIn"/.test(av) && /data-al-rise="rain\|riseFrac"/.test(av) && /data-al-rise="rain\|downgrade"/.test(av) && /data-al-rise="flood\|riseFt"/.test(av) && /v = Math\.round\(v\) \/ 100/.test(av),
+    'alerts: forecast-rise settings (rain: again if up ≥ in and ≥ %, note when it eases; flood: again if the crest rises ≥ ft) — top level only, defaults 0.5 in / 50 % / on / 0.5 ft, validated; per-basin overrides of them rejected');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Alert settings for forecast updates (`claude/ui-alerts-rise`): rain riseIn / riseFrac / downgrade and flood riseFt in alerts-config (RISE, top level, validated) and one line under each table. Works with main now: the alerts script ignores the extra keys until data-forecast-vintages lands.
 - Scorecard clarity (`claude/ui-scorecard-clarity`): score beside its class average ("insufficient-yr avg 64", tooltip lists class years and scores); actual vs true upper bounds (reachable / possible; model plan in tooltips); refill: pool ft · % of possible, possible and target underneath. Awaiting owner review.
 - 2026-12-11 Browser smoke test (`claude/ui-smoke`): scripts/smoke.js opens every route in one session with the APIs blocked, then answering empty, and fails on any page error; CI job `smoke` (Playwright 1.63, about 1 min). Board "vs target" tooltip moved into govTip() with a check for a missing rule curve, pool or target. The smoke test catches the null-rule-curve crash on 370631d^.
 - Scorecard v2 (`claude/ui-scorecards`): graded against what was achievable (schedule-scorecards context): score first, actual / achievable, out of reach days, basin row. Awaiting owner review.

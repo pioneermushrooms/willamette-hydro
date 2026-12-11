@@ -145,9 +145,14 @@
     });
     h += '</tbody></table></div>';
     h += '<div class="al-two"><div><h3 class="al-h">Heavy rain (basin average)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Basin</th><th>On</th><th title="Rain in the next 24 h, in">24 h in</th><th title="Rain in the next 72 h, in">72 h in</th>' + (A.hasRates(st.bt, 'rain') ? RATE_TH : '') + '</tr></thead><tbody>' +
-      simpleRow('rain', '*') + basins().map(function (b) { return simpleRow('rain', b, b); }).join('') + '</tbody></table></div></div>';
+      simpleRow('rain', '*') + basins().map(function (b) { return simpleRow('rain', b, b); }).join('') + '</tbody></table></div>' +
+      '<div class="al-brief al-ms" data-al-rise-row><span class="al-bi" title="While a rain alert is active, alert again when its forecast rises by both">Again if the forecast rises</span>' +
+      '<label class="al-bi">≥ <input type="number" inputmode="decimal" min="0.01" max="20" step="0.1" data-al-rise="rain|riseIn"> in</label>' +
+      '<label class="al-bi">and ≥ <input type="number" inputmode="numeric" min="5" max="1000" step="5" data-al-rise="rain|riseFrac"> %</label>' +
+      '<label class="al-bi" title="A note when an active rain alert clears because the forecast eased"><input type="checkbox" data-al-rise="rain|downgrade"> note when it eases</label></div></div>';
     h += '<div><h3 class="al-h">Flood forecasts (NWS)</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th class="al-site">Gauge</th><th>On</th><th title="Lowest NWS flood category that alerts">From</th>' + (A.hasRates(st.bt, 'flood') ? RATE_TH : '') + '</tr></thead><tbody>' +
       simpleRow('flood', '*') + gauges().map(function (id) { var s = station(id); return simpleRow('flood', id, s ? s.name : id); }).join('') + '</tbody></table></div>' +
+      '<div class="al-brief al-ms" data-al-rise-row><label class="al-bi" title="While a flood alert is active, alert again when the forecast crest rises this much">Again if the crest rises ≥ <input type="number" inputmode="decimal" min="0.05" max="20" step="0.1" data-al-rise="flood|riseFt"> ft</label></div>' +
       '<div class="al-brief al-ms" data-al-ms-row><label class="al-bi" title="NWS flow forecast at Salem / Albany below the minimum"><input type="checkbox" data-al-ms="on"> Salem / Albany forecast below their minimum</label>' +
       '<label class="al-bi">within <input type="number" inputmode="numeric" min="1" max="10" step="1" data-al-ms="days"> days</label></div></div></div>';
     return h;
@@ -180,12 +185,34 @@
       td.textContent = fcText(r);
       td.title = r ? '~' + fmt(r.perMonth, 1) + ' alerts a month' + (r.falseAlarm != null ? ', ' + Math.round(r.falseAlarm * 100) + '% false alarms' : '') + '; warned of ' + r.warned + ' of ' + r.realCrossings + ' crossings (' + r.hours + ' h, ' + r.confidence + (r.approx ? ', nearest run' : '') + ')' : '';
     });
+    paintRise(c);
     var row = st.el.querySelector('[data-al-ms-row]'), m = c.mainstemFc;
     if (!row || !m) return;
     row.querySelectorAll('[data-al-ms]').forEach(function (i) {
       if (document.activeElement === i) return;
       if (i.type === 'checkbox') i.checked = !!m.on; else { i.value = String(m.days); i.disabled = !m.on; }
     });
+  }
+  // Forecast-rise settings (top-level rain / flood): riseFrac shown as %.
+  function paintRise(c) {
+    if (!st.el || !c) return;
+    st.el.querySelectorAll('[data-al-rise]').forEach(function (i) {
+      if (document.activeElement === i) return;
+      var p = i.getAttribute('data-al-rise').split('|'), v = c[p[0]] ? c[p[0]][p[1]] : null;
+      if (i.type === 'checkbox') i.checked = !!v; else i.value = v == null ? '' : String(p[1] === 'riseFrac' ? Math.round(v * 100) : v);
+      i.disabled = !(c[p[0]] && c[p[0]].on);
+    });
+  }
+  function onRise(inp) {
+    var p = inp.getAttribute('data-al-rise').split('|'), g = st.cfg && st.cfg[p[0]], spec = A.RISE[p[0]][p[1]], v;
+    if (!g) return;
+    if (spec.kind === 'bool') v = inp.checked;
+    else {
+      v = parseFloat(inp.value); if (p[1] === 'riseFrac') v = Math.round(v) / 100;
+      var ok = isFinite(v) && v >= spec.min && v <= spec.max; inp.classList.toggle('bad', !ok); if (!ok) return;
+    }
+    g[p[1]] = v;
+    paint();
   }
   function onMs(inp) {
     var m = st.cfg && st.cfg.mainstemFc, k = inp.getAttribute('data-al-ms');
@@ -321,7 +348,7 @@
     paint();
   }
   function bind() {
-    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ms')) onMs(e.target); });
+    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ms')) onMs(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-rise')) onRise(e.target); });
     st.el.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || t.disabled) return;
