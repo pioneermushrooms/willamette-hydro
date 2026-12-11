@@ -3261,6 +3261,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alerts page: every project alert type has its columns (Inflow surge: on, cfs, % above baseline, calm h, rain in; Gage check: on, < −cfs, flat h, gap h) with backtest rates; net flow / net-flow change hidden unless used or asked for');
 }
 
+// ---- Overview basin map, geographic mockup (?map=geo): schematic markers + rivers by flow on real geography ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8');
+  global.self = global.self || global; const D = require('./js/data.js'), RV = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const ll = /var GEO_LL = \{([\s\S]*?)\};/.exec(app)[1];
+  const placed = D.projects.every((p) => new RegExp('\\b' + p.code + ':').test(ll)) && D.stations.every((st) => ll.indexOf("'" + st.site + "'") >= 0);
+  const nodes = {}; RV.features.forEach((f) => { nodes[f.properties.from] = 1; nodes[f.properties.to] = 1; });
+  const ends = Object.keys(nodes).every((k) => /^c:/.test(k) ? RV.confluences.some((c) => c.id === k) : /^\d{8}$/.test(k) || D.projects.some((p) => p.code === k));
+  check(placed && ends && D.projects.every((p) => nodes[p.code]) && /function geoFlow\(node, memo\)/.test(app) && /class="gm-river gm-q/.test(app) && /class="node gm-node /.test(app) && /statusOf\(e\)/.test(app) &&
+    /var GEO_KEY = 'wvhd:map'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /embedChart\(box\.querySelector\('\[data-gm-chart\]'\), code\)/.test(ws.indexOf('function embedChart') >= 0 ? app : '') && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
+    'overview geographic map (mockup, ?map=geo): every dam and gauge placed and drawn with its status like the schematic, rivers from data/geo/rivers.json (every end a dam, gauge or listed confluence; every dam on the network) sized and coloured by flow, drainages shaded by 72 h rain, the selected basin\'s rain chart below');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

@@ -169,7 +169,7 @@
   function chart() {
     var c = st.sel, m = st.d.models, e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
-    var narrow = st.el && st.el.clientWidth && st.el.clientWidth < 700, n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
+    var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
     var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
     var x = function (i) { return ML + i / n * PW; }, f = function (v) { return v.toFixed(1); }, s = '';
     // time axis: midnight grid across the panels, day names at noon
@@ -338,7 +338,24 @@
   }
   function select(c) { if (c && c !== st.sel) { st.sel = c; render(); } }
 
+  // ---- Overview embed: the selected basin's rain chart under the home map (js/app.js geographic map) ----
+  var embedBound = null;
+  function embedChart(el, code) {
+    if (!el) return;
+    if (code) st.sel = code;
+    st.embedEl = el;
+    if (embedBound !== el) {
+      embedBound = el;
+      el.addEventListener('pointermove', scrub); el.addEventListener('pointerdown', scrub);
+      el.addEventListener('pointerleave', function () { hideScrub(el.querySelector('[data-wx-chart]')); }, true);
+      ['models', 'ensemble', 'ar', 'models-archive'].forEach(function (k) { if (st.d[k] === undefined) H.weather.pageData(k).then(function (d) { st.d[k] = d; embedChart(st.embedEl); }); });
+    }
+    st.inEmbed = true;
+    try { el.innerHTML = st.d.models ? chart() : '<p class="na">Loading forecast…</p>'; } finally { st.inEmbed = false; }
+  }
+
   H.views.weather = {
+    embedChart: embedChart,
     title: 'Weather',
     render: function (el) {
       st.el = el;

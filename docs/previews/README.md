@@ -852,3 +852,11 @@ ratings, so judge the look, not the numbers.
   - The elevation panel is replaced by "% rain", the share of the basin getting rain (blue) vs snow (grey). It carries one "snow level … ft" label at the heaviest-rain hour and "72 h: rain on X % of basin".
 ## Alerts page: inflow surge and gage check (claude/ui-alerts-surge)
 - `alerts-surge-desktop.png`, `alerts-surge-phone.png`: the dam table gains Inflow surge (on, cfs, % above baseline, calm h, rain in, ~/mo) and Gage check (on, < −cfs, flat h, gap h, ~/mo) from data-net-alerts. Net flow and net-flow change are hidden unless a project uses them; a "show net-flow columns" button in the Dams heading brings them back (remembered).
+
+## Home basin map on real geography (MOCKUP, claude/ui-home-geomap)
+- `home-geomap2-desktop.png`, `home-geomap2-phone.png`: `#/overview?map=geo` (remembered; the heading button switches back to the schematic) shows:
+  - the schematic's dams and gauges, with the same status colours and selection ring, at their real positions;
+  - the rivers from data/geo/rivers.json (NHDPlus) as real lines, width and colour by flow (dam release or gauge flow, summed at confluences), with the measured flow on the longer segments and the confluences as small nodes;
+  - the drainages above the dams faintly shaded by 72 h rain (the selected one outlined);
+  - the selected basin's rain chart underneath.
+- Clicking a dam or gauge selects its board row; the chart follows the selected dam's basin. The reservoir and gauge rows are unchanged beside it.
