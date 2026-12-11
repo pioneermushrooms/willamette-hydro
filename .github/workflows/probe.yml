@@ -1,4 +1,4 @@
-name: probe (temporary) fish data sources
+name: probe (temporary) fish data sources v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -8,29 +8,17 @@ jobs:
     steps:
       - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1; echo ok
       - run: |
-          H='-s --retry 2 -m 60 -A Mozilla/5.0 -H Origin:https://pioneermushrooms.github.io'
-          show() { echo; echo "=== $1"; curl $H -D /tmp/h -o /tmp/b "$1"; grep -iE '^(HTTP|content-type|access-control-allow-origin|content-length)' /tmp/h; echo "--- body ($(wc -c </tmp/b) bytes):"; head -c ${2:-1500} /tmp/b | tr -d '\r'; echo; }
-          show "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_daily.php?sc=1&outputFormat=csv&year=2026&proj=WFF&span=no&startdate=1/1&enddate=12/31&run=" 2500
-          show "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_daily.php?sc=1&outputFormat=csv&year=2015&proj=WFF&span=no&startdate=1/1&enddate=12/31&run=" 800
-          show "https://www.cbr.washington.edu/dart/cs/php/rpt/meta_inventory.php?proj=WFF" 1500
-          for p in willamette-falls-fish-counts fish-counts-major-dams-and-fish-traps fish-counts-foster-dam minto-fish-facility-counts node/275; do
-            show "https://myodfw.com/$p" 200
-            grep -oE 'href="[^"]+\.(pdf|xlsx?|csv)"' /tmp/b | head -40
-            sed -e 's/<[^>]*>/ /g' /tmp/b | tr -s ' \n' | grep -iE 'chinook|steelhead|coho|lamprey|jack|total|updated|20[12][0-9]' | head -40
-          done
+          H='-s -L --retry 2 -m 60 -A Mozilla/5.0'
+          echo "=== DART projects offered by the adult daily form (Willamette)"
+          curl $H "https://www.cbr.washington.edu/dart/query/adult_daily" | grep -oiE '<option[^>]*value="[A-Z0-9]+"[^>]*>[^<]*' | grep -iE 'willam|leab|foster|minto|dexter|fall cr|cougar|santiam|mckenzie' | head
+          for y in 1946 1971 1990 2000 2001; do printf "DART WFF %s: " $y; curl $H "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_daily.php?sc=1&outputFormat=csv&year=$y&proj=WFF&span=no&startdate=1/1&enddate=12/31&run=" | awk -F, 'NR>1 && $1=="Willamette Falls"{n++; for(i=4;i<=15;i++) s[i]+=$i} END{printf "%d days, Chin %d Stlhd %d WStlhd %d Coho %d Lamprey %d\n", n, s[4], s[6], s[7], s[9], s[13]}'; done
+          echo "=== DART WFF 2026 last rows"; curl $H "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_daily.php?sc=1&outputFormat=csv&year=2026&proj=WFF&span=no&startdate=1/1&enddate=12/31&run=" | grep '^Willamette' | awk -F, '$4!=""||$6!=""||$9!=""' | tail -5
+          echo "=== DART monthly summary CSV"; curl $H -D - -o /tmp/b "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_monthly.php?sc=1&outputFormat=csv&proj=WFF&startyear=2016&endyear=2026&run=" | grep -iE '^(HTTP|content-type|access-control)'; head -12 /tmp/b
       - run: |
-          H='-s --retry 2 -m 60 -A Mozilla/5.0'
-          echo "=== Willamette Falls latest monthly PDF text"
-          u=$(curl $H https://myodfw.com/willamette-falls-fish-counts | grep -oE 'href="[^"]+\.pdf"' | head -1 | sed 's/href="//;s/"$//'); case "$u" in http*) ;; *) u="https://myodfw.com$u";; esac; echo "$u"
-          curl $H -o /tmp/wf.pdf "$u" && pdftotext -layout /tmp/wf.pdf - | head -80
-          echo "=== Foster latest PDF text"
-          u=$(curl $H https://myodfw.com/fish-counts-foster-dam | grep -oE 'href="[^"]+\.pdf"' | head -1 | sed 's/href="//;s/"$//'); case "$u" in http*) ;; *) u="https://myodfw.com$u";; esac; echo "$u"
-          [ -n "$u" ] && curl $H -o /tmp/f.pdf "$u" && pdftotext -layout /tmp/f.pdf - | head -50
+          H='-s -L --retry 2 -m 60 -A Mozilla/5.0'
+          for p in fish-counts-leaburg-dam minto-fish-facility-counts; do echo "=== myodfw $p"; curl $H "https://myodfw.com/$p" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -iE 'chinook|steelhead|coho|count|20[12][0-9]' | head -25; curl $H "https://myodfw.com/$p" | grep -oE 'href="[^"]+\.(pdf|xlsx?|csv)"' | head -8; done
+          echo "=== myodfw CORS (OPTIONS / GET with Origin)"; curl $H -D - -o /dev/null -H "Origin: https://pioneermushrooms.github.io" "https://myodfw.com/sites/default/files/2026-12/2026%20Monthly%20Counts_6.pdf" | grep -iE '^(HTTP|access-control|content-type)'
+          echo "=== WF annual counts 1971-2024"; curl $H -o /tmp/a.pdf "https://myodfw.com/sites/default/files/2025-10/WF_annual_counts_1971-2024.pdf" && pdftotext -layout /tmp/a.pdf - | head -25
       - run: |
-          H='-s --retry 2 -m 90 -H Accept:application/json;version=2'
-          for like in '.*Fish.*' '.*Count.*' '.*Adult.*'; do echo "=== CWMS catalog $like"; curl $H "https://cwms-data.usace.army.mil/cwms-data/catalog/TIMESERIES?office=NWDP&like=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$like")&page-size=200" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(e['name']) for e in d.get('entries',[])][:80]" 2>&1 | head -60; done
-      - run: |
-          H='-s --retry 2 -m 60 -A Mozilla/5.0 -H Origin:https://pioneermushrooms.github.io'
-          for u in "https://api.streamnet.org/api/v1/ca" "https://api.streamnet.org/api/v1/ca.json?per_page=1" "https://www.streamnet.org/data/fish-data-for-the-pacific-northwest/" "https://cax.streamnet.org/"; do echo "=== $u"; curl $H -D - -o /tmp/b "$u" | grep -iE '^(HTTP|content-type|access-control)'; head -c 600 /tmp/b | sed -e 's/<[^>]*>/ /g' | tr -s ' \n'; echo; done
-          echo "=== USACE Willamette fish pages"
-          for u in "https://www.nwp.usace.army.mil/Missions/Environmental-Stewardship/Willamette-Fish-Operations/" "https://www.nwp.usace.army.mil/Locations/Willamette-Valley/" ; do curl $H -o /tmp/b -w "%{http_code}\n" "$u"; grep -oiE 'href="[^"]*(fish|count|trap|outplant)[^"]*"' /tmp/b | sort -u | head -30; done
+          H='-s -L --retry 2 -m 60 -A Mozilla/5.0'
+          for u in "https://www.nwp.usace.army.mil/Missions/Environmental-Stewardship/Fish/" "https://www.nwp.usace.army.mil/willamette/" "https://www.nwp.usace.army.mil/Missions/Environmental-Stewardship/Willamette-Valley-System/" "https://www.nwp.usace.army.mil/Missions/Current-Projects/Willamette-Fish-Passage/"; do echo "=== $u $(curl $H -o /tmp/b -w '%{http_code}' "$u")"; grep -oiE 'href="[^"]*"' /tmp/b | grep -iE 'fish|count|trap|outplant|adult|collect' | sort -u | head -25; done
