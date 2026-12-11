@@ -55,10 +55,8 @@
   "next72": 2.22
  },
  "rain:South Santiam": {
-  "active": true,
-  "at": 1796695234097,
-  "next24": 0.92,
-  "next72": 2.07
+  "active": false,
+  "at": 1796695234097
  },
  "release:BCL": {
   "t": 1796810400000,
