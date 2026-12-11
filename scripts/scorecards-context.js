@@ -73,6 +73,26 @@ function benchmarkYear(y, inputs, card) {
       const mf = MF.projectMin(c, t, true);
       if (mf && mf.cfs > 0 && d.actQ != null) { mN++; const s = Math.max(10, 0.02 * mf.cfs); if (d.actQ >= mf.cfs - s) mAct++; if (d.q >= mf.cfs - s) mAch++; }
     });
+    // Physical bound: the highest pool reachable each day releasing only the minimum since 1 Jan with the inflow
+    // that came (no cap). A target above it was out of reach whatever the operation.
+    let reach = null;
+    if (!power && x.rating) {
+      try {
+        const rt = D.makeRating(x.rating.xs, x.rating.ys), e0 = tr[0].actPool;
+        let S = e0 != null ? rt.stor(e0) : null, out = 0, okN = 0, inOk = 0;
+        tr.forEach((d) => {
+          if (S == null) return;
+          const t = d.t0 + 12 * HOUR, eMax = rt.elev(Math.min(rt.storMax, S)), g = C.governing(c, t, BT.at(x.rule, t), x.pub ? x.pub.at(t) : null, 'limit', d.actPool);
+          if (g && d.actPool != null) {
+            const lo = g.band ? g.band[0] : g.v, A = band(t, d.actPool, d.actQ);
+            if (lo > eMax + 0.5) out++; else { okN++; if (A && A.inBand) inOk++; }
+          }
+          const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY), mf = MF.projectMin(c, t, true);
+          S = Math.max(rt.storMin, S + ((I == null ? 0 : I) - (mf ? mf.cfs : 0)) * 24 * AF);
+        });
+        reach = { daysOutOfReach: out, n: out + okN, inBandOnReachable: pct(inOk, okN) };
+      } catch (e) { reach = null; }
+    }
     // Refill: storage on 15 May, actual vs the replay, above the year's lowest rule-curve storage.
     let refill = null;
     const may = tr.find((d) => SC.dayKey(d.t0).slice(5) === '05-15');
@@ -95,7 +115,7 @@ function benchmarkYear(y, inputs, card) {
     };
     let w = 0, s = 0; Object.keys(WEIGHTS).forEach((k) => { if (sc[k] != null) { w += WEIGHTS[k]; s += WEIGHTS[k] * sc[k]; } });
     sum.projects[c] = { pool: { n, actual: pct(act, n), achievable: pct(ach, n), onAchievableDays: ach >= 10 ? pct(both, ach) : null, medianMissActual: r2(medA), medianMissAchievable: r2(medS) },
-      refill, minimum: mN ? { n: mN, actual: pct(mAct, mN), achievable: pct(mAch, mN) } : null, scores: sc, composite: w ? Math.round(100 * s / w) : null };
+      reach, refill, minimum: mN ? { n: mN, actual: pct(mAct, mN), achievable: pct(mAch, mN) } : null, scores: sc, composite: w ? Math.round(100 * s / w) : null };
   });
   // Basin: days with every storage project in band (power pools excluded).
   const days = Object.keys(perDay).map((k) => perDay[k]).filter((d) => d.n >= 9);
@@ -197,8 +217,9 @@ function main() {
   supplyContext(cards);
   Object.keys(cards).forEach((y) => {
     const d = cards[y];
-    d.notes = (d.notes || []).filter((n) => !/^Benchmark|^Composite|^Supply/.test(n)).concat([
+    d.notes = (d.notes || []).filter((n) => !/^Benchmark|^Composite|^Supply|^reach/.test(n)).concat([
       'Benchmark (achievable): the schedule engine replayed each day with the inflow that actually came over the next 7 days (hindsight), today’s rules (minimums, ramps, Salem / Albany balance), from the actual pools on 1 Jan, its releases followed; 6-hour means; to 8 days before the year’s end. Not a true optimum: what a rule-following plan with perfect inflow foresight reaches. pool.onAchievableDays = share of the replay’s in-band days on which the actual pool was in band too (when the replay had ≥ 10 such days).',
+      'reach (physical bound): the highest pool reachable each day releasing only the minimum since 1 Jan with the inflow that came; daysOutOfReach = days the target (its lower edge) was more than 0.5 ft above it — out of reach whatever the operation; inBandOnReachable = days in band ÷ the other days.',
       'Composite 0–100: weights pool ' + WEIGHTS.pool + ', refill ' + WEIGHTS.refill + ', minimum ' + WEIGHTS.minimum + ', ramps ' + WEIGHTS.ramps + ', temperature ' + WEIGHTS.temp + ' (missing ones dropped). pool = (median miss of the replay + 1 ft) ÷ (actual median miss + 1 ft), ≤ 1; refill = 15-May storage above the year’s lowest rule-curve storage, actual ÷ achievable (≤ 1); minimum = days met actual ÷ achievable (≤ 1); ramps = 1 − breach days ÷ ' + RAMP_ZERO_DAYS + '; temperature = share of days met.',
       'Supply: the composite vs the other years of the same water-supply class (mean, rank) and vs a least-squares line on 15-May system storage across the years on file (expected; 12 years, a rough guide).'
     ]);
