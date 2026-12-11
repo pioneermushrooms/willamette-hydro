@@ -2819,6 +2819,26 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
 }
 
+// ---- River lines for the home map (data/geo/rivers.json, scripts/rivers-geo.js) ----
+{
+  const RG = require('./scripts/rivers-geo.js'), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8')), F = rv.features;
+  const want = []; Object.keys(RG.SEG).forEach((r) => { for (let k = 1; k < RG.SEG[r].length; k++) want.push(r + ':' + RG.SEG[r][k - 1] + '>' + RG.SEG[r][k]); });
+  const got = F.map((f) => f.properties.river + ':' + f.properties.from + '>' + f.properties.to);
+  const codes = H.projects.map((p) => p.code), confIds = rv.confluences.map((c) => c.id), ok = (x) => /^\d{8}$/.test(x) || codes.indexOf(x) >= 0 || confIds.indexOf(x) >= 0;
+  const lonlat = (c) => c[0] > -124 && c[0] < -121.9 && c[1] > 43.5 && c[1] < 45.1;
+  const kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  // each segment starts where the one before it on the same river ends; confluence ends sit on the listed point
+  const joined = F.every((f, i) => { const pv = F[i - 1]; return !pv || pv.properties.river !== f.properties.river || kmOf(pv.geometry.coordinates[pv.geometry.coordinates.length - 1], f.geometry.coordinates[0]) < 0.2; });
+  const atConf = F.every((f) => ['from', 'to'].every((k) => { const id = f.properties[k], c = rv.confluences.find((x) => x.id === id); if (!c) return true; const cs = f.geometry.coordinates, e = k === 'from' ? cs[0] : cs[cs.length - 1]; return kmOf(e, [c.lon, c.lat]) < 0.3; }));
+  const size = fs.statSync(path.join(__dirname, 'data', 'geo', 'rivers.json')).size;
+  check(rv.type === 'FeatureCollection' && got.join() === want.join() && F.length === 33 && F.every((f) => f.geometry.type === 'LineString' && f.geometry.coordinates.length >= 2 && f.geometry.coordinates.every(lonlat) && ok(f.properties.from) && ok(f.properties.to)) &&
+    rv.confluences.length === 9 && joined && atConf && size <= 60 * 1024 && codes.every((c) => F.some((f) => f.properties.from === c || f.properties.to === c)),
+    'rivers.json: 33 river segments (13 rivers) split at every dam, gauge and confluence, lon / lat LineStrings that join end to end, 9 confluence points, every project on a line, ≤ 60 KB (' + (size / 1024).toFixed(1) + ' KB)');
+  const mi = (r, a, b) => { const f = F.find((x) => x.properties.river === r && x.properties.from === a && x.properties.to === b); return f && f.properties.km * 0.6214; };
+  check(Math.abs(mi('nsan', '14183000', 'c:nsan-ssan') + mi('san', 'c:nsan-ssan', '14189000') - 27.9) < 1.5 && Math.abs(mi('mf', 'DEX', '14152000') - 8) < 1.5,
+    'rivers.json: lengths agree with the routing distances (Mehama → Jefferson ~27.9 mi, Dexter → Jasper ~8 mi)');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
