@@ -1,0 +1,12 @@
+name: probe (temporary) open-meteo model metadata
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for d in ecmwf_ifs025 ecmwf_ifs ncep_gfs013 ncep_gfs025 ncep_gfs_global dwd_icon dwd_icon_eu cmc_gem_gdps cmc_gem_hrdps ncep_nbm_conus ncep_hrrr_conus ecmwf_ifs025_ensemble dwd_icon_eps cmc_gem_geps ncep_gefs025; do
+            printf "%s: " $d; curl -s -m 30 -D /tmp/h -o /tmp/b "https://api.open-meteo.com/data/$d/static/meta.json"; printf "%s " "$(head -1 /tmp/h | tr -d '\r')"; grep -i 'access-control-allow-origin' /tmp/h | tr -d '\r' | tr '\n' ' '; head -c 400 /tmp/b; echo
+          done
