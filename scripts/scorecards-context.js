@@ -51,6 +51,11 @@ function inBandFn(code, x) {
     return { inBand: m <= tol + 1e-9, miss: m };
   };
 }
+// Release floor at a project: its own minimum, or the dam below's where it releases into a re-regulating pool.
+function floorAt(code, t) {
+  const own = MF.projectMin(code, t, true), dn = EN.FEEDS_INTO[code] ? MF.projectMin(EN.FEEDS_INTO[code], t, true) : null;
+  return Math.max(own ? own.cfs : 0, dn ? dn.cfs : 0);
+}
 function median(a) { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; }
 
 function benchmarkYear(y, inputs, card) {
@@ -87,8 +92,8 @@ function benchmarkYear(y, inputs, card) {
             const lo = g.band ? g.band[0] : g.v, A = band(t, d.actPool, d.actQ);
             if (lo > eMax + 0.5) out++; else { okN++; if (A && A.inBand) inOk++; }
           }
-          const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY), mf = MF.projectMin(c, t, true);
-          S = Math.max(rt.storMin, S + ((I == null ? 0 : I) - (mf ? mf.cfs : 0)) * 24 * AF);
+          const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY);
+          S = Math.max(rt.storMin, S + ((I == null ? 0 : I) - floorAt(c, t)) * 24 * AF);
         });
         reach = { daysOutOfReach: out, n: out + okN, inBandOnReachable: pct(inOk, okN) };
       } catch (e) { reach = null; }
@@ -185,9 +190,9 @@ function curvePrototype(years, codes) {
           const vZ = vol(z, d0), k = vY && vZ ? Math.sqrt(vY / vZ) : 1;
           let S = rt.stor(e0), ok = true;
           for (let d = d0; d <= dJul; d++) {
-            const t = a + d * DAY + 12 * HOUR, I = daily[z][c][d], rule = BT.at(x.rule, t), mf = MF.projectMin(c, t, true);
+            const t = a + d * DAY + 12 * HOUR, I = daily[z][c][d], rule = BT.at(x.rule, t);
             if (I == null || rule == null) { ok = false; break; }
-            S = Math.max(rt.storMin, Math.min(rt.stor(rule), S + (I * k - (mf ? mf.cfs : 0)) * 24 * AF));
+            S = Math.max(rt.storMin, Math.min(rt.stor(rule), S + (I * k - floorAt(c, t)) * 24 * AF));
             if (d === dMay) atMay.push(rt.elev(S));
           }
           if (ok) atJul.push(rt.elev(S));
@@ -219,7 +224,7 @@ function main() {
     const d = cards[y];
     d.notes = (d.notes || []).filter((n) => !/^Benchmark|^Composite|^Supply|^reach/.test(n)).concat([
       'Benchmark (achievable): the schedule engine replayed each day with the inflow that actually came over the next 7 days (hindsight), today’s rules (minimums, ramps, Salem / Albany balance), from the actual pools on 1 Jan, its releases followed; 6-hour means; to 8 days before the year’s end. Not a true optimum: what a rule-following plan with perfect inflow foresight reaches. pool.onAchievableDays = share of the replay’s in-band days on which the actual pool was in band too (when the replay had ≥ 10 such days).',
-      'reach (physical bound): the highest pool reachable each day releasing only the minimum since 1 Jan with the inflow that came; daysOutOfReach = days the target (its lower edge) was more than 0.5 ft above it — out of reach whatever the operation; inBandOnReachable = days in band ÷ the other days.',
+      'reach (physical bound): the highest pool reachable each day releasing only the minimum (for Lookout Point, Detroit, Green Peter: the minimum of the dam below) since 1 Jan with the inflow that came; daysOutOfReach = days the target (its lower edge) was more than 0.5 ft above it — out of reach whatever the operation; inBandOnReachable = days in band ÷ the other days.',
       'Composite 0–100: weights pool ' + WEIGHTS.pool + ', refill ' + WEIGHTS.refill + ', minimum ' + WEIGHTS.minimum + ', ramps ' + WEIGHTS.ramps + ', temperature ' + WEIGHTS.temp + ' (missing ones dropped). pool = (median miss of the replay + 1 ft) ÷ (actual median miss + 1 ft), ≤ 1; refill = 15-May storage above the year’s lowest rule-curve storage, actual ÷ achievable (≤ 1); minimum = days met actual ÷ achievable (≤ 1); ramps = 1 − breach days ÷ ' + RAMP_ZERO_DAYS + '; temperature = share of days met.',
       'Supply: the composite vs the other years of the same water-supply class (mean, rank) and vs a least-squares line on 15-May system storage across the years on file (expected; 12 years, a rough guide).'
     ]);

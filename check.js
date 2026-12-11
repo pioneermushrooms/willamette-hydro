@@ -1590,6 +1590,25 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecards: an injected 2,000 cfs hourly jump counts as two ramp breaches (up, then down) and is the worst; a week of zero release lowers minimum-met with the worst day dated');
 }
 
+// ---- Scorecard context (scripts/scorecards-context.js): benchmark, composite, supply class ----
+{
+  const CX = require('./scripts/scorecards-context.js');
+  const card = (y, cls, st, v) => ({ basin: { designation: cls, storage15May: { af: st }, benchmark: { composite: v } }, projects: { DET: { benchmark: { composite: v } } } });
+  const cards = { 2015: card(2015, 'deficit', 0.8e6, 50), 2016: card(2016, 'insufficient', 1.0e6, 60), 2017: card(2017, 'insufficient', 1.1e6, 80), 2018: card(2018, 'adequate', 1.3e6, 90) };
+  CX.supplyContext(cards);
+  const s16 = cards[2016].projects.DET.supply, s17 = cards[2017].basin.supply;
+  const w = CX.WEIGHTS, wsum = Object.keys(w).reduce((a, k) => a + w[k], 0);
+  let ok = true, why = '';
+  for (const y of fs.readdirSync('data/scorecards').filter((f) => /^\d{4}\.json$/.test(f))) {
+    const d = JSON.parse(fs.readFileSync('data/scorecards/' + y, 'utf8')), b = d.basin.benchmark;
+    if (!b || b.composite == null || b.composite < 0 || b.composite > 100 || b.allInBandAchievable == null) { ok = false; why = y + ' basin'; }
+    Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark; if (!p || p.composite == null || p.composite < 0 || p.composite > 100 || !d.projects[c].supply) { ok = false; why = y + ' ' + c; } });
+    if (!d.notes.some((n) => /^Composite 0–100/.test(n)) || d.notes.filter((n) => /^Benchmark/.test(n)).length !== 1) { ok = false; why = y + ' notes'; }
+  }
+  check(wsum === 100 && s16.class === 'insufficient' && s16.classMean === 80 && s16.vsClass === -20 && s16.rank === '2 of 2' && s16.expected != null && s17.classMean === 60 && ok,
+    'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the benchmark and the composite weights (sum 100) in its notes, once' + (why ? ' — ' + why : ''));
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));
