@@ -139,7 +139,7 @@
         };
         if (tNov) { var gN = C.governing(code, tNov, rl && rl.t.length ? H.interpolate(rl, tNov) : null, r[2] ? r[2].nov : null, env.mode || 'limit', null); projects[code].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; }
       });
-      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, projects: projects, gauges: res[1] }; });
+      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, protectMode: env.protectMode || null, projects: projects, gauges: res[1] }; });
     });
     // Inflow forecast for the storage projects from the pool-forecast model (js/poolfc.js inflowSeries: NWRFC where its
     // case is switched on, else recession + forecast rain + melt), from 10 days of basin rain plus the forecast

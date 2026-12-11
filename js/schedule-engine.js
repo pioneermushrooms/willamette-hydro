@@ -60,7 +60,7 @@
   // Projects kept out of mainstem supply in season below their governing target (owner, 2026-12-11: Lookout Point's
   // summer recreation and power).
   var PROTECT = { LOP: { from: 5, to: 9, why: 'recreation and power season' } };
-  var PRIORITY_LAMBDA = { pools: Infinity, low: 0.02, balanced: 0.05, high: Infinity };
+  var PRIORITY_LAMBDA = { pools: Infinity, low: 0.02, standard: 0.03, balanced: 0.05, high: Infinity };   // standard: the default (owner, 2026-12-11)
   // Storage at an elevation, clamped to the table.
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
@@ -276,7 +276,7 @@
   function day1(row) { return row.out[Math.min(24, row.out.length - 1)]; }
 
   function basin(rows, inp) {
-    var g = inp.gauges || {}, mm = MF.mainstemMin(inp.t0, inp.tier), notes = [];
+    var g = inp.gauges || {}, mm = MF.mainstemMin(inp.t0, inp.tier), notes = [], supply = [];
     // Projected flow once today's releases have arrived: the gauge now + (each release by 24:00 − the release
     // that is reaching the gauge now, i.e. the one made `lag` hours ago). Changes already in transit count.
     var project = function (pt) {
@@ -327,7 +327,7 @@
       // Shares: in proportion to that water; or (inp.basinAlloc 'greedy', raises) 50 cfs at a time from the project whose
       // pool it hurts least — the change in its miss from the governing target at the window's end in pool bands
       // (negative for a pool above its target: it supplies first), within its share of the water.
-      var shares = can.map(function (r, i) { return want * room[i] / sw; });
+      var shares = can.map(function (r, i) { return want * room[i] / sw; }), supplyWhy = null;
       if ((inp.basinAlloc === 'greedy' || inp.mainstemPriority) && want > 0) {
         var x = can.map(function () { return 0; }), left2 = want, STEP = 50;
         var tolOf = can.map(function (r) { var b = SS && r.rt ? SS.bands(r.code, { rt: r.rt, pool: r.pool, release: day1(r) }) : null; return b && b.kind === 'pool' ? b.pool : 1; });
@@ -343,9 +343,9 @@
             var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))), m = C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i];
             var pr = PROTECT[r.code];
             if (extra > 0 && pr && mon >= pr.from && mon <= pr.to && e < (r.targetBand ? r.targetBand[0] : r.target)) {
-              // 'fall' (default): beyond the water above its 1-Nov target (its own fall drawdown, released anyway) it
-              // supplies nothing; 'strict': nothing below its target; a number: its cost × that.
-              var pm = inp.protectMode || 'fall';
+              // 'strict' (default, owner 2026-12-11): nothing below its target; 'fall': only the water above its 1-Nov
+              // target (its own fall drawdown, released anyway); a number: its cost × that.
+              var pm = inp.protectMode || 'strict';
               if (pm === 'strict') return Infinity;
               if (pm === 'fall') { if (extra * hours * AF > fall[i] + 1) return Infinity; }
               else m *= +pm;
@@ -363,6 +363,12 @@
           x[best] += bst; left2 -= bst;
         }
         shares = x;
+        // Why each project supplied (for the schedule's mainstem list).
+        supplyWhy = can.map(function (r, i) {
+          if (!(x[i] >= 1)) return null;
+          var e0 = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r)))), tg = r.targetBand ? r.targetBand[0] : r.target;
+          return e0 > tg + tolOf[i] ? 'pool ' + (e0 - tg).toFixed(1) + ' ft above its target' : fall[i] > x[i] * hours * AF ? 'water it releases anyway by 1 Nov (fall drawdown)' : 'least pool harm per cfs among the projects above';
+        });
       }
       can.forEach(function (r, i) {
         var share = shares[i];
@@ -376,6 +382,7 @@
           r.out = before.map(function (q, h) { return Math.max(0, q + dNew[h] - d.out[h]); });
         } else r.out = r.rampFn(r.Q0, target, n1);
         r.basin = (r.basin || 0) + share; moved += share;
+        if (share > 0) supply.push({ code: r.code, name: r.name, cfs: Math.round(share), for: why, why: supplyWhy && supplyWhy[i] ? supplyWhy[i] : 'share of the storage that can be spared to 1 Nov' });
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
         if (d && d.out) {   // the change passes through the downstream dam, hour by hour
           d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
@@ -466,7 +473,9 @@
       }
     });
     return { points: pts.map(function (pt) { var pr = project(pt); return Object.assign(pt, pr, { flag: pr.projected == null ? '' : pt.minimum != null && pr.projected < pt.minimum ? 'below minimum' : pt.action && pr.projected > pt.action ? 'above action' : pt.hist && pr.projected < pt.hist.p10 ? 'below usual' : pt.hist && pr.projected > pt.hist.p90 ? 'above usual' : '' }); }),
-      notes: notes, mainstem: mm };
+      notes: notes, mainstem: mm,
+      // Which projects supplied Salem / Albany and why; the settings used.
+      supply: (function () { var o = [], k = {}; supply.forEach(function (x) { var key = x.code + '|' + x.for; if (k[key]) k[key].cfs += x.cfs; else { k[key] = Object.assign({}, x); o.push(k[key]); } }); return o; })(), settings: { routed: !!(RO && RO.getParams && RO.getParams() && inp.routed === true), priority: inp.mainstemPriority || null, protect: inp.mainstemPriority ? (inp.protectMode || 'strict') : null } };
   }
 
   // Whole-hour table for the first `hours` hours: consecutive hours with the same rounded flow merge;
