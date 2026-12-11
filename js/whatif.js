@@ -34,7 +34,8 @@
     if (Math.abs(dq) < 1) return { code: code, q0: q0, q1: q1, dq: 0, start: start, rampH: 0, sites: {} };
     var g = GC(), rt = g ? g.rampTime(rampCode(code), q0, q1, start, stage, 96) : null;
     var rampH = rt && isFinite(rt.hours) ? Math.ceil(rt.hours) : rt && !isFinite(rt.hours) ? 96 : 0;   // null: no published limit (a step)
-    var d = R.delta(code, dq, start, rampH, { base: o.base || {}, hours: o.hours || 48, params: o.params, ratings: o.ratings }) || {}, sites = {};
+    // 96 h at least (the far mainstem gauges take ~1.5 days to half-way), plus the ramp.
+    var d = R.delta(code, dq, start, rampH, { base: o.base || {}, hours: o.hours || Math.max(96, rampH + 72), params: o.params, ratings: o.ratings }) || {}, sites = {};
     Object.keys(d).forEach(function (s) {
       var x = d[s], n = x.dq.length, fin = x.dq[n - 1], by = null;
       for (var i = 0; i < n && by == null; i++) if (fin && Math.abs(x.dq[i]) >= 0.95 * Math.abs(fin)) by = x.t[i];
