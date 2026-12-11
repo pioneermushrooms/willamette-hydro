@@ -2863,15 +2863,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alert settings: Pool forecast columns (on, within h, line / band, "~1.5 · 22%" from the forecast backtest, ≈ for the nearest run; Dexter / Big Cliff —) and one mainstem forecast row (on, days 1–10)');
 }
 
+// ---- Overview order (board rows and project tabs) ----
+{
+  const D = require('./js/data.js'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
+  check(D.boardProjects().map((p) => p.code).join(' ') === 'LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS' && D.boardProjects().length === D.projects.length &&
+    D.projects.map((p) => p.code).join() !== D.boardProjects().map((p) => p.code).join() && /list = H\.boardProjects\(\);/.test(app) && /setHTML\(\$\('#res-list'\), H\.boardProjects\(\)\.map/.test(app),
+    'overview: board rows and project tabs in the owner order LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS (other pages keep the basin order)');
+  check(/var DEFAULT = DAMS\.slice\(\);/.test(cmp) && /st\.sites = \[set\[0\]\];/.test(cmp), 'compare: first visit selects all dams; clearing a group with "All" keeps one site instead of re-filling the default');
+}
 // ---- Compare view (#/compare, js/views/compare.js) ----
 {
   const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const D = require('./js/data.js'), ctx = { HYDRO: { projects: D.projects, stations: D.stations }, Intl, Date, Math, JSON, Number, String, Object, Array, isFinite };
   ctx.self = ctx; vm.runInNewContext(src, ctx);
   const C = ctx.HYDRO.views.compare;
-  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'LOP,DET,JASPER' && C._readSites('#/compare', '["FOS","CGR"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'LOP,CGR,DET,GPR' &&
+  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'LOP,DET,JASPER' && C._readSites('#/compare', '["FOS","CGR"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET,BCL,GPR,FOS' && C._readSites('', '[]').length === 13 &&
     C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 10 && Object.keys(C.SITES).length === 13 + D.stations.length,
-    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else LOP / CGR / DET / GPR, in group and basin order; 13 projects + river gauges offered');
+    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else (first visit) all 13 dams and no river gauges, in group and basin order; 13 projects + river gauges offered');
   {
     const secs = C._sections(Object.keys(C.SITES));
     check(secs.map((g) => g.label).join() === 'Willamette,Santiam,Rivers' && secs[0].sites.join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN' && secs[1].sites.join() === 'DET,BCL,GPR,FOS' &&
