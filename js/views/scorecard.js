@@ -157,7 +157,7 @@
         (c.ach ? '<br><span class="hint">' + (c.k === 'refill' ? 'vs achievable' : 'actual / achievable') + '</span>' : c.k === 'peak' ? '' : '<br>' + spark(c.k)) + '</th>';
     }).join('') + '</tr></thead><tbody>';
     if (bbm) h += '<tr class="sc-basinrow"><th><b>Basin</b> <span class="sc-nm">all projects</span></th>' + scoreCell(bbm, bb.supply) +
-      '<td class="num mono" title="Mean share of days in band across the storage projects">' + fmt(bbm.meanInBandActual, 1) + ' <span class="sc-ach">/ ' + fmt(bbm.meanInBandAchievable, 1) + '</span></td><td></td>' +
+      '<td class="num mono" title="' + esc('Mean share of days in band across the storage projects. All in band at once: ' + fmt(bbm.allInBandActual, 0) + ' % of days (achievable ' + fmt(bbm.allInBandAchievable, 0) + ' %)') + '">' + fmt(bbm.meanInBandActual, 1) + ' <span class="sc-ach">/ ' + fmt(bbm.meanInBandAchievable, 1) + '</span></td><td></td>' +
       '<td class="num mono sc-mains" colspan="2">' + mainsCell('Salem', bb.salem, bbm.salemAchievable) + mainsCell('Albany', bb.albany, bbm.albanyAchievable) + '</td><td colspan="2"></td></tr>';
     GROUPS.forEach(function (g) {
       h += '<tr class="sc-grp"><th colspan="' + (COLS.length + 2) + '">' + g[0] + '</th></tr>';
