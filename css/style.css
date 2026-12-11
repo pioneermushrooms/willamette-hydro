@@ -2700,9 +2700,12 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .gm-basin { stroke: rgba(255,255,255,0.10); stroke-width: 0.8; opacity: 0.75; }
 .gm-basin.on { stroke: var(--amber); stroke-width: 1.4; opacity: 0.9; }
 .gm-river { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.gm-q1, .gm-kq.gm-q1 { stroke: #5aa9d6; background: #5aa9d6; } .gm-q2, .gm-kq.gm-q2 { stroke: #39c6e0; background: #39c6e0; }
-.gm-q3, .gm-kq.gm-q3 { stroke: #7fe3f2; background: #7fe3f2; } .gm-q4, .gm-kq.gm-q4 { stroke: #e8fbff; background: #e8fbff; } .gm-qx { stroke: #3b5566; stroke-dasharray: 3 3; }
-.gm-q-lab { font: 600 8.5px var(--mono); fill: var(--cyan); paint-order: stroke; stroke: #0a0d0f; stroke-width: 2.5px; pointer-events: none; }
+.gm-q1, .gm-kq.gm-q1 { stroke: #3f6f8c; background: #3f6f8c; } .gm-q2, .gm-kq.gm-q2 { stroke: #4a90a3; background: #4a90a3; }
+.gm-q3, .gm-kq.gm-q3 { stroke: #72afbe; background: #72afbe; } .gm-q4, .gm-kq.gm-q4 { stroke: #a9cfd8; background: #a9cfd8; } .gm-qx { stroke: #34495a; stroke-dasharray: 3 3; }
+.gm-q-lab { font: 500 8.5px var(--mono); fill: #86b4c0; paint-order: stroke; stroke: #0a0d0f; stroke-width: 2.5px; pointer-events: none; }
+.gm-rname { font: 600 7.5px var(--mono); letter-spacing: 0.14em; fill: #6f8a96; paint-order: stroke; stroke: #0a0d0f; stroke-width: 2.5px; pointer-events: none; }
+.gm-ds circle { fill: #0a0d0f; stroke: var(--muted); stroke-width: 1.2; } .gm-ds text { font: 500 8px var(--mono); fill: var(--text-2); paint-order: stroke; stroke: #0a0d0f; stroke-width: 2.5px; }
+.gm-ds .gm-dsq { fill: #86b4c0; }
 .gm-conf { fill: #0a0d0f; stroke: var(--text-2); stroke-width: 1; }
 .gm-node .gm-label { font-size: 9px; }
 .gm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 10px var(--mono); color: var(--text-2); padding: 4px 2px 0; }

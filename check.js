@@ -3274,6 +3274,17 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'overview geographic map (mockup, ?map=geo): every dam and gauge placed and drawn with its status like the schematic, rivers from data/geo/rivers.json (every end a dam, gauge or listed confluence; every dam on the network) sized and coloured by flow, drainages shaded by 72 h rain, the selected basin\'s rain chart below');
 }
 
+// ---- Geographic map v3: river names, downstream gauges with flows, smoothed geometry, toned colours ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const fnS = new Function(app.slice(app.indexOf('  function geoSimplify(pts, tol)'), app.indexOf('  function geoSmooth(pts, closed)')) + '\nreturn { s: geoSimplify, r: geoSimplifyRing };')();
+  const line = [[0, 0], [1, 0.05], [2, -0.05], [3, 0], [4, 5], [5, 0]], ring = [[0, 0], [10, 0.1], [20, 0], [20, 20], [10, 20.1], [0, 20], [0, 0]];
+  const sl = fnS.s(line, 1), sr = fnS.r(ring, 1);
+  check(sl.length === 4 && sl[0] === line[0] && sl[sl.length - 1] === line[5] && sr.length >= 4 && sr.length < ring.length &&
+    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds"/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
+    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow, which also feeds the segments below them');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

@@ -860,3 +860,9 @@ ratings, so judge the look, not the numbers.
   - the drainages above the dams faintly shaded by 72 h rain (the selected one outlined);
   - the selected basin's rain chart underneath.
 - Clicking a dam or gauge selects its board row; the chart follows the selected dam's basin. The reservoir and gauge rows are unchanged beside it.
+- `home-geomap3-desktop.png`, `home-geomap3-phone.png` (round 3):
+  - River names at fixed spots, as on the schematic.
+  - The downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) are drawn small with their USGS flow; the preview's mock gives most of them the same flow.
+  - River and flow-label colours are toned down (same bands).
+  - River and basin outlines are simplified (Douglas–Peucker) and smoothed (Catmull–Rom).
+  - The headwater stems above the dams come next, once data adds them.
