@@ -827,3 +827,6 @@ ratings, so judge the look, not the numbers.
 - `vintage-balance-{desktop,phone}.png`: the basin-balance rain column adds "next 24 h forecast raised 0.49 → 1.80 in".
 - `vintage-compare-{desktop,phone}.png`: faint bars plus a legend entry "yesterday’s rain forecast"; the cell reads "0.00→1.80 (fcst was 0.49)".
 - Crests: the NWS "Forecast peak (7 d)" line on a river gauge adds "(forecast was 13.2 ft)" when the crest moved 0.1 ft or more since the previous issuance (checked offline; no NWPS mock).
+
+## Alert settings: site events (claude/ui-alerts-events)
+- `alerts-events-desktop.png`, `alerts-events-phone.png`: the "Site events" row has On, Critical (red), Watch (amber), and the six kinds (Rain, Wind, Fire, Alerts, Power, Forecasts), with "Same events as the bell, sent once." and the last sent event once state.json has one. These are the `events` block that scripts/alerts.js reads on claude/data-alerts-bridge.
