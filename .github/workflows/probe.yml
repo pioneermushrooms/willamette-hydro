@@ -1,4 +1,4 @@
-name: probe (temporary) weather sources
+name: probe (temporary) weather sources v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -7,40 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          H='-s --retry 2 -m 60 -A Mozilla/5.0 -H Origin:https://pioneermushrooms.github.io'
-          show() { echo; echo "=== $1"; curl $H -D /tmp/h -o /tmp/b "$2"; grep -iE '^(HTTP|content-type|access-control-allow-origin)' /tmp/h | tr -d '\r'; echo "bytes $(wc -c </tmp/b)"; head -c ${3:-600} /tmp/b; echo; }
-          LL='latitude=44.12&longitude=-122.47'
-          show "multi-model" "https://api.open-meteo.com/v1/forecast?$LL&hourly=precipitation,snowfall,freezing_level_height,temperature_2m&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_hrrr_conus,ncep_nbm_conus&forecast_days=7&precipitation_unit=inch" 400
-          python3 - <<'P'
-          import json,urllib.request
-          u="https://api.open-meteo.com/v1/forecast?latitude=44.12&longitude=-122.47&hourly=precipitation,freezing_level_height&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_hrrr_conus,ncep_nbm_conus&forecast_days=7&precipitation_unit=inch"
-          j=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})))
-          h=j['hourly']
-          for k in sorted(h):
-            if k.startswith('precipitation'):
-              v=[x for x in h[k] if x is not None]; print(k,'hours',len(v),'72h',round(sum(v[:72]),2),'168h',round(sum(v),2))
-            elif k.startswith('freezing'):
-              v=[x for x in h[k] if x is not None]; print(k,'hours',len(v))
-          P
-          show "ensemble" "https://ensemble-api.open-meteo.com/v1/ensemble?$LL&hourly=precipitation&models=ecmwf_ifs025,gfs025,icon_seamless,gem_global&forecast_days=7&precipitation_unit=inch" 300
-          python3 - <<'P'
-          import json,urllib.request
-          u="https://ensemble-api.open-meteo.com/v1/ensemble?latitude=44.12&longitude=-122.47&hourly=precipitation&models=ecmwf_ifs025,gfs025,icon_seamless,gem_global&forecast_days=7&precipitation_unit=inch"
-          j=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})))
-          h=j['hourly']; ks=[k for k in h if k.startswith('precipitation')]
-          import collections; c=collections.Counter(k.split('_member')[0] for k in ks); print('ensemble series:',dict(c))
-          for m in ['ecmwf_ifs025','gfs025','icon_seamless','gem_global']:
-            tots=sorted(round(sum(x for x in h[k][:72] if x is not None),2) for k in ks if m in k)
-            if tots: n=len(tots); print(m,'members',n,'72h p10/p50/p90',tots[n//10],tots[n//2],tots[min(n-1,9*n//10)])
-          P
-          show "IVT / water vapour (forecast API)" "https://api.open-meteo.com/v1/forecast?$LL&hourly=total_column_integrated_water_vapour,precipitable_water&models=ecmwf_ifs025,gfs_seamless&forecast_days=7" 500
-          show "IVT ensemble" "https://ensemble-api.open-meteo.com/v1/ensemble?$LL&hourly=total_column_integrated_water_vapour&models=gfs025&forecast_days=7" 300
-          show "CW3E AR landfall page" "https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/" 200
-          curl -s -m 60 -A Mozilla/5.0 https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/ | grep -oiE '(href|src)="[^"]+\.(json|csv|txt|nc|png|gif)"' | head -15
-          show "NWRFC QPF page" "https://www.nwrfc.noaa.gov/qpf/" 200
-          curl -s -m 60 -A Mozilla/5.0 https://www.nwrfc.noaa.gov/qpf/ | grep -oiE 'href="[^"]+"' | grep -iE 'qpf|map|txt|csv|json|xml' | head -25
-          show "NWRFC basin MAP text (forecast)" "https://www.nwrfc.noaa.gov/qpf/qpf_basin.cgi" 400
-          show "WBD HUC8 Willamette" "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/4/query?where=huc8+LIKE+%271709%25%27&outFields=huc8,name,areasqkm&returnGeometry=true&maxAllowableOffset=0.01&outSR=4326&f=geojson" 400
-          show "WBD HUC10 Willamette count" "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/5/query?where=huc10+LIKE+%271709%25%27&returnCountOnly=true&f=json" 200
-          show "SNOTEL median (AWDB)" "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=619:OR:SNTL&elements=WTEQ&duration=DAILY&beginDate=2026-12-01&endDate=2026-12-10&centralTendencyType=MEDIAN" 600
-          show "NWS AFD PQR latest" "https://api.weather.gov/products/types/AFD/locations/PQR" 300
+          A='-s -L --retry 2 -m 60 -A Mozilla/5.0'
+          echo "=== pricing page mentions of ensemble / non-commercial"; curl $A https://open-meteo.com/en/pricing | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,120}(ensemble|non-commercial|10,000|attribution).{0,160}' | head -12
+          echo "=== terms"; curl $A https://open-meteo.com/en/terms | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,160}(non-commercial|10.000|10,000|CC BY).{0,200}' | head -8
+          echo "=== ensemble docs page (free?)"; curl $A https://open-meteo.com/en/docs/ensemble-api | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,100}(free|commercial|API key|apikey).{0,140}' | head -6
+          echo "=== CW3E IVT page links"; curl $A "https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/" | grep -oiE '(href|src)="[^"]+"' | grep -iE 'ivt|arlft|landfall|\.png|\.gif|\.json|\.csv|\.txt' | sort -u | head -25
+          echo "=== CW3E ARLFT"; curl $A -o /dev/null -w "%{http_code} %{content_type}\n" "https://cw3e.ucsd.edu/images/gefs/ARLFT/"; curl $A "https://cw3e.ucsd.edu/images/gefs/ARLFT/" | grep -oiE 'href="[^"]+"' | head -15
+          echo "=== NWRFC candidates"; for u in https://www.nwrfc.noaa.gov/weather/qpf.php https://www.nwrfc.noaa.gov/qpf/qpf.php https://www.nwrfc.noaa.gov/weather/ https://www.nwrfc.noaa.gov/misc/downloads/ ; do echo "$u $(curl $A -o /tmp/b -w '%{http_code}' $u)"; grep -oiE 'href="[^"]+"' /tmp/b | grep -iE 'qpf|precip|map' | sort -u | head -12; done
+          echo "=== WPC QPF basin? (MAP not public). WPC day1-7 QPF grib/shape exists"; curl $A -o /dev/null -w "%{http_code}\n" "https://www.wpc.ncep.noaa.gov/qpf/p168i.gif"
+          echo "=== SNOTEL median retry"; curl $A -D - -o /tmp/s "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=619:OR:SNTL&elements=WTEQ&duration=DAILY&beginDate=2026-12-01&endDate=2026-12-10&centralTendencyType=MEDIAN" | grep -iE '^(HTTP|access-control)'; head -c 700 /tmp/s; echo
+          echo "=== tcwv in forecast API"; curl $A "https://api.open-meteo.com/v1/forecast?latitude=44.6&longitude=-124.1&hourly=total_column_integrated_water_vapour&models=ecmwf_ifs025,gfs_seamless&forecast_days=7" | head -c 400; echo
+          echo "=== GEFS naming"; curl $A "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=44.12&longitude=-122.47&hourly=precipitation&models=ncep_gefs025&forecast_days=3" | python3 -c "import json,sys;j=json.load(sys.stdin);ks=[k for k in j.get('hourly',{}) if k!='time'];print(len(ks),ks[:3],j.get('reason'))"
+          echo "=== multi-point basin request size (13 basins x 3 pts x 6 models)"; curl $A -o /tmp/m -w "%{http_code} %{size_download} bytes %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=43.7,43.8,44.0,44.1,44.2,44.3,44.4,44.5,44.6,44.7,43.9,44.05,44.15&longitude=-122.4,-122.6,-122.8,-122.2,-122.3,-122.1,-122.0,-122.5,-122.2,-122.1,-123.0,-123.1,-122.9&hourly=precipitation,freezing_level_height,snowfall&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_nbm_conus&forecast_days=7"
