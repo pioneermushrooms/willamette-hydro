@@ -883,3 +883,7 @@ ratings, so judge the look, not the numbers.
   - No flow numbers on the map. Hover, tap or focus on a gauge shows its name, flow, stage and the NWS action / flood / moderate / major stages with how far below each. NWPS publishes no bankfull stage, so none is shown.
   - The map is about 16 % wider (441 → 511 px at 1440 px): narrower page gutters and map-panel padding. The top row uses the same columns, so the area cards line up with the map and the basin balance with the board.
   - Basin balance on a grid: a header (state, n reporting); 4 × 2 equal cells (inflow, release, net, storage / rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro), 2 columns on a phone; "filling / drafting most" in their own row.
+- `geomap8-map-{desktop,phone}-{before,after}.png`, `geomap8-zoom-{lop,det,fos}-{desktop,phone}-{before,after}.png` (round 7):
+  - Basins no longer overlap. data/geo/basin-areas.json (scripts/basin-areas.py) cuts each dam's own area out of the nested drainages, removes overlaps, then simplifies and smooths the border network once, so neighbours meet on the same line.
+  - Nested basins (HCR in LOP, DET in BCL, GPR in FOS) draw as one area with an internal line. DEX and BCL have no area of their own; their drainage is outlined when selected.
+  - Dam and gauge markers that would overlap (DEX / LOP / FAL, BCL / DET, GPR / FOS) are pushed apart, with a short leader to the true spot. Dam labels go through the same clear-side placement as the gauges.

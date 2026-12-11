@@ -2774,3 +2774,7 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
   .basin-top, .top-row { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.6fr); column-gap: var(--gap); }
   .ws-map-panel { padding: 10px 8px; }
 }
+/* basin areas: opaque fills on a shared border network (one line between neighbours), the selected drainage outlined */
+.gm-area { opacity: 1; stroke: #33414d; stroke-width: 0.7; stroke-linejoin: round; }
+.gm-basin-sel { fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; }
+.gm-lead line { stroke: #8a9aa6; stroke-width: 0.8; } .gm-lead circle { fill: #8a9aa6; }

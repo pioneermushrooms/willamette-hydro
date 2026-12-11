@@ -3367,7 +3367,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const placed = sites.filter((k) => new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
   const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
   check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\('data\/geo\/tributaries\.json'\), get\('data\/geo\/gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
-    placed.length === sites.length && /var PL = geoPlace\(P, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /\(!dam && PL\.at\[geoKey\(e\)\]\)/.test(app) &&
+    placed.length === sites.length && /var NP = geoNodePos\(P\), PL = geoPlace\(NP, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /lb = PL\.at\[geoKey\(e\)\] \|\| GEO_LBL/.test(app) &&
     hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /function geoGaugeTip\(k\)/.test(app) && !/gm-q-lab/.test(app),
     'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (names on the map, flow / stage / NWS flood thresholds in the tooltip; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
 }
@@ -3398,6 +3398,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\.gm-hz, \.gm-g'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
     /\.basin-top, \.top-row \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
     'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider with the top row on the same columns');
+}
+
+// ---- Geographic map v7: basin areas on a shared border network (no overlaps), markers spaced apart ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const BA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'basin-areas.json'), 'utf8'));
+  const codes = BA.areas.map((a) => a.code);
+  // point-in-polygon spot check: no sample point of one area lies inside another (beyond 0.002° of rounding)
+  const inside = (pt, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+  let clash = 0;
+  BA.areas.forEach((a, i) => { const r = a.rings[0]; for (let k = 0; k < r.length - 1; k += 7) { const m = [(r[k][0] + r[k + 1][0]) / 2, (r[k][1] + r[k + 1][1]) / 2], cx = r.reduce((s2, q) => s2 + q[0], 0) / r.length, cy = r.reduce((s2, q) => s2 + q[1], 0) / r.length, d = Math.hypot(cx - m[0], cy - m[1]) || 1, pt = [m[0] + (cx - m[0]) / d * 0.004, m[1] + (cy - m[1]) / d * 0.004]; if (!inside(pt, r)) continue; BA.areas.forEach((b, j) => { if (j !== i && inside(pt, b.rings[0])) clash++; }); } });
+  const np = new Function('all', 'GEO_LL', 'geoKey', app.slice(app.indexOf('  function geoNodePos(P)'), app.indexOf('  function geoPlace(NP, all, names)')) + '\nreturn geoNodePos;');
+  const LL = { A: [0, 0], B: [0, 0.5], C: [5, 5] }, fn = np([{ code: 'A', kind: 'reservoir' }, { code: 'B', kind: 'reservoir' }, { code: 'C', kind: 'reservoir' }], LL, (e) => e.code);
+  const pos = fn((lon, lat) => [lon * 10, lat * 10]);
+  check(codes.length === 11 && ['DEX', 'BCL'].every((c) => codes.indexOf(c) < 0 && BA.outlines[c]) && Object.keys(BA.outlines).length === 13 && clash === 0 &&
+    Math.hypot(pos.A[0] - pos.B[0], pos.A[1] - pos.B[1]) >= 15.9 && pos.C[0] === 50 && pos.C[1] === 50 && pos.A[2] === 0 && pos.B[2] === 5 && pos.B[3] === 0 &&
+    /get\('data\/geo\/basin-areas\.json'\)/.test(app) && /class="gm-basin-sel"/.test(app) && /class="gm-lead"/.test(app) && /var NP = geoNodePos\(P\)/.test(app) && fs.existsSync(path.join(__dirname, 'scripts', 'basin-areas.py')),
+    'geographic map: basin areas from data/geo/basin-areas.json (each dam\'s own area, no overlaps; DEX and BCL outline-only; shared borders drawn once; the selected drainage outlined), dam / gauge markers pushed apart where they would overlap with a leader to the true spot');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
