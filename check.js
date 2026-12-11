@@ -3432,6 +3432,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'geographic map: the default (an explicit schematic choice kept under a new key); each drainage lit on hover with its 72 h rain written on it; the hovered river reach lit with its name and flow; tooltips on gauges, dams, drainages, rivers, fires / outages stay 1 s after the pointer leaves and through jitter under 8 px, close on another target, a click elsewhere or Esc (the schematic\'s fire / outage tip holds 1 s too)');
 }
 
+// ---- Board: Net cfs chip graded by size relative to the dam's typical inflow ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const lv = new Function(app.slice(app.indexOf('  function netLevel(n, S)'), app.indexOf('  function netCell(inn, out, note, code)')) + '\nreturn netLevel;')();
+  check(lv(10, 1000) === 0 && lv(29, 1000) === 0 && lv(40, 1000) >= 1 && lv(2000, 1000) === 5 && lv(-2000, 1000) === 5 && lv(300, 300) > lv(300, 3000) && [50, 100, 200, 400, 800, 1600].map((n) => lv(n, 1000)).every((v, i, a) => !i || v >= a[i - 1]) &&
+    /'<span class="net-chip ' \+ \(n > 0 \? 'nf' : 'nd'\) \+ lv \+ '">'/.test(app) && /NET_FR\.r\['in:' \+ code\]/.test(app) && /\.net-chip\.nf5 \{/.test(css) && /\.net-chip\.nd5 \{/.test(css) && !/net-up' : 'net-dn'/.test(app),
+    'board: Net cfs on a chip, blue filling / red drafting, five steps by |net| on a log scale relative to the dam\'s typical inflow (geometric mean of its p1–p99 inflow), plain near zero and when old');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -3651,7 +3660,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), docs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), IS = require('./js/inflowsmooth.js');
   check(JSON.stringify(Object.keys(IS.BEST).sort()) === '["BCL","DOR"]' && /sm = smoothInflow\(p, d\), inn = sm \|\| inn0;/.test(app) && /S\.best\(p\.code, \{ inflow: d\.inflow, out: outOf\(d\), elev: poolOf\(d\) \}, rt, now - 6 \* HOUR, now\)/.test(app) &&
-    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
+    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note, p\.code\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
     /Negative summer inflow at Fern Ridge and Cottage Grove is real, not an error: lake evaporation and withdrawals then exceed what flows in\./.test(docs),
     'inflow: the board\'s inflow and net at Big Cliff (12-h median) and Dorena (6-h mass balance) use the smoothed series, tooltip "smoothed (…)" with the latest reading; Docs explains negative summer inflow at Fern Ridge / Cottage Grove');
 }
