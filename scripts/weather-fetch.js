@@ -45,6 +45,11 @@ function fromNow(hourly, key, t0) {
   times.forEach((s, i) => { const k = Math.round((Date.parse(s + (s.length <= 16 ? ':00Z' : '')) - t0) / HOUR); if (k >= 0 && k < HOURS) out[k] = v[i]; });
   return out.some((x) => x != null) ? out : null;
 }
+// Requests are metric (mm, m): with precipitation_unit=inch Open-Meteo also returns heights in feet, a silent unit
+// switch (it made the freezing level 3.3 × too high). Converted here: precipitation mm -> in, heights m -> ft.
+const MM_IN = 1 / 25.4, M_FT = 3.281;
+const scale = (a, f) => (a ? a.map((v) => (v == null ? null : v * f)) : null);
+
 // Agreement of the models' 72 h totals: spread relative to the median.
 function agreement(totals) {
   const v = totals.filter((x) => x != null), med = median(v);
@@ -75,15 +80,15 @@ const t0Now = () => Math.floor(Date.now() / HOUR) * HOUR;
 
 async function models() {
   const P = pts(), t0 = t0Now();
-  const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&precipitation_unit=inch&timezone=GMT');
+  const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&timezone=GMT');
   const locs = Array.isArray(j) ? j : [j], basins = {};
   W.CODES.forEach((c) => {
     const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0), per = {};
     MODELS.forEach((m) => {
-      const ser = idx.map((i) => fromNow(locs[i].hourly, 'precipitation_' + m, t0)).filter(Boolean);
+      const ser = idx.map((i) => scale(fromNow(locs[i].hourly, 'precipitation_' + m, t0), MM_IN)).filter(Boolean);
       if (!ser.length) return;
       const p = new Array(HOURS).fill(null).map((_, k) => mean(ser.map((s) => s[k])));
-      const fz = idx.map((i) => fromNow(locs[i].hourly, 'freezing_level_height_' + m, t0)).filter(Boolean);
+      const fz = idx.map((i) => scale(fromNow(locs[i].hourly, 'freezing_level_height_' + m, t0), M_FT)).filter(Boolean);
       per[m] = { p, fz: fz.length ? new Array(HOURS).fill(null).map((_, k) => mean(fz.map((s) => s[k]))) : null, hours: p.filter((x) => x != null).length };
     });
     const ms = Object.keys(per), tot = (m, n) => (per[m].hours >= n ? r2(sum(per[m].p, n)) : null);
@@ -91,7 +96,7 @@ async function models() {
       // hourly bars: the models' mean (keeps their totals; an hour-by-hour median shrinks rain the models time differently)
       precip: new Array(HOURS).fill(null).map((_, k) => r2(mean(ms.map((m) => per[m].p[k])))),
       // freezing level, ft (median of the models that give it)
-      freezingFt: new Array(HOURS).fill(null).map((_, k) => r0(median(ms.map((m) => per[m].fz && per[m].fz[k] != null ? per[m].fz[k] * 3.281 : null)))),
+      freezingFt: new Array(HOURS).fill(null).map((_, k) => r0(median(ms.map((m) => per[m].fz && per[m].fz[k] != null ? per[m].fz[k] : null)))),
       models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), hours: per[m].hours }; return o; }, {}),
       agree72: agreement(ms.map((m) => tot(m, 72))), agree24: agreement(ms.map((m) => tot(m, 24)))
     };
@@ -107,16 +112,16 @@ async function ensemble() {
   const used = {};
   for (const m of ENSEMBLES) {
     let j;
-    try { j = await get(ENS + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + m + '&forecast_days=8&precipitation_unit=inch&timezone=GMT'); }
+    try { j = await get(ENS + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + m + '&forecast_days=8&timezone=GMT'); }
     catch (e) { console.log('ensemble', m, 'failed', e.message); continue; }
     const locs = Array.isArray(j) ? j : [j], keys = Object.keys(locs[0].hourly).filter((k) => /^precipitation(_member\d+)?($|_)/.test(k));
     used[m] = keys.length;
     W.CODES.forEach((c) => {
       const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0);
       keys.forEach((k) => {
-        const ser = idx.map((i) => fromNow(locs[i].hourly, k, t0)).filter(Boolean);
+        const ser = idx.map((i) => scale(fromNow(locs[i].hourly, k, t0), MM_IN)).filter(Boolean);
         if (ser.length) members[c].push(new Array(HOURS).fill(null).map((_, h) => mean(ser.map((s) => s[h]))));
-        const fk = k.replace('precipitation', 'freezing_level_height'), fs2 = idx.map((i) => fromNow(locs[i].hourly, fk, t0)).filter(Boolean);
+        const fk = k.replace('precipitation', 'freezing_level_height'), fs2 = idx.map((i) => scale(fromNow(locs[i].hourly, fk, t0), M_FT)).filter(Boolean);
         if (fs2.length) fz[c].push(new Array(HOURS).fill(null).map((_, h) => mean(fs2.map((s) => s[h]))));
       });
     });
@@ -130,7 +135,7 @@ async function ensemble() {
       members: M.length,
       cum: { p10: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.1))) : null, p50: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.5))) : null, p90: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.9))) : null },
       t24: tot(24), t72: tot(72), t168: tot(HOURS),
-      freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1) * 3.281)), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5) * 3.281)), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9) * 3.281)) } : null
+      freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1))), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5))), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9))) } : null
     };
   });
   write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
