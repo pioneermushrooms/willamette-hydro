@@ -1,0 +1,46 @@
+name: probe (temporary) weather sources
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          H='-s --retry 2 -m 60 -A Mozilla/5.0 -H Origin:https://pioneermushrooms.github.io'
+          show() { echo; echo "=== $1"; curl $H -D /tmp/h -o /tmp/b "$2"; grep -iE '^(HTTP|content-type|access-control-allow-origin)' /tmp/h | tr -d '\r'; echo "bytes $(wc -c </tmp/b)"; head -c ${3:-600} /tmp/b; echo; }
+          LL='latitude=44.12&longitude=-122.47'
+          show "multi-model" "https://api.open-meteo.com/v1/forecast?$LL&hourly=precipitation,snowfall,freezing_level_height,temperature_2m&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_hrrr_conus,ncep_nbm_conus&forecast_days=7&precipitation_unit=inch" 400
+          python3 - <<'P'
+          import json,urllib.request
+          u="https://api.open-meteo.com/v1/forecast?latitude=44.12&longitude=-122.47&hourly=precipitation,freezing_level_height&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_hrrr_conus,ncep_nbm_conus&forecast_days=7&precipitation_unit=inch"
+          j=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})))
+          h=j['hourly']
+          for k in sorted(h):
+            if k.startswith('precipitation'):
+              v=[x for x in h[k] if x is not None]; print(k,'hours',len(v),'72h',round(sum(v[:72]),2),'168h',round(sum(v),2))
+            elif k.startswith('freezing'):
+              v=[x for x in h[k] if x is not None]; print(k,'hours',len(v))
+          P
+          show "ensemble" "https://ensemble-api.open-meteo.com/v1/ensemble?$LL&hourly=precipitation&models=ecmwf_ifs025,gfs025,icon_seamless,gem_global&forecast_days=7&precipitation_unit=inch" 300
+          python3 - <<'P'
+          import json,urllib.request
+          u="https://ensemble-api.open-meteo.com/v1/ensemble?latitude=44.12&longitude=-122.47&hourly=precipitation&models=ecmwf_ifs025,gfs025,icon_seamless,gem_global&forecast_days=7&precipitation_unit=inch"
+          j=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})))
+          h=j['hourly']; ks=[k for k in h if k.startswith('precipitation')]
+          import collections; c=collections.Counter(k.split('_member')[0] for k in ks); print('ensemble series:',dict(c))
+          for m in ['ecmwf_ifs025','gfs025','icon_seamless','gem_global']:
+            tots=sorted(round(sum(x for x in h[k][:72] if x is not None),2) for k in ks if m in k)
+            if tots: n=len(tots); print(m,'members',n,'72h p10/p50/p90',tots[n//10],tots[n//2],tots[min(n-1,9*n//10)])
+          P
+          show "IVT / water vapour (forecast API)" "https://api.open-meteo.com/v1/forecast?$LL&hourly=total_column_integrated_water_vapour,precipitable_water&models=ecmwf_ifs025,gfs_seamless&forecast_days=7" 500
+          show "IVT ensemble" "https://ensemble-api.open-meteo.com/v1/ensemble?$LL&hourly=total_column_integrated_water_vapour&models=gfs025&forecast_days=7" 300
+          show "CW3E AR landfall page" "https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/" 200
+          curl -s -m 60 -A Mozilla/5.0 https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/ | grep -oiE '(href|src)="[^"]+\.(json|csv|txt|nc|png|gif)"' | head -15
+          show "NWRFC QPF page" "https://www.nwrfc.noaa.gov/qpf/" 200
+          curl -s -m 60 -A Mozilla/5.0 https://www.nwrfc.noaa.gov/qpf/ | grep -oiE 'href="[^"]+"' | grep -iE 'qpf|map|txt|csv|json|xml' | head -25
+          show "NWRFC basin MAP text (forecast)" "https://www.nwrfc.noaa.gov/qpf/qpf_basin.cgi" 400
+          show "WBD HUC8 Willamette" "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/4/query?where=huc8+LIKE+%271709%25%27&outFields=huc8,name,areasqkm&returnGeometry=true&maxAllowableOffset=0.01&outSR=4326&f=geojson" 400
+          show "WBD HUC10 Willamette count" "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/5/query?where=huc10+LIKE+%271709%25%27&returnCountOnly=true&f=json" 200
+          show "SNOTEL median (AWDB)" "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=619:OR:SNTL&elements=WTEQ&duration=DAILY&beginDate=2026-12-01&endDate=2026-12-10&centralTendencyType=MEDIAN" 600
+          show "NWS AFD PQR latest" "https://api.weather.gov/products/types/AFD/locations/PQR" 300
