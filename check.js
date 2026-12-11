@@ -2873,8 +2873,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const y21 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', '2021.json'), 'utf8'));
   check(/Score<br>' \+ sparkBasin\(\)/.test(scs) && /scoreCell\(pp && pp\.benchmark, pp && pp\.supply, code\)/.test(scs) && /'-yr avg ' \+ sup\.classMean/.test(scs) && /'expected ' \+ sup\.expected/.test(scs) && /' years: ' \+ \(sup\.classYears/.test(scs) &&
     /ft<\/span>' \+ \(x\.score != null \? ' · ' \+ Math\.round\(x\.score \* 100\) \+ ' %'/.test(scs) && /out of reach ' \+ x\.out \+ ' d/.test(scs) &&
-    /class="sc-basinrow"/.test(scs) && /mainsCell\('Albany', bb\.albany, bbm\.albanyAchievable\)/.test(scs) && y21.basin.benchmark.composite != null && y21.projects.FOS.benchmark.pool.achievable != null && y21.projects.DET.benchmark.reach.daysOutOfReach > 0,
-    'scorecard: 0–100 score leads with the average of the same-supply years beside it ("insufficient-yr avg 73"; else the storage-based expected score; tooltip lists the class years and scores; basin sparkline), refill as May 15 pool · % of achievable on the face, actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
+    /class="sc-basinrow"/.test(scs) && /mainsCell\('Albany', bbm\.albany\)/.test(scs) && !/chievable/.test(scs) && /'actual \/ reachable'/.test(scs) && y21.basin.benchmark.composite != null && y21.projects.FOS.benchmark.pool.bound >= y21.projects.FOS.benchmark.pool.actual && y21.basin.benchmark.albany.bound != null && y21.projects.DET.benchmark.reach.daysOutOfReach > 0,
+    'scorecard: 0–100 score leads with the average of the same-supply years beside it ("insufficient-yr avg 73"; else the storage-based expected score; tooltip lists the class years and scores; basin sparkline), refill as May 15 pool · % of possible on the face (possible and target under it), actual / reachable (pool) or / possible per metric — the word "achievable" is gone, "out of reach N d", basin row with Salem / Albany actual / possible');
 }
 
 // ---- Board: "vs target" tooltip with feeds missing (rule curve, pool or target not loaded) ----

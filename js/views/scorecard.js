@@ -13,16 +13,17 @@
   var GROUPS = [['Middle Fork', ['HCR', 'LOP', 'DEX', 'FAL']], ['Coast Fork', ['COT', 'DOR']], ['McKenzie', ['CGR', 'BLU']], ['Long Tom', ['FRN']],
     ['N Santiam', ['DET', 'BCL']], ['S Santiam', ['GPR', 'FOS']]];
   // Columns: key in index.json (sparkline, rank) or only in the year file; better: 'hi' | 'lo' | null (information only).
-  // Columns. ach: graded against what was achievable that year (benchmark); else absolute, ranked among its own years.
+  // Columns. ach: graded against the upper bound that year (what was physically possible; actual ≤ bound); else absolute,
+  // ranked among its own years.
   var COLS = [
-    { k: 'pool', lab: 'Pool in band', unit: '%', better: 'hi', ach: true, tip: 'Days in band around the target: actual / achievable' },
-    { k: 'refill', lab: 'Refill May 15', unit: '', better: 'lo', ach: true, tip: 'May 15 pool vs the achievable refill (below the rule curve under it)' },
-    { k: 'min', lab: 'Minimum met', unit: '%', better: 'hi', ach: true, tip: 'Days the minimum release was met: actual / achievable' },
+    { k: 'pool', lab: 'Pool in band', unit: '%', better: 'hi', ach: true, tip: 'Days in band around the target: actual / reachable' },
+    { k: 'refill', lab: 'Refill May 15', unit: '', better: 'lo', ach: true, tip: 'May 15 pool and its share of the possible refill (minimum releases only from Feb 1)' },
+    { k: 'min', lab: 'Minimum met', unit: '%', better: 'hi', ach: true, tip: 'Days the minimum release was met: actual / possible' },
     { k: 'ramps', lab: 'Ramp breaches', unit: '', better: 'lo', tip: 'Hours the release changed faster than the ramp limit' },
     { k: 'temp', lab: 'Temp rule met', unit: '%', better: 'hi', tip: 'In-season days meeting the temperature rule' },
     { k: 'peak', lab: 'Peak release', unit: 'cfs', better: null, tip: 'Highest daily mean release' }
   ];
-  var SHORT = 0.75;   // amber when actual is below 75 % of achievable (benchmark score < 0.75)
+  var SHORT = 0.75;   // amber when actual is below 75 % of the bound (benchmark score < 0.75)
   var SCORE_KEY = { pool: 'pool', refill: 'refill', min: 'minimum', ramps: 'ramps', temp: 'temp' };
   var st = { el: null, idx: null, year: null, doc: {}, err: null };
   var DRY = { deficit: 1, insufficient: 1 };
@@ -94,10 +95,10 @@
       sup.class.charAt(0).toUpperCase() + sup.class.slice(1) + ' years: ' + (sup.classYears || []).map(function (y) { var v = y === st.year ? bm.composite : compOf(y, code); return y + ' ' + (v == null ? '—' : v); }).join(' · ');
     return '<td class="num mono sc-score' + (bad ? ' sc-bad' : good ? ' sc-good' : '') + '" title="' + esc(tip) + '"><b>' + bm.composite + '</b><small>' + sub + '</small></td>';
   }
-  // Salem / Albany: minimum met actual / achievable (amber under 75 % of achievable).
-  function mainsCell(lab, m, ach) {
-    var v = m ? m.met : null, bad = v != null && ach ? v / ach < SHORT || ach - v >= 5 : false;
-    return '<span class="' + (bad ? 'sc-bad' : '') + '" title="' + lab + ' minimum met: actual / achievable">' + lab + ' ' + fmt(v, 1) + ' <span class="sc-ach">/ ' + fmt(ach, 1) + '</span></span>';
+  // Salem / Albany: minimum met, actual / possible (amber 5 points or more short).
+  function mainsCell(lab, m) {
+    var v = m ? m.actual : null, ach = m ? m.bound : null, bad = v != null && ach ? v / ach < SHORT || ach - v >= 5 : false;
+    return '<span class="' + (bad ? 'sc-bad' : '') + '" title="' + lab + ' minimum met: actual / possible' + (m && m.modelPlan != null ? ' · model plan ' + fmt(m.modelPlan, 1) : '') + '">' + lab + ' ' + fmt(v, 1) + ' <span class="sc-ach">/ ' + fmt(ach, 1) + '</span></span>';
   }
   // Tooltip detail from the year file.
   function detail(k, code) {
@@ -111,17 +112,17 @@
     if (k === 'peak' && p.peaks && p.peaks.releaseDay) return md(p.peaks.releaseDay.date) + (p.peaks.releaseHour ? ' · hourly ' + fmt(p.peaks.releaseHour.cfs) + ' cfs' : '');
     return '';
   }
-  // Actual vs achievable for one metric. -> { v, a, sub, score } | null
+  // Actual vs the upper bound for one metric (plan: the schedule engine's replay, for the tooltip). -> {…} | null
   function achOf(k, code) {
     var p = st.doc[st.year] && st.doc[st.year].projects && st.doc[st.year].projects[code], bm = p && p.benchmark;
     if (!bm) return null;
     var sc = bm.scores ? bm.scores[SCORE_KEY[k]] : null;
-    if (k === 'pool' && bm.pool) return { v: bm.pool.actual, a: bm.pool.achievable, score: sc, out: bm.reach ? bm.reach.daysOutOfReach : 0 };
-    if (k === 'min' && bm.minimum) return { v: bm.minimum.actual, a: bm.minimum.achievable, score: sc };
-    if (k === 'refill' && bm.refill && bm.refill.actual != null && bm.refill.achievable != null) return { v: bm.refill.actual, a: bm.refill.achievable, score: sc, below: p.refill ? p.refill.belowRule : null };
+    if (k === 'pool' && bm.pool) return { v: bm.pool.actual, a: bm.pool.bound, plan: bm.pool.modelPlan, score: sc, out: bm.reach ? bm.reach.daysOutOfReach : 0 };
+    if (k === 'min' && bm.minimum) return { v: bm.minimum.actual, a: bm.minimum.bound, plan: bm.minimum.modelPlan, score: sc };
+    if (k === 'refill' && bm.refill && bm.refill.actual != null && bm.refill.bound != null) return { v: bm.refill.actual, a: bm.refill.bound, plan: bm.refill.modelPlan, score: sc, target: bm.refill.target, feb1: bm.refill.feb1 };
     return null;
   }
-  // Amber: a % metric under 75 % of achievable and ≥ 5 points short; refill with a score under 0.75.
+  // Amber: a % metric under 75 % of its bound and ≥ 5 points short; refill with a score under 0.75.
   function isShort(k, x) {
     if (!x) return false;
     if (k === 'refill') return x.score != null && x.score < SHORT;
@@ -132,11 +133,11 @@
     if (c.k === 'ramps' && p && p.ramps && p.ramps.unrestricted) return '<td class="num na" title="Re-regulated below: no limit of its own">no limit</td>';
     var x = c.ach ? achOf(c.k, code) : null, short = isShort(c.k, x);
     if (x && c.k === 'refill') {
-      var t1 = [detail(c.k, code), x.score != null ? Math.round(x.score * 100) + ' % of achievable' : ''].filter(Boolean).join('\n');
-      return '<td class="num mono' + (short ? ' sc-bad' : '') + '" title="' + esc(t1 + '\nAchievable ' + fmt(x.a, 1) + ' ft') + '">' + fmt(x.v, 1) + ' <span class="sc-ach">ft</span>' + (x.score != null ? ' · ' + Math.round(x.score * 100) + ' %' : '') + (x.below != null ? '<small>' + fmt(x.below, 1) + ' ft below rule</small>' : '') + '</td>';
+      var t1 = ['Feb 1 ' + fmt(x.feb1, 1) + ' → May 15 ' + fmt(x.v, 1) + ' ft', 'Possible ' + fmt(x.a, 1) + ' ft (minimum releases only) · target ' + fmt(x.target, 1) + ' ft', x.plan != null ? 'Model plan ' + fmt(x.plan, 1) + ' ft' : ''].filter(Boolean).join('\n');
+      return '<td class="num mono' + (short ? ' sc-bad' : '') + '" title="' + esc(t1) + '">' + fmt(x.v, 1) + ' <span class="sc-ach">ft</span>' + (x.score != null ? ' · ' + Math.round(x.score * 100) + ' %' : '') + '<small>possible ' + fmt(x.a, 1) + ' · target ' + fmt(x.target, 0) + '</small></td>';
     }
     if (x && x.v != null) {
-      var t2 = [detail(c.k, code), x.score != null ? Math.round(x.score * 100) + ' % of achievable' : ''].filter(Boolean).join('\n');
+      var t2 = [detail(c.k, code), (c.k === 'pool' ? 'Reachable ' : 'Possible ') + fmt(x.a, 1) + ' %' + (x.plan != null ? ' · model plan ' + fmt(x.plan, 1) + ' %' : '')].filter(Boolean).join('\n');
       return '<td class="num mono' + (short ? ' sc-bad' : '') + '" title="' + esc(t2) + '">' + fmt(x.v, 1) + ' <span class="sc-ach">/ ' + fmt(x.a, 1) + '</span>' +
         (x.out ? '<small class="sc-out" title="Target above the highest pool reachable releasing only minimums">out of reach ' + x.out + ' d</small>' : '') + '</td>';
     }
@@ -158,14 +159,14 @@
     }).join('') + '</div>';
     h += '<p class="sc-cap">' + st.year + (doc && doc.period ? ' · ' + esc(doc.period) : '') + (s.days ? ' · ' + s.days + ' days' : '') +
       (s.designation ? ' · water supply <b class="' + (DRY[s.designation] ? 'sc-bad' : '') + '">' + esc(s.designation) + '</b>' : '') +
-      ' · <span class="hint">actual / achievable; amber: well under achievable (ramps, temp: worst third of own years)</span></p>';
-    h += '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>Project</th><th class="num" title="0–100: each metric as a share of what was achievable, weighted; compared with years of the same water supply">Score<br>' + sparkBasin() + '</th>' + COLS.map(function (c) {
+      ' · <span class="hint">actual / reachable; amber: well under what was possible (ramps, temp: worst third of own years)</span></p>';
+    h += '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>Project</th><th class="num" title="0–100: each metric as a share of what was possible, weighted; compared with years of the same water supply">Score<br>' + sparkBasin() + '</th>' + COLS.map(function (c) {
       return '<th class="num" title="' + esc(c.tip + (c.better ? (c.better === 'hi' ? ' (higher is better)' : ' (lower is better)') : '')) + '">' + c.lab + (c.unit ? ' <span class="hint">' + c.unit + '</span>' : '') +
-        (c.ach ? '<br><span class="hint">' + (c.k === 'refill' ? 'pool · % of achievable' : 'actual / achievable') + '</span>' : c.k === 'peak' ? '' : '<br>' + spark(c.k)) + '</th>';
+        (c.ach ? '<br><span class="hint">' + (c.k === 'refill' ? 'pool · % of possible' : c.k === 'pool' ? 'actual / reachable' : 'actual / possible') + '</span>' : c.k === 'peak' ? '' : '<br>' + spark(c.k)) + '</th>';
     }).join('') + '</tr></thead><tbody>';
     if (bbm) h += '<tr class="sc-basinrow"><th><b>Basin</b> <span class="sc-nm">all projects</span></th>' + scoreCell(bbm, bb.supply, null) +
-      '<td class="num mono" title="' + esc('Mean share of days in band across the storage projects. All in band at once: ' + fmt(bbm.allInBandActual, 0) + ' % of days (achievable ' + fmt(bbm.allInBandAchievable, 0) + ' %)') + '">' + fmt(bbm.meanInBandActual, 1) + ' <span class="sc-ach">/ ' + fmt(bbm.meanInBandAchievable, 1) + '</span></td><td></td>' +
-      '<td class="num mono sc-mains" colspan="2">' + mainsCell('Salem', bb.salem, bbm.salemAchievable) + mainsCell('Albany', bb.albany, bbm.albanyAchievable) + '</td><td colspan="2"></td></tr>';
+      '<td class="num mono" title="' + esc('Mean share of days in band across the storage projects: actual / reachable. All in band at once: ' + fmt(bbm.allInBandActual, 1) + ' % of days (reachable ' + fmt(bbm.allReachable, 1) + ' %)') + '">' + fmt(bbm.meanInBandActual, 1) + ' <span class="sc-ach">/ ' + fmt(bbm.meanReachable, 1) + '</span></td><td></td>' +
+      '<td class="num mono sc-mains" colspan="2">' + mainsCell('Salem', bbm.salem) + mainsCell('Albany', bbm.albany) + '</td><td colspan="2"></td></tr>';
     GROUPS.forEach(function (g) {
       h += '<tr class="sc-grp"><th colspan="' + (COLS.length + 2) + '">' + g[0] + '</th></tr>';
       g[1].forEach(function (code) { var pp = doc && doc.projects && doc.projects[code]; h += '<tr><th><b>' + code + '</b> <span class="sc-nm">' + esc(name(code)) + '</span></th>' + scoreCell(pp && pp.benchmark, pp && pp.supply, code) + COLS.map(function (c) { return cell(c, code); }).join('') + '</tr>'; });
