@@ -139,7 +139,9 @@
         };
         if (tNov) { var gN = C.governing(code, tNov, rl && rl.t.length ? H.interpolate(rl, tNov) : null, r[2] ? r[2].nov : null, env.mode || 'limit', null); projects[code].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; }
       });
-      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, protectMode: env.protectMode || null, projects: projects, gauges: res[1] }; });
+      // Routed mainstem: load js/routing.js parameters first where they are not yet (browser).
+      var routeP = env.routed && H.routing && H.routing.getParams && !H.routing.getParams() && H.routing.load ? H.routing.load().then(null, function () { return null; }) : Promise.resolve();
+      return Promise.all([rainInflow(projects), routeP]).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, protectMode: env.protectMode || null, projects: projects, gauges: res[1] }; });
     });
     // Inflow forecast for the storage projects from the pool-forecast model (js/poolfc.js inflowSeries: NWRFC where its
     // case is switched on, else recession + forecast rain + melt), from 10 days of basin rain plus the forecast
@@ -160,5 +162,24 @@
     }
   }
 
-  return { gather: gather, NWPS: NWPS };
+  /*
+   * Mainstem settings for an "explore" control (the live job uses DEFAULTS): how hard the schedule pushes the Salem /
+   * Albany minimums against the pools (js/schedule-engine.js PRIORITY_LAMBDA) and how Lookout Point is protected in
+   * May–Sep. Labels and one-line hints for the view.
+   */
+  var MAINSTEM = {
+    DEFAULTS: { routed: true, mainstemPriority: 'standard', protectMode: 'strict' },
+    priorities: [
+      { id: 'low', label: 'Pools first', hint: 'Raise releases for Salem / Albany only where it barely affects the pools.' },
+      { id: 'standard', label: 'Standard (default)', hint: 'Today’s balance: Albany about as often as now, Lookout Point kept at its target in summer.' },
+      { id: 'balanced', label: 'More mainstem', hint: 'Meet Albany on more dry-year days; some pools end lower.' },
+      { id: 'high', label: 'Mainstem first', hint: 'Meet Albany whenever storage allows; pools pay.' }
+    ],
+    protect: [
+      { id: 'strict', label: 'Lookout Point kept at its target (May–Sep)', hint: 'Recreation and power season.' },
+      { id: 'fall', label: 'Lookout Point gives only its fall-drawdown water', hint: 'Water it releases by 1 Nov anyway.' }
+    ]
+  };
+
+  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM };
 });

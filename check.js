@@ -1624,6 +1624,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'routing pathKernel: Dexter → Albany unit response sums to ~1, mean ' + dA.m.toFixed(1) + ' h (Salem ' + dS.m.toFixed(1) + ' h, later); Fern Ridge enters at Long Tom at Monroe; Big Cliff does not reach Albany');
 }
 
+// ---- Basin-wide schedule default D: priority 'standard', Lookout Point strict (May–Sep), basin.supply ----
+{
+  const BT = require('./scripts/schedule-backtest.js'), FX = require('./scripts/schedule-fixture.js'), IN = require('./js/schedule-inputs.js');
+  const inp = BT.fromDoc(FX.load()), got = [];
+  BT.replay(inp, { windows: [[Date.UTC(2026, 6, 20, 7), Date.UTC(2026, 6, 23, 7)]], routed: true, mainstemPriority: 'standard', protectMode: 'strict', onDay: (t0, sc) => { got.push(sc.basin); } });
+  const sup = [].concat.apply([], got.map((b) => b.supply)), lop = sup.filter((x) => x.code === 'LOP');
+  const sched = fs.readFileSync('scripts/schedule.js', 'utf8');
+  check(got.length >= 3 && got.every((b) => b.settings.routed && b.settings.priority === 'standard' && b.settings.protect === 'strict') && sup.length >= 1 && sup.every((x) => x.cfs > 0 && x.why && /Albany|Salem/.test(x.for)) && lop.length === 0 &&
+    IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' && /mainstemPriority: 'standard', protectMode: 'strict'/.test(sched),
+    'basin-wide schedule (default: routed, priority standard, Lookout Point strict): July shortfalls at Albany supplied by other dams with a reason each (' + Array.from(new Set(sup.map((x) => x.code))).join(', ') + '), none from Lookout Point below its target; the live job and the explore defaults agree');
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));
