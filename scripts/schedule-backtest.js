@@ -144,6 +144,8 @@ async function mainstem(start, end) {
  */
 const CHANGE_MIN = 10;   // cfs: a smaller hour-to-hour difference is not counted as a release change
 function replay(inputs, opts) {
+  // opts.routed: the mainstem balance through js/routing.js (data/routing/params.json) instead of fixed lags.
+  if (opts && opts.routed) { const RO = require('../js/routing.js'); if (!RO.getParams()) RO.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'routing', 'params.json'), 'utf8'))); }
   const data = inputs.data, ms = inputs.ms, log = (opts && opts.log) || (() => {}), debug = (opts && opts.debug) || [];
   const rts = {};
   EN.ORDER.forEach((c) => { if (data[c] && data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
@@ -175,7 +177,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100 };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -193,6 +195,8 @@ function replay(inputs, opts) {
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
+      // Governing target on the coming 1 Nov (conservation season, Apr–Oct): the season budget's floor.
+      { const dt = new Date(t0 - 8 * HOUR), m = dt.getUTCMonth(); if (m >= 3 && m <= 9) { const tN = Date.UTC(dt.getUTCFullYear(), 10, 1, 20), gN = C.governing(c, tN, at(x.rule, tN), x.pub ? x.pub.at(tN) : null, 'limit', null); inp.projects[c].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; } }
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };

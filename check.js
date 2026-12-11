@@ -1615,6 +1615,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the bounds and weights (sum 100) in its notes, once; actual ≤ bound for pool in band, minimum met, refill, Salem / Albany and the basin, every year and project; scores ≤ 1' + (why ? ' — ' + why : ''));
 }
 
+// ---- Basin-wide schedule: routed mainstem (js/routing.js pathKernel; engine inp.routed, opt-in) ----
+{
+  const RO = require('./js/routing.js'); if (!RO.getParams()) RO.setParams(JSON.parse(fs.readFileSync('data/routing/params.json', 'utf8')));
+  const mh = (u) => { let m = 0, g = 0; u.forEach((v, i) => { m += v * i; g += v; }); return { g, m: m / g }; };
+  const dA = mh(RO.pathKernel('DEX', '14174000')), dS = mh(RO.pathKernel('DEX', '14191000')), fA = RO.pathKernel('14170000', '14174000'), bA = RO.pathKernel('BCL', '14174000');
+  check(Math.abs(dA.g - 1) < 0.05 && dA.m > 8 && dA.m < 36 && dS.m > dA.m && fA && bA === null,
+    'routing pathKernel: Dexter → Albany unit response sums to ~1, mean ' + dA.m.toFixed(1) + ' h (Salem ' + dS.m.toFixed(1) + ' h, later); Fern Ridge enters at Long Tom at Monroe; Big Cliff does not reach Albany');
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));

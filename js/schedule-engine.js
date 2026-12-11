@@ -37,10 +37,11 @@
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
   var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore,
-    node ? require('./ramps.js') : root.HYDRO.ramps || null, node ? require('./schedule-score.js') : root.HYDRO.scheduleScores || null);
+    node ? require('./ramps.js') : root.HYDRO.ramps || null, node ? require('./schedule-score.js') : root.HYDRO.scheduleScores || null,
+    node ? require('./routing.js') : root.HYDRO.routing || null);
   if (node) module.exports = api;
   else root.HYDRO.scheduleEngine = api;
-})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA, SS) {
+})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA, SS, RO) {
   'use strict';
 
   var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
@@ -52,6 +53,8 @@
   // release, which passes through the downstream dam hour by hour; the downstream minimum (BiOp level set by the
   // upstream reservoir's storage) is the upstream project's floor less the local inflow between them.
   var FEEDS = { DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+  // Where a dam's water enters the routing network (js/routing.js RELEASE has the gauged ones): Fern Ridge via Long Tom at Monroe.
+  var ROUTE_FROM = { FRN: '14170000' };
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
@@ -181,6 +184,8 @@
     var S0, St;
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
     row.S0 = S0; row.St = St; row.consBottom = p.consBottom != null ? p.consBottom : null;
+    // Storage at the governing target on 1 Nov (p.seasonEnd, ft), for the mainstem season budget.
+    if (p.seasonEnd != null) { try { row.seasonEndS = rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), p.seasonEnd))); } catch (e) { row.seasonEndS = null; } }
     // Minimum release: published, else the lowest on record for the date.
     var high = highLevel(code, inp.projects);
     var mf = MF.projectMin(code, t0, high);
@@ -297,13 +302,35 @@
         // shortfall in May does not empty a reservoir that still has to get through September.
         var bottom = r.consBottom != null ? r.consBottom : r.St, left = Math.max(hours, seasonHours(inp.t0));
         var reserve = Math.max(0, r.floor - (r.inflowMean || 0)) * left * AF;
+        if (inp.basinExp === 'deep') { bottom = r.rt ? r.rt.storMin : bottom; }
+        // Season budget (inp.basinBudget 'season'): water that leaves anyway by 1 Nov — down to the governing target
+        // then (the fall drawdown), where that is below the conservation-pool bottom.
+        if (inp.basinBudget === 'season' && r.seasonEndS != null) bottom = Math.min(bottom, r.seasonEndS);
         return Math.max(0, (endS(r) - bottom - reserve) / (left * AF));
       });
       var sw = room.reduce(function (x, y) { return x + y; }, 0);
       if (!(sw > 0)) return 0;
       var want = amount > 0 ? Math.min(amount, sw) : Math.max(amount, -sw), moved = 0;
+      // Shares: in proportion to that water; or (inp.basinAlloc 'greedy', raises) 50 cfs at a time from the project whose
+      // pool it hurts least — the change in its miss from the governing target at the window's end in pool bands
+      // (negative for a pool above its target: it supplies first), within its share of the water.
+      var shares = can.map(function (r, i) { return want * room[i] / sw; });
+      if (inp.basinAlloc === 'greedy' && want > 0) {
+        var x = can.map(function () { return 0; }), left2 = want, STEP = 50;
+        var tolOf = can.map(function (r) { var b = SS && r.rt ? SS.bands(r.code, { rt: r.rt, pool: r.pool, release: day1(r) }) : null; return b && b.kind === 'pool' ? b.pool : 1; });
+        var missAt = function (r, i, extra) {
+          try { var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))); return C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i]; } catch (er) { return Infinity; }
+        };
+        while (left2 > 1) {
+          var best = -1, bc = Infinity, bst = 0;
+          can.forEach(function (r, i) { var st = Math.min(STEP, left2, room[i] - x[i]); if (st < 1) return; var cst = (missAt(r, i, x[i] + st) - missAt(r, i, x[i])) / st; if (cst < bc) { bc = cst; best = i; bst = st; } });
+          if (best < 0) break;
+          x[best] += bst; left2 -= bst;
+        }
+        shares = x;
+      }
       can.forEach(function (r, i) {
-        var share = want * room[i] / sw;
+        var share = shares[i];
         if (Math.abs(share) < 1) return;
         var before = r.out, target = day1(r) + share, n1 = r.out.length - 1;
         var d = FEEDS_INTO[r.code] && rows[FEEDS_INTO[r.code]];
@@ -330,9 +357,62 @@
       o.minimum = pt.min === 'albany' ? mm.albany : pt.min === 'salem' ? mm.salemInst : null;
       return o;
     });
+    // Routed projection (js/routing.js params loaded, inp.routed === true): each project's release history and planned
+    // hourly releases through the unit response from its release gauge to the point; the point's daily mean for each
+    // day of the window = the gauge's last daily mean + the change in routed release flow since then (local and
+    // tributary inflow held). -> { days: [cfs per day from t0], kern: { CODE: u[] } } or null.
+    var RT = RO && RO.getParams && RO.getParams() && inp.routed === true ? RO : null;   // opt-in while it is evaluated
+    var routedDays = function (pt) {
+      var gg = g[pt.id] || {};
+      if (!RT || !pt.site || gg.now == null) return null;
+      var M = 48, n = inp.hours, sum = new Array(n).fill(0), base = 0, kern = {}, ok = false;
+      pt.codes.forEach(function (c) {
+        var r = rows[c]; if (!r || !r.out) return;
+        var u = RT.pathKernel(ROUTE_FROM[c] || c, pt.site); if (!u) return;
+        kern[c] = u; ok = true;
+        var Q = function (h) { if (h >= 0) return r.out[Math.min(h, r.out.length - 1)]; var v = r.relAt ? r.relAt(inp.t0 + h * HOUR) : null; return v == null ? r.Q0 : v; };
+        var y = function (h) { var acc = 0; for (var j = 0; j < u.length; j++) acc += u[j] * Q(h - j); return acc; };
+        var b = 0; for (var h = -24; h < 0; h++) b += y(h); base += b / 24;
+        for (var k = 0; k < n; k++) sum[k] += y(k);
+      });
+      if (!ok) return null;
+      var days = [];
+      for (var d = 0; d * 24 + 24 <= n; d++) { var m = 0; for (var hh = d * 24; hh < d * 24 + 24; hh++) m += sum[hh]; days.push(Math.max(0, gg.now + m / 24 - base)); }
+      return { days: days, kern: kern };
+    };
+    // Share of a step raise at t0 that has reached the point on average over day d (mean over the codes).
+    var arrived = function (kern, d) {
+      var cs = Object.keys(kern), tot = 0;
+      cs.forEach(function (c) { var u = kern[c], cum = 0, m = 0; for (var h = 0; h < 24 * (d + 1); h++) { if (h < u.length) cum += u[h]; if (h >= 24 * d) m += cum; } tot += m / 24; });
+      return cs.length ? tot / cs.length : 0;
+    };
+    var COVER_DAYS = inp.coverDays || 4;
     // Mainstem minimums (Albany, then Salem), then NWS action flows everywhere.
     ['albany', 'salem'].forEach(function (id) {
-      var pt = pts.filter(function (x) { return x.id === id; })[0], pr = project(pt);
+      var pt = pts.filter(function (x) { return x.id === id; })[0];
+      var rd = routedDays(pt);
+      if (rd) {
+        // Each day of the cover that a raise made now can still reach (≥ half arrived): raise by the largest need.
+        var movedAll = 0, needLeft = 0, why = pt.name.replace('Willamette at ', '') + ' minimum (routed)';
+        for (var it = 0; it < 3; it++) {
+          var need = 0, worst = null;
+          for (var d = 1; d < Math.min(rd.days.length, COVER_DAYS + 1); d++) {
+            var mmD = MF.mainstemMin(inp.t0 + (24 * d + 12) * HOUR, inp.tier), minD = id === 'albany' ? mmD.albany : mmD.salemInst, f = arrived(rd.kern, d);
+            if (minD == null || f < 0.5) continue;
+            var nd = (minD * (1 + MAIN_MARGIN) - rd.days[d]) / f;
+            if (nd > need) { need = nd; worst = { d: d, min: minD, proj: rd.days[d] }; }
+          }
+          if (need <= 25) { needLeft = 0; break; }
+          var mv = adjust(pt.codes, need, why + ' ' + fmt(worst.min) + ' cfs (day ' + (worst.d + 1) + ')');
+          movedAll += mv; needLeft = need - mv;
+          if (mv < 1) break;
+          rd = routedDays(pt);
+        }
+        pt.routed = rd ? rd.days.map(function (v) { return Math.round(v); }) : null;
+        if (movedAll > 0 || needLeft > 50) notes.push(pt.name + ' (routed): releases raised ' + fmt(movedAll) + ' cfs to keep it above its minimum on the coming days' + (needLeft > 50 ? '; ' + fmt(needLeft) + ' cfs short — more would spend these reservoirs’ stored water faster than it has to last (to 1 Nov) or draw them below their conservation pools' : '') + '.');
+        return;
+      }
+      var pr = project(pt);
       // Aimed a margin above the minimum (MAIN_MARGIN: the projection uses daily means and estimated travel times;
       // a plan that lands exactly on an instantaneous minimum misses it on part of the days).
       var aim = pt.minimum != null ? pt.minimum * (1 + MAIN_MARGIN) : null;
