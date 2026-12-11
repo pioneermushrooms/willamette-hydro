@@ -1,4 +1,5 @@
 {
+ "seasonsNote": "seasons: wet Nov–Apr / dry May–Oct, used by the issue time (route) or the change time (delta) when present",
  "note": "Routing parameters per reach (from>to USGS sites): lag h, n reservoirs of k h, gain g; travelH = mean travel time. Fitted by scripts/routing-fit.js on clean release steps before testFrom.",
  "generated": "2026-12-11",
  "span": {

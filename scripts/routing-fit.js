@@ -185,7 +185,7 @@ function summarize(evs, p, pulses) {
 
 // ---- 4. Forward route over the held-out year ------------------------------------------------------------------------
 function series(F, site, a, b) { const q = F.sites[site] && F.sites[site].q; if (!q) return null; const t = [], v = []; for (let k = Math.max(0, a); k < Math.min(q.length, b); k++) if (q[k] != null) { t.push(F.from + k * HOUR); v.push(q[k]); } return { t, v }; }
-function forward(F, D, P, ratings, eugQ, win) {
+function forward(F, D, P, ratings, eugQ, win, keep) {
   const nodes = RT.NETWORK.nodes.map((n) => n.site), srcs = [];
   RT.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => { if (nodes.indexOf(i) < 0 && srcs.indexOf(i) < 0) srcs.push(i); }));
   const RELS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) < 0), TRIBS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) >= 0);
@@ -199,6 +199,7 @@ function forward(F, D, P, ratings, eugQ, win) {
   const k0a = win ? win[0] : kTest + 72, k0b = win ? win[1] : F.hours - 48;
   for (let k0 = k0a; k0 < k0b; k0 += 6) {
     const t0 = F.from + k0 * HOUR, rel = {}, obs = {};
+    if (keep && !keep(t0)) continue;   // e.g. one season's issue times
     RELS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0 + 48); });     // releases: the plan (here: what happened)
     TRIBS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0); });          // tributaries: observed to t0, then held
     OBS.forEach((s) => { obs[s] = series(F, s, k0 - 72, k0); });
@@ -416,4 +417,4 @@ if (require.main === module && process.argv.includes('--sweep')) {
     console.log(s, RT.SITES[s], '| MAE 1/6/12/24/48 h model', f('model'), 'lag', f('lag'), 'persist', f('persist'), '| release-change 6/24/48 model', c('model'), 'lag', c('lag'), 'persist', c('persist'), '| stage 12/24 h', fwd.model[s].stageMae[12], fwd.model[s].stageMae[24]);
   });
 }
-module.exports = { ratingFrom, findEvents, respond, fit, tFrac, main, refit, DIST, DIST_ROUGH, DIVERSIONS, MPH_CANDIDATES, TRIB_MPH, maxMph: () => MAX_MPH };
+module.exports = { forward, load, ratingFrom, findEvents, respond, fit, tFrac, main, refit, DIST, DIST_ROUGH, DIVERSIONS, MPH_CANDIDATES, TRIB_MPH, maxMph: () => MAX_MPH };

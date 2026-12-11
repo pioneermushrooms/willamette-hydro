@@ -14,6 +14,18 @@
     "oneKernel": 107.02,
     "flowClasses": 106.93
    },
+   "seasons": {
+    "all": 2,
+    "wet": 2,
+    "dry": 2,
+    "nWet": 32,
+    "nDry": 28,
+    "kept": false,
+    "cv": {
+     "oneKernel": 107.02,
+     "seasons": 106.97
+    }
+   },
    "nPulsesTrain": 17,
    "nPulsesTest": 1,
    "model": {
@@ -71,6 +83,15 @@
    "nTrain": 13,
    "nTest": 8,
    "cv": null,
+   "seasons": {
+    "all": 3.3,
+    "wet": 3.3,
+    "dry": 3.3,
+    "nWet": 8,
+    "nDry": 5,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 0,
    "nPulsesTest": 0,
    "model": {
@@ -118,6 +139,15 @@
    "nTrain": 7,
    "nTest": 0,
    "cv": null,
+   "seasons": {
+    "all": 8,
+    "wet": 8,
+    "dry": null,
+    "nWet": 4,
+    "nDry": 3,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 0,
    "nPulsesTest": 0,
    "model": {
@@ -145,6 +175,15 @@
    "nTrain": 7,
    "nTest": 1,
    "cv": null,
+   "seasons": {
+    "all": 9,
+    "wet": 9,
+    "dry": null,
+    "nWet": 6,
+    "nDry": 1,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 1,
    "nPulsesTest": 0,
    "model": {
@@ -192,6 +231,15 @@
    "nTrain": 14,
    "nTest": 1,
    "cv": null,
+   "seasons": {
+    "all": 5.5,
+    "wet": 5.5,
+    "dry": 5.3,
+    "nWet": 8,
+    "nDry": 6,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 2,
    "nPulsesTest": 2,
    "model": {
@@ -249,6 +297,18 @@
    "nTrain": 25,
    "nTest": 2,
    "cv": null,
+   "seasons": {
+    "all": 3.5,
+    "wet": 3.5,
+    "dry": 3.5,
+    "nWet": 10,
+    "nDry": 15,
+    "kept": false,
+    "cv": {
+     "oneKernel": 190.82,
+     "seasons": 191.13
+    }
+   },
    "nPulsesTrain": 0,
    "nPulsesTest": 0,
    "model": {
@@ -298,6 +358,18 @@
    "cv": {
     "oneKernel": 1364.4,
     "flowClasses": 1360.77
+   },
+   "seasons": {
+    "all": 13,
+    "wet": 13,
+    "dry": 13,
+    "nWet": 33,
+    "nDry": 17,
+    "kept": false,
+    "cv": {
+     "oneKernel": 1364.4,
+     "seasons": 1360.48
+    }
    },
    "nPulsesTrain": 12,
    "nPulsesTest": 2,
@@ -364,6 +436,18 @@
     "oneKernel": 355.39,
     "flowClasses": 363.93
    },
+   "seasons": {
+    "all": 11,
+    "wet": 11,
+    "dry": 16,
+    "nWet": 27,
+    "nDry": 26,
+    "kept": false,
+    "cv": {
+     "oneKernel": 355.39,
+     "seasons": 346.91
+    }
+   },
    "nPulsesTrain": 19,
    "nPulsesTest": 2,
    "model": {
@@ -429,6 +513,18 @@
     "oneKernel": 840.5,
     "flowClasses": 839.05
    },
+   "seasons": {
+    "all": 6,
+    "wet": 6,
+    "dry": 6,
+    "nWet": 36,
+    "nDry": 9,
+    "kept": false,
+    "cv": {
+     "oneKernel": 840.5,
+     "seasons": 846.55
+    }
+   },
    "nPulsesTrain": 18,
    "nPulsesTest": 0,
    "model": {
@@ -478,6 +574,18 @@
    "cv": {
     "oneKernel": 212.94,
     "flowClasses": 207.11
+   },
+   "seasons": {
+    "all": 6.5,
+    "wet": 6.5,
+    "dry": 6.5,
+    "nWet": 24,
+    "nDry": 10,
+    "kept": false,
+    "cv": {
+     "oneKernel": 212.94,
+     "seasons": 207.37
+    }
    },
    "nPulsesTrain": 6,
    "nPulsesTest": 1,
@@ -544,6 +652,18 @@
     "oneKernel": 313.53,
     "flowClasses": 314.14
    },
+   "seasons": {
+    "all": 4.5,
+    "wet": 4.5,
+    "dry": 4.5,
+    "nWet": 31,
+    "nDry": 23,
+    "kept": false,
+    "cv": {
+     "oneKernel": 313.53,
+     "seasons": 313.66
+    }
+   },
    "nPulsesTrain": 10,
    "nPulsesTest": 0,
    "model": {
@@ -591,6 +711,15 @@
    "nTrain": 9,
    "nTest": 1,
    "cv": null,
+   "seasons": {
+    "all": 9.5,
+    "wet": 9.5,
+    "dry": null,
+    "nWet": 8,
+    "nDry": 1,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 2,
    "nPulsesTest": 0,
    "model": {
@@ -638,6 +767,15 @@
    "nTrain": 16,
    "nTest": 6,
    "cv": null,
+   "seasons": {
+    "all": 8,
+    "wet": 8,
+    "dry": 10.5,
+    "nWet": 9,
+    "nDry": 7,
+    "kept": false,
+    "cv": null
+   },
    "nPulsesTrain": 1,
    "nPulsesTest": 0,
    "model": {
@@ -700,6 +838,18 @@
    "cv": {
     "oneKernel": 1697.6,
     "flowClasses": 1696.47
+   },
+   "seasons": {
+    "all": 10,
+    "wet": 10,
+    "dry": 10,
+    "nWet": 35,
+    "nDry": 30,
+    "kept": false,
+    "cv": {
+     "oneKernel": 1697.6,
+     "seasons": 1699.83
+    }
    },
    "nPulsesTrain": 16,
    "nPulsesTest": 1,
@@ -766,6 +916,18 @@
     "oneKernel": 499.93,
     "flowClasses": 503.04
    },
+   "seasons": {
+    "all": 4,
+    "wet": 4,
+    "dry": 4,
+    "nWet": 41,
+    "nDry": 20,
+    "kept": false,
+    "cv": {
+     "oneKernel": 499.93,
+     "seasons": 499.93
+    }
+   },
    "nPulsesTrain": 16,
    "nPulsesTest": 0,
    "model": {
@@ -826,6 +988,18 @@
     "oneKernel": 3457.59,
     "flowClasses": 3457.59
    },
+   "seasons": {
+    "all": 12.5,
+    "wet": 12.5,
+    "dry": 12.5,
+    "nWet": 32,
+    "nDry": 15,
+    "kept": false,
+    "cv": {
+     "oneKernel": 3457.59,
+     "seasons": 3457.59
+    }
+   },
    "nPulsesTrain": 12,
    "nPulsesTest": 0,
    "model": {
@@ -875,6 +1049,18 @@
    "cv": {
     "oneKernel": 620.25,
     "flowClasses": 621.3
+   },
+   "seasons": {
+    "all": 11.5,
+    "wet": 11.5,
+    "dry": 11.5,
+    "nWet": 23,
+    "nDry": 9,
+    "kept": false,
+    "cv": {
+     "oneKernel": 620.25,
+     "seasons": 620.97
+    }
    },
    "nPulsesTrain": 11,
    "nPulsesTest": 1,
@@ -941,6 +1127,194 @@
   "14152000>14158050": {
    "note": "stage-only gauge: lag fitted to the stage (mean |stage error| 0.03 ft over the last 12 months)",
    "travelH": 3
+  }
+ },
+ "seasons": {
+  "14150000>14152000": {
+   "all": 2,
+   "wet": 2,
+   "dry": 2,
+   "nWet": 32,
+   "nDry": 28,
+   "kept": false,
+   "cv": {
+    "oneKernel": 107.02,
+    "seasons": 106.97
+   }
+  },
+  "14151000>14152000": {
+   "all": 3.3,
+   "wet": 3.3,
+   "dry": 3.3,
+   "nWet": 8,
+   "nDry": 5,
+   "kept": false,
+   "cv": null
+  },
+  "14153500>14157500": {
+   "all": 8,
+   "wet": 8,
+   "dry": null,
+   "nWet": 4,
+   "nDry": 3,
+   "kept": false,
+   "cv": null
+  },
+  "14155500>14157500": {
+   "all": 9,
+   "wet": 9,
+   "dry": null,
+   "nWet": 6,
+   "nDry": 1,
+   "kept": false,
+   "cv": null
+  },
+  "14159500>14162500": {
+   "all": 5.5,
+   "wet": 5.5,
+   "dry": 5.3,
+   "nWet": 8,
+   "nDry": 6,
+   "kept": false,
+   "cv": null
+  },
+  "14162200>14162500": {
+   "all": 3.5,
+   "wet": 3.5,
+   "dry": 3.5,
+   "nWet": 10,
+   "nDry": 15,
+   "kept": false,
+   "cv": {
+    "oneKernel": 190.82,
+    "seasons": 191.13
+   }
+  },
+  "14162500>14165500": {
+   "all": 13,
+   "wet": 13,
+   "dry": 13,
+   "nWet": 33,
+   "nDry": 17,
+   "kept": false,
+   "cv": {
+    "oneKernel": 1364.4,
+    "seasons": 1360.48
+   }
+  },
+  "14152000>14166000": {
+   "all": 11,
+   "wet": 11,
+   "dry": 16,
+   "nWet": 27,
+   "nDry": 26,
+   "kept": false,
+   "cv": {
+    "oneKernel": 355.39,
+    "seasons": 346.91
+   }
+  },
+  "14165500>14166000": {
+   "all": 6,
+   "wet": 6,
+   "dry": 6,
+   "nWet": 36,
+   "nDry": 9,
+   "kept": false,
+   "cv": {
+    "oneKernel": 840.5,
+    "seasons": 846.55
+   }
+  },
+  "14181500>14183000": {
+   "all": 6.5,
+   "wet": 6.5,
+   "dry": 6.5,
+   "nWet": 24,
+   "nDry": 10,
+   "kept": false,
+   "cv": {
+    "oneKernel": 212.94,
+    "seasons": 207.37
+   }
+  },
+  "14187200>14187500": {
+   "all": 4.5,
+   "wet": 4.5,
+   "dry": 4.5,
+   "nWet": 31,
+   "nDry": 23,
+   "kept": false,
+   "cv": {
+    "oneKernel": 313.53,
+    "seasons": 313.66
+   }
+  },
+  "14183000>14189000": {
+   "all": 9.5,
+   "wet": 9.5,
+   "dry": null,
+   "nWet": 8,
+   "nDry": 1,
+   "kept": false,
+   "cv": null
+  },
+  "14187500>14189000": {
+   "all": 8,
+   "wet": 8,
+   "dry": 10.5,
+   "nWet": 9,
+   "nDry": 7,
+   "kept": false,
+   "cv": null
+  },
+  "14166000>14171600": {
+   "all": 10,
+   "wet": 10,
+   "dry": 10,
+   "nWet": 35,
+   "nDry": 30,
+   "kept": false,
+   "cv": {
+    "oneKernel": 1697.6,
+    "seasons": 1699.83
+   }
+  },
+  "14171600>14174000": {
+   "all": 4,
+   "wet": 4,
+   "dry": 4,
+   "nWet": 41,
+   "nDry": 20,
+   "kept": false,
+   "cv": {
+    "oneKernel": 499.93,
+    "seasons": 499.93
+   }
+  },
+  "14174000>14191000": {
+   "all": 12.5,
+   "wet": 12.5,
+   "dry": 12.5,
+   "nWet": 32,
+   "nDry": 15,
+   "kept": false,
+   "cv": {
+    "oneKernel": 3457.59,
+    "seasons": 3457.59
+   }
+  },
+  "14189000>14191000": {
+   "all": 11.5,
+   "wet": 11.5,
+   "dry": 11.5,
+   "nWet": 23,
+   "nDry": 9,
+   "kept": false,
+   "cv": {
+    "oneKernel": 620.25,
+    "seasons": 620.97
+   }
   }
  },
  "maxMph": 3,
