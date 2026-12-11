@@ -36,11 +36,12 @@
     '14165000': 'Mohawk River near Springfield',
     '14181500': 'North Santiam at Niagara (below Big Cliff)', '14182500': 'Little North Santiam near Mehama', '14183000': 'North Santiam at Mehama',
     '14187200': 'South Santiam near Foster', '14187500': 'South Santiam at Waterloo', '14188750': 'Crabtree Creek near Scio', '14188800': 'Thomas Creek near Scio',
-    '14189000': 'Santiam at Jefferson', '14170000': 'Long Tom at Monroe', '14171600': 'Willamette at Corvallis', '14171000': 'Marys River near Philomath',
+    '14189000': 'Santiam at Jefferson', '14187600': 'Lebanon Santiam canal (diversion)', '14170000': 'Long Tom at Monroe', '14171600': 'Willamette at Corvallis', '14171000': 'Marys River near Philomath',
     '14173500': 'Calapooia at Albany', '14174000': 'Willamette at Albany', '14190500': 'Luckiamute near Suver', '14191000': 'Willamette at Salem'
   };
-  // Unregulated tributaries fed in as inputs: observed up to the issue time, then held at the last value.
-  var TRIBUTARIES = ['14165000', '14182500', '14188750', '14188800', '14170000', '14171000', '14173500', '14190500'];
+  // Unregulated tributaries (and the Lebanon Santiam canal, a diversion) fed in as inputs: observed up to the issue time,
+  // then held at the last value.
+  var TRIBUTARIES = ['14187600', '14165000', '14182500', '14188750', '14188800', '14170000', '14171000', '14173500', '14190500'];
   // Downstream gauge -> its upstream inputs (reach id = from + '>' + to). Order: upstream first.
   var NETWORK = {
     nodes: [
@@ -52,7 +53,7 @@
       { site: '14166000', inputs: ['14152000', '14157500', '14165500'] },
       { site: '14183000', inputs: ['14181500', '14182500'] },
       { site: '14187500', inputs: ['14187200'] },
-      { site: '14189000', inputs: ['14183000', '14187500', '14188750', '14188800'] },
+      { site: '14189000', inputs: ['14183000', '14187500', '14188750', '14188800', '14187600'], optional: ['14187600'] },   // 14187600: Lebanon Santiam canal, taken out (gain −1); without data its steady flow sits in the local inflow   // 14187600: Lebanon Santiam canal, taken out (gain −1)
       { site: '14171600', inputs: ['14166000', '14170000'] },
       { site: '14174000', inputs: ['14171600', '14171000', '14173500'] },
       { site: '14191000', inputs: ['14174000', '14189000', '14190500'] }
@@ -202,7 +203,7 @@
     });
     net.nodes.forEach(function (node) {
       // a gauge is routed only when all its inputs are known (else its flow would miss a river)
-      if (!node.inputs.every(function (f) { return flow[f]; })) return;
+      if (!node.inputs.every(function (f) { return flow[f] || (node.optional && node.optional.indexOf(f) >= 0); })) return;
       var sum = zeros(n), ok = false;
       node.inputs.forEach(function (from) {
         if (!flow[from]) return;
