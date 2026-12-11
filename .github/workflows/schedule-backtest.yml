@@ -51,6 +51,8 @@ jobs:
         env:
           YEARS: ${{ github.event.inputs.scorecards || 'current' }}
         run: node scripts/scorecards.js $(echo "$YEARS" | tr -cd '0-9 a-z') || echo "scorecards failed (kept previous files)"
+      - name: Scorecard context (achievable benchmark, supply class, composite)
+        run: node scripts/scorecards-context.js || echo "scorecard context failed (kept previous files)"
       - name: Commit and push
         run: |
           if [ -z "$(git status --porcelain -- data/schedule data/poolfc data/outflowest data/alerts/backtest.json data/alerts/year-fixture.json.gz data/scorecards)" ]; then echo "no change"; exit 0; fi
