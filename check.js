@@ -2541,19 +2541,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(ev.steps.length === 1 && Math.abs(ev.steps[0].dq - 400) < 1 && Math.abs(f.travelH - 4.5) <= 1 && f.g === 1,
     'routing fit: a clean 400 cfs release step is found and its 4 h travel time is recovered (fitted ' + f.travelH + ' h incl. the hourly half step)');
   const ids = []; RO.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => ids.push(i + '>' + n.site)));
-  const okP = ids.every((id) => { const r = P.reaches[id]; return r && r.lag >= 0 && r.n >= 0 && r.k > 0 && r.g > 0.5 && r.g < 1.5 && r.travelH > 0; });
-  const tooFast = ids.filter((id) => RF2.DIST[id] && P.reaches[id].travelH + 0.01 < RF2.DIST[id] / RF2.MAX_MPH);
-  check(ids.length === 28 && okP && !tooFast.length && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
-    'routing: data/routing/params.json has all ' + ids.length + ' reaches, none faster than ' + RF2.MAX_MPH + ' mph' + (tooFast.length ? ' (too fast: ' + tooFast.join(', ') + ')' : '') + '; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
+  const okP = ids.every((id) => { const r = P.reaches[id]; return r && r.lag >= 0 && r.n >= 0 && r.k > 0 && (r.method === 'diversion' ? r.g === -1 : r.g > 0.5 && r.g < 1.5) && r.travelH > 0; });
+  const mph = V.maxMph || 6, tooFast = ids.filter((id) => RF2.DIST[id] && !P.reaches[id].method && !/>14158050$/.test(id) && P.reaches[id].travelH + 0.01 < RF2.DIST[id] / mph);   // fitted reaches (tributaries use distance at 3 mph; Eugene is fitted to its stage)
+  check(ids.length === 29 && okP && !tooFast.length && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
+    'routing: data/routing/params.json has all ' + ids.length + ' reaches, none faster than ' + mph + ' mph (chosen on the training year)' + (tooFast.length ? ' (too fast: ' + tooFast.join(', ') + ')' : '') + '; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
   const mono = Object.keys(RTG.sites).every((s) => { const r = RTG.sites[s]; return r.h.length >= 5 && r.h.every((v, i) => !i || v >= r.h[i - 1]) && r.q.every((v, i) => !i || v > r.q[i - 1]); });
   const nr = Object.keys(RTG.sites).length;
   check(nr === 12 && RTG.sites['14191000'] && mono && RO.stage('14166000', 6500, RTG) > RO.stage('14166000', 4000, RTG), 'routing: stage tables for the ' + nr + ' river gauges (Eugene from routed flow, Salem…), each rising with flow');
   RO.setParams(P); RO.setRatings(RTG);
-  const t0 = Date.UTC(2026, 11, 10, 20), d = RO.delta('DEX', 500, t0, 0), dc = RO.delta('LOP', -300, t0, 4);
-  const ds = RO.delta('DET', 400, t0, 0), dg = RO.delta('GPR', -300, t0, 6);
-  check(ds['14183000'].lagH < ds['14189000'].lagH && ds['14189000'].lagH < ds['14191000'].lagH && Math.abs(ds['14191000'].dq[47] - 400) <= 5 && !ds['14187500'] && dg['14187500'] && Math.abs(dg['14191000'].dq[47] + 300) <= 5 && !ds['14166000'],
+  const t0 = Date.UTC(2026, 11, 10, 20), d = RO.delta('DEX', 500, t0, 0, { hours: 96 }), dc = RO.delta('LOP', -300, t0, 4, { hours: 96 });
+  const ds = RO.delta('DET', 400, t0, 0, { hours: 96 }), dg = RO.delta('GPR', -300, t0, 6, { hours: 96 });
+  check(ds['14183000'].lagH < ds['14189000'].lagH && ds['14189000'].lagH < ds['14191000'].lagH && Math.abs(ds['14191000'].dq[95] - 400) <= 5 && !ds['14187500'] && dg['14187500'] && Math.abs(dg['14191000'].dq[95] + 300) <= 5 && !ds['14166000'],
     'routing: Detroit (through Big Cliff) reaches Mehama in ' + ds['14183000'].lagH + ' h, Jefferson in ' + ds['14189000'].lagH + ' h and Salem in ' + ds['14191000'].lagH + ' h; Green Peter goes through Foster and Waterloo; neither touches Harrisburg');
-  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && d['14166000'].dq[47] === 500 && d['14152000'].dstage[47] > 0.1 && !d['14162500'] && dc['14166000'].dq[47] === -300 && d['14191000'] && d['14191000'].lagH > d['14166000'].lagH,
+  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && Math.abs(d['14166000'].dq[95] - 500) <= 2 && d['14152000'].dstage[95] > 0.1 && !d['14162500'] && Math.abs(dc['14166000'].dq[95] + 300) <= 2 && d['14191000'] && d['14191000'].lagH > d['14166000'].lagH,
     'routing: +500 cfs at Dexter is half-way at Jasper in ' + d['14152000'].lagH + ' h (+' + d['14152000'].dstage[47] + ' ft) and at Harrisburg in ' + d['14166000'].lagH + ' h; Lookout Point changes pass through Dexter; the McKenzie is untouched');
   // Forward route: Dexter steps up 600 cfs at t0; Jasper's local inflow (observed − routed) is carried forward.
   const H1 = 3600e3, t = [], v = [], tj = [], vj = [];
@@ -2564,6 +2564,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const fw = V.forward, hb = fw.model['14166000'], jp = fw.model['14152000'];
   check(hb.mae[6] < fw.persist['14166000'].mae[6] && jp.mae[24] < fw.persist['14152000'].mae[24] && hb.n > 1000 && V.events['14150000>14152000'].model.n >= 5,
     'routing validation: over the held-out year the route beats persistence (Harrisburg 6 h MAE ' + hb.mae[6] + ' vs ' + fw.persist['14166000'].mae[6] + ' cfs; Jasper 24 h ' + jp.mae[24] + ' vs ' + fw.persist['14152000'].mae[24] + ')');
+}
+
+// ---- Routing: river distances, the Lebanon canal, the monthly refit ----
+{
+  const RF3 = require('./scripts/routing-fit.js'), dist = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'distances.json'), 'utf8'));
+  const Pr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8')), Vr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'validation.json'), 'utf8'));
+  check(Object.keys(dist.reaches).length >= 28 && RF3.DIST['14183000>14189000'] === dist.reaches['14183000>14189000'] && dist.reaches['14174000>14191000'] > 30 && dist.reaches['14174000>14191000'] < 40,
+    'routing: reach distances are USGS NHDPlus river miles (Mehama → Jefferson ' + dist.reaches['14183000>14189000'] + ' mi, Albany → Salem ' + dist.reaches['14174000>14191000'] + ' mi)');
+  const cn = Pr.reaches['14187600>14189000'], jf = require('./js/routing.js').NETWORK.nodes.find((n) => n.site === '14189000');
+  check(cn && cn.g === -1 && cn.method === 'diversion' && jf.optional.indexOf('14187600') >= 0 && RF3.MPH_CANDIDATES.indexOf(Vr.maxMph) >= 0 && Vr.trainScore > 0,
+    'routing: the Lebanon Santiam canal is taken out above Jefferson (optional input, gain −1); speed floor ' + Vr.maxMph + ' mph chosen on the training year');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'routing-refit.yml'), 'utf8');
+  check(/cron:/.test(wf) && /routing-fixture\.js/.test(wf) && /routing-fit\.js --sweep --rolling/.test(wf) && /routing-rain\.js/.test(wf) && /node check\.js/.test(wf) && /git add data\/routing/.test(wf),
+    'routing: routing-refit.yml refits monthly (fixture, floor sweep with a guard against a worse fit, rain, checks) and commits data/routing');
 }
 
 // ---- Routing: rain-scaled local inflow (scripts/routing-rain.js -> data/routing/rain.json) ----

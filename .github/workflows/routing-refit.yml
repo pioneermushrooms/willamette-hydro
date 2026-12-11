@@ -1,0 +1,39 @@
+name: Routing refit
+# Monthly: rebuild the 4-year hourly USGS fixture, refit the routing model (speed floor chosen on the training year;
+# the new fit replaces the published one only if it is not worse on the same held-out year), refit the rain correction,
+# run the checks, and commit data/routing to main. scripts/routing-fixture.js, routing-fit.js --sweep, routing-rain.js.
+on:
+  schedule:
+    - cron: '41 9 5 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: routing-refit
+  cancel-in-progress: false
+jobs:
+  refit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Fixture (4 years to the start of this month)
+        run: |
+          from=$(date -u -d "$(date -u +%Y-%m-01) -4 years" +%Y-%m-01T08:00:00Z); to=$(date -u +%Y-%m-01T08:00:00Z)
+          echo "fixture $from .. $to"
+          node scripts/routing-fixture.js "$from" "$to"
+      - name: Fit (floor sweep, guard against a worse fit)
+        run: node scripts/routing-fit.js --sweep --rolling
+      - name: Rain correction
+        run: node scripts/routing-rain.js
+      - name: Checks
+        run: node check.js
+      - name: Commit
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add data/routing
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Routing refit"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done; exit 1
