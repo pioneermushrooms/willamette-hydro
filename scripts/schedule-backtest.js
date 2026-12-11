@@ -179,7 +179,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectWeight: opts.protectWeight || null };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;

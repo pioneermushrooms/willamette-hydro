@@ -342,7 +342,10 @@
           try {
             var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))), m = C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i];
             var pr = PROTECT[r.code];
-            if (extra > 0 && pr && mon >= pr.from && mon <= pr.to && e < (r.targetBand ? r.targetBand[0] : r.target)) return Infinity;
+            if (extra > 0 && pr && mon >= pr.from && mon <= pr.to && e < (r.targetBand ? r.targetBand[0] : r.target)) {
+              if (!inp.protectWeight) return Infinity;   // strict: not below its target
+              m *= inp.protectWeight;                     // soft: its cost × protectWeight
+            }
             if (inp.mainstemPriority && areaAt[i] > 0) m += Math.max(0, extra * hours * AF - fall[i]) / areaAt[i] / tolOf[i];
             return m;
           } catch (er) { return Infinity; }
