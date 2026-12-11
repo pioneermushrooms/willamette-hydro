@@ -18,6 +18,19 @@
   - Under four headers, a sparkline of the yearly median across projects, with the chosen year marked.
   - LOP / GPR / DET ramps show "no limit".
 - **Below the table:** Salem / Albany / Salem 7-day minimum met and May 15 storage; the grading caveat; the year's notes (folded).
+## What-if on Compare (branch `claude/ui-whatif`, on `claude/data-routing`, for review)
+
+| | |
+|---|---|
+| Dexter +500 cfs from 16:00: the dam's control row; Harrisburg and Jasper dashed with one note each; Eugene listed as off screen | ![](whatif-compare.png) |
+| Foster +500 cfs (Santiam, rough): Waterloo, Jefferson, Salem in the row (no Santiam gauge panels on Compare) | ![](whatif-compare-santiam.png) |
+| Phone | ![](whatif-compare-phone.png) |
+
+- **"What if"** appears on dams whose paths are modelled (js/routing.js): Lookout Point / Dexter, Fall Creek; Cottage Grove / Dorena, Cougar / Blue River and the Santiam (Big Cliff / Foster, with Detroit / Green Peter through them) marked "rough". It is not offered on Hills Creek or Fern Ridge.
+- **One control row:** ± (change by) or = (new release) cfs, from an hour, ramped at the published limits (js/gate-context.js rampTime through the gauge rating, including the daily caps), ✕ to close. Not remembered.
+- **River panels below the dam:** one faint dashed line (latest flow + routed change; stage for stage-only gauges) and one note, "what-if +500 cfs · +0.30 ft by 20:00".
+  - Affected gauges not on screen are listed in the control row.
+- Mock data: Eugene / Vida / Coburg have no data in the mock, so no line there.
 
 ## Schedule: twice-weekly issue (branch `claude/ui-schedule-weekly`, for review)
 
@@ -774,3 +787,12 @@ ratings, so judge the look, not the numbers.
   "Next 72 h · rain on snow: +1.4 in melt ≈ 3,200 af", with only the key number coloured.
 - **Melt:** the USACE rain-on-snow equation, less the pack's liquid-water holding (5% of SWE). The late-Nov
   McKenzie case gives 0.85 in (observed 0.7–0.9 in).
+
+## Overview tab order and Compare first visit (claude/ui-order-defaults)
+- `overview-tab-order-desktop.png` — Overview project tabs (and board rows) in the owner order LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS. Other pages keep the basin order.
+- `compare-first-visit-desktop.png` — Compare with no `?s=` and nothing stored: all 13 dams on, no river gauges. Bookmarks and stored selections still win.
+
+## Fish page mockup (claude/ui-fish, rendered from claude/data-fish data)
+- `fish-desktop.png` (jacks and mini-jacks folded under their adult rows as small sub-values): Willamette Falls species table showing to date, 10-yr average to date, % of average (green ≥ 110 %, amber < 75 %), and monthly bars against the 10-yr avg tick and min–max range. Below the table, the selected species gets its cumulative chart (with last year, the 10-yr avg and the 10-yr band) and its annual counts since 1971 (the dashed bar is this year, partial). Dam traps: Foster to the latest sheet month vs 2018–2025 to the same month (complete sheets only), plus ODFW's printed cumulative; Minto's latest two year-to-date snapshots.
+- `fish-coho-desktop.png`: the same panel with Coho selected.
+- `fish-phone.png`: on phones the average columns are hidden so the % column fits.

@@ -1,47 +1,50 @@
 {
  "brief": {
-  "day": "2026-12-10",
-  "at": 1796939121206
+  "day": "2026-12-11",
+  "at": 1796997627146
  },
  "net:BLU": {
   "active": true,
-  "sign": -1,
-  "t": 1796936400000,
-  "at": 1796936431569,
-  "net": -113,
-  "in": 382,
-  "out": 495
+  "sign": 1,
+  "t": 1796965200000,
+  "at": 1796965223804,
+  "net": 150,
+  "in": 649,
+  "out": 499
  },
  "poolfc:DOR": {
   "active": false,
   "dir": "above",
-  "t": 1797005700000,
-  "at": 1796939121206,
+  "t": 1797039000000,
+  "at": 1796954355447,
   "target": 770.5,
-  "lead": 19,
+  "lead": 24,
+  "band": true
+ },
+ "poolfc:GPR": {
+  "active": true,
+  "dir": "below",
+  "t": 1797066600000,
+  "at": 1796945427115,
+  "target": 780,
+  "lead": 34,
   "band": true
  },
  "rain:Coast Fork / Row River": {
-  "active": true,
-  "at": 1796886027247,
-  "next24": 1,
-  "next72": 1.43
+  "active": false,
+  "at": 1796886027247
  },
  "rain:Long Tom": {
   "active": false,
   "at": 1796882427243
  },
  "rain:McKenzie": {
-  "active": true,
-  "at": 1796738438340,
-  "next24": 0.37,
-  "next72": 2.07
+  "active": false,
+  "at": 1796738438340
  },
  "rain:Middle Fork Willamette": {
-  "active": true,
-  "at": 1796794224444,
-  "next24": 0,
-  "next72": 2.1
+  "active": false,
+  "at": 1796794224444
  },
  "rain:North Santiam": {
   "active": true,
@@ -50,10 +53,8 @@
   "next72": 2.22
  },
  "rain:South Santiam": {
-  "active": true,
-  "at": 1796695234097,
-  "next24": 0.92,
-  "next72": 2.07
+  "active": false,
+  "at": 1796695234097
  },
  "release:BCL": {
   "t": 1796810400000,
@@ -62,10 +63,10 @@
   "to": 2006
  },
  "release:DET": {
-  "t": 1796842800000,
-  "at": 1796843721218,
-  "from": 2242,
-  "to": 1380
+  "t": 1796986800000,
+  "at": 1796986830038,
+  "from": 1380,
+  "to": 1663
  },
  "release:GPR": {
   "t": 1796940000000,

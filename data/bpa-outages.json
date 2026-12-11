@@ -1,7 +1,7 @@
 {
- "fetchedAt": "2026-12-10T08:10:37.954Z",
+ "fetchedAt": "2026-12-11T01:54:25.387Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 270,
+ "rowsParsed": 251,
  "errors": [],
  "items": [
   {
@@ -15,6 +15,18 @@
    "cause": "Maintenance",
    "district": "WEN",
    "id": "236313"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Grand Coulee-Nilles Corner section of Grand Coulee-Foster Creek No 1 115kV line",
+   "kv": 115,
+   "out": "2026-12-08T16:11:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Maintenance",
+   "district": "WEN",
+   "id": "236340"
   },
   {
    "table": "Transmission Line Interruptions",
@@ -75,18 +87,6 @@
    "cause": "Forced",
    "district": "EUG",
    "id": "236263"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Delta-River Road (EWEB) 115kV line",
-   "kv": 115,
-   "out": "2026-11-30T16:02:00.000Z",
-   "in": "2026-12-01T19:04:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Maintenance",
-   "district": "EUG",
-   "id": "236249"
   },
   {
    "table": "Transmission Line Interruptions",
