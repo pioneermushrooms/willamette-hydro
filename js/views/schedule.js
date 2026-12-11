@@ -220,6 +220,7 @@
     }).join('');
     // Grouped by what it is for ("Albany minimum 4,500 cfs (day 2)"), each dam once with its reason.
     var groups = [];
+    sup = sup.slice().sort(function (a, c) { return (c.cfs || 0) - (a.cfs || 0); });
     sup.forEach(function (x) { var k = (x.for || '').replace(/ \(routed\)/, ''), g = groups.filter(function (q) { return q.k === k; })[0]; if (!g) groups.push(g = { k: k, xs: [] }); g.xs.push(x); });
     var list = sup.length ? groups.map(function (g) {
       return (g.k ? '<p class="sc3-for">For the ' + esc(g.k) + ':</p>' : '') + '<ul class="sc3-sup">' + g.xs.map(function (x) { return '<li><b>' + esc(x.name) + '</b> <span class="mono up">+' + fmt(x.cfs) + ' cfs</span> <span class="hint">' + esc(x.why) + '</span></li>'; }).join('') + '</ul>';
@@ -230,7 +231,7 @@
   function exploreHTML() {
     var M = MS(); if (!M) return '';
     var opt = function (o, cur) { return '<option value="' + esc(o.id) + '" title="' + esc(o.hint) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.label) + '</option>'; };
-    return '<span class="sc3-explore"><label>Explore <select data-cfg="mainstemPriority" title="' + esc(COST) + '">' + M.priorities.map(function (o) { return opt(o, cfg.mainstemPriority); }).join('') + '</select></label>' +
+    return '<span class="sc3-explore"><span class="sc3-exl">Explore</span><select data-cfg="mainstemPriority" aria-label="Mainstem priority" title="' + esc(COST) + '">' + M.priorities.map(function (o) { return opt(o, cfg.mainstemPriority); }).join('') + '</select>' +
       '<select data-cfg="protectMode" aria-label="Lookout Point">' + M.protect.map(function (o) { return opt(o, cfg.protectMode); }).join('') + '</select>' +
       '<button type="button" class="btn small" data-sc2="explore">Run</button></span>';
   }

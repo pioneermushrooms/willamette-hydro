@@ -2957,8 +2957,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const sv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), IN = require('./js/schedule-inputs.js');
   check(/routed: true, mainstemPriority: 'standard', protectMode: 'strict' \};/.test(sv) && IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' &&
     /h \+= mainstemHTML\(b, key\);/.test(sv) && /x\.routed\.slice\(0, 4\)/.test(sv) && />For the ' \+ esc\(g\.k\) \+ ':</.test(sv) && /data-cfg="mainstemPriority"/.test(sv) && /data-cfg="protectMode"/.test(sv) && /data-sc2="explore"/.test(sv) &&
-    /Exploration: /.test(sv) && /Not the issued schedule\./.test(sv) && /set\.priority === D\.mainstemPriority && set\.protect === D\.protectMode/.test(sv),
-    'schedule tab: Salem / Albany routed daily means vs the minimum (low days amber), the dams supplying a shortfall grouped by what it is for with each one\'s reason, an Explore control (priority + Lookout Point mode, default standard + strict) that re-runs live, results with other settings labelled an exploration');
+    /Exploration: /.test(sv) && /Not the issued schedule\./.test(sv) && /sup\.slice\(\)\.sort\(function \(a, c\) \{ return \(c\.cfs \|\| 0\) - \(a\.cfs \|\| 0\); \}\)/.test(sv) && /class="sc3-exl">Explore</.test(sv) && /\.sc3-explore select \{[^}]*height: 28px; min-height: 0/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')) && /set\.priority === D\.mainstemPriority && set\.protect === D\.protectMode/.test(sv),
+    'schedule tab: Salem / Albany routed daily means vs the minimum (low days amber), the dams supplying a shortfall grouped by what it is for, largest cfs first, with each one\'s reason, an Explore control (priority + Lookout Point mode, default standard + strict) that re-runs live, results with other settings labelled an exploration');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
