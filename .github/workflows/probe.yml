@@ -1,4 +1,4 @@
-name: probe (temporary) fish samples
+name: probe (temporary) fish backfill
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -7,17 +7,16 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y -q poppler-utils >/dev/null 2>&1; pdftotext -v 2>&1 | head -1
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: sudo apt-get install -y -q poppler-utils >/dev/null
+      - run: node scripts/fish-fetch.js dart $(seq 2000 2026)
+      - run: node scripts/fish-fetch.js foster
+      - run: node scripts/fish-fetch.js minto
+      - run: node scripts/fish-fetch.js wfannual
       - run: |
-          H='-s -L --retry 2 -m 60 -A Mozilla/5.0'; D=tmp/fish-samples; mkdir -p $D
-          curl $H https://myodfw.com/fish-counts-foster-dam -o $D/foster.html
-          curl $H https://myodfw.com/minto-fish-facility-counts -o $D/minto.html
-          curl $H https://myodfw.com/willamette-falls-fish-counts -o $D/wff.html
-          i=0; for u in $(grep -oE 'href="[^"]+\.pdf"' $D/foster.html | sed 's/href="//;s/"$//' | sed -n '1p;2p;10p;11p;12p;14p;30p'); do i=$((i+1)); curl $H -o $D/foster$i.pdf "$u"; echo "$i $u" >> $D/foster-urls.txt; pdftotext -layout $D/foster$i.pdf $D/foster$i.txt; pdftotext -bbox $D/foster$i.pdf $D/foster$i.bbox.html; done
-          curl $H -o $D/wfannual.pdf "https://myodfw.com/sites/default/files/2025-10/WF_annual_counts_1971-2024.pdf"; pdftotext -layout $D/wfannual.pdf $D/wfannual.txt
-          for y in 2010 2016 2020 2024 2025 2026; do curl $H -o $D/dart$y.csv "https://www.cbr.washington.edu/dart/cs/php/rpt/adult_daily.php?sc=1&outputFormat=csv&year=$y&proj=WFF&span=no&startdate=1/1&enddate=12/31&run="; done
-          rm -f $D/*.pdf; ls -la $D
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add $D && git commit -qm "Fish samples (probe, temporary)" && git push
+          ls -la data/fish; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add data/fish && git commit -qm "Fish counts backfill (probe)" && git pull --rebase && git push

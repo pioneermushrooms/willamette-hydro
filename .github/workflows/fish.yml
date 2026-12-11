@@ -1,0 +1,48 @@
+name: Fish counts
+# Willamette Falls daily counts (DART) every day; Foster Dam and Minto (ODFW) on Mondays; the Willamette Falls annual
+# sheet (ODFW) on the 1st. Data -> data/fish/ (scripts/fish-fetch.js). Commits to main.
+on:
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'dart | foster | minto | wfannual | all'
+        default: 'all'
+permissions:
+  contents: write
+concurrency:
+  group: fish
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Fetch
+        env:
+          WHAT: ${{ github.event.inputs.what || 'scheduled' }}
+        run: |
+          set -e
+          run() { node scripts/fish-fetch.js "$@" || echo "::warning::fish-fetch $1 failed"; }
+          dow=$(TZ=America/Los_Angeles date +%u); dom=$(TZ=America/Los_Angeles date +%d)
+          case "$WHAT" in dart|all|scheduled) run dart ;; esac
+          if [ "$WHAT" = foster ] || [ "$WHAT" = minto ] || [ "$WHAT" = all ] || [ "$dow" = 1 ]; then
+            sudo apt-get install -y -q poppler-utils >/dev/null
+            case "$WHAT" in minto) ;; *) run foster ;; esac
+            case "$WHAT" in foster) ;; *) run minto ;; esac
+          fi
+          if [ "$WHAT" = wfannual ] || [ "$WHAT" = all ] || [ "$dom" = 01 ] || [ ! -f data/fish/wf-annual.json ]; then
+            command -v pdftotext >/dev/null || sudo apt-get install -y -q poppler-utils >/dev/null
+            run wfannual
+          fi
+      - name: Commit
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add data/fish
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Update fish counts"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done; exit 1
