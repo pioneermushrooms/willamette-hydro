@@ -2646,7 +2646,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const bcfg = Object.assign({}, cfg, { brief: Object.assign({}, cfg.brief, { sections: ['rain', 'crests'] }) });
   const bm = BR.build({ out: {}, elev: {}, targets: {}, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.2, next24: 1.4 } }, rainChange: { McKenzie: { h24: { dDay: 0.7 } } },
     crests: [{ id: 'willamette-harrisburg', name: 'Harrisburg', stage: 14.1, units: 'ft', t: t0 + 40 * HR, category: 'action' }], crestPrev: { 'willamette-harrisburg': { prevStage: 13.2 } }, state: {} }, bcfg, t0, names, { eff: AL.eff, localArea: W.localArea });
-  check(/McK 0\.2\/1\.4 \(\+0\.7 since yesterday\)/.test(bm.message) && /Harrisburg 14\.1 ft \w+ \(action, was 13\.2\)/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
+  check(/McK 0\.2\/1\.4 \(forecast \+0\.7 since yesterday\)/.test(bm.message) && /Harrisburg 14\.1 ft \w+ \(action, was 13\.2\)/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
   // NWRFC: latest vs previous issuance
   const ln = (i, f) => ({ c: 'FOS', lid: 'FOSO3', i, f });
   const vi = AR.vintages([ln('2026-12-09T22:29:00Z', [[6, 3000], [30, 3800], [54, 3500]]), ln('2026-12-10T23:33:00Z', [[6, 4200], [30, 6281], [54, 5000], [78, 4000]])]).FOS;
@@ -3001,10 +3001,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     { gauges: { HARO3: [{ issued: 1, t: now, stage: 13.2 }, { issued: 2, t: now + HR, stage: 14.1 }], JASO3: [{ issued: 1, t: now, stage: 9 }, { issued: 2, t: now, stage: 9.05 }] } });
   const ser = { t: [], p: [] }; for (let h = -2; h <= 48; h++) { ser.t.push(now + h * HR); ser.p.push(h > 0 && h <= 24 ? 0.05 : 0); }
   const gh = G.rainGhost('DET', now, now + 48 * HR, now), rd = G.rainDelta(['DET'], { DET: ser }, 24, null, now), ip = G.inflowPrev('DET');
-  check(gh && gh.t.length === 48 && gh.v.filter((x) => x > 0).length === 24 && gh.v[0] === 0.02 && G.rainGhost('FOS', now, now + 48 * HR, now) === null && rd && Math.abs(rd.d - 0.72) < 1e-9 && G.rainTag(rd) === '+0.7 in vs yesterday' && G.rainTag({ d: 0.05 }) === '' && G.rainTag(null) === '' &&
-    ip && ip.prev.t.length === 2 && G.inflowTag(ip) === '+2,479 cfs vs previous run' && G.inflowTag(G.inflowPrev('FOS')) === '' &&
-    G.crestWas(G.crest('HARO3')) === '(was 13.2 ft)' && G.crestWas(G.crest('JASO3')) === '' && G.crest('NONE') === null,
-    'vintage: yesterday\'s rain forecast per basin for the same hours, "+0.7 in vs yesterday" (hidden under 0.1 in), previous NWRFC run with "+2,479 cfs vs previous run" (≥ 100 cfs), "(was 13.2 ft)" when the crest moved ≥ 0.1 ft');
+  check(gh && gh.t.length === 48 && gh.v.filter((x) => x > 0).length === 24 && gh.v[0] === 0.02 && G.rainGhost('FOS', now, now + 48 * HR, now) === null && rd && Math.abs(rd.d - 0.72) < 1e-9 && G.rainTag(rd, 'was') === 'forecast was 0.48 in yesterday' && G.rainTag(rd, 'short') === 'fcst was 0.48' && G.rainTag(rd, 'move') === 'forecast raised 0.48 → 1.20 in' && G.rainTag({ d: -0.3, now: 0.2, was: 0.5 }, 'move') === 'forecast lowered 0.50 → 0.20 in' && G.rainTag({ d: 0.05, now: 1, was: 0.95 }) === '' && G.rainTag(null) === '' &&
+    ip && ip.prev.t.length === 2 && G.inflowTag(ip) === 'NWRFC forecast raised +2,479 cfs vs previous run' && G.inflowTag(G.inflowPrev('FOS')) === '' &&
+    G.crestWas(G.crest('HARO3')) === '(forecast was 13.2 ft)' && G.crestWas(G.crest('JASO3')) === '' && G.crest('NONE') === null,
+    'vintage: worded as a forecast revision — "forecast was 0.48 in yesterday", "fcst was 0.48", "forecast raised 0.48 → 1.20 in" (hidden under 0.1 in), "NWRFC forecast raised +2,479 cfs vs previous run" (≥ 100 cfs), "(forecast was 13.2 ft)" when the crest moved ≥ 0.1 ft');
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   check(/sd = withVintage\(def, sd, M\);/.test(app) && /cls: 'st-a st-ghost', bars: true, fc: true, ghost: true/.test(app) && /cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true/.test(app) && /return !l\.ghost && \(ahead \? l\.fc : !l\.fc\)/.test(app) &&
     /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&

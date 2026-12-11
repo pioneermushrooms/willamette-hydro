@@ -361,8 +361,8 @@
       o['in'] = { text: fmt(vi) }; o.out = { text: fmt(vo) }; o.net = { text: vi != null && vo != null ? signed(vi - vo, 0) : '—', cls: vi != null && vo != null ? (vi - vo > 0 ? 'up' : vi - vo < 0 ? 'dn' : '') : '' };
       var f24 = S.fc && S.fc.t.length > 24 ? S.fc.v[24] : null;
       o.fc = { text: fmt(f24, 1) };
-      var rtag = t == null && H.fcstGhost ? H.fcstGhost.rainTag(S.rainD) : '';
-      o.rain = { text: t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + '→' + fmt(sumOver(S.rain, now, now + DAY), 2) + (rtag ? ' (' + rtag.replace(' in vs yesterday', ' vs yest.') + ')' : '') : fmt(valAt(S.rain, t, HOUR), 2) + '/h', cls: rtag ? 'vt' : '' };
+      var rtag = t == null && H.fcstGhost ? H.fcstGhost.rainTag(S.rainD, 'short') : '';
+      o.rain = { text: t == null ? fmt(sumOver(S.rain, now - DAY, now), 2) + '→' + fmt(sumOver(S.rain, now, now + DAY), 2) + (rtag ? ' (' + rtag + ')' : '') : fmt(valAt(S.rain, t, HOUR), 2) + '/h', cls: rtag ? 'vt' : '' };
     } else {
       var fv = at(S.main), f0 = S.main ? valAt(S.main, (t == null ? now : t) - DAY, 3 * HOUR) : null;
       o.flow = { text: fmt(fv, S.mainDec) }; o.d24 = { text: fv != null && f0 != null ? signed(fv - f0, S.mainDec) : '—' };
@@ -439,7 +439,7 @@
       '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
       '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button>' +
       '<button type="button" class="chip small" data-cp-fit aria-pressed="' + st.fit + '" title="Charts fill the window, no scrolling">Fit window</button></div></div>' +
-      '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span><span><i class="lg-riv"></i>River flow</span>' +
+      '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span>' + (H.fcstGhost ? '<span><i class="lg-rain-gh"></i>yesterday’s rain forecast</span>' : '') + '<span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
       '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span>' +
       '<button type="button" class="cp-kiosk-btn" data-cp-kiosk aria-pressed="' + st.kiosk + '" title="' + (st.kiosk ? 'Show the controls (Esc)' : 'Full screen, charts only (F11 also works)') + '">⛶</button></p>' +

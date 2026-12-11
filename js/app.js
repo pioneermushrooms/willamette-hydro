@@ -597,8 +597,8 @@
   function rainVintage() {
     var G = H.fcstGhost, W = H.weather;
     if (!G || !W || !state.wx || !state.wx.basins) return '';
-    var codes = Object.keys(state.wx.basins), rd = G.rainDelta(codes, state.wx.basins, 24, W.localArea), tag = G.rainTag(rd);
-    return tag ? '<div class="bal-s"><span class="vt-tag" title="' + esc('Next 24 h over the basin: ' + inch(rd.now) + ' in now, ' + inch(rd.was) + ' in in the forecast of ' + stamp(rd.at)) + '">' + esc(tag) + '</span></div>' : '';
+    var codes = Object.keys(state.wx.basins), rd = G.rainDelta(codes, state.wx.basins, 24, W.localArea), tag = G.rainTag(rd, 'move');
+    return tag ? '<div class="bal-s vt-line" title="' + esc('Rain forecast for the next 24 h over the basin, revised since the forecast issued ' + stamp(rd.at) + ': ' + inch(rd.was) + ' → ' + inch(rd.now) + ' in') + '">next 24 h ' + esc(tag) + '</div>' : '';
   }
   // Basin rain (a column of the basin balance card): rain expected over the whole basin, next 24 h, with the
   // 72 h / 96 h totals and the past 24 h beneath, and one weather icon for the next 24 h (js/weather.js basinOutlook).
@@ -1079,7 +1079,7 @@
   }
 
   // Flood block for a river card (full=false) or the details panel (full=true).
-  // " (was 13.2 ft)" when the NWS crest moved ≥ 0.1 ft since the previous issuance (js/fcstghost.js), else ''.
+  // " (forecast was 13.2 ft)" when the NWS crest moved ≥ 0.1 ft since the previous issuance (js/fcstghost.js), else ''.
   function crestWasHTML(s) {
     var G = H.fcstGhost, c = G ? G.crest(s.id) : null, w = G ? G.crestWas(c) : '';
     return w ? ' <span class="vt-tag" title="' + esc('Previous NWS forecast crest ' + fmt(c.prevStage, 2) + ' ft' + (c.prevT ? ' at ' + stamp(c.prevT) : '') + (c.prevIssued ? ', issued ' + stamp(c.prevIssued) : '')) + '">' + esc(w) + '</span>' : '';
@@ -3003,10 +3003,10 @@
       var gh = G.rainGhost(e.code, Math.max(now, M.start), M.end, now);
       var cur = sd.lines.filter(function (l) { return l.bars && !l.ghost; }), ser = { t: [], p: [] };
       cur.forEach(function (l) { ser.t = ser.t.concat(l.t); ser.p = ser.p.concat(l.v); });
-      var rd = G.rainDelta([e.code], (function () { var o = {}; o[e.code] = ser; return o; })(), 24, null, now), tag = G.rainTag(rd);
+      var rd = G.rainDelta([e.code], (function () { var o = {}; o[e.code] = ser; return o; })(), 24, null, now), tag = G.rainTag(rd, 'was');
       if (!gh && !tag) return sd;
       return Object.assign({}, sd, { lines: (gh ? [{ label: 'Yesterday’s forecast', t: gh.t, v: gh.v, cls: 'st-a st-ghost', bars: true, fc: true, ghost: true }] : []).concat(sd.lines),
-        vtag: tag, vtip: rd ? 'Next 24 h: ' + fmt(rd.now, 2) + ' in now, ' + fmt(rd.was, 2) + ' in in the forecast of ' + stamp(rd.at) : '' });
+        vtag: tag, vtip: rd ? 'The rain forecast for the next 24 h changed: ' + fmt(rd.was, 2) + ' in in the forecast issued ' + stamp(rd.at) + ', ' + fmt(rd.now, 2) + ' in now. Faint bars: that earlier forecast.' : '' });
     }
     if (def.key === 'flows') {
       var nw = sd.lines.filter(function (l) { return l.fc && /NWRFC/.test(l.label); })[0], ip = nw ? G.inflowPrev(e.code) : null;

@@ -815,7 +815,7 @@ ratings, so judge the look, not the numbers.
 
 ## How the forecast moved (claude/ui-alerts-rise, forecast archive from claude/data-forecast-vintages)
 - Storm mock: today's basin forecast is 1.80 in over the next 24 h; yesterday's forecast for the same hours was 0.49 in. NWRFC's Detroit peak rose from 2,800 to 4,500 cfs between runs.
-- `vintage-strips-{desktop,phone}.png`: on the trend card, yesterday's rain forecast sits as faint bars behind today's, with "+1.3 in vs yesterday" beside "Next 24 h". The previous NWRFC run is dotted beside the current one, with "+1,700 cfs vs previous run". Neither is read out at the cursor.
-- `vintage-balance-{desktop,phone}.png`: the Overview basin-balance rain column adds "+1.3 in vs yesterday" (shown when the change is 0.1 in or more).
-- `vintage-compare-{desktop,phone}.png`: faint ghost bars in each Compare rain strip; the Rain 24 h cell reads "0.00→1.80 (+1.3 vs yest.)".
-- Crests: the NWS "Forecast peak (7 d)" line on a river gauge adds "(was 13.2 ft)" when the crest moved 0.1 ft or more since the previous issuance (checked offline; no NWPS mock).
+- `vintage-strips-{desktop,phone}.png`: on the trend card, yesterday’s rain forecast shows as faint bars (keyed "Yesterday’s forecast"), with "Next 24 h 1.80 in · forecast was 0.49 in yesterday". The previous NWRFC run is dotted, tagged "NWRFC forecast raised +1,700 cfs vs previous run". Neither is read out at the cursor.
+- `vintage-balance-{desktop,phone}.png`: the basin-balance rain column adds "next 24 h forecast raised 0.49 → 1.80 in".
+- `vintage-compare-{desktop,phone}.png`: faint bars plus a legend entry "yesterday’s rain forecast"; the cell reads "0.00→1.80 (fcst was 0.49)".
+- Crests: the NWS "Forecast peak (7 d)" line on a river gauge adds "(forecast was 13.2 ft)" when the crest moved 0.1 ft or more since the previous issuance (checked offline; no NWPS mock).

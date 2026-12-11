@@ -47,8 +47,17 @@
     return c && c.dDay != null ? { d: c.dDay, now: c.now, was: c.dayAgo, at: c.dayAgoAt, hours: hours } : null;
   }
   function sgn(v, d) { var r = Math.pow(10, d), x = Math.round(Math.abs(v) * r) / r; return (v > 0 ? '+' : '−') + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  // "+0.7 in vs yesterday" (|Δ| ≥ 0.1 in), else ''.
-  function rainTag(r) { return r && Math.abs(r.d) >= MIN_IN ? sgn(r.d, 1) + ' in vs yesterday' : ''; }
+  // Wording of a rain-forecast change (only when it moved ≥ 0.1 in; else ''), always naming it the FORECAST:
+  //   'was'   -> "forecast was 0.49 in yesterday"          (beside "Next 24 h 1.80 in")
+  //   'short' -> "fcst was 0.49"                            (Compare cell "0.00→1.80 (fcst was 0.49)")
+  //   'move'  -> "forecast raised 0.49 → 1.80 in"           (Overview, a line of its own)
+  function rainTag(r, form) {
+    if (!r || r.was == null || Math.abs(r.d) < MIN_IN) return '';
+    var w = r.was.toFixed(2), n = r.now.toFixed(2);
+    if (form === 'short') return 'fcst was ' + w;
+    if (form === 'move') return 'forecast ' + (r.d > 0 ? 'raised ' : 'lowered ') + w + ' → ' + n + ' in';
+    return 'forecast was ' + w + ' in yesterday';
+  }
 
   // NWRFC previous issuance for a project: { prev: { t, v }, issued, prevIssued, d } (d = change of the peak over the
   // hours both issuances cover), or null.
@@ -57,13 +66,13 @@
     if (!p || !p.prev || !p.prev.length) return null;
     return { prev: { t: p.prev.map(function (x) { return x[0]; }), v: p.prev.map(function (x) { return x[1]; }) }, issued: p.issued, prevIssued: p.prevIssued, d: p.dPeak == null ? null : p.dPeak, peak: p.peak, prevPeak: p.prevPeak };
   }
-  // "+2,479 cfs vs previous run" (|Δ| ≥ 100 cfs), else ''.
-  function inflowTag(r) { return r && r.d != null && Math.abs(r.d) >= MIN_CFS ? sgn(r.d, 0) + ' cfs vs previous run' : ''; }
+  // "NWRFC forecast raised +2,479 cfs vs previous run" (|Δ| ≥ 100 cfs), else ''.
+  function inflowTag(r) { return r && r.d != null && Math.abs(r.d) >= MIN_CFS ? 'NWRFC forecast ' + (r.d > 0 ? 'raised ' : 'lowered ') + sgn(r.d, 0) + ' cfs vs previous run' : ''; }
 
   // NWS crest now vs the previous issuance for a station: { stage, t, prevStage, dStage, … } or null.
   function crest(id) { var fv = FV(); return fv && st.crests ? fv.crestChange(st.crests, id) : null; }
-  // "(was 13.2 ft)" when the crest moved ≥ 0.1 ft since the previous issuance, else ''.
-  function crestWas(c) { return c && c.prevStage != null && c.dStage != null && Math.abs(c.dStage) >= MIN_FT ? '(was ' + c.prevStage.toFixed(1) + ' ft)' : ''; }
+  // "(forecast was 13.2 ft)" when the crest moved ≥ 0.1 ft since the previous issuance, else ''.
+  function crestWas(c) { return c && c.prevStage != null && c.dStage != null && Math.abs(c.dStage) >= MIN_FT ? '(forecast was ' + c.prevStage.toFixed(1) + ' ft)' : ''; }
 
   var api = { load: load, set: set, rainGhost: rainGhost, rainDelta: rainDelta, rainTag: rainTag, inflowPrev: inflowPrev, inflowTag: inflowTag, crest: crest, crestWas: crestWas, _st: st };
   H.fcstGhost = api;

@@ -2579,3 +2579,5 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .vt-tag { font: 500 11px var(--mono); color: var(--text-2); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .cp-rain-gh { fill: var(--text-2); opacity: 0.22; }
 [data-cv].vt { white-space: nowrap; }
+.cp-legend .lg-rain-gh { border-top: 7px solid var(--text-2); width: 7px; opacity: 0.4; }
+.bal-s.vt-line { color: var(--text-2); font-size: 11.5px; }
