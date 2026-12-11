@@ -15,7 +15,7 @@
   H.views = H.views || {};
   var TZ = 'America/Los_Angeles', HOUR = 3600 * 1000;
 
-  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10 };
+  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10, routed: true, mainstemPriority: 'standard', protectMode: 'strict' };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
   var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {}, scores: null };
@@ -192,9 +192,49 @@
       return '<span class="sc3-bp' + (riskOf(x) ? ' risk' : '') + '">' + esc(x.name.replace(/^(Willamette at|Middle Fork at|Coast Fork near|McKenzie near|North Santiam at|Santiam at) /, '')) + ' ' + fmt(x.projected) + (x.minimum ? ' <span class="hint">min ' + fmt(x.minimum) + '</span>' : '') + (x.flag ? ' <span class="badge ' + (riskOf(x) ? 'warn' : 'plain') + '">' + esc(x.flag) + '</span>' : '') + '</span>';
     }).join(' · ');
     if (river) h += '<p class="sc3-basin"><b>Rivers once today’s releases arrive, cfs:</b> ' + river + '</p>';
+    h += mainstemHTML(b, key);
     if ((b.notes || []).length) h += '<ul class="sc3-notes">' + b.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
     return h;
   }
+
+  // ---- Salem / Albany (basin-wide schedule; js/schedule-engine.js basin.points[].routed, basin.supply, basin.settings) ----
+  var MS = function () { return H.scheduleInputs && H.scheduleInputs.MAINSTEM; };
+  // The settings a schedule was built with, when they differ from the defaults: "Exploration: Mainstem first · LOP fall".
+  function settingsTag(set) {
+    var M = MS(); if (!set || !M) return '';
+    var D = M.DEFAULTS, lab = function (list, id) { var x = list.filter(function (o) { return o.id === id; })[0]; return x ? x.label.replace(/ \(default\)$/, '') : id; };
+    if (set.priority === D.mainstemPriority && set.protect === D.protectMode && set.routed === D.routed) return '';
+    return '<span class="badge warn sc3-expl" title="Built with settings other than the issued schedule’s">Exploration: ' + esc(lab(M.priorities, set.priority) + ' · ' + (set.protect === 'fall' ? 'LOP fall water only' : 'LOP at target')) + '</span>';
+  }
+  // Routed daily means at Albany / Salem against the minimum, and the dams supplying the shortfall with why.
+  function mainstemHTML(b, key) {
+    var pts = (b.points || []).filter(function (x) { return x.routed && x.routed.length && (x.id === 'albany' || x.id === 'salem'); });
+    var sup = b.supply || [];
+    if (!pts.length && !sup.length) return '';
+    var rows = pts.map(function (x) {
+      var days = x.routed.slice(0, 4).map(function (v, i) {
+        var low = x.minimum && v < x.minimum;
+        return '<span class="sc3-md' + (low ? ' low' : '') + '" title="' + esc((i === 0 ? 'Today (mostly flow already on its way)' : 'Day ' + i) + ': ' + fmt(v) + ' cfs daily mean' + (x.minimum ? (low ? ', below' : ', above') + ' the ' + fmt(x.minimum) + ' cfs minimum' : '')) + '">' + (i === 0 ? 'today' : '+' + i + 'd') + ' <b>' + fmt(v) + '</b></span>';
+      }).join('');
+      return '<div class="sc3-ms"><b>' + esc(x.id === 'albany' ? 'Albany' : 'Salem') + '</b> <span class="hint">routed daily mean' + (x.minimum ? ', min ' + fmt(x.minimum) : '') + '</span> ' + days + '</div>';
+    }).join('');
+    // Grouped by what it is for ("Albany minimum 4,500 cfs (day 2)"), each dam once with its reason.
+    var groups = [];
+    sup.forEach(function (x) { var k = (x.for || '').replace(/ \(routed\)/, ''), g = groups.filter(function (q) { return q.k === k; })[0]; if (!g) groups.push(g = { k: k, xs: [] }); g.xs.push(x); });
+    var list = sup.length ? groups.map(function (g) {
+      return (g.k ? '<p class="sc3-for">For the ' + esc(g.k) + ':</p>' : '') + '<ul class="sc3-sup">' + g.xs.map(function (x) { return '<li><b>' + esc(x.name) + '</b> <span class="mono up">+' + fmt(x.cfs) + ' cfs</span> <span class="hint">' + esc(x.why) + '</span></li>'; }).join('') + '</ul>';
+    }).join('') : '<p class="hint sc3-sup0">No extra release needed for Salem / Albany.</p>';
+    return '<div class="sc3-main"><div class="sc3-mh"><b>Salem / Albany</b>' + settingsTag(b.settings) + (key === 'i' ? exploreHTML() : '') + '</div>' + rows + list + '</div>';
+  }
+  // Explore: re-run with another mainstem priority / Lookout Point mode (the result opens below as an exploration).
+  function exploreHTML() {
+    var M = MS(); if (!M) return '';
+    var opt = function (o, cur) { return '<option value="' + esc(o.id) + '" title="' + esc(o.hint) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.label) + '</option>'; };
+    return '<span class="sc3-explore"><label>Explore <select data-cfg="mainstemPriority" title="' + esc(COST) + '">' + M.priorities.map(function (o) { return opt(o, cfg.mainstemPriority); }).join('') + '</select></label>' +
+      '<select data-cfg="protectMode" aria-label="Lookout Point">' + M.protect.map(function (o) { return opt(o, cfg.protectMode); }).join('') + '</select>' +
+      '<button type="button" class="btn small" data-sc2="explore">Run</button></span>';
+  }
+  var COST = 'Last 12 years, Albany minimum met / total pool miss vs today:\nStandard 90.5 % / +9.9 ft\nPools first ~86 % / +2 ft\nMore mainstem ~94 % / +17 ft\nMainstem first ~97 %';
 
   // Header line for the 12:00 check (details per project are in each row).
   function checkLine(doc) {
@@ -256,7 +296,7 @@
         get: function (k) { if (k in mem) return mem[k]; try { var j = JSON.parse(localStorage.getItem('wvhd:' + k) || 'null'); return j && j.day === today() ? j.v : undefined; } catch (e) { return undefined; } },
         set: function (k, v) { mem[k] = v; try { localStorage.setItem('wvhd:' + k, JSON.stringify({ day: today(), v: v })); } catch (e) { /* full */ } } } }, cfg));
     }).then(function (inp) { st.live = { s: E.build(inp), at: Date.now() }; }, function (e) { st.live = { error: e.message || 'failed' }; })
-      .then(function () { st.liveBusy = false; render(); });
+      .then(function () { st.liveBusy = false; render(); if (st.explored) { var d = st.el.querySelector('details.sc2-sec[open]'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' }); } });
   }
 
   // ---- Backtest ------------------------------------------------------------------------------
@@ -322,7 +362,7 @@
     }
     h += '<p class="sc3-aid"><b>Planning aid</b>, not an operating schedule: from the targets, published minimum flows, the forecast and the river downstream. Verify with the USACE Reservoir Control Center. Click a row for its hourly steps and reasons.</p>';
     h += '<details class="sc2-sec"' + (st.live || st.liveBusy ? ' open' : '') + '><summary>Options · recompute from live data</summary>' + liveControls() +
-      (st.liveBusy ? '<p class="na loading">Gathering ratings, rule curves, targets, forecasts, river flows and 10 years of history…</p>' : st.live ? (st.live.error ? '<p class="na">' + esc(st.live.error) + '</p>' : '<p class="hint">Computed ' + esc(stamp(st.live.at)) + ' from ' + esc(stamp(st.live.s.t0)) + '.</p>' + summaryHTML(st.live.s, null, 'l')) : '') + '</details>';
+      (st.liveBusy ? '<p class="na loading">Gathering ratings, rule curves, targets, forecasts, river flows and 10 years of history…</p>' : st.live ? (st.live.error ? '<p class="na">' + esc(st.live.error) + '</p>' : '<p class="hint">Computed ' + esc(stamp(st.live.at)) + ' from ' + esc(stamp(st.live.s.t0)) + '.' + (settingsTag(st.live.s.basin && st.live.s.basin.settings) ? ' Not the issued schedule.' : '') + '</p>' + summaryHTML(st.live.s, null, 'l')) : '') + '</details>';
     h += methodsHTML();
     h += '<details class="sc2-sec"><summary>Backtest: last year, day by day</summary>' + backtestHTML() + '</details>';
     body.innerHTML = h;
@@ -355,7 +395,7 @@
       if (row) { toggleRow(row); return; }
       var b = e.target.closest && e.target.closest('[data-sc2]');
       if (!b) return;
-      if (b.getAttribute('data-sc2') === 'live') runLive();
+      if (b.getAttribute('data-sc2') === 'live' || b.getAttribute('data-sc2') === 'explore') { st.explored = b.getAttribute('data-sc2') === 'explore'; runLive(); }
     });
     st.el.addEventListener('keydown', function (e) {
       var row = e.target.closest && e.target.closest('[data-sc3-row]');

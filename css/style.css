@@ -2571,3 +2571,14 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .sc-table td.sc-score .sc-delta { font-size: 11px; color: var(--muted); }
 .sc-table td.sc-score.sc-bad .sc-delta { color: var(--amber); } .sc-table td.sc-score.sc-good .sc-delta { color: var(--ok); }
 .sc-table td.sc-score.sc-bad b, .sc-table td.sc-score.sc-good b { color: var(--text); }
+
+/* Schedule: Salem / Albany (routed daily means, supplying dams, explore) */
+.sc3-main { margin: 8px 0 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); font-size: 12.5px; }
+.sc3-mh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
+.sc3-explore { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 12px; }
+.sc3-explore select { max-width: 15em; }
+.sc3-ms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 2px 0; }
+.sc3-md { font: 11.5px var(--mono); color: var(--text-2); } .sc3-md b { color: var(--text); } .sc3-md.low b { color: var(--amber); }
+.sc3-sup { margin: 4px 0 0; padding-left: 16px; } .sc3-sup li { margin: 1px 0; } .sc3-sup0 { margin: 4px 0 0; }
+.sc3-expl { margin-left: 4px; }
+.sc3-for { margin: 5px 0 0; color: var(--text-2); }
