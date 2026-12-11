@@ -45,11 +45,26 @@ function ratingFrom(pairs) {
 }
 
 // ---- 2. Events --------------------------------------------------------------------------------------------------------
-const STEP = { '14150000': 200, '14151000': 150, '14153500': 100, '14155500': 150, '14159500': 150, '14162200': 100, '14152000': 200, '14157500': 150, '14162500': 200, '14165500': 200 };
+const STEP = { '14150000': 200, '14151000': 150, '14153500': 100, '14155500': 150, '14159500': 150, '14162200': 100, '14152000': 200, '14157500': 150, '14162500': 200, '14165500': 200,
+  '14181500': 200, '14183000': 250, '14187200': 200, '14187500': 200, '14166000': 300, '14171600': 400, '14174000': 400, '14189000': 300 };
+// Approximate river miles per reach (gauge to gauge, from USGS river-mile positions; ± a few miles). A reach's mean
+// travel time may not be shorter than distance / MAX_MPH: release steps that coincide with other changes otherwise
+// pull some fits to impossible speeds (Albany → Salem 0.5 h for 35 miles). Tributaries (no release steps) use the
+// distance at TRIB_MPH.
+const DIST = {
+  '14150000>14152000': 8, '14151000>14152000': 9, '14153500>14157500': 18, '14155500>14157500': 12, '14159500>14162500': 13, '14162200>14162500': 10,
+  '14162500>14165500': 41, '14165000>14165500': 6, '14152000>14166000': 34, '14157500>14166000': 30, '14165500>14166000': 21,
+  '14181500>14183000': 20, '14182500>14183000': 3, '14187200>14187500': 15, '14183000>14189000': 40, '14187500>14189000': 25,
+  '14188750>14189000': 10, '14188800>14189000': 12, '14166000>14171600': 29, '14170000>14171600': 22, '14171600>14174000': 13,
+  '14171000>14174000': 23, '14173500>14174000': 2, '14174000>14191000': 35, '14189000>14191000': 33, '14190500>14191000': 36
+};
+const MAX_MPH = 6, TRIB_MPH = 3;
+// Rough travel time (h) into each gauge: the first-pass guess, and the length of the event window.
+const GUESS = { '14152000': 2, '14157500': 6, '14162500': 3, '14165500': 8, '14166000': 9, '14183000': 3, '14187500': 2, '14189000': 8, '14171600': 12, '14174000': 4, '14191000': 10 };
 // Reaches with too few clean steps borrow a reach of similar length into the same gauge.
 const BORROW = { '14157500>14166000': '14152000>14166000' };
 const tol = (a) => Math.max(40, 0.04 * Math.abs(a));
-function windowFor(from, to) { return to === '14166000' ? 60 : to === '14165500' || to === '14158050' ? 48 : 42; }
+function windowFor(from, to) { return Math.max(42, Math.min(72, 2 * (GUESS[to] || 3) + 30)); }
 
 // Clean events at the upstream gauge of reach from>to. The downstream response is taken net of the reach's other
 // inputs routed with the current parameters (P), and an event is clean when the remaining local inflow is flat:
@@ -116,9 +131,10 @@ function grid(pureLag) {
   return out;
 }
 // Least-squares gain for a shape, then the normalized SSE; returns the best { lag, n, k, g, sse }.
-function fit(events, pureLag) {
+function fit(events, pureLag, minT) {
   let best = null;
   grid(pureLag).forEach((p) => {
+    if (minT && p.lag + p.n * p.k + 0.5 < minT) return;
     const u = RT.kernel(Object.assign({ g: 1 }, p));
     let sm = 0, so = 0, mm = 0; const rs = events.map((ev) => { const m = respond(ev, u), o = obsResp(ev), w = 1 / scale(ev) ** 2; for (let t = 0; t < o.length; t++) { sm += w * m[t] * o[t]; mm += w * m[t] * m[t]; so += w * o[t] * o[t]; } return null; });
     void rs;
@@ -157,7 +173,10 @@ function summarize(evs, p, pulses) {
 // ---- 4. Forward route over the held-out year ------------------------------------------------------------------------
 function series(F, site, a, b) { const q = F.sites[site] && F.sites[site].q; if (!q) return null; const t = [], v = []; for (let k = Math.max(0, a); k < Math.min(q.length, b); k++) if (q[k] != null) { t.push(F.from + k * HOUR); v.push(q[k]); } return { t, v }; }
 function forward(F, D, P, ratings, eugQ) {
-  const RELS = ['14150000', '14151000', '14153500', '14155500', '14159500', '14162200'], OBS = ['14152000', '14157500', '14162500', '14165500', '14166000'];
+  const nodes = RT.NETWORK.nodes.map((n) => n.site), srcs = [];
+  RT.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => { if (nodes.indexOf(i) < 0 && srcs.indexOf(i) < 0) srcs.push(i); }));
+  const RELS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) < 0), TRIBS = srcs.filter((s) => RT.TRIBUTARIES.indexOf(s) >= 0);
+  const OBS = nodes.filter((s) => s !== '14158050' && D[s]);
   const H = [1, 3, 6, 12, 24, 48], kTest = Math.ceil((TEST_FROM - F.from) / HOUR), res = {};
   const sites = OBS.concat(['14158050']);
   const blank = () => ({ err: H.map(() => []), errStage: H.map(() => []), changeErr: H.map(() => []) });
@@ -165,7 +184,8 @@ function forward(F, D, P, ratings, eugQ) {
   Object.keys(acc).forEach((m) => sites.forEach((s) => { acc[m][s] = blank(); }));
   for (let k0 = kTest + 72; k0 < F.hours - 48; k0 += 6) {
     const t0 = F.from + k0 * HOUR, rel = {}, obs = {};
-    RELS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0 + 48); });
+    RELS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0 + 48); });     // releases: the plan (here: what happened)
+    TRIBS.forEach((s) => { rel[s] = series(F, s, k0 - 72, k0); });          // tributaries: observed to t0, then held
     OBS.forEach((s) => { obs[s] = series(F, s, k0 - 72, k0); });
     obs['14158050'] = eugQ ? { t: [], v: [] } : null;
     if (eugQ) for (let k = k0 - 72; k < k0; k++) if (eugQ[k] != null) { obs['14158050'].t.push(F.from + k * HOUR); obs['14158050'].v.push(eugQ[k]); }
@@ -206,7 +226,7 @@ function main() {
   // Eugene: flow = Jasper + Goshen routed; fitted after those reaches exist (uses the Harrisburg-reach shapes scaled).
   // Pass 1 with a rough guess for every reach, pass 2 with pass 1's fits (for the other inputs' routed flow).
   const guess = { reaches: {} };
-  reaches.forEach((r) => { guess.reaches[r.id] = { lag: r.to === '14166000' ? 8 : 3, n: 1, k: 1, g: 1 }; });
+  reaches.forEach((r) => { guess.reaches[r.id] = { lag: Math.max(0, (GUESS[r.to] || 3) - 1.5), n: 1, k: 1, g: 1 }; });
   for (let pass = 1; pass <= 2; pass++) reaches.filter((r) => !r.stageOnly).forEach((r) => {
     const prior = pass === 1 ? guess : { reaches: Object.assign({}, guess.reaches, P.model.reaches) };
     const ev = findEvents(D, r.from, r.to, r.others, prior);
@@ -217,10 +237,17 @@ function main() {
       const from = BORROW[r.id] && P.model.reaches[BORROW[r.id]];
       if (pass === 2) console.log(r.id, 'too few events', train.length, from ? '-> borrows ' + BORROW[r.id] : '');
       if (from) { P.model.reaches[r.id] = Object.assign({}, from, { borrowed: BORROW[r.id] }); P.lag.reaches[r.id] = Object.assign({}, P.lag.reaches[BORROW[r.id]], { borrowed: BORROW[r.id] }); }
-      report[r.id] = { nTrain: train.length, nTest: test.length, note: 'too few clean events to fit' + (from ? '; uses the parameters of ' + BORROW[r.id] : '') };
+      else {
+        // No release steps (a tributary): travel time from the distance. (A fit on the hourly changes around storm rises
+        // was tried and gave 30–48 h for the Long Tom, Marys and Luckiamute: storms move every gauge at once.)
+        const T = DIST[r.id] ? DIST[r.id] / TRIB_MPH : 3, kp = { lag: r1(Math.max(0, T - 1.5)), n: 1, k: 1, g: 1, travelH: r1(Math.max(0, T - 1.5) + 1.5), method: 'distance' };
+        P.model.reaches[r.id] = kp; P.lag.reaches[r.id] = Object.assign({}, kp, { lag: r1(T - 0.5 > 0 ? T - 0.5 : 0), n: 0 });
+        if (pass === 2) console.log(r.id, '   tributary: travel from distance', kp.travelH, 'h');
+      }
+      report[r.id] = { nTrain: train.length, nTest: test.length, note: 'too few clean events to fit' + (from ? '; uses the parameters of ' + BORROW[r.id] : P.model.reaches[r.id] && P.model.reaches[r.id].method ? '; travel time from the distance (' + (DIST[r.id] || '?') + ' mi at ' + TRIB_MPH + ' mph)' : '') };
       return;
     }
-    const all = fit(train), lag = fit(train, true);
+    const minT = DIST[r.id] ? DIST[r.id] / MAX_MPH : 0, all = fit(train, false, minT), lag = fit(train, true, minT);
     // Flow classes by the upstream flow (terciles of the training events), kept only when 5-fold cross-validation on
     // the training events (contiguous in time) beats one kernel by ≥ 5 % and every class has ≥ 10 events.
     let classes = null, cv = null;
@@ -231,14 +258,14 @@ function main() {
       let one = 0, three = 0;
       for (let f = 0; f < 5; f++) {
         const lo = Math.floor(f * train.length / 5), hi = Math.floor((f + 1) * train.length / 5), held = train.slice(lo, hi), rest = train.slice(0, lo).concat(train.slice(hi));
-        one += sseOf(held, fit(rest));
-        const cuts = cutsOf(rest), gr = groupOf(rest, cuts), fits = gr.map((g) => (g.length >= 4 ? fit(g) : fit(rest)));
+        one += sseOf(held, fit(rest, false, minT));
+        const cuts = cutsOf(rest), gr = groupOf(rest, cuts), fits = gr.map((g) => fit(g.length >= 4 ? g : rest, false, minT));
         three += groupOf(held, cuts).reduce((t, g, i) => t + sseOf(g, fits[i]), 0);
       }
       cv = { oneKernel: r2(one), flowClasses: r2(three) };
       const cuts = cutsOf(train), groups = groupOf(train, cuts);
       if (three < 0.95 * one && groups.every((g) => g.length >= 10)) {
-        const fits = groups.map((g) => fit(g));
+        const fits = groups.map((g) => fit(g, false, minT));
         classes = fits.map((f, i) => ({ qMax: i < 2 ? Math.round(cuts[i]) : null, lag: f.lag, n: f.n, k: f.k, g: f.g, travelH: f.travelH, nTrain: groups[i].length }));
       }
     }
@@ -263,7 +290,7 @@ function main() {
       return out;
     };
     report[r.id] = { nTrain: train.length, nTest: test.length, cv, nPulsesTrain: trainP.length, nPulsesTest: testP.length, model: evalSet(P.model.reaches[r.id]), pureLag: evalSet(P.lag.reaches[r.id]) };
-    if (pass === 2) console.log(r.id, 'train', train.length, 'test', test.length, 'pulses', trainP.length + '/' + testP.length, '| fit lag', all.lag, 'n', all.n, 'k', all.k, 'g', all.g, 'gFit', all.gFit, 'travel', all.travelH, 'h', classes ? '| classes ' + classes.map((c) => (c.qMax || '∞') + ':' + c.travelH).join(' ') : '', '| pure lag', lag.lag, 'g', lag.g, cv ? '| cv one ' + cv.oneKernel + ' classes ' + cv.flowClasses : '');
+    if (pass === 2) console.log(r.id, 'train', train.length, 'test', test.length, 'pulses', trainP.length + '/' + testP.length, '| fit lag', all.lag, 'n', all.n, 'k', all.k, 'g', all.g, 'gFit', all.gFit, 'travel', all.travelH, 'h', classes ? '| classes ' + classes.map((c) => (c.qMax || '∞') + ':' + c.travelH).join(' ') : '', '| min', r1(minT), 'h | pure lag', lag.lag, 'g', lag.g, cv ? '| cv one ' + cv.oneKernel + ' classes ' + cv.flowClasses : '');
   });
 
   // Eugene (stage only): its flow ≈ Jasper + Goshen routed by a lag fitted on the stage; rating against that flow.
@@ -307,9 +334,9 @@ function main() {
 
 if (require.main === module) {
   const { fwd } = main();
-  ['14152000', '14157500', '14162500', '14165500', '14158050', '14166000'].forEach((s) => {
+  RT.NETWORK.nodes.map((n) => n.site).filter((s) => fwd.model[s]).forEach((s) => {
     const f = (m) => [1, 6, 12, 24, 48].map((h) => fwd[m][s].mae[h]).join('/'), c = (m) => [6, 24, 48].map((h) => fwd[m][s].maeWhenReleasesChange[h]).join('/');
     console.log(s, RT.SITES[s], '| MAE 1/6/12/24/48 h model', f('model'), 'lag', f('lag'), 'persist', f('persist'), '| release-change 6/24/48 model', c('model'), 'lag', c('lag'), 'persist', c('persist'), '| stage 12/24 h', fwd.model[s].stageMae[12], fwd.model[s].stageMae[24]);
   });
 }
-module.exports = { ratingFrom, findEvents, respond, fit, tFrac, main };
+module.exports = { ratingFrom, findEvents, respond, fit, tFrac, main, DIST, MAX_MPH, TRIB_MPH };

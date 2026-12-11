@@ -2483,3 +2483,5 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .wi-x { margin-left: auto; padding: 0 4px; font-size: 14px; color: var(--text-2); background: none; border: 0; cursor: pointer; }
 .cp-wi { fill: none; stroke: #e070ff; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: 0.85; }
 .wi-note { margin-left: 8px; font-size: 11px; color: #e070ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wi-bar { position: relative; padding-right: 24px; }
+.wi-bar .wi-x { position: absolute; top: 1px; right: 4px; margin: 0; }

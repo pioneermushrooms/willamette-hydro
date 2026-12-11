@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Builds data/routing/hourly.json.gz for the routing model fit (scripts/routing-fit.js): hourly mean USGS flow (00060)
- * and stage (00065) at the release gauges below the dams and the river gauges downstream, plus each gauge's current
- * USGS rating (data/routing/ratings.json). Needs USGS (blocked in cloud sessions): run from GitHub Actions.
+ * and stage (00065) at the release gauges below the dams and the river gauges downstream (stage tables are fitted from
+ * these pairs by scripts/routing-fit.js: USGS rating files return 403 from Actions). Needs USGS (blocked in cloud sessions): run from GitHub Actions.
  *   node scripts/routing-fixture.js [fromISO] [toISO]
  * Shape: { from, hours, note, sites: { site: { q: [cfs|null …], h: [ft|null …] } } }   slot k = hour [from + k h, + 1 h)
  */
@@ -11,26 +11,22 @@ const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const HOUR = 3600e3, DAY = 864e5, DIR = path.join(__dirname, '..', 'data', 'routing');
 const SITES = {
   '14150000': ['q'], '14151000': ['q'], '14152000': ['q', 'h'], '14153500': ['q'], '14155500': ['q'], '14157500': ['q', 'h'],
-  '14158050': ['h'], '14159500': ['q'], '14162200': ['q'], '14162500': ['q', 'h'], '14165500': ['q', 'h'], '14166000': ['q', 'h']
+  '14158050': ['h'], '14159500': ['q'], '14162200': ['q'], '14162500': ['q', 'h'], '14165500': ['q', 'h'], '14166000': ['q', 'h'],
+  // McKenzie between Vida and Coburg (no USGS gauges on the Leaburg / Walterville canals): below Leaburg Dam, Walterville,
+  // above Hayden Bridge, and the Mohawk River (joins above Coburg).
+  '14163150': ['q'], '14163900': ['q'], '14164900': ['q'], '14165000': ['q'],
+  // Santiam (phase 2): below Big Cliff (Niagara), Little North Santiam, Mehama, Greens Bridge; below Foster, Waterloo, the
+  // Lebanon Santiam canal, Crabtree and Thomas creeks; Jefferson.
+  '14181500': ['q'], '14182500': ['q'], '14183000': ['q', 'h'], '14184100': ['q'], '14187200': ['q'], '14187500': ['q', 'h'],
+  '14187600': ['q'], '14188750': ['q'], '14188800': ['q'], '14189000': ['q', 'h'],
+  // Mainstem below Harrisburg: Long Tom at Monroe, Marys, Corvallis, Calapooia, Albany, Luckiamute, Salem.
+  '14170000': ['q'], '14171000': ['q'], '14171600': ['q', 'h'], '14173500': ['q'], '14174000': ['q', 'h'], '14190500': ['q'], '14191000': ['q', 'h']
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function getJson(url) {
   for (let k = 0; ; k++) {
     try { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (e) { if (k >= 4) throw e; await sleep(3000 * (k + 1)); }
   }
-}
-async function getText(url) {
-  for (let k = 0; ; k++) {
-    try { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } catch (e) { if (k >= 2) throw e; await sleep(3000); }
-  }
-}
-// USGS RDB rating (exsa): stage -> discharge table, with the shift applied.
-function parseRdb(txt) {
-  const lines = txt.split('\n').filter((l) => l && l[0] !== '#'), hdr = (lines[0] || '').split('\t'), iH = hdr.indexOf('INDEP'), iS = hdr.indexOf('SHIFT'), iQ = hdr.indexOf('DEP');
-  if (iH < 0 || iQ < 0) return null;
-  const h = [], q = [];
-  lines.slice(2).forEach((l) => { const c = l.split('\t'), x = parseFloat(c[iH]) + (iS >= 0 ? parseFloat(c[iS]) || 0 : 0), y = parseFloat(c[iQ]); if (isFinite(x) && isFinite(y)) { h.push(+x.toFixed(2)); q.push(+y.toPrecision(4)); } });
-  return h.length > 5 ? { h, q } : null;
 }
 (async () => {
   const from = Date.parse(process.argv[2] || '2022-10-01T08:00:00Z'), to = Date.parse(process.argv[3] || '2026-12-01T08:00:00Z'), n = Math.round((to - from) / HOUR);
@@ -61,10 +57,5 @@ function parseRdb(txt) {
   }
   fs.mkdirSync(DIR, { recursive: true });
   fs.writeFileSync(path.join(DIR, 'hourly.json.gz'), zlib.gzipSync(JSON.stringify(out), { level: 9 }));
-  const ratings = { note: 'USGS current ratings (exsa, shift applied), stage ft -> discharge cfs (scripts/routing-fixture.js).', fetched: Date.now(), sites: {} };
-  for (const site of Object.keys(SITES).filter((s) => SITES[s].length === 2)) {
-    try { const r = parseRdb(await getText('https://waterdata.usgs.gov/nwisweb/get_ratings?site_no=' + site + '&file_type=exsa')); if (r) { ratings.sites[site] = r; console.log('rating', site, r.h.length, 'rows', r.h[0], '-', r.h[r.h.length - 1], 'ft'); } else console.log('rating', site, 'unparsed'); }
-    catch (e) { console.log('rating', site, 'failed', e.message); }
-  }
-  fs.writeFileSync(path.join(DIR, 'ratings.json'), JSON.stringify(ratings));
+
 })();

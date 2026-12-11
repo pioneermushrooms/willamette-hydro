@@ -1,5 +1,5 @@
 /*
- * Flow routing below the dams (phase 1: Middle Fork, Coast Fork, McKenzie, upper mainstem to Harrisburg).
+ * Flow routing below the dams: Middle Fork, Coast Fork, McKenzie, Santiam and the mainstem to Salem.
  *
  * Each reach carries an upstream gauge's flow to a downstream gauge through a unit response: a pure lag followed by
  * a cascade of n equal linear reservoirs (time constant k hours) and a gain g, i.e. a lagged gamma response. The
@@ -11,6 +11,7 @@
  *   route(net, releases, t0, hours, opts)      -> { site: { t, q, stage } } hourly from t0
  *   delta(code, dq, tStart, ramp, opts)        -> { site: { t, dq, dstage } } change downstream of a release change
  *   stage(site, q)                             gage height from the site's rating (data/routing/ratings.json)
+ * route(…, { rain }) adds rain-driven local inflow from basin rain (data/routing/rain.json).
  * Times epoch ms, flows cfs, stage ft.
  */
 (function (root, factory) {
@@ -23,23 +24,38 @@
 
   var HOUR = 3600e3, MAXK = 96;
 
-  // Release gauges below each dam, and the gauges they feed. LOP / HCR releases reach the river through Dexter.
-  var RELEASE = { DEX: '14150000', LOP: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200' };
+  // Release gauges below each dam, and the gauges they feed. LOP / HCR releases reach the river through Dexter, DET's
+  // through Big Cliff, GPR's through Foster.
+  var RELEASE = { DEX: '14150000', LOP: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200',
+    BCL: '14181500', DET: '14181500', FOS: '14187200', GPR: '14187200' };
   var SITES = {
     '14150000': 'Middle Fork below Dexter', '14151000': 'Fall Creek below dam', '14153500': 'Coast Fork below Cottage Grove',
     '14155500': 'Row River near Dorena', '14159500': 'South Fork McKenzie near Rainbow', '14162200': 'Blue River at Blue River',
     '14152000': 'Middle Fork at Jasper', '14157500': 'Coast Fork near Goshen', '14158050': 'Willamette at Eugene',
-    '14162500': 'McKenzie near Vida', '14165500': 'McKenzie near Coburg', '14166000': 'Willamette at Harrisburg'
+    '14162500': 'McKenzie near Vida', '14165500': 'McKenzie near Coburg', '14166000': 'Willamette at Harrisburg',
+    '14165000': 'Mohawk River near Springfield',
+    '14181500': 'North Santiam at Niagara (below Big Cliff)', '14182500': 'Little North Santiam near Mehama', '14183000': 'North Santiam at Mehama',
+    '14187200': 'South Santiam near Foster', '14187500': 'South Santiam at Waterloo', '14188750': 'Crabtree Creek near Scio', '14188800': 'Thomas Creek near Scio',
+    '14189000': 'Santiam at Jefferson', '14170000': 'Long Tom at Monroe', '14171600': 'Willamette at Corvallis', '14171000': 'Marys River near Philomath',
+    '14173500': 'Calapooia at Albany', '14174000': 'Willamette at Albany', '14190500': 'Luckiamute near Suver', '14191000': 'Willamette at Salem'
   };
+  // Unregulated tributaries fed in as inputs: observed up to the issue time, then held at the last value.
+  var TRIBUTARIES = ['14165000', '14182500', '14188750', '14188800', '14170000', '14171000', '14173500', '14190500'];
   // Downstream gauge -> its upstream inputs (reach id = from + '>' + to). Order: upstream first.
   var NETWORK = {
     nodes: [
       { site: '14152000', inputs: ['14150000', '14151000'] },
       { site: '14157500', inputs: ['14153500', '14155500'] },
       { site: '14162500', inputs: ['14159500', '14162200'] },
-      { site: '14165500', inputs: ['14162500'] },
+      { site: '14165500', inputs: ['14162500', '14165000'] },
       { site: '14158050', inputs: ['14152000', '14157500'], stageOnly: true },
-      { site: '14166000', inputs: ['14152000', '14157500', '14165500'] }
+      { site: '14166000', inputs: ['14152000', '14157500', '14165500'] },
+      { site: '14183000', inputs: ['14181500', '14182500'] },
+      { site: '14187500', inputs: ['14187200'] },
+      { site: '14189000', inputs: ['14183000', '14187500', '14188750', '14188800'] },
+      { site: '14171600', inputs: ['14166000', '14170000'] },
+      { site: '14174000', inputs: ['14171600', '14171000', '14173500'] },
+      { site: '14191000', inputs: ['14174000', '14189000', '14190500'] }
     ]
   };
 
@@ -142,9 +158,35 @@
     return v == null ? null : Math.round(v * 100) / 100;
   }
 
+  // ---- Rain-scaled local inflow (data/routing/rain.json, scripts/routing-rain.js) ----
+  // rain: hourly basin rain (in) for the hours t0 − 240 h … t0 + 47 h (index 240 = the hour from t0). The change in
+  // rain-driven local flow between t0 and t0 + h through a 2-reservoir response of mean lag T.
+  var RAIN_PAST = 240, ucache = {};
+  function rainFeature(rain, h, T) {
+    var u = ucache[T] || (ucache[T] = kernel({ lag: 0, n: 2, k: T / 2, g: 1 })), f = 0;
+    for (var i = 0; i < rain.length; i++) {
+      if (!rain[i]) continue;
+      var tau = i - RAIN_PAST, a = h - 1 - tau, b = -1 - tau;
+      f += rain[i] * ((a >= 0 && a < u.length ? u[a] : 0) - (b >= 0 && b < u.length ? u[b] : 0));
+    }
+    return f;
+  }
+  // Correction (cfs) at lead h for a site from its per-lead fits { lead: coef [fast, slow] }, lagH { lead: T }:
+  // the two nearest fitted leads, blended linearly.
+  function rainCorrection(rs, rain, h) {
+    var leads = Object.keys(rs.coef).map(Number).sort(function (a, b) { return a - b; });
+    if (!leads.length) return 0;
+    var at = function (L) { var T = rs.lagH[L], c = rs.coef[L]; return c[0] * rainFeature(rain, h, T) + c[1] * rainFeature(rain, h, 4 * T); };
+    if (h <= leads[0]) return at(leads[0]);
+    for (var i = 1; i < leads.length; i++) if (h <= leads[i]) { var w = (h - leads[i - 1]) / (leads[i] - leads[i - 1]); return (1 - w) * at(leads[i - 1]) + w * at(leads[i]); }
+    return at(leads[leads.length - 1]);
+  }
+  var rainParams = null;
+  function setRain(r) { rainParams = r; }
+
   /*
-   * Forward route. releases: { CODE or site: {t, v} } (the dams' planned releases, or observed release-gauge flow),
-   * covering at least `memory` hours before t0. opts.observed: { site: {t, v} } observed flow at downstream gauges, used
+   * Forward route. releases: { CODE or site: {t, v} } (the dams' planned releases, or observed release-gauge flow,
+   * and the tributaries' observed flow — held at the last value beyond it), covering at least `memory` hours before t0. opts.observed: { site: {t, v} } observed flow at downstream gauges, used
    * to set each gauge's local inflow (observed − routed, mean of the 3 h before t0, persisted). opts.local: { site: cfs }
    * overrides it. opts.params / opts.ratings override the loaded ones. -> { site: { t, q, stage } } for t0 … t0 + hours.
    */
@@ -155,7 +197,8 @@
     var flow = {}, out = {}, k;
     Object.keys(releases || {}).forEach(function (key) {
       var site = RELEASE[key] || key;
-      flow[site] = hourly(releases[key], start, n);
+      var h = hourly(releases[key], start, n);
+      if (h.some(function (v) { return v != null; })) flow[site] = h;   // an input with no data at all counts as unknown
     });
     net.nodes.forEach(function (node) {
       // a gauge is routed only when all its inputs are known (else its flow would miss a river)
@@ -179,8 +222,19 @@
       if (local == null) local = 0;
       // Before t0 the gauge's observed flow (when given) feeds the gauges below it; from t0, routed + local inflow.
       var q = sum.map(function (v, i) { return obs && i < mem && obs[i] != null ? obs[i] : v + local; });
+      // Rain: opts.rain { DAM CODE: {t, v} hourly basin rain, in } over the 10 days before t0 and the hours ahead.
+      var RP = opts.rainParams || rainParams, rsite = RP && RP.sites && RP.sites[node.site], rained = false;
+      if (opts.rain && rsite && rsite.coef && RP.basins[node.site]) {
+        var t0h = Math.floor(t0 / HOUR) * HOUR, codes = RP.basins[node.site].filter(function (c) { return opts.rain[c]; });
+        if (codes.length) {
+          var rainH = zeros(RAIN_PAST + hours);
+          codes.forEach(function (c) { var hr = hourly(opts.rain[c], t0h - RAIN_PAST * HOUR, RAIN_PAST + hours); for (var j = 0; j < hr.length; j++) rainH[j] += (hr[j] || 0) / codes.length; });
+          for (k = mem; k < n; k++) q[k] += rainCorrection(rsite, rainH, k - mem + 1);
+          rained = true;
+        }
+      }
       flow[node.site] = q;
-      var res = { t: [], q: [], stage: [], local: Math.round(local) };
+      var res = { t: [], q: [], stage: [], local: Math.round(local), rain: rained };
       for (k = mem; k < n; k++) {
         res.t.push(start + k * HOUR);
         res.q.push(Math.round(q[k]));
@@ -258,15 +312,15 @@
       var H = (typeof self !== 'undefined' && self.HYDRO) || {};
       get = function (f) { return H.http.fetchJson('data/routing/' + f, {}, 20000, 2); };
     }
-    loading = Promise.all([get('params.json'), get('ratings.json')]).then(function (r) { setParams(r[0]); setRatings(r[1]); return r[0]; },
+    loading = Promise.all([get('params.json'), get('ratings.json'), get('rain.json').then(null, function () { return null; })]).then(function (r) { setParams(r[0]); setRatings(r[1]); setRain(r[2]); return r[0]; },
       function (e) { loading = null; throw e; });
     return loading;
   }
 
   return {
     load: load,
-    HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK,
-    setParams: setParams, setRatings: setRatings, getParams: getParams, reachParams: reachParams,
+    HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK, TRIBUTARIES: TRIBUTARIES,
+    setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
     kernel: kernel, routeArray: routeArray, hourly: hourly, interp: interp, stage: stage,
     route: route, delta: delta, downstreamOf: downstreamOf
   };

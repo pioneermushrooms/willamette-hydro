@@ -607,7 +607,11 @@
   function wiBarHTML(k) {
     var w = st.wi, r = st.wiR, nm = SITES[k].e.name, shown = {}, extra = [];
     st.sites.forEach(function (x) { if (SITES[x].kind === 'riv') shown[SITES[x].e.site] = true; });
-    if (r) Object.keys(r.sites).forEach(function (s) { if (!shown[s] && r.sites[s].finalFt != null) extra.push(r.sites[s].name.replace(/^(Willamette|Middle Fork|McKenzie|Coast Fork) (at|near) /, '') + ' ' + H.whatIf.note(r.sites[s], hmT)); });
+    // Gauges off screen, short: "Albany +0.15 ft by 09:00" (cfs where no stage table).
+    if (r) Object.keys(r.sites).forEach(function (s) {
+      var x = r.sites[s]; if (shown[s] || !x.final) return;
+      extra.push(x.name.replace(/^.* (at|near) /, '') + ' ' + (x.finalFt != null && Math.abs(x.finalFt) >= 0.005 ? (x.finalFt > 0 ? '+' : '−') + fmt(Math.abs(x.finalFt), 2) + ' ft' : (x.final > 0 ? '+' : '−') + fmt(Math.abs(x.final)) + ' cfs') + (x.by ? ' by ' + hmT(x.by) : ''));
+    });
     var sum = !r ? '<span class="hint">routing…</span>' : r.dq === 0 ? '<span class="hint">no change</span>' :
       '<span class="hint">→ ' + fmt(r.q1) + ' cfs' + (r.rampH ? ', ramped over ' + r.rampH + ' h' : '') + (r.rough ? ' · rough' : '') + (extra.length ? ' · off screen: ' + esc(extra.join(', ')) : '') + '</span>';
     return '<div class="wi-bar" data-cp-wibar>What if ' + esc(nm) + ' releases <span class="wi-seg" role="group"><button type="button" data-cp-wi-mode="±" aria-pressed="' + (w.mode === '±') + '" title="Change by">±</button><button type="button" data-cp-wi-mode="=" aria-pressed="' + (w.mode === '=') + '" title="New release">=</button></span>' +
