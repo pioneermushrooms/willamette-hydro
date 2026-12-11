@@ -1,18 +1,13 @@
-name: probe (temporary) weather runtime
+name: probe (temporary) model meta fields
 on:
   push:
     paths: ['.github/workflows/probe.yml']
-permissions:
-  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: node scripts/weather-fetch.js models && node scripts/weather-fetch.js ensemble
       - run: |
-          node -e "const m=require('./data/weather/models.json'),e=require('./data/weather/ensemble.json');for(const [k,r] of Object.entries(m.runs))console.log('model',k,r.domain,r.init&&new Date(r.init).toISOString(),r.available&&new Date(r.available).toISOString(),r.error||'');console.log('latestRun',new Date(m.latestRun).toISOString());for(const [k,r] of Object.entries(e.runs))console.log('ens',k,r.domain,r.init&&new Date(r.init).toISOString(),r.error||'')"
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data/weather data/forecast-archive/models.json && git commit -qm "Weather runtime data (probe)" && git pull --rebase && git push
+          for d in ecmwf_ifs025 ncep_gfs013 dwd_icon cmc_gem_gdps ncep_nbm_conus ncep_hrrr_conus ecmwf_ifs025_ensemble dwd_icon_eps cmc_gem_geps ncep_gefs025; do
+            printf "%s " $d; curl -sL -m 30 "https://api.open-meteo.com/data/$d/static/meta.json" | python3 -c "import json,sys,datetime;j=json.load(sys.stdin);print({k:(datetime.datetime.utcfromtimestamp(v).isoformat() if isinstance(v,(int,float)) and v>1e9 else v) for k,v in j.items() if 'run' in k or 'time' in k and 'chunk' not in k})"
+          done
+          echo "forecast quota check:"; curl -s -m 30 "https://api.open-meteo.com/v1/forecast?latitude=44&longitude=-122&hourly=precipitation&forecast_days=1" | head -c 200; echo

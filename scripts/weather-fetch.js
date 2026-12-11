@@ -66,7 +66,7 @@ function unitFactor(units, key, want) {
 // fromNow converted to a unit; an unknown unit drops the series (rather than guess).
 function fromNowIn(block, key, t0, want, units) {
   const f = unitFactor(units, key, want);
-  if (f == null) { if (units && units[key]) console.log('::warning::unexpected unit for ' + key + ': ' + units[key]); return null; }
+  if (f == null) { if (units && units[key] && units[key] !== 'undefined') console.log('::warning::unexpected unit for ' + key + ': ' + units[key]); return null; }
   return scale(fromNow(block, key, t0), f);
 }
 
