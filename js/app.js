@@ -1909,7 +1909,7 @@
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
         (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out, sm && sm.note) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
+        netCell(inn, out, sm && sm.note, p.code) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -2014,13 +2014,28 @@
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
-  // Net = inflow − outflow (+ filling, − drafting); coloured past the divergence threshold; old when inflow or outflow is.
-  function netCell(inn, out, note) {
+  // Net = inflow − outflow (+ filling, − drafting) on a chip graded by size: blue filling, red drafting, plain near zero.
+  // Size is relative to the dam's typical inflow (geometric mean of its p1–p99, data/geo/flowrange.json), on a log
+  // scale, so a small dam's big swing reads as strongly as a large dam's. Old readings stay plain.
+  var NET_FR = { r: null, busy: false };
+  function netScale(code) {
+    if (!NET_FR.r && !NET_FR.busy && H.http) { NET_FR.busy = true; H.http.fetchJson('data/geo/flowrange.json', {}, 15000, 1).then(function (j) { NET_FR.r = (j && j.ranges) || {}; renderList(); }, function () { NET_FR.r = {}; }); }
+    var r = NET_FR.r && NET_FR.r['in:' + code];
+    return r && r[0] > 0 && r[1] > r[0] ? Math.sqrt(r[0] * r[1]) : 1000;
+  }
+  // 0 = plain, 1..5 = faint .. strong
+  function netLevel(n, S) {
+    var a = Math.abs(n);
+    if (a < Math.max(25, 0.03 * S)) return 0;
+    var f = Math.log(1 + a / (0.05 * S)) / Math.log(41);      // full strength at twice the typical inflow
+    return f < 0.35 ? 1 : f < 0.5 ? 2 : f < 0.65 ? 3 : f < 0.8 ? 4 : 5;
+  }
+  function netCell(inn, out, note, code) {
     if (!inn || !out) return cell('<span class="na">—</span>');
-    var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit();
-    var cls = old ? 'is-stale' : Math.abs(n) >= lim ? (n > 0 ? 'net-up' : 'net-dn') : '';
-    return cell(signed(n, 0), cls,
-      'Inflow ' + fmt(inn.v, 0) + (note ? ', ' + note + ',' : '') + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · alert threshold ±' + fmt(lim) + ' cfs');
+    var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit(), S = netScale(code), lv = old ? 0 : netLevel(n, S);
+    var cls = old ? 'is-stale' : '';
+    return cell(lv ? '<span class="net-chip ' + (n > 0 ? 'nf' : 'nd') + lv + '">' + signed(n, 0) + '</span>' : signed(n, 0), cls,
+      'Inflow ' + fmt(inn.v, 0) + (note ? ', ' + note + ',' : '') + ' − outflow ' + fmt(out.v, 0) + ' = ' + signed(n, 0) + ' cfs (' + signed(n * 1.9835, 0) + ' ac-ft/day)' + (old ? ' · uses a reading from ' + stamp(Math.min(inn.t, out.t)) : '') + ' · ' + fmt(Math.abs(n) / S * 100, 0) + ' % of its typical inflow (' + fmt(S, 0) + ' cfs)' + ' · alert threshold ±' + fmt(lim) + ' cfs');
   }
 
   // Pool rate of change, ft/hr (fitted over the last 6 h; js/data.js poolRate).

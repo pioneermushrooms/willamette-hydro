@@ -2787,3 +2787,10 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .gm-alab { font: 500 7.5px var(--mono); fill: #cfe2ec; paint-order: stroke; stroke: rgba(10, 13, 15, 0.85); stroke-width: 2.4px; pointer-events: none; letter-spacing: 0.02em; }
 .gm-node.gm-hot .ring, .gm-ds.gm-hot circle:not(.gm-hit) { stroke: var(--text); }
 .gm-hz.gm-hot .hz-glow { opacity: 0.9; }
+
+/* Net cfs: a chip graded by size relative to the dam's typical inflow (js/app.js netLevel): blue filling, red drafting */
+.net-chip { display: inline-block; padding: 0 5px; margin-right: -5px; border-radius: 3px; line-height: 1.45; }
+.net-chip.nf1 { background: rgba(70, 150, 255, 0.10); } .net-chip.nf2 { background: rgba(70, 150, 255, 0.17); } .net-chip.nf3 { background: rgba(70, 150, 255, 0.26); }
+.net-chip.nf4 { background: rgba(70, 150, 255, 0.33); color: #d8ebff; } .net-chip.nf5 { background: rgba(70, 150, 255, 0.44); color: #eef6ff; }
+.net-chip.nd1 { background: rgba(235, 80, 70, 0.10); } .net-chip.nd2 { background: rgba(235, 80, 70, 0.17); } .net-chip.nd3 { background: rgba(235, 80, 70, 0.26); }
+.net-chip.nd4 { background: rgba(235, 80, 70, 0.33); color: #ffdcd7; } .net-chip.nd5 { background: rgba(235, 80, 70, 0.44); color: #fff0ee; }

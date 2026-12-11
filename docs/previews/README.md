@@ -893,3 +893,9 @@ ratings, so judge the look, not the numbers.
   - Hovering a river lights that reach. Its tooltip gives the river, the reach (from → to) and the flow.
   - Dams have a tooltip too: pool, inflow and outflow.
   - Tooltips are sticky. They stay 1 s after the pointer leaves, and stay open while it jitters within 8 px (auto mouse-jiggler). They close on another target, a click elsewhere or Esc. The schematic's fire / outage tooltip also holds 1 s.
+
+## Net cfs colours (claude/ui-net-colors)
+- `net-colors-{desktop,phone}-{before,after}.png`: the Reservoirs board's Net cfs sits on a chip, blue when filling and red when drafting, in five steps by size. Near zero (under 3 % of typical, or 25 cfs) it stays plain, as do old readings.
+- The size is relative to each dam's typical inflow: the geometric mean of its p1–p99 inflow in data/geo/flowrange.json (Cottage Grove ≈ 220 cfs, Lookout Point ≈ 2,600). The scale is log, full strength at twice typical. So Fern Ridge −780 reads strong and Big Cliff +133 faint. The tooltip gives the % of typical.
+- Text stays the normal colour, slightly lighter on the two strongest steps.
+- The preview's flows are mocks chosen to show the range.
