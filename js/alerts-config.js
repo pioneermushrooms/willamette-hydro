@@ -51,6 +51,28 @@
     return e;
   }
 
+  // The site's event feed sent to the phone (scripts/alerts-events.js): { on, alert, watch, kinds: { rain … forecast } },
+  // top level only. Release / net-flow changes have their own alerts and are not kinds here.
+  var EVENT_KINDS = ['rain', 'wind', 'fire', 'alert', 'power', 'forecast'];
+  var EVENTS_DEF = { on: true, alert: true, watch: false };
+  function eventsProblems(e) {
+    var out = [];
+    if (e == null) return out;
+    if (typeof e !== 'object' || Array.isArray(e)) return ['Site events: not an object'];
+    Object.keys(e).forEach(function (k) {
+      if (k === 'kinds') return;
+      if (!own(EVENTS_DEF, k)) out.push('Site events: unknown setting "' + k + '"');
+      else if (typeof e[k] !== 'boolean') out.push('Site events ' + k + ': not true / false');
+    });
+    if (e.kinds != null) {
+      if (typeof e.kinds !== 'object' || Array.isArray(e.kinds)) out.push('Site events kinds: not an object');
+      else Object.keys(e.kinds).forEach(function (k) {
+        if (EVENT_KINDS.indexOf(k) < 0) out.push('Site events: unknown kind "' + k + '"' + (k === 'release' || k === 'net' ? ' (covered by the release / net-flow alerts)' : ''));
+        else if (typeof e.kinds[k] !== 'boolean') out.push('Site events kind ' + k + ': not true / false');
+      });
+    }
+    return out;
+  }
   // NWS mainstem forecast alert (Salem / Albany below their minimum within `days`): { on, days 1–10 }.
   var MSFC_DEF = { on: false, days: 5 };
   function msfcProblems(m) {
@@ -85,6 +107,12 @@
     if (c.mainstemFc == null || (typeof c.mainstemFc === 'object' && !Array.isArray(c.mainstemFc))) {
       var ms = c.mainstemFc = c.mainstemFc || {};
       Object.keys(MSFC_DEF).forEach(function (k) { if (!own(ms, k)) ms[k] = MSFC_DEF[k]; });
+    }
+    if (c.events == null || (typeof c.events === 'object' && !Array.isArray(c.events))) {
+      var ev = c.events = c.events || {};
+      Object.keys(EVENTS_DEF).forEach(function (k) { if (!own(ev, k)) ev[k] = EVENTS_DEF[k]; });
+      if (ev.kinds == null || typeof ev.kinds !== 'object' || Array.isArray(ev.kinds)) ev.kinds = ev.kinds == null ? {} : ev.kinds;
+      if (typeof ev.kinds === 'object' && !Array.isArray(ev.kinds)) EVENT_KINDS.forEach(function (k) { if (!own(ev.kinds, k)) ev.kinds[k] = true; });
     }
     if (c.brief == null || (typeof c.brief === 'object' && !Array.isArray(c.brief))) {
       var b = c.brief = c.brief || {};
@@ -172,7 +200,7 @@
         chk(k, SPEC[g], c[g].overrides[k]);
       });
     });
-    errs = errs.concat(briefProblems(c.brief), msfcProblems(c.mainstemFc));
+    errs = errs.concat(briefProblems(c.brief), msfcProblems(c.mainstemFc), eventsProblems(c.events));
     if (c.rain && c.rain.in72 < c.rain.in24) errs.push('Rain defaults: 72 h total is below the 24 h one');
     return errs;
   }
@@ -265,5 +293,5 @@
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, RISE: RISE, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, EVENT_KINDS: EVENT_KINDS, EVENTS_DEF: EVENTS_DEF, RISE: RISE, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
 });

@@ -225,6 +225,38 @@
   // ---- Morning brief (one message a day; scripts/brief.js) ----
   var BRIEF_LAB = { releases: ['Releases', 'Overnight release changes'], pools: ['Pools', 'Pools far from target or moving fast'], rain: ['Rain', 'Basin rain, past and next 24 h'],
     crests: ['Crests', 'NWS crests at or above action stage'], mainstem: ['Mainstem', 'Salem and Albany vs their minimum'], alerts: ['Alerts', 'Alerts still active or sent in the last 24 h'] };
+  // ---- Site events (the bell's feed, sent to the phone once; scripts/alerts-events.js) ----
+  var EV_LAB = { rain: 'Rain', wind: 'Wind', fire: 'Fire', alert: 'Alerts', power: 'Power', forecast: 'Forecasts' };
+  function eventsHTML() {
+    if (!A.EVENT_KINDS) return '';
+    return '<h3 class="al-h">Site events</h3><div class="al-brief" data-al-ev-row>' +
+      '<label class="al-bi"><input type="checkbox" data-al-ev="on"> On</label>' +
+      '<label class="al-bi" title="Red events in the bell"><input type="checkbox" data-al-ev="alert"> Critical (red)</label>' +
+      '<label class="al-bi" title="Amber events in the bell"><input type="checkbox" data-al-ev="watch"> Watch (amber)</label>' +
+      '<span class="al-bs" role="group" aria-label="Kinds">' + A.EVENT_KINDS.map(function (k) { return '<label class="al-bi"><input type="checkbox" data-al-ev="kind|' + k + '"> ' + (EV_LAB[k] || k) + '</label>'; }).join('') + '</span>' +
+      '<span class="hint">Same events as the bell, sent once.</span>' + lastEvent() + '</div>';
+  }
+  // The newest site event sent to the phone (state.json 'event:<id>').
+  function lastEvent() {
+    var s = st.state || {}, best = null;
+    Object.keys(s).forEach(function (k) { if (/^event:/.test(k) && s[k] && s[k].at && (!best || s[k].at > best.at)) best = s[k]; });
+    return best ? ' <span class="hint">last sent ' + esc(fT.format(new Date(best.at))) + ' (' + esc(EV_LAB[best.kind] || best.kind || '') + ')</span>' : '';
+  }
+  function paintEvents(c) {
+    var row = st.el.querySelector('[data-al-ev-row]'), e = c && c.events;
+    if (!row || !e || typeof e !== 'object') return;
+    row.querySelectorAll('[data-al-ev]').forEach(function (i) {
+      var k = i.getAttribute('data-al-ev'), p = k.split('|');
+      i.checked = p[0] === 'kind' ? !!(e.kinds && e.kinds[p[1]]) : !!e[k];
+      if (k !== 'on') i.disabled = !e.on || (p[0] === 'kind' && !e.alert && !e.watch);
+    });
+  }
+  function onEv(inp) {
+    var e = st.cfg && st.cfg.events, p = inp.getAttribute('data-al-ev').split('|');
+    if (!e || typeof e !== 'object') return;
+    if (p[0] === 'kind') { e.kinds = e.kinds || {}; e.kinds[p[1]] = inp.checked; } else e[p[0]] = inp.checked;
+    paint();
+  }
   function briefHTML() {
     var hrs = ''; for (var h = 0; h < 18; h++) hrs += '<option value="' + h + '">' + (h < 10 ? '0' : '') + h + ':00</option>';
     return '<h3 class="al-h">Morning brief</h3><div class="al-brief" data-al-brief-row>' +
@@ -284,14 +316,14 @@
       '<div class="al-tk-row"><input type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" data-al-token-in aria-label="GitHub token">' +
       '<button type="button" class="chip small" data-al-token-set>Use token</button><button type="button" class="chip small" data-al-token-forget' + (tk ? '' : ' disabled') + '>Forget token</button></div></details>' +
       (st.cfg ? tables() : '<p class="na">' + (st.busy ? 'Loading…' : 'No settings loaded.') + '</p>') +
-      briefHTML() + '<h3 class="al-h">Last alerts</h3>' + lastAlerts();
+      briefHTML() + eventsHTML() + '<h3 class="al-h">Last alerts</h3>' + lastAlerts();
     paint();
   }
   // Values, inherited (grey) vs set, rates, reset buttons, status: updated in place.
   function paint() {
     if (!st.el) return;
     var c = st.cfg;
-    paintBrief(c);
+    paintBrief(c); paintEvents(c);
     paintFc(c);
     if (c) {
       st.el.querySelectorAll('[data-al]').forEach(function (inp) {
@@ -348,7 +380,7 @@
     paint();
   }
   function bind() {
-    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ms')) onMs(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-rise')) onRise(e.target); });
+    st.el.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-al')) onInput(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-brief')) onBrief(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ms')) onMs(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-rise')) onRise(e.target); else if (e.target.hasAttribute && e.target.hasAttribute('data-al-ev')) onEv(e.target); });
     st.el.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || t.disabled) return;

@@ -2685,6 +2685,29 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/git add data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
 }
 
+// ---- Site events to the phone (scripts/alerts-events.js; alerts.js; alerts.yml) ----
+{
+  const AE = require('./scripts/alerts-events.js'), AL = require('./scripts/alerts.js'), w = [];
+  const ec = AE.normalizeEvents({ watch: 'yes', kinds: { power: false, bogus: true } }, w);
+  check(ec.on && ec.alert && ec.watch === false && ec.kinds.power === false && ec.kinds.rain === true && w.length === 2 && AL.normalize({}).cfg.events.alert === true,
+    'events to phone: config events { on, alert, watch, kinds } — bad fields keep the default with a warning; alerts on by default, watch off');
+  const t = Date.UTC(2026, 11, 11, 20), snap = { at: t }, stub = () => [
+    { id: 'nws:on:Winter Storm Warning|Cascades of Lane County:1797010000000', kind: 'alert', level: 'alert', title: 'Winter Storm Warning', detail: 'Cascades of Lane County until Sat 4 PM' },
+    { id: 'rain:f24:CGR:2496', kind: 'rain', level: 'watch', title: 'Heavy rain ahead: Cougar', detail: '1.2 in next 24 h', entityId: 'cougar' },
+    { id: 'pw:new:eweb:9', kind: 'power', level: 'alert', title: 'Outage: 300 EWEB customers', detail: 'Springfield' },
+    { id: 'rel:LOP:1', kind: 'release', level: 'alert', title: 'x', detail: 'x' }];
+  const cfg = { site: 'https://x/', events: AE.normalizeEvents({}, []) };
+  const r1 = AE.evaluate(snap, snap, t, cfg, {}, cfg.site, stub), r2 = AE.evaluate(snap, snap, t, cfg, r1.sentKeys, cfg.site, stub);
+  const rw = AE.evaluate(snap, snap, t, { site: '', events: AE.normalizeEvents({ watch: true, kinds: { power: false } }, []) }, {}, '', stub);
+  check(r1.msgs.length === 2 && r1.msgs[0].priority === 5 && r1.msgs[0].key === 'event:nws:on:Winter Storm Warning|Cascades of Lane County:1797010000000' && r1.msgs[0].click === 'https://x/#/overview' && r2.msgs.length === 0 &&
+    rw.msgs.map((m) => m.key.split(':')[1]).join() === 'nws,rain' && rw.msgs[1].priority === 3 && rw.msgs[1].click === '#/overview/cougar' && AE.evaluate(null, snap, t, cfg, {}, '', stub).msgs.length === 0,
+    'events to phone: level alert events go out at high priority, once per event id (the page’s ids); watch events only when enabled; kinds can be switched off; release / net stay with the ntfy alerts; the first snapshot only seeds');
+  const st = { 'event:a': { at: t - 5 * 864e5 }, 'event:b': { at: t - 864e5 }, 'release:LOP': { at: 1 } };
+  check(AE.prune(st, t) === 1 && !st['event:a'] && st['event:b'] && st['release:LOP'], 'events to phone: sent event ids are kept 4 days in state.json');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8');
+  check(/actions\/cache@v4/.test(wf) && /path: \.cache\/events-snap\.json/.test(wf) && /restore-keys: events-snap-/.test(wf) && /^\.cache\/$/m.test(gi), 'events to phone: the previous snapshot lives in the Actions cache (.cache/, never committed)');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
@@ -3038,7 +3061,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
   check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
-    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /Atmospheric river \(proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
+    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /AR strength \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
 
@@ -3074,6 +3097,33 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
     /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
     'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
+}
+
+// ---- Alert settings: site events to the phone (events: { on, alert, watch, kinds }) ----
+{
+  const A = require('./js/alerts-config.js'), av = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  const n = A.normalize({}), e = n.events;
+  const bad = A.normalize({ events: { on: 'yes', watch: true, extra: 1, kinds: { rain: false, release: true, wind: 2 } } }), errs = A.validate(bad, null);
+  check(e && e.on === true && e.alert === true && e.watch === false && A.EVENT_KINDS.join() === 'rain,wind,fire,alert,power,forecast' && A.EVENT_KINDS.every((k) => e.kinds[k] === true) && A.validate(n, null).length === 0 &&
+    errs.some((x) => /Site events on: not true \/ false/.test(x)) && errs.some((x) => /unknown setting "extra"/.test(x)) && errs.some((x) => /unknown kind "release" \(covered by the release \/ net-flow alerts\)/.test(x)) && errs.some((x) => /kind wind: not true \/ false/.test(x)) && bad.events.kinds.rain === false,
+    'alerts: site events block — on / critical / watch and six kinds (release / net rejected: they have their own alerts), defaults on / on / off / all kinds, validated');
+  check(/<h3 class="al-h">Site events<\/h3>/.test(av) && /data-al-ev="alert"> Critical \(red\)/.test(av) && /data-al-ev="watch"> Watch \(amber\)/.test(av) && /data-al-ev="kind\|' \+ k \+ '"/.test(av) && /Same events as the bell, sent once\./.test(av) && /\^event:/.test(av),
+    'alerts page: "Site events" row (on, critical, watch, the six kinds, "Same events as the bell, sent once.", last sent from state.json)');
+}
+
+// ---- Weather v2: one rain chart, snow vs basin, AR on the time axis, forecast revisions, run times ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const WV = require('./js/views/weather.js'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), HR = 3600e3, D = 24 * HR;
+  const t = Date.UTC(2026, 11, 11, 18), arc = { issues: [{ slot: t - 30 * HR, at: t - 26 * HR, t0: 0, codes: {} }, { slot: t - 12 * HR, at: t - 8 * HR, t0: 0, codes: {} }, { slot: t - 6 * HR, at: t - 2 * HR, t0: 0, codes: {} }] };
+  const e1 = WV._earlier(arc), e2 = WV._earlier({ issues: arc.issues.slice(1) }), nx = WV._nextRun(Date.UTC(2026, 11, 11, 11, 0));
+  check(e1 && e1.ago === 'day' && e1.iss.at === t - 26 * HR && e2 && e2.ago === 'cycle' && e2.iss.at === t - 8 * HR && WV._earlier({ issues: arc.issues.slice(2) }) === null &&
+    WV._cycleName({ slot: Date.UTC(2026, 11, 10, 12) }, t) === '12Z yesterday' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 6) }, t) === '06Z today' &&
+    nx === Date.UTC(2026, 11, 11, 16, 17) && WV._nextRun(Date.UTC(2026, 11, 11, 23, 0)) === Date.UTC(2026, 11, 12, 4, 17) && WV._niceStep(0.07, 3) === 0.05 && WV._niceStep(3.4, 3) === 2,
+    'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named "12Z yesterday"; next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
+  check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-snow"/.test(ws) && />snow level</.test(ws) && /basin elevations /.test(ws) && /rain on ' \+ Math\.round\(rs \* 100\) \+ ' % of basin \(72 h\)/.test(ws) &&
+    /class="wx-ar wx-ar-' \+ esc\(bk\.level\)/.test(ws) && /forecast was ' \+ fmt\(wv\.was, 2\) \+ ' in at '/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
+    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations with the snow part shaded and "rain on X % of basin", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
@@ -3163,7 +3213,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     A.changes(A.normalize(cfg0), A.normalize(cfg0)).length === 0,
     'alert settings: the morning brief block gets the brief.js defaults, validates with the same rules (on, hour 0–23, offFt / fastFt > 0, sections from the six) and is saved with the file');
   const avs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
-  check(/briefHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
+  check(/briefHTML\(\) \+ eventsHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
     /if \(i >= 0\) s\.splice\(i, 1\); else s\.push\(k\);/.test(avs) && /x\.textContent = BRIEF_LAB\[k\]\[0\] \+ \(n >= 0 && ord\.length > 1 \? ' ' \+ \(n \+ 1\) : ''\)/.test(avs) && /if \(k !== 'on'\) i\.disabled = !b\.on;/.test(avs),
     'alert settings: one Morning brief row (On, hour 00–17 Pacific, six line chips numbered in send order: a line switched on goes last, pool thresholds), greyed when off');
   // Forecast alerts on the page: Pool forecast columns (on · within h · line / band · ~/mo · false %) and the mainstem row.
