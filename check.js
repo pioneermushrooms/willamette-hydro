@@ -3139,7 +3139,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     nx === Date.UTC(2026, 11, 11, 16, 17) && WV._nextRun(Date.UTC(2026, 11, 11, 23, 0)) === Date.UTC(2026, 11, 12, 4, 17) && WV._niceStep(0.07, 3) === 0.05 && WV._niceStep(3.4, 3) === 2,
     'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named "12Z yesterday"; next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
   check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-snow"/.test(ws) && />snow level</.test(ws) && /basin elevations /.test(ws) && /rain on ' \+ Math\.round\(rs \* 100\) \+ ' % of basin \(72 h\)/.test(ws) &&
-    /class="wx-ar wx-ar-' \+ esc\(bk\.level\)/.test(ws) && /forecast was ' \+ fmt\(wv\.was, 2\) \+ ' in at '/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
+    /class="wx-ar wx-ar-' \+ esc\(bk\.level\)/.test(ws) && /' vs ' \+ esc\(wv\.name\)/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
     'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations with the snow part shaded and "rain on X % of basin", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
 }
 
@@ -3152,7 +3152,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const fb = WV._runsText({ generated: '2026-12-11T19:42:00Z', latestRun: t12 }), bc = WV._blockCum({ start: t6, models: { a: [0.1, 0.2, 0.3], b: [0.3, 0.4, 0.1], c: [0.2, 0.3, 0.2] } }, t12);
   check(rt === 'Runs ECMWF 12Z · GFS 06Z' && /^Model run 12Z Dec 11$/.test(fb) && bc && bc.length === 2 && Math.abs(bc[0].v - 0.3) < 1e-9 && Math.abs(bc[1].v - 0.5) < 1e-9 && bc[0].t === t12 + 6 * HR &&
     WV._ago(2 * HR) === '2 h ago' && WV._ago(50 * HR) === '2 d ago' &&
-    /W\.wasIssue\(ma, m\.latestRun, 24\) \|\| W\.wasIssue\(ma, m\.latestRun, 6\)/.test(ws) && /W\.medianWindow\(b\.blocks, a, bb\)/.test(ws) && /\(now ' \+ fmt\(wv\.now, 2\) \+ ', same 72 h\)/.test(ws) && /72 h total by model run/.test(ws),
+    /W\.wasIssue\(ma, m\.latestRun, 24\) \|\| W\.wasIssue\(ma, m\.latestRun, 6\)/.test(ws) && /W\.medianWindow\(b\.blocks, a, bb\)/.test(ws) && /\(up \? '▲ \+' : '▼ −'\) \+ fmt\(Math\.abs\(wv\.d\), 2\) \+ ' vs '/.test(ws) && /wv\.d >= 0\.25 \? 'wx-rise' : !up \? 'wx-fall'/.test(ws) && !/same 72 h\)/.test(ws) && /72 h total by model run/.test(ws),
     'weather: "Runs ECMWF 12Z · GFS 06Z" from the model metadata (else the inferred cycle), fetched time with its age; "was" from the six-model archive over the same whole 6-h blocks (median of the models), dashed as its cumulative; 72 h by run from the archive history');
 }
 

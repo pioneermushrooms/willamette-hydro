@@ -2677,7 +2677,7 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .wx-ar { fill: var(--panel-2); } .wx-ar-weak { fill: #2471a3; background: #2471a3; } .wx-ar-moderate { fill: #f0b400; background: #f0b400; } .wx-ar-strong { fill: #ff5252; background: #ff5252; }
 .wx-key2 .k-cum { height: 2px; background: #f0f4f8; } .wx-key2 .k-gh { height: 0; border-top: 2px dashed rgba(240,244,248,0.5); } .wx-key2 .k-snow { background: rgba(233,236,241,0.35); }
 .wx-key2 .wx-ark i { width: 10px; height: 8px; margin: 0 2px 0 6px; }
-.wx-was { color: var(--amber); }
+.wx-was { color: var(--text-2); } .wx-was.wx-rise { color: var(--amber); } .wx-was.wx-fall { color: var(--cyan); }
 .wx-up { color: var(--cyan); } .wx-dn { color: var(--amber); }
 .wx-stale { color: var(--stale); }
 .wx-nws { margin-top: 6px; }

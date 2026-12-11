@@ -229,7 +229,12 @@
       s += '<rect class="wx-ar wx-ar-' + esc(bk.level) + '" x="' + f(xa + 0.5) + '" y="' + AT + '" width="' + f(Math.max(0.5, xb - xa - 1)) + '" height="' + AH + '"><title>' + esc(fHr.format(bk.t) + ': ' + bk.level + ' (ECMWF ' + fmt(bk.ecmwf) + ', GFS ' + fmt(bk.gfs) + ')') + '</title></rect>';
     });
     s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT + 12) + '" text-anchor="end">AR</text>';
-    var x72 = eb && eb.t72, tag = wv && Math.abs(wv.d) >= 0.1 ? ' · <span class="wx-was" title="' + esc(wv.src === 'models' ? 'Median of the six models over the same 72 h from ' + fHr.format(wv.from) + ': ' + fmt(wv.now, 2) + ' in now, ' + fmt(wv.was, 2) + ' in in the run of ' + wv.name : 'Next 72 h in the forecast cycle ' + wv.name + ' (archived), same hours') + '">forecast was ' + fmt(wv.was, 2) + ' in at ' + esc(wv.name) + (wv.src === 'models' ? ' (now ' + fmt(wv.now, 2) + ', same 72 h)' : '') + '</span>' : '';
+    var x72 = eb && eb.t72, tag = '';
+    if (wv && Math.abs(wv.d) >= 0.1) {
+      var up = wv.d > 0, cls = up && wv.d >= 0.25 ? 'wx-rise' : !up ? 'wx-fall' : '';
+      var tip = wv.src === 'models' ? 'Same 72 h (whole 6-h blocks from ' + fHr.format(wv.from) + '), median of the six models: ' + fmt(wv.was, 2) + ' in in the run of ' + wv.name + ', ' + fmt(wv.now, 2) + ' in now' : 'Next 72 h: ' + fmt(wv.was, 2) + ' in in the forecast cycle ' + wv.name + ' (archived), ' + fmt(wv.now, 2) + ' in now';
+      tag = ' · <span class="wx-was ' + cls + '" title="' + esc(tip) + '">' + (up ? '▲ +' : '▼ −') + fmt(Math.abs(wv.d), 2) + ' vs ' + esc(wv.name) + '</span>';
+    }
     var head = '<div class="wx-sh"><b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs"><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, snow level, atmospheric-river proxy">' + s + '</svg></div>' +
