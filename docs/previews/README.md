@@ -887,3 +887,9 @@ ratings, so judge the look, not the numbers.
   - Basins no longer overlap. data/geo/basin-areas.json (scripts/basin-areas.py) cuts each dam's own area out of the nested drainages, removes overlaps, then simplifies and smooths the border network once, so neighbours meet on the same line.
   - Nested basins (HCR in LOP, DET in BCL, GPR in FOS) draw as one area with an internal line. DEX and BCL have no area of their own; their drainage is outlined when selected.
   - Dam and gauge markers that would overlap (DEX / LOP / FAL, BCL / DET, GPR / FOS) are pushed apart, with a short leader to the true spot. Dam labels go through the same clear-side placement as the gauges.
+- `geomap9-map-{desktop,phone}.png`, `geomap9-hover-region-{desktop,phone}.png`, `geomap9-hover-river-{desktop,phone}.png` (round 8):
+  - The geographic map is the default. The switch stores an explicit choice under a new key (`wvhd:map2`); an old stored "schematic" (the former default) is ignored.
+  - Each drainage shows its 72 h rain ("0.35 in"), nudged off markers and names. Hovering a drainage lights it, and its tooltip gives the rain.
+  - Hovering a river lights that reach. Its tooltip gives the river, the reach (from → to) and the flow.
+  - Dams have a tooltip too: pool, inflow and outflow.
+  - Tooltips are sticky. They stay 1 s after the pointer leaves, and stay open while it jitters within 8 px (auto mouse-jiggler). They close on another target, a click elsewhere or Esc. The schematic's fire / outage tooltip also holds 1 s.

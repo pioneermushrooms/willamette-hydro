@@ -806,7 +806,8 @@
   // ---- Basin map, geographic (mockup, #/overview?map=geo): the schematic's dams and gauges and the rivers styled by
   // flow on real geography (data/geo/rivers.json, NHDPlus), the drainages above the dams shaded by 72 h rain underneath,
   // and the selected basin's rain chart below (js/views/weather.js embedChart). Remembered; the heading button switches.
-  var GEO_KEY = 'wvhd:map', geo = { rivers: null, basins: null, models: null, loading: false };
+  // The geographic map is the default; 'wvhd:map2' holds only a choice made with the switch (the old key held the default).
+  var GEO_KEY = 'wvhd:map2', geo = { rivers: null, basins: null, models: null, loading: false };
   // Dam and gauge positions (lat, lon); labels: [dx, dy, anchor] where the default (right) would collide.
   var GEO_LL = { HCR: [43.712, -122.424], LOP: [43.915, -122.755], DEX: [43.917, -122.810], FAL: [43.950, -122.756], COT: [43.716, -123.054], DOR: [43.787, -122.957],
     CGR: [44.128, -122.244], BLU: [44.172, -122.330], FRN: [44.117, -123.297], DET: [44.721, -122.250], BCL: [44.752, -122.285], GPR: [44.426, -122.550], FOS: [44.415, -122.672],
@@ -874,7 +875,7 @@
   function geoOn() {
     var m = /[?&]map=(geo|schematic)\b/.exec(location.hash);
     if (m) { try { localStorage.setItem(GEO_KEY, m[1]); } catch (e) { /* not remembered */ } return m[1] === 'geo'; }
-    try { return localStorage.getItem(GEO_KEY) === 'geo'; } catch (e) { return false; }
+    try { return localStorage.getItem(GEO_KEY) !== 'schematic'; } catch (e) { return true; }
   }
   function geoKey(e) { return e.kind === 'reservoir' ? e.code : e.site; }
   // Flow at a river-network node: a dam's release, a gauge's flow (else what reaches it), a confluence's inflows summed.
@@ -907,11 +908,14 @@
     var t72 = geo.models && geo.models.basins ? geo.models.basins : {}, selP = byId[state.selectedId];
     // data/geo/basin-areas.json: each dam's own area on a shared border network (no overlaps; nested basins meet on one
     // line), the selected dam's whole drainage outlined on top. Falls back to the raw drainages if it is missing.
+    var tips = geo.tips = {}, alabs = '', alab = [], rhit = '', ri = 0;
     var ringD = function (r) { return 'M' + r.map(function (c2) { var a = P(c2[0], c2[1]); return f1(a[0]) + ' ' + f1(a[1]); }).join('L') + 'Z'; };
     if (geo.areas && geo.areas.areas) {
       geo.areas.areas.forEach(function (ar) {
-        var c = ar.code, v = t72[c] ? t72[c].t72 : null;
-        s += '<path class="gm-basin gm-area" style="fill:' + geoShade(v) + '" d="' + ar.rings.map(ringD).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
+        var c = ar.code, v = t72[c] ? t72[c].t72 : null, pj = H.projects.filter(function (x) { return x.code === c; })[0];
+        tips['a:' + c] = { title: (pj ? pj.name : c) + (c === 'LOP' ? ' / Dexter' : c === 'DET' ? ' / Big Cliff' : '') + ' drainage', lines: ['Rain, next 72 h: ' + (v == null ? '—' : fmt(v, 2) + ' in')] };
+        s += '<path class="gm-basin gm-area" data-gm-tip="a:' + c + '" data-gm-hot="a:' + c + '" style="fill:' + geoShade(v) + '" d="' + ar.rings.map(ringD).join('') + '"/>';
+        if (ar.label && v != null) alab.push({ a: P(ar.label[0], ar.label[1]), t: fmt(v, 2) + ' in' });
       });
       var ol = selP && selP.kind === 'reservoir' && geo.areas.outlines && geo.areas.outlines[selP.code];
       if (ol) s += '<path class="gm-basin-sel" d="' + ol.map(ringD).join('') + '"/>';
@@ -927,26 +931,44 @@
       // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
       var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
       var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), false);
-      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc(pr.name || ((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to)))) + (q != null ? ': ' + fmt(q, 0) + (pr.gauge ? ' cfs' : ' cfs inflow') : '') + '</title></path>' + geoAnt(d, q, geoRange(pr.gauge || 'in:' + pr.inflowOf, {}), qw(q) * 0.8);
+      var rk = 'r:' + (ri++), rw = q == null ? 1 : qw(q) * 0.8;
+      tips[rk] = { title: pr.name || geoTitle(GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river), lines: [pr.gauge ? 'Through the ' + geoName(pr.gauge) + ' gauge to ' + geoName(pr.to) : 'Into ' + (p ? p.name : geoName(pr.to)), q != null ? fmt(q, 0) + ' cfs' + (pr.gauge ? '' : ' (inflow to ' + (p ? p.name : pr.to) + ')') : 'Flow not measured'] };
+      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + rw.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.gauge || 'in:' + pr.inflowOf, {}), rw);
+      rhit += '<path class="gm-rhit" data-gm-tip="' + rk + '" d="' + d + '" stroke-width="' + Math.max(7, rw + 5).toFixed(1) + '"/>';
     });
     (geo.rivers.labels || []).forEach(function (lb) { if (!GEO_HWNAME[lb.river]) return; var a = P(lb.lon, lb.lat); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + lb.angle + ') translate(0 -4)" text-anchor="middle">' + GEO_HWNAME[lb.river] + '</text>'; });
     // gauge labels: each takes the first side (right, left, above, below, corners) clear of markers and labels placed so far
     var names = GEO_RNAME.map(function (r) { return [P(r[2], r[1]), r[3], r[0], 0]; });
     (geo.rivers.labels || []).forEach(function (lb) { if (GEO_HWNAME[lb.river]) names.push([P(lb.lon, lb.lat), lb.angle, GEO_HWNAME[lb.river], -4]); });
     var NP = geoNodePos(P), PL = geoPlace(NP, all, names);
+    // rain on each drainage, nudged off markers, labels and river names
+    alab.forEach(function (l) {
+      var w = l.t.length * 4.6, best = null, bn = Infinity;
+      [[0, 0], [0, -10], [0, 10], [-14, 0], [14, 0], [-12, -10], [12, -10], [-12, 10], [12, 10], [0, -20], [0, 20]].forEach(function (o, i) {
+        var x = l.a[0] + o[0], y = l.a[1] + o[1], bx = [x - w / 2 - 1, y - 4, x + w / 2 + 1, y + 5], n = i * 0.1;
+        PL.boxes.forEach(function (q) { if (bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1]) n += q[4] || 10; });
+        if (n < bn) { bn = n; best = [x, y, bx]; }
+      });
+      PL.boxes.push(best[2]);
+      alabs += '<text class="gm-alab" x="' + f1(best[0]) + '" y="' + f1(best[1] + 3) + '" text-anchor="middle">' + l.t + '</text>';
+    });
     // rivers, width and colour by flow (the numbers are in the gauges' tooltips)
     var memo = {}, rmemo = {};
     feats.forEach(function (f) {
       var pr = f.properties, q = geoFlow(pr.from, memo), w = q == null ? 1.2 : Math.max(1.4, qw(q));
       var sp = geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), d = geoSmooth(sp, false);
       // the river's name along its longest segment, reading left to right
-      s += '<path class="gm-river gm-q' + qc(q) + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"><title>' + esc(geoName(pr.from) + ' → ' + geoName(pr.to)) + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></path>' + geoAnt(d, q, geoRange(pr.from, rmemo), w);
+      var rk = 'r:' + (ri++);
+      tips[rk] = { title: geoTitle(GEO_RIVER[pr.river] || pr.river || 'River'), lines: [geoName(pr.from) + ' → ' + geoName(pr.to), q != null ? fmt(q, 0) + ' cfs' : 'Flow not known'] };
+      s += '<path class="gm-river gm-q' + qc(q) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.from, rmemo), w);
+      rhit += '<path class="gm-rhit" data-gm-tip="' + rk + '" d="' + d + '" stroke-width="' + Math.max(7, w + 5).toFixed(1) + '"/>';
     });
     // river names at fixed spots beside the lines (as on the schematic)
+    s += rhit + alabs;
     GEO_RNAME.forEach(function (r) { var a = P(r[2], r[1]); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + r[3] + ')" text-anchor="middle">' + r[0] + '</text>'; });
     Object.keys(GEO_DS).forEach(function (k) {
       var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k], o = PL.at[k] || [6, 3, 'start'];
-      s += '<g class="gm-ds gm-g' + (g[3] ? ' trib' : '') + '" data-gm-g="' + k + '" tabindex="0" role="img" aria-label="' + esc(g[0] + (q != null ? ', ' + fmt(q, 0) + ' cfs' : '')) + '"><circle class="gm-hit" r="8" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text class="gm-gname" x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0]) + '</text></g>';
+      s += '<g class="gm-ds gm-g' + (g[3] ? ' trib' : '') + '" data-gm-g="' + k + '" data-gm-tip="g:' + k + '" data-gm-hot="g:' + k + '" tabindex="0" role="img" aria-label="' + esc(g[0] + (q != null ? ', ' + fmt(q, 0) + ' cfs' : '')) + '"><circle class="gm-hit" r="8" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text class="gm-gname" x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0]) + '</text></g>';
     });
     (geo.rivers.confluences || []).forEach(function (cf) { var a = P(cf.lon, cf.lat); s += '<circle class="gm-conf" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="2.4"><title>' + esc(cf.name) + '</title></circle>'; });
     // the board's overlay markers (fires, power outages) at their real positions; any outside the map are left off
@@ -960,7 +982,7 @@
     all.forEach(function (e) {
       var n = NP[geoKey(e)]; if (!n) return;
       var a = [n[0], n[1]], dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId, lb = PL.at[geoKey(e)] || GEO_LBL[geoKey(e)] || [8, 3, 'start'];
-      s += '<g class="node gm-node ' + (dam ? 'dam' : 'station gm-g') + (dam && /Re-regulating/.test(e.purpose || '') ? ' rereg' : '') + (sel ? ' selected' : '') + '" data-id="' + e.id + '"' + (dam ? '' : ' data-gm-g="' + e.site + '"') + ' tabindex="0" role="button" aria-pressed="' + sel +
+      s += '<g class="node gm-node ' + (dam ? 'dam' : 'station gm-g') + (dam && /Re-regulating/.test(e.purpose || '') ? ' rereg' : '') + (sel ? ' selected' : '') + '" data-id="' + e.id + '"' + (dam ? ' data-gm-tip="d:' + e.code + '" data-gm-hot="d:' + e.code + '"' : ' data-gm-g="' + e.site + '" data-gm-tip="g:' + e.site + '" data-gm-hot="g:' + e.site + '"') + ' tabindex="0" role="button" aria-pressed="' + sel +
         '" aria-label="' + esc((dam ? 'Dam: ' : 'USGS gauge: ') + e.name + ', ' + st.label.toLowerCase()) + '" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ')">' +
         '<circle class="hit" r="11"/><circle class="halo ' + st.level + '" r="' + (dam ? 6 : 5) + '"/>' + (dam ? '<rect class="body" x="-5" y="-3.5" width="10" height="7" rx="1.2"/>' : '<circle class="body" r="4.2"/>') +
         '<circle class="core ' + st.level + '" r="' + (dam ? 2.6 : 2.1) + '"/><circle class="ring" r="' + (dam ? 10 : 8) + '"/>' +
@@ -971,6 +993,7 @@
     var svg = '<svg class="gm-svg" viewBox="0 0 ' + W + ' ' + Hh + '" role="group" aria-label="Basin map on real geography. Select a dam or gauge.">' + s + '</svg>';
     var mapEl = box.querySelector('[data-gm-map]');
     if (mapEl) mapEl.innerHTML = svg + key;
+    geoTipRefresh();
     var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || 'CGR';
     geo.lastCode = code;
     if (H.views && H.views.weather && H.views.weather.embedChart) H.views.weather.embedChart(box.querySelector('[data-gm-chart]'), code);
@@ -1008,25 +1031,76 @@
         if (it.lat == null || it.lon < b[0] || it.lon > b[2] || it.lat < b[1] || it.lat > b[3]) return;
         var a = P(it.lon, it.lat), r = Math.max(3, Math.min(7, (it.r || 6) * 0.6)), i = geo.hz.length;
         geo.hz.push(it);
-        s += '<g class="hz-mk gm-hz hz-' + k + (it.cls ? ' ' + it.cls : '') + '" data-gm-hz="' + i + '" tabindex="0" role="img" aria-label="' + esc(it.title + '. ' + it.lines.join('. ')) + '" transform="translate(' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ')">' + hzGlyph(k, r) + '</g>';
+        s += '<g class="hz-mk gm-hz hz-' + k + (it.cls ? ' ' + it.cls : '') + '" data-gm-hz="' + i + '" data-gm-tip="h:' + i + '" data-gm-hot="h:' + i + '" tabindex="0" role="img" aria-label="' + esc(it.title + '. ' + it.lines.join('. ')) + '" transform="translate(' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ')">' + hzGlyph(k, r) + '</g>';
       });
     });
     return s;
   }
-  function geoHzTip(g, show) {
-    var tip = $('#map-tip'), box = document.getElementById('geo-map');
-    if (!tip || !box) return;
-    var gk = g && g.getAttribute('data-gm-g'), it = gk ? geoGaugeTip(gk) : g && geo.hz && geo.hz[+g.getAttribute('data-gm-hz')];
-    if (!show || !it) { tip.hidden = true; return; }
-    tip.innerHTML = '<b>' + esc(it.title) + '</b>' + it.lines.map(function (l) { return '<br>' + esc(l); }).join(''); tip.__html = null;
+  // ---- Map tooltips (geo map): sticky, for an auto mouse-jiggler. Every target carries data-gm-tip="<kind>:<key>"
+  // (g gauge, d dam, a drainage, r river segment, h fire / outage); data-gm-hot marks what lights up with it.
+  // A tip stays at least GEO_TIP_HOLD ms after the pointer leaves and while the pointer stays within GEO_TIP_JIT px
+  // of where it left; it moves to another target, closes on a click elsewhere or on Esc. Drainages are the backdrop:
+  // a tip on anything else is not replaced by the drainage under it until it times out.
+  var GEO_TIP_HOLD = 1000, GEO_TIP_JIT = 8, gt = { key: null, timer: null, lx: 0, ly: 0, px: 0, py: 0 };
+  function geoTitle(n) { return String(n || '').toLowerCase().replace(/(^|[\s./-])([a-z])/g, function (m, a, c) { return a + c.toUpperCase(); }).replace(/^Mck/, 'McK').replace(/ Mck/, ' McK'); }
+  function geoDamTip(code) {
+    var p = H.projects.filter(function (x) { return x.code === code; })[0], d = p && projData(p), el = d && H.latest(poolOf(d)), i = d && H.latest(d.inflow), o = d && H.latest(outOf(d));
+    return { title: p ? p.name + ' Dam' : code, lines: [el ? 'Pool ' + fmt(el.v, 1) + ' ft' : 'Pool —', 'In ' + (i ? fmt(i.v, 0) : '—') + ' · out ' + (o ? fmt(o.v, 0) : '—') + ' cfs'] };
+  }
+  function geoTipContent(key) {
+    var k = key.slice(2), t = key.charAt(0);
+    return t === 'g' ? geoGaugeTip(k) : t === 'd' ? geoDamTip(k) : t === 'h' ? geo.hz && geo.hz[+k] : geo.tips && geo.tips[key];
+  }
+  function geoTipEl(key) { var box = document.getElementById('geo-map'); return box && box.querySelector('[data-gm-tip="' + key + '"]'); }
+  function geoTipShow(key) {
+    clearTimeout(gt.timer); gt.timer = null; gt.away = false;
+    var tip = $('#map-tip'), el = geoTipEl(key), it = el && geoTipContent(key);
+    if (!tip || !it) { geoTipHide(); return; }
+    gt.key = key;
+    var html = '<b>' + esc(it.title) + '</b>' + it.lines.map(function (l) { return '<br>' + esc(l); }).join('');
+    if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
     tip.hidden = false;
-    var wrap = tip.parentNode.getBoundingClientRect(), r = g.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-    var left = r.right - wrap.left + 6, top = r.top - wrap.top + r.height / 2 - th / 2;
-    if (left + tw > wrap.width - 4) left = r.left - wrap.left - 6 - tw;
-    if (left < 4) { left = r.left - wrap.left + r.width / 2 - tw / 2; top = r.bottom - wrap.top + 6; }
+    geoHot(key);
+    var wrap = tip.parentNode.getBoundingClientRect(), r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    // big targets (drainages, long river reaches): beside the pointer; small ones: beside the marker
+    if (r.width > 60 || r.height > 60) r = { left: gt.px - 4, right: gt.px + 4, top: gt.py - 4, bottom: gt.py + 4, width: 8, height: 8 };
+    var left = r.right - wrap.left + 8, top = r.top - wrap.top + r.height / 2 - th / 2;
+    if (left + tw > wrap.width - 4) left = r.left - wrap.left - 8 - tw;
+    if (left < 4) { left = r.left - wrap.left + r.width / 2 - tw / 2; top = r.bottom - wrap.top + 8; }
     tip.style.left = Math.max(4, Math.min(wrap.width - tw - 4, left)) + 'px';
     tip.style.top = Math.max(4, top) + 'px';
   }
+  function geoTipHide() {
+    clearTimeout(gt.timer); gt.timer = null; gt.key = null;
+    var tip = $('#map-tip'); if (tip) tip.hidden = true;
+    geoHot(null);
+  }
+  function geoHot(key) {
+    var box = document.getElementById('geo-map'); if (!box) return;
+    box.querySelectorAll('.gm-hot').forEach(function (x) { x.classList.remove('gm-hot'); });
+    if (key) box.querySelectorAll('[data-gm-hot="' + key + '"]').forEach(function (x) { x.classList.add('gm-hot'); });
+  }
+  // Pointer left the tip's target: hold it, and keep holding while the pointer only jitters near where it left.
+  function geoTipLeave() {
+    if (!gt.key) return;
+    // moved out of the jitter zone: the hold restarts from now and then closes
+    if (gt.timer && !gt.away && Math.hypot(gt.px - gt.lx, gt.py - gt.ly) >= GEO_TIP_JIT) { gt.away = true; clearTimeout(gt.timer); gt.timer = setTimeout(geoTipHide, GEO_TIP_HOLD); return; }
+    if (gt.timer) return;
+    gt.away = false;
+    gt.lx = gt.px; gt.ly = gt.py;
+    var arm = function () { gt.timer = setTimeout(function () { gt.timer = null; if (Math.hypot(gt.px - gt.lx, gt.py - gt.ly) < GEO_TIP_JIT) arm(); else geoTipHide(); }, GEO_TIP_HOLD); };
+    arm();
+  }
+  function geoTipMove(ev) {
+    gt.px = ev.clientX; gt.py = ev.clientY;
+    var t = ev.target.closest && ev.target.closest('[data-gm-tip]'), key = t && t.getAttribute('data-gm-tip');
+    if (key && key === gt.key) { clearTimeout(gt.timer); gt.timer = null; gt.away = false; return; }
+    // another target: take it, unless it is the drainage backdrop under a tip on something else (that waits for the hold)
+    if (key && (!gt.key || key.charAt(0) !== 'a' || gt.key.charAt(0) === 'a') && (!gt.key || Math.hypot(gt.px - gt.lx, gt.py - gt.ly) >= GEO_TIP_JIT || !gt.timer)) { geoTipShow(key); return; }
+    geoTipLeave();
+  }
+  // After a redraw: the same target again (new element), lit and placed; closed if it is gone.
+  function geoTipRefresh() { if (gt.key) { if (geoTipEl(gt.key)) geoTipShow(gt.key); else geoTipHide(); } }
   // A board gauge's map name in plain case ("Vida", "Harrisburg").
   function geoGName(e) { var n = e.short || e.name; return n.charAt(0) + n.slice(1).toLowerCase(); }
   // Tooltip for a gauge: name, flow, stage, and the NWS flood thresholds (action / flood / moderate / major) with how far below each.
@@ -1133,11 +1207,18 @@
     if (!on) { if (gm) gm.hidden = true; return; }
     if (!gm) {
       gm = document.createElement('div'); gm.id = 'geo-map'; gm.className = 'geo-map'; gm.innerHTML = '<div data-gm-map><p class="na">Loading map…</p></div><div class="gm-chart" data-gm-chart></div>'; wrap.appendChild(gm);
-      gm.addEventListener('click', function (ev) { var hz = ev.target.closest && ev.target.closest('.gm-hz, .gm-g'); geoHzTip(hz, !!hz); var n = ev.target.closest && ev.target.closest('.gm-node'); if (n) select(n.getAttribute('data-id'), true, true); });
-      gm.addEventListener('pointerover', function (ev) { if (ev.pointerType === 'touch') return; var hz = ev.target.closest && ev.target.closest('.gm-hz, .gm-g'); if (hz) geoHzTip(hz, true); });
-      gm.addEventListener('pointerout', function (ev) { if (ev.pointerType === 'touch') return; var hz = ev.target.closest && ev.target.closest('.gm-hz, .gm-g'); if (hz) geoHzTip(null, false); });
-      gm.addEventListener('focusin', function (ev) { var hz = ev.target.closest && ev.target.closest('.gm-hz, .gm-g'); if (hz) geoHzTip(hz, true); });
-      gm.addEventListener('focusout', function () { geoHzTip(null, false); });
+      // tips: tap / click shows (or closes, on empty map); hover is sticky (geoTipMove); Esc or a click elsewhere closes
+      gm.addEventListener('click', function (ev) {
+        gt.px = ev.clientX; gt.py = ev.clientY; gt.lx = gt.px; gt.ly = gt.py;
+        var t = ev.target.closest && ev.target.closest('[data-gm-tip]'); if (t) geoTipShow(t.getAttribute('data-gm-tip')); else geoTipHide();
+        var n = ev.target.closest && ev.target.closest('.gm-node'); if (n) select(n.getAttribute('data-id'), true, true);
+      });
+      gm.addEventListener('pointermove', function (ev) { if (ev.pointerType !== 'touch') geoTipMove(ev); });
+      gm.addEventListener('pointerleave', function (ev) { if (ev.pointerType !== 'touch') { gt.px = ev.clientX; gt.py = ev.clientY; geoTipLeave(); } });
+      gm.addEventListener('focusin', function (ev) { var t = ev.target.closest && ev.target.closest('[data-gm-tip]'); if (t) { var r = t.getBoundingClientRect(); gt.px = r.left + r.width / 2; gt.py = r.top + r.height / 2; geoTipShow(t.getAttribute('data-gm-tip')); } });
+      gm.addEventListener('focusout', function () { geoTipHide(); });
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && gt.key) geoTipHide(); });
+      document.addEventListener('pointerdown', function (ev) { if (gt.key && !gm.contains(ev.target)) geoTipHide(); });
       gm.addEventListener('keydown', function (ev) { var n = ev.target.closest && ev.target.closest('.gm-node'); if (n && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); select(n.getAttribute('data-id'), true, true); } });
     }
     gm.hidden = false;
@@ -1374,7 +1455,9 @@
     all.forEach(function (e) { nodeD = Math.min(nodeD, Math.hypot(e.map.x - p.x, e.map.y - p.y)); });
     var hit = best && bestD < nodeD;
     svg.classList.toggle('hz-hover', !!hit);
-    if (!hit) { hideHzTip(isClick); return false; }
+    // a hover tip stays 1 s after the pointer leaves it (an auto mouse-jiggler must not close it); a click elsewhere closes it
+    if (!hit) { if (isClick || !hzTip.key) hideHzTip(isClick); else if (!hzTip.hold) hzTip.hold = setTimeout(function () { hzTip.hold = null; hideHzTip(false); }, 1000); return false; }
+    clearTimeout(hzTip.hold); hzTip.hold = null;
     if (isClick) { if (hzTip.pinned && hzTip.key === best) hideHzTip(true); else showHzTip(best, true); }
     else if (!hzTip.pinned || hzTip.key !== best) showHzTip(best, false);
     return true;
@@ -1387,7 +1470,7 @@
       svg.parentNode.appendChild(tip);
     }
     svg.addEventListener('pointermove', function (ev) { if (ev.pointerType !== 'touch') hzPick(ev, false); });
-    svg.addEventListener('pointerleave', function () { svg.classList.remove('hz-hover'); hideHzTip(false); });
+    svg.addEventListener('pointerleave', function () { svg.classList.remove('hz-hover'); if (hzTip.key && !hzTip.hold) hzTip.hold = setTimeout(function () { hzTip.hold = null; hideHzTip(false); }, 1000); });
     svg.addEventListener('focusin', function (ev) { var g = ev.target.closest && ev.target.closest('.hz-mk'); if (g) showHzTip(g.getAttribute('data-hz'), false); });
     svg.addEventListener('focusout', function (ev) { if (ev.target.closest && ev.target.closest('.hz-mk')) hideHzTip(true); });
     svg.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') hideHzTip(true); });

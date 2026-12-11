@@ -3344,7 +3344,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const nodes = {}; RV.features.forEach((f) => { nodes[f.properties.from] = 1; nodes[f.properties.to] = 1; });
   const ends = Object.keys(nodes).every((k) => /^c:/.test(k) ? RV.confluences.some((c) => c.id === k) : /^\d{8}$/.test(k) || D.projects.some((p) => p.code === k));
   check(placed && ends && D.projects.every((p) => nodes[p.code]) && /function geoFlow\(node, memo\)/.test(app) && /class="gm-river gm-q/.test(app) && /class="node gm-node /.test(app) && /statusOf\(e\)/.test(app) &&
-    /var GEO_KEY = 'wvhd:map'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /embedChart\(box\.querySelector\('\[data-gm-chart\]'\), code\)/.test(ws.indexOf('function embedChart') >= 0 ? app : '') && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
+    /var GEO_KEY = 'wvhd:map2'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /embedChart\(box\.querySelector\('\[data-gm-chart\]'\), code\)/.test(ws.indexOf('function embedChart') >= 0 ? app : '') && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
     'overview geographic map (mockup, ?map=geo): every dam and gauge placed and drawn with its status like the schematic, rivers from data/geo/rivers.json (every end a dam, gauge or listed confluence; every dam on the network) sized and coloured by flow, drainages shaded by 72 h rain, the selected basin\'s rain chart below');
 }
 
@@ -3382,7 +3382,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     A.tolR >= 3 && A.tolB >= 4 && /GEO_TOL_RIVER\), false\)/.test(app) && /GEO_TOL_BASIN\), true\)/.test(app) &&
     /\.gm-ant \{[^}]*animation: gm-ants linear infinite/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important/.test(css) &&
     /get\('data\/geo\/flowrange\.json'\)/.test(app) && (() => { const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')).ranges, P = require('./js/data.js').projects || (global.HYDRO && global.HYDRO.projects) || []; return ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'BCL', 'GPR', 'FOS'].every((c) => R[c] && R['in:' + c] && R[c][0] > 0 && R[c][1] > R[c][0]) && ['14191000', '14166000', '14165000'].every((k) => R[k] && R[k][1] > R[k][0]); })() && /s \+= geoHazards\(P, b\);/.test(app) && /it\.lon < b\[0\] \|\| it\.lon > b\[2\] \|\| it\.lat < b\[1\] \|\| it\.lat > b\[3\]\) return;/.test(app) &&
-    /if \(geoOn\(\)\) geoDraw\(\);\n/.test(app.slice(app.indexOf('function renderMapHazards'))) && /function geoHzTip\(g, show\)/.test(app),
+    /if \(geoOn\(\)\) geoDraw\(\);\n/.test(app.slice(app.indexOf('function renderMapHazards'))) && /function geoTipShow\(key\)/.test(app),
     'geographic map: ants along every river in its flow direction, 8 s per cycle at the historical low to 0.6 s at the high (log scale; p1–p99 per gauge, dam release and dam inflow from data/geo/flowrange.json), none where the flow is unknown, still under reduced motion; heavier simplification; fires and outages at their real positions with the tooltip, any outside the map left off');
 }
 
@@ -3395,7 +3395,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     order.every((v) => v > 0) && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
     'basin balance: header (state, n reporting), a 4 × 2 grid of equal cells (inflow, release, net, storage; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro; 2 columns on a phone), filling / drafting most in their own row');
   check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
-    !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\.gm-hz, \.gm-g'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
+    !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\[data-gm-tip\]'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
     /\.basin-top, \.top-row \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
     'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider with the top row on the same columns');
 }
@@ -3416,6 +3416,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     Math.hypot(pos.A[0] - pos.B[0], pos.A[1] - pos.B[1]) >= 15.9 && pos.C[0] === 50 && pos.C[1] === 50 && pos.A[2] === 0 && pos.B[2] === 5 && pos.B[3] === 0 &&
     /get\('data\/geo\/basin-areas\.json'\)/.test(app) && /class="gm-basin-sel"/.test(app) && /class="gm-lead"/.test(app) && /var NP = geoNodePos\(P\)/.test(app) && fs.existsSync(path.join(__dirname, 'scripts', 'basin-areas.py')),
     'geographic map: basin areas from data/geo/basin-areas.json (each dam\'s own area, no overlaps; DEX and BCL outline-only; shared borders drawn once; the selected drainage outlined), dam / gauge markers pushed apart where they would overlap with a leader to the true spot');
+}
+
+// ---- Geographic map v8: the default map; drainage and river hover with rain labels; sticky tooltips ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const BA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'basin-areas.json'), 'utf8'));
+  // geoOn: geo unless the new key holds an explicit 'schematic' (the old key, which held the default, is ignored)
+  const mk = (store, hash) => new Function('localStorage', 'location', app.slice(app.indexOf("  var GEO_KEY = 'wvhd:map2'"), app.indexOf(', geo = {', app.indexOf("var GEO_KEY = 'wvhd:map2'"))) + ';\n' + app.slice(app.indexOf('  function geoOn() {'), app.indexOf('  function geoKey(e)')) + '\nreturn geoOn();')({ getItem: (k) => store[k] == null ? null : store[k], setItem: (k, v) => { store[k] = v; } }, { hash: hash || '#/overview' });
+  const ttl = new Function(app.slice(app.indexOf('  function geoTitle(n)'), app.indexOf('  function geoDamTip(code)')) + '\nreturn geoTitle;')();
+  check(mk({}) === true && mk({ 'wvhd:map': 'schematic' }) === true && mk({ 'wvhd:map2': 'schematic' }) === false && mk({}, '#/overview?map=schematic') === false && ttl('McKENZIE') === 'McKenzie' && ttl('MIDDLE FORK') === 'Middle Fork' &&
+    BA.areas.filter((a) => a.label).length === 11 && /class="gm-alab"/.test(app) && /data-gm-tip="a:' \+ c/.test(app) && /class="gm-rhit" data-gm-tip="' \+ rk/.test(app) && /data-gm-tip="d:' \+ e\.code/.test(app) && /data-gm-tip="h:' \+ i/.test(app) &&
+    /var GEO_TIP_HOLD = 1000, GEO_TIP_JIT = 8/.test(app) && /function geoTipLeave\(\)/.test(app) && /ev\.key === 'Escape' && gt\.key/.test(app) && /\.gm-area\.gm-hot \{/.test(css) && /\.gm-river\.gm-hot \{/.test(css) &&
+    /hzTip\.hold = setTimeout\(function \(\) \{ hzTip\.hold = null; hideHzTip\(false\); \}, 1000\)/.test(app),
+    'geographic map: the default (an explicit schematic choice kept under a new key); each drainage lit on hover with its 72 h rain written on it; the hovered river reach lit with its name and flow; tooltips on gauges, dams, drainages, rivers, fires / outages stay 1 s after the pointer leaves and through jitter under 8 px, close on another target, a click elsewhere or Esc (the schematic\'s fire / outage tip holds 1 s too)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
