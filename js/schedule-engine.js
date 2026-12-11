@@ -55,6 +55,11 @@
   var FEEDS = { DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
   // Where a dam's water enters the routing network (js/routing.js RELEASE has the gauged ones): Fern Ridge via Long Tom at Monroe.
   var ROUTE_FROM = { FRN: '14170000' };
+  // Mainstem priority (inp.mainstemPriority: name or a number): the most pool harm (pool bands per cfs at the window's
+  // end, plus ft below the 1-Nov target beyond the fall-drawdown water) accepted per cfs of Salem / Albany raise.
+  var PRIORITY_LAMBDA = { low: 0.02, balanced: 0.05, high: Infinity };
+  // Storage at an elevation, clamped to the table.
+  function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
@@ -185,6 +190,7 @@
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
     row.S0 = S0; row.St = St; row.consBottom = p.consBottom != null ? p.consBottom : null;
     // Storage at the governing target on 1 Nov (p.seasonEnd, ft), for the mainstem season budget.
+    row.seasonEnd = p.seasonEnd != null ? p.seasonEnd : null;
     if (p.seasonEnd != null) { try { row.seasonEndS = rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), p.seasonEnd))); } catch (e) { row.seasonEndS = null; } }
     // Minimum release: published, else the lowest on record for the date.
     var high = highLevel(code, inp.projects);
@@ -306,6 +312,10 @@
         // Season budget (inp.basinBudget 'season'): water that leaves anyway by 1 Nov — down to the governing target
         // then (the fall drawdown), where that is below the conservation-pool bottom.
         if (inp.basinBudget === 'season' && r.seasonEndS != null) bottom = Math.min(bottom, r.seasonEndS);
+        // Mainstem priority (inp.mainstemPriority): how far below its 1-Nov target a pool may end to keep Salem /
+        // Albany up — low 0 ft (the fall drawdown water only), balanced PRIORITY_FT.balanced ft, high: no limit.
+        // With a priority, any stored water may go (to the bottom of the table); the cost cap below decides.
+        if (inp.mainstemPriority && r.rt) bottom = r.rt.storMin;
         return Math.max(0, (endS(r) - bottom - reserve) / (left * AF));
       });
       var sw = room.reduce(function (x, y) { return x + y; }, 0);
@@ -315,16 +325,26 @@
       // pool it hurts least — the change in its miss from the governing target at the window's end in pool bands
       // (negative for a pool above its target: it supplies first), within its share of the water.
       var shares = can.map(function (r, i) { return want * room[i] / sw; });
-      if (inp.basinAlloc === 'greedy' && want > 0) {
+      if ((inp.basinAlloc === 'greedy' || inp.mainstemPriority) && want > 0) {
         var x = can.map(function () { return 0; }), left2 = want, STEP = 50;
         var tolOf = can.map(function (r) { var b = SS && r.rt ? SS.bands(r.code, { rt: r.rt, pool: r.pool, release: day1(r) }) : null; return b && b.kind === 'pool' ? b.pool : 1; });
+        // Season-aware part (with a mainstem priority): the water above the 1-Nov target leaves anyway (free to take
+        // earlier); each acre-foot beyond it ends the season that much below the target (ft over the pool's area there).
+        var fall = can.map(function (r) { return r.seasonEndS != null ? Math.max(0, endS(r) - r.seasonEndS) : 0; });
+        var areaAt = can.map(function (r) { if (r.seasonEnd == null || !r.rt) return null; try { return stAt(r.rt, r.seasonEnd + 0.5) - stAt(r.rt, r.seasonEnd - 0.5); } catch (e) { return null; } });
         var missAt = function (r, i, extra) {
-          try { var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))); return C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i]; } catch (er) { return Infinity; }
+          try {
+            var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))), m = C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i];
+            if (inp.mainstemPriority && areaAt[i] > 0) m += Math.max(0, extra * hours * AF - fall[i]) / areaAt[i] / tolOf[i];
+            return m;
+          } catch (er) { return Infinity; }
         };
+        // Cost cap (mainstem priority): a step is taken only while its cost per cfs (pool bands) is at most lambda.
+        var lam = inp.mainstemPriority ? (typeof inp.mainstemPriority === 'number' ? inp.mainstemPriority : PRIORITY_LAMBDA[inp.mainstemPriority]) : Infinity;
         while (left2 > 1) {
           var best = -1, bc = Infinity, bst = 0;
           can.forEach(function (r, i) { var st = Math.min(STEP, left2, room[i] - x[i]); if (st < 1) return; var cst = (missAt(r, i, x[i] + st) - missAt(r, i, x[i])) / st; if (cst < bc) { bc = cst; best = i; bst = st; } });
-          if (best < 0) break;
+          if (best < 0 || bc > lam) break;
           x[best] += bst; left2 -= bst;
         }
         shares = x;
