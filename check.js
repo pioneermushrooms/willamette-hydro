@@ -2899,6 +2899,16 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'smoke: every route in one browser session with the APIs blocked and then empty, failing on any page error; run in CI');
 }
 
+// ---- Scorecard page notes (bounds; minimum always possible) ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8');
+  const pageNotes = new Function(scs.slice(scs.indexOf('  function pageNotes(doc)'), scs.indexOf('  function render()')) + '\nreturn pageNotes;')();
+  const y21 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', '2021.json'), 'utf8'));
+  const n1 = pageNotes(y21), n2 = pageNotes({ projects: { FOS: { benchmark: { minimum: { bound: 92 } } } }, basin: {} });
+  check(n1.length === 2 && /every miss was an operating choice/.test(n1[1]) && /actual ≤ bound/.test(n1[0]) && n2.length === 1 && pageNotes(null).length === 0 && /pageNotes\(doc\)\.concat/.test(scs),
+    'scorecard: folded notes start with how the upper bounds read, and say every minimum miss was an operating choice only when the minimum was 100 % possible everywhere that year');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

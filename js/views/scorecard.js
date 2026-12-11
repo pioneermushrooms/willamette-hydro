@@ -148,6 +148,19 @@
     return '<td class="num mono' + (r && r.worst ? ' sc-bad' : '') + '" title="' + esc(tip) + '">' + fmt(v, c.unit === '%' || c.unit === 'ft' ? 1 : 0) + '</td>';
   }
 
+  // Notes the page adds ahead of the year file's: how the bounds read, and whether meeting the minimum was always possible.
+  function pageNotes(doc) {
+    if (!doc || !doc.projects) return [];
+    var out = ['Each metric is graded against an upper bound: what was physically possible that year with the inflow that came (actual ≤ bound). The bounds are generous, so scores sit lower than a plain pass rate would.'];
+    var mins = [];
+    Object.keys(doc.projects).forEach(function (c) { var m = doc.projects[c].benchmark && doc.projects[c].benchmark.minimum; if (m && m.bound != null) mins.push(m.bound); });
+    var bb = doc.basin && doc.basin.benchmark;
+    if (bb && bb.salem) mins.push(bb.salem.bound);
+    if (bb && bb.albany) mins.push(bb.albany.bound);
+    if (mins.length && mins.every(function (b) { return b >= 100; })) out.push('Minimum flows: 100 % possible at every project and at Salem / Albany this year, so every miss was an operating choice.');
+    return out;
+  }
+
   function render() {
     if (!st.el) return;
     var body = st.el.querySelector('.view-body');
@@ -176,7 +189,8 @@
     h += '<p class="sc-basin">' + (bbm ? '' : '<b>Mainstem minimum met:</b> Salem ' + fmt(s.salem, 1) + ' % · Albany ' + fmt(s.albany, 1) + ' % · ') +
       (b && b.salem7 ? 'Salem 7-day minimum met ' + fmt(b.salem7.met, 1) + ' %' : '') + (b && b.storage15May && b.storage15May.af ? ' · storage May 15 ' + fmt(b.storage15May.af / 1000) + ' k ac-ft' : '') + '</p>';
     h += '<p class="hint sc-cav">Years before 2024 are graded against the 2024 BiOp minimums and today’s temperature rules; ramps against the WFOP 2025 tables.' + (st.year === ys[ys.length - 1] ? ' ' + st.year + ' is to date.' : '') + '</p>';
-    if (doc && doc.notes && doc.notes.length) h += '<details class="sc-notes"><summary>How it is graded (' + doc.notes.length + ' notes)</summary><ul>' + doc.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+    var notes = pageNotes(doc).concat(doc && doc.notes ? doc.notes : []);
+    if (notes.length) h += '<details class="sc-notes"><summary>How it is graded (' + notes.length + ' notes)</summary><ul>' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
     body.innerHTML = h;
   }
 
