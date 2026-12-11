@@ -827,3 +827,13 @@ ratings, so judge the look, not the numbers.
 - `vintage-balance-{desktop,phone}.png`: the basin-balance rain column adds "next 24 h forecast raised 0.49 → 1.80 in".
 - `vintage-compare-{desktop,phone}.png`: faint bars plus a legend entry "yesterday’s rain forecast"; the cell reads "0.00→1.80 (fcst was 0.49)".
 - Crests: the NWS "Forecast peak (7 d)" line on a river gauge adds "(forecast was 13.2 ft)" when the crest moved 0.1 ft or more since the previous issuance (checked offline; no NWPS mock).
+
+## Weather v2 (claude/ui-weather-2): one rain chart, a clearer snow panel, forecast revisions
+- `weather2-desktop.png`, `weather2-phone.png`, `weather2-chart-desktop.png`, `weather2-chart-phone.png`. The storm basin is Big Cliff, with a mock archive in which yesterday's 12Z forecast was 45 % of today's.
+- One chart, one time axis:
+  - Rain: hourly bars on the left axis (in/hr). The running total (model mean, white) and the ensemble 10–90 % band are on the right axis (in total). The earlier forecast is dashed. 24 h and 72 h are marked.
+  - Snow: elevation on the y-axis (ft). The basin's elevation range is a band, the part of the basin above the snow level is shaded as snow, and the snow level is a labelled line, with "rain on X % of basin (72 h)".
+  - AR: proxy strip on the same axis, with "AR strength (coast proxy): weak / moderate / strong" in the one-line legend.
+- Headline: "72 h: 1.20 in · forecast was 0.49 in at 12Z yesterday". The table gains a "Δ prev" column.
+- Top line: "Model run 12Z Dec 11 · fetched 11:42 PT · next ~14:17 PT", shown in purple when the fetch is over 8 h old.
+- On phones the chart keeps a minimum width and scrolls sideways.

@@ -3037,7 +3037,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
   check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
-    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /Atmospheric river \(proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
+    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /AR strength \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
 
@@ -3073,6 +3073,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
     /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
     'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
+}
+
+// ---- Weather v2: one rain chart, snow vs basin, AR on the time axis, forecast revisions, run times ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const WV = require('./js/views/weather.js'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), HR = 3600e3, D = 24 * HR;
+  const t = Date.UTC(2026, 11, 11, 18), arc = { issues: [{ slot: t - 30 * HR, at: t - 26 * HR, t0: 0, codes: {} }, { slot: t - 12 * HR, at: t - 8 * HR, t0: 0, codes: {} }, { slot: t - 6 * HR, at: t - 2 * HR, t0: 0, codes: {} }] };
+  const e1 = WV._earlier(arc), e2 = WV._earlier({ issues: arc.issues.slice(1) }), nx = WV._nextRun(Date.UTC(2026, 11, 11, 11, 0));
+  check(e1 && e1.ago === 'day' && e1.iss.at === t - 26 * HR && e2 && e2.ago === 'cycle' && e2.iss.at === t - 8 * HR && WV._earlier({ issues: arc.issues.slice(2) }) === null &&
+    WV._cycleName({ slot: Date.UTC(2026, 11, 10, 12) }, t) === '12Z yesterday' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 6) }, t) === '06Z today' &&
+    nx === Date.UTC(2026, 11, 11, 16, 17) && WV._nextRun(Date.UTC(2026, 11, 11, 23, 0)) === Date.UTC(2026, 11, 12, 4, 17) && WV._niceStep(0.07, 3) === 0.05 && WV._niceStep(3.4, 3) === 2,
+    'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named "12Z yesterday"; next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
+  check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-snow"/.test(ws) && />snow level</.test(ws) && /basin elevations /.test(ws) && /rain on ' \+ Math\.round\(rs \* 100\) \+ ' % of basin \(72 h\)/.test(ws) &&
+    /class="wx-ar wx-ar-' \+ esc\(bk\.level\)/.test(ws) && /forecast was ' \+ fmt\(wv\.was, 2\) \+ ' in at '/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
+    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations with the snow part shaded and "rain on X % of basin", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
