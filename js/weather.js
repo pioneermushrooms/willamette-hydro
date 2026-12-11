@@ -386,7 +386,7 @@
   // 'project-basins'.
   var pageCache = {};
   function pageData(name) {
-    var file = name === 'huc8' ? 'data/geo/willamette-huc8.json' : name === 'project-basins' ? 'data/geo/project-basins.json' : 'data/weather/' + name + '.json';
+    var file = name === 'huc8' ? 'data/geo/willamette-huc8.json' : name === 'project-basins' ? 'data/geo/project-basins.json' : name === 'models-archive' ? 'data/forecast-archive/models.json' : 'data/weather/' + name + '.json';
     if (pageCache[file]) return pageCache[file];
     var p;
     if (typeof module === 'object' && module.exports && typeof require === 'function') {
@@ -401,8 +401,31 @@
     return w ? t / w : null;
   }
 
+  // Median over the models of each model's rain total (in) for [a, b) from per-model 6-h blocks
+  // ({ start, models: { m: [..] } }: models.json basins[CODE].blocks, or an issue in forecast-archive/models.json). Only
+  // blocks wholly inside the window count and a model needs all of them, so "now" and "was" cover the same hours.
+  function medianWindow(bl, a, b) {
+    if (!bl || !bl.models) return null;
+    var tots = [];
+    Object.keys(bl.models).forEach(function (m) {
+      var v = bl.models[m], t = 0, n = 0, need = 0;
+      for (var k = 0; k < v.length; k++) { var s0 = bl.start + k * 6 * HOUR; if (s0 >= a && s0 + 6 * HOUR <= b) { need++; if (v[k] != null) { t += v[k]; n++; } } }
+      if (need && n === need) tots.push(t);
+    });
+    if (!tots.length) return null;
+    tots.sort(function (x, y) { return x - y; });
+    var mid = tots.length >> 1, med = tots.length % 2 ? tots[mid] : (tots[mid - 1] + tots[mid]) / 2;
+    return Math.round(med * 100) / 100;
+  }
+  // The archived run to compare with: the newest at least `hours` older than models.json's latestRun (or its time).
+  function wasIssue(archive, latestRun, hours) {
+    var best = null, cut = (latestRun || Date.now()) - (hours - 1) * HOUR;
+    ((archive && archive.issues) || []).forEach(function (x) { var t = x.latestRun || x.t0; if (t <= cut && (!best || t > (best.latestRun || best.t0))) best = x; });
+    return best;
+  }
+
   return {
-    pageData: pageData, groupValue: groupValue,
+    pageData: pageData, groupValue: groupValue, medianWindow: medianWindow, wasIssue: wasIssue,
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
     url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, basinOutlook: basinOutlook, localArea: localArea, condition: condition, windLevel: windLevel, compass: compass,
     snotelUrl: snotelUrl, parseSnotel: parseSnotel, accumDiff: accumDiff, stationsFor: stationsFor, pstMs: pstMs,

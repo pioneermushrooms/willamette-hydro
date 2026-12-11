@@ -25,6 +25,11 @@ const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'gem_seamless',
 const MODEL_LABEL = { ecmwf_ifs025: 'ECMWF', gfs_seamless: 'GFS', icon_seamless: 'ICON', gem_seamless: 'GEM', ncep_nbm_conus: 'NBM', ncep_hrrr_conus: 'HRRR' };
 const ENSEMBLES = ['ecmwf_ifs025', 'icon_seamless', 'gem_global', 'ncep_gefs025'];
 const ENS_LABEL = { ecmwf_ifs025: 'ECMWF ENS', icon_seamless: 'ICON-EPS', gem_global: 'GEM', ncep_gefs025: 'GEFS' };
+// Open-Meteo model metadata (/data/<domain>/static/meta.json): the run each model's data comes from. Seamless models
+// are read from their global component.
+const META_DOMAIN = { ecmwf_ifs025: 'ecmwf_ifs025', gfs_seamless: 'ncep_gfs013', icon_seamless: 'dwd_icon', gem_seamless: 'cmc_gem_gdps', ncep_nbm_conus: 'ncep_nbm_conus', ncep_hrrr_conus: 'ncep_hrrr_conus' };
+const ENS_META = { ecmwf_ifs025: 'ecmwf_ifs025_ensemble', icon_seamless: 'dwd_icon_eps', gem_global: 'cmc_gem_geps', ncep_gefs025: 'ncep_gefs025' };
+const BLOCK = 6 * HOUR, NBLOCK = 28;
 const COAST = [44.62, -124.06];   // Newport: where storms come ashore for the Willamette
 const HOURS = 168, SRC = 'Weather data by Open-Meteo.com (CC BY 4.0)';
 const r2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100), r0 = (v) => (v == null || !isFinite(v) ? null : Math.round(v));
@@ -82,6 +87,24 @@ function ivtProxy(iwv, speed, dir) {
 // CW3E-style magnitude bands on the proxy (labelled as a proxy on the page).
 function arLevel(v) { return v == null ? null : v >= 750 ? 'strong' : v >= 500 ? 'moderate' : v >= 250 ? 'weak' : 'none'; }
 
+// 6-h block totals (UTC 00/06/12/18) of an hourly array starting at t0: { start, v: [NBLOCK] } — only whole blocks.
+function blocksOf(p, t0) {
+  const start = Math.ceil(t0 / BLOCK) * BLOCK, off = Math.round((start - t0) / HOUR), v = [];
+  for (let b = 0; b < NBLOCK; b++) { let t = 0, n = 0; for (let h = 0; h < 6; h++) { const x = p[off + b * 6 + h]; if (x != null) { t += x; n++; } } v.push(n === 6 ? r2(t) : null); }
+  return { start, v };
+}
+// Median over the models of each model's total for [a, b) from per-model 6-h blocks ({ start, models: { m: [..] } }).
+// Only blocks wholly inside the window count, and a model needs all of them. Pure; the page uses the same rule.
+function medianWindow(bl, a, b) {
+  if (!bl || !bl.models) return null;
+  const tots = Object.keys(bl.models).map((m) => {
+    const v = bl.models[m]; let t = 0, n = 0, need = 0;
+    for (let k = 0; k < v.length; k++) { const s0 = bl.start + k * BLOCK; if (s0 >= a && s0 + BLOCK <= b) { need++; if (v[k] != null) { t += v[k]; n++; } } }
+    return need && n === need ? t : null;
+  });
+  return r2(median(tots));
+}
+
 // ---- fetching ----------------------------------------------------------------------------------------------------------
 async function get(url) {
   for (let k = 0; ; k++) {
@@ -93,8 +116,21 @@ const pts = () => { const lat = [], lon = [], who = []; W.CODES.forEach((c) => W
 const write = (f, o) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, f), JSON.stringify(Object.assign({ src: SRC }, o)) + '\n'); console.log('wrote data/weather/' + f + ' (' + Math.round(fs.statSync(path.join(DIR, f)).size / 1024) + ' KB)'); };
 const t0Now = () => Math.floor(Date.now() / HOUR) * HOUR;
 
+async function runTimes(map) {
+  const out = {};
+  for (const m of Object.keys(map)) {
+    try {
+      const j = await get('https://api.open-meteo.com/data/' + map[m] + '/static/meta.json');
+      const init = +j.last_run_initialisation_time, avail = +j.last_run_availability_time;
+      out[m] = { domain: map[m], init: init > 0 ? init * 1000 : null, available: avail > 0 ? avail * 1000 : null };
+    } catch (e) { out[m] = { domain: map[m], init: null, available: null, error: e.message.slice(0, 80) }; }
+  }
+  return out;
+}
+const latestOf = (runs) => { const v = Object.values(runs).map((r) => r.init).filter((x) => x); return v.length ? Math.max.apply(null, v) : null; };
+
 async function models() {
-  const P = pts(), t0 = t0Now();
+  const P = pts(), t0 = t0Now(), runs = await runTimes(META_DOMAIN);
   const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&timezone=GMT');
   const locs = Array.isArray(j) ? j : [j], basins = {};
   W.CODES.forEach((c) => {
@@ -117,12 +153,42 @@ async function models() {
     };
     // headline totals: the median of the models' own totals
     basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168))));
+    // per-model 6-h blocks (UTC-aligned) for like-for-like comparisons with earlier runs (forecast-archive/models.json)
+    const bk = {}; let bstart = null;
+    ms.forEach((m) => { const b = blocksOf(per[m].p, t0); bstart = b.start; bk[m] = b.v; });
+    basins[c].blocks = { start: bstart, models: bk };
   });
-  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, note: 'precip: in per hour (mean of the models, basin mean); t24 / t72 / t168: median of the models\' totals (in); freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
+  const latestRun = latestOf(runs);
+  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168: median of the models\' totals (in); freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
+  archiveModels(basins, t0, latestRun);
+}
+
+/*
+ * data/forecast-archive/models.json: each run's per-model 6-h blocks per basin (about 2.5 days kept: the "was" for
+ * the same hours, median of the models like "now"), and a 14-day history of each run's own 24 / 72 h totals.
+ *   { issues: [{ at, t0, latestRun, basins: { CODE: { start, models: { m: [28] } } } }], history: [{ at, latestRun, t: { CODE: [t24, t72] } }] }
+ * A run already stored (same latestRun) is not stored twice.
+ */
+function archiveModels(basins, t0, latestRun) {
+  const f = path.join(__dirname, '..', 'data', 'forecast-archive', 'models.json'), now = Date.now();
+  let a = { issues: [], history: [] };
+  try { a = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* first run */ }
+  const key = latestRun || t0;
+  if (!(a.issues || []).some((x) => (x.latestRun || x.t0) === key)) {
+    const b = {}, t = {};
+    Object.keys(basins).forEach((c) => { b[c] = basins[c].blocks; t[c] = [basins[c].t24, basins[c].t72]; });
+    a.issues = (a.issues || []).concat([{ at: now, t0, latestRun, basins: b }]);
+    a.history = (a.history || []).concat([{ at: now, latestRun, t }]);
+  }
+  a.issues = a.issues.filter((x) => now - x.at <= 60 * HOUR);
+  a.history = a.history.filter((x) => now - x.at <= 14 * 864e5);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, JSON.stringify({ src: SRC + '; six-model blocks per run (scripts/weather-fetch.js)', updated: new Date(now).toISOString(), issues: a.issues, history: a.history }) + '\n');
+  console.log('archived models: ' + a.issues.length + ' runs with blocks, ' + a.history.length + ' in history');
 }
 
 async function ensemble() {
-  const P = pts(), t0 = t0Now(), members = {}, fz = {};
+  const P = pts(), t0 = t0Now(), members = {}, fz = {}, runs = await runTimes(ENS_META);
   W.CODES.forEach((c) => { members[c] = []; fz[c] = []; });
   const used = {};
   for (const m of ENSEMBLES) {
@@ -153,7 +219,7 @@ async function ensemble() {
       freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1))), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5))), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9))) } : null
     };
   });
-  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
+  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun: latestOf(runs), ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
 }
 
 async function ar() {
@@ -224,4 +290,4 @@ async function main(what) {
   }
 }
 if (require.main === module) main(process.argv[2]);
-module.exports = { quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
+module.exports = { blocksOf, medianWindow, quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
