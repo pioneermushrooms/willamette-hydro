@@ -1,4 +1,4 @@
-name: probe (temporary) fish backfill
+name: probe (temporary) foster failures
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -7,16 +7,11 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: sudo apt-get install -y -q poppler-utils >/dev/null
-      - run: node scripts/fish-fetch.js dart $(seq 2000 2026)
-      - run: node scripts/fish-fetch.js foster
-      - run: node scripts/fish-fetch.js minto
-      - run: node scripts/fish-fetch.js wfannual
       - run: |
-          ls -la data/fish; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data/fish && git commit -qm "Fish counts backfill (probe)" && git pull --rebase && git push
+          sudo apt-get install -y -q poppler-utils >/dev/null; H='-s -L --retry 2 -m 60 -A Mozilla/5.0'; D=tmp/foster-fail; mkdir -p $D
+          curl $H https://myodfw.com/fish-counts-foster-dam | grep -oE 'href="[^"]+\.pdf"' | sed 's/href="//;s/"$//' > $D/links.txt
+          grep -iE 'June2026|2025/May|2023/May|2022/August|2019/September|2018/september|2019/January|2018/July' $D/links.txt | while read u; do n=$(echo "$u" | sed 's#.*/\([0-9]*\)/\([^/]*\)\.pdf#\1-\2#; s#%20#_#g' | tr -cd 'A-Za-z0-9_-'); curl $H -o /tmp/x.pdf "$u"; pdftotext -bbox /tmp/x.pdf $D/$n.bbox.html; pdftotext -layout /tmp/x.pdf $D/$n.txt; echo "$n $u"; done
+          ls $D; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add $D && git commit -qm "Foster failing sheets (probe, temporary)" && git push
