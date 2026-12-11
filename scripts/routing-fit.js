@@ -241,7 +241,7 @@ function main(opts) {
 
   const reaches = [];
   RT.NETWORK.nodes.forEach((node) => node.inputs.forEach((from) => reaches.push({ id: from + '>' + node.site, from, to: node.site, others: node.inputs.filter((o) => o !== from), stageOnly: node.stageOnly })));
-  const P = { model: { reaches: {} }, lag: { reaches: {} } }, report = {};
+  const P = { model: { reaches: {} }, lag: { reaches: {} } }, report = {}, seasonReport = {};
   // Eugene: flow = Jasper + Goshen routed; fitted after those reaches exist (uses the Harrisburg-reach shapes scaled).
   // Pass 1 with a rough guess for every reach, pass 2 with pass 1's fits (for the other inputs' routed flow).
   const guess = { reaches: {} };
@@ -295,17 +295,36 @@ function main(opts) {
         classes = fits.map((f, i) => ({ qMax: i < 2 ? Math.round(cuts[i]) : null, lag: f.lag, n: f.n, k: f.k, g: f.g, travelH: f.travelH, nTrain: groups[i].length }));
       }
     }
+    // Seasons: wet (Nov–Apr) vs dry (May–Oct) by the event's start month. Each season is fitted (reported either way);
+    // the split is kept only when 5-fold cross-validation on the training events beats one kernel by ≥ 5 % and each
+    // season has ≥ 8 events.
+    const wetOf = (e) => { const m = new Date(F.from + e.s * HOUR - 8 * HOUR).getUTCMonth() + 1; return m >= 11 || m <= 4; };
+    const sTrain = { wet: train.filter(wetOf), dry: train.filter((e) => !wetOf(e)) };
+    const seasonFit = {}; ['wet', 'dry'].forEach((k) => { seasonFit[k] = sTrain[k].length >= 4 ? fit(sTrain[k], false, minT) : null; });
+    let seasons = null, cvSeason = null;
+    if (sTrain.wet.length >= 8 && sTrain.dry.length >= 8) {
+      let one = 0, two = 0;
+      for (let f = 0; f < 5; f++) {
+        const lo = Math.floor(f * train.length / 5), hi = Math.floor((f + 1) * train.length / 5), held = train.slice(lo, hi), rest = train.slice(0, lo).concat(train.slice(hi));
+        one += sseOf(held, fit(rest, false, minT));
+        const rw = rest.filter(wetOf), rd = rest.filter((e) => !wetOf(e)), fw = fit(rw.length >= 4 ? rw : rest, false, minT), fd = fit(rd.length >= 4 ? rd : rest, false, minT);
+        two += sseOf(held.filter(wetOf), fw) + sseOf(held.filter((e) => !wetOf(e)), fd);
+      }
+      cvSeason = { oneKernel: r2(one), seasons: r2(two) };
+      if (two < 0.95 * one) seasons = { wet: seasonFit.wet, dry: seasonFit.dry };
+    }
     const strip = (f) => ({ lag: f.lag, n: f.n, k: f.k, g: f.g, gFit: f.gFit, travelH: f.travelH });
-    P.model.reaches[r.id] = Object.assign(strip(all), classes ? { classes } : {});
+    P.model.reaches[r.id] = Object.assign(strip(all), classes ? { classes } : {}, seasons ? { seasons: { wet: strip(seasons.wet), dry: strip(seasons.dry) } } : {});
+    seasonReport[r.id] = { all: all.travelH, wet: seasonFit.wet && seasonFit.wet.travelH, dry: seasonFit.dry && seasonFit.dry.travelH, nWet: sTrain.wet.length, nDry: sTrain.dry.length, kept: !!seasons, cv: cvSeason };
     P.lag.reaches[r.id] = strip(lag);
     const evalSet = (pp) => {
       // class-aware: each test event uses the class of its upstream flow
-      const pick = (e) => RT.reachParams(r.id, Math.min(e.A, e.B), { reaches: { [r.id]: pp } });
+      const pick = (e) => RT.reachParams(r.id, Math.min(e.A, e.B), { reaches: { [r.id]: pp } }, F.from + e.s * HOUR);
       const by = test.map((e) => ({ e, p: pick(e) }));
       const out = summarize([], pp, []);
       const per = by.map(({ e, p }) => evalEvent(e, p)).filter((x) => x.t50o != null && x.t50m != null);
       const tt = per.map((x) => x.t50m - x.t50o), sp = per.filter((x) => x.spreadO != null && x.spreadM != null).map((x) => x.spreadM - x.spreadO);
-      const pr = testP.map((e) => evalPulse(e, RT.reachParams(r.id, e.A, { reaches: { [r.id]: pp } }))), at = pr.map((x) => x.attM - x.attO);
+      const pr = testP.map((e) => evalPulse(e, RT.reachParams(r.id, e.A, { reaches: { [r.id]: pp } }, F.from + e.s * HOUR))), at = pr.map((x) => x.attM - x.attO);
       out.n = per.length;
       out.travelErrH = per.length ? { bias: r2(mean(tt)), mae: r2(mean(tt.map(Math.abs))) } : null;
       out.spreadErrH = sp.length ? { bias: r2(mean(sp)), mae: r2(mean(sp.map(Math.abs))) } : null;
@@ -315,8 +334,8 @@ function main(opts) {
       out.obsTravelH = obsT.length ? { median: r1(median(obsT)), min: r1(Math.min.apply(null, obsT)), max: r1(Math.max.apply(null, obsT)) } : null;
       return out;
     };
-    report[r.id] = { nTrain: train.length, nTest: test.length, cv, nPulsesTrain: trainP.length, nPulsesTest: testP.length, model: evalSet(P.model.reaches[r.id]), pureLag: evalSet(P.lag.reaches[r.id]) };
-    if (pass === 2) console.log(r.id, 'train', train.length, 'test', test.length, 'pulses', trainP.length + '/' + testP.length, '| fit lag', all.lag, 'n', all.n, 'k', all.k, 'g', all.g, 'gFit', all.gFit, 'travel', all.travelH, 'h', classes ? '| classes ' + classes.map((c) => (c.qMax || '∞') + ':' + c.travelH).join(' ') : '', '| min', r1(minT), 'h | pure lag', lag.lag, 'g', lag.g, cv ? '| cv one ' + cv.oneKernel + ' classes ' + cv.flowClasses : '');
+    report[r.id] = { nTrain: train.length, nTest: test.length, cv, seasons: seasonReport[r.id], nPulsesTrain: trainP.length, nPulsesTest: testP.length, model: evalSet(P.model.reaches[r.id]), pureLag: evalSet(P.lag.reaches[r.id]) };
+    if (pass === 2) console.log(r.id, 'train', train.length, 'test', test.length, 'pulses', trainP.length + '/' + testP.length, '| fit lag', all.lag, 'n', all.n, 'k', all.k, 'g', all.g, 'gFit', all.gFit, 'travel', all.travelH, 'h', classes ? '| classes ' + classes.map((c) => (c.qMax || '∞') + ':' + c.travelH).join(' ') : '', seasonReport[r.id].wet != null ? '| wet ' + seasonReport[r.id].wet + ' (' + seasonReport[r.id].nWet + ') dry ' + seasonReport[r.id].dry + ' (' + seasonReport[r.id].nDry + ')' + (seasons ? ' KEPT' : '') : '', '| min', r1(minT), 'h | pure lag', lag.lag, 'g', lag.g, cv ? '| cv one ' + cv.oneKernel + ' classes ' + cv.flowClasses : '');
   });
 
   // Eugene (stage only): its flow ≈ Jasper + Goshen routed by a lag fitted on the stage; rating against that flow.
@@ -353,9 +372,9 @@ function main(opts) {
   const score = (f) => Math.round(Object.keys(f.model).reduce((t, s) => t + [6, 12, 24].reduce((u, h) => u + (f.model[s].mae[h] || 0), 0), 0));
 
   const gen = new Date().toISOString().slice(0, 10), span = { from: new Date(F.from).toISOString(), to: new Date(F.from + F.hours * HOUR).toISOString(), testFrom: new Date(TEST_FROM).toISOString() };
-  const params = { note: 'Routing parameters per reach (from>to USGS sites): lag h, n reservoirs of k h, gain g; travelH = mean travel time. Fitted by scripts/routing-fit.js on clean release steps before testFrom.', generated: gen, span, reaches: P.model.reaches, pureLag: P.lag.reaches, typical, events: {} };
+  const params = { seasonsNote: 'seasons: wet Nov–Apr / dry May–Oct, used by the issue time (route) or the change time (delta) when present', note: 'Routing parameters per reach (from>to USGS sites): lag h, n reservoirs of k h, gain g; travelH = mean travel time. Fitted by scripts/routing-fit.js on clean release steps before testFrom.', generated: gen, span, reaches: P.model.reaches, pureLag: P.lag.reaches, typical, events: {} };
   Object.keys(report).forEach((id) => { if (report[id].nTrain != null) params.events[id] = { nTrain: report[id].nTrain, nTest: report[id].nTest, travelErrH: report[id].model && report[id].model.travelErrH, shapeMae: report[id].model && report[id].model.shapeMae }; });
-  const validation = { note: 'Held-out validation (scripts/routing-fit.js). events: steps from testFrom on; forward: route issued every 6 h over the held-out year with observed release-gauge flows as the planned releases and local inflow persisted; mae cfs by lead hour. trainScore / testScore: sum over gauges of the 6, 12 and 24 h MAE (training year / held-out year).', generated: gen, span, events: report, maxMph: MAX_MPH, trainScore: score(fwdTrain), testScore: score(fwd), forwardTrain: fwdTrain, forward: fwd };
+  const validation = { note: 'Held-out validation (scripts/routing-fit.js). events: steps from testFrom on; forward: route issued every 6 h over the held-out year with observed release-gauge flows as the planned releases and local inflow persisted; mae cfs by lead hour. trainScore / testScore: sum over gauges of the 6, 12 and 24 h MAE (training year / held-out year).', generated: gen, span, events: report, seasons: seasonReport, maxMph: MAX_MPH, trainScore: score(fwdTrain), testScore: score(fwd), forwardTrain: fwdTrain, forward: fwd };
   // Score of any parameter set on this run's held-out year (the refit guard).
   const scoreOf = (pp) => score(forward(F, D, { model: { reaches: pp.reaches }, lag: { reaches: pp.pureLag || pp.reaches } }, ratings, eugQ));
   const out = { params, ratings, validation, report, fwd, scoreOf, F };

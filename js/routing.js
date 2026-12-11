@@ -66,9 +66,12 @@
   function getParams() { return params; }
 
   // Reach parameters for an upstream flow q: the flow class it falls in, else the reach's overall fit.
-  function reachParams(id, q, P) {
+  // Wet season: November–April (Pacific); a reach fitted by season carries { seasons: { wet, dry } }.
+  function isWet(t) { var m = new Date(t - 8 * HOUR).getUTCMonth() + 1; return m >= 11 || m <= 4; }
+  function reachParams(id, q, P, t) {
     var r = (P || params || {}).reaches && (P || params).reaches[id];
     if (!r) return null;
+    if (r.seasons && t != null) return r.seasons[isWet(t) ? 'wet' : 'dry'] || r;
     if (r.classes && r.classes.length && q != null) {
       for (var i = 0; i < r.classes.length; i++) if (q < r.classes[i].qMax || i === r.classes.length - 1) return r.classes[i];
     }
@@ -113,10 +116,10 @@
 
   // Route an hourly input array x through reach `id` with one kernel: the flow class of qRef (default: the mean of x).
   // One kernel per run keeps the routed flow smooth (switching kernels hour by hour makes steps at class edges).
-  function routeArray(id, x, P, qRef) {
+  function routeArray(id, x, P, qRef, t) {
     var y = zeros(x.length), i, j, sum = 0, c = 0;
     if (qRef == null) { for (i = 0; i < x.length; i++) if (x[i] != null) { sum += x[i]; c++; } qRef = c ? sum / c : null; }
-    var p = reachParams(id, qRef, P);
+    var p = reachParams(id, qRef, P, t);
     if (!p) return null;
     var u = kernelFor(p);
     for (i = 0; i < x.length; i++) {
@@ -209,7 +212,7 @@
         if (!flow[from]) return;
         var f = flow[from], qs = 0, qc = 0;
         for (var h = Math.max(0, mem - 24); h < mem; h++) if (f[h] != null) { qs += f[h]; qc++; }
-        var y = routeArray(from + '>' + node.site, f, P, qc ? qs / qc : null);   // flow class from the day before t0
+        var y = routeArray(from + '>' + node.site, f, P, qc ? qs / qc : null, t0);   // flow class from the day before t0, season of t0
         if (!y) return;
         ok = true;
         for (var i = 0; i < n; i++) sum[i] += y[i];
@@ -275,7 +278,7 @@
       node.inputs.forEach(function (from) {
         if (!d[from]) return;
         // flow class from the upstream base flow (plus the change)
-        var b = baseOf(from), p = reachParams(from + '>' + node.site, b != null ? b + dq / 2 : null, P);
+        var b = baseOf(from), p = reachParams(from + '>' + node.site, b != null ? b + dq / 2 : null, P, tStart);
         if (!p) return;
         var u = kernelFor(p), y = zeros(hours);
         for (var a = 0; a < hours; a++) for (var j = 0; j < u.length && a + j < hours; j++) y[a + j] += u[j] * (d[from][a] - (a ? d[from][a - 1] : 0));
@@ -321,7 +324,7 @@
   return {
     load: load,
     HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK, TRIBUTARIES: TRIBUTARIES,
-    setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
+    isWet: isWet, setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
     kernel: kernel, routeArray: routeArray, hourly: hourly, interp: interp, stage: stage,
     route: route, delta: delta, downstreamOf: downstreamOf
   };
