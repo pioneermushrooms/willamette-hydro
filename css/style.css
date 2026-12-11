@@ -2571,3 +2571,33 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .sc-table td.sc-score .sc-delta { font-size: 11px; color: var(--muted); }
 .sc-table td.sc-score.sc-bad .sc-delta { color: var(--amber); } .sc-table td.sc-score.sc-good .sc-delta { color: var(--ok); }
 .sc-table td.sc-score.sc-bad b, .sc-table td.sc-score.sc-good b { color: var(--text); }
+
+/* ---- Travel-time map (Tools › River; js/travelmap.js) ---- */
+.tm-card > summary { cursor: pointer; list-style: none; }
+.tm-card > summary::-webkit-details-marker { display: none; }
+.tm-card > summary h3::before { content: '▸ '; color: var(--muted); }
+.tm-card[open] > summary h3::before { content: '▾ '; }
+.tm-body { margin-top: 6px; }
+.tm-wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .tm-wrap { grid-template-columns: minmax(0, 1fr); } }
+.tm-map { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; }
+.tm-svg { display: block; width: 100%; height: auto; max-height: 70vh; }
+.tm-r { stroke-width: 5; stroke-linecap: round; }
+.tm-r.tm-spur { stroke-width: 5; }
+.tm-r.tm-via { stroke-width: 2; stroke-dasharray: 4 5; opacity: 0.6; }
+.tm-mf { stroke: #ff5a4f; background: #ff5a4f; } .tm-cf { stroke: #f0b400; background: #f0b400; } .tm-mck { stroke: #2fc57a; background: #2fc57a; }
+.tm-san { stroke: #4d8dff; background: #4d8dff; } .tm-main { stroke: var(--text); background: var(--text); }
+.tm-svg text { font-family: var(--sans); fill: var(--text); paint-order: stroke; stroke: var(--bg-2); stroke-width: 3px; }
+.tm-h { font: 700 11px var(--mono); }
+.tm-l { font-size: 11px; fill: var(--text-2) !important; } .tm-ld { fill: var(--text) !important; font-weight: 600; }
+.tm-s { font-size: 9.5px; fill: var(--muted) !important; }
+.tm-sc { stroke: var(--muted); stroke-width: 1.5; }
+.tm-dam { fill: var(--bg-2); stroke: var(--text); stroke-width: 2; }
+.tm-g { fill: var(--bg-2); stroke: var(--text-2); stroke-width: 2; }
+.tm-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11.5px; color: var(--text-2); padding: 2px 6px 4px; }
+.tm-key i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.tm-cap { margin: 0 0 6px; font-size: 12px; color: var(--text-2); }
+.tm-paths { border-collapse: collapse; width: 100%; font-size: 12.5px; margin-bottom: 6px; }
+.tm-paths td { padding: 3px 4px; border-bottom: 1px solid var(--grid); }
+.tm-paths td.mono { text-align: right; white-space: nowrap; }
+.wi-tt { font-size: 12px; margin-left: 8px; white-space: nowrap; }

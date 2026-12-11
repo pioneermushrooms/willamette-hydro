@@ -404,18 +404,47 @@
       '<span class="tl-car" aria-hidden="true">' + (o ? '▾' : '▸') + '</span><b>' + SECTIONS[k][0] + '</b><span class="tl-sub2">' + SECTIONS[k][1] + '</span></button><div class="tl-sb">' + inner + '</div></section>';
   }
   function cardOf(k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, false); }
+  // ---- Travel times (js/travelmap.js; hours from the routing fit), collapsed by default ----
+  var TT_KEY = 'wvhd:tools-tt', TT_GO = 'wvhd:tools-tt-go', tt = { html: null, busy: false, err: false };
+  function ttOpen() { try { return root.localStorage.getItem(TT_KEY) === '1'; } catch (e) { return false; } }
+  function ttHTML() {
+    if (!H.travelMap || !H.routing) return '';
+    return '<details class="tl-card tm-card" data-tm' + (ttOpen() ? ' open' : '') + '><summary class="tl-h"><h3>Travel times</h3><span class="tl-tag mono">dams → Salem, hours</span></summary><div class="tm-body" data-tm-body>' +
+      (tt.html || '<p class="na">' + (tt.err ? 'Routing tables did not load.' : 'Loading…') + '</p>') + '</div></details>';
+  }
+  function ttFill() {
+    var d = st.el && st.el.querySelector('[data-tm]');
+    if (!d || !d.open) return;
+    if (tt.html) { var b = d.querySelector('[data-tm-body]'); if (b.innerHTML !== tt.html) b.innerHTML = tt.html; return; }
+    if (tt.busy || tt.err) return;
+    tt.busy = true;
+    Promise.all([H.routing.load(), H.http.fetchJson('data/routing/distances.json', {}, 15000, 1).then(null, function () { return null; })]).then(function (r) {
+      tt.busy = false; tt.html = H.travelMap.html(H.routing.getParams() || r[0], r[1]); ttFill();
+    }, function () { tt.busy = false; tt.err = true; var b = st.el.querySelector('[data-tm-body]'); if (b) b.innerHTML = '<p class="na">Routing tables did not load.</p>'; });
+  }
+  // Arriving from a "travel times" link: open River and the card, and bring it into view.
+  function ttGo() {
+    var go = false; try { go = root.sessionStorage.getItem(TT_GO) === '1'; root.sessionStorage.removeItem(TT_GO); } catch (e) { go = false; }
+    var d = go && st.el && st.el.querySelector('[data-tm]');
+    if (!d) return;
+    var sec = d.closest('[data-tl-sec]');
+    if (sec && sec.classList.contains('closed')) { var b = sec.querySelector('[data-tl-sec-t]'); if (b) b.click(); }
+    d.open = true; ttFill();
+    if (d.scrollIntoView) d.scrollIntoView({ block: 'start' });
+  }
   // Rating cards on the page (the free spillway is the gate card's last tab).
   var DAM_CARDS = ['gate', 'gauge', 'stor'];
   function render() {
     if (!st.el) return;
     var cards = isDam() ? DAM_CARDS : ['gauge'], body;
     if (isDam()) {
-      body = '<div class="tl-cols" data-tl-grid><div class="tl-col">' + secHTML('release', cardOf('gate')) + secHTML('river', cardOf('gauge')) + secHTML('volume', '<div data-calc-slot="vol"></div>') + '</div>' +
+      body = '<div class="tl-cols" data-tl-grid><div class="tl-col">' + secHTML('release', cardOf('gate')) + secHTML('river', cardOf('gauge') + ttHTML()) + secHTML('volume', '<div data-calc-slot="vol"></div>') + '</div>' +
         '<div class="tl-col">' + secHTML('pool', cardOf('stor') + '<div data-calc-slot="whatif"></div><div data-calc-slot="plan"></div>') + '</div></div><div class="tl-calc" data-tl-calc hidden></div>';
-    } else body = '<div class="tl-cols one" data-tl-grid><div class="tl-col">' + cardOf('gauge') + '</div></div>';
+    } else body = '<div class="tl-cols one" data-tl-grid><div class="tl-col">' + cardOf('gauge') + ttHTML() + '</div></div>';
     st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' + body;
     cards.forEach(paint);
     if (isDam() && C.spill.def()) rating(C.spill.def(), 'gate');   // the "Spillway (free)" tab answers at once
+    ttFill(); ttGo();
     var cv = st.el.querySelector('[data-tl-calc]');
     if (cv && H.views.calc && H.views.calc.mount) H.views.calc.mount(cv, st.sel, st.el.querySelector('[data-tl-grid]'));
   }
@@ -467,6 +496,12 @@
     return ok(k) ? k : 'LOP';
   }
   function bind() {
+    st.el.addEventListener('toggle', function (e) {
+      if (!e.target.hasAttribute || !e.target.hasAttribute('data-tm')) return;
+      try { root.localStorage.setItem(TT_KEY, e.target.open ? '1' : '0'); } catch (er) { /* not remembered */ }
+      ttFill();
+    }, true);
+    document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'tools') ttGo(); });
     st.el.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-tl-notice-x]')) {
         try { localStorage.setItem(NOTICE_KEY, String(Date.now())); } catch (er) { /* not remembered */ }
