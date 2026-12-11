@@ -20,6 +20,10 @@
   // 72 h shading: in -> fill (sequential blue, dry = dark ground).
   var SCALE = [[0.1, '#1d2a35'], [0.5, '#1e4a6b'], [1, '#2471a3'], [2, '#3b9bd8'], [3, '#7cc4f0'], [Infinity, '#c9e8ff']];
   var SL_CAP = 14000;   // snow-level axis top, ft (higher values drawn at the top)
+  // Dam and gauge positions for the Overview embed (lat, lon).
+  var DAM_LL = { HCR: [43.712, -122.424], LOP: [43.915, -122.755], DEX: [43.917, -122.810], FAL: [43.950, -122.756], COT: [43.716, -123.054], DOR: [43.787, -122.957],
+    CGR: [44.128, -122.244], BLU: [44.172, -122.330], FRN: [44.117, -123.297], DET: [44.721, -122.250], BCL: [44.752, -122.285], GPR: [44.426, -122.550], FOS: [44.415, -122.672] };
+  var GAUGE_LL = { '14158050': [44.056, -123.087], '14166000': [44.270, -123.172], '14162500': [44.125, -122.470], '14163150': [44.103, -122.681], '14165500': [44.113, -123.047], '14152000': [43.998, -122.906], '14157500': [43.978, -123.004] };
   var LABEL_AT = { BCL: '14181500', FOS: '14187200' };
   var st = { el: null, sel: 'CGR', d: {}, err: null, hz: null };
   var fDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric' });
@@ -90,7 +94,13 @@
     });
     // Dams and gauges for orientation (js/travelmap.js table).
     var T = H.travelMap, mk = '';
-    if (T) Object.keys(T.NODES).forEach(function (k) { var n = T.NODES[k], p = P([n[1], n[0]]); mk += n[3] === 'dam' ? '<rect class="wx-dam" x="' + (p[0] - 2.5) + '" y="' + (p[1] - 2.5) + '" width="5" height="5"><title>' + esc(n[2]) + ' dam</title></rect>' : '<circle class="wx-g" cx="' + p[0] + '" cy="' + p[1] + '" r="2"><title>' + esc(n[2]) + '</title></circle>'; });
+    if (st.inEmbed) {
+      // Overview embed: every dam and gauge, clickable (data-wx-pick = project / station id), the selected one ringed
+      (H.projects || []).forEach(function (pr) { var ll = DAM_LL[pr.code]; if (!ll) return; var p = P([ll[1], ll[0]]), on = st.embed.selId === pr.id;
+        mk += '<g class="wx-pick' + (on ? ' on' : '') + '" data-wx-pick="' + pr.id + '" tabindex="0" role="button" aria-label="' + esc(pr.name) + '"><rect class="wx-dam2" x="' + (p[0] - 4.5) + '" y="' + (p[1] - 4.5) + '" width="9" height="9" rx="1.5"/><title>' + esc(pr.name) + '</title></g>'; });
+      (H.stations || []).forEach(function (sn) { var ll = GAUGE_LL[sn.site]; if (!ll) return; var p = P([ll[1], ll[0]]), on = st.embed.selId === sn.id;
+        mk += '<g class="wx-pick' + (on ? ' on' : '') + '" data-wx-pick="' + sn.id + '" tabindex="0" role="button" aria-label="' + esc(sn.name) + '"><circle class="wx-g2" cx="' + p[0] + '" cy="' + p[1] + '" r="4.5"/><title>' + esc(sn.name) + '</title></g>'; });
+    } else if (T) Object.keys(T.NODES).forEach(function (k) { var n = T.NODES[k], p = P([n[1], n[0]]); mk += n[3] === 'dam' ? '<rect class="wx-dam" x="' + (p[0] - 2.5) + '" y="' + (p[1] - 2.5) + '" width="5" height="5"><title>' + esc(n[2]) + ' dam</title></rect>' : '<circle class="wx-g" cx="' + p[0] + '" cy="' + p[1] + '" r="2"><title>' + esc(n[2]) + '</title></circle>'; });
     var key = '<div class="wx-key">72 h, in ' + SCALE.map(function (s, i) { return '<i style="background:' + s[1] + '"></i>' + (i === 0 ? '&lt;0.1' : i === SCALE.length - 1 ? '3+' : SCALE[i - 1][0] + '–' + s[0]); }).join('') + '</div>';
     return '<svg class="wx-map" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Basin map shaded by 72-hour forecast rain">' + h + mk + labs + '</svg>' + key;
   }
@@ -169,7 +179,7 @@
   function chart() {
     var c = st.sel, m = st.d.models, e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
-    var narrow = st.el && st.el.clientWidth && st.el.clientWidth < 700, n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
+    var tgt = st.inEmbed ? st.embed.el : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
     var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
     var x = function (i) { return ML + i / n * PW; }, f = function (v) { return v.toFixed(1); }, s = '';
     // time axis: midnight grid across the panels, day names at noon
@@ -338,7 +348,43 @@
   }
   function select(c) { if (c && c !== st.sel) { st.sel = c; render(); } }
 
+  // ---- Overview embed (mockup): the geographic map shaded by 72 h rain over the selected basin's chart ----
+  function renderEmbed() {
+    var E = st.embed;
+    if (!E || !E.el) return;
+    st.inEmbed = true;
+    try {
+      E.el.innerHTML = !st.d.models ? '<p class="na">Loading forecast…</p>' :
+        '<div class="wx-emap">' + mapSVG() + '</div><div class="wx-echart">' + chart() + '</div>';
+    } finally { st.inEmbed = false; }
+  }
+  // el: container; opts.onPick(id) for a dam / gauge; opts.selId: the selected project / station id.
+  function embed(el, opts) {
+    var first = !st.embed;
+    st.embed = { el: el, onPick: opts && opts.onPick, selId: opts && opts.selId };
+    var pr = (H.projects || []).filter(function (x) { return x.id === st.embed.selId; })[0]; if (pr) st.sel = pr.code;
+    if (first) {
+      el.addEventListener('click', function (e) {
+        var pk = e.target.closest && e.target.closest('[data-wx-pick]'), bs = e.target.closest && e.target.closest('[data-wx-b]');
+        if (pk && st.embed.onPick) st.embed.onPick(pk.getAttribute('data-wx-pick'));
+        else if (bs) { st.sel = bs.getAttribute('data-wx-b'); renderEmbed(); }
+      });
+      el.addEventListener('pointermove', scrub); el.addEventListener('pointerdown', scrub);
+      el.addEventListener('pointerleave', function () { hideScrub(el.querySelector('[data-wx-chart]')); }, true);
+      ['models', 'ensemble', 'ar', 'huc8', 'project-basins', 'models-archive'].forEach(function (k) { H.weather.pageData(k).then(function (d) { st.d[k] = d; renderEmbed(); }); });
+    }
+    renderEmbed();
+  }
+  // The Overview selection changed: ring it, and follow it to its basin when it is a dam.
+  function embedSelect(id) {
+    if (!st.embed) return;
+    st.embed.selId = id;
+    var pr = (H.projects || []).filter(function (x) { return x.id === id; })[0]; if (pr) st.sel = pr.code;
+    renderEmbed();
+  }
+
   H.views.weather = {
+    embed: embed, embedSelect: embedSelect,
     title: 'Weather',
     render: function (el) {
       st.el = el;

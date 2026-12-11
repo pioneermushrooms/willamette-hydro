@@ -845,3 +845,9 @@ ratings, so judge the look, not the numbers.
 - Top line: "Runs ECMWF 12Z · GFS 06Z · ICON 12Z · GEM 12Z · NBM 12Z · HRRR 18Z · fetched 11:42 PT (1 h ago) · next ~14:17 PT". The fetched part is bold, and purple when over 8 h old. Without run metadata the page falls back to the inferred cycle.
 - "72 h: 1.20 in · ▲ +0.49 vs 12Z yesterday" (amber for a rise of 0.25 in or more, cyan for a fall); the was / now values are in the tooltip. The comparison uses the median of the six models over the same whole 6-h blocks in both runs. The dashed line is that earlier run's cumulative, from the same block start.
 - "72 h total by model run": the archive history, last 10 runs.
+
+## Weather v3 and the home-map mockup (claude/ui-weather-3)
+- `weather3-hover-desktop.png`, `weather3-hover-phone.png`, `weather3-desktop.png`, `weather3-phone.png`: one scrub line runs across rain, rain share and AR (mouse, or drag a finger). The readout shows the time, rain/hr, total, ensemble range, earlier forecast, snow level with % rain, and AR level.
+  - The AR panel is the hourly proxy (the larger of ECMWF and GFS), filled by level, with weak / mod / strong lines.
+  - The elevation panel is replaced by "% rain", the share of the basin getting rain (blue) vs snow (grey). It carries one "snow level … ft" label at the heaviest-rain hour and "72 h: rain on X % of basin".
+- `home-geo-map-desktop.png`, `home-geo-map-phone.png` (MOCKUP, gated): `#/overview?map=geo` (remembered; the heading button switches back) puts the drainages shaded by 72 h rain in place of the schematic, with all 13 dams and the 7 gauges clickable (they select the board row) and the selected basin's chart underneath. The reservoir and gauge rows are unchanged beside it.
