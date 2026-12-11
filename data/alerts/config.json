@@ -27,68 +27,31 @@
    "on": false,
    "hours": 36,
    "confidence": "band"
+  },
+  "surge": {
+   "on": false,
+   "cfs": 500,
+   "frac": 0.2,
+   "quietHours": 6,
+   "rainIn": 0.05
+  },
+  "gage": {
+   "on": true,
+   "negCfs": 100,
+   "flatHours": 12,
+   "gapHours": 3
   }
  },
  "projects": {
-  "BCL": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 12,
-    "meanHours": 24
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
-   }
-  },
-  "BLU": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 150,
-    "hours": 3,
-    "meanHours": 1
-   }
-  },
   "CGR": {
    "poolfc": {
     "on": true,
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 150,
-    "hours": 3,
-    "meanHours": 1
-   }
-  },
-  "COT": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 50,
-    "hours": 3,
-    "meanHours": 1
+    "cfs": 500
    }
   },
   "DET": {
@@ -100,31 +63,9 @@
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 24
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
-   }
-  },
-  "DEX": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 12,
-    "meanHours": 24
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
+    "cfs": 1000
    }
   },
   "DOR": {
@@ -133,59 +74,9 @@
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 3,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 3,
-    "meanHours": 1
-   }
-  },
-  "FAL": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 150,
-    "hours": 3,
-    "meanHours": 1
-   }
-  },
-  "FOS": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 24
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
-   }
-  },
-  "FRN": {
-   "net": {
-    "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 150,
-    "hours": 3,
-    "meanHours": 1
+    "cfs": 750
    }
   },
   "GPR": {
@@ -197,17 +88,12 @@
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 24
+    "cfs": 1500
    },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
+   "gage": {
+    "negCfs": 200
    }
   },
   "HCR": {
@@ -216,17 +102,9 @@
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 1
-   },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 3,
-    "meanHours": 1
+    "cfs": 300
    }
   },
   "LOP": {
@@ -238,23 +116,53 @@
     "hours": 36,
     "confidence": "band"
    },
-   "net": {
+   "surge": {
     "on": true,
-    "cfs": 100,
-    "holdHours": 1,
-    "meanHours": 24
+    "cfs": 1000
+   }
+  },
+  "BCL": {
+   "gage": {
+    "negCfs": 500
+   }
+  },
+  "BLU": {
+   "surge": {
+    "on": true,
+    "cfs": 750
+   }
+  },
+  "COT": {
+   "surge": {
+    "on": true,
+    "cfs": 200
+   }
+  },
+  "FAL": {
+   "surge": {
+    "on": true,
+    "cfs": 500
+   }
+  },
+  "FOS": {
+   "surge": {
+    "on": true,
+    "cfs": 1000
+   }
+  },
+  "FRN": {
+   "surge": {
+    "on": true,
+    "cfs": 500
    },
-   "netAccel": {
-    "on": true,
-    "cfsPerHour": 100,
-    "hours": 6,
-    "meanHours": 24
+   "gage": {
+    "negCfs": 500
    }
   }
  },
  "rain": {
-  "in24": 1.0,
-  "in72": 2.0,
+  "in24": 1,
+  "in72": 2,
   "rearmFrac": 0.5,
   "basins": {
    "Middle Fork Willamette": [
