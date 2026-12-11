@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const A = require('./alerts.js');
+const A = require('./alerts.js'), IS = require('../js/inflowsmooth.js');
 
 const HOUR = 3600e3;
 const DIR = path.join(__dirname, '..', 'data', 'alerts');
@@ -56,6 +56,9 @@ function replay(p, code, cfg, names) {
     const inputs = { release: {}, inflow: {}, elev: {} };
     inputs.release[code] = slice(p.out, p.t0, i - span, i);
     inputs.inflow[code] = slice(p.in, p.t0, i - span, i);
+    // the same alert-only smoothing as the workflow (alerts.js ALERT_SMOOTH: Fern Ridge's 12-h median)
+    const sm = A.ALERT_SMOOTH && A.ALERT_SMOOTH[code];
+    if (sm) { const raw = slice(p.in, p.t0, i - span - sm.hours, i); inputs.inflow[code] = IS.series((t) => IS.median(raw, t, sm.hours), p.t0 + (i - span) * HOUR, p.t0 + i * HOUR); }
     inputs.elev[code] = slice(p.elev, p.t0, i - 4, i);
     const r = A.evaluate(inputs, state, cfg, now, names || {});
     r.msgs.forEach((m) => out.push({ key: m.key, t: now, message: m.message, state: r.state[m.key] }));

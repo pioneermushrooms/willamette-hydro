@@ -30,10 +30,32 @@
   }
  },
  "projects": {
+  "BCL": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 12,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
+   }
+  },
   "BLU": {
    "net": {
     "on": true,
-    "cfs": 100
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 150,
+    "hours": 3,
+    "meanHours": 1
    }
   },
   "CGR": {
@@ -41,6 +63,32 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 150,
+    "hours": 3,
+    "meanHours": 1
+   }
+  },
+  "COT": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 50,
+    "hours": 3,
+    "meanHours": 1
    }
   },
   "DET": {
@@ -51,6 +99,32 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
+   }
+  },
+  "DEX": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 12,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
    }
   },
   "DOR": {
@@ -58,6 +132,60 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 3,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 3,
+    "meanHours": 1
+   }
+  },
+  "FAL": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 150,
+    "hours": 3,
+    "meanHours": 1
+   }
+  },
+  "FOS": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
+   }
+  },
+  "FRN": {
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 150,
+    "hours": 3,
+    "meanHours": 1
    }
   },
   "GPR": {
@@ -68,6 +196,18 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
    }
   },
   "HCR": {
@@ -75,6 +215,18 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 1
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 3,
+    "meanHours": 1
    }
   },
   "LOP": {
@@ -85,6 +237,18 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "net": {
+    "on": true,
+    "cfs": 100,
+    "holdHours": 1,
+    "meanHours": 24
+   },
+   "netAccel": {
+    "on": true,
+    "cfsPerHour": 100,
+    "hours": 6,
+    "meanHours": 24
    }
   }
  },

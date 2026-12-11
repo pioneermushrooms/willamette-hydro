@@ -2733,9 +2733,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 {
   const AL = require('./scripts/alerts.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3;
   const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), nf = AL.normalize(cfgFile);
-  check(!nf.warnings.length && AL.eff(nf.cfg, 'net', 'BLU').on === true && AL.eff(nf.cfg, 'net', 'BLU').cfs === 100 && AL.eff(nf.cfg, 'net', 'LOP').on === false &&
-    AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6,
-    'alerts v2: config = defaults + per-project overrides (BLU net ±100 cfs on; LOP / GPR / DET releases on 24-h means), no warnings');
+  const PEAK = ['LOP', 'DEX', 'DET', 'BCL', 'GPR', 'FOS'], allNet = H.projects.every((p) => { const n = AL.eff(nf.cfg, 'net', p.code), a = AL.eff(nf.cfg, 'netAccel', p.code); return n.on && n.cfs === 100 && a.on && n.meanHours === (PEAK.indexOf(p.code) >= 0 ? 24 : 1) && a.meanHours === n.meanHours; });
+  check(!nf.warnings.length && allNet && AL.eff(nf.cfg, 'net', 'DEX').holdHours === 12 && AL.eff(nf.cfg, 'netAccel', 'LOP').hours === 6 && AL.eff(nf.cfg, 'netAccel', 'COT').cfsPerHour === 50 &&
+    AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6 && AL.ALERT_SMOOTH.FRN.hours === 12,
+    'alerts v2: config — net ±100 cfs and net rate on for all 13 projects (peaking plants and re-regulators on 24-h means; rates at the backtest’s ≤ 2 / month picks), FRN inflow smoothed for alerts, no warnings');
   const old = AL.normalize({ release: { pct: 0.3, cfs: 400, lookbackHours: 3, quietHours: 3 }, rain: { in24: 1.5 } }), bad = AL.normalize({ defaults: { net: { cfs: -1, on: 'yes', bogus: 1 } }, projects: { xx: {}, BLU: { net: { holdHours: 2.5 } } }, flood: { category: 'severe' } });
   check(old.cfg.defaults.release.pct === 0.3 && old.cfg.defaults.release.cfs === 400 && old.cfg.rain.in24 === 1.5 && !old.warnings.length &&
     bad.warnings.length === 6 && bad.cfg.defaults.net.cfs === 2000 && bad.cfg.defaults.net.on === false && AL.eff(bad.cfg, 'net', 'BLU').holdHours === 2 && bad.cfg.flood.category === 'action' &&

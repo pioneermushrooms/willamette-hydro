@@ -336,6 +336,10 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
   return { msgs: msgs.slice(0, cfg.maxPerRun || 8), state };
 }
 
+// Alerts only: Fern Ridge's computed inflow is noisy hour to hour (±100 cfs net: 30 alerts a month raw, 9 with a 12-h
+// median; its summer negatives are real evaporation, so js/inflowsmooth.js leaves the page's series as is).
+const ALERT_SMOOTH = { FRN: { method: 'median', hours: 12 } };
+
 // Names and ids for projects and gauges (from js/data.js).
 function namesFrom(H) {
   const n = {};
@@ -361,13 +365,14 @@ async function gather(H, cfg, now) {
       span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0) + 3;
     await one('release', p.code, p.series.out, span);
     if (en.on || ea.on) {
-      const IS = require('../js/inflowsmooth.js'), m = IS.BEST[p.code], extra = m ? m.hours + 2 : 0;
+      const IS = require('../js/inflowsmooth.js'), m = IS.BEST[p.code] || ALERT_SMOOTH[p.code], extra = m ? m.hours + 2 : 0;
       await one('inflow', p.code, p.series.inflow, span + extra); await one('elev', p.code, p.series.elev, Math.max(4, extra + 1));
       // Small pools with a noisy computed inflow: the better series (js/inflowsmooth.js BEST).
       if (m && inputs.inflow[p.code]) {
         let rt = null;
         if (m.method === 'massBalance') { try { rt = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', require('../js/ref.js').ratingFile(p.code + '.Elev-Forebay;Stor.Standard.CENWP')), 'utf8')).data; } catch (e) { errors.push('inflow rating ' + p.code + ': ' + e.message); } }
-        inputs.inflow[p.code] = IS.best(p.code, { inflow: inputs.inflow[p.code], out: inputs.release[p.code], elev: inputs.elev[p.code] }, rt, now - (span + 1) * HOUR, now);
+        inputs.inflow[p.code] = ALERT_SMOOTH[p.code] && !IS.BEST[p.code] ? IS.series((t) => IS.median(inputs.inflow[p.code], t, m.hours), now - (span + 1) * HOUR, now)
+          : IS.best(p.code, { inflow: inputs.inflow[p.code], out: inputs.release[p.code], elev: inputs.elev[p.code] }, rt, now - (span + 1) * HOUR, now);
       }
     }
   }
@@ -470,4 +475,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log('alerts failed: ' + e.message); process.exitCode = 1; });
-module.exports = { hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, poolRate, DEFAULTS, SPEC };
+module.exports = { ALERT_SMOOTH, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, poolRate, DEFAULTS, SPEC };
