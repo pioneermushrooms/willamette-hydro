@@ -877,3 +877,9 @@ ratings, so judge the look, not the numbers.
   - Marching ants run along every river in its flow direction. Their speed follows where the current flow sits between the segment's historical low and high, on a log scale: a crawl at the low, fast at the high. Rivers with no flow have none; under reduced motion they stay still. The range is each site's p1–p99 from data/geo/flowrange.json (gauges, dam releases, `in:` dam inflows); segments starting at a confluence sum their inputs' ranges.
   - Rivers and basin outlines are simplified harder (tolerance 3.2 / 4.5 px), then smoothed.
   - Fires and power outages (the schematic's overlays) sit at their real positions with the same tooltip. Markers outside the map are left off; the mock's "Far East" fire near Bend is dropped.
+- `geomap7-overview-{desktop,phone}-{before,after}.png`, `geomap7-totals-{desktop,phone}-{before,after}.png`, `geomap7-tip-{board,ds}-{desktop,phone}.png` (round 6):
+  - Status dots are static. Only "no data" keeps a slow, faint pulse.
+  - River names are italic blue-grey and letter-spaced along the line. Gauge names are upright, small, grey and in plain case.
+  - No flow numbers on the map. Hover, tap or focus on a gauge shows its name, flow, stage and the NWS action / flood / moderate / major stages with how far below each. NWPS publishes no bankfull stage, so none is shown.
+  - The map is about 16 % wider (441 → 511 px at 1440 px): narrower page gutters and map-panel padding. The top row uses the same columns, so the area cards line up with the map and the basin balance with the board.
+  - Basin balance on a grid: a header (state, n reporting); 4 × 2 equal cells (inflow, release, net, storage / rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro), 2 columns on a phone; "filling / drafting most" in their own row.
