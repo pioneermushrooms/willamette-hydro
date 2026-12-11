@@ -142,8 +142,12 @@ async function mainstem(start, end) {
  *                  that start below it (the release is still ramping up to it); rampDays those flagged days;
  *    days, minLocal (lowest daily local inflow before clipping, cfs).
  */
+// Temperature-tower levels: Cougar's tower works above 1,571 ft (WFOP; js/schedule-core.js). No other tower level is encoded.
+const TOWER = { CGR: 1571 };
 const CHANGE_MIN = 10;   // cfs: a smaller hour-to-hour difference is not counted as a release change
 function replay(inputs, opts) {
+  // opts.routed: the mainstem balance through js/routing.js (data/routing/params.json) instead of fixed lags.
+  if (opts && opts.routed) { const RO = require('../js/routing.js'); if (!RO.getParams()) RO.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'routing', 'params.json'), 'utf8'))); }
   const data = inputs.data, ms = inputs.ms, log = (opts && opts.log) || (() => {}), debug = (opts && opts.debug) || [];
   const rts = {};
   EN.ORDER.forEach((c) => { if (data[c] && data[c].rating) rts[c] = D.makeRating(data[c].rating.xs, data[c].rating.ys); });
@@ -175,7 +179,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100 };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -193,6 +197,8 @@ function replay(inputs, opts) {
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
+      // Governing target on the coming 1 Nov (conservation season, Apr–Oct): the season budget's floor.
+      { const dt = new Date(t0 - 8 * HOUR), m = dt.getUTCMonth(); if (m >= 3 && m <= 9) { const tN = Date.UTC(dt.getUTCFullYear(), 10, 1, 20), gN = C.governing(c, tN, at(x.rule, tN), x.pub ? x.pub.at(tN) : null, 'limit', null); inp.projects[c].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; } }
     });
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
@@ -254,6 +260,10 @@ function replay(inputs, opts) {
         if (S <= rt.storMin || S >= rt.storMax) { dg.pinnedHours++; S = Math.max(rt.storMin, Math.min(rt.storMax, S)); }
       }
       sim[c] = { S, Q: q24[23], day: q24 };
+      // 15 May pool (simulated / actual / rule) and days below a temperature tower's level (Jun–Oct).
+      { const md = new Date(t0 + 12 * HOUR - 8 * HOUR).toISOString().slice(5, 10), sp = inp.projects[c].pool.v;
+        if (md === '05-15') st.may15 = { sim: sp, act: at(x.elev, t0), rule: at(x.rule, t0) };
+        if (TOWER[c] && md >= '06-01' && md <= '10-31') { st.towerN = (st.towerN || 0) + 1; if (sp < TOWER[c]) st.towerSim = (st.towerSim || 0) + 1; const ap = at(x.elev, t0); if (ap != null && ap < TOWER[c]) st.towerAct = (st.towerAct || 0) + 1; } }
       if (trace) (trace[c] = trace[c] || []).push({ t0, pool: inp.projects[c].pool.v, q: sugMean, actPool: at(x.elev, t0), actQ: actMean, floor: p.floor });
       dg.days++;
       if (sugMean < p.floor - 1) { if (inp.projects[c].Q0 < p.floor - 1) dg.rampDays++; else dg.belowFloor++; }
@@ -275,6 +285,7 @@ function replay(inputs, opts) {
       if (actQ == null || min == null) return;
       let delta = 0; codes.forEach((c) => { if (sug[c] != null && act[c] != null) delta += sug[c] - act[c]; });
       basin[k].n++; if (actQ >= min) basin[k].act++; if (actQ + delta >= min) basin[k].sug++;
+      basin[k].shortAct = (basin[k].shortAct || 0) + Math.max(0, min - actQ); basin[k].shortSug = (basin[k].shortSug || 0) + Math.max(0, min - actQ - delta);
     });
     if ((t0 - dStart) % (30 * DAY) < DAY) log(new Date(t0).toISOString().slice(0, 10) + ' done');
   }
@@ -282,13 +293,13 @@ function replay(inputs, opts) {
 
   const projects = EN.ORDER.map((c) => {
     const st = stat[c];
-    return { code: c, name: EN.NAMES[c], changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
+    return { code: c, name: EN.NAMES[c], may15: st.may15 || null, tower: st.towerN ? { level: TOWER[c], n: st.towerN, sim: st.towerSim || 0, act: st.towerAct || 0 } : null, changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
   return { projects, diag, trace, reissues: cad ? reissues : null,
-    basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
-      albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } } };
+    basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null, shortAct: basin.salem.shortAct || 0, shortSug: basin.salem.shortSug || 0 },
+      albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null, shortAct: basin.albany.shortAct || 0, shortSug: basin.albany.shortSug || 0 } } };
 }
 
 async function main() {

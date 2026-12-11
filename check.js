@@ -1615,6 +1615,27 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the bounds and weights (sum 100) in its notes, once; actual ≤ bound for pool in band, minimum met, refill, Salem / Albany and the basin, every year and project; scores ≤ 1' + (why ? ' — ' + why : ''));
 }
 
+// ---- Basin-wide schedule: routed mainstem (js/routing.js pathKernel; engine inp.routed, opt-in) ----
+{
+  const RO = require('./js/routing.js'); if (!RO.getParams()) RO.setParams(JSON.parse(fs.readFileSync('data/routing/params.json', 'utf8')));
+  const mh = (u) => { let m = 0, g = 0; u.forEach((v, i) => { m += v * i; g += v; }); return { g, m: m / g }; };
+  const dA = mh(RO.pathKernel('DEX', '14174000')), dS = mh(RO.pathKernel('DEX', '14191000')), fA = RO.pathKernel('14170000', '14174000'), bA = RO.pathKernel('BCL', '14174000');
+  check(Math.abs(dA.g - 1) < 0.05 && dA.m > 8 && dA.m < 36 && dS.m > dA.m && fA && bA === null,
+    'routing pathKernel: Dexter → Albany unit response sums to ~1, mean ' + dA.m.toFixed(1) + ' h (Salem ' + dS.m.toFixed(1) + ' h, later); Fern Ridge enters at Long Tom at Monroe; Big Cliff does not reach Albany');
+}
+
+// ---- Basin-wide schedule default D: priority 'standard', Lookout Point strict (May–Sep), basin.supply ----
+{
+  const BT = require('./scripts/schedule-backtest.js'), FX = require('./scripts/schedule-fixture.js'), IN = require('./js/schedule-inputs.js');
+  const inp = BT.fromDoc(FX.load()), got = [];
+  BT.replay(inp, { windows: [[Date.UTC(2026, 6, 20, 7), Date.UTC(2026, 6, 23, 7)]], routed: true, mainstemPriority: 'standard', protectMode: 'strict', onDay: (t0, sc) => { got.push(sc.basin); } });
+  const sup = [].concat.apply([], got.map((b) => b.supply)), lop = sup.filter((x) => x.code === 'LOP');
+  const sched = fs.readFileSync('scripts/schedule.js', 'utf8');
+  check(got.length >= 3 && got.every((b) => b.settings.routed && b.settings.priority === 'standard' && b.settings.protect === 'strict') && sup.length >= 1 && sup.every((x) => x.cfs > 0 && x.why && /Albany|Salem/.test(x.for)) && lop.length === 0 &&
+    IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' && /mainstemPriority: 'standard', protectMode: 'strict'/.test(sched),
+    'basin-wide schedule (default: routed, priority standard, Lookout Point strict): July shortfalls at Albany supplied by other dams with a reason each (' + Array.from(new Set(sup.map((x) => x.code))).join(', ') + '), none from Lookout Point below its target; the live job and the explore defaults agree');
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));
@@ -3239,6 +3260,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(A.PROJECT_TYPES.every((t) => cols.COLS[t] && cols.COLS[t].every((f) => A.SPEC[t][f])) && cols.COLS.surge.join() === 'on,cfs,frac,quietHours,rainIn' && cols.COLS.gage.join() === 'on,negCfs,flatHours,gapHours' && cols.PCT.frac === 1 &&
     /surge: \['Inflow surge'/.test(av) && /gage: \['Gage check'/.test(av) && /var NET_KEY = 'wvhd:alerts-net';/.test(av) && /\(t !== 'net' && t !== 'netAccel'\)/.test(av) && /data-al-net aria-pressed=/.test(av),
     'alerts page: every project alert type has its columns (Inflow surge: on, cfs, % above baseline, calm h, rain in; Gage check: on, < −cfs, flat h, gap h) with backtest rates; net flow / net-flow change hidden unless used or asked for');
+}
+
+// ---- Schedule tab: Salem / Albany routed means, supplying dams, explore (basin-wide schedule) ----
+{
+  const sv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), IN = require('./js/schedule-inputs.js');
+  check(/routed: true, mainstemPriority: 'standard', protectMode: 'strict' \};/.test(sv) && IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' &&
+    /h \+= mainstemHTML\(b, key\);/.test(sv) && /x\.routed\.slice\(0, 4\)/.test(sv) && />For the ' \+ esc\(g\.k\) \+ ':</.test(sv) && /data-cfg="mainstemPriority"/.test(sv) && /data-cfg="protectMode"/.test(sv) && /data-sc2="explore"/.test(sv) &&
+    /Exploration: /.test(sv) && /Not the issued schedule\./.test(sv) && /sup\.slice\(\)\.sort\(function \(a, c\) \{ return \(c\.cfs \|\| 0\) - \(a\.cfs \|\| 0\); \}\)/.test(sv) && /class="sc3-exl">Explore</.test(sv) && /\.sc3-explore select \{[^}]*height: 28px; min-height: 0/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')) && /set\.priority === D\.mainstemPriority && set\.protect === D\.protectMode/.test(sv),
+    'schedule tab: Salem / Albany routed daily means vs the minimum (low days amber), the dams supplying a shortfall grouped by what it is for, largest cfs first, with each one\'s reason, an Explore control (priority + Lookout Point mode, default standard + strict) that re-runs live, results with other settings labelled an exploration');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

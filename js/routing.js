@@ -249,6 +249,35 @@
     return out;
   }
 
+  /*
+   * Unit response (hourly, sums to the product of the gains) from a dam's release (code, or a release-gauge site) to a
+   * downstream site: the reach kernels along the network path convolved (each reach's overall fit, or the flow class
+   * of qRef). null when the site is not downstream. Cached per (start, site, qRef class).
+   */
+  var pcache = {};
+  function pathTo(from, site, net) {
+    if (from === site) return [];
+    var nodes = (net || NETWORK).nodes;
+    for (var i = 0; i < nodes.length; i++) if (nodes[i].inputs.indexOf(from) >= 0) { var rest = pathTo(nodes[i].site, site, net); if (rest) return [from + '>' + nodes[i].site].concat(rest); }
+    return null;
+  }
+  function pathKernel(code, site, opts) {
+    opts = opts || {};
+    var P = opts.params || params, start = RELEASE[code] || code, path = pathTo(start, site, opts.net);
+    if (!P || !path) return null;
+    var key = start + '>' + site + '|' + (opts.qRef == null ? '' : opts.qRef) + '|' + (P.generated || '');
+    if (pcache[key]) return pcache[key];
+    var u = [1];
+    for (var i = 0; i < path.length; i++) {
+      var p = reachParams(path[i], opts.qRef, P);
+      if (!p) return null;
+      var k = kernelFor(p), o = zeros(u.length + k.length - 1);
+      for (var a = 0; a < u.length; a++) for (var b = 0; b < k.length; b++) o[a + b] += u[a] * k[b];
+      u = o;
+    }
+    return (pcache[key] = u);
+  }
+
   // Downstream sites reached from a release gauge, in network order.
   function downstreamOf(site, net) {
     var reach = {}, list = [];
@@ -326,6 +355,6 @@
     HOUR: HOUR, RELEASE: RELEASE, SITES: SITES, NETWORK: NETWORK, TRIBUTARIES: TRIBUTARIES,
     isWet: isWet, setParams: setParams, setRatings: setRatings, setRain: setRain, rainFeature: rainFeature, rainCorrection: rainCorrection, getParams: getParams, reachParams: reachParams,
     kernel: kernel, routeArray: routeArray, hourly: hourly, interp: interp, stage: stage,
-    route: route, delta: delta, downstreamOf: downstreamOf
+    route: route, delta: delta, downstreamOf: downstreamOf, pathKernel: pathKernel, pathTo: pathTo
   };
 });
