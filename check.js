@@ -3330,6 +3330,20 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
 }
 
+// ---- Geographic map v5: marching ants by flow within the historical range, smoother outlines, overlays at real positions ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const A = new Function(app.slice(app.indexOf('  var GEO_TOL_RIVER'), app.indexOf('  // Fires and outages from the board')) + '\nreturn { frac: geoAntFrac, ant: geoAnt, tolR: GEO_TOL_RIVER, tolB: GEO_TOL_BASIN };')();
+  const durOf = (q, r) => +/animation-duration:([\d.]+)s/.exec(A.ant('M0 0L9 9', q, r, 3))[1];
+  check(A.frac(100, [100, 10000]) === 0 && A.frac(10000, [100, 10000]) === 1 && Math.abs(A.frac(1000, [100, 10000]) - 0.5) < 1e-9 && A.frac(50, [100, 10000]) === 0 && A.frac(2e5, [100, 10000]) === 1 &&
+    A.ant('M0 0', null, [1, 2], 3) === '' && durOf(100, [100, 10000]) === 8 && durOf(10000, [100, 10000]) === 0.6 && durOf(1000, [100, 10000]) < durOf(500, [100, 10000]) &&
+    A.tolR >= 3 && A.tolB >= 4 && /GEO_TOL_RIVER\), false\)/.test(app) && /GEO_TOL_BASIN\), true\)/.test(app) &&
+    /\.gm-ant \{[^}]*animation: gm-ants linear infinite/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important/.test(css) &&
+    /get\('data\/geo\/flowrange\.json'\)/.test(app) && /s \+= geoHazards\(P, b\);/.test(app) && /it\.lon < b\[0\] \|\| it\.lon > b\[2\] \|\| it\.lat < b\[1\] \|\| it\.lat > b\[3\]\) return;/.test(app) &&
+    /if \(geoOn\(\)\) geoDraw\(\);\n/.test(app.slice(app.indexOf('function renderMapHazards'))) && /function geoHzTip\(g, show\)/.test(app),
+    'geographic map: ants along every river in its flow direction, 8 s per cycle at the historical low to 0.6 s at the high (log scale; data/geo/flowrange.json, generic range until then), none where the flow is unknown, still under reduced motion; heavier simplification; fires and outages at their real positions with the tooltip, any outside the map left off');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
