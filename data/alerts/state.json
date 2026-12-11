@@ -4,7 +4,7 @@
   "at": 1796939121206
  },
  "net:BLU": {
-  "active": true,
+  "active": false,
   "sign": -1,
   "t": 1796936400000,
   "at": 1796936431569,
@@ -13,7 +13,7 @@
   "out": 495
  },
  "poolfc:DOR": {
-  "active": true,
+  "active": false,
   "dir": "above",
   "t": 1797039000000,
   "at": 1796954355447,
