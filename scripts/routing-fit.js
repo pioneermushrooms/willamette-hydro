@@ -20,7 +20,8 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const RT = require('../js/routing.js');
 const DIR = path.join(__dirname, '..', 'data', 'routing'), HOUR = 3600e3;
-const TEST_FROM = Date.UTC(2025, 11, 1, 8);
+// Held-out year: from TEST_FROM (fixed, for the published validation) or the last 365 days of the fixture (--rolling).
+let TEST_FROM = Date.UTC(2025, 11, 1, 8);
 const FREE_GAIN = process.argv.includes('--free-gain');   // default: gain 1 (water is conserved); the fitted gain is reported
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
@@ -67,7 +68,10 @@ const DIST = (() => {
 })();
 // Diversions: inputs that take water out of the river (gain −1), routed like the reach they leave.
 const DIVERSIONS = { '14187600>14189000': '14187500>14189000' };
-const MAX_MPH = +(process.env.ROUTING_MAX_MPH || 6), TRIB_MPH = 3;
+// MAX_MPH is chosen by --sweep on the training year (2026-12: 3 mph; 6 mph left the mainstem fits on the floor and
+// raised the forward error at Albany / Salem by 15–30 %).
+let MAX_MPH = +(process.env.ROUTING_MAX_MPH || 3);
+const TRIB_MPH = 3, MPH_CANDIDATES = [6, 5, 4, 3.5, 3, 2.5];
 // Rough travel time (h) into each gauge: the first-pass guess, and the length of the event window.
 const GUESS = { '14152000': 2, '14157500': 6, '14162500': 3, '14165500': 8, '14166000': 9, '14183000': 3, '14187500': 2, '14189000': 8, '14171600': 12, '14174000': 4, '14191000': 10 };
 // Reaches with too few clean steps borrow a reach of similar length into the same gauge.
@@ -223,8 +227,12 @@ function forward(F, D, P, ratings, eugQ, win) {
 }
 
 // ---- main -----------------------------------------------------------------------------------------------------------------
-function main() {
-  const F = load(), D = {}, kTest = Math.ceil((TEST_FROM - F.from) / HOUR);
+function main(opts) {
+  opts = opts || {};
+  if (opts.mph) MAX_MPH = opts.mph;
+  const F = opts.F || load(), D = {};
+  if (opts.rolling) TEST_FROM = F.from + (F.hours - 365 * 24) * HOUR;
+  const kTest = Math.ceil((TEST_FROM - F.from) / HOUR);
   Object.keys(F.sites).forEach((s) => { if (F.sites[s].q) D[s] = F.sites[s].q; });
   // Ratings from the last 12 months.
   const ratings = { note: 'Stage (ft) vs flow (cfs) per gauge, from paired hourly USGS values over the 12 months to the fixture end (scripts/routing-fit.js); Eugene (stage only) against routed Jasper + Goshen flow.', sites: {} };
@@ -347,17 +355,46 @@ function main() {
   const gen = new Date().toISOString().slice(0, 10), span = { from: new Date(F.from).toISOString(), to: new Date(F.from + F.hours * HOUR).toISOString(), testFrom: new Date(TEST_FROM).toISOString() };
   const params = { note: 'Routing parameters per reach (from>to USGS sites): lag h, n reservoirs of k h, gain g; travelH = mean travel time. Fitted by scripts/routing-fit.js on clean release steps before testFrom.', generated: gen, span, reaches: P.model.reaches, pureLag: P.lag.reaches, typical, events: {} };
   Object.keys(report).forEach((id) => { if (report[id].nTrain != null) params.events[id] = { nTrain: report[id].nTrain, nTest: report[id].nTest, travelErrH: report[id].model && report[id].model.travelErrH, shapeMae: report[id].model && report[id].model.shapeMae }; });
-  fs.writeFileSync(path.join(DIR, 'params.json'), JSON.stringify(params, null, 1) + '\n');
-  fs.writeFileSync(path.join(DIR, 'ratings.json'), JSON.stringify(ratings) + '\n');
-  fs.writeFileSync(path.join(DIR, 'validation.json'), JSON.stringify({ note: 'Held-out validation (scripts/routing-fit.js). events: steps from testFrom on; forward: route issued every 6 h over the held-out year with observed release-gauge flows as the planned releases and local inflow persisted; mae cfs by lead hour.', generated: gen, span, events: report, maxMph: MAX_MPH, trainScore: score(fwdTrain), testScore: score(fwd), forwardTrain: fwdTrain, forward: fwd }, null, 1) + '\n');
-  return { params, report, fwd };
+  const validation = { note: 'Held-out validation (scripts/routing-fit.js). events: steps from testFrom on; forward: route issued every 6 h over the held-out year with observed release-gauge flows as the planned releases and local inflow persisted; mae cfs by lead hour. trainScore / testScore: sum over gauges of the 6, 12 and 24 h MAE (training year / held-out year).', generated: gen, span, events: report, maxMph: MAX_MPH, trainScore: score(fwdTrain), testScore: score(fwd), forwardTrain: fwdTrain, forward: fwd };
+  // Score of any parameter set on this run's held-out year (the refit guard).
+  const scoreOf = (pp) => score(forward(F, D, { model: { reaches: pp.reaches }, lag: { reaches: pp.pureLag || pp.reaches } }, ratings, eugQ));
+  const out = { params, ratings, validation, report, fwd, scoreOf, F };
+  if (opts.write !== false) writeOut(out);
+  return out;
+}
+function writeOut(o) {
+  fs.writeFileSync(path.join(DIR, 'params.json'), JSON.stringify(o.params, null, 1) + '\n');
+  fs.writeFileSync(path.join(DIR, 'ratings.json'), JSON.stringify(o.ratings) + '\n');
+  fs.writeFileSync(path.join(DIR, 'validation.json'), JSON.stringify(o.validation, null, 1) + '\n');
 }
 
-if (require.main === module) {
-  const { fwd } = main();
+/*
+ * Refit (routing-refit.yml): fit at each speed floor, keep the floor with the lowest training-year score, then compare
+ * with the published parameters on the same held-out year — the new fit is written only if it is not worse (≤ +1 %).
+ */
+function refit(opts) {
+  let best = null, F = null;
+  MPH_CANDIDATES.forEach((mph) => {
+    const r = main(Object.assign({}, opts, { mph, write: false, F }));
+    F = r.F;
+    console.log('floor', mph, 'mph: train', r.validation.trainScore, 'test', r.validation.testScore);
+    if (!best || r.validation.trainScore < best.validation.trainScore) best = r;
+  });
+  let old = null; try { old = JSON.parse(fs.readFileSync(path.join(DIR, 'params.json'), 'utf8')); } catch (e) { /* first fit */ }
+  const oldScore = old ? best.scoreOf(old) : null, newScore = best.validation.testScore;
+  const keep = oldScore != null && newScore > oldScore * 1.01;
+  console.log('chosen floor', best.validation.maxMph, 'mph; held-out score new', newScore, 'published', oldScore == null ? '-' : oldScore, '->', keep ? 'KEPT the published fit' : 'WROTE the new fit');
+  if (!keep) writeOut(best);
+  return { wrote: !keep, newScore, oldScore, mph: best.validation.maxMph };
+}
+
+if (require.main === module && process.argv.includes('--sweep')) {
+  refit({ rolling: process.argv.includes('--rolling') });
+} else if (require.main === module) {
+  const { fwd } = main({ rolling: process.argv.includes('--rolling') });
   RT.NETWORK.nodes.map((n) => n.site).filter((s) => fwd.model[s]).forEach((s) => {
     const f = (m) => [1, 6, 12, 24, 48].map((h) => fwd[m][s].mae[h]).join('/'), c = (m) => [6, 24, 48].map((h) => fwd[m][s].maeWhenReleasesChange[h]).join('/');
     console.log(s, RT.SITES[s], '| MAE 1/6/12/24/48 h model', f('model'), 'lag', f('lag'), 'persist', f('persist'), '| release-change 6/24/48 model', c('model'), 'lag', c('lag'), 'persist', c('persist'), '| stage 12/24 h', fwd.model[s].stageMae[12], fwd.model[s].stageMae[24]);
   });
 }
-module.exports = { ratingFrom, findEvents, respond, fit, tFrac, main, DIST, DIST_ROUGH, DIVERSIONS, MAX_MPH, TRIB_MPH };
+module.exports = { ratingFrom, findEvents, respond, fit, tFrac, main, refit, DIST, DIST_ROUGH, DIVERSIONS, MPH_CANDIDATES, TRIB_MPH, maxMph: () => MAX_MPH };
