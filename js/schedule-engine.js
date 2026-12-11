@@ -57,6 +57,9 @@
   var ROUTE_FROM = { FRN: '14170000' };
   // Mainstem priority (inp.mainstemPriority: name or a number): the most pool harm (pool bands per cfs at the window's
   // end, plus ft below the 1-Nov target beyond the fall-drawdown water) accepted per cfs of Salem / Albany raise.
+  // Projects kept out of mainstem supply in season below their governing target (owner, 2026-12-11: Lookout Point's
+  // summer recreation and power).
+  var PROTECT = { LOP: { from: 5, to: 9, why: 'recreation and power season' } };
   var PRIORITY_LAMBDA = { pools: Infinity, low: 0.02, balanced: 0.05, high: Infinity };
   // Storage at an elevation, clamped to the table.
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
@@ -332,9 +335,14 @@
         // earlier); each acre-foot beyond it ends the season that much below the target (ft over the pool's area there).
         var fall = can.map(function (r) { return r.seasonEndS != null ? Math.max(0, endS(r) - r.seasonEndS) : 0; });
         var areaAt = can.map(function (r) { if (r.seasonEnd == null || !r.rt) return null; try { return stAt(r.rt, r.seasonEnd + 0.5) - stAt(r.rt, r.seasonEnd - 0.5); } catch (e) { return null; } });
+        // Protected in season (PROTECT, e.g. Lookout Point May–Sep: recreation and power): supplies only water above its
+        // governing target, never below it.
+        var mon = new Date(inp.t0 - 8 * HOUR).getUTCMonth() + 1;
         var missAt = function (r, i, extra) {
           try {
             var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))), m = C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i];
+            var pr = PROTECT[r.code];
+            if (extra > 0 && pr && mon >= pr.from && mon <= pr.to && e < (r.targetBand ? r.targetBand[0] : r.target)) return Infinity;
             if (inp.mainstemPriority && areaAt[i] > 0) m += Math.max(0, extra * hours * AF - fall[i]) / areaAt[i] / tolOf[i];
             return m;
           } catch (er) { return Infinity; }

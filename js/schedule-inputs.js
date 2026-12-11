@@ -39,12 +39,14 @@
       if (!g || !H.ratings.usgsDef) return Promise.resolve(null);
       return H.ratings.load(H.ratings.usgsDef(g)).then(function (e) { var d = e.data; return d && d.xs && d.xs.length > 1 ? { xs: d.xs, ys: d.ys, site: g } : null; }, function () { return null; });
     }
-    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, t1 + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
+    // 1 Nov of the conservation season (Apr–Oct; null otherwise): the mainstem season budget's floor (seasonEnd).
+    var tNov = (function () { var d = new Date(t0 - 8 * HOUR), m = d.getUTCMonth(); return m >= 3 && m <= 9 ? Date.UTC(d.getUTCFullYear(), 10, 1, 20) : null; })();
+    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, Math.max(t1, tNov || 0) + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
     function target(p) {
       if (!H.levels || !H.layers) return Promise.resolve(null);
       return H.levels.fetchProjectLevels(p.code).then(function (lv) {
-        var tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, now) : null;
-        return entry ? { label: tg.label, end: H.levels.evalSeasonal(entry, t1) } : null;
+        var tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, now) : null, eNov = tg && tNov ? H.levels.pick(lv, tg.id, tNov) : null;
+        return entry ? { label: tg.label, end: H.levels.evalSeasonal(entry, t1), nov: eNov ? H.levels.evalSeasonal(eNov, tNov) : null } : null;
       }, function () { return null; });
     }
     function hist(p) {
@@ -135,8 +137,9 @@
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
+        if (tNov) { var gN = C.governing(code, tNov, rl && rl.t.length ? H.interpolate(rl, tNov) : null, r[2] ? r[2].nov : null, env.mode || 'limit', null); projects[code].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; }
       });
-      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, projects: projects, gauges: res[1] }; });
+      return rainInflow(projects).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, projects: projects, gauges: res[1] }; });
     });
     // Inflow forecast for the storage projects from the pool-forecast model (js/poolfc.js inflowSeries: NWRFC where its
     // case is switched on, else recession + forecast rain + melt), from 10 days of basin rain plus the forecast
