@@ -2708,6 +2708,24 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/actions\/cache@v4/.test(wf) && /path: \.cache\/events-snap\.json/.test(wf) && /restore-keys: events-snap-/.test(wf) && /^\.cache\/$/m.test(gi), 'events to phone: the previous snapshot lives in the Actions cache (.cache/, never committed)');
 }
 
+// ---- Weather: model run times, 6-h blocks, like-for-like "was" (scripts/weather-fetch.js, js/weather.js) ----
+{
+  const WF = require('./scripts/weather-fetch.js'), WX = require('./js/weather.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 11, 20);
+  // hourly 0.1 in/h from t0: the first whole UTC 6-h block starts at 00Z (4 h later)
+  const p = new Array(168).fill(0.1), b = WF.blocksOf(p, t0);
+  check(b.start === Date.UTC(2026, 11, 12, 0) && b.v.length === 28 && b.v[0] === 0.6 && b.v[27] === null, 'weather: per-model rain in whole UTC 6-h blocks (00/06/12/18); a block past the forecast end is empty');
+  const bl = { start: b.start, models: { a: [0.6, 0.6, 0.6, 0.6], b: [1.2, 1.2, 1.2, 1.2], c: [0, 0, 0, 0], d: [0.6, null, 0.6, 0.6] } }, a0 = b.start, a1 = b.start + 24 * HR;
+  check(WF.medianWindow(bl, a0, a1) === 2.4 && WX.medianWindow(bl, a0, a1) === 2.4 && WX.medianWindow(bl, a0, a0 + 12 * HR) === 1.2 && WF.medianWindow(bl, a0 + 3 * HR, a0 + 9 * HR) === null,
+    'weather: "now" and "was" = the median of the models’ totals over the same whole blocks (a model missing a block is left out); page and script agree');
+  const arc = { issues: [{ latestRun: t0 - 30 * HR }, { latestRun: t0 - 24 * HR }, { latestRun: t0 - 6 * HR }] };
+  check(WX.wasIssue(arc, t0, 24).latestRun === t0 - 24 * HR && WX.wasIssue(arc, t0, 6).latestRun === t0 - 6 * HR && WX.wasIssue(arc, t0, 48) === null, 'weather: the run to compare with is the newest at least 6 / 24 h older than the latest run');
+  const P = WF.pts(), nLoc = P.q.split('&')[0].split(',').length;
+  check(nLoc === 23 && P.of('LOP').join() === P.of('DEX').join() && P.of('CGR').length === 2 && P.of('BCL').length === 2, 'weather: each query location once (LOP / DEX and DET / BCL share points): 23 locations, not 26');
+  const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'weather', 'models.json'), 'utf8')), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8');
+  const runsOk = !m.runs || (Object.keys(m.runs).length === 6 && m.latestRun > Date.UTC(2026, 0, 1) && Object.values(m.runs).every((r) => r.init == null || r.init <= r.available));
+  check(runsOk && /data\/forecast-archive\/models\.json/.test(wf), 'weather: models.json carries each model’s run (init / available) and the latest run; the workflow commits the model archive');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');

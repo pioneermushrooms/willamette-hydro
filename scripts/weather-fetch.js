@@ -112,7 +112,13 @@ async function get(url) {
     catch (e) { if (k >= 3) throw e; await new Promise((s) => setTimeout(s, 4000 * (k + 1))); }
   }
 }
-const pts = () => { const lat = [], lon = [], who = []; W.CODES.forEach((c) => W.BASINS[c].pts.forEach((p) => { lat.push(p[0]); lon.push(p[1]); who.push(c); })); return { q: 'latitude=' + lat.join(',') + '&longitude=' + lon.join(','), who }; };
+// Query points, each location once (LOP and DEX share theirs): Open-Meteo counts every location of a request against
+// the free daily quota, which GitHub's shared runner IPs can exhaust (HTTP 429 seen 2026-12-11).
+const pts = () => {
+  const lat = [], lon = [], who = [], seen = {};
+  W.CODES.forEach((c) => W.BASINS[c].pts.forEach((p) => { const k = p.join(','); if (seen[k] == null) { seen[k] = lat.length; lat.push(p[0]); lon.push(p[1]); who.push([c]); } else who[seen[k]].push(c); }));
+  return { q: 'latitude=' + lat.join(',') + '&longitude=' + lon.join(','), who, of: (c) => who.map((w, i) => (w.indexOf(c) >= 0 ? i : -1)).filter((i) => i >= 0) };
+};
 const write = (f, o) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, f), JSON.stringify(Object.assign({ src: SRC }, o)) + '\n'); console.log('wrote data/weather/' + f + ' (' + Math.round(fs.statSync(path.join(DIR, f)).size / 1024) + ' KB)'); };
 const t0Now = () => Math.floor(Date.now() / HOUR) * HOUR;
 
@@ -134,7 +140,7 @@ async function models() {
   const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&timezone=GMT');
   const locs = Array.isArray(j) ? j : [j], basins = {};
   W.CODES.forEach((c) => {
-    const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0), per = {};
+    const idx = P.of(c), per = {};
     MODELS.forEach((m) => {
       const ser = idx.map((i) => fromNowIn(locs[i].hourly, 'precipitation_' + m, t0, 'in', locs[i].hourly_units)).filter(Boolean);
       if (!ser.length) return;
@@ -198,7 +204,7 @@ async function ensemble() {
     const locs = Array.isArray(j) ? j : [j], keys = Object.keys(locs[0].hourly).filter((k) => /^precipitation(_member\d+)?($|_)/.test(k));
     used[m] = keys.length;
     W.CODES.forEach((c) => {
-      const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0);
+      const idx = P.of(c);
       keys.forEach((k) => {
         const ser = idx.map((i) => fromNowIn(locs[i].hourly, k, t0, 'in', locs[i].hourly_units)).filter(Boolean);
         if (ser.length) members[c].push(new Array(HOURS).fill(null).map((_, h) => mean(ser.map((s) => s[h]))));
@@ -290,4 +296,4 @@ async function main(what) {
   }
 }
 if (require.main === module) main(process.argv[2]);
-module.exports = { blocksOf, medianWindow, quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
+module.exports = { pts, blocksOf, medianWindow, quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
