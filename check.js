@@ -2711,7 +2711,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
   check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
-    /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>Notes \(/.test(scs),
+    /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
 }
 

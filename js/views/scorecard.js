@@ -109,7 +109,7 @@
     h += '<p class="sc-basin"><b>Mainstem minimum met:</b> Salem ' + fmt(s.salem, 1) + ' % · Albany ' + fmt(s.albany, 1) + ' %' +
       (b && b.salem7 ? ' · Salem 7-day ' + fmt(b.salem7.met, 1) + ' %' : '') + (b && b.storage15May && b.storage15May.af ? ' · storage May 15 ' + fmt(b.storage15May.af / 1000) + ' k ac-ft' : '') + '</p>';
     h += '<p class="hint sc-cav">Years before 2024 are graded against the 2024 BiOp minimums and today’s temperature rules; ramps against the WFOP 2025 tables.' + (st.year === ys[ys.length - 1] ? ' ' + st.year + ' is to date.' : '') + '</p>';
-    if (doc && doc.notes && doc.notes.length) h += '<details class="sc-notes"><summary>Notes (' + doc.notes.length + ')</summary><ul>' + doc.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+    if (doc && doc.notes && doc.notes.length) h += '<details class="sc-notes"><summary>How it is graded (' + doc.notes.length + ' notes)</summary><ul>' + doc.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
     body.innerHTML = h;
   }
 

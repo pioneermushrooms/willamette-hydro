@@ -1,11 +1,13 @@
 # Previews
 
-## Scorecard (branch `claude/ui-scorecards`, on `claude/schedule-scorecards`; mockup / prototype for review)
+## Scorecard (branch `claude/ui-scorecards`, on `claude/schedule-scorecards`; for review)
 
 | | |
 |---|---|
-| 2025, wide | ![](scorecard.png) |
-| 2015, phone (code column sticky; table scrolls sideways) | ![](scorecard-phone.png) |
+| 2015 (deficit) | ![](scorecard-2015.png) |
+| 2021 | ![](scorecard-2021.png) |
+| 2026 (to date) | ![](scorecard-2026.png) |
+| 2021, phone (code column sticky; table scrolls sideways) | ![](scorecard-phone.png) |
 
 - **Route:** new, **#/scorecard**, after Schedule.
 - **Year chips:** 2015–2026; dry years (deficit / insufficient) in amber text.
