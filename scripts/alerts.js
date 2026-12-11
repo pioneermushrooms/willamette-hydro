@@ -171,6 +171,7 @@ function normalize(raw) {
     { days: num(ff.days, 1, 10, D.flood.days), riseFt: num(ff.riseFt, 0.05, 20, D.flood.riseFt), overrides: {} });   // an active flood forecast re-alerts when the crest rises riseFt
   Object.keys(ff.overrides && typeof ff.overrides === 'object' ? ff.overrides : {}).forEach((id) => { cfg.flood.overrides[id] = pick('flood', ff.overrides[id], 'flood.overrides.' + id, w); });
   cfg.brief = require('./brief.js').normalizeBrief(r.brief, w);
+  cfg.events = require('./alerts-events.js').normalizeEvents(r.events, w);
   cfg.mainstemFc = Object.assign({ on: false, days: 5 }, pick('mainstemFc', r.mainstemFc, 'mainstemFc', w));
   cfg._normalized = true;
   return { cfg, warnings: w };
@@ -443,6 +444,15 @@ async function main() {
     console.log('forecast: pool forecast for ' + (Object.keys(g.inputs.poolfc).join(', ') || 'none') + (cfg.mainstemFc.on ? '; mainstem ' + Object.keys(g.inputs.mainstem).join(', ') : '') + ' → ' + f.msgs.length + ' alert(s)');
     r.msgs.push(...f.msgs); Object.assign(r.state, f.state);
   }
+  // The site's event feed (js/events.js: NWS warnings, fires, outages, BPA trips, rain milestones, wind, river forecasts)
+  // to the phone: level 'alert' (and 'watch' when enabled), deduplicated by event id (scripts/alerts-events.js).
+  if (!fixture && cfg.events.on) {
+    const AE = require('./alerts-events.js'), ev = await AE.run(cfg, r.state, now, cfg.site);
+    ev.errors.forEach((e) => console.log('warning: events ' + e));
+    const lv = (l) => ev.events.filter((e) => e.level === l).length;
+    console.log('events: ' + (ev.seeded ? 'first snapshot (seeded, nothing sent)' : ev.events.length + ' new (' + lv('alert') + ' alert, ' + lv('watch') + ' watch) → ' + ev.msgs.length + ' to send'));
+    r.msgs.push(...ev.msgs); Object.assign(r.state, ev.sentKeys);
+  }
   // Morning brief: once a day, on the first run at or after brief.hour (Pacific). After the forecast alerts, so its
   // alerts line includes what this run found.
   const B = require('./brief.js');
@@ -464,6 +474,7 @@ async function main() {
   if (dry) return;
   // Keep re-arm changes, and the state of alerts actually delivered (a failed post is retried next run).
   Object.keys(r.state).forEach((k) => { if (!r.msgs.some((m) => m.key === k)) sent[k] = r.state[k]; });
+  require('./alerts-events.js').prune(sent, now);   // sent-event ids older than 4 days
   const sorted = {}; Object.keys(sent).sort().forEach((k) => { sorted[k] = sent[k]; });
   const out = JSON.stringify(sorted, null, 1) + '\n';
   if (out !== JSON.stringify(state, null, 1) + '\n') fs.writeFileSync(STATE, out);

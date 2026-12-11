@@ -27,6 +27,15 @@ jobs:
         with:
           node-version: 20
 
+      # The previous run's event snapshot (scripts/alerts-events.js): restored from the Actions cache, saved after the run
+      # under a new key; not committed.
+      - name: Restore event snapshot
+        uses: actions/cache@v4
+        with:
+          path: .cache/events-snap.json
+          key: events-snap-${{ github.run_id }}
+          restore-keys: events-snap-
+
       - name: Evaluate and send alerts
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
