@@ -1,0 +1,29 @@
+name: Weather page data
+# Every 6 h (a few hours after each model cycle): multi-model and ensemble basin forecasts, the atmospheric-river proxy,
+# the forecast verification and a SNOTEL copy -> data/weather/ (scripts/weather-fetch.js). Commits to main.
+# Open-Meteo free non-commercial API (about 8 calls a run); credit: "Weather data by Open-Meteo.com".
+on:
+  schedule:
+    - cron: '17 4,10,16,22 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: weather
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/weather-fetch.js all
+      - name: Commit
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add data/weather
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Update weather data"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done; exit 1
