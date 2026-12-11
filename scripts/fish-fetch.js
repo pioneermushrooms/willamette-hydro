@@ -101,7 +101,7 @@ function summarize(files, year) {
 
 // ---- Foster Dam (ODFW monthly PDF, pdftotext -bbox) --------------------------------------------------------------------
 const FOSTER_SPECIES = ['springChinook', 'springChinookJack', 'springChinookMiniJack', 'summerSteelhead', 'winterSteelhead'];
-const FOSTER_LABELS = { springChinook: 'Spring Chinook (adults)', springChinookJack: 'Spring Chinook jacks', springChinookMiniJack: 'Spring Chinook mini-jacks', summerSteelhead: 'Summer steelhead', winterSteelhead: 'Winter steelhead' };
+const FOSTER_LABELS = { outplantedChinook: 'Chinook released above the dams', outplantedWinterSteelhead: 'Winter steelhead released above the dams', springChinook: 'Spring Chinook (adults)', springChinookJack: 'Spring Chinook jacks', springChinookMiniJack: 'Spring Chinook mini-jacks', summerSteelhead: 'Summer steelhead', winterSteelhead: 'Winter steelhead' };
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 function bboxWords(html) {
   const out = [], re = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g; let m;
@@ -116,13 +116,17 @@ function bboxWords(html) {
  */
 function parseFoster(html) {
   const W = bboxWords(html), find = (t) => W.find((w) => w.t === t);
-  const mw = find('Month'), yw = find('Year'), dw = find('Date');
+  const mw = W.find((w) => /^Month/.test(w.t)), yw = find('Year'), dw = find('Date');
   if (!mw || !yw || !dw) throw new Error('Foster: header not found');
-  const sameLine = (a, b) => Math.abs((a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2) < 5;
-  const monthW = W.filter((w) => sameLine(w, mw) && w.x0 > mw.x1 && MONTHS.indexOf(w.t.toLowerCase()) >= 0)[0], yearW = W.filter((w) => sameLine(w, yw) && w.x0 > yw.x1 && /^\d{4}$/.test(w.t))[0];
-  if (!monthW || !yearW) throw new Error('Foster: month / year not found');
+  const sameLine = (a, b) => Math.abs((a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2) < 6;
+  // the month name follows "Month" (older sheets run them together: "MonthJuly")
+  const glued = mw.t.slice(5).toLowerCase(), monthName = MONTHS.indexOf(glued) >= 0 ? glued : ((W.filter((w) => sameLine(w, mw) && w.x0 > mw.x0 && w !== mw && MONTHS.indexOf(w.t.toLowerCase()) >= 0)[0] || {}).t || '').toLowerCase();
+  const yearW = W.filter((w) => sameLine(w, yw) && w.x0 > yw.x0 && /^\d{4}$/.test(w.t))[0];
+  if (!monthName || !yearW) throw new Error('Foster: month / year not found');
   const cums = W.filter((w) => w.t === 'Cum.').sort((a, b) => a.x1 - b.x1);
-  if (cums.length !== 5) throw new Error('Foster: expected 5 "Cum." headers, found ' + cums.length);
+  // 2018–2019 sheets add outplanting columns (Chinook and winter steelhead released above the dams)
+  const slots = cums.length === 7 ? FOSTER_SPECIES.concat(['outplantedChinook', 'outplantedWinterSteelhead']) : FOSTER_SPECIES;
+  if (cums.length !== slots.length) throw new Error('Foster: expected 5 (or 7) "Cum." headers, found ' + cums.length);
   const headY = Math.max.apply(null, cums.map((w) => w.y1));
   const dayW = W.filter((w) => /^\d{1,2}$/.test(w.t) && +w.t >= 1 && +w.t <= 31 && w.x1 <= dw.x1 + 3 && w.y0 > headY);
   const rows = dayW.map((w) => ({ day: +w.t, y: (w.y0 + w.y1) / 2 })).sort((a, b) => a.y - b.y);
@@ -145,32 +149,45 @@ function parseFoster(html) {
     const isPair = D && !C[0] && rowsC.length && rowsC.every((r) => D[r] != null && C[r] <= D[r]) && (() => {
       // testable rows: D's previous value (carry or an earlier row) known
       const dr = Object.keys(D).map(Number).sort((a, b) => a - b);
-      return rowsC.every((r) => { const p = dr.filter((x) => x < r).pop(); return p == null || D[r] - D[p] === C[r]; });
+      // the sheets have arithmetic slips (June 2026: 348 + 319 printed as 668, and a 2 on a cumulative that rose by 1):
+      // the layout (daily left of its cumulative, never larger, on the same rows) carries it when half the rows add up
+      let test = 0, ok = 0;
+      rowsC.forEach((r) => { const p = dr.filter((x) => x < r).pop(); if (p != null) { test++; if (D[r] - D[p] === C[r]) ok++; } });
+      return test <= 1 || ok * 2 >= test;
     })();
     if (isPair) { kind[i] = 'daily'; kind[i + 1] = 'cum'; i++; } else kind[i] = 'cum';
   }
+  // A daily count whose cumulative cell was left blank (May 2025: one jack) looks like a column of its own: a
+  // 'cumulative' with no carry-over just left of one with a carry-over is that column's daily.
+  for (let i = cl.length - 2; i >= 0 && kind.filter((k) => k === 'cum').length > slots.length; i--) {
+    if (kind[i] === 'cum' && kind[i + 1] === 'cum' && col[i][0] == null && col[i + 1][0] != null) kind[i] = 'daily';
+  }
+  if (process.env.FISH_DEBUG) cl.forEach((c, i) => console.log('cluster', c.lo.toFixed(1), c.hi.toFixed(1), kind[i], JSON.stringify(col[i])));
   const cumIdx = kind.map((k, i) => (k === 'cum' ? i : -1)).filter((i) => i >= 0);
-  if (cumIdx.length > 5) throw new Error('Foster: ' + cumIdx.length + ' cumulative columns');
+  if (cumIdx.length > slots.length) throw new Error('Foster: ' + cumIdx.length + ' cumulative columns');
   // order-preserving match of cumulative clusters to the 5 header "Cum." positions (min total distance)
   const H = cums.map((w) => w.x1), K = cumIdx.map((i) => cl[i].hi);
   const memo = {}, best = (a, b) => {
     if (a === K.length) return { cost: 0, map: [] };
-    if (5 - b < K.length - a) return { cost: Infinity, map: [] };
+    if (H.length - b < K.length - a) return { cost: Infinity, map: [] };
     const key = a + ',' + b; if (memo[key]) return memo[key];
     const take = best(a + 1, b + 1), skip = best(a, b + 1), tc = Math.abs(K[a] - H[b]) + take.cost;
     return (memo[key] = tc <= skip.cost ? { cost: tc, map: [b].concat(take.map) } : skip);
   };
   const slot = best(0, 0).map;
-  const out = { year: +yearW.t, month: MONTHS.indexOf(monthW.t.toLowerCase()) + 1, carry: {}, days: {}, end: {}, mismatches: 0 };
+  const out = { year: +yearW.t, month: MONTHS.indexOf(monthName) + 1, carry: {}, days: {}, end: {}, mismatches: 0 };
   cumIdx.forEach((ci, j) => {
-    const sp = FOSTER_SPECIES[slot[j]], D = col[ci], di = kind[ci - 1] === 'daily' ? ci - 1 : -1, C = di >= 0 ? col[di] : {};
+    const sp = slots[slot[j]], D = col[ci], di = kind[ci - 1] === 'daily' ? ci - 1 : -1, C = di >= 0 ? col[di] : {};
     if (D[0] != null) out.carry[sp] = D[0];
-    const dr = Object.keys(D).map(Number).filter((r) => r > 0).sort((a, b) => a - b);
-    dr.forEach((r) => { if (C[r] != null) { (out.days[r] = out.days[r] || {})[sp] = C[r]; } });
-    const lastR = dr.length ? dr[dr.length - 1] : 0;
-    out.end[sp] = D[lastR] != null ? D[lastR] : D[0];
-    // a day's count should be the change in its cumulative
-    let prev = D[0]; dr.forEach((r) => { if (prev != null && C[r] != null && D[r] - prev !== C[r]) out.mismatches++; prev = D[r]; });
+    const rr = Array.from(new Set(Object.keys(D).concat(Object.keys(C)).map(Number))).filter((r) => r > 0).sort((a, b) => a - b);
+    rr.forEach((r) => { if (C[r] != null) { (out.days[r] = out.days[r] || {})[sp] = C[r]; } });
+    // running cumulative: the printed one, else the last one plus the day's count; a day's count should be the change
+    let prev = D[0] != null ? D[0] : null;
+    rr.forEach((r) => {
+      if (D[r] != null) { if (prev != null && C[r] != null && D[r] - prev !== C[r]) out.mismatches++; prev = D[r]; }
+      else if (C[r] != null) prev = (prev || 0) + C[r];
+    });
+    if (prev != null) out.end[sp] = prev;
   });
   return out;
 }
@@ -184,9 +201,14 @@ function fosterYear(year, sheets) {
     if (!old || reach(s) > reach(old)) months[k] = { carry: s.carry, days: s.days, end: s.end, mismatches: s.mismatches };
   });
   Object.keys(months).sort().forEach((m) => Object.keys(months[m].days).map(Number).sort((a, b) => a - b).forEach((d) => daily.push(Object.assign({ date: year + '-' + m + '-' + String(d).padStart(2, '0') }, months[m].days[d]))));
-  const ytd = {}, lastM = Object.keys(months).sort().pop();
-  if (lastM) FOSTER_SPECIES.forEach((sp) => { const e = months[lastM].end[sp]; if (e != null) ytd[sp] = e; });
-  return { year, through: lastM ? year + '-' + lastM : null, months, ytd, daily };
+  // cum: the latest cumulative as printed (ODFW's running totals: steelhead carry over from the previous run, so this is
+  // not a calendar-year count); yearTotal: the sum of this year's daily counts (months without a sheet are missing).
+  const cum = {}, yearTotal = {}, lastM = Object.keys(months).sort().pop();
+  if (lastM) Object.keys(FOSTER_LABELS).forEach((sp) => { const e = months[lastM].end[sp]; if (e != null) cum[sp] = e; });
+  daily.forEach((d) => Object.keys(d).forEach((k) => { if (k !== 'date') yearTotal[k] = (yearTotal[k] || 0) + d[k]; }));
+  const have = Object.keys(months).sort(), missing = [];
+  for (let m = 1; m <= (lastM ? +lastM : 0); m++) if (have.indexOf(String(m).padStart(2, '0')) < 0) missing.push(m);
+  return { year, through: lastM ? year + '-' + lastM : null, missingMonths: missing, cum, yearTotal, months, daily };
 }
 
 // ---- Minto (ODFW page: year-to-date tables) ----------------------------------------------------------------------------
@@ -302,4 +324,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { WFF_SPECIES, FOSTER_SPECIES, FOSTER_LABELS, parseDart, monthTotals, summarize, parseFoster, fosterYear, parseMinto, parseWfAnnual, bboxWords, dayIndex };
+module.exports = { WFF_SPECIES, FOSTER_SPECIES, FOSTER_LABELS, MONTHS, parseDart, monthTotals, summarize, parseFoster, fosterYear, parseMinto, parseWfAnnual, bboxWords, dayIndex };
