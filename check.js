@@ -2871,6 +2871,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'tributaries.json: a stem for each gauged tributary of the routing model (not the canal), through its gauge to its confluence');
 }
 
+// ---- Flow ranges for the map's river marks (data/geo/flowrange.json, scripts/flowrange.js) ----
+{
+  const FR = require('./scripts/flowrange.js'), fr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')), R = fr.ranges;
+  const G = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'gauges.json'), 'utf8')).gauges, codes = H.projects.map((p) => p.code);
+  const ok = (r) => Array.isArray(r) && r.length === 2 && r[0] >= FR.FLOOR && r[1] > r[0] * 1.5;
+  check(Object.keys(G).every((id) => ok(R[id])) && codes.every((c) => ok(R[c]) && ok(R['in:' + c])) && Object.keys(R).length === Object.keys(G).length + 26 &&
+    R['14191000'][1] > R['14174000'][1] && R['14174000'][1] > R['14166000'][1] && R['14158050'][0] === R['14152000'][0] + R['14157500'][0] && R['in:BLU'][0] >= R.BLU[0] / 2,
+    'flowrange.json: [p1, p99] cfs for every gauge, each dam\'s release and inflow (ranges grow down the mainstem; Eugene = Jasper + Goshen; small-pool inflow floored at the release p1)');
+  const dm = FR.dailyMeans({ t0: Date.UTC(2020, 0, 1), dt: 6 * 3600e3, v: [1, 2, 3, 4, 10, null, null, null, 5, 5] });
+  check(dm.join() === '2.5,5' && FR.range(Array(200).fill(0).map((_, i) => i - 50)).join() === '10,148', 'flowrange: daily means need half a day of values; percentiles of positive values, floored at 10 cfs');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
