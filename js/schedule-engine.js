@@ -57,7 +57,7 @@
   var ROUTE_FROM = { FRN: '14170000' };
   // Mainstem priority (inp.mainstemPriority: name or a number): the most pool harm (pool bands per cfs at the window's
   // end, plus ft below the 1-Nov target beyond the fall-drawdown water) accepted per cfs of Salem / Albany raise.
-  var PRIORITY_LAMBDA = { low: 0.02, balanced: 0.05, high: Infinity };
+  var PRIORITY_LAMBDA = { pools: Infinity, low: 0.02, balanced: 0.05, high: Infinity };
   // Storage at an elevation, clamped to the table.
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
@@ -312,10 +312,10 @@
         // Season budget (inp.basinBudget 'season'): water that leaves anyway by 1 Nov — down to the governing target
         // then (the fall drawdown), where that is below the conservation-pool bottom.
         if (inp.basinBudget === 'season' && r.seasonEndS != null) bottom = Math.min(bottom, r.seasonEndS);
-        // Mainstem priority (inp.mainstemPriority): how far below its 1-Nov target a pool may end to keep Salem /
-        // Albany up — low 0 ft (the fall drawdown water only), balanced PRIORITY_FT.balanced ft, high: no limit.
-        // With a priority, any stored water may go (to the bottom of the table); the cost cap below decides.
-        if (inp.mainstemPriority && r.rt) bottom = r.rt.storMin;
+        // With a priority, any stored water may go (to the bottom of the table) and the cost cap below decides; 'pools'
+        // (pools first): only water above the 1-Nov target, i.e. what leaves anyway — no pool taken below its fall target.
+        if (inp.mainstemPriority === 'pools') bottom = r.seasonEndS != null ? Math.max(r.seasonEndS, Math.min(bottom, r.seasonEndS)) : bottom;
+        else if (inp.mainstemPriority && r.rt) bottom = r.rt.storMin;
         return Math.max(0, (endS(r) - bottom - reserve) / (left * AF));
       });
       var sw = room.reduce(function (x, y) { return x + y; }, 0);
