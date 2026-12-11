@@ -2916,6 +2916,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'fish: Foster to-month totals from the trap days; earlier years count only when their sheets reach the month with none missing');
   check(/'schedule', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
     'fish: #/fish route, "Fish" nav link, its section and script; reads data/fish/');
+  const fsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8');
+  check(/var ORDER = \['springChinook', 'fallChinook', 'coho', 'steelhead'\];/.test(fsrc) && /S\.species\[k \+ 'Jack'\]/.test(fsrc) && /title="Jacks: /.test(fsrc) &&
+    /FOSTER = \['springChinook', 'summerSteelhead', 'winterSteelhead'\]/.test(fsrc) && /\['springChinookMiniJack', 'mini-jacks'\]/.test(fsrc) && /\.fi-jk \{/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')),
+    'fish: jacks fold under their adult row (small sub-value and tooltip), Falls and Foster; no separate jack rows');
 }
 // ---- Overview order (board rows and project tabs) ----
 {

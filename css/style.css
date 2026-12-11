@@ -2532,3 +2532,7 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .fi-trap { min-width: 0; overflow-x: auto; }
 .fi-src { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
 @media (max-width: 640px) { .fi-wf th:nth-child(3), .fi-wf td:nth-child(3), .fi-t2 th:nth-child(3), .fi-t2 td:nth-child(3), .fi-t2 th:nth-child(5), .fi-t2 td:nth-child(5) { display: none; } .fi-table th, .fi-table td { padding: 3px 6px; } .fi-key { display: block; margin: 2px 0 0; } .fi-key2 { margin-left: 0; } .fi-sel, .fi-traps { grid-template-columns: 1fr; } }
+.fi-jk { display: block; font: 400 11px var(--mono); color: var(--muted); line-height: 1.25; }
+.fi-table tbody th .fi-jk { font-family: var(--sans); padding-left: 10px; }
+.fi-jk.fi-hi { color: var(--ok); } .fi-jk.fi-lo { color: var(--amber); }
+.fi-table td, .fi-table th { vertical-align: top; } .fi-table td.fi-mcell { vertical-align: middle; }

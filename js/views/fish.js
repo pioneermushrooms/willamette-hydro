@@ -13,8 +13,8 @@
   var H = root.HYDRO = root.HYDRO || {};
   H.views = H.views || {};
   var DIR = 'data/fish/', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var ORDER = ['springChinook', 'springChinookJack', 'fallChinook', 'fallChinookJack', 'coho', 'cohoJack', 'steelhead'];
-  var FOSTER = ['springChinook', 'springChinookJack', 'springChinookMiniJack', 'summerSteelhead', 'winterSteelhead'];
+  var ORDER = ['springChinook', 'fallChinook', 'coho', 'steelhead'];   // jacks fold under their adult row (key + 'Jack')
+  var FOSTER = ['springChinook', 'summerSteelhead', 'winterSteelhead'], FOSTER_SUB = { springChinook: [['springChinookJack', 'jacks'], ['springChinookMiniJack', 'mini-jacks']] };
   var st = { el: null, sum: null, sel: 'springChinook', daily: {}, annual: null, foster: {}, minto: null, err: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -77,11 +77,13 @@
   function fallsTable() {
     var S = st.sum, am = +S.asOf.slice(5, 7) - 1;
     var rows = ORDER.filter(function (k) { return S.species[k]; }).map(function (k) {
-      var s = S.species[k], on = k === st.sel;
-      return '<tr class="fi-row' + (on ? ' on' : '') + '" data-fi-sp="' + k + '" tabindex="0" aria-selected="' + on + '">' +
-        '<th scope="row">' + esc(s.label) + '</th>' +
-        '<td class="mono">' + fmt(s.toDate) + '</td><td class="mono fi-dim">' + fmt(s.avg10ToDate) + '</td>' +
-        '<td class="mono ' + pctClass(s.pctOfAvg) + '"><b>' + (s.pctOfAvg == null ? '—' : s.pctOfAvg + ' %') + '</b></td>' +
+      var s = S.species[k], j = S.species[k + 'Jack'], on = k === st.sel;
+      var sub = function (v, cls) { return j ? '<small class="fi-jk' + (cls ? ' ' + cls : '') + '">' + v + '</small>' : ''; };
+      var tip = j ? ' title="Jacks: ' + fmt(j.toDate) + ' to date · 10-yr avg ' + fmt(j.avg10ToDate) + (j.pctOfAvg == null ? '' : ' · ' + j.pctOfAvg + ' % of avg') + '"' : '';
+      return '<tr class="fi-row' + (on ? ' on' : '') + '" data-fi-sp="' + k + '" tabindex="0" aria-selected="' + on + '"' + tip + '>' +
+        '<th scope="row">' + esc(s.label.replace(/ \(adults\)$/, '')) + sub('jacks') + '</th>' +
+        '<td class="mono">' + fmt(s.toDate) + sub(j && fmt(j.toDate)) + '</td><td class="mono fi-dim">' + fmt(s.avg10ToDate) + sub(j && fmt(j.avg10ToDate)) + '</td>' +
+        '<td class="mono ' + pctClass(s.pctOfAvg) + '"><b>' + (s.pctOfAvg == null ? '—' : s.pctOfAvg + ' %') + '</b>' + sub(j && (j.pctOfAvg == null ? '—' : j.pctOfAvg + ' %'), j && pctClass(j.pctOfAvg)) + '</td>' +
         '<td class="fi-mcell">' + monthBars(s, am) + '</td></tr>';
     }).join('');
     return '<table class="fi-table fi-wf"><thead><tr><th>Species</th><th class="mono">' + S.year + ' to ' + md(S.asOf) + '</th><th class="mono">10-yr avg</th><th class="mono">% of avg</th>' +
@@ -145,8 +147,15 @@
     yrs.slice(0, -1).forEach(function (y) { if (fosterComplete(st.foster[y], m)) prev.push(fosterTo(st.foster[y], m)); });
     var lab = d.labels || {};
     var rows = FOSTER.filter(function (k) { return now[k] != null || (d.cum || {})[k] != null || prev.some(function (p) { return p[k]; }); }).map(function (k) {
-      var avg = prev.length ? prev.reduce(function (a, p) { return a + (p[k] || 0); }, 0) / prev.length : null, v = now[k] || 0, pc = avg ? Math.round(v / avg * 100) : null;
-      return '<tr><th scope="row">' + esc(lab[k] || k) + '</th><td class="mono">' + fmt(v) + '</td><td class="mono fi-dim">' + fmt(avg) + '</td><td class="mono ' + pctClass(pc) + '">' + (pc == null ? '—' : pc + ' %') + '</td><td class="mono fi-dim">' + fmt((d.cum || {})[k]) + '</td></tr>';
+      var one = function (key) {
+        var avg = prev.length ? prev.reduce(function (a, p) { return a + (p[key] || 0); }, 0) / prev.length : null, v = now[key] || 0, pc = avg ? Math.round(v / avg * 100) : null;
+        return { v: v, avg: avg, pc: pc, cum: (d.cum || {})[key] };
+      };
+      var a = one(k), subs = (FOSTER_SUB[k] || []).map(function (x) { var o = one(x[0]); o.lab = x[1]; return o; });
+      var sub = function (f) { return subs.map(function (o) { return '<small class="fi-jk' + (f === 'pc' ? ' ' + pctClass(o.pc) : '') + '">' + (f === 'lab' ? o.lab : f === 'pc' ? (o.pc == null ? '—' : o.pc + ' %') : fmt(o[f])) + '</small>'; }).join(''); };
+      var tip = subs.length ? ' title="' + subs.map(function (o) { return o.lab + ': ' + fmt(o.v) + ' (avg ' + fmt(o.avg) + ')'; }).join(' · ') + '"' : '';
+      return '<tr' + tip + '><th scope="row">' + esc((lab[k] || k).replace(/ \(adults\)$/, '')) + sub('lab') + '</th><td class="mono">' + fmt(a.v) + sub('v') + '</td><td class="mono fi-dim">' + fmt(a.avg) + sub('avg') +
+        '</td><td class="mono ' + pctClass(a.pc) + '">' + (a.pc == null ? '—' : a.pc + ' %') + sub('pc') + '</td><td class="mono fi-dim">' + fmt(a.cum) + sub('cum') + '</td></tr>';
     }).join('');
     return '<div class="fi-trap"><h3>Foster Dam trap <small>S. Santiam · through ' + md(d.through) + '</small></h3>' +
       '<table class="fi-table fi-t2"><thead><tr><th>Species</th><th class="mono">' + cy + ' to ' + MON[m - 1] + '</th><th class="mono" title="Earlier years to the same month (' + prev.length + ' complete years)">Avg ' + yrs[0] + '–' + (cy - 1) + '</th><th class="mono">% of avg</th><th class="mono" title="Running totals as printed on ODFW\'s sheet; steelhead carry over from the previous run">ODFW cum.</th></tr></thead><tbody>' + rows + '</tbody></table>' +
