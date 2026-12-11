@@ -2623,11 +2623,13 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(vf.leads[1].hitRate >= vf.leads[4].hitRate && vf.leads[1].heavyDays > 50 && vj.leads[1].hitRate === vf.leads[1].hitRate && /Heavy-rain days called 1 day ahead: \d+ %/.test(vj.line),
     'weather: verification of the basin rain forecast — ' + vj.line + ' (' + vj.leads[1].heavyDays + ' heavy days, ERA5 as truth)');
   const m = wd('weather/models.json'), e = wd('weather/ensemble.json'), a = wd('weather/ar.json'), h8 = wd('geo/willamette-huc8.json'), pb = wd('geo/project-basins.json');
-  const fzMax = Math.max.apply(null, WX.CODES.map((c) => Math.max.apply(null, m.basins[c].freezingFt.filter((v) => v != null))));
-  const okM = fzMax > 1000 && fzMax < 18000 && WX.CODES.every((c) => { const b = m.basins[c]; return b && b.precip.length === 168 && b.freezingFt.length === 168 && Object.keys(b.models).length >= 5 && b.t72 === (b.agree72 ? b.agree72.median : b.t72); });
+  // December basin freezing levels sit roughly 2,000–10,000 ft (a unit slip makes them 3.3 × too high)
+  const fzAll = [].concat.apply([], WX.CODES.map((c) => m.basins[c].freezingFt.filter((v) => v != null))).sort((x, y) => x - y), fzMax = fzAll[fzAll.length - 1], fzMed = fzAll[fzAll.length >> 1];
+  const unitsOk = WF.unitFactor({ p: 'mm' }, 'p', 'in') === 1 / 25.4 && WF.unitFactor({ p: 'inch' }, 'p', 'in') === 1 && WF.unitFactor({ z: 'ft' }, 'z', 'ft') === 1 && WF.unitFactor({ z: 'm' }, 'z', 'ft') === 3.281 && WF.unitFactor({ z: 'furlong' }, 'z', 'ft') === null && WF.unitFactor({ w: 'km/h' }, 'w', 'm/s') === 1 / 3.6;
+  const okM = unitsOk && fzMax < 15000 && fzMed > 1000 && fzMed < 10000 && WX.CODES.every((c) => { const b = m.basins[c]; return b && b.precip.length === 168 && b.freezingFt.length === 168 && Object.keys(b.models).length >= 5 && b.t72 === (b.agree72 ? b.agree72.median : b.t72); });
   const okE = WX.CODES.every((c) => { const b = e.basins[c]; return b && b.members >= 100 && b.cum.p10.length === 168 && b.t72 && b.t72.p10 <= b.t72.p50 && b.t72.p50 <= b.t72.p90; });
   check(okM && okE && Object.keys(e.ensembles).length >= 3 && a.blocks.length === 28 && a.blocks.every((x) => ['none', 'weak', 'moderate', 'strong', null].indexOf(x.level) >= 0) && /Open-Meteo/.test(m.src),
-    'weather: models.json (6 models, hourly mean, totals = median of the models; freezing level up to ' + fzMax + ' ft), ensemble.json (' + e.basins.CGR.members + ' members pooled, p10 ≤ p50 ≤ p90) and ar.json (28 six-hour blocks) for all 13 basins');
+    'weather: models.json (6 models, hourly mean, totals = median of the models; freezing level median ' + fzMed + ' ft, max ' + fzMax + ' ft; units read from each response), ensemble.json (' + e.basins.CGR.members + ' members pooled, p10 ≤ p50 ≤ p90) and ar.json (28 six-hour blocks) for all 13 basins');
   const pts = (g) => (g.type === 'Polygon' ? g.coordinates : [].concat.apply([], g.coordinates)).reduce((t, r) => t + r.length, 0);
   check(h8.features.length === 12 && h8.features.every((f) => /^1709/.test(f.properties.huc8) && pts(f.geometry) >= 20) && pb.features.length === 13 && pb.features.every((f) => pts(f.geometry) >= 10),
     'weather map: the 12 Willamette HUC-8 subbasins and the 13 drainages above the dams, simplified');

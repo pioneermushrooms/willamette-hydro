@@ -49,6 +49,21 @@ function fromNow(hourly, key, t0) {
 // switch (it made the freezing level 3.3 × too high). Converted here: precipitation mm -> in, heights m -> ft.
 const MM_IN = 1 / 25.4, M_FT = 3.281;
 const scale = (a, f) => (a ? a.map((v) => (v == null ? null : v * f)) : null);
+// Factor to the wanted unit from the response's own hourly_units (never trust the request): 'in' or 'ft' wanted.
+function unitFactor(units, key, want) {
+  const u = String((units || {})[key] || '').toLowerCase();
+  if (want === 'in') return u === 'mm' ? MM_IN : u === 'inch' || u === 'in' ? 1 : u === 'cm' ? 1 / 2.54 : null;
+  if (want === 'ft') return u === 'm' ? M_FT : u === 'ft' ? 1 : null;
+  if (want === 'm/s') return u === 'm/s' || u === 'ms' ? 1 : u === 'km/h' ? 1 / 3.6 : u === 'mph' ? 0.44704 : u === 'kn' ? 0.514444 : null;
+  if (want === 'kg/m²') return u === 'kg/m²' || u === 'kg/m2' || u === 'mm' ? 1 : null;
+  return null;
+}
+// fromNow converted to a unit; an unknown unit drops the series (rather than guess).
+function fromNowIn(block, key, t0, want, units) {
+  const f = unitFactor(units, key, want);
+  if (f == null) { if (units && units[key]) console.log('::warning::unexpected unit for ' + key + ': ' + units[key]); return null; }
+  return scale(fromNow(block, key, t0), f);
+}
 
 // Agreement of the models' 72 h totals: spread relative to the median.
 function agreement(totals) {
@@ -85,10 +100,10 @@ async function models() {
   W.CODES.forEach((c) => {
     const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0), per = {};
     MODELS.forEach((m) => {
-      const ser = idx.map((i) => scale(fromNow(locs[i].hourly, 'precipitation_' + m, t0), MM_IN)).filter(Boolean);
+      const ser = idx.map((i) => fromNowIn(locs[i].hourly, 'precipitation_' + m, t0, 'in', locs[i].hourly_units)).filter(Boolean);
       if (!ser.length) return;
       const p = new Array(HOURS).fill(null).map((_, k) => mean(ser.map((s) => s[k])));
-      const fz = idx.map((i) => scale(fromNow(locs[i].hourly, 'freezing_level_height_' + m, t0), M_FT)).filter(Boolean);
+      const fz = idx.map((i) => fromNowIn(locs[i].hourly, 'freezing_level_height_' + m, t0, 'ft', locs[i].hourly_units)).filter(Boolean);
       per[m] = { p, fz: fz.length ? new Array(HOURS).fill(null).map((_, k) => mean(fz.map((s) => s[k]))) : null, hours: p.filter((x) => x != null).length };
     });
     const ms = Object.keys(per), tot = (m, n) => (per[m].hours >= n ? r2(sum(per[m].p, n)) : null);
@@ -119,9 +134,9 @@ async function ensemble() {
     W.CODES.forEach((c) => {
       const idx = P.who.map((w, i) => (w === c ? i : -1)).filter((i) => i >= 0);
       keys.forEach((k) => {
-        const ser = idx.map((i) => scale(fromNow(locs[i].hourly, k, t0), MM_IN)).filter(Boolean);
+        const ser = idx.map((i) => fromNowIn(locs[i].hourly, k, t0, 'in', locs[i].hourly_units)).filter(Boolean);
         if (ser.length) members[c].push(new Array(HOURS).fill(null).map((_, h) => mean(ser.map((s) => s[h]))));
-        const fk = k.replace('precipitation', 'freezing_level_height'), fs2 = idx.map((i) => scale(fromNow(locs[i].hourly, fk, t0), M_FT)).filter(Boolean);
+        const fk = k.replace('precipitation', 'freezing_level_height'), fs2 = idx.map((i) => fromNowIn(locs[i].hourly, fk, t0, 'ft', locs[i].hourly_units)).filter(Boolean);
         if (fs2.length) fz[c].push(new Array(HOURS).fill(null).map((_, h) => mean(fs2.map((s) => s[h]))));
       });
     });
@@ -144,13 +159,13 @@ async function ensemble() {
 async function ar() {
   const t0 = t0Now(), q = 'latitude=' + COAST[0] + '&longitude=' + COAST[1] + '&hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&wind_speed_unit=ms&forecast_days=8&timezone=GMT';
   const det = await get(FC + '?' + q + '&models=ecmwf_ifs025,gfs_seamless'), h = det.hourly;
-  const series = (m) => { const iwv = fromNow(h, 'total_column_integrated_water_vapour_' + m, t0), sp = fromNow(h, 'wind_speed_850hPa_' + m, t0), dr = fromNow(h, 'wind_direction_850hPa_' + m, t0); return iwv && sp && dr ? iwv.map((v, k) => ivtProxy(v, sp[k], dr[k])) : null; };
+  const U = det.hourly_units, series = (m) => { const iwv = fromNowIn(h, 'total_column_integrated_water_vapour_' + m, t0, 'kg/m²', U), sp = fromNowIn(h, 'wind_speed_850hPa_' + m, t0, 'm/s', U), dr = fromNow(h, 'wind_direction_850hPa_' + m, t0); return iwv && sp && dr ? iwv.map((v, k) => ivtProxy(v, sp[k], dr[k])) : null; };
   const ivt = { ecmwf: series('ecmwf_ifs025'), gfs: series('gfs_seamless') };
   // GEFS members: the share at or above 250 per 6 h
   let share = null;
   try {
     const e = await get(ENS + '?' + q + '&models=ncep_gefs025'), eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
-    const mem = ks.map((k) => { const sfx = k.replace('total_column_integrated_water_vapour', ''), iwv = fromNow(eh, k, t0), sp = fromNow(eh, 'wind_speed_850hPa' + sfx, t0), dr = fromNow(eh, 'wind_direction_850hPa' + sfx, t0); return iwv && sp && dr ? iwv.map((v, i) => ivtProxy(v, sp[i], dr[i])) : null; }).filter(Boolean);
+    const EU = e.hourly_units, mem = ks.map((k) => { const sfx = k.replace('total_column_integrated_water_vapour', ''), iwv = fromNowIn(eh, k, t0, 'kg/m²', EU), sp = fromNowIn(eh, 'wind_speed_850hPa' + sfx, t0, 'm/s', EU), dr = fromNow(eh, 'wind_direction_850hPa' + sfx, t0); return iwv && sp && dr ? iwv.map((v, i) => ivtProxy(v, sp[i], dr[i])) : null; }).filter(Boolean);
     if (mem.length >= 5) share = { members: mem.length, byHour: new Array(HOURS).fill(null).map((_, k) => r2(mem.filter((s) => s[k] != null && s[k] >= 250).length / mem.length)) };
   } catch (err) { console.log('GEFS AR proxy failed', err.message); }
   const blocks = [];
@@ -209,4 +224,4 @@ async function main(what) {
   }
 }
 if (require.main === module) main(process.argv[2]);
-module.exports = { quantile, median, agreement, ivtProxy, arLevel, fromNow, verifyFrom, MODELS, ENSEMBLES, HOURS };
+module.exports = { quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
