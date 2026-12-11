@@ -1,4 +1,4 @@
-name: probe (temporary) weather sources v2
+name: probe (temporary) weather sources v3
 on:
   push:
     paths: ['.github/workflows/probe.yml']
@@ -8,14 +8,6 @@ jobs:
     steps:
       - run: |
           A='-s -L --retry 2 -m 60 -A Mozilla/5.0'
-          echo "=== pricing page mentions of ensemble / non-commercial"; curl $A https://open-meteo.com/en/pricing | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,120}(ensemble|non-commercial|10,000|attribution).{0,160}' | head -12
-          echo "=== terms"; curl $A https://open-meteo.com/en/terms | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,160}(non-commercial|10.000|10,000|CC BY).{0,200}' | head -8
-          echo "=== ensemble docs page (free?)"; curl $A https://open-meteo.com/en/docs/ensemble-api | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | grep -ioE '.{0,100}(free|commercial|API key|apikey).{0,140}' | head -6
-          echo "=== CW3E IVT page links"; curl $A "https://cw3e.ucsd.edu/iwv-and-ivt-forecasts/" | grep -oiE '(href|src)="[^"]+"' | grep -iE 'ivt|arlft|landfall|\.png|\.gif|\.json|\.csv|\.txt' | sort -u | head -25
-          echo "=== CW3E ARLFT"; curl $A -o /dev/null -w "%{http_code} %{content_type}\n" "https://cw3e.ucsd.edu/images/gefs/ARLFT/"; curl $A "https://cw3e.ucsd.edu/images/gefs/ARLFT/" | grep -oiE 'href="[^"]+"' | head -15
-          echo "=== NWRFC candidates"; for u in https://www.nwrfc.noaa.gov/weather/qpf.php https://www.nwrfc.noaa.gov/qpf/qpf.php https://www.nwrfc.noaa.gov/weather/ https://www.nwrfc.noaa.gov/misc/downloads/ ; do echo "$u $(curl $A -o /tmp/b -w '%{http_code}' $u)"; grep -oiE 'href="[^"]+"' /tmp/b | grep -iE 'qpf|precip|map' | sort -u | head -12; done
-          echo "=== WPC QPF basin? (MAP not public). WPC day1-7 QPF grib/shape exists"; curl $A -o /dev/null -w "%{http_code}\n" "https://www.wpc.ncep.noaa.gov/qpf/p168i.gif"
-          echo "=== SNOTEL median retry"; curl $A -D - -o /tmp/s "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=619:OR:SNTL&elements=WTEQ&duration=DAILY&beginDate=2026-12-01&endDate=2026-12-10&centralTendencyType=MEDIAN" | grep -iE '^(HTTP|access-control)'; head -c 700 /tmp/s; echo
-          echo "=== tcwv in forecast API"; curl $A "https://api.open-meteo.com/v1/forecast?latitude=44.6&longitude=-124.1&hourly=total_column_integrated_water_vapour&models=ecmwf_ifs025,gfs_seamless&forecast_days=7" | head -c 400; echo
-          echo "=== GEFS naming"; curl $A "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=44.12&longitude=-122.47&hourly=precipitation&models=ncep_gefs025&forecast_days=3" | python3 -c "import json,sys;j=json.load(sys.stdin);ks=[k for k in j.get('hourly',{}) if k!='time'];print(len(ks),ks[:3],j.get('reason'))"
-          echo "=== multi-point basin request size (13 basins x 3 pts x 6 models)"; curl $A -o /tmp/m -w "%{http_code} %{size_download} bytes %{time_total}s\n" "https://api.open-meteo.com/v1/forecast?latitude=43.7,43.8,44.0,44.1,44.2,44.3,44.4,44.5,44.6,44.7,43.9,44.05,44.15&longitude=-122.4,-122.6,-122.8,-122.2,-122.3,-122.1,-122.0,-122.5,-122.2,-122.1,-123.0,-123.1,-122.9&hourly=precipitation,freezing_level_height,snowfall&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,ncep_nbm_conus&forecast_days=7"
+          echo "=== NWRFC forecast precipitation downloads"; curl $A "https://www.nwrfc.noaa.gov/misc/downloads/index.php?type=forecast_precipitation_points&sortby=date&sortasc=false&filter=" | grep -oiE 'href="[^"]+"' | grep -viE 'css|js|png|ico' | head -20
+          u=$(curl $A "https://www.nwrfc.noaa.gov/misc/downloads/index.php?type=forecast_precipitation_points&sortby=date&sortasc=false&filter=" | grep -oiE 'href="[^"]*downloads[^"]*\.(csv|txt|json|xml|dat|zip|gz)[^"]*"' | head -1 | sed 's/href="//;s/"$//'); echo "first file: $u"; case "$u" in http*) ;; /*) u="https://www.nwrfc.noaa.gov$u";; *) u="https://www.nwrfc.noaa.gov/misc/downloads/$u";; esac; [ -n "$u" ] && curl $A -D - "$u" -o /tmp/f | grep -iE '^(HTTP|content-type|access-control)' && head -c 1200 /tmp/f
+          echo "=== SNOTEL median retry"; curl $A -o /tmp/s -w "%{http_code}\n" "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=619:OR:SNTL&elements=WTEQ&duration=DAILY&beginDate=2026-12-01&endDate=2026-12-10&centralTendencyType=MEDIAN"; head -c 600 /tmp/s; echo
