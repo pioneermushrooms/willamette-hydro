@@ -2863,6 +2863,22 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alert settings: Pool forecast columns (on, within h, line / band, "~1.5 · 22%" from the forecast backtest, ≈ for the nearest run; Dexter / Big Cliff —) and one mainstem forecast row (on, days 1–10)');
 }
 
+// ---- Fish page (#/fish, js/views/fish.js) ----
+{
+  const F = require('./js/views/fish.js'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rs = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const c = F._cumulative([1, null, 2, -1, 3]), band = F._cumBand([[1, 1], [3, 3]]);
+  check(c.join() === '1,1,3,2,5' && band.avg[0] === 2 && band.lo[1] === 2 && band.hi[1] === 6 && band.avg.length === 366 && band.hi[365] === 6,
+    'fish: cumulative counts skip missing days (null), keep corrections; 10-year band = mean / min / max per day of year, carried to day 366');
+  const odfw = { years: { 1999: { steelhead: null, winterSteelhead: 10, summerSteelhead: 5, coho: 7 }, 2000: { winterSteelhead: 4, summerSteelhead: null } } };
+  const ser = F._annualSeries('steelhead', odfw, { 2000: { steelhead: 99 }, 2001: { steelhead: 8 } });
+  check(ser.map((p) => p.y + ':' + p.v).join() === '1999:15,2000:4,2001:8' && F._annualSeries('coho', odfw, {}).length === 1,
+    'fish: annual Falls series — ODFW sheet (winter + summer steelhead summed) first, DART totals only for later years');
+  const doc = { through: '2025-10', missingMonths: [7], daily: [{ date: '2025-03-02', winterSteelhead: 3 }, { date: '2025-06-10', springChinook: 40 }, { date: '2025-11-01', springChinook: 9 }] };
+  check(F._fosterTo(doc, 6).springChinook === 40 && F._fosterTo(doc, 6).winterSteelhead === 3 && !F._fosterTo(doc, 5).springChinook && F._fosterComplete(doc, 6) && !F._fosterComplete(doc, 8) && !F._fosterComplete(doc, 11),
+    'fish: Foster to-month totals from the trap days; earlier years count only when their sheets reach the month with none missing');
+  check(/'schedule', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
+    'fish: #/fish route, "Fish" nav link, its section and script; reads data/fish/');
+}
 // ---- Overview order (board rows and project tabs) ----
 {
   const D = require('./js/data.js'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');

@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Fish page (`claude/ui-fish`, mockup): #/fish built from data/fish (data session, `claude/data-fish`). It needs that data merged first. Awaiting owner review of the layout.
 - [ ] Delete leftover branches on GitHub (Branches page): claude/data-probe-blu, claude/data-snotel-trend, claude/schedule-santiam-cache, claude/ui-map-dams — cloud sessions cannot delete branches (area: owner)
 - [ ] Table OVE-3 in the 2026 WFOP Overview stops after Hills Creek, Fall Creek and Dexter (published truncated); its footnote 1 (at or below the minimum conservation pool: minimum = inflow or the authorized minimum) is not modelled — re-check the next WFOP edition — (area: schedule)
 - [ ] Pool forecast on the trend chart (branch `claude/ui-pool-forecast`, built on `claude/schedule-pool-forecast`; previews in docs/previews/README.md): merge after the schedule branch — (area: owner)

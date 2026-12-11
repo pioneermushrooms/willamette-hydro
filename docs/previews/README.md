@@ -773,3 +773,8 @@ ratings, so judge the look, not the numbers.
 ## Overview tab order and Compare first visit (claude/ui-order-defaults)
 - `overview-tab-order-desktop.png` — Overview project tabs (and board rows) in the owner order LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS. Other pages keep the basin order.
 - `compare-first-visit-desktop.png` — Compare with no `?s=` and nothing stored: all 13 dams on, no river gauges. Bookmarks and stored selections still win.
+
+## Fish page mockup (claude/ui-fish, rendered from claude/data-fish data)
+- `fish-desktop.png`: Willamette Falls species table showing to date, 10-yr average to date, % of average (green ≥ 110 %, amber < 75 %), and monthly bars against the 10-yr avg tick and min–max range. Below the table, the selected species gets its cumulative chart (with last year, the 10-yr avg and the 10-yr band) and its annual counts since 1971 (the dashed bar is this year, partial). Dam traps: Foster to the latest sheet month vs 2018–2025 to the same month (complete sheets only), plus ODFW's printed cumulative; Minto's latest two year-to-date snapshots.
+- `fish-coho-desktop.png`: the same panel with Coho selected.
+- `fish-phone.png`: on phones the average columns are hidden so the % column fits.
