@@ -343,8 +343,12 @@
             var e = r.rt.elev(Math.max(r.rt.storMin, Math.min(r.rt.storMax, endS(r) - extra * hours * AF))), m = C.missFrom({ v: r.target, band: r.targetBand }, e) / tolOf[i];
             var pr = PROTECT[r.code];
             if (extra > 0 && pr && mon >= pr.from && mon <= pr.to && e < (r.targetBand ? r.targetBand[0] : r.target)) {
-              if (!inp.protectWeight) return Infinity;   // strict: not below its target
-              m *= inp.protectWeight;                     // soft: its cost × protectWeight
+              // 'fall' (default): beyond the water above its 1-Nov target (its own fall drawdown, released anyway) it
+              // supplies nothing; 'strict': nothing below its target; a number: its cost × that.
+              var pm = inp.protectMode || 'fall';
+              if (pm === 'strict') return Infinity;
+              if (pm === 'fall') { if (extra * hours * AF > fall[i] + 1) return Infinity; }
+              else m *= +pm;
             }
             if (inp.mainstemPriority && areaAt[i] > 0) m += Math.max(0, extra * hours * AF - fall[i]) / areaAt[i] / tolOf[i];
             return m;
