@@ -593,8 +593,8 @@ console.log('snow and runoff outlook');
   check(WXs.CODES.every((c) => SM.HYPSO[c] && SM.HYPSO[c][1] > SM.HYPSO[c][0] && c in SM.PACK_BASIN) && Object.values(SM.PACK_BASIN).every((b) => b === null || SNs.STATIONS.some((x) => x.basin === b)),
     'snowmelt: an elevation range and a snowpack basin for each of the 13 basins');
   const appS = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), htmlS = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  check(/runoffLine\(\) \+ '<\/div>'/.test(appS) && /snowOutlook\(feeds\.map/.test(appS) && !/class="ro-chip|bal-ro-card/.test(appS) && htmlS.indexOf('js/snowmelt.js') > 0 && htmlS.indexOf('js/snowmelt.js') < htmlS.indexOf('js/app.js'),
-    'snowmelt: one runoff line in the basin rain column and a forward line in the snow card (no new card or chips); script loads before app.js');
+  check(/\(runoffLine\(\) \|\| '<div class="bal-v">/.test(appS) && /snowOutlook\(feeds\.map/.test(appS) && !/class="ro-chip|bal-ro-card/.test(appS) && htmlS.indexOf('js/snowmelt.js') > 0 && htmlS.indexOf('js/snowmelt.js') < htmlS.indexOf('js/app.js'),
+    'snowmelt: one runoff line in the basin balance (its own Runoff · 72 h cell) and a forward line in the snow card (no new card or chips); script loads before app.js');
 }
 
 console.log('map dams');
@@ -2892,6 +2892,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'tributaries.json: a stem for each gauged tributary of the routing model (not the canal), through its gauge to its confluence');
 }
 
+// ---- Flow ranges for the map's river marks (data/geo/flowrange.json, scripts/flowrange.js) ----
+{
+  const FR = require('./scripts/flowrange.js'), fr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')), R = fr.ranges;
+  const G = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'gauges.json'), 'utf8')).gauges, codes = H.projects.map((p) => p.code);
+  const ok = (r) => Array.isArray(r) && r.length === 2 && r[0] >= FR.FLOOR && r[1] > r[0] * 1.5;
+  check(Object.keys(G).every((id) => ok(R[id])) && codes.every((c) => ok(R[c]) && ok(R['in:' + c])) && Object.keys(R).length === Object.keys(G).length + 26 &&
+    R['14191000'][1] > R['14174000'][1] && R['14174000'][1] > R['14166000'][1] && R['14158050'][0] === R['14152000'][0] + R['14157500'][0] && R['in:BLU'][0] >= R.BLU[0] / 2,
+    'flowrange.json: [p1, p99] cfs for every gauge, each dam\'s release and inflow (ranges grow down the mainstem; Eugene = Jasper + Goshen; small-pool inflow floored at the release p1)');
+  const dm = FR.dailyMeans({ t0: Date.UTC(2020, 0, 1), dt: 6 * 3600e3, v: [1, 2, 3, 4, 10, null, null, null, 5, 5] });
+  check(dm.join() === '2.5,5' && FR.range(Array(200).fill(0).map((_, i) => i - 50)).join() === '10,148', 'flowrange: daily means need half a day of values; percentiles of positive values, floored at 10 cfs');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
@@ -3247,7 +3259,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'vintage: worded as a forecast revision — "forecast was 0.48 in yesterday", "fcst was 0.48", "forecast raised 0.48 → 1.20 in" (hidden under 0.1 in), "NWRFC forecast raised +2,479 cfs vs previous run" (≥ 100 cfs), "(forecast was 13.2 ft)" when the crest moved ≥ 0.1 ft');
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   check(/sd = withVintage\(def, sd, M\);/.test(app) && /cls: 'st-a st-ghost', bars: true, fc: true, ghost: true/.test(app) && /cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true/.test(app) && /return !l\.ghost && \(ahead \? l\.fc : !l\.fc\)/.test(app) &&
-    /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
+    /rainVintage\(\) \+ '<\/div>'/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
     /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
     'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
 }
@@ -3343,8 +3355,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const line = [[0, 0], [1, 0.05], [2, -0.05], [3, 0], [4, 5], [5, 0]], ring = [[0, 0], [10, 0.1], [20, 0], [20, 20], [10, 20.1], [0, 20], [0, 0]];
   const sl = fnS.s(line, 1), sr = fnS.r(ring, 1);
   check(sl.length === 4 && sl[0] === line[0] && sl[sl.length - 1] === line[5] && sr.length >= 4 && sr.length < ring.length &&
-    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
-    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow, which also feeds the segments below them');
+    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds gm-g' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
+    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow (in the tooltip), which also feeds the segments below them');
 }
 
 // ---- Geographic map v4: headwater stems into the reservoirs by inflow, every routing gauge with its flow, labels placed clear ----
@@ -3355,9 +3367,55 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const placed = sites.filter((k) => new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
   const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
   check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\('data\/geo\/tributaries\.json'\), get\('data\/geo\/gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
-    placed.length === sites.length && /var PL = geoPlace\(P, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /\(!dam && PL\.at\[geoKey\(e\)\]\)/.test(app) &&
-    hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /gm-label .gm-dsq|<tspan class="gm-dsq">' \+ fmt\(gq\.v, 0\)/.test(app),
-    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
+    placed.length === sites.length && /var NP = geoNodePos\(P\), PL = geoPlace\(NP, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /lb = PL\.at\[geoKey\(e\)\] \|\| GEO_LBL/.test(app) &&
+    hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /function geoGaugeTip\(k\)/.test(app) && !/gm-q-lab/.test(app),
+    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (names on the map, flow / stage / NWS flood thresholds in the tooltip; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
+}
+
+// ---- Geographic map v5: marching ants by flow within the historical range, smoother outlines, overlays at real positions ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const A = new Function(app.slice(app.indexOf('  var GEO_TOL_RIVER'), app.indexOf('  // Fires and outages from the board')) + '\nreturn { frac: geoAntFrac, ant: geoAnt, tolR: GEO_TOL_RIVER, tolB: GEO_TOL_BASIN };')();
+  const durOf = (q, r) => +/animation-duration:([\d.]+)s/.exec(A.ant('M0 0L9 9', q, r, 3))[1];
+  check(A.frac(100, [100, 10000]) === 0 && A.frac(10000, [100, 10000]) === 1 && Math.abs(A.frac(1000, [100, 10000]) - 0.5) < 1e-9 && A.frac(50, [100, 10000]) === 0 && A.frac(2e5, [100, 10000]) === 1 &&
+    A.ant('M0 0', null, [1, 2], 3) === '' && durOf(100, [100, 10000]) === 8 && durOf(10000, [100, 10000]) === 0.6 && durOf(1000, [100, 10000]) < durOf(500, [100, 10000]) &&
+    A.tolR >= 3 && A.tolB >= 4 && /GEO_TOL_RIVER\), false\)/.test(app) && /GEO_TOL_BASIN\), true\)/.test(app) &&
+    /\.gm-ant \{[^}]*animation: gm-ants linear infinite/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important/.test(css) &&
+    /get\('data\/geo\/flowrange\.json'\)/.test(app) && (() => { const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')).ranges, P = require('./js/data.js').projects || (global.HYDRO && global.HYDRO.projects) || []; return ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'BCL', 'GPR', 'FOS'].every((c) => R[c] && R['in:' + c] && R[c][0] > 0 && R[c][1] > R[c][0]) && ['14191000', '14166000', '14165000'].every((k) => R[k] && R[k][1] > R[k][0]); })() && /s \+= geoHazards\(P, b\);/.test(app) && /it\.lon < b\[0\] \|\| it\.lon > b\[2\] \|\| it\.lat < b\[1\] \|\| it\.lat > b\[3\]\) return;/.test(app) &&
+    /if \(geoOn\(\)\) geoDraw\(\);\n/.test(app.slice(app.indexOf('function renderMapHazards'))) && /function geoHzTip\(g, show\)/.test(app),
+    'geographic map: ants along every river in its flow direction, 8 s per cycle at the historical low to 0.6 s at the high (log scale; p1–p99 per gauge, dam release and dam inflow from data/geo/flowrange.json), none where the flow is unknown, still under reduced motion; heavier simplification; fires and outages at their real positions with the tooltip, any outside the map left off');
+}
+
+// ---- Geographic map v6 + basin balance grid: calm markers, names only on the map, gauge tooltips, wider map column ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const bal = app.slice(app.indexOf('  function renderBalance()'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
+  const order = ['>Inflow<', '>Release<', '>Net<', '>Storage<'].map((k) => bal.indexOf(k)).concat([app.indexOf('>Rain · next 24 h<'), app.indexOf('>Rain · past 24 h<'), app.indexOf('>Runoff · 72 h<'), bal.indexOf('>BPA hydro<') + app.indexOf('  function renderBalance()')]);
+  check(/class="bal-row bal-grid"/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
+    order.every((v) => v > 0) && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
+    'basin balance: header (state, n reporting), a 4 × 2 grid of equal cells (inflow, release, net, storage; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro; 2 columns on a phone), filling / drafting most in their own row');
+  check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
+    !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\.gm-hz, \.gm-g'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
+    /\.basin-top, \.top-row \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
+    'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider with the top row on the same columns');
+}
+
+// ---- Geographic map v7: basin areas on a shared border network (no overlaps), markers spaced apart ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const BA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'basin-areas.json'), 'utf8'));
+  const codes = BA.areas.map((a) => a.code);
+  // point-in-polygon spot check: no sample point of one area lies inside another (beyond 0.002° of rounding)
+  const inside = (pt, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+  let clash = 0;
+  BA.areas.forEach((a, i) => { const r = a.rings[0]; for (let k = 0; k < r.length - 1; k += 7) { const m = [(r[k][0] + r[k + 1][0]) / 2, (r[k][1] + r[k + 1][1]) / 2], cx = r.reduce((s2, q) => s2 + q[0], 0) / r.length, cy = r.reduce((s2, q) => s2 + q[1], 0) / r.length, d = Math.hypot(cx - m[0], cy - m[1]) || 1, pt = [m[0] + (cx - m[0]) / d * 0.004, m[1] + (cy - m[1]) / d * 0.004]; if (!inside(pt, r)) continue; BA.areas.forEach((b, j) => { if (j !== i && inside(pt, b.rings[0])) clash++; }); } });
+  const np = new Function('all', 'GEO_LL', 'geoKey', app.slice(app.indexOf('  function geoNodePos(P)'), app.indexOf('  function geoPlace(NP, all, names)')) + '\nreturn geoNodePos;');
+  const LL = { A: [0, 0], B: [0, 0.5], C: [5, 5] }, fn = np([{ code: 'A', kind: 'reservoir' }, { code: 'B', kind: 'reservoir' }, { code: 'C', kind: 'reservoir' }], LL, (e) => e.code);
+  const pos = fn((lon, lat) => [lon * 10, lat * 10]);
+  check(codes.length === 11 && ['DEX', 'BCL'].every((c) => codes.indexOf(c) < 0 && BA.outlines[c]) && Object.keys(BA.outlines).length === 13 && clash === 0 &&
+    Math.hypot(pos.A[0] - pos.B[0], pos.A[1] - pos.B[1]) >= 15.9 && pos.C[0] === 50 && pos.C[1] === 50 && pos.A[2] === 0 && pos.B[2] === 5 && pos.B[3] === 0 &&
+    /get\('data\/geo\/basin-areas\.json'\)/.test(app) && /class="gm-basin-sel"/.test(app) && /class="gm-lead"/.test(app) && /var NP = geoNodePos\(P\)/.test(app) && fs.existsSync(path.join(__dirname, 'scripts', 'basin-areas.py')),
+    'geographic map: basin areas from data/geo/basin-areas.json (each dam\'s own area, no overlaps; DEX and BCL outline-only; shared borders drawn once; the selected drainage outlined), dam / gauge markers pushed apart where they would overlap with a leader to the true spot');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

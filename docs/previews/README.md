@@ -873,3 +873,17 @@ ratings, so judge the look, not the numbers.
   - The rivers above each dam (data/geo/headwaters.json) run into the reservoirs, styled by that dam's inflow; McKenzie above the South Fork is a neutral thin line.
   - Every gauge the routing reads is on the map: board gauges carry their flow (Eugene its stage), downstream gauges are small, and tributary gauges (Mohawk, Little North Santiam, Crabtree, Thomas, Marys, Calapooia, Luckiamute) are smaller still. Positions from data/geo/gauges.json; the tributaries' own rivers (data/geo/tributaries.json) are drawn by their gauge's flow, and the Lebanon canal (a diversion) is a point only.
   - Each gauge label takes the first side clear of markers, other labels and river names.
+- `home-geomap6-desktop.png`, `home-geomap6-phone.png`, `home-geomap6-ants.gif`, `home-geomap6-tip.png` (round 5):
+  - Marching ants run along every river in its flow direction. Their speed follows where the current flow sits between the segment's historical low and high, on a log scale: a crawl at the low, fast at the high. Rivers with no flow have none; under reduced motion they stay still. The range is each site's p1–p99 from data/geo/flowrange.json (gauges, dam releases, `in:` dam inflows); segments starting at a confluence sum their inputs' ranges.
+  - Rivers and basin outlines are simplified harder (tolerance 3.2 / 4.5 px), then smoothed.
+  - Fires and power outages (the schematic's overlays) sit at their real positions with the same tooltip. Markers outside the map are left off; the mock's "Far East" fire near Bend is dropped.
+- `geomap7-overview-{desktop,phone}-{before,after}.png`, `geomap7-totals-{desktop,phone}-{before,after}.png`, `geomap7-tip-{board,ds}-{desktop,phone}.png` (round 6):
+  - Status dots are static. Only "no data" keeps a slow, faint pulse.
+  - River names are italic blue-grey and letter-spaced along the line. Gauge names are upright, small, grey and in plain case.
+  - No flow numbers on the map. Hover, tap or focus on a gauge shows its name, flow, stage and the NWS action / flood / moderate / major stages with how far below each. NWPS publishes no bankfull stage, so none is shown.
+  - The map is about 16 % wider (441 → 511 px at 1440 px): narrower page gutters and map-panel padding. The top row uses the same columns, so the area cards line up with the map and the basin balance with the board.
+  - Basin balance on a grid: a header (state, n reporting); 4 × 2 equal cells (inflow, release, net, storage / rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro), 2 columns on a phone; "filling / drafting most" in their own row.
+- `geomap8-map-{desktop,phone}-{before,after}.png`, `geomap8-zoom-{lop,det,fos}-{desktop,phone}-{before,after}.png` (round 7):
+  - Basins no longer overlap. data/geo/basin-areas.json (scripts/basin-areas.py) cuts each dam's own area out of the nested drainages, removes overlaps, then simplifies and smooths the border network once, so neighbours meet on the same line.
+  - Nested basins (HCR in LOP, DET in BCL, GPR in FOS) draw as one area with an internal line. DEX and BCL have no area of their own; their drainage is outlined when selected.
+  - Dam and gauge markers that would overlap (DEX / LOP / FAL, BCL / DET, GPR / FOS) are pushed apart, with a short leader to the true spot. Dam labels go through the same clear-side placement as the gauges.
