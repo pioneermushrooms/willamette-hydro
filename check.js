@@ -3075,6 +3075,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
 }
 
+// ---- Alert settings: site events to the phone (events: { on, alert, watch, kinds }) ----
+{
+  const A = require('./js/alerts-config.js'), av = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  const n = A.normalize({}), e = n.events;
+  const bad = A.normalize({ events: { on: 'yes', watch: true, extra: 1, kinds: { rain: false, release: true, wind: 2 } } }), errs = A.validate(bad, null);
+  check(e && e.on === true && e.alert === true && e.watch === false && A.EVENT_KINDS.join() === 'rain,wind,fire,alert,power,forecast' && A.EVENT_KINDS.every((k) => e.kinds[k] === true) && A.validate(n, null).length === 0 &&
+    errs.some((x) => /Site events on: not true \/ false/.test(x)) && errs.some((x) => /unknown setting "extra"/.test(x)) && errs.some((x) => /unknown kind "release" \(covered by the release \/ net-flow alerts\)/.test(x)) && errs.some((x) => /kind wind: not true \/ false/.test(x)) && bad.events.kinds.rain === false,
+    'alerts: site events block — on / critical / watch and six kinds (release / net rejected: they have their own alerts), defaults on / on / off / all kinds, validated');
+  check(/<h3 class="al-h">Site events<\/h3>/.test(av) && /data-al-ev="alert"> Critical \(red\)/.test(av) && /data-al-ev="watch"> Watch \(amber\)/.test(av) && /data-al-ev="kind\|' \+ k \+ '"/.test(av) && /Same events as the bell, sent once\./.test(av) && /\^event:/.test(av),
+    'alerts page: "Site events" row (on, critical, watch, the six kinds, "Same events as the bell, sent once.", last sent from state.json)');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -3162,7 +3174,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     A.changes(A.normalize(cfg0), A.normalize(cfg0)).length === 0,
     'alert settings: the morning brief block gets the brief.js defaults, validates with the same rules (on, hour 0–23, offFt / fastFt > 0, sections from the six) and is saved with the file');
   const avs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
-  check(/briefHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
+  check(/briefHTML\(\) \+ eventsHTML\(\) \+ '<h3 class="al-h">Last alerts<\/h3>'/.test(avs) && /for \(var h = 0; h < 18; h\+\+\)/.test(avs) && /data-al-brief-sec="' \+ k \+ '"/.test(avs) &&
     /if \(i >= 0\) s\.splice\(i, 1\); else s\.push\(k\);/.test(avs) && /x\.textContent = BRIEF_LAB\[k\]\[0\] \+ \(n >= 0 && ord\.length > 1 \? ' ' \+ \(n \+ 1\) : ''\)/.test(avs) && /if \(k !== 'on'\) i\.disabled = !b\.on;/.test(avs),
     'alert settings: one Morning brief row (On, hour 00–17 Pacific, six line chips numbered in send order: a line switched on goes last, pool thresholds), greyed when off');
   // Forecast alerts on the page: Pool forecast columns (on · within h · line / band · ~/mo · false %) and the mainstem row.
