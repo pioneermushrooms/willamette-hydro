@@ -285,6 +285,22 @@ function writeYear(doc) {
   fs.writeFileSync(path.join(DIR, 'index.json'), JSON.stringify(idx) + '\n');
 }
 
+/*
+ * The year's inputs as 6-hour means in the schedule-fixture format (data/scorecards/inputs/YYYY.json.gz, ~0.3 MB):
+ * pool, release, inflow, rule curve, elevation–storage table, the published target level, Salem / Albany daily, gage
+ * ratings — what scripts/scorecards-context.js replays offline (achievable benchmark, supply context).
+ */
+function writeInputs(raw) {
+  const FX = require('./schedule-fixture.js'), a = raw.start;
+  const ser = (arr) => H.history.bucketMean({ t: arr.map((v, h) => a + h * HOUR + HOUR / 2).filter((t, h) => arr[h] != null), v: arr.filter((v) => v != null) }, 6 * HOUR);
+  const daily = (m) => { const ks = Object.keys(m || {}).sort(); return { t: ks.map((k) => Date.parse(k + 'T20:00:00Z')), v: ks.map((k) => m[k]) }; };
+  const cache = { fetchedAt: Date.now(), today: raw.end, days: Math.floor(raw.hours / 24), raw: {}, gages: raw.gages || {}, ms: { salem: daily(raw.ms.salem), albany: daily(raw.ms.albany) } };
+  Object.keys(raw.projects).forEach((c) => { const x = raw.projects[c]; cache.raw[c] = { elev: ser(x.E), out: ser(x.Q), inflow: ser(x.I), rule: x.rule, rating: x.rating, lv: x.lv }; });
+  const doc = FX.build(cache); doc.year = raw.year; doc.start = raw.start; doc.end = raw.end;
+  fs.mkdirSync(path.join(DIR, 'inputs'), { recursive: true });
+  fs.writeFileSync(path.join(DIR, 'inputs', raw.year + '.json.gz'), zlib.gzipSync(JSON.stringify(doc), { level: 9 }));
+}
+
 async function main() {
   const args = process.argv.slice(2), now = Date.now(), ci = args.indexOf('--cache'), cache = ci >= 0 ? args[ci + 1] : null;
   let years = args.filter((x, i) => /^\d{4}$/.test(x) && args[i - 1] !== '--cache').map(Number);
@@ -297,9 +313,10 @@ async function main() {
     else { raw = await fetchYear(y, now); if (cf) { fs.mkdirSync(cache, { recursive: true }); fs.writeFileSync(cf, zlib.gzipSync(JSON.stringify(raw))); } }
     const doc = scoreYear(raw, wy, new Date(now).toISOString().slice(0, 10));
     writeYear(doc);
+    if (raw.projects && raw.projects[EN.ORDER[0]] && raw.projects[EN.ORDER[0]].E) writeInputs(raw);
     console.log('wrote ' + y + ': ' + Object.keys(doc.projects).map((c) => { const p = doc.projects[c]; return c + ' pool ' + p.pool.withinBand + '% min ' + (p.minimum ? p.minimum.met : '-') + '% ramps ' + (p.ramps && !p.ramps.unrestricted ? p.ramps.breaches : '-') + ' temp ' + (p.temp ? p.temp.met : '-'); }).join(' · ') + ' | Salem ' + doc.basin.salem.met + '% Albany ' + doc.basin.albany.met + '% ' + doc.basin.designation);
   }
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { scoreYear, scoreProject, fetchYear, toHours, yearStart, dayKey, writeYear };
+module.exports = { scoreYear, scoreProject, fetchYear, toHours, yearStart, dayKey, writeYear, writeInputs };

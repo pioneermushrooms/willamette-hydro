@@ -1,0 +1,25 @@
+name: probe-scorecards
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build scorecards and inputs 2015–2026
+        run: node scripts/scorecards.js 2015 2016 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026
+      - name: Commit to the branch (not main)
+        run: |
+          ls -la data/scorecards/inputs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/scorecards
+          git commit -m "Scorecards and inputs 2015–2026 (probe build)" || exit 0
+          for i in 1 2 3; do git pull --rebase origin claude/schedule-scorecards && git push origin HEAD:claude/schedule-scorecards && exit 0; sleep 5; done
+          exit 1
