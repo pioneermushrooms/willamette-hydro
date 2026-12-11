@@ -53,17 +53,15 @@ const HW = [
   { river: 'nsan', from: 'hw:north-santiam', chain: 'nsan', to: 'DET', km: 50 }, { river: 'msan', from: 'hw:middle-santiam', chain: 'msan', to: 'GPR', km: 40 },
   { river: 'ssan', from: 'hw:south-santiam', site: '14185000', to: 'FOS', km: 40 },
   { river: 'breit', from: 'hw:breitenbush', site: '14179000', joins: 'DET', to: 'c:breit-nsan', km: 30 },
-  { river: 'quartz', from: 'hw:quartzville', site: '14185900', joins: 'GPR', to: 'c:quartz-msan', km: 30 },
-  { river: 'sharps', from: 'hw:sharps-creek', site: '14155000', joins: 'DOR', to: 'c:sharps-row', km: 25 },
-  { river: 'winberry', from: 'hw:winberry-creek', site: '14150900', joins: 'FAL', to: 'c:winberry-fall', km: 20 }
-];
+  { river: 'quartz', from: 'hw:quartzville', site: '14185900', joins: 'GPR', to: 'c:quartz-msan', km: 30 }
+];   // Sharps Creek and Winberry Creek: no gauge on them to start from (14155000 / 14150900 lie on the Row / Fall Creek)
 const NAMES = { mf: 'Middle Fork', fall: 'Fall Creek', cf: 'Coast Fork', row: 'Row River', main: 'Willamette', sfmck: 'South Fork McKenzie', blue: 'Blue River',
   mck: 'McKenzie', lt: 'Long Tom', nsan: 'North Santiam', msan: 'Middle Santiam', ssan: 'South Santiam', san: 'Santiam', breit: 'Breitenbush',
-  quartz: 'Quartzville Creek', sharps: 'Sharps Creek', winberry: 'Winberry Creek' };
+  quartz: 'Quartzville Creek' };
 // Label anchor of a river: the middle of its longest segment, angle along the line (degrees clockwise from east,
 // screen up = north, kept within ±90 so text reads left to right).
 function label(river, feats) {
-  const f = feats.filter((x) => x.properties.river === river).sort((a, b) => b.properties.km - a.properties.km)[0];
+  const f = feats.filter((x) => x.properties.river === river && x.geometry.coordinates.length >= 2).sort((a, b) => b.properties.km - a.properties.km)[0];
   if (!f) return null;
   const cs = f.geometry.coordinates, d = [0];
   for (let i = 1; i < cs.length; i++) d.push(d[i - 1] + km(cs[i - 1], cs[i]));
@@ -148,6 +146,7 @@ if (require.main === module) (async () => {
           line = ch.pts.slice(0, i + 1); hconf[h.to] = ch.pts[i];
         } else { const e = nearest(ch, end); line = ch.pts.slice(0, e.i + 1); if (e.km > 1.5) console.log('  warning: ' + h.from + ' ends ' + e.km.toFixed(1) + ' km from ' + h.to); }
       }
+      if (line.length < 2) throw new Error('empty line');
       let len = 0; for (let i = 1; i < line.length; i++) len += km(line[i - 1], line[i]);
       const s = simplify(line, TOL).map(r4), pr = { river: h.river, from: h.from, to: h.to };
       if (!h.noDam) pr.inflowOf = h.joins || h.to;
@@ -156,7 +155,7 @@ if (require.main === module) (async () => {
       console.log('hw', h.from.padEnd(24), '→ ' + h.to.padEnd(15), (len * 0.6214).toFixed(1) + ' mi', s.length + ' pts');
     } catch (e) { console.log('  headwater ' + h.from + ' failed: ' + e.message); }
   }
-  const CN2 = { 'c:breit-nsan': 'Breitenbush / North Santiam', 'c:quartz-msan': 'Quartzville / Middle Santiam', 'c:sharps-row': 'Sharps Creek / Row River', 'c:winberry-fall': 'Winberry / Fall Creek' };
+  const CN2 = { 'c:breit-nsan': 'Breitenbush / North Santiam', 'c:quartz-msan': 'Quartzville / Middle Santiam' };
   const hwOut = { type: 'FeatureCollection', src: 'USGS NHDPlus flowlines via NLDI (public domain), simplified ~100 m (scripts/rivers-geo.js); the stem above each dam, inflowOf = the dam whose inflow it carries',
     generated: new Date().toISOString().slice(0, 10), confluences: Object.keys(hconf).map((k) => ({ id: k, name: CN2[k], lon: r4(hconf[k])[0], lat: r4(hconf[k])[1] })), features: hw };
   fs.writeFileSync(path.join(path.dirname(OUT), 'headwaters.json'), JSON.stringify(hwOut) + '\n');
