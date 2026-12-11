@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Weather page (`claude/ui-weather`, mockup on claude/data-weather + claude/ui-travel-map): map, basin table, selected-basin chart, storm outlook, revisions, verification line. Awaiting owner review.
 - Travel-time map (`claude/ui-travel-map`): js/travelmap.js computes reach hours live (lag + n·k) and draws the map in Tools › River, collapsed by default; "travel times ↗" link from the what-if bar.
 - What-if horizon (`claude/ui-whatif-hours`): routing.delta called with hours max(96, ramp + 72) instead of 48, ready for the data-routing-2 refit (slower mainstem; Salem about 93 % at 48 h).
 - Scorecard clarity (`claude/ui-scorecard-clarity`): score beside its class average ("insufficient-yr avg 64", tooltip lists class years and scores); actual vs true upper bounds (reachable / possible; model plan in tooltips); refill: pool ft · % of possible, possible and target underneath. Awaiting owner review.

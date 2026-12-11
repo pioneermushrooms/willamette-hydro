@@ -812,3 +812,10 @@ ratings, so judge the look, not the numbers.
 
 ## Travel-time map (claude/ui-travel-map)
 - `travel-map-desktop.png`, `travel-map-phone.png`: Tools › River › Travel times (collapsed by default, remembered). Dams and gauges sit at their real positions; reaches are coloured by river and labelled with hours (lag + n·k from data/routing/params.json; miles in the hover). Path totals are on the right. Jasper / Goshen → Harrisburg is drawn through Eugene, labelled with the difference. "travel times ↗" in Compare's what-if bar opens the card.
+
+## Weather page mockup (claude/ui-weather, on claude/data-weather data)
+- `weather-desktop.png`, `weather-phone.png`, `weather-det-desktop.png`.
+- Map: the drainages above the dams shaded by the 72 h median of the models, labelled with that total. LOP/DEX share one outline; BCL and FOS are labelled at their dams. HUC-8 outlines and the dams / gauges are drawn for orientation. Tap a basin, or a table row, to select it.
+- Table: 72 h median, ensemble p10–p90, chance of ≥ 1 in, and a model-agreement chip (the six totals on hover).
+- Selected basin, top to bottom: hourly rain (model mean); ensemble cumulative p10–p90 with the median and its 24 h / 72 h values; snow level against the basin's elevation range; and "rain on X % of the basin".
+- Storm outlook: the AR proxy at Newport in 6-h blocks (weak / moderate / strong) and NWS alerts. Revisions: the next 72 h as each archived cycle had it ("No earlier cycles archived yet" until rain.json exists). The caption carries the verification line.

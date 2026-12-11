@@ -2905,7 +2905,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -2972,6 +2972,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     /<details class="tl-card tm-card" data-tm/.test(ts) && /H\.routing\.load\(\), H\.http\.fetchJson\('data\/routing\/distances\.json'/.test(ts) && /var TT_KEY = 'wvhd:tools-tt'/.test(ts) &&
     /data-cp-tt title=/.test(cmp) && /sessionStorage\.setItem\('wvhd:tools-tt-go', '1'\)/.test(cmp) && idx.indexOf('js/travelmap.js') > 0 && idx.indexOf('js/travelmap.js') < idx.indexOf('js/views/tools.js'),
     'travel map: Tools › River card (collapsed by default, remembered), drawn on open from params / distances; "travel times ↗" in the what-if bar opens it');
+}
+
+// ---- Weather page (#/weather, js/views/weather.js; data/weather/*, data/geo/*) ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const WV = require('./js/views/weather.js'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rs = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8');
+  const el = [1000, 5000], HR = 3600e3;
+  const iss = { t0: 0, codes: { CGR: [0.1, 0.2, 0.3, 0.4] } };
+  check(WV._rainShare(7000, el, 1000) === 1 && WV._rainShare(2000, el, 1000) === 0 && WV._rainShare(4000, el, 1000) === 0.5 && WV._rainShare(null, el) === null &&
+    Math.abs(WV._rainShareOver([0.1, 0.1, 0], [4000, 6000, 6000], el, 72, 1000) - 0.75) < 1e-9 && WV._rainShareOver([0, 0], [4000, 4000], el, 72, 1000) === null &&
+    Math.abs(WV._issueSum(iss, 'CGR', 0, 2 * HR) - 0.3) < 1e-9 && WV._issueSum(iss, 'CGR', 0, 9 * HR) === null && WV._issueSum(iss, 'FOS', 0, HR) === null &&
+    WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
+    'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
+  check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
+    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /Atmospheric river \(proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
+    'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
