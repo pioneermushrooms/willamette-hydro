@@ -6,6 +6,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 
 ## Open
 - Site events on the Alerts page (`claude/ui-alerts-events`): the `events` block in alerts-config (on / alert / watch / six kinds; release / net rejected) and one row on the page. Pairs with claude/data-alerts-bridge.
+- Weather v2 (`claude/ui-weather-2`): one rain chart (in/hr + in total, ensemble band, earlier forecast dashed), snow level vs basin elevations, AR strip on the same axis, forecast-was tag + Δ prev column, model run / fetched / next line.
 - Weather page (`claude/ui-weather`, mockup on claude/data-weather + claude/ui-travel-map): map, basin table, selected-basin chart, storm outlook, revisions, verification line. Awaiting owner review.
 - Travel-time map (`claude/ui-travel-map`): js/travelmap.js computes reach hours live (lag + n·k) and draws the map in Tools › River, collapsed by default; "travel times ↗" link from the what-if bar.
 - Forecast movement on the page (`claude/ui-alerts-rise`, with data-forecast-vintages merged in): js/fcstghost.js reads data/forecast-archive. Yesterday’s rain forecast shows as ghost bars on the trend-card and Compare rain strips, and "+x in vs yesterday" appears on the strip, the basin-balance rain column and Compare. The previous NWRFC run is drawn on the inflow strip with "+x cfs vs previous run", and "(was x ft)" on the NWS crest line.
