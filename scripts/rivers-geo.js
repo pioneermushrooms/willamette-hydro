@@ -55,6 +55,11 @@ const HW = [
   { river: 'breit', from: 'hw:breitenbush', site: '14179000', joins: 'DET', to: 'c:breit-nsan', km: 30 },
   { river: 'quartz', from: 'hw:quartzville', site: '14185900', joins: 'GPR', to: 'c:quartz-msan', km: 30 }
 ];   // Sharps Creek and Winberry Creek: no gauge on them to start from (14155000 / 14150900 lie on the Row / Fall Creek)
+// Gauged tributaries of the routing model (js/routing.js TRIBUTARIES): a short stem from each gauge (UM `km` above it, DM
+// down) to where it meets the chain it feeds (data/geo/tributaries.json). The Lebanon Santiam canal is a diversion: no stem.
+const TRIBS = { '14165000': ['mohawk', 'sfmck', 25], '14182500': ['lnsan', 'nsan', 25], '14188750': ['crabtree', 'msan', 25], '14188800': ['thomas', 'msan', 25],
+  '14171000': ['marys', 'mf', 25], '14173500': ['calapooia', 'mf', 25], '14190500': ['luckiamute', 'mf', 25] };
+const TNAMES = { mohawk: 'Mohawk River', lnsan: 'Little North Santiam', crabtree: 'Crabtree Creek', thomas: 'Thomas Creek', marys: 'Marys River', calapooia: 'Calapooia River', luckiamute: 'Luckiamute River' };
 const NAMES = { mf: 'Middle Fork', fall: 'Fall Creek', cf: 'Coast Fork', row: 'Row River', main: 'Willamette', sfmck: 'South Fork McKenzie', blue: 'Blue River',
   mck: 'McKenzie', lt: 'Long Tom', nsan: 'North Santiam', msan: 'Middle Santiam', ssan: 'South Santiam', san: 'Santiam', breit: 'Breitenbush',
   quartz: 'Quartzville Creek' };
@@ -160,6 +165,32 @@ if (require.main === module) (async () => {
     generated: new Date().toISOString().slice(0, 10), confluences: Object.keys(hconf).map((k) => ({ id: k, name: CN2[k], lon: r4(hconf[k])[0], lat: r4(hconf[k])[1] })), features: hw };
   fs.writeFileSync(path.join(path.dirname(OUT), 'headwaters.json'), JSON.stringify(hwOut) + '\n');
   console.log('headwaters.json', hw.length, 'stems', (fs.statSync(path.join(path.dirname(OUT), 'headwaters.json')).size / 1024).toFixed(1) + ' KB');
+  // ---- Gauges and gauged tributaries ----
+  const RT = require('../js/routing.js'), gauges = {}, tf = [], tconf = {};
+  const gids = new Set(Object.keys(RT.SITES).concat(Array.from(ids)));
+  for (const id of Array.from(gids).sort()) {
+    let ll = null;
+    try { const f = await get(NLDI + 'nwissite/USGS-' + id); ll = (f.features ? f.features[0] : f).geometry.coordinates; }
+    catch (e) { try { const f = await get('https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-' + id + '?f=json'); ll = f.geometry.coordinates; } catch (e2) { console.log('  gauge ' + id + ' failed: ' + e2.message); } }
+    if (ll) gauges[id] = [Math.round(ll[1] * 1e4) / 1e4, Math.round(ll[0] * 1e4) / 1e4, RT.SITES[id] || id];
+  }
+  fs.writeFileSync(path.join(path.dirname(OUT), 'gauges.json'), JSON.stringify({ src: 'USGS site positions (NLDI / Water Data API), [lat, lon, name] (scripts/rivers-geo.js)', gauges }, null, 0) + '\n');
+  console.log('gauges.json', Object.keys(gauges).length, 'of', gids.size, 'sites');
+  for (const id of Object.keys(TRIBS)) {
+    const [river, into, upKm] = TRIBS[id];
+    try {
+      const ch = await chain(id, upKm, 80), st = C[into], i = ch.comid.findIndex((c) => st.set.has(c));
+      if (i < 1) throw new Error('never meets the ' + into + ' chain');
+      const line = ch.pts.slice(0, i + 1); let len = 0; for (let k = 1; k < line.length; k++) len += km(line[k - 1], line[k]);
+      const cid = 'c:' + river + '-' + (into === 'sfmck' ? 'mck' : into === 'mf' ? 'main' : into === 'msan' ? 'ssan' : into);
+      tconf[cid] = ch.pts[i];
+      tf.push({ type: 'Feature', properties: { river, name: TNAMES[river], gauge: id, from: 'hw:' + river, to: cid, km: Math.round(len * 10) / 10 }, geometry: { type: 'LineString', coordinates: simplify(line, TOL).map(r4) } });
+      console.log('trib', river.padEnd(11), '→ ' + cid.padEnd(18), (len * 0.6214).toFixed(1) + ' mi');
+    } catch (e) { console.log('  tributary ' + id + ' failed: ' + e.message); }
+  }
+  fs.writeFileSync(path.join(path.dirname(OUT), 'tributaries.json'), JSON.stringify({ type: 'FeatureCollection', src: 'USGS NHDPlus flowlines via NLDI (public domain), simplified ~100 m (scripts/rivers-geo.js); gauged tributaries of the routing model, gauge = the USGS site on it',
+    generated: new Date().toISOString().slice(0, 10), confluences: Object.keys(tconf).map((k) => ({ id: k, lon: r4(tconf[k])[0], lat: r4(tconf[k])[1] })), features: tf }) + '\n');
+  console.log('tributaries.json', tf.length, 'stems', (fs.statSync(path.join(path.dirname(OUT), 'tributaries.json')).size / 1024).toFixed(1) + ' KB');
   const labels = Object.keys(NAMES).map((r) => label(r, feats.concat(hw))).filter(Boolean);
   const out = { type: 'FeatureCollection', src: 'USGS NHDPlus flowlines via NLDI (public domain), simplified ~100 m (scripts/rivers-geo.js)', generated: new Date().toISOString().slice(0, 10), labels,
     confluences: Object.keys(conf).map((k) => ({ id: k, name: CNAME[k], lon: Math.round(conf[k][0] * 1e4) / 1e4, lat: Math.round(conf[k][1] * 1e4) / 1e4 })), features: feats };
@@ -168,4 +199,4 @@ if (require.main === module) (async () => {
   console.log('rivers.json', feats.length, 'segments', (fs.statSync(OUT).size / 1024).toFixed(1) + ' KB');
 })().catch((e) => { console.log('failed: ' + e.message); process.exitCode = 1; });
 
-module.exports = { SEG, CONF, DAMS, CHAINS, ON, HW, NAMES, label };
+module.exports = { SEG, CONF, DAMS, CHAINS, ON, HW, NAMES, TRIBS, label };
