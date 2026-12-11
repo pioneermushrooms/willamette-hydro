@@ -2470,3 +2470,27 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
   .sc3-pastl { display: block; width: 100%; padding: 4px 8px; text-align: left; font: 600 11px var(--mono); color: var(--text-2); background: none; border: 1px solid var(--line, #2a3036); border-radius: 3px; cursor: pointer; }
   .sc3-days:not(.show-past) .sc3-day.past { display: none; }
 }
+
+/* Scorecard (js/views/scorecard.js). */
+.sc-years { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.sc-years .chip.sc-dry { color: var(--amber); }
+.sc-cap { margin: 0 0 6px; font-size: 13px; color: var(--text-2); }
+.sc-table th, .sc-table td { padding: 3px 8px; }
+.sc-table thead th { vertical-align: bottom; font-size: 11px; }
+.sc-table .sc-grp th { padding-top: 8px; font: 600 10px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3, #7d848b); text-align: left; }
+.sc-table .sc-nm { color: var(--text-3, #7d848b); font-weight: 400; }
+.sc-table td.sc-bad, .sc-cap b.sc-bad { color: var(--amber); }
+.sc-spark { margin-top: 3px; } .sc-spark path { fill: none; stroke: var(--text-3, #7d848b); stroke-width: 1.2; } .sc-spark circle { fill: var(--amber); }
+.sc-basin { margin: 8px 0 2px; font-size: 13px; color: var(--text-2); }
+.sc-cav { margin: 2px 0 6px; }
+.sc-notes summary { cursor: pointer; font: 11px var(--mono); color: var(--text-2); }
+.sc-notes li { font-size: 12px; color: var(--text-2); }
+.sc-years .chip.sc-dry[aria-pressed="true"] { color: #111315; }
+.sc-scroll { overflow-x: auto; }
+.sc-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.sc-table thead th { text-align: right; color: var(--text-2); font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--bezel-hi, #3a4148); white-space: nowrap; }
+.sc-table thead th:first-child { text-align: left; }
+.sc-table tbody th { text-align: left; font-weight: 400; white-space: nowrap; color: var(--text); }
+.sc-table td { text-align: right; color: var(--text); border-bottom: 1px solid var(--line, #22282e); }
+.sc-table td.na { color: var(--text-3, #7d848b); }
+@media (max-width: 640px) { .sc-table .sc-nm { display: none; } .sc-table tbody th, .sc-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel, #1b1f23); } .sc-table th, .sc-table td { padding: 3px 6px; } }

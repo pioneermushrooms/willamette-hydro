@@ -1,0 +1,139 @@
+/*
+ * Scorecard (#/scorecard): how each project did in one year — pool in its band, May 15 refill, minimum flow met,
+ * ramp-limit breaches, temperature rule met, peak release — with Salem / Albany and the water-supply class.
+ * Data: data/scorecards/index.json (per year summary: sparklines, ranks) and data/scorecards/<year>.json (detail).
+ * Each value is shaded only against the project's own years: amber when among its worst third. Tooltips: n, the
+ * rank among the years and the worst event.
+ * Browser: window.HYDRO.views.scorecard (pure helpers exposed with a leading underscore for check.js).
+ */
+(function (root) {
+  'use strict';
+  var H = root.HYDRO;
+  H.views = H.views || {};
+  var GROUPS = [['Middle Fork', ['HCR', 'LOP', 'DEX', 'FAL']], ['Coast Fork', ['COT', 'DOR']], ['McKenzie', ['CGR', 'BLU']], ['Long Tom', ['FRN']],
+    ['N Santiam', ['DET', 'BCL']], ['S Santiam', ['GPR', 'FOS']]];
+  // Columns: key in index.json (sparkline, rank) or only in the year file; better: 'hi' | 'lo' | null (information only).
+  var COLS = [
+    { k: 'pool', lab: 'Pool in band', unit: '%', better: 'hi', tip: 'Days with the pool inside its band around the target' },
+    { k: 'refill', lab: 'Refill May 15', unit: 'ft', better: 'lo', tip: 'Feet below the rule curve on May 15' },
+    { k: 'min', lab: 'Minimum met', unit: '%', better: 'hi', tip: 'Days the minimum release was met' },
+    { k: 'ramps', lab: 'Ramp breaches', unit: '', better: 'lo', tip: 'Hours the release changed faster than the ramp limit' },
+    { k: 'temp', lab: 'Temp rule met', unit: '%', better: 'hi', tip: 'In-season days meeting the temperature rule' },
+    { k: 'peak', lab: 'Peak release', unit: 'cfs', better: null, tip: 'Highest daily mean release' }
+  ];
+  var st = { el: null, idx: null, year: null, doc: {}, err: null };
+  var DRY = { deficit: 1, insufficient: 1 };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function md(date) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date || ''); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + +m[3] : ''; }
+  function name(code) { var p = H.projects.filter(function (x) { return x.code === code; })[0]; return p ? p.name : code; }
+
+  // One metric's value for a project in a year file (refill / peak) or the index summary (the rest).
+  function valueOf(k, code, year) {
+    if (k === 'refill' || k === 'peak') {
+      var p = st.doc[year] && st.doc[year].projects && st.doc[year].projects[code];
+      if (!p) return null;
+      return k === 'refill' ? (p.refill ? p.refill.belowRule : null) : (p.peaks && p.peaks.releaseDay ? p.peaks.releaseDay.cfs : null);
+    }
+    var s = st.idx && st.idx.summary[year] && st.idx.summary[year].projects[code];
+    return s ? s[k] : null;
+  }
+  // Rank of `year` among the project's years (1 = best) and whether it is in the worst third. -> { rank, n, worst } | null.
+  function rankOf(vals, v, better) {
+    if (v == null || !better) return null;
+    var xs = vals.filter(function (x) { return x != null; });
+    if (xs.length < 3) return null;
+    var r = 1 + xs.filter(function (x) { return better === 'hi' ? x > v : x < v; }).length;
+    return { rank: r, n: xs.length, worst: r > Math.ceil(xs.length * 2 / 3) };
+  }
+  // Sparkline of the median across projects per year (index metrics), the chosen year marked.
+  function spark(k) {
+    if (!st.idx) return '';
+    var ys = st.idx.years, v = ys.map(function (y) {
+      var a = Object.keys(st.idx.summary[y].projects).map(function (c) { return st.idx.summary[y].projects[c][k]; }).filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
+      return a.length ? a[Math.floor(a.length / 2)] : null;
+    });
+    var ok = v.filter(function (x) { return x != null; });
+    if (ok.length < 2) return '';
+    var lo = Math.min.apply(null, ok), hi = Math.max.apply(null, ok), W = 64, Hh = 14, x = function (i) { return 1 + i * (W - 2) / (ys.length - 1); }, y = function (z) { return Hh - 2 - (hi === lo ? 0.5 : (z - lo) / (hi - lo)) * (Hh - 4); };
+    var d = '', pen = false;
+    v.forEach(function (z, i) { if (z == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(z).toFixed(1); pen = true; });
+    var i0 = ys.indexOf(st.year), m = i0 >= 0 && v[i0] != null ? '<circle cx="' + x(i0).toFixed(1) + '" cy="' + y(v[i0]).toFixed(1) + '" r="2"/>' : '';
+    return '<svg class="sc-spark" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" aria-hidden="true"><path d="' + d + '"/>' + m + '</svg>';
+  }
+  // Tooltip detail from the year file.
+  function detail(k, code) {
+    var p = st.doc[st.year] && st.doc[st.year].projects && st.doc[st.year].projects[code];
+    if (!p) return '';
+    if (k === 'pool' && p.pool) return 'Median ' + fmt(p.pool.medianOff, 1) + ' ft off · worst ' + fmt(p.pool.maxOff && p.pool.maxOff.ft, 1) + ' ft (' + md(p.pool.maxOff && p.pool.maxOff.date) + ') · n ' + p.pool.n;
+    if (k === 'refill' && p.refill) return 'May 15 pool ' + fmt(p.refill.pool, 1) + ' ft · rule ' + fmt(p.refill.rule, 1) + ' · target ' + fmt(p.refill.target, 1) + ' ft';
+    if (k === 'min' && p.minimum) return (p.minimum.worst ? 'Worst ' + fmt(p.minimum.worst.short) + ' cfs short (' + md(p.minimum.worst.date) + ')' : 'Always met') + ' · n ' + p.minimum.n;
+    if (k === 'ramps' && p.ramps && !p.ramps.unrestricted) return p.ramps.up + ' up, ' + p.ramps.down + ' down on ' + p.ramps.days + ' days' + (p.ramps.worst ? ' · worst ' + fmt(p.ramps.worst.ratio, 1) + '× the limit (' + md(p.ramps.worst.date) + ')' : '');
+    if (k === 'temp' && p.temp) return 'Close ' + fmt(p.temp.close, 0) + ' % · miss ' + fmt(p.temp.miss, 0) + ' % · n ' + p.temp.n;
+    if (k === 'peak' && p.peaks && p.peaks.releaseDay) return md(p.peaks.releaseDay.date) + (p.peaks.releaseHour ? ' · hourly ' + fmt(p.peaks.releaseHour.cfs) + ' cfs' : '');
+    return '';
+  }
+  function cell(c, code) {
+    var p = st.doc[st.year] && st.doc[st.year].projects && st.doc[st.year].projects[code];
+    if (c.k === 'ramps' && p && p.ramps && p.ramps.unrestricted) return '<td class="num na" title="Re-regulated below: no limit of its own">no limit</td>';
+    var v = valueOf(c.k, code, st.year);
+    if (v == null) return '<td class="num na">—</td>';
+    var all = (st.idx ? st.idx.years : []).map(function (y) { return valueOf(c.k, code, y); }), r = rankOf(all, v, c.better);
+    var tip = [detail(c.k, code), r ? 'Rank ' + r.rank + ' of ' + r.n + ' years' : ''].filter(Boolean).join('\n');
+    return '<td class="num mono' + (r && r.worst ? ' sc-bad' : '') + '" title="' + esc(tip) + '">' + fmt(v, c.unit === '%' || c.unit === 'ft' ? 1 : 0) + '</td>';
+  }
+
+  function render() {
+    if (!st.el) return;
+    var body = st.el.querySelector('.view-body');
+    if (!st.idx) { body.innerHTML = st.err ? '<p class="na">Scorecards unavailable (' + esc(st.err) + ').</p>' : '<p class="na loading">Loading scorecards…</p>'; return; }
+    var ys = st.idx.years, s = st.idx.summary[st.year] || {}, doc = st.doc[st.year];
+    var h = '<div class="sc-years" role="group" aria-label="Year">' + ys.map(function (y) {
+      var d = st.idx.summary[y] && st.idx.summary[y].designation;
+      return '<button type="button" class="chip small' + (d && DRY[d] ? ' sc-dry' : '') + '" data-sc-year="' + y + '" aria-pressed="' + (y === st.year) + '" title="' + esc((d || 'no designation') + ' water year') + '">' + y + '</button>';
+    }).join('') + '</div>';
+    h += '<p class="sc-cap">' + st.year + (doc && doc.period ? ' · ' + esc(doc.period) : '') + (s.days ? ' · ' + s.days + ' days' : '') +
+      (s.designation ? ' · water supply <b class="' + (DRY[s.designation] ? 'sc-bad' : '') + '">' + esc(s.designation) + '</b>' : '') +
+      ' · <span class="hint">amber: among the project’s worst third of years; hover for detail</span></p>';
+    h += '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>Project</th>' + COLS.map(function (c) {
+      return '<th class="num" title="' + esc(c.tip + (c.better ? (c.better === 'hi' ? ' (higher is better)' : ' (lower is better)') : '')) + '">' + c.lab + (c.unit ? ' <span class="hint">' + c.unit + '</span>' : '') +
+        (c.k === 'refill' || c.k === 'peak' ? '' : '<br>' + spark(c.k)) + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    GROUPS.forEach(function (g) {
+      h += '<tr class="sc-grp"><th colspan="' + (COLS.length + 1) + '">' + g[0] + '</th></tr>';
+      g[1].forEach(function (code) { h += '<tr><th><b>' + code + '</b> <span class="sc-nm">' + esc(name(code)) + '</span></th>' + COLS.map(function (c) { return cell(c, code); }).join('') + '</tr>'; });
+    });
+    h += '</tbody></table></div>';
+    var b = doc && doc.basin;
+    h += '<p class="sc-basin"><b>Mainstem minimum met:</b> Salem ' + fmt(s.salem, 1) + ' % · Albany ' + fmt(s.albany, 1) + ' %' +
+      (b && b.salem7 ? ' · Salem 7-day ' + fmt(b.salem7.met, 1) + ' %' : '') + (b && b.storage15May && b.storage15May.af ? ' · storage May 15 ' + fmt(b.storage15May.af / 1000) + ' k ac-ft' : '') + '</p>';
+    h += '<p class="hint sc-cav">Years before 2024 are graded against the 2024 BiOp minimums and today’s temperature rules; ramps against the WFOP 2025 tables.' + (st.year === ys[ys.length - 1] ? ' ' + st.year + ' is to date.' : '') + '</p>';
+    if (doc && doc.notes && doc.notes.length) h += '<details class="sc-notes"><summary>Notes (' + doc.notes.length + ')</summary><ul>' + doc.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+    body.innerHTML = h;
+  }
+
+  function getJSON(f) { return H.http.fetchJson('data/scorecards/' + f + '?t=' + Math.floor(Date.now() / 3600000), {}, 15000, 1); }
+  // The year file, then the others in the background (refill / peak ranks need every year).
+  function loadYear(y) {
+    if (st.doc[y]) return Promise.resolve(st.doc[y]);
+    return getJSON(y + '.json').then(function (d) { st.doc[y] = d; return d; }, function () { st.doc[y] = null; return null; });
+  }
+  function load() {
+    getJSON('index.json').then(function (j) {
+      st.idx = j; st.year = st.year && j.years.indexOf(st.year) >= 0 ? st.year : j.years[j.years.length - 2] || j.years[0];
+      render();
+      loadYear(st.year).then(render).then(function () { return Promise.all(j.years.map(loadYear)); }).then(render);
+    }, function (e) { st.err = e.message; render(); });
+  }
+
+  H.views.scorecard = {
+    title: 'Scorecard',
+    render: function (el) {
+      st.el = el;
+      el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sc-year]'); if (b) { st.year = +b.getAttribute('data-sc-year'); render(); loadYear(st.year).then(render); } });
+      render(); load();
+    },
+    _st: st, _rankOf: rankOf, _valueOf: valueOf, _COLS: COLS, _GROUPS: GROUPS
+  };
+})(typeof self !== 'undefined' ? self : this);

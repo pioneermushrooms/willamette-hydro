@@ -2700,6 +2700,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'forecast alerts: backtest of the pool alert on the fixture year (36 h, band: LOP ' + Math.round(r36.projects.LOP.falseAlarm * 100) + '% false alarms, DET ' + r36.projects.DET.warned + ' of ' + r36.projects.DET.realCrossings + ' crossings warned)');
 }
 
+// ---- Scorecard (#/scorecard, js/views/scorecard.js; data/scorecards/) ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const sidx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', 'index.json'), 'utf8'));
+  const body = scs.slice(scs.indexOf('  // Rank of `year`'), scs.indexOf('  // Sparkline'));
+  const rankOf = new Function(body + '\nreturn rankOf;')();
+  const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
+  check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
+    'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
+  check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+    /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
+    /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>Notes \(/.test(scs),
+    'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

@@ -1,5 +1,22 @@
 # Previews
 
+## Scorecard (branch `claude/ui-scorecards`, on `claude/schedule-scorecards`; mockup / prototype for review)
+
+| | |
+|---|---|
+| 2025, wide | ![](scorecard.png) |
+| 2015, phone (code column sticky; table scrolls sideways) | ![](scorecard-phone.png) |
+
+- **Route:** new, **#/scorecard**, after Schedule.
+- **Year chips:** 2015–2026; dry years (deficit / insufficient) in amber text.
+- **Table:** one projects × metrics table, grouped by basin.
+  - Columns: Pool in band %, Refill May 15 (ft below rule), Minimum met %, Ramp breaches, Temp rule met %, Peak release cfs (information).
+  - Values turn amber when among that project's worst third of its own years.
+  - Tooltips: the detail (worst event, n) and the rank, e.g. "Rank 11 of 12 years".
+  - Under four headers, a sparkline of the yearly median across projects, with the chosen year marked.
+  - LOP / GPR / DET ramps show "no limit".
+- **Below the table:** Salem / Albany / Salem 7-day minimum met and May 15 storage; the grading caveat; the year's notes (folded).
+
 ## Schedule: twice-weekly issue (branch `claude/ui-schedule-weekly`, for review)
 
 Mock issue, Mon Dec 14, revised Wed for GPR and FOS; the page is viewed on Wed Dec 16.
