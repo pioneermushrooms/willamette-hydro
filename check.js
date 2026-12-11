@@ -2865,9 +2865,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     isShort('refill', { v: -10, score: 0.6 }) && !isShort('refill', { v: -10, score: 0.83 }) && !isShort('pool', null),
     'scorecard: amber only when actual is well under achievable (under 75 % of it and ≥ 5 points short; refill by its score) — not on raw values');
   const y21 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', '2021.json'), 'utf8'));
-  check(/Score<br>' \+ sparkBasin\(\)/.test(scs) && /scoreCell\(pp && pp\.benchmark, pp && pp\.supply\)/.test(scs) && /' vs expected'/.test(scs) && /out of reach ' \+ x\.out \+ ' d/.test(scs) &&
+  check(/Score<br>' \+ sparkBasin\(\)/.test(scs) && /scoreCell\(pp && pp\.benchmark, pp && pp\.supply, code\)/.test(scs) && /'-yr avg ' \+ sup\.classMean/.test(scs) && /'expected ' \+ sup\.expected/.test(scs) && /' years: ' \+ \(sup\.classYears/.test(scs) &&
+    /ft<\/span>' \+ \(x\.score != null \? ' · ' \+ Math\.round\(x\.score \* 100\) \+ ' %'/.test(scs) && /out of reach ' \+ x\.out \+ ' d/.test(scs) &&
     /class="sc-basinrow"/.test(scs) && /mainsCell\('Albany', bb\.albany, bbm\.albanyAchievable\)/.test(scs) && y21.basin.benchmark.composite != null && y21.projects.FOS.benchmark.pool.achievable != null && y21.projects.DET.benchmark.reach.daysOutOfReach > 0,
-    'scorecard: 0–100 score leads (vs years of the same water supply, else vs the storage-based expectation; basin sparkline), actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
+    'scorecard: 0–100 score leads with the average of the same-supply years beside it ("insufficient-yr avg 73"; else the storage-based expected score; tooltip lists the class years and scores; basin sparkline), refill as May 15 pool · % of achievable on the face, actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
 }
 
 // ---- Board: "vs target" tooltip with feeds missing (rule curve, pool or target not loaded) ----

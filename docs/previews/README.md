@@ -802,3 +802,8 @@ ratings, so judge the look, not the numbers.
 - The 0–100 score comes first. Its sub-line compares it with years of the same water supply, e.g. "+7 vs insufficient yrs" (green at +5 or more, amber at −5 or less). 2015 is the only deficit year, so it falls back to "vs expected" from May 15 storage. The sparkline shows the basin score per year.
 - Pool and minimum show actual / achievable, plus "out of reach N d" where the target could not be reached. Refill shows ft vs the achievable refill, with the distance below the rule curve underneath. Amber means actual is under 75 % of achievable and at least 5 points short; ramps and temperature keep the "worst third of own years" rule.
 - The basin row comes first: basin score, mean pool-in-band, and Salem / Albany minimum met as actual / achievable (amber at 5 points or more short; Albany misses in 2021).
+
+## Scorecard clarity (claude/ui-scorecard-clarity)
+- `scorecard-clarity-2015-desktop.png`, `scorecard-clarity-2021-desktop.png`, `scorecard-clarity-2026-desktop.png`, `scorecard-clarity-2021-phone.png`.
+- The score's sub-line now names the comparison, e.g. "insufficient-yr avg 73": the average of the other years with the same water supply. Its tooltip gives the difference, the rank, and each class year with its score. 2015 is the only deficit year, so it shows "expected 66" from May 15 storage.
+- The refill cell shows the May 15 pool and its % of achievable on the face ("1,507.8 ft · 83 %"), with the distance below the rule curve underneath.
