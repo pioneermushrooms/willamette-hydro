@@ -165,6 +165,7 @@ function replay(inputs, opts) {
   // opts.cadence { days: [Pacific weekdays, 0 = Sun], reissue: true }: schedules issued on those days only and followed
   // hour by hour in between; each other day the re-issue rule (EN.reissueCheck) replaces a project's issued schedule
   // (with its pass-through partner) where keeping it would miss.
+  const trace = opts.trace ? {} : null;   // opts.trace: per project, each day's simulated pool (00:00) and suggested mean release
   const cad = opts.cadence || null, reissues = { issues: 0, days: 0, projects: {} };
   opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
@@ -185,7 +186,10 @@ function replay(inputs, opts) {
       const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
       // opts.rainInflow { R (data/poolfc rain fixture), skill (data/poolfc/skill.json) }: the pool forecast's inflow model
       // with the rain as forecast at the time (Open-Meteo previous runs) instead of persistence; storage projects only.
-      const ri = opts && opts.rainInflow, fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
+      const ri = opts && opts.rainInflow;
+      let fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
+      // opts.perfectInflow: the inflow that actually came (hindsight benchmark), as far as the record goes.
+      if (opts && opts.perfectInflow && !EN.FEEDS[c]) { const ft = [], fv = []; for (let h = 0; h <= 168; h++) { const v = at(x.inflow, t0 + h * HOUR); if (v != null) { ft.push(t0 + h * HOUR); fv.push(Math.max(0, v)); } } fcRain = ft.length >= 2 ? { t: ft, v: fv, src: 'actual' } : null; }
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
@@ -250,6 +254,7 @@ function replay(inputs, opts) {
         if (S <= rt.storMin || S >= rt.storMax) { dg.pinnedHours++; S = Math.max(rt.storMin, Math.min(rt.storMax, S)); }
       }
       sim[c] = { S, Q: q24[23], day: q24 };
+      if (trace) (trace[c] = trace[c] || []).push({ t0, pool: inp.projects[c].pool.v, q: sugMean, actPool: at(x.elev, t0), actQ: actMean, floor: p.floor });
       dg.days++;
       if (sugMean < p.floor - 1) { if (inp.projects[c].Q0 < p.floor - 1) dg.rampDays++; else dg.belowFloor++; }
       // scores
@@ -281,7 +286,7 @@ function replay(inputs, opts) {
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
-  return { projects, diag, reissues: cad ? reissues : null,
+  return { projects, diag, trace, reissues: cad ? reissues : null,
     basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null },
       albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null } } };
 }
