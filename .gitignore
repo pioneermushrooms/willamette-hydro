@@ -1,1 +1,3 @@
 .claude/worktrees/
+# scratch output from probes and local debugging; never committed
+tmp/
