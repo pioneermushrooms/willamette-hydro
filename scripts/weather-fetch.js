@@ -88,15 +88,17 @@ async function models() {
     });
     const ms = Object.keys(per), tot = (m, n) => (per[m].hours >= n ? r2(sum(per[m].p, n)) : null);
     basins[c] = {
-      precip: new Array(HOURS).fill(null).map((_, k) => r2(median(ms.map((m) => per[m].p[k])))),
+      // hourly bars: the models' mean (keeps their totals; an hour-by-hour median shrinks rain the models time differently)
+      precip: new Array(HOURS).fill(null).map((_, k) => r2(mean(ms.map((m) => per[m].p[k])))),
       // freezing level, ft (median of the models that give it)
       freezingFt: new Array(HOURS).fill(null).map((_, k) => r0(median(ms.map((m) => per[m].fz && per[m].fz[k] != null ? per[m].fz[k] * 3.281 : null)))),
       models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), hours: per[m].hours }; return o; }, {}),
       agree72: agreement(ms.map((m) => tot(m, 72))), agree24: agreement(ms.map((m) => tot(m, 24)))
     };
-    basins[c].t24 = r2(sum(basins[c].precip, 24)); basins[c].t72 = r2(sum(basins[c].precip, 72)); basins[c].t168 = r2(sum(basins[c].precip, HOURS));
+    // headline totals: the median of the models' own totals
+    basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168))));
   });
-  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, note: 'precip: in per hour (multi-model median of the basin mean); freezingFt: ft; models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
+  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, note: 'precip: in per hour (mean of the models, basin mean); t24 / t72 / t168: median of the models\' totals (in); freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
 }
 
 async function ensemble() {
@@ -131,7 +133,7 @@ async function ensemble() {
       freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1) * 3.281)), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5) * 3.281)), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9) * 3.281)) } : null
     };
   });
-  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft.', basins });
+  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
 }
 
 async function ar() {

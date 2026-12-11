@@ -381,7 +381,28 @@
     return p ? 'https://forecast.weather.gov/MapClick.php?lat=' + p[0] + '&lon=' + p[1] : null;
   }
 
+  // ---- Weather page data (data/weather/, data/geo/; scripts/weather-fetch.js every 6 h) --------------------------------
+  // -> Promise of the parsed file, or null when it cannot be read. models / ensemble / ar / verify / snotel; geo: 'huc8' or
+  // 'project-basins'.
+  var pageCache = {};
+  function pageData(name) {
+    var file = name === 'huc8' ? 'data/geo/willamette-huc8.json' : name === 'project-basins' ? 'data/geo/project-basins.json' : 'data/weather/' + name + '.json';
+    if (pageCache[file]) return pageCache[file];
+    var p;
+    if (typeof module === 'object' && module.exports && typeof require === 'function') {
+      p = new Promise(function (res) { require('fs').readFile(require('path').join(__dirname, '..', file), 'utf8', function (e, s) { res(e ? null : JSON.parse(s)); }); });
+    } else p = H.http.fetchJson(file + '?t=' + Math.floor(Date.now() / 600000), {}, 20000, 2).then(null, function () { return null; });
+    return (pageCache[file] = p);
+  }
+  // Area-weighted value for a group of project basins from a { CODE: number } map (e.g. the 72 h totals).
+  function groupValue(codes, byCode) {
+    var w = 0, t = 0;
+    codes.forEach(function (c) { var v = byCode[c]; if (v == null) return; var k = localArea(c); w += k; t += k * v; });
+    return w ? t / w : null;
+  }
+
   return {
+    pageData: pageData, groupValue: groupValue,
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
     url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, basinOutlook: basinOutlook, localArea: localArea, condition: condition, windLevel: windLevel, compass: compass,
     snotelUrl: snotelUrl, parseSnotel: parseSnotel, accumDiff: accumDiff, stationsFor: stationsFor, pstMs: pstMs,
