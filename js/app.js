@@ -809,9 +809,14 @@
     '14158050': [44.056, -123.087], '14166000': [44.270, -123.172], '14162500': [44.125, -122.470], '14163150': [44.103, -122.681], '14165500': [44.113, -123.047], '14152000': [43.998, -122.906], '14157500': [43.978, -123.004] };
   var GEO_LBL = { LOP: [8, 12, 'start'], DEX: [-9, -7, 'end'], FAL: [8, -6, 'start'], BCL: [-9, -6, 'end'], DET: [9, 10, 'start'], GPR: [8, -7, 'start'], FOS: [-9, 12, 'end'],
     '14152000': [0, -10, 'middle'], '14157500': [-9, 10, 'end'], '14158050': [-9, 3, 'end'], '14165500': [8, -6, 'start'], '14166000': [-9, 3, 'end'], '14162500': [0, 15, 'middle'], '14163150': [0, -9, 'middle'] };
-  // Downstream gauges the board does not list: drawn small, with their latest flow (USGS, fetched for this map).
+  // Gauges the board does not list (mainstem / Santiam downstream points, then the tributary gauges the routing reads):
+  // drawn small, with their latest flow (USGS, fetched for this map). Tributary positions are approximate.
   var GEO_DS = { '14170000': ['Monroe', 44.314, -123.297], '14171600': ['Corvallis', 44.566, -123.258], '14174000': ['Albany', 44.639, -123.106], '14191000': ['Salem', 44.944, -123.042],
-    '14183000': ['Mehama', 44.789, -122.618], '14187500': ['Waterloo', 44.497, -122.823], '14189000': ['Jefferson', 44.715, -123.012] };
+    '14183000': ['Mehama', 44.789, -122.618], '14187500': ['Waterloo', 44.497, -122.823], '14189000': ['Jefferson', 44.715, -123.012],
+    '14165000': ['Mohawk', 44.093, -122.957, 1], '14182500': ['L. N. Santiam', 44.792, -122.578, 1], '14188750': ['Crabtree Cr.', 44.660, -122.900, 1], '14188800': ['Thomas Cr.', 44.712, -122.765, 1],
+    '14171000': ['Marys', 44.526, -123.334, 1], '14173500': ['Calapooia', 44.621, -123.129, 1], '14190500': ['Luckiamute', 44.783, -123.234, 1] };
+  // Names for the headwater-only rivers (positions from data/geo/rivers.json labels).
+  var GEO_HWNAME = { blue: 'BLUE R.', breit: 'BREITENBUSH', quartz: 'QUARTZVILLE CR.' };
   // River names: [label, lat, lon, angle°]
   var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.80, -122.56, 37], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
     ['N. SANTIAM', 44.825, -122.50, -4], ['S. SANTIAM', 44.50, -122.87, 52], ['SANTIAM', 44.735, -123.10, -30], ['ROW R.', 43.745, -122.99, -20], ['FALL CR.', 43.985, -122.72, -15], ['S.F. McK.', 44.00, -122.27, -80], ['M. SANTIAM', 44.475, -122.40, -15]];
@@ -879,8 +884,8 @@
   function geoDraw() {
     var box = document.getElementById('geo-map');
     if (!box || box.hidden || !geo.rivers) return;
-    var feats = geo.rivers.features, pts = [];
-    feats.forEach(function (f) { f.geometry.coordinates.forEach(function (c) { pts.push(c); }); });
+    var feats = geo.rivers.features, hw = geo.hw && geo.hw.features ? geo.hw.features : [], pts = [];
+    feats.concat(hw).forEach(function (f) { f.geometry.coordinates.forEach(function (c) { pts.push(c); }); });
     if (geo.basins) geo.basins.features.forEach(function (f) { (f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates)).forEach(function (r) { r.forEach(function (c) { pts.push(c); }); }); });
     var b = [Infinity, Infinity, -Infinity, -Infinity];
     pts.forEach(function (c) { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); });
@@ -894,18 +899,32 @@
       var rings = f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates);
       s += '<path class="gm-basin' + (on ? ' on' : '') + '" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), 2.2), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
     });
+    // above the dams: the rivers into each reservoir, styled by that dam's inflow (neutral where there is none)
+    var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
+    var qc = function (q) { return q == null ? 'x' : q >= 8000 ? 4 : q >= 3000 ? 3 : q >= 1000 ? 2 : 1; };
+    hw.forEach(function (f) {
+      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = l ? l.v : null;
+      var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), 1.6), false);
+      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to))) + (q != null ? ': ' + fmt(q, 0) + ' cfs inflow' : '') + '</title></path>';
+    });
+    (geo.rivers.labels || []).forEach(function (lb) { if (!GEO_HWNAME[lb.river]) return; var a = P(lb.lon, lb.lat); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + lb.angle + ') translate(0 -4)" text-anchor="middle">' + GEO_HWNAME[lb.river] + '</text>'; });
+    // gauge labels: each takes the first side (right, left, above, below, corners) clear of markers and labels placed so far
+    var names = GEO_RNAME.map(function (r) { return [P(r[2], r[1]), r[3], r[0], 0]; });
+    (geo.rivers.labels || []).forEach(function (lb) { if (GEO_HWNAME[lb.river]) names.push([P(lb.lon, lb.lat), lb.angle, GEO_HWNAME[lb.river], -4]); });
+    var PL = geoPlace(P, all, names);
     // rivers, width and colour by flow; the measured flow on each segment
     var memo = {}, labs = '';
     feats.forEach(function (f) {
-      var pr = f.properties, q = geoFlow(pr.from, memo), w = q == null ? 1.2 : Math.max(1.4, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150))));
+      var pr = f.properties, q = geoFlow(pr.from, memo), w = q == null ? 1.2 : Math.max(1.4, qw(q));
       var sp = geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), 1.6), d = geoSmooth(sp, false);
       // the river's name along its longest segment, reading left to right
-      s += '<path class="gm-river gm-q' + (q == null ? 'x' : q >= 8000 ? 4 : q >= 3000 ? 3 : q >= 1000 ? 2 : 1) + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"><title>' + esc(geoName(pr.from) + ' → ' + geoName(pr.to)) + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></path>';
+      s += '<path class="gm-river gm-q' + qc(q) + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"><title>' + esc(geoName(pr.from) + ' → ' + geoName(pr.to)) + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></path>';
       var measured = /^\d{8}$/.test(pr.from) ? H.stations.some(function (x) { return x.site === pr.from; }) : /^[A-Z]{3}$/.test(pr.from);
       if (q != null && measured && f.geometry.coordinates.length > 1 && pr.km > 12) {
         // the flow on the segment's middle, unless a dam / gauge marker sits too close
         var mid = f.geometry.coordinates[Math.floor(f.geometry.coordinates.length / 2)], mp = P(mid[0], mid[1]);
         var clear = all.every(function (e2) { var ll2 = GEO_LL[geoKey(e2)]; if (!ll2) return true; var a2 = P(ll2[1], ll2[0]); return Math.abs(a2[0] - mp[0]) > 22 || Math.abs(a2[1] - mp[1]) > 12; });
+        clear = clear && !geoHit(PL.boxes, [mp[0] + 3, mp[1] - 11, mp[0] + 5 + fmt(q, 0).length * 5.1, mp[1] - 2]);
         if (clear) labs += '<text class="gm-q-lab" x="' + f1(mp[0] + 4) + '" y="' + f1(mp[1] - 4) + '">' + fmt(q, 0) + '</text>';
       }
     });
@@ -913,19 +932,21 @@
     // river names at fixed spots beside the lines (as on the schematic)
     GEO_RNAME.forEach(function (r) { var a = P(r[2], r[1]); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + r[3] + ')" text-anchor="middle">' + r[0] + '</text>'; });
     Object.keys(GEO_DS).forEach(function (k) {
-      var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k];
-      s += '<g class="gm-ds"><circle r="3.2" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text x="' + f1(a[0] + 6) + '" y="' + f1(a[1] + 3) + '">' + esc(g[0].toUpperCase()) + (q != null ? ' <tspan class="gm-dsq">' + fmt(q, 0) + '</tspan>' : '') + '</text><title>' + esc(g[0]) + ' (USGS ' + k + ')' + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></g>';
+      var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k], o = PL.at[k] || [6, 3, 'start'];
+      s += '<g class="gm-ds' + (g[3] ? ' trib' : '') + '"><circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0].toUpperCase()) + (q != null ? ' <tspan class="gm-dsq">' + fmt(q, 0) + '</tspan>' : '') + '</text><title>' + esc(g[0]) + ' (USGS ' + k + ')' + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></g>';
     });
     (geo.rivers.confluences || []).forEach(function (cf) { var a = P(cf.lon, cf.lat); s += '<circle class="gm-conf" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="2.4"><title>' + esc(cf.name) + '</title></circle>'; });
     // the schematic's dams and gauges (status, selection), placed geographically
     all.forEach(function (e) {
       var ll = GEO_LL[geoKey(e)]; if (!ll) return;
-      var a = P(ll[1], ll[0]), dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId, lb = GEO_LBL[geoKey(e)] || [8, 3, 'start'];
+      var a = P(ll[1], ll[0]), dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId, lb = (!dam && PL.at[geoKey(e)]) || GEO_LBL[geoKey(e)] || [8, 3, 'start'];
+      var sd = !dam && stData(e), gq = sd && H.latest(sd.flow), gs = sd && !gq && H.latest(sd.stage);
+      var gv = gq ? ' <tspan class="gm-dsq">' + fmt(gq.v, 0) + '</tspan>' : gs ? ' <tspan class="gm-dsq">' + fmt(gs.v, 1) + ' ft</tspan>' : '';
       s += '<g class="node gm-node ' + (dam ? 'dam' : 'station') + (dam && /Re-regulating/.test(e.purpose || '') ? ' rereg' : '') + (sel ? ' selected' : '') + '" data-id="' + e.id + '" tabindex="0" role="button" aria-pressed="' + sel +
         '" aria-label="' + esc((dam ? 'Dam: ' : 'USGS gauge: ') + e.name + ', ' + st.label.toLowerCase()) + '" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ')">' +
         '<circle class="hit" r="11"/><circle class="halo ' + st.level + '" r="' + (dam ? 6 : 5) + '"/>' + (dam ? '<rect class="body" x="-5" y="-3.5" width="10" height="7" rx="1.2"/>' : '<circle class="body" r="4.2"/>') +
         '<circle class="core ' + st.level + '" r="' + (dam ? 2.6 : 2.1) + '"/><circle class="ring" r="' + (dam ? 10 : 8) + '"/>' +
-        '<text class="node-label gm-label" x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="' + lb[2] + '">' + esc(dam ? e.code : (e.short || e.name)) + '</text></g>';
+        '<text class="node-label gm-label" x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="' + lb[2] + '">' + esc(dam ? e.code : (e.short || e.name)) + gv + '</text></g>';
     });
     var key = '<div class="gm-key"><span>72 h rain</span>' + GEO_SCALE.map(function (g, i) { return '<i style="background:' + g[1] + '"></i>' + (i === 0 ? '&lt;0.1' : i === GEO_SCALE.length - 1 ? '3+' : GEO_SCALE[i - 1][0] + '–' + g[0]) ; }).join('') +
       '<span class="gm-ksep">rivers by flow, cfs</span><b class="gm-kq gm-q1"></b>&lt;1k <b class="gm-kq gm-q2"></b>1–3k <b class="gm-kq gm-q3"></b>3–8k <b class="gm-kq gm-q4"></b>8k+</div>';
@@ -935,6 +956,43 @@
     var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || 'CGR';
     geo.lastCode = code;
     if (H.views && H.views.weather && H.views.weather.embedChart) H.views.weather.embedChart(box.querySelector('[data-gm-chart]'), code);
+  }
+  // Greedy label placement for the gauges (dam labels stay as set in GEO_LBL). Text boxes are estimated from the
+  // character count (monospace). Returns { at: key -> [dx, dy, anchor], boxes: every marker and label box }.
+  function geoHit(boxes, r) { return boxes.some(function (q) { return r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]; }); }
+  function geoPlace(P, all, names) {
+    var boxes = [], at = {}, items = [], cw = { 9: 5.4, 8: 4.8, 7: 4.2 };
+    // river names (rotated): small boxes every few px along the text
+    (names || []).forEach(function (n) {
+      var L = n[2].length * 5.6, th = n[1] * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th), cx = n[0][0] - uy * n[3] * -1, cy = n[0][1] + ux * n[3];
+      for (var t = -L / 2; t <= L / 2; t += 5) boxes.push([cx + ux * t - 3, cy + uy * t - 5, cx + ux * t + 3, cy + uy * t + 1, 1]);
+    });
+    var box = function (x, y, dx, dy, anc, w) { var x0 = anc === 'start' ? x + dx : anc === 'end' ? x + dx - w : x + dx - w / 2; return [x0 - 1, y + dy - 7, x0 + w + 1, y + dy + 2]; };
+    all.forEach(function (e) {
+      var k = geoKey(e), ll = GEO_LL[k]; if (!ll) return;
+      var a = P(ll[1], ll[0]), r = e.kind === 'reservoir' ? 7 : 6; boxes.push([a[0] - r, a[1] - r, a[0] + r, a[1] + r]);
+      if (e.kind === 'reservoir') { var lb = GEO_LBL[k] || [8, 3, 'start']; boxes.push(box(a[0], a[1], lb[0], lb[1], lb[2], e.code.length * 5.4)); return; }
+      var d = stData(e), q = d && H.latest(d.flow), g = d && !q && H.latest(d.stage), t = (e.short || e.name) + (q ? ' ' + fmt(q.v, 0) : g ? ' ' + fmt(g.v, 1) + ' ft' : '');
+      items.push({ k: k, a: a, w: t.length * cw[9], r: 8 });
+    });
+    Object.keys(GEO_DS).forEach(function (k) {
+      var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k], t = g[0] + (q != null ? ' ' + fmt(q, 0) : '');
+      boxes.push([a[0] - 3, a[1] - 3, a[0] + 3, a[1] + 3]);
+      items.push({ k: k, a: a, w: t.length * cw[g[3] ? 7 : 8], r: g[3] ? 4 : 5 });
+    });
+    items.forEach(function (it) {
+      var r = it.r, c = [[r, 3, 'start'], [-r, 3, 'end'], [0, -r - 1, 'middle'], [0, r + 8, 'middle'], [r - 2, -r, 'start'], [-r + 2, -r, 'end'], [r - 2, r + 7, 'start'], [-r + 2, r + 7, 'end'],
+        [r, -7, 'start'], [-r, -7, 'end'], [r, 13, 'start'], [-r, 13, 'end'], [0, -r - 10, 'middle'], [0, r + 17, 'middle']];
+      var best = null, bn = Infinity;
+      for (var i = 0; i < c.length; i++) {
+        // cost: a clash with a label or marker counts far more than one with a river name; farther spots cost a little
+        var bx = box(it.a[0], it.a[1], c[i][0], c[i][1], c[i][2], it.w), n = i >= 8 ? 0.5 : 0;
+        boxes.forEach(function (q) { if (bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1]) n += q[4] || 10; });
+        if (n < bn) { bn = n; best = [c[i], bx]; } if (!n) break;
+      }
+      at[it.k] = best[0]; boxes.push(best[1]);
+    });
+    return { at: at, boxes: boxes };
   }
   var GEO_SCALE = [[0.1, '#182129'], [0.5, '#1b3346'], [1, '#1d4664'], [2, '#245d86'], [3, '#2f76a8'], [Infinity, '#4f93c4']];
   function geoShade(v) { if (v == null) return '#1a1f25'; for (var i = 0; i < GEO_SCALE.length; i++) if (v < GEO_SCALE[i][0]) return GEO_SCALE[i][1]; return GEO_SCALE[GEO_SCALE.length - 1][1]; }
@@ -974,7 +1032,7 @@
     if (!geo.loading && H.weather && H.weather.pageData) {
       geo.loading = true;
       var get = function (u) { return H.http.fetchJson(u, {}, 15000, 1).then(null, function () { return null; }); };
-      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models')]).then(function (r) { geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geoDraw(); });
+      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json')]).then(function (r) { geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geoDraw(); });
     }
     geoDraw();
   }

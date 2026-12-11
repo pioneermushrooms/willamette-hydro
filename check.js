@@ -3297,8 +3297,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const line = [[0, 0], [1, 0.05], [2, -0.05], [3, 0], [4, 5], [5, 0]], ring = [[0, 0], [10, 0.1], [20, 0], [20, 20], [10, 20.1], [0, 20], [0, 0]];
   const sl = fnS.s(line, 1), sr = fnS.r(ring, 1);
   check(sl.length === 4 && sl[0] === line[0] && sl[sl.length - 1] === line[5] && sr.length >= 4 && sr.length < ring.length &&
-    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds"/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
+    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
     'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow, which also feeds the segments below them');
+}
+
+// ---- Geographic map v4: headwater stems into the reservoirs by inflow, every routing gauge with its flow, labels placed clear ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), RT = fs.readFileSync(path.join(__dirname, 'js', 'routing.js'), 'utf8');
+  const hwj = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'headwaters.json'), 'utf8'));
+  const sites = Object.keys(eval('(' + RT.slice(RT.indexOf('var SITES = ') + 12, RT.indexOf('};', RT.indexOf('var SITES = ')) + 1) + ')'));
+  const placed = sites.filter((k) => k === '14187600' || new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
+  const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
+  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) &&
+    placed.length === sites.length && /var PL = geoPlace\(P, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /\(!dam && PL\.at\[geoKey\(e\)\]\)/.test(app) &&
+    hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /gm-label .gm-dsq|<tspan class="gm-dsq">' \+ fmt\(gq\.v, 0\)/.test(app),
+    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; every gauge the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
