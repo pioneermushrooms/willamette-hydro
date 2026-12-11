@@ -3,7 +3,7 @@
 Display partition of the reservoir drainages for the geographic basin map (js/app.js geoDraw):
 data/geo/project-basins.json (total drainage above each dam, nested: HCR inside LOP = DEX, DET inside BCL, GPR inside FOS)
 -> data/geo/basin-areas.json:
-  areas:    [{ code, rings }]  incremental areas (each dam's own drainage minus the dams above it), no overlaps;
+  areas:    [{ code, rings, label? }]  incremental areas (label [lon, lat] on the largest part: where its rain is written) (each dam's own drainage minus the dams above it), no overlaps;
   outlines: { code: [rings] } each dam's total drainage outline (for the selected basin).
 Borders are a shared network: the boundary lines are split into arcs between junctions, each arc simplified and
 smoothed once (Chaikin), and the faces rebuilt from those arcs, so neighbouring areas meet on exactly the same edge.
@@ -11,7 +11,7 @@ Coordinates [lon, lat], 3 decimals (~100 m). Needs shapely 2 (pip install shapel
 """
 import json, os
 from shapely.geometry import shape, Polygon, MultiPolygon, LineString, mapping
-from shapely.ops import unary_union, linemerge, polygonize
+from shapely.ops import unary_union, linemerge, polygonize, polylabel
 from shapely.validation import make_valid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -81,8 +81,14 @@ def main():
     for c, a in areas.items():
         mine = [f for f in faces if a.contains(f.representative_point()) or a.buffer(0).intersection(f).area > 0.5 * f.area]
         g = make_valid(unary_union(mine))
-        for p in polys(g):
-            out.append({'code': c, 'rings': [ring(p.exterior.coords)] + [ring(r.coords) for r in p.interiors]})
+        ps = polys(g)
+        big = max(ps, key=lambda p: p.area) if ps else None
+        for p in ps:
+            o = {'code': c, 'rings': [ring(p.exterior.coords)] + [ring(r.coords) for r in p.interiors]}
+            if p is big:
+                lp = polylabel(p, tolerance=0.002)
+                o['label'] = [round(lp.x, 3), round(lp.y, 3)]
+            out.append(o)
         areas[c] = g
     # total outlines: the union of a dam's own area and those above it
     def tot(c):
