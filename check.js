@@ -2431,13 +2431,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'routing fit: a clean 400 cfs release step is found and its 4 h travel time is recovered (fitted ' + f.travelH + ' h incl. the hourly half step)');
   const ids = []; RO.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => ids.push(i + '>' + n.site)));
   const okP = ids.every((id) => { const r = P.reaches[id]; return r && r.lag >= 0 && r.n >= 0 && r.k > 0 && r.g > 0.5 && r.g < 1.5 && r.travelH > 0; });
-  check(ids.length === 12 && okP && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
-    'routing: data/routing/params.json has all 12 reaches; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
+  const tooFast = ids.filter((id) => RF2.DIST[id] && P.reaches[id].travelH + 0.01 < RF2.DIST[id] / RF2.MAX_MPH);
+  check(ids.length === 28 && okP && !tooFast.length && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
+    'routing: data/routing/params.json has all ' + ids.length + ' reaches, none faster than ' + RF2.MAX_MPH + ' mph' + (tooFast.length ? ' (too fast: ' + tooFast.join(', ') + ')' : '') + '; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
   const mono = Object.keys(RTG.sites).every((s) => { const r = RTG.sites[s]; return r.h.length >= 5 && r.h.every((v, i) => !i || v >= r.h[i - 1]) && r.q.every((v, i) => !i || v > r.q[i - 1]); });
-  check(Object.keys(RTG.sites).length === 6 && mono && RO.stage('14166000', 6500, RTG) > RO.stage('14166000', 4000, RTG), 'routing: stage tables for the 6 river gauges (Eugene from routed flow), each rising with flow');
+  const nr = Object.keys(RTG.sites).length;
+  check(nr === 12 && RTG.sites['14191000'] && mono && RO.stage('14166000', 6500, RTG) > RO.stage('14166000', 4000, RTG), 'routing: stage tables for the ' + nr + ' river gauges (Eugene from routed flow, Salem…), each rising with flow');
   RO.setParams(P); RO.setRatings(RTG);
   const t0 = Date.UTC(2026, 11, 10, 20), d = RO.delta('DEX', 500, t0, 0), dc = RO.delta('LOP', -300, t0, 4);
-  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && d['14166000'].dq[47] === 500 && d['14152000'].dstage[47] > 0.1 && !d['14162500'] && dc['14166000'].dq[47] === -300,
+  const ds = RO.delta('DET', 400, t0, 0), dg = RO.delta('GPR', -300, t0, 6);
+  check(ds['14183000'].lagH < ds['14189000'].lagH && ds['14189000'].lagH < ds['14191000'].lagH && Math.abs(ds['14191000'].dq[47] - 400) <= 5 && !ds['14187500'] && dg['14187500'] && Math.abs(dg['14191000'].dq[47] + 300) <= 5 && !ds['14166000'],
+    'routing: Detroit (through Big Cliff) reaches Mehama in ' + ds['14183000'].lagH + ' h, Jefferson in ' + ds['14189000'].lagH + ' h and Salem in ' + ds['14191000'].lagH + ' h; Green Peter goes through Foster and Waterloo; neither touches Harrisburg');
+  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && d['14166000'].dq[47] === 500 && d['14152000'].dstage[47] > 0.1 && !d['14162500'] && dc['14166000'].dq[47] === -300 && d['14191000'] && d['14191000'].lagH > d['14166000'].lagH,
     'routing: +500 cfs at Dexter is half-way at Jasper in ' + d['14152000'].lagH + ' h (+' + d['14152000'].dstage[47] + ' ft) and at Harrisburg in ' + d['14166000'].lagH + ' h; Lookout Point changes pass through Dexter; the McKenzie is untouched');
   // Forward route: Dexter steps up 600 cfs at t0; Jasper's local inflow (observed − routed) is carried forward.
   const H1 = 3600e3, t = [], v = [], tj = [], vj = [];
@@ -2466,9 +2471,9 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const want = RO.rainCorrection(RN.sites['14152000'], vr, 24);
   check(b['14152000'].rain && !a['14152000'].rain && Math.abs(b['14152000'].q[23] - a['14152000'].q[23] - want) <= 1 && want > 0,
     'routing rain: 1.8 in over the 18 h around t0 adds +' + Math.round(want) + ' cfs at Jasper 24 h ahead (route with rain = route + the fitted correction)');
-  const better = ['14158050', '14165500', '14166000'].every((s) => [24, 48].every((h) => RN.sites[s].mae[h].rain < RN.sites[s].mae[h].persisted));
+  const better = ['14158050', '14165500', '14166000', '14189000', '14191000'].every((s) => [24, 48].every((h) => RN.sites[s].mae[h].rain < RN.sites[s].mae[h].persisted));
   const hb = RN.sites['14166000'].mae;
-  check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg and Harrisburg 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
+  check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg, Harrisburg, Jefferson and Salem 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
 }
 
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----

@@ -197,7 +197,8 @@
     var flow = {}, out = {}, k;
     Object.keys(releases || {}).forEach(function (key) {
       var site = RELEASE[key] || key;
-      flow[site] = hourly(releases[key], start, n);
+      var h = hourly(releases[key], start, n);
+      if (h.some(function (v) { return v != null; })) flow[site] = h;   // an input with no data at all counts as unknown
     });
     net.nodes.forEach(function (node) {
       // a gauge is routed only when all its inputs are known (else its flow would miss a river)
