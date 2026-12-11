@@ -31,10 +31,8 @@
   "band": true
  },
  "rain:Coast Fork / Row River": {
-  "active": true,
-  "at": 1796886027247,
-  "next24": 1,
-  "next72": 1.43
+  "active": false,
+  "at": 1796886027247
  },
  "rain:Long Tom": {
   "active": false,
@@ -47,10 +45,8 @@
   "next72": 2.07
  },
  "rain:Middle Fork Willamette": {
-  "active": true,
-  "at": 1796794224444,
-  "next24": 0,
-  "next72": 2.1
+  "active": false,
+  "at": 1796794224444
  },
  "rain:North Santiam": {
   "active": true,
