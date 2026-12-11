@@ -2685,6 +2685,29 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/git add data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
 }
 
+// ---- Site events to the phone (scripts/alerts-events.js; alerts.js; alerts.yml) ----
+{
+  const AE = require('./scripts/alerts-events.js'), AL = require('./scripts/alerts.js'), w = [];
+  const ec = AE.normalizeEvents({ watch: 'yes', kinds: { power: false, bogus: true } }, w);
+  check(ec.on && ec.alert && ec.watch === false && ec.kinds.power === false && ec.kinds.rain === true && w.length === 2 && AL.normalize({}).cfg.events.alert === true,
+    'events to phone: config events { on, alert, watch, kinds } — bad fields keep the default with a warning; alerts on by default, watch off');
+  const t = Date.UTC(2026, 11, 11, 20), snap = { at: t }, stub = () => [
+    { id: 'nws:on:Winter Storm Warning|Cascades of Lane County:1797010000000', kind: 'alert', level: 'alert', title: 'Winter Storm Warning', detail: 'Cascades of Lane County until Sat 4 PM' },
+    { id: 'rain:f24:CGR:2496', kind: 'rain', level: 'watch', title: 'Heavy rain ahead: Cougar', detail: '1.2 in next 24 h', entityId: 'cougar' },
+    { id: 'pw:new:eweb:9', kind: 'power', level: 'alert', title: 'Outage: 300 EWEB customers', detail: 'Springfield' },
+    { id: 'rel:LOP:1', kind: 'release', level: 'alert', title: 'x', detail: 'x' }];
+  const cfg = { site: 'https://x/', events: AE.normalizeEvents({}, []) };
+  const r1 = AE.evaluate(snap, snap, t, cfg, {}, cfg.site, stub), r2 = AE.evaluate(snap, snap, t, cfg, r1.sentKeys, cfg.site, stub);
+  const rw = AE.evaluate(snap, snap, t, { site: '', events: AE.normalizeEvents({ watch: true, kinds: { power: false } }, []) }, {}, '', stub);
+  check(r1.msgs.length === 2 && r1.msgs[0].priority === 5 && r1.msgs[0].key === 'event:nws:on:Winter Storm Warning|Cascades of Lane County:1797010000000' && r1.msgs[0].click === 'https://x/#/overview' && r2.msgs.length === 0 &&
+    rw.msgs.map((m) => m.key.split(':')[1]).join() === 'nws,rain' && rw.msgs[1].priority === 3 && rw.msgs[1].click === '#/overview/cougar' && AE.evaluate(null, snap, t, cfg, {}, '', stub).msgs.length === 0,
+    'events to phone: level alert events go out at high priority, once per event id (the page’s ids); watch events only when enabled; kinds can be switched off; release / net stay with the ntfy alerts; the first snapshot only seeds');
+  const st = { 'event:a': { at: t - 5 * 864e5 }, 'event:b': { at: t - 864e5 }, 'release:LOP': { at: 1 } };
+  check(AE.prune(st, t) === 1 && !st['event:a'] && st['event:b'] && st['release:LOP'], 'events to phone: sent event ids are kept 4 days in state.json');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8');
+  check(/actions\/cache@v4/.test(wf) && /path: \.cache\/events-snap\.json/.test(wf) && /restore-keys: events-snap-/.test(wf) && /^\.cache\/$/m.test(gi), 'events to phone: the previous snapshot lives in the Actions cache (.cache/, never committed)');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
