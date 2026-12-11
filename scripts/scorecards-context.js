@@ -23,6 +23,7 @@ const zlib = require('zlib');
 const C = require('../js/schedule-core.js');
 const EN = require('../js/schedule-engine.js');
 const D = require('../js/drawdown.js');
+const RA = require('../js/ramps.js');
 const MF = require('../js/minflows.js');
 const SS = require('../js/schedule-score.js');
 const WY = require('../js/wateryear.js');
@@ -58,76 +59,138 @@ function floorAt(code, t) {
 }
 function median(a) { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; }
 
-function benchmarkYear(y, inputs, card) {
+// Storage at an elevation, clamped to the elevation–storage table.
+function st(rt, e) { const lo = rt.elev(rt.storMin), hi = rt.elev(rt.storMax); return rt.stor(Math.max(lo, Math.min(hi, e))); }
+// Mean release over one day ramping from q0 toward the extreme (dir 'up': to cap; 'down': to floor) as fast as the
+// hourly limits in force allow (js/ramps.js; no published limit = immediate).
+function rampMean(code, q0, dir, t0, cap, floor, stage) {
+  let q = q0, s = 0;
+  for (let h = 0; h < 24; h++) {
+    const L = RA.ruleAt(code, t0) ? RA.limit(code, q, dir, t0 + h * HOUR, stage) : { cfs: null };
+    const step = L.cfs == null ? Infinity : L.cfs;
+    q = dir === 'up' ? Math.min(cap, q + step) : Math.max(floor, q - step);
+    s += q;
+  }
+  return s / 24;
+}
+
+/*
+ * Upper bounds (actual ≤ bound by construction: a day the actual met counts as feasible too; such days the bound model
+ * missed are reported as `outside`):
+ *   minimum  days the minimum could be released at all: storage above the bottom of the elevation–storage table (plus,
+ *            for a re-regulating dam, the upstream project's) and the day's inflow cover a day of the minimum;
+ *   pool     "reachable": days whose band (at 00:00) could be reached from the previous day's actual pool with one day of
+ *            releases between the slowest and fastest the hourly ramp limits allow from the previous release, within
+ *            0 … the outlet capacity (highest hourly release 2015–2026) and the minimum — per day, ignoring path dependence;
+ *   refill   the highest 15-May pool reachable releasing only the minimum from 1 Feb; score = actual storage gain since
+ *            1 Feb ÷ the bound's gain toward min(that pool, the rule curve), ≤ 1;
+ *   Salem / Albany  days the gauged flow plus what the projects above could have added in a day (ramp-limited, from
+ *            storage above the bottom of their tables) reaches the mainstem minimum.
+ * The engine replay with hindsight inflow is kept as `modelPlan` (a benchmark, not a ceiling).
+ */
+function benchmarkYear(y, inputs, card, caps) {
   const fx = FX.load(inputs), inp = BT.fromDoc(fx), a = SC.yearStart(y), end = fx.packed.end || fx.today;
   const dEnd = Math.min(end - 8 * DAY, SC.yearStart(y + 1) - DAY);
   const r = BT.replay(inp, { windows: [[a, dEnd]], perfectInflow: true, trace: true });
-  const sum = { projects: {}, basin: {} }, perDay = {};
+  const sum = { projects: {}, basin: {} }, perDay = {}, extra = {};   // extra[t0][code]: cfs a project could have added that day
+  const rts = {};
+  EN.ORDER.forEach((c) => { const x = inp.data[c]; try { rts[c] = x && x.rating ? D.makeRating(x.rating.xs, x.rating.ys) : null; } catch (e) { rts[c] = null; } });
+  const avail = (c, t) => { const x = inp.data[c], rt = rts[c], e = x ? BT.at(x.elev, t) : null; if (!rt || e == null) return 0; try { return Math.max(0, st(rt, e) - rt.storMin); } catch (er) { return 0; } };
   EN.ORDER.forEach((c) => {
-    const tr = r.trace && r.trace[c], x = inp.data[c], cp = card.projects[c];
+    const tr = r.trace && r.trace[c], x = inp.data[c], cp = card.projects[c], rt = rts[c];
     if (!tr || !tr.length || !x || !cp) return;
-    const band = inBandFn(c, x), power = !!C.POWER_POOL[c];
-    let n = 0, act = 0, ach = 0, both = 0, mN = 0, mAct = 0, mAch = 0; const missA = [], missS = [];
-    tr.forEach((d) => {
-      const t = d.t0 + 12 * HOUR, S = band(t, d.pool, d.q), A = band(t, d.actPool, d.actQ);
-      if (S && A) {
-        const bs = S.inBand, ba = A.inBand;
-        n++; if (ba) act++; if (bs) ach++; if (ba && bs) both++; missA.push(A.miss); missS.push(S.miss);
-        const k = d.t0; (perDay[k] = perDay[k] || { n: 0, sim: 0, act: 0 }); if (!power) { perDay[k].n++; if (bs) perDay[k].sim++; if (ba) perDay[k].act++; }
+    const band = inBandFn(c, x), power = !!C.POWER_POOL[c], cap = caps[c] || Infinity;
+    const rr = RA.RULES[c], gr = rr && rr.gage ? fx.gages[rr.gage] : null;
+    let stage = null; try { stage = gr ? D.stageFromRating(gr.xs, gr.ys, 0, rr.gage, 'USGS') : null; } catch (e) { stage = null; }
+    let n = 0, act = 0, mp = 0, bnd = 0, outP = 0, mN = 0, mAct = 0, mMp = 0, mB = 0, outM = 0; const missA = [], missM = [];
+    tr.forEach((d, i) => {
+      const t = d.t0 + 12 * HOUR, A = band(t, d.actPool, d.actQ), M = band(t, d.pool, d.q);
+      // Pool: reachable from yesterday's actual pool in one day?
+      if (A && i > 0 && rt) {
+        const p0 = tr[i - 1], e0 = p0.actPool, q0 = BT.at(x.out, p0.t0), I = BT.meanOver(x.inflow, p0.t0, p0.t0 + DAY);
+        if (e0 != null && q0 != null && I != null) {
+          n++; if (A.inBand) act++; if (M && M.inBand) mp++; missA.push(A.miss); if (M) missM.push(M.miss);
+          const fl = floorAt(c, p0.t0 + 12 * HOUR), S0 = st(rt, e0), canMin = S0 - rt.storMin + I * 24 * AF >= fl * 24 * AF;
+          const qHi = rampMean(c, q0, 'up', p0.t0, Math.max(cap, q0), 0, stage), qLo = rampMean(c, q0, 'down', p0.t0, cap, canMin ? Math.min(fl, q0) : 0, stage);
+          const eLo = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, S0 + (I - qHi) * 24 * AF))), eHi = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, S0 + (I - qLo) * 24 * AF)));
+          const g = C.governing(c, t, BT.at(x.rule, t), x.pub ? x.pub.at(t) : null, 'limit', d.actPool), bb = SS.bands(c, { rt, pool: d.actPool, release: d.actQ }), tol = bb.kind === 'power' ? 0 : bb.pool;
+          const lo = (g.band ? g.band[0] : g.v) - tol, hi = (g.band ? g.band[1] : g.v) + tol;
+          const ok = hi >= eLo - 1e-6 && lo <= eHi + 1e-6;
+          if (ok || A.inBand) bnd++; if (A.inBand && !ok) outP++;
+          const k = d.t0; (perDay[k] = perDay[k] || { n: 0, act: 0, bnd: 0 }); if (!power) { perDay[k].n++; if (A.inBand) perDay[k].act++; if (ok || A.inBand) perDay[k].bnd++; }
+          // What this project could have added to the river that day (for Salem / Albany).
+          (extra[p0.t0] = extra[p0.t0] || {})[c] = Math.max(0, Math.min(qHi - q0, (S0 - rt.storMin) / (24 * AF) + I - q0));
+        }
       }
+      // Minimum: could it be released at all?
       const mf = MF.projectMin(c, t, true);
-      if (mf && mf.cfs > 0 && d.actQ != null) { mN++; const s = Math.max(10, 0.02 * mf.cfs); if (d.actQ >= mf.cfs - s) mAct++; if (d.q >= mf.cfs - s) mAch++; }
+      if (mf && mf.cfs > 0 && d.actQ != null) {
+        mN++; const sl = Math.max(10, 0.02 * mf.cfs), met = d.actQ >= mf.cfs - sl;
+        const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY) || 0, up = EN.FEEDS[c] ? avail(EN.FEEDS[c], d.t0) : 0;
+        const can = avail(c, d.t0) + up + I * 24 * AF >= mf.cfs * 24 * AF;
+        if (met) mAct++; if (d.q >= mf.cfs - sl) mMp++; if (can || met) mB++; if (met && !can) outM++;
+      }
     });
-    // Physical bound: the highest pool reachable each day releasing only the minimum since 1 Jan with the inflow
-    // that came (no cap). A target above it was out of reach whatever the operation.
+    // Out-of-reach days (kept): highest pool reachable releasing only the minimum since 1 Jan.
     let reach = null;
-    if (!power && x.rating) {
+    if (!power && rt) {
       try {
-        const rt = D.makeRating(x.rating.xs, x.rating.ys), e0 = tr[0].actPool;
-        let S = e0 != null ? rt.stor(e0) : null, out = 0, okN = 0, inOk = 0;
+        let S = tr[0].actPool != null ? st(rt, tr[0].actPool) : null, out = 0, okN = 0, inOk = 0;
         tr.forEach((d) => {
           if (S == null) return;
           const t = d.t0 + 12 * HOUR, eMax = rt.elev(Math.min(rt.storMax, S)), g = C.governing(c, t, BT.at(x.rule, t), x.pub ? x.pub.at(t) : null, 'limit', d.actPool);
-          if (g && d.actPool != null) {
-            const lo = g.band ? g.band[0] : g.v, A = band(t, d.actPool, d.actQ);
-            if (lo > eMax + 0.5) out++; else { okN++; if (A && A.inBand) inOk++; }
-          }
+          if (g && d.actPool != null) { const lo = g.band ? g.band[0] : g.v, A = band(t, d.actPool, d.actQ); if (lo > eMax + 0.5) out++; else { okN++; if (A && A.inBand) inOk++; } }
           const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY);
           S = Math.max(rt.storMin, S + ((I == null ? 0 : I) - floorAt(c, t)) * 24 * AF);
         });
         reach = { daysOutOfReach: out, n: out + okN, inBandOnReachable: pct(inOk, okN) };
       } catch (e) { reach = null; }
     }
-    // Refill: storage on 15 May, actual vs the replay, above the year's lowest rule-curve storage.
+    // Refill bound: from 1 Feb, minimum releases only, to 15 May.
     let refill = null;
-    const may = tr.find((d) => SC.dayKey(d.t0).slice(5) === '05-15');
-    if (!power && may && x.rating && may.actPool != null) {
+    const f1 = tr.find((d) => SC.dayKey(d.t0).slice(5) === '02-01'), may = tr.find((d) => SC.dayKey(d.t0).slice(5) === '05-15');
+    if (!power && rt && f1 && may && f1.actPool != null && may.actPool != null) {
       try {
-        const rt = D.makeRating(x.rating.xs, x.rating.ys);
-        let lo = Infinity; tr.forEach((d) => { const v = BT.at(x.rule, d.t0); if (v != null) lo = Math.min(lo, v); });
-        const s0 = rt.stor(lo), sA = rt.stor(may.actPool), sS = rt.stor(may.pool);
-        refill = { actual: r2(may.actPool), achievable: r2(may.pool), score: sS > s0 + 1000 ? r2(clamp01((sA - s0) / (sS - s0))) : null };
+        let S = st(rt, f1.actPool);
+        tr.filter((d) => d.t0 >= f1.t0 && d.t0 < may.t0).forEach((d) => { const I = BT.meanOver(x.inflow, d.t0, d.t0 + DAY) || 0; S = Math.max(rt.storMin, Math.min(rt.storMax, S + (I - floorAt(c, d.t0 + 12 * HOUR)) * 24 * AF)); });
+        const s0 = st(rt, f1.actPool), sA = st(rt, may.actPool), rule = BT.at(x.rule, may.t0), sB = Math.max(S, sA);
+        // Goal: the governing target on 15 May (its lower edge for a band, e.g. Cougar's delayed refill to 1,571 ft).
+        const g = C.governing(c, may.t0 + 12 * HOUR, rule, x.pub ? x.pub.at(may.t0 + 12 * HOUR) : null, 'limit', may.actPool), tg = g ? (g.band ? g.band[0] : g.v) : rule;
+        const goal = Math.min(sB, tg != null ? st(rt, tg) : sB);
+        refill = { feb1: r2(f1.actPool), actual: r2(may.actPool), bound: r2(rt.elev(sB)), rule: r2(rule), target: r2(tg), modelPlan: r2(may.pool),
+          score: goal > s0 + 1000 ? r2(clamp01((sA - s0) / (goal - s0))) : (sA >= goal - 1000 ? 1 : null) };
       } catch (e) { refill = null; }
     }
-    // Pool score: how close to the target the pool stayed, vs the replay — (median miss achievable + 1 ft) ÷ (actual + 1 ft), ≤ 1.
-    const medA = median(missA), medS = median(missS);
     const sc = {
-      pool: medA != null && medS != null ? r2(clamp01((medS + 1) / (medA + 1))) : null,
+      pool: bnd ? r2(act / bnd) : null,
       refill: refill ? refill.score : null,
-      minimum: mN && mAch ? r2(Math.min(1, mAct / mAch)) : null,
+      minimum: mB ? r2(mAct / mB) : null,
       ramps: cp.ramps && !cp.ramps.unrestricted && cp.ramps.days != null ? r2(clamp01(1 - cp.ramps.days / RAMP_ZERO_DAYS)) : null,
       temp: cp.temp && cp.temp.met != null ? r2(cp.temp.met / 100) : null
     };
     let w = 0, s = 0; Object.keys(WEIGHTS).forEach((k) => { if (sc[k] != null) { w += WEIGHTS[k]; s += WEIGHTS[k] * sc[k]; } });
-    sum.projects[c] = { pool: { n, actual: pct(act, n), achievable: pct(ach, n), onAchievableDays: ach >= 10 ? pct(both, ach) : null, medianMissActual: r2(medA), medianMissAchievable: r2(medS) },
-      reach, refill, minimum: mN ? { n: mN, actual: pct(mAct, mN), achievable: pct(mAch, mN) } : null, scores: sc, composite: w ? Math.round(100 * s / w) : null };
+    sum.projects[c] = {
+      pool: { n, actual: pct(act, n), bound: pct(bnd, n), modelPlan: pct(mp, n), outside: outP, medianMissActual: r2(median(missA)), medianMissModelPlan: r2(median(missM)) },
+      reach, refill, minimum: mN ? { n: mN, actual: pct(mAct, mN), bound: pct(mB, mN), modelPlan: pct(mMp, mN), outside: outM } : null, scores: sc, composite: w ? Math.round(100 * s / w) : null };
   });
-  // Basin: days with every storage project in band (power pools excluded).
+  // Basin: all storage projects in band / reachable the same day; Salem / Albany bound.
   const days = Object.keys(perDay).map((k) => perDay[k]).filter((d) => d.n >= 9);
   const comps = Object.keys(sum.projects).map((c) => sum.projects[c].composite).filter((v) => v != null);
-  sum.basin = { days: days.length, allInBandActual: pct(days.filter((d) => d.act === d.n).length, days.length), allInBandAchievable: pct(days.filter((d) => d.sim === d.n).length, days.length),
-    meanInBandActual: days.length ? r1(days.reduce((q, d) => q + d.act / d.n, 0) / days.length * 100) : null, meanInBandAchievable: days.length ? r1(days.reduce((q, d) => q + d.sim / d.n, 0) / days.length * 100) : null,
-    salemAchievable: r.basin.salem.days ? r1(r.basin.salem.suggested * 100) : null, albanyAchievable: r.basin.albany.days ? r1(r.basin.albany.suggested * 100) : null,
+  const tier = card.basin.tier || 'mid', main = {};
+  ['salem', 'albany'].forEach((id) => {
+    const pt = EN.POINTS.filter((p) => p.id === id)[0], srs = inp.ms[id];
+    let n = 0, met = 0, b = 0, out = 0;
+    Object.keys(extra).map(Number).sort((u, v) => u - v).forEach((t0) => {
+      const mm = MF.mainstemMin(t0 + 12 * HOUR, tier), min = id === 'salem' ? mm.salemInst : mm.albany, q = srs ? BT.meanOver(srs, t0, t0 + DAY) : null;
+      if (min == null || q == null) return;
+      const add = pt.codes.reduce((acc, c) => acc + (extra[t0][EN.FEEDS[c] && extra[t0][EN.FEEDS[c]] != null ? EN.FEEDS[c] : c] || 0), 0);
+      n++; const ok = q >= min, can = q + add >= min; if (ok) met++; if (ok || can) b++; if (ok && !can) out++;
+    });
+    main[id] = { n, actual: pct(met, n), bound: pct(b, n), modelPlan: r.basin[id].days ? r1(r.basin[id].suggested * 100) : null };
+  });
+  sum.basin = { days: days.length, allInBandActual: pct(days.filter((d) => d.act === d.n).length, days.length), allReachable: pct(days.filter((d) => d.bnd === d.n).length, days.length),
+    meanInBandActual: days.length ? r1(days.reduce((q, d) => q + d.act / d.n, 0) / days.length * 100) : null, meanReachable: days.length ? r1(days.reduce((q, d) => q + d.bnd / d.n, 0) / days.length * 100) : null,
+    salem: main.salem, albany: main.albany,
     composite: comps.length ? Math.round(comps.reduce((q, v) => q + v, 0) / comps.length) : null, period: SC.dayKey(a) + ' to ' + SC.dayKey(dEnd) };
   return sum;
 }
@@ -213,19 +276,23 @@ function main() {
   if (!years.length) years = have;
   const cards = {};
   have.forEach((y) => { try { cards[y] = JSON.parse(fs.readFileSync(path.join(DIR, y + '.json'), 'utf8')); } catch (e) { /* no card */ } });
+  // Outlet capacity stand-in: each project's highest hourly release 2015–2026.
+  const caps = {};
+  Object.keys(cards).forEach((y) => Object.keys(cards[y].projects).forEach((c) => { const ph = cards[y].projects[c].peaks && cards[y].projects[c].peaks.releaseHour; if (ph && ph.cfs != null) caps[c] = Math.max(caps[c] || 0, ph.cfs); }));
   years.filter((y) => cards[y]).forEach((y) => {
-    const b = benchmarkYear(y, path.join(DIR, 'inputs', y + '.json.gz'), cards[y]);
+    const b = benchmarkYear(y, path.join(DIR, 'inputs', y + '.json.gz'), cards[y], caps);
     Object.keys(b.projects).forEach((c) => { cards[y].projects[c].benchmark = b.projects[c]; });
     cards[y].basin.benchmark = b.basin;
-    console.log(y + ' basin composite ' + b.basin.composite + ', all in band ' + b.basin.allInBandActual + '% (achievable ' + b.basin.allInBandAchievable + '%) | ' + Object.keys(b.projects).map((c) => c + ' ' + b.projects[c].composite + ' (band ' + b.projects[c].pool.actual + '/' + b.projects[c].pool.achievable + ')').join(' '));
+    console.log(y + ' basin ' + b.basin.composite + ', all in band ' + b.basin.allInBandActual + '% (all reachable ' + b.basin.allReachable + '%) Salem ' + b.basin.salem.actual + '/' + b.basin.salem.bound + ' Albany ' + b.basin.albany.actual + '/' + b.basin.albany.bound + ' | ' + Object.keys(b.projects).map((c) => c + ' ' + b.projects[c].composite + ' (' + b.projects[c].pool.actual + '/' + b.projects[c].pool.bound + ')').join(' '));
   });
   supplyContext(cards);
   Object.keys(cards).forEach((y) => {
     const d = cards[y];
-    d.notes = (d.notes || []).filter((n) => !/^Benchmark|^Composite|^Supply|^reach/.test(n)).concat([
-      'Benchmark (achievable): the schedule engine replayed each day with the inflow that actually came over the next 7 days (hindsight), today’s rules (minimums, ramps, Salem / Albany balance), from the actual pools on 1 Jan, its releases followed; 6-hour means; to 8 days before the year’s end. Not a true optimum: what a rule-following plan with perfect inflow foresight reaches. pool.onAchievableDays = share of the replay’s in-band days on which the actual pool was in band too (when the replay had ≥ 10 such days).',
-      'reach (physical bound): the highest pool reachable each day releasing only the minimum (for Lookout Point, Detroit, Green Peter: the minimum of the dam below) since 1 Jan with the inflow that came; daysOutOfReach = days the target (its lower edge) was more than 0.5 ft above it — out of reach whatever the operation; inBandOnReachable = days in band ÷ the other days.',
-      'Composite 0–100: weights pool ' + WEIGHTS.pool + ', refill ' + WEIGHTS.refill + ', minimum ' + WEIGHTS.minimum + ', ramps ' + WEIGHTS.ramps + ', temperature ' + WEIGHTS.temp + ' (missing ones dropped). pool = (median miss of the replay + 1 ft) ÷ (actual median miss + 1 ft), ≤ 1; refill = 15-May storage above the year’s lowest rule-curve storage, actual ÷ achievable (≤ 1); minimum = days met actual ÷ achievable (≤ 1); ramps = 1 − breach days ÷ ' + RAMP_ZERO_DAYS + '; temperature = share of days met.',
+    d.notes = (d.notes || []).filter((n) => !/^Benchmark|^Bounds|^Model plan|^Composite|^Supply|^reach/.test(n)).concat([
+      'Bounds (upper limits; actual ≤ bound always — a day the actual met counts as feasible, and `outside` counts those days the bound model itself missed): minimum = days the minimum could be released at all (storage above the bottom of the elevation–storage table, plus the upstream project’s for a re-regulating dam, plus the day’s inflow); pool “reachable” = days whose band at 00:00 could be reached from the previous day’s actual pool with one day of releases between the slowest and fastest the hourly ramp limits allow from the previous release (0 to the outlet capacity, taken as the highest hourly release 2015–2026; not below the minimum where it could be released) — per day, ignoring path dependence, so generous; refill bound = the highest 15-May pool reachable releasing only the minimum from 1 Feb; Salem / Albany = days the gauged flow plus what the projects above could have added within a day (ramp limits, storage) reaches the minimum. 6-hour means; to 8 days before the year’s end.',
+      'reach: the highest pool reachable each day releasing only the minimum (for Lookout Point, Detroit, Green Peter: the minimum of the dam below) since 1 Jan with the inflow that came; daysOutOfReach = days the target (its lower edge) was more than 0.5 ft above it — out of reach whatever the operation.',
+      'Model plan (benchmark, not a ceiling): the schedule engine replayed each day with the inflow that actually came over the next 7 days, today’s rules, from the actual pools on 1 Jan, its releases followed. USACE can do better than it.',
+      'Composite 0–100: weights pool ' + WEIGHTS.pool + ', refill ' + WEIGHTS.refill + ', minimum ' + WEIGHTS.minimum + ', ramps ' + WEIGHTS.ramps + ', temperature ' + WEIGHTS.temp + ' (missing ones dropped). pool = days in band ÷ reachable days; refill = actual storage gain 1 Feb – 15 May ÷ the bound’s gain toward min(bound, the governing target on 15 May), ≤ 1; minimum = days met ÷ days it could be met; ramps = 1 − breach days ÷ ' + RAMP_ZERO_DAYS + '; temperature = share of days met.',
       'Supply: the composite vs the other years of the same water-supply class (mean, rank) and vs a least-squares line on 15-May system storage across the years on file (expected; 12 years, a rough guide).'
     ]);
     fs.writeFileSync(path.join(DIR, y + '.json'), JSON.stringify(d) + '\n');
@@ -233,7 +300,7 @@ function main() {
   // index.json: add the composite to each summary row.
   try {
     const idx = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
-    Object.keys(idx.summary).forEach((y) => { const d = cards[y]; if (!d) return; idx.summary[y].composite = d.basin.benchmark ? d.basin.benchmark.composite : null; Object.keys(idx.summary[y].projects).forEach((c) => { const b = d.projects[c] && d.projects[c].benchmark; idx.summary[y].projects[c].composite = b ? b.composite : null; idx.summary[y].projects[c].poolAchievable = b ? b.pool.achievable : null; }); });
+    Object.keys(idx.summary).forEach((y) => { const d = cards[y]; if (!d) return; idx.summary[y].composite = d.basin.benchmark ? d.basin.benchmark.composite : null; Object.keys(idx.summary[y].projects).forEach((c) => { const b = d.projects[c] && d.projects[c].benchmark; idx.summary[y].projects[c].composite = b ? b.composite : null; idx.summary[y].projects[c].poolBound = b ? b.pool.bound : null; delete idx.summary[y].projects[c].poolAchievable; }); });
     fs.writeFileSync(path.join(DIR, 'index.json'), JSON.stringify(idx) + '\n');
   } catch (e) { /* no index */ }
   const proto = curvePrototype(have, ['DET', 'LOP', 'GPR', 'CGR', 'HCR', 'BLU']);
