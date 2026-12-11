@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- Weather v3 + home-map mockup (`claude/ui-weather-3`): scrub readout, AR as the continuous proxy, % rain panel; Overview `?map=geo` puts the geographic rain map and chart in place of the schematic. Mockup for owner review: the default is still the schematic.
+- Weather v3 (`claude/ui-weather-3`): scrub readout, AR as the continuous proxy, % rain panel. The home geographic-map mockup moved to `claude/ui-home-geomap`.
 - Weather run times / like-for-like was (`claude/ui-weather-runtime`, with claude/data-weather-runtime merged in): "Runs ECMWF 12Z · …", fetched with its age; "was" from the six-model archive over the same 6-h blocks; 72 h by model run from the archive history. Fallbacks: the inferred cycle, and the rain archive.
 - Site events on the Alerts page (`claude/ui-alerts-events`): the `events` block in alerts-config (on / alert / watch / six kinds; release / net rejected) and one row on the page. Pairs with claude/data-alerts-bridge.
 - Weather v2 (`claude/ui-weather-2`): one rain chart (in/hr + in total, ensemble band, earlier forecast dashed), snow level vs basin elevations, AR strip on the same axis, forecast-was tag + Δ prev column, model run / fetched / next line.

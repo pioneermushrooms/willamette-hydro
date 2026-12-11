@@ -799,32 +799,6 @@
     return d;
   }
 
-  // ---- Basin map: schematic (default) or geographic with 72 h rain (mockup; js/views/weather.js embed) ----
-  // Chosen with #/overview?map=geo (or map=schematic) and remembered; a link in the map heading switches.
-  var GEO_KEY = 'wvhd:map';
-  function geoOn() {
-    var m = /[?&]map=(geo|schematic)\b/.exec(location.hash);
-    if (m) { try { localStorage.setItem(GEO_KEY, m[1]); } catch (e) { /* not remembered */ } return m[1] === 'geo'; }
-    try { return localStorage.getItem(GEO_KEY) === 'geo'; } catch (e) { return false; }
-  }
-  function geoMap() {
-    var wrap = document.querySelector('#ws-map .map-wrap'), head = document.querySelector('#ws-map .ws-group-head'), on = geoOn();
-    if (!wrap || !head || !(H.views && H.views.weather && H.views.weather.embed)) return;
-    var tag = head.querySelector('.panel-tag'), sw = head.querySelector('[data-map-switch]');
-    if (!sw) { sw = document.createElement('button'); sw.type = 'button'; sw.className = 'map-switch'; sw.setAttribute('data-map-switch', ''); head.appendChild(sw);
-      sw.addEventListener('click', function () { try { localStorage.setItem(GEO_KEY, geoOn() ? 'schematic' : 'geo'); } catch (e) { /* not remembered */ } if (/[?&]map=/.test(location.hash) && history.replaceState) history.replaceState(null, '', location.hash.replace(/[?&]map=(geo|schematic)/, '')); geoMap(); }); }
-    sw.textContent = on ? 'Schematic' : 'Geographic + rain';
-    if (tag) tag.textContent = on ? 'GEOGRAPHIC · 72 H RAIN' : 'SCHEMATIC · NOT TO SCALE';
-    var svg = $('#basin-map'), lg = document.querySelector('#ws-map .map-legend'), gm = document.getElementById('geo-map');
-    if (svg) svg.style.display = on ? 'none' : '';
-    if (lg) lg.style.display = on ? 'none' : '';
-    wrap.classList.toggle('geo', on);
-    if (!on) { if (gm) gm.hidden = true; return; }
-    if (!gm) { gm = document.createElement('div'); gm.id = 'geo-map'; gm.className = 'geo-map'; wrap.appendChild(gm); }
-    gm.hidden = false;
-    H.views.weather.embed(gm, { onPick: function (id) { select(id, true); }, selId: state.selectedId });
-  }
-
   function renderMapBase() {
     var m = H.basinMap, svg = $('#basin-map'), s = '';
     svg.setAttribute('viewBox', m.viewBox.join(' '));
@@ -2029,7 +2003,6 @@
   function select(id, withChart, fromList) {
     if (!byId[id]) return;
     state.selectedId = id;
-    if (geoOn() && H.views && H.views.weather && H.views.weather.embedSelect) H.views.weather.embedSelect(id);
     document.querySelectorAll('.node, .ws-row').forEach(function (n) {
       var on = n.getAttribute('data-id') === id;
       n.classList.toggle('selected', on);
@@ -3541,7 +3514,6 @@
   setInterval(tickClock, 1000);
   setInterval(function () { if (state.snap && !state.fetching) renderAll(false); }, 60000);
   renderMapBase();
-  geoMap();
   bindCards();
   initStatusCards();
   if (H.notify) H.notify.init({ open: openEvent });

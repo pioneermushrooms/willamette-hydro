@@ -3169,18 +3169,6 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'weather v3: one scrub line across rain, rain share and AR with a readout (time, rain/hr, total, ensemble, earlier, snow level + % rain, AR level); AR drawn from the hourly proxy with weak / mod / strong lines; the elevation panel replaced by % of the basin getting rain');
 }
 
-// ---- Overview basin map: geographic + rain mockup (#/overview?map=geo; weather embed) ----
-{
-  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8');
-  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
-  const D = require('./js/data.js'), WV = require('./js/views/weather.js');
-  const damLL = /var DAM_LL = \{([^}]*)\}/.exec(ws)[1], codes = (damLL.match(/[A-Z]{3}:/g) || []).map((x) => x.slice(0, 3));
-  check(typeof WV.embed === 'function' && typeof WV.embedSelect === 'function' && D.projects.every((p) => codes.indexOf(p.code) >= 0) && D.stations.every((st) => new RegExp("'" + st.site + "'").test(/var GAUGE_LL = \{([^}]*)\}/.exec(ws)[1])) &&
-    /var GEO_KEY = 'wvhd:map';/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /H\.views\.weather\.embed\(gm, \{ onPick: function \(id\) \{ select\(id, true\); \}, selId: state\.selectedId \}\)/.test(app) &&
-    /if \(geoOn\(\) && H\.views && H\.views\.weather && H\.views\.weather\.embedSelect\) H\.views\.weather\.embedSelect\(id\);/.test(app) && /data-wx-pick="' \+ pr\.id/.test(ws) && /'GEOGRAPHIC · 72 H RAIN'/.test(app),
-    'overview map mockup: ?map=geo (remembered; a heading button switches back) puts the drainages shaded by 72 h rain and the selected basin\'s chart in place of the schematic; all 13 dams and the 7 gauges are clickable and select the board row; selecting a dam follows its basin');
-}
-
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
