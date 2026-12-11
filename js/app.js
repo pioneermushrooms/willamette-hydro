@@ -1220,7 +1220,7 @@
   function renderTabs() {
     var box = $('#ws-tabs');
     if (!box) return;
-    var sel = byId[state.selectedId], list = H.projects.slice();
+    var sel = byId[state.selectedId], list = H.boardProjects();
     if (sel && sel.kind !== 'reservoir') list.push(sel);
     setHTML(box, list.map(function (e) {
       var on = e.id === state.selectedId, st = statusOf(e);
@@ -1436,7 +1436,7 @@
   function renderList() {
     var none = '<span class="na">—</span>';
     if (state.snap) { loadOest(); loadTempTargets(); }
-    setHTML($('#res-list'), H.projects.map(function (p) {
+    setHTML($('#res-list'), H.boardProjects().map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn0 = d && H.latest(d.inflow), sm = smoothInflow(p, d), inn = sm || inn0;
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');

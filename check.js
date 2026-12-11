@@ -2453,6 +2453,91 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them');
 }
 
+// ---- What-if on Compare (js/whatif.js on js/routing.js; js/views/compare.js) ----
+{
+  const RO = require('./js/routing.js'), WI = require('./js/whatif.js'), RAm = require('./js/ramps.js'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  RO.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8'))); RO.setRatings(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'ratings.json'), 'utf8')));
+  const t = Date.UTC(2026, 11, 10, 22), hm = (x) => new Date(x).toISOString().slice(11, 16);
+  const r = WI.plan('DEX', 1640, '±', 500, t, null, { base: { '14152000': 2800 } }), j = r && r.sites['14152000'];
+  const rq = WI.plan('DEX', 1640, '=', 2140, t, null, {}), rl = WI.plan('LOP', 1640, '±', 500, t, null, {}), rc = WI.plan('CGR', 440, '±', -140, t, null, {}), rs = WI.plan('DET', 1400, '±', 500, t, null, {});
+  // ramped at the published limit: Dexter's gage limit through a stage model (0.1 ft/hr at night ~ a few hours)
+  const stg = RAm.stage({ xs: [1, 2, 3, 4, 5, 6], ys: [0, 500, 1200, 2100, 3200, 4500] }), rr = WI.plan('DEX', 1640, '±', 500, Date.UTC(2026, 11, 11, 10), stg, {});
+  const ln = WI.line(r, '14152000', 2800), lf = WI.line(r, '14152000', 4.6, true);
+  check(JSON.stringify(Object.keys(WI.OK).sort()) === '["BCL","BLU","CGR","COT","DET","DEX","DOR","FAL","FOS","GPR","LOP"]' && WI.OK.BCL === 'rough' && WI.rampCode('DET') === 'BCL' && WI.rampCode('GPR') === 'FOS' && WI.OK.CGR === 'rough' && WI.OK.BLU === 'rough' && WI.OK.COT === 'rough' && WI.OK.DOR === 'rough' && WI.OK.DEX === '' && WI.OK.FAL === '' && !('HCR' in WI.OK) && !('FRN' in WI.OK) && rs && rs.rough && Object.keys(rs.sites).indexOf('14191000') >= 0 &&
+    r.dq === 500 && rq.dq === 500 && rq.q1 === 2140 && rl.dq === 500 && Object.keys(rl.sites).join() === Object.keys(r.sites).join() && rc.rough && Object.keys(rc.sites)[0] === '14162500' &&
+    j && j.final === 500 && j.by > t && j.finalFt > 0.1 && j.finalFt < 0.6 && rr.rampH >= 7 && rr.rampH <= 48 &&
+    ln.t[0] === t && ln.v[0] === 2800 && ln.v[ln.v.length - 1] === 3300 && lf.v[lf.v.length - 1] > 4.6 &&
+    /^\+500 cfs · \+0\.\d\d ft by \d\d:\d\d$/.test(WI.note(j, hm)) && WI.note({ final: 500, finalFt: 0, by: t }, hm) === '+500 cfs by ' + hm(t),
+    'what-if: offered for the modelled dams (Middle Fork; Coast Fork, McKenzie and Santiam "rough", Detroit / Green Peter through Big Cliff / Foster; not Hills Creek or Fern Ridge; hidden when the routing tables fail to load); ± or = cfs, ramped at the published limits incl. the daily cap (Dexter +500 cfs ≈ a day at 0.5 ft/day), routed to the gauges below; note "+500 cfs · +0.31 ft by 16:00" — ' + WI.note(j, hm) + ', ramp ' + rr.rampH + ' h');
+  check(idx.indexOf('js/routing.js') > 0 && idx.indexOf('js/whatif.js') > idx.indexOf('js/routing.js') && idx.indexOf('js/whatif.js') < idx.indexOf('js/views/compare.js') &&
+    /wiOk = s\.kind === 'res' && H\.whatIf && H\.routing && !st\.wiNo && \(k in H\.whatIf\.OK\)/.test(cmp) && /data-cp-wi="' \+ k \+ '"/.test(cmp) && /data-cp-wi-x aria-label="Close what-if"/.test(cmp) &&
+    /'<path class="cp-wi" d="' \+ pathOf\(wl, x, y\) \+ '"\/>'/.test(cmp) && /n\.textContent = s && st\.wiR\.dq \? 'what-if ' \+ H\.whatIf\.note\(s, hmT\) \+ \(st\.wiR\.rough \? ' · rough' : ''\)/.test(cmp) &&
+    /off screen: /.test(cmp) && /H\.routing\.load\(\)\.then\(null, function \(\) \{ st\.wiNo = true;/.test(cmp) && /\.cp-wi \{ fill: none; stroke: #e070ff; stroke-width: 1\.4; stroke-dasharray: 5 4;/.test(css),
+    'what-if: one control row on the dam panel (± / =, cfs, start hour, ✕), one faint dashed line and one note per river panel below; gauges off screen listed in the row; not remembered');
+}
+
+// ---- Routing below the dams (js/routing.js, scripts/routing-fit.js -> data/routing/) ----
+{
+  const RO = require('./js/routing.js'), RF2 = require('./scripts/routing-fit.js'), rdir = path.join(__dirname, 'data', 'routing');
+  const P = JSON.parse(fs.readFileSync(path.join(rdir, 'params.json'), 'utf8')), RTG = JSON.parse(fs.readFileSync(path.join(rdir, 'ratings.json'), 'utf8')), V = JSON.parse(fs.readFileSync(path.join(rdir, 'validation.json'), 'utf8'));
+  const u = RO.kernel({ lag: 2.5, n: 2, k: 1.5, g: 0.9 }), tot = u.reduce((a, v) => a + v, 0), mtt = u.reduce((a, v, i) => a + v * (i + 0.5), 0) / tot;
+  check(Math.abs(tot - 0.9) < 1e-4 && Math.abs(mtt - (2.5 + 3 + 0.5)) < 0.05 && RO.kernel({ lag: 0, n: 0, k: 1 }).join() === '1',
+    'routing: a reach response (lag + n reservoirs of k h) carries the gain g and arrives on average lag + n·k h later');
+  const pp = { reaches: { 'a>b': { lag: 3, n: 2, k: 1, g: 1 } } }, flat = RO.routeArray('a>b', Array(60).fill(1000), pp);
+  check(flat.slice(30).every((v) => Math.abs(v - 1000) < 0.01) && flat[0] < 1, 'routing: a steady flow comes out unchanged once the reach has filled (no water lost or made)');
+  // Synthetic event: a 400 cfs step at the upstream gauge, the downstream gauge following 4 h later.
+  const xs = Array(200).fill(1500).map((v, i) => (i >= 80 ? 1900 : v)), ys = xs.map((v, i) => 3000 + (i >= 84 ? 400 : 0)), ev = RF2.findEvents({ up: xs, dn: ys }, 'up', 'dn', [], { reaches: { 'up>dn': { lag: 3, n: 0, k: 1, g: 1 } } });
+  const f = RF2.fit(ev.steps);
+  check(ev.steps.length === 1 && Math.abs(ev.steps[0].dq - 400) < 1 && Math.abs(f.travelH - 4.5) <= 1 && f.g === 1,
+    'routing fit: a clean 400 cfs release step is found and its 4 h travel time is recovered (fitted ' + f.travelH + ' h incl. the hourly half step)');
+  const ids = []; RO.NETWORK.nodes.forEach((n) => n.inputs.forEach((i) => ids.push(i + '>' + n.site)));
+  const okP = ids.every((id) => { const r = P.reaches[id]; return r && r.lag >= 0 && r.n >= 0 && r.k > 0 && r.g > 0.5 && r.g < 1.5 && r.travelH > 0; });
+  const tooFast = ids.filter((id) => RF2.DIST[id] && P.reaches[id].travelH + 0.01 < RF2.DIST[id] / RF2.MAX_MPH);
+  check(ids.length === 28 && okP && !tooFast.length && P.reaches['14150000>14152000'].travelH < 4 && P.reaches['14152000>14166000'].travelH > 5 && P.reaches['14152000>14166000'].travelH < 20 && P.events['14150000>14152000'].nTrain >= 20,
+    'routing: data/routing/params.json has all ' + ids.length + ' reaches, none faster than ' + RF2.MAX_MPH + ' mph' + (tooFast.length ? ' (too fast: ' + tooFast.join(', ') + ')' : '') + '; Dexter to Jasper ' + P.reaches['14150000>14152000'].travelH + ' h, Jasper to Harrisburg ' + P.reaches['14152000>14166000'].travelH + ' h (' + P.events['14150000>14152000'].nTrain + ' training steps below Dexter)');
+  const mono = Object.keys(RTG.sites).every((s) => { const r = RTG.sites[s]; return r.h.length >= 5 && r.h.every((v, i) => !i || v >= r.h[i - 1]) && r.q.every((v, i) => !i || v > r.q[i - 1]); });
+  const nr = Object.keys(RTG.sites).length;
+  check(nr === 12 && RTG.sites['14191000'] && mono && RO.stage('14166000', 6500, RTG) > RO.stage('14166000', 4000, RTG), 'routing: stage tables for the ' + nr + ' river gauges (Eugene from routed flow, Salem…), each rising with flow');
+  RO.setParams(P); RO.setRatings(RTG);
+  const t0 = Date.UTC(2026, 11, 10, 20), d = RO.delta('DEX', 500, t0, 0), dc = RO.delta('LOP', -300, t0, 4);
+  const ds = RO.delta('DET', 400, t0, 0), dg = RO.delta('GPR', -300, t0, 6);
+  check(ds['14183000'].lagH < ds['14189000'].lagH && ds['14189000'].lagH < ds['14191000'].lagH && Math.abs(ds['14191000'].dq[47] - 400) <= 5 && !ds['14187500'] && dg['14187500'] && Math.abs(dg['14191000'].dq[47] + 300) <= 5 && !ds['14166000'],
+    'routing: Detroit (through Big Cliff) reaches Mehama in ' + ds['14183000'].lagH + ' h, Jefferson in ' + ds['14189000'].lagH + ' h and Salem in ' + ds['14191000'].lagH + ' h; Green Peter goes through Foster and Waterloo; neither touches Harrisburg');
+  check(d['14152000'].lagH >= 1 && d['14152000'].lagH <= 4 && d['14166000'].lagH > d['14152000'].lagH + 4 && d['14166000'].dq[47] === 500 && d['14152000'].dstage[47] > 0.1 && !d['14162500'] && dc['14166000'].dq[47] === -300 && d['14191000'] && d['14191000'].lagH > d['14166000'].lagH,
+    'routing: +500 cfs at Dexter is half-way at Jasper in ' + d['14152000'].lagH + ' h (+' + d['14152000'].dstage[47] + ' ft) and at Harrisburg in ' + d['14166000'].lagH + ' h; Lookout Point changes pass through Dexter; the McKenzie is untouched');
+  // Forward route: Dexter steps up 600 cfs at t0; Jasper's local inflow (observed − routed) is carried forward.
+  const H1 = 3600e3, t = [], v = [], tj = [], vj = [];
+  for (let k = -72; k < 48; k++) { t.push(t0 + k * H1); v.push(k < 0 ? 2000 : 2600); if (k < 0) { tj.push(t0 + k * H1); vj.push(2300); } }
+  const fr = RO.route(null, { DEX: { t, v }, FAL: { t, v: v.map(() => 200) } }, t0, 48, { observed: { '14152000': { t: tj, v: vj } } });
+  check(fr['14152000'].local === 100 && Math.abs(fr['14152000'].q[0] - 2300) <= 5 && fr['14152000'].q[12] === 2900 && fr['14166000'] == null && fr['14158050'] == null,
+    'routing: a forward route keeps Jasper’s local inflow (+' + fr['14152000'].local + ' cfs) and adds the routed release step (2,300 → 2,900 cfs); gauges with an unknown input are left out');
+  const fw = V.forward, hb = fw.model['14166000'], jp = fw.model['14152000'];
+  check(hb.mae[6] < fw.persist['14166000'].mae[6] && jp.mae[24] < fw.persist['14152000'].mae[24] && hb.n > 1000 && V.events['14150000>14152000'].model.n >= 5,
+    'routing validation: over the held-out year the route beats persistence (Harrisburg 6 h MAE ' + hb.mae[6] + ' vs ' + fw.persist['14166000'].mae[6] + ' cfs; Jasper 24 h ' + jp.mae[24] + ' vs ' + fw.persist['14152000'].mae[24] + ')');
+}
+
+// ---- Routing: rain-scaled local inflow (scripts/routing-rain.js -> data/routing/rain.json) ----
+{
+  const RO = require('./js/routing.js'), RN = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'rain.json'), 'utf8'));
+  const P = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8'));
+  // 1 in of rain in the hour before t0 raises the rain-driven flow over the next hours, then it recedes.
+  const rain = Array(288).fill(0); rain[239] = 1;
+  const f6 = RO.rainFeature(rain, 6, 6), f48 = RO.rainFeature(rain, 48, 6), dry = RO.rainFeature(Array(288).fill(0), 24, 12);
+  check(f6 > 0 && f48 < f6 && dry === 0, 'routing rain: rain just before t0 raises the local flow over the next hours and then recedes; no rain, no change');
+  // route(…, { rain }) adds exactly the fitted correction at a gauge with a rain fit.
+  const H1 = 3600e3, t0 = Date.UTC(2026, 11, 10, 20), t = [], v = [], tr = [], vr = [], tj = [], vj = [];
+  for (let k = -240; k < 48; k++) { if (k >= -72) { t.push(t0 + k * H1); v.push(2000); } tr.push(t0 + k * H1); vr.push(k >= -12 && k < 6 ? 0.1 : 0); if (k < 0 && k >= -72) { tj.push(t0 + k * H1); vj.push(2300); } }
+  const rel = { DEX: { t, v }, FAL: { t, v: v.map(() => 200) } }, obs = { '14152000': { t: tj, v: vj } }, rr = { LOP: { t: tr, v: vr }, DEX: { t: tr, v: vr }, FAL: { t: tr, v: vr } };
+  const a = RO.route(null, rel, t0, 48, { observed: obs, params: P }), b = RO.route(null, rel, t0, 48, { observed: obs, params: P, rain: rr, rainParams: RN });
+  const want = RO.rainCorrection(RN.sites['14152000'], vr, 24);
+  check(b['14152000'].rain && !a['14152000'].rain && Math.abs(b['14152000'].q[23] - a['14152000'].q[23] - want) <= 1 && want > 0,
+    'routing rain: 1.8 in over the 18 h around t0 adds +' + Math.round(want) + ' cfs at Jasper 24 h ahead (route with rain = route + the fitted correction)');
+  const better = ['14158050', '14165500', '14166000', '14189000', '14191000'].every((s) => [24, 48].every((h) => RN.sites[s].mae[h].rain < RN.sites[s].mae[h].persisted));
+  const hb = RN.sites['14166000'].mae;
+  check(better && hb[48].n > 300, 'routing rain: cross-validated, rain-scaled local inflow beats persisted local at Eugene, Coburg, Harrisburg, Jefferson and Salem 24 and 48 h ahead (Harrisburg 48 h ' + hb[48].persisted + ' → ' + hb[48].rain + ' cfs)');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
@@ -2816,15 +2901,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alert settings: Pool forecast columns (on, within h, line / band, "~1.5 · 22%" from the forecast backtest, ≈ for the nearest run; Dexter / Big Cliff —) and one mainstem forecast row (on, days 1–10)');
 }
 
+// ---- Overview order (board rows and project tabs) ----
+{
+  const D = require('./js/data.js'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
+  check(D.boardProjects().map((p) => p.code).join(' ') === 'LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS' && D.boardProjects().length === D.projects.length &&
+    D.projects.map((p) => p.code).join() !== D.boardProjects().map((p) => p.code).join() && /list = H\.boardProjects\(\);/.test(app) && /setHTML\(\$\('#res-list'\), H\.boardProjects\(\)\.map/.test(app),
+    'overview: board rows and project tabs in the owner order LOP DEX HCR CGR FAL COT DOR BLU FRN GPR DET BCL FOS (other pages keep the basin order)');
+  check(/var DEFAULT = DAMS\.slice\(\);/.test(cmp) && /st\.sites = \[set\[0\]\];/.test(cmp), 'compare: first visit selects all dams; clearing a group with "All" keeps one site instead of re-filling the default');
+}
 // ---- Compare view (#/compare, js/views/compare.js) ----
 {
   const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const D = require('./js/data.js'), ctx = { HYDRO: { projects: D.projects, stations: D.stations }, Intl, Date, Math, JSON, Number, String, Object, Array, isFinite };
   ctx.self = ctx; vm.runInNewContext(src, ctx);
   const C = ctx.HYDRO.views.compare;
-  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'LOP,DET,JASPER' && C._readSites('#/compare', '["FOS","CGR"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'LOP,CGR,DET,GPR' &&
+  check(C && C._readSites('#/compare?s=det,LOP,JASPER,XYZ,DET', null).join() === 'LOP,DET,JASPER' && C._readSites('#/compare', '["FOS","CGR"]').join() === 'CGR,FOS' && C._readSites('', null).join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET,BCL,GPR,FOS' && C._readSites('', '[]').length === 13 &&
     C._readSites('#/compare?s=' + 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET'.toString(), null).length === 10 && Object.keys(C.SITES).length === 13 + D.stations.length,
-    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else LOP / CGR / DET / GPR, in group and basin order; 13 projects + river gauges offered');
+    'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else (first visit) all 13 dams and no river gauges, in group and basin order; 13 projects + river gauges offered');
   {
     const secs = C._sections(Object.keys(C.SITES));
     check(secs.map((g) => g.label).join() === 'Willamette,Santiam,Rivers' && secs[0].sites.join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN' && secs[1].sites.join() === 'DET,BCL,GPR,FOS' &&
