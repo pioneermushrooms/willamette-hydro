@@ -117,7 +117,7 @@
   var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
   function projRow(code) {
     var p = code === '*' ? null : proj(code), cells = '';
-    A.PROJECT_TYPES.forEach(function (t) {
+    A.PROJECT_TYPES.filter(function (t) { return COLS[t]; }).forEach(function (t) {
       if (t === 'poolfc' && p && A.NO_POOLFC.indexOf(code) >= 0) { cells += '<td colspan="' + (COLS[t].length + (st.fbt ? 1 : 0)) + '" class="al-na" title="Power pool: no forecast alert">—</td>'; return; }
       COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; });
       cells += t === 'poolfc' ? fcRateHTML(p ? code : '*') : rateHTML('project', p ? code : '*', t);
@@ -134,7 +134,7 @@
   function tables() {
     var pr = A.hasRates(st.bt, 'project'), ncol = 1;
     var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
-    A.PROJECT_TYPES.forEach(function (t) {
+    A.PROJECT_TYPES.filter(function (t) { return COLS[t]; }).forEach(function (t) {
       var fc = t === 'poolfc', n = COLS[t].length + ((fc ? st.fbt : pr) ? 1 : 0); ncol += n;
       h += '<th colspan="' + n + '" title="' + TYPE_HEAD[t][1] + '">' + TYPE_HEAD[t][0] + '</th>';
       h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] && !fc ? ' title="' + HTIP[f] + '"' : fc && f === 'hours' ? ' title="Forecast hours ahead"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : fc && f === 'hours' ? 'within h' : HEAD[f]) + '</th>'; }).join('') + (fc ? (st.fbt ? FC_TH : '') : pr ? RATE_TH : '');
