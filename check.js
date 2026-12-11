@@ -2502,6 +2502,14 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them');
 }
 
+// ---- What-if horizon: long enough for the slow mainstem (routing refit: Salem ~1.5 days to half-way) ----
+{
+  const RO = require('./js/routing.js'), WI = require('./js/whatif.js'), wsrc = fs.readFileSync(path.join(__dirname, 'js', 'whatif.js'), 'utf8');
+  RO.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8'))); RO.setRatings(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'ratings.json'), 'utf8')));
+  const t = Date.UTC(2026, 11, 10, 22), r = WI.plan('DEX', 1640, '±', 500, t, null, {}), sa = r && r.sites['14191000'];
+  check(/hours: o\.hours \|\| Math\.max\(96, rampH \+ 72\)/.test(wsrc) && sa && (sa.t[sa.t.length - 1] - t) / 36e5 >= 96 && Math.abs(sa.final - 500) < 25 && sa.by > t,
+    'what-if: routed at least 96 h (and 72 h past the ramp) so Salem reaches its full change before the "by" time is read');
+}
 // ---- What-if on Compare (js/whatif.js on js/routing.js; js/views/compare.js) ----
 {
   const RO = require('./js/routing.js'), WI = require('./js/whatif.js'), RAm = require('./js/ramps.js'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
