@@ -810,11 +810,11 @@
   var GEO_LBL = { LOP: [8, 12, 'start'], DEX: [-9, -7, 'end'], FAL: [8, -6, 'start'], BCL: [-9, -6, 'end'], DET: [9, 10, 'start'], GPR: [8, -7, 'start'], FOS: [-9, 12, 'end'],
     '14152000': [0, -10, 'middle'], '14157500': [-9, 10, 'end'], '14158050': [-9, 3, 'end'], '14165500': [8, -6, 'start'], '14166000': [-9, 3, 'end'], '14162500': [0, 15, 'middle'], '14163150': [0, -9, 'middle'] };
   // Gauges the board does not list (mainstem / Santiam downstream points, then the tributary gauges the routing reads):
-  // drawn small, with their latest flow (USGS, fetched for this map). Tributary positions are approximate.
+  // drawn small, with their latest flow (USGS, fetched for this map). Positions from data/geo/gauges.json once loaded.
   var GEO_DS = { '14170000': ['Monroe', 44.314, -123.297], '14171600': ['Corvallis', 44.566, -123.258], '14174000': ['Albany', 44.639, -123.106], '14191000': ['Salem', 44.944, -123.042],
     '14183000': ['Mehama', 44.789, -122.618], '14187500': ['Waterloo', 44.497, -122.823], '14189000': ['Jefferson', 44.715, -123.012],
     '14165000': ['Mohawk', 44.093, -122.957, 1], '14182500': ['L. N. Santiam', 44.792, -122.578, 1], '14188750': ['Crabtree Cr.', 44.660, -122.900, 1], '14188800': ['Thomas Cr.', 44.712, -122.765, 1],
-    '14171000': ['Marys', 44.526, -123.334, 1], '14173500': ['Calapooia', 44.621, -123.129, 1], '14190500': ['Luckiamute', 44.783, -123.234, 1] };
+    '14171000': ['Marys', 44.526, -123.334, 1], '14173500': ['Calapooia', 44.621, -123.129, 1], '14190500': ['Luckiamute', 44.783, -123.234, 1], '14187600': ['Lebanon canal', 44.515, -122.865, 1] };
   // Names for the headwater-only rivers (positions from data/geo/rivers.json labels).
   var GEO_HWNAME = { blue: 'BLUE R.', breit: 'BREITENBUSH', quartz: 'QUARTZVILLE CR.' };
   // River names: [label, lat, lon, angle°]
@@ -884,7 +884,7 @@
   function geoDraw() {
     var box = document.getElementById('geo-map');
     if (!box || box.hidden || !geo.rivers) return;
-    var feats = geo.rivers.features, hw = geo.hw && geo.hw.features ? geo.hw.features : [], pts = [];
+    var feats = geo.rivers.features, hw = (geo.hw && geo.hw.features ? geo.hw.features : []).concat(geo.trib && geo.trib.features ? geo.trib.features : []), pts = [];
     feats.concat(hw).forEach(function (f) { f.geometry.coordinates.forEach(function (c) { pts.push(c); }); });
     if (geo.basins) geo.basins.features.forEach(function (f) { (f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates)).forEach(function (r) { r.forEach(function (c) { pts.push(c); }); }); });
     var b = [Infinity, Infinity, -Infinity, -Infinity];
@@ -903,9 +903,10 @@
     var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
     var qc = function (q) { return q == null ? 'x' : q >= 8000 ? 4 : q >= 3000 ? 3 : q >= 1000 ? 2 : 1; };
     hw.forEach(function (f) {
-      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = l ? l.v : null;
+      // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
+      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
       var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), 1.6), false);
-      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to))) + (q != null ? ': ' + fmt(q, 0) + ' cfs inflow' : '') + '</title></path>';
+      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc(pr.name || ((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to)))) + (q != null ? ': ' + fmt(q, 0) + (pr.gauge ? ' cfs' : ' cfs inflow') : '') + '</title></path>';
     });
     (geo.rivers.labels || []).forEach(function (lb) { if (!GEO_HWNAME[lb.river]) return; var a = P(lb.lon, lb.lat); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + lb.angle + ') translate(0 -4)" text-anchor="middle">' + GEO_HWNAME[lb.river] + '</text>'; });
     // gauge labels: each takes the first side (right, left, above, below, corners) clear of markers and labels placed so far
@@ -1032,7 +1033,11 @@
     if (!geo.loading && H.weather && H.weather.pageData) {
       geo.loading = true;
       var get = function (u) { return H.http.fetchJson(u, {}, 15000, 1).then(null, function () { return null; }); };
-      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json')]).then(function (r) { geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geoDraw(); });
+      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json'), get('data/geo/tributaries.json'), get('data/geo/gauges.json')]).then(function (r) {
+        geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4];
+        var gg = r[5] && r[5].gauges; if (gg) Object.keys(GEO_DS).forEach(function (k) { if (gg[k]) { GEO_DS[k][1] = gg[k][0]; GEO_DS[k][2] = gg[k][1]; } });
+        geoDraw();
+      });
     }
     geoDraw();
   }

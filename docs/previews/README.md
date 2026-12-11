@@ -866,7 +866,7 @@ ratings, so judge the look, not the numbers.
   - River and flow-label colours are toned down (same bands).
   - River and basin outlines are simplified (Douglas–Peucker) and smoothed (Catmull–Rom).
   - The headwater stems above the dams come next, once data adds them.
-- `home-geomap4-desktop.png`, `home-geomap4-phone.png` (round 4):
+- `home-geomap5-desktop.png`, `home-geomap5-phone.png` (round 4):
   - The rivers above each dam (data/geo/headwaters.json) run into the reservoirs, styled by that dam's inflow; McKenzie above the South Fork is a neutral thin line.
-  - Every gauge the routing reads is on the map: board gauges carry their flow (Eugene its stage), downstream gauges are small, and tributary gauges (Mohawk, Little North Santiam, Crabtree, Thomas, Marys, Calapooia, Luckiamute) are smaller still. Tributary positions are approximate until data adds exact ones.
+  - Every gauge the routing reads is on the map: board gauges carry their flow (Eugene its stage), downstream gauges are small, and tributary gauges (Mohawk, Little North Santiam, Crabtree, Thomas, Marys, Calapooia, Luckiamute) are smaller still. Positions from data/geo/gauges.json; the tributaries' own rivers (data/geo/tributaries.json) are drawn by their gauge's flow, and the Lebanon canal (a diversion) is a point only.
   - Each gauge label takes the first side clear of markers, other labels and river names.

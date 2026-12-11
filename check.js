@@ -3322,12 +3322,12 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), RT = fs.readFileSync(path.join(__dirname, 'js', 'routing.js'), 'utf8');
   const hwj = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'headwaters.json'), 'utf8'));
   const sites = Object.keys(eval('(' + RT.slice(RT.indexOf('var SITES = ') + 12, RT.indexOf('};', RT.indexOf('var SITES = ')) + 1) + ')'));
-  const placed = sites.filter((k) => k === '14187600' || new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
+  const placed = sites.filter((k) => new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
   const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
-  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) &&
+  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\('data\/geo\/tributaries\.json'\), get\('data\/geo\/gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
     placed.length === sites.length && /var PL = geoPlace\(P, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /\(!dam && PL\.at\[geoKey\(e\)\]\)/.test(app) &&
     hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /gm-label .gm-dsq|<tspan class="gm-dsq">' \+ fmt\(gq\.v, 0\)/.test(app),
-    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; every gauge the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
+    'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (board gauges with their flow, Eugene its stage; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
