@@ -897,7 +897,7 @@
     if (geo.basins) geo.basins.features.slice().sort(function (x, y) { return geoArea(y) - geoArea(x); }).forEach(function (f) {
       var c = f.properties.code, v = t72[c] ? t72[c].t72 : null, on = selP && selP.code === c;
       var rings = f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates);
-      s += '<path class="gm-basin' + (on ? ' on' : '') + '" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), 2.2), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
+      s += '<path class="gm-basin' + (on ? ' on' : '') + '" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_BASIN), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
     });
     // above the dams: the rivers into each reservoir, styled by that dam's inflow (neutral where there is none)
     var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
@@ -905,8 +905,8 @@
     hw.forEach(function (f) {
       // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
       var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
-      var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), 1.6), false);
-      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc(pr.name || ((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to)))) + (q != null ? ': ' + fmt(q, 0) + (pr.gauge ? ' cfs' : ' cfs inflow') : '') + '</title></path>';
+      var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), false);
+      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" d="' + d + '" stroke-width="' + (q == null ? 1 : qw(q) * 0.8).toFixed(1) + '"><title>' + esc(pr.name || ((GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river) + ' into ' + (p ? p.name : geoName(pr.to)))) + (q != null ? ': ' + fmt(q, 0) + (pr.gauge ? ' cfs' : ' cfs inflow') : '') + '</title></path>' + geoAnt(d, q, geoRange(pr.gauge || 'in:' + pr.inflowOf, {}), qw(q) * 0.8);
     });
     (geo.rivers.labels || []).forEach(function (lb) { if (!GEO_HWNAME[lb.river]) return; var a = P(lb.lon, lb.lat); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + lb.angle + ') translate(0 -4)" text-anchor="middle">' + GEO_HWNAME[lb.river] + '</text>'; });
     // gauge labels: each takes the first side (right, left, above, below, corners) clear of markers and labels placed so far
@@ -914,12 +914,12 @@
     (geo.rivers.labels || []).forEach(function (lb) { if (GEO_HWNAME[lb.river]) names.push([P(lb.lon, lb.lat), lb.angle, GEO_HWNAME[lb.river], -4]); });
     var PL = geoPlace(P, all, names);
     // rivers, width and colour by flow; the measured flow on each segment
-    var memo = {}, labs = '';
+    var memo = {}, rmemo = {}, labs = '';
     feats.forEach(function (f) {
       var pr = f.properties, q = geoFlow(pr.from, memo), w = q == null ? 1.2 : Math.max(1.4, qw(q));
-      var sp = geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), 1.6), d = geoSmooth(sp, false);
+      var sp = geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), d = geoSmooth(sp, false);
       // the river's name along its longest segment, reading left to right
-      s += '<path class="gm-river gm-q' + qc(q) + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"><title>' + esc(geoName(pr.from) + ' → ' + geoName(pr.to)) + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></path>';
+      s += '<path class="gm-river gm-q' + qc(q) + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"><title>' + esc(geoName(pr.from) + ' → ' + geoName(pr.to)) + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></path>' + geoAnt(d, q, geoRange(pr.from, rmemo), w);
       var measured = /^\d{8}$/.test(pr.from) ? H.stations.some(function (x) { return x.site === pr.from; }) : /^[A-Z]{3}$/.test(pr.from);
       if (q != null && measured && f.geometry.coordinates.length > 1 && pr.km > 12) {
         // the flow on the segment's middle, unless a dam / gauge marker sits too close
@@ -937,6 +937,8 @@
       s += '<g class="gm-ds' + (g[3] ? ' trib' : '') + '"><circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0].toUpperCase()) + (q != null ? ' <tspan class="gm-dsq">' + fmt(q, 0) + '</tspan>' : '') + '</text><title>' + esc(g[0]) + ' (USGS ' + k + ')' + (q != null ? ': ' + fmt(q, 0) + ' cfs' : '') + '</title></g>';
     });
     (geo.rivers.confluences || []).forEach(function (cf) { var a = P(cf.lon, cf.lat); s += '<circle class="gm-conf" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="2.4"><title>' + esc(cf.name) + '</title></circle>'; });
+    // the board's overlay markers (fires, power outages) at their real positions; any outside the map are left off
+    s += geoHazards(P, b);
     // the schematic's dams and gauges (status, selection), placed geographically
     all.forEach(function (e) {
       var ll = GEO_LL[geoKey(e)]; if (!ll) return;
@@ -957,6 +959,58 @@
     var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || 'CGR';
     geo.lastCode = code;
     if (H.views && H.views.weather && H.views.weather.embedChart) H.views.weather.embedChart(box.querySelector('[data-gm-chart]'), code);
+  }
+  // Marching ants along a river in its flow direction. Speed: where the flow sits between the segment's historical
+  // low and high (log scale; data/geo/flowrange.json, else a generic 100–100,000 cfs): a crawl at the low, fast at the
+  // high. No flow, no ants (the line is dashed and still). prefers-reduced-motion stops them (css).
+  var GEO_TOL_RIVER = 3.2, GEO_TOL_BASIN = 4.5, GEO_RANGE0 = [100, 100000];
+  function geoRange(node, memo) {
+    if (memo[node] !== undefined) return memo[node];
+    memo[node] = null;
+    var R = geo.range && geo.range.ranges, r = R && R[node] ? R[node] : null;
+    if (!r && /^c:/.test(node) && geo.rivers) {
+      var lo = 0, hi = 0, ok = true, ins = geo.rivers.features.filter(function (f) { return f.properties.to === node; });
+      ins.forEach(function (f) { var x = geoRange(f.properties.from, memo); if (x) { lo += x[0]; hi += x[1]; } else ok = false; });
+      if (ins.length && ok) r = [lo, hi];
+    }
+    return (memo[node] = r);
+  }
+  function geoAntFrac(q, r) {
+    var lo = Math.max(1, (r || GEO_RANGE0)[0]), hi = Math.max(lo * 1.5, (r || GEO_RANGE0)[1]);
+    return Math.max(0, Math.min(1, (Math.log(Math.max(1, q)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))));
+  }
+  function geoAnt(d, q, r, w) {
+    if (q == null) return '';
+    var f = geoAntFrac(q, r), dur = 8 * Math.pow(0.6 / 8, f);      // 8 s per cycle at the low → 0.6 s at the high
+    return '<path class="gm-ant" d="' + d + '" stroke-width="' + Math.max(0.8, Math.min(2, w * 0.35)).toFixed(1) + '" style="animation-duration:' + dur.toFixed(2) + 's"/>';
+  }
+  // Fires and outages from the board's layers (state.mapLayers), projected geographically; tap / hover shows the tip.
+  function geoHazards(P, b) {
+    var ly = state.mapLayers || {}, s = '';
+    geo.hz = [];
+    HZ_ORDER.forEach(function (k) {
+      (ly[k] || []).forEach(function (it) {
+        if (it.lat == null || it.lon < b[0] || it.lon > b[2] || it.lat < b[1] || it.lat > b[3]) return;
+        var a = P(it.lon, it.lat), r = Math.max(3, Math.min(7, (it.r || 6) * 0.6)), i = geo.hz.length;
+        geo.hz.push(it);
+        s += '<g class="hz-mk gm-hz hz-' + k + (it.cls ? ' ' + it.cls : '') + '" data-gm-hz="' + i + '" tabindex="0" role="img" aria-label="' + esc(it.title + '. ' + it.lines.join('. ')) + '" transform="translate(' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ')">' + hzGlyph(k, r) + '</g>';
+      });
+    });
+    return s;
+  }
+  function geoHzTip(g, show) {
+    var tip = $('#map-tip'), box = document.getElementById('geo-map');
+    if (!tip || !box) return;
+    var it = g && geo.hz && geo.hz[+g.getAttribute('data-gm-hz')];
+    if (!show || !it) { tip.hidden = true; return; }
+    tip.innerHTML = '<b>' + esc(it.title) + '</b>' + it.lines.map(function (l) { return '<br>' + esc(l); }).join(''); tip.__html = null;
+    tip.hidden = false;
+    var wrap = tip.parentNode.getBoundingClientRect(), r = g.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = r.right - wrap.left + 6, top = r.top - wrap.top + r.height / 2 - th / 2;
+    if (left + tw > wrap.width - 4) left = r.left - wrap.left - 6 - tw;
+    if (left < 4) { left = r.left - wrap.left + r.width / 2 - tw / 2; top = r.bottom - wrap.top + 6; }
+    tip.style.left = Math.max(4, Math.min(wrap.width - tw - 4, left)) + 'px';
+    tip.style.top = Math.max(4, top) + 'px';
   }
   // Greedy label placement for the gauges (dam labels stay as set in GEO_LBL). Text boxes are estimated from the
   // character count (monospace). Returns { at: key -> [dx, dy, anchor], boxes: every marker and label box }.
@@ -1025,7 +1079,11 @@
     if (!on) { if (gm) gm.hidden = true; return; }
     if (!gm) {
       gm = document.createElement('div'); gm.id = 'geo-map'; gm.className = 'geo-map'; gm.innerHTML = '<div data-gm-map><p class="na">Loading map…</p></div><div class="gm-chart" data-gm-chart></div>'; wrap.appendChild(gm);
-      gm.addEventListener('click', function (ev) { var n = ev.target.closest && ev.target.closest('.gm-node'); if (n) select(n.getAttribute('data-id'), true, true); });
+      gm.addEventListener('click', function (ev) { var hz = ev.target.closest && ev.target.closest('.gm-hz'); geoHzTip(hz, !!hz); var n = ev.target.closest && ev.target.closest('.gm-node'); if (n) select(n.getAttribute('data-id'), true, true); });
+      gm.addEventListener('pointerover', function (ev) { if (ev.pointerType === 'touch') return; var hz = ev.target.closest && ev.target.closest('.gm-hz'); if (hz) geoHzTip(hz, true); });
+      gm.addEventListener('pointerout', function (ev) { if (ev.pointerType === 'touch') return; var hz = ev.target.closest && ev.target.closest('.gm-hz'); if (hz) geoHzTip(null, false); });
+      gm.addEventListener('focusin', function (ev) { var hz = ev.target.closest && ev.target.closest('.gm-hz'); if (hz) geoHzTip(hz, true); });
+      gm.addEventListener('focusout', function () { geoHzTip(null, false); });
       gm.addEventListener('keydown', function (ev) { var n = ev.target.closest && ev.target.closest('.gm-node'); if (n && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); select(n.getAttribute('data-id'), true, true); } });
     }
     gm.hidden = false;
@@ -1033,8 +1091,8 @@
     if (!geo.loading && H.weather && H.weather.pageData) {
       geo.loading = true;
       var get = function (u) { return H.http.fetchJson(u, {}, 15000, 1).then(null, function () { return null; }); };
-      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json'), get('data/geo/tributaries.json'), get('data/geo/gauges.json')]).then(function (r) {
-        geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4];
+      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json'), get('data/geo/tributaries.json'), get('data/geo/gauges.json'), get('data/geo/flowrange.json')]).then(function (r) {
+        geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4]; geo.range = r[6];
         var gg = r[5] && r[5].gauges; if (gg) Object.keys(GEO_DS).forEach(function (k) { if (gg[k]) { GEO_DS[k][1] = gg[k][0]; GEO_DS[k][2] = gg[k][1]; } });
         geoDraw();
       });
@@ -1215,6 +1273,7 @@
     // Outages under fires; within a layer the biggest first, so small ones stay visible on top.
     setHTML(el, HZ_ORDER.map(function (k) { hzItems[k] = []; return ly[k] && ly[k].length ? drawHazardMarkers(k, ly[k]) : ''; }).join(''));
     if (hzTip.key) showHzTip(hzTip.key, hzTip.pinned);
+    if (geoOn()) geoDraw();
   }
 
   function hzByKey(key) { var a = String(key).split(':'), list = hzItems[a[0]]; return list ? list[+a[1]] : null; }

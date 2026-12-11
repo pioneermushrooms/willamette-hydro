@@ -873,3 +873,7 @@ ratings, so judge the look, not the numbers.
   - The rivers above each dam (data/geo/headwaters.json) run into the reservoirs, styled by that dam's inflow; McKenzie above the South Fork is a neutral thin line.
   - Every gauge the routing reads is on the map: board gauges carry their flow (Eugene its stage), downstream gauges are small, and tributary gauges (Mohawk, Little North Santiam, Crabtree, Thomas, Marys, Calapooia, Luckiamute) are smaller still. Positions from data/geo/gauges.json; the tributaries' own rivers (data/geo/tributaries.json) are drawn by their gauge's flow, and the Lebanon canal (a diversion) is a point only.
   - Each gauge label takes the first side clear of markers, other labels and river names.
+- `home-geomap6-desktop.png`, `home-geomap6-phone.png`, `home-geomap6-ants.gif`, `home-geomap6-tip.png` (round 5):
+  - Marching ants run along every river in its flow direction. Their speed follows where the current flow sits between the segment's historical low and high, on a log scale: a crawl at the low, fast at the high. Rivers with no flow have none; under reduced motion they stay still. The range comes from data/geo/flowrange.json, with a generic 100–100,000 cfs until it lands.
+  - Rivers and basin outlines are simplified harder (tolerance 3.2 / 4.5 px), then smoothed.
+  - Fires and power outages (the schematic's overlays) sit at their real positions with the same tooltip. Markers outside the map are left off; the mock's "Far East" fire near Bend is dropped.
