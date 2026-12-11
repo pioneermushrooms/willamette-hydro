@@ -2559,3 +2559,12 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .fi-table tbody th .fi-jk { font-family: var(--sans); padding-left: 10px; }
 .fi-jk.fi-hi { color: var(--ok); } .fi-jk.fi-lo { color: var(--amber); }
 .fi-table td, .fi-table th { vertical-align: top; } .fi-table td.fi-mcell { vertical-align: middle; }
+.sc-table td small { display: block; font: 400 10.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.sc-table td.sc-score b { font-size: 15px; }
+.sc-table td.sc-score.sc-bad b, .sc-table td.sc-score.sc-bad small { color: var(--amber); }
+.sc-table td.sc-score.sc-good b, .sc-table td.sc-score.sc-good small { color: var(--ok); }
+.sc-ach { color: var(--muted); }
+.sc-table td.sc-bad .sc-ach { color: var(--amber-dim); }
+.sc-table small.sc-out { color: var(--stale); }
+.sc-basinrow th, .sc-basinrow td { border-bottom: 2px solid var(--line); background: var(--panel-2); }
+.sc-mains { text-align: left !important; } .sc-mains > span { margin-right: 14px; } .sc-mains .sc-bad { color: var(--amber); }

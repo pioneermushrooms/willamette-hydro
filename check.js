@@ -2857,6 +2857,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
 }
 
+// ---- Scorecard graded against what was achievable (benchmark / reach / supply from claude/schedule-scorecards) ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8');
+  const isShort = new Function('var SHORT = 0.75;\n' + scs.slice(scs.indexOf('  function isShort'), scs.indexOf('  function cell(c, code)')) + '\nreturn isShort;')();
+  check(isShort('pool', { v: 4.2, a: 12 }) && !isShort('pool', { v: 2.5, a: 2.2 }) && !isShort('pool', { v: 2.2, a: 3.6 }) && isShort('min', { v: 23.2, a: 55.7 }) && !isShort('min', { v: 53.5, a: 70.3 }) && !isShort('min', { v: 61.3, a: 68.6 }) &&
+    isShort('refill', { v: -10, score: 0.6 }) && !isShort('refill', { v: -10, score: 0.83 }) && !isShort('pool', null),
+    'scorecard: amber only when actual is well under achievable (under 75 % of it and ≥ 5 points short; refill by its score) — not on raw values');
+  const y21 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', '2021.json'), 'utf8'));
+  check(/Score<br>' \+ sparkBasin\(\)/.test(scs) && /scoreCell\(pp && pp\.benchmark, pp && pp\.supply\)/.test(scs) && /' vs expected'/.test(scs) && /out of reach ' \+ x\.out \+ ' d/.test(scs) &&
+    /class="sc-basinrow"/.test(scs) && /mainsCell\('Albany', bb\.albany, bbm\.albanyAchievable\)/.test(scs) && y21.basin.benchmark.composite != null && y21.projects.FOS.benchmark.pool.achievable != null && y21.projects.DET.benchmark.reach.daysOutOfReach > 0,
+    'scorecard: 0–100 score leads (vs years of the same water supply, else vs the storage-based expectation; basin sparkline), actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
