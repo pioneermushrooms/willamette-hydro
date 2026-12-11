@@ -53,7 +53,7 @@ if (require.main === module) (async () => {
   const feats = [];
   // Where the dam point snaps to a small side reach, the basin of the USGS gauge just below the dam (LOP and DEX share
   // 14150000: the area between them is small; DET's includes Big Cliff's few square miles).
-  const GAUGE = { LOP: '14150000', DEX: '14150000', DOR: '14155500', DET: '14181500', GPR: '14186200' };
+  const GAUGE = { LOP: '14150000', DEX: '14150000', DOR: '14155500', DET: '14181500', GPR: '14186200', FOS: '14187200' };   // FOS: its dam point is above the Middle Santiam arm
   for (const c of W.CODES) {
     try {
       if (GAUGE[c]) {
