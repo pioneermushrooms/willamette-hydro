@@ -2851,7 +2851,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -2972,7 +2972,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const doc = { through: '2025-10', missingMonths: [7], daily: [{ date: '2025-03-02', winterSteelhead: 3 }, { date: '2025-06-10', springChinook: 40 }, { date: '2025-11-01', springChinook: 9 }] };
   check(F._fosterTo(doc, 6).springChinook === 40 && F._fosterTo(doc, 6).winterSteelhead === 3 && !F._fosterTo(doc, 5).springChinook && F._fosterComplete(doc, 6) && !F._fosterComplete(doc, 8) && !F._fosterComplete(doc, 11),
     'fish: Foster to-month totals from the trap days; earlier years count only when their sheets reach the month with none missing');
-  check(/'schedule', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
+  check(/'scorecard', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
     'fish: #/fish route, "Fish" nav link, its section and script; reads data/fish/');
   const fsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8');
   check(/var ORDER = \['springChinook', 'fallChinook', 'coho', 'steelhead'\];/.test(fsrc) && /S\.species\[k \+ 'Jack'\]/.test(fsrc) && /title="Jacks: /.test(fsrc) &&
