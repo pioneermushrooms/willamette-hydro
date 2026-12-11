@@ -2568,3 +2568,6 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .sc-table small.sc-out { color: var(--stale); }
 .sc-basinrow th, .sc-basinrow td { border-bottom: 2px solid var(--line); background: var(--panel-2); }
 .sc-mains { text-align: left !important; } .sc-mains > span { margin-right: 14px; } .sc-mains .sc-bad { color: var(--amber); }
+.sc-table td.sc-score .sc-delta { font-size: 11px; color: var(--muted); }
+.sc-table td.sc-score.sc-bad .sc-delta { color: var(--amber); } .sc-table td.sc-score.sc-good .sc-delta { color: var(--ok); }
+.sc-table td.sc-score.sc-bad b, .sc-table td.sc-score.sc-good b { color: var(--text); }

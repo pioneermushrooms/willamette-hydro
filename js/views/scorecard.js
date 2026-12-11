@@ -79,6 +79,11 @@
   }
   function signed(n) { return n == null ? '' : (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n); }
   // Composite 0–100 and how it compares with the years of the same water-supply class. -> cell html.
+  // What the ± beside each score is measured against, named once in the column header.
+  function scoreVs(sup) {
+    if (!sup) return '';
+    return sup.classMean != null ? '± vs ' + esc(sup.class) + '-yr avg' : '± vs expected';
+  }
   // A score from the index summary: the basin's (code null) or a project's.
   function compOf(y, code) {
     var sy = st.idx && st.idx.summary[y];
@@ -90,10 +95,10 @@
     if (!bm || bm.composite == null) return '<td class="num na">—</td>';
     var byClass = sup && sup.classMean != null, d = sup ? (byClass ? sup.vsClass : sup.vsExpected) : null;
     var bad = d != null && d <= -5, good = d != null && d >= 5;
-    var sub = !sup ? '' : byClass ? esc(sup.class) + '-yr avg ' + sup.classMean : sup.expected != null ? 'expected ' + sup.expected : '';
+    var sub = d == null ? '' : signed(d);   // the comparison is named once, in the column header
     var tip = !sup ? '' : (byClass ? signed(d) + ' vs the average of the other ' + sup.class + ' years · rank ' + sup.rank + '\n' : 'Only ' + sup.class + ' year: expected from May 15 storage ' + sup.expected + ' (' + signed(d) + ')\n') +
       sup.class.charAt(0).toUpperCase() + sup.class.slice(1) + ' years: ' + (sup.classYears || []).map(function (y) { var v = y === st.year ? bm.composite : compOf(y, code); return y + ' ' + (v == null ? '—' : v); }).join(' · ');
-    return '<td class="num mono sc-score' + (bad ? ' sc-bad' : good ? ' sc-good' : '') + '" title="' + esc(tip) + '"><b>' + bm.composite + '</b><small>' + sub + '</small></td>';
+    return '<td class="num mono sc-score' + (bad ? ' sc-bad' : good ? ' sc-good' : '') + '" title="' + esc(tip) + '"><b>' + bm.composite + '</b>' + (sub ? ' <span class="sc-delta">' + sub + '</span>' : '') + '</td>';
   }
   // Salem / Albany: minimum met, actual / possible (amber 5 points or more short).
   function mainsCell(lab, m) {
@@ -173,7 +178,7 @@
     h += '<p class="sc-cap">' + st.year + (doc && doc.period ? ' · ' + esc(doc.period) : '') + (s.days ? ' · ' + s.days + ' days' : '') +
       (s.designation ? ' · water supply <b class="' + (DRY[s.designation] ? 'sc-bad' : '') + '">' + esc(s.designation) + '</b>' : '') +
       ' · <span class="hint">actual / reachable; amber: well under what was possible (ramps, temp: worst third of own years)</span></p>';
-    h += '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>Project</th><th class="num" title="0–100: each metric as a share of what was possible, weighted; compared with years of the same water supply">Score<br>' + sparkBasin() + '</th>' + COLS.map(function (c) {
+    h += '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>Project</th><th class="num" title="0–100: each metric as a share of what was possible, weighted. ± vs the average of the other years with the same water supply (or, for the only such year, the score expected from May 15 storage)">Score <span class="hint">' + scoreVs(bb && bb.supply) + '</span><br>' + sparkBasin() + '</th>' + COLS.map(function (c) {
       return '<th class="num" title="' + esc(c.tip + (c.better ? (c.better === 'hi' ? ' (higher is better)' : ' (lower is better)') : '')) + '">' + c.lab + (c.unit ? ' <span class="hint">' + c.unit + '</span>' : '') +
         (c.ach ? '<br><span class="hint">' + (c.k === 'refill' ? 'pool · % of possible' : c.k === 'pool' ? 'actual / reachable' : 'actual / possible') + '</span>' : c.k === 'peak' ? '' : '<br>' + spark(c.k)) + '</th>';
     }).join('') + '</tr></thead><tbody>';
