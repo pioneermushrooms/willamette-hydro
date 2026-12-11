@@ -1,9 +1,33 @@
 {
- "fetchedAt": "2026-12-11T17:57:29.323Z",
+ "fetchedAt": "2026-12-11T21:30:48.547Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 251,
+ "rowsParsed": 250,
  "errors": [],
  "items": [
+  {
+   "table": "Customer Service Interruptions",
+   "name": "Oakridge: Lane Elec Coop 115kV Feeder 1",
+   "kv": 115,
+   "out": "2026-12-10T17:42:00.000Z",
+   "in": "2026-12-10T21:43:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236354"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Hills Creek-Oakridge section of Hills Creek-Lookout Point No 1 115kV line",
+   "kv": 115,
+   "out": "2026-12-10T17:42:00.000Z",
+   "in": "2026-12-10T21:43:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236355"
+  },
   {
    "table": "Transmission Line Interruptions",
    "name": "Grand Coulee-Nilles Corner section of Grand Coulee-Foster Creek No 1 115kV line",
@@ -51,42 +75,6 @@
    "cause": "Urgent",
    "district": "EUG",
    "id": "236303"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Danebo-Prairie (EWEB) 115kV line",
-   "kv": 115,
-   "out": "2026-12-02T15:57:00.000Z",
-   "in": "2026-12-03T18:31:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Maintenance",
-   "district": "EUG",
-   "id": "236270"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Jefferson-Westmoreland 115kV line",
-   "kv": 115,
-   "out": "2026-12-02T01:13:00.000Z",
-   "in": "2026-12-03T21:28:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Forced",
-   "district": "EUG",
-   "id": "236264"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Jefferson-Monroe (EWEB) 115kV line",
-   "kv": 115,
-   "out": "2026-12-02T01:12:00.000Z",
-   "in": "2026-12-03T21:27:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Forced",
-   "district": "EUG",
-   "id": "236263"
   },
   {
    "table": "Transmission Line Interruptions",
