@@ -1,0 +1,179 @@
+/*
+ * Sudden-change alerts, run by scripts/alerts.js evaluate() (owner: "I just need the alert as soon as it occurs … no
+ * need for a constant alert for net difference"). Two kinds per project, each sent once per event:
+ *
+ *   surge  inflow jumps above its recent baseline by ≥ cfs (and ≥ frac × baseline). Baseline = the higher of the median
+ *          of the readings 2–6 h back and the median of the readings 23–25 h back (the same hour yesterday: USACE's
+ *          computed inflow at the peaking plants swings with the daily peaking; a daily swing is not a surge). Below a
+ *          dam that is fed by another (LOP ← HCR, DEX ← LOP, BCL ← DET, FOS ← GPR) the upstream release (6-h mean an hour earlier, as
+ *          USACE's 6-h computed inflow) is taken off first, so an upstream release change is not a surge (the release
+ *          alerts cover it). Re-armed when the inflow is back within cfs / 2 of the baseline, ≥ quietHours after the
+ *          alert. With basin rain over the last 12 h known (live runs) and under rainIn, the jump is sent as a suspect
+ *          gage reading instead. In a storm several dams surge within hours: only the first rings; surges in the next
+ *          STORM_HOURS arrive silently (ntfy priority 2).
+ *   gage   a reading that cannot be right: inflow (or release) at or below −negCfs where its 6-h median was ≥ negCfs / 2
+ *          ("Hills Creek inflow suspect: 450 → −100 cfs in 1 h (gage?)"; re-armed at ≥ 0), or the same value for
+ *          flatHours (re-armed when it changes). Missing data for gapHours is collected over all projects into one
+ *          message (key 'gap'; a USACE outage is one alert, not 13).
+ *
+ * Inputs (scripts/alerts.js): inflow / release { CODE: {t, v} } (15-min USACE values, ≥ 26 h), upstream { CODE: {t, v} }
+ * (the feeding dam's release), rainPast { CODE: inches in the last 12 h } (optional). Pure: state is changed in place
+ * on the copy evaluate() passes.
+ */
+'use strict';
+
+const HOUR = 3600e3;
+const STORM_HOURS = 6;
+const UP_LAG = 1;   // h: the release shows in the computed inflow below about an hour later (year replay: DEX / BCL / FOS quietest at 1 h)
+const UPSTREAM = { LOP: 'HCR', DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
+const fmt = (v) => Math.round(v).toLocaleString('en-US');
+const sgn = (v) => (v < 0 ? '−' : '') + fmt(Math.abs(v));
+
+function median(a) {
+  const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+// Value of {t, v} at time t: the last reading at or before t, no older than maxAge (default 75 min). Index-hinted.
+function at(s, t, maxAge) {
+  if (!s || !s.t || !s.t.length) return null;
+  let lo = 0, hi = s.t.length - 1;
+  if (s.t[0] > t) return null;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s.t[m] <= t) lo = m; else hi = m - 1; }
+  return t - s.t[lo] <= (maxAge || 75 * 60e3) && s.v[lo] != null && isFinite(s.v[lo]) ? s.v[lo] : null;
+}
+// Mean of a {t, v} series over (t − hours, t] (null when fewer than 3 readings).
+function meanOver(s, t, hours) {
+  if (!s || !s.t) return null;
+  let sum = 0, n = 0;
+  for (let i = s.t.length - 1; i >= 0 && s.t[i] > t - hours * HOUR; i--) if (s.t[i] <= t && s.v[i] != null && isFinite(s.v[i])) { sum += s.v[i]; n++; }
+  return n >= 3 ? sum / n : null;
+}
+// Inflow less the feeding dam's release (6-h mean). Readings without an upstream value are left out.
+function localSeries(inS, upS) {
+  if (!upS) return inS;
+  const out = { t: [], v: [] };
+  inS.t.forEach((t, i) => { const u = meanOver(upS, t - UP_LAG * HOUR, 6); if (u != null && inS.v[i] != null) { out.t.push(t); out.v.push(inS.v[i] - u); } });
+  return out;
+}
+// Baseline at time t: max(median 2–6 h back, median 23–25 h back). Null when the recent median is missing.
+function baseline(s, t) {
+  const b6 = median([2, 3, 4, 5, 6].map((h) => at(s, t - h * HOUR)));
+  if (b6 == null) return null;
+  const y = median([23, 24, 25].map((h) => at(s, t - h * HOUR)));
+  return y == null ? b6 : Math.max(b6, y);
+}
+
+/*
+ * Surge state machine over the readings of s newer than st.t (at most the last 3 h). Returns the alert
+ * { t, v, base, onset, d } or null; updates st. onset = the first reading in the rise at ≥ 25 % of the threshold.
+ */
+function surgeStep(s, e, st) {
+  let hit = null;
+  for (let i = 0; i < s.t.length; i++) {
+    const t = s.t[i], v = s.v[i];
+    if (t <= (st.t || 0) || t < s.t[s.t.length - 1] - 3 * HOUR || v == null) continue;
+    st.t = t;
+    const b = baseline(s, t);
+    if (b == null) continue;
+    const thr = Math.max(e.cfs, e.frac * Math.abs(b));
+    if (st.active) { if (v - b < thr / 2 && t - st.at >= e.quietHours * HOUR) st.active = false; continue; }
+    if (v - b >= thr) {
+      let o = i;
+      while (o > 0 && s.t[i] - s.t[o - 1] <= 6 * HOUR && s.v[o - 1] != null && s.v[o - 1] - b >= 0.25 * thr) o--;
+      hit = { t, v, base: b, onset: s.t[o], d: v - b };
+      Object.assign(st, { active: true, at: t, onset: s.t[o], base: Math.round(b), v: Math.round(v) });
+    }
+  }
+  return hit;
+}
+
+// Reading ≤ −negCfs where the 6-h median was ≥ negCfs / 2 (clearly positive); re-armed at ≥ 0. Returns { t, from, v,
+// mins } or null: from = the reading 1 h before when it was ≥ 0 (mins 60), else the 6-h median (mins null).
+function negStep(s, e, st) {
+  let hit = null;
+  for (let i = 0; i < s.t.length; i++) {
+    const t = s.t[i], v = s.v[i];
+    if (t <= (st.t || 0) || t < s.t[s.t.length - 1] - 3 * HOUR || v == null) continue;
+    st.t = t;
+    if (st.active) { if (v >= 0) st.active = false; continue; }
+    const b = median([1, 2, 3, 4, 5, 6].map((h) => at(s, t - h * HOUR)));
+    if (v <= -e.negCfs && b != null && b >= e.negCfs / 2) {
+      const from = at(s, t - HOUR, 30 * 60e3), ok = from != null && from >= 0;
+      hit = { t, v, from: ok ? from : b, mins: ok ? 60 : null };
+      Object.assign(st, { active: true, at: t, v: Math.round(v) });
+    }
+  }
+  return hit;
+}
+
+// The last reading unchanged for ≥ flatHours (≥ 4 readings). Returns { since, v } or null.
+function flatRun(s, hours) {
+  const n = s && s.t ? s.t.length : 0;
+  if (n < 4) return null;
+  const v = s.v[n - 1];
+  let i = n - 1;
+  while (i > 0 && s.v[i - 1] === v) i--;
+  return v != null && s.t[n - 1] - s.t[i] >= hours * HOUR && n - i >= 4 ? { since: s.t[i], v } : null;
+}
+
+/*
+ * The sudden-change alerts due now. eff(type, code) → settings; nm(code) → name; link(code) → click URL; hhmm(t).
+ * Returns msgs; state (evaluate()'s copy) is updated in place.
+ */
+function evaluate(inputs, state, now, eff, nm, link, hhmm) {
+  const msgs = [], gaps = [];
+  const codes = Object.keys(Object.assign({}, inputs.inflow, inputs.release)).sort();
+  codes.forEach((code) => {
+    const es = eff('surge', code), eg = eff('gage', code), inS = inputs.inflow && inputs.inflow[code];
+    if (es.on && inS && inS.t && inS.t.length) {
+      const up = UPSTREAM[code], loc = up ? localSeries(inS, inputs.upstream && inputs.upstream[code]) : inS;
+      const key = 'surge:' + code, st = Object.assign({}, state[key]), h = (!up || (inputs.upstream && inputs.upstream[code])) ? surgeStep(loc, es, st) : null;
+      state[key] = st;
+      if (h) {
+        const rp = inputs.rainPast && inputs.rainPast[code], dry = rp != null && rp < es.rainIn, mins = Math.round((h.t - h.onset) / 60e3);
+        const span = mins >= 60 ? (mins / 60).toFixed(mins % 60 ? 1 : 0) + ' h' : Math.max(15, mins) + ' min';
+        const what = up ? 'local inflow' : 'inflow';
+        msgs.push(dry
+          ? { key, kind: 'gage', title: nm(code) + ' ' + what + ' suspect', message: nm(code) + ' ' + what + ' suspect: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' cfs in ' + span + ', no rain (gage?) · ' + hhmm(h.t), click: link(code), tags: ['grey_question'], priority: 3 }
+          : { key, kind: 'surge', title: nm(code) + ' inflow surge', message: nm(code) + ' ' + what + ' up ' + fmt(h.d) + ' cfs: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' in ' + span + (up ? ' (less ' + nm(up) + ' release)' : '') + ' · ' + hhmm(h.t), click: link(code), tags: ['ocean'], priority: 4 });
+      }
+    }
+    if (!eg.on) return;
+    const key = 'gage:' + code, st = Object.assign({}, state[key]), parts = [];
+    [['inflow', inS], ['release', inputs.release && inputs.release[code]]].forEach(([what, s]) => {
+      if (!s || !s.t || !s.t.length) return;
+      const ns = Object.assign({}, st[what]), h = negStep(s, eg, ns);
+      st[what] = ns;
+      if (h) parts.push(what + ' ' + sgn(h.from) + ' → ' + sgn(h.v) + ' cfs' + (h.mins ? ' in 1 h' : ' (vs its 6-h median)'));
+    });
+    if (inS && inS.t && inS.t.length) {
+      const f = flatRun(inS, eg.flatHours);
+      if (f && !st.flat) { parts.push('inflow stuck at ' + sgn(f.v) + ' cfs since ' + hhmm(f.since)); st.flat = true; }
+      else if (!f) st.flat = false;
+      const last = inS.t[inS.t.length - 1];
+      if (now - last >= eg.gapHours * HOUR) gaps.push({ code, last });
+    } else if (inS && inS.t) gaps.push({ code, last: null });   // fetched, nothing in the window
+    state[key] = st;
+    if (parts.length) msgs.push({ key, kind: 'gage', title: nm(code) + ' ' + parts[0].split(' ')[0] + ' suspect', message: nm(code) + ' ' + parts.join('; ') + ' (gage?)', click: link(code), tags: ['grey_question'], priority: 3 });
+  });
+  // Storms raise several dams within hours: the first surge rings (priority 4); surges within STORM_HOURS after a
+  // ringing one arrive silently (priority 2), still one message each.
+  msgs.filter((m) => m.kind === 'surge').forEach((m) => {
+    const L = state.surgeLoud;
+    if (L && now - L.at < STORM_HOURS * HOUR) { m.priority = 2; m.title += ' (also)'; } else state.surgeLoud = { at: now, code: m.key.slice(6) };
+  });
+  // Missing inflow: one message for all projects newly out; a project re-arms when its data returns.
+  const was = (state.gap && state.gap.codes) || [], now0 = gaps.map((g) => g.code), fresh = gaps.filter((g) => was.indexOf(g.code) < 0);
+  if (fresh.length) {
+    const lastT = fresh.map((g) => g.last).filter((x) => x != null), since = lastT.length ? ' since ' + hhmm(Math.max.apply(null, lastT)) : '';
+    msgs.push({ key: 'gap', kind: 'gage', title: fresh.length >= 3 ? 'USACE data stalled' : nm(fresh[0].code) + ' inflow missing',
+      message: (fresh.length >= 3 ? 'No inflow update' + since + ' at ' + fresh.length + ' projects: ' + fresh.map((g) => g.code).join(', ') : fresh.map((g) => nm(g.code)).join(', ') + ': no inflow update' + since) + ' (data feed?)',
+      click: link(fresh[0].code), tags: ['grey_question'], priority: 2 });
+  }
+  if (fresh.length || was.length !== now0.length || was.some((c) => now0.indexOf(c) < 0)) state.gap = { codes: now0.sort(), at: fresh.length ? now : (state.gap && state.gap.at) || now };
+  return msgs;
+}
+
+module.exports = { STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };

@@ -9,18 +9,19 @@
  *
  * backtest.json (read by the setup page, #/alerts):
  *   { generated, from, to, months,
- *     projects: { CODE: { release: [{ pct, cfs, perMonth }], net: [{ cfs, perMonth, transient }],
+ *     projects: { CODE: { release: [{ pct, cfs, perMonth }], net: [{ cfs, perMonth, transient }], surge: [{ cfs, perMonth }], gage: [{ negCfs, perMonth }],
  *                         netAccel: [{ cfsPerHour, hours, perMonth }], suggested: { net: { cfs }, netAccel: { cfsPerHour, hours } } } } }
  *   perMonth = alerts in the year / months covered. transient (net) = share of alerts after which |net| fell below
  *   half the threshold within 3 h (likely noise in USACE's computed inflow). suggested = the lowest threshold that
- *   alerted ≤ 2 times a month on average. Rain and flood are not replayed (no archive of past forecasts).
+ *   alerted ≤ 2 times a month on average (surge ≤ 1, gage ≤ 0.5). Rain and flood are not replayed (no archive of past
+ *   forecasts); surges are replayed without the basin rain (all count as surges, none as suspect gage).
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const A = require('./alerts.js');
+const A = require('./alerts.js'), S = require('./alerts-sudden.js');
 
 const HOUR = 3600e3;
 const DIR = path.join(__dirname, '..', 'data', 'alerts');
@@ -29,7 +30,9 @@ const GRID = {
     { pct: 0.2, cfs: 200, meanHours: 24 }, { pct: 0.2, cfs: 500, meanHours: 24 }, { pct: 0.3, cfs: 500, meanHours: 24 }],
   net: [50, 100, 200, 300, 500, 1000, 2000, 3000, 5000].map((c) => ({ cfs: c, holdHours: 2, meanHours: 1 }))
     .concat([100, 200, 500, 1000, 2000].map((c) => ({ cfs: c, holdHours: 2, meanHours: 24 }))),
-  netAccel: [25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000].map((c) => ({ cfsPerHour: c, hours: 3 }))
+  netAccel: [25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000].map((c) => ({ cfsPerHour: c, hours: 3 })),
+  surge: [200, 300, 500, 750, 1000, 1500, 2000].map((c) => ({ cfs: c })),
+  gage: [100, 200, 500].map((c) => ({ negCfs: c }))
 };
 const TARGET = 2;   // alerts a month: the suggested threshold is the lowest at or under this
 
@@ -46,19 +49,20 @@ function slice(arr, t0, i0, i1) {
  * Replays one project with one config (normalized) hour by hour. Returns [{ key, t, message, state }] of alerts sent.
  * Pure apart from reading `p` (one fixture project). check.js uses it on a small series.
  */
-function replay(p, code, cfg, names) {
+function replay(p, code, cfg, names, up) {
   const types = ['release', 'net', 'netAccel'], M = Math.max.apply(null, types.map((t) => cfg.defaults[t].meanHours || 1).concat(
     Object.keys(cfg.projects).map((c) => Math.max.apply(null, types.map((t) => (cfg.projects[c][t] && cfg.projects[c][t].meanHours) || 1)))));
-  const n = p.out.length, out = [], span = 2 * M + 12;
+  const n = p.out.length, out = [], sudden = A.eff(cfg, 'surge', code).on || A.eff(cfg, 'gage', code).on, span = Math.max(2 * M + 12, sudden ? 27 : 0);
   let state = {};
   for (let i = span; i < n; i++) {
     const now = p.t0 + i * HOUR + 60e3;   // a run just after the hour
-    const inputs = { release: {}, inflow: {}, elev: {} };
+    const inputs = { release: {}, inflow: {}, elev: {}, upstream: {} };
     inputs.release[code] = slice(p.out, p.t0, i - span, i);
     inputs.inflow[code] = slice(p.in, p.t0, i - span, i);
+    if (up && S.UPSTREAM[code]) inputs.upstream[code] = slice(up.out, up.t0, i - span - 6, i);   // the feeding dam's release
     inputs.elev[code] = slice(p.elev, p.t0, i - 4, i);
     const r = A.evaluate(inputs, state, cfg, now, names || {});
-    r.msgs.forEach((m) => out.push({ key: m.key, t: now, message: m.message, state: r.state[m.key] }));
+    r.msgs.forEach((m) => out.push({ key: m.key, kind: m.kind, t: now, message: m.message, state: r.state[m.key] }));
     state = r.state;
   }
   return out;
@@ -66,7 +70,7 @@ function replay(p, code, cfg, names) {
 
 // A normalized config with only one alert type on, at the given thresholds.
 function only(type, th) {
-  const raw = { defaults: { release: { on: false }, net: { on: false }, netAccel: { on: false } }, rain: { basins: {} } };
+  const raw = { defaults: { release: { on: false }, net: { on: false }, netAccel: { on: false }, surge: { on: false }, gage: { on: false } }, rain: { basins: {} } };
   raw.defaults[type] = Object.assign({ on: true }, th);
   return A.normalize(raw).cfg;
 }
@@ -85,15 +89,18 @@ function transientShare(p, alerts, cfs) {
 function build(fx, names) {
   const months = (fx.to - fx.from) / (HOUR * 24 * 365.25 / 12), res = { generated: Date.now(), from: fx.from, to: fx.to, months: Math.round(months * 10) / 10, projects: {} };
   Object.keys(fx.projects).forEach((code) => {
-    const p = fx.projects[code], o = { release: [], net: [], netAccel: [] };
+    const p = fx.projects[code], up = fx.projects[S.UPSTREAM[code]], o = { release: [], net: [], netAccel: [], surge: [], gage: [] };
     GRID.release.forEach((th) => { o.release.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('release', th), names).length / months).toFixed(1) })); });
     GRID.net.forEach((th) => { const al = replay(p, code, only('net', th), names); o.net.push({ cfs: th.cfs, holdHours: th.holdHours, meanHours: th.meanHours, perMonth: +(al.length / months).toFixed(1), transient: th.meanHours > 1 ? null : transientShare(p, al, th.cfs) }); });
     GRID.netAccel.forEach((th) => { o.netAccel.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('netAccel', th), names).length / months).toFixed(1) })); });
+    // sudden changes (scripts/alerts-sudden.js); gage = negative / stuck readings (missing data is counted over all projects, not here)
+    GRID.surge.forEach((th) => { o.surge.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('surge', th), names, up).length / months).toFixed(1) })); });
+    GRID.gage.forEach((th) => { o.gage.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('gage', th), names, up).filter((a) => a.key !== 'gap').length / months).toFixed(1) })); });
     const low = (list, f) => { const r = list.find((x) => x.perMonth <= TARGET); return r ? f(r) : null; };
     // Hourly first; where no hourly threshold is quiet enough (peaking plants), the 24-h means.
     const n1 = o.net.filter((x) => x.meanHours === 1), n24 = o.net.filter((x) => x.meanHours === 24);
     const pickNet = (r) => ({ cfs: r.cfs, holdHours: r.holdHours, meanHours: r.meanHours });
-    o.suggested = { net: low(n1.filter((x) => x.cfs <= 1000), pickNet) || low(n24, pickNet), netAccel: low(o.netAccel, (r) => ({ cfsPerHour: r.cfsPerHour, hours: r.hours })),
+    o.suggested = { surge: low(o.surge.filter((x) => x.perMonth <= 1), (r) => ({ cfs: r.cfs })), gage: low(o.gage.filter((x) => x.perMonth <= 0.5), (r) => ({ negCfs: r.negCfs })), net: low(n1.filter((x) => x.cfs <= 1000), pickNet) || low(n24, pickNet), netAccel: low(o.netAccel, (r) => ({ cfsPerHour: r.cfsPerHour, hours: r.hours })),
       release: o.release.find((x) => x.pct === 0.2 && x.cfs === 200 && !x.meanHours).perMonth <= 10 ? { pct: 0.2, cfs: 200, meanHours: 1 } : { pct: 0.2, cfs: 200, meanHours: 24 } };
     res.projects[code] = o;
   });
@@ -116,7 +123,7 @@ function main() {
     const raw = JSON.parse(fs.readFileSync(argv[ci + 1] || path.join(DIR, 'config.json'), 'utf8')), cfg = A.normalize(raw).cfg;
     console.log('\nwith ' + (argv[ci + 1] || 'data/alerts/config.json') + ': alerts per month by project and type');
     Object.keys(fx.projects).forEach((c) => {
-      const al = replay(fx.projects[c], c, cfg, names), by = {};
+      const al = replay(fx.projects[c], c, cfg, names, fx.projects[S.UPSTREAM[c]]), by = {};
       al.forEach((a) => { const k = a.key.split(':')[0]; by[k] = (by[k] || 0) + 1; });
       console.log(c + '  ' + Object.keys(by).map((k) => k + ' ' + (by[k] / res.months).toFixed(1)).join(' · '));
     });

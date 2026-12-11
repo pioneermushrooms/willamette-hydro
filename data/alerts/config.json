@@ -27,20 +27,31 @@
    "on": false,
    "hours": 36,
    "confidence": "band"
+  },
+  "surge": {
+   "on": false,
+   "cfs": 500,
+   "frac": 0.2,
+   "quietHours": 6,
+   "rainIn": 0.05
+  },
+  "gage": {
+   "on": true,
+   "negCfs": 100,
+   "flatHours": 12,
+   "gapHours": 3
   }
  },
  "projects": {
-  "BLU": {
-   "net": {
-    "on": true,
-    "cfs": 100
-   }
-  },
   "CGR": {
    "poolfc": {
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 500
    }
   },
   "DET": {
@@ -51,6 +62,10 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 1000
    }
   },
   "DOR": {
@@ -58,6 +73,10 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 750
    }
   },
   "GPR": {
@@ -68,6 +87,13 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 1500
+   },
+   "gage": {
+    "negCfs": 200
    }
   },
   "HCR": {
@@ -75,6 +101,10 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 300
    }
   },
   "LOP": {
@@ -85,12 +115,54 @@
     "on": true,
     "hours": 36,
     "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 1000
+   }
+  },
+  "BCL": {
+   "gage": {
+    "negCfs": 500
+   }
+  },
+  "BLU": {
+   "surge": {
+    "on": true,
+    "cfs": 750
+   }
+  },
+  "COT": {
+   "surge": {
+    "on": true,
+    "cfs": 200
+   }
+  },
+  "FAL": {
+   "surge": {
+    "on": true,
+    "cfs": 500
+   }
+  },
+  "FOS": {
+   "surge": {
+    "on": true,
+    "cfs": 1000
+   }
+  },
+  "FRN": {
+   "surge": {
+    "on": true,
+    "cfs": 500
+   },
+   "gage": {
+    "negCfs": 500
    }
   }
  },
  "rain": {
-  "in24": 1.0,
-  "in72": 2.0,
+  "in24": 1,
+  "in72": 2,
   "rearmFrac": 0.5,
   "basins": {
    "Middle Fork Willamette": [
