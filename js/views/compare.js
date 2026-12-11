@@ -20,10 +20,10 @@
   H.views = H.views || {};
   var HOUR = 3600e3, DAY = 24 * HOUR, KEY = 'wvhd:compare', KEY_OPT = 'wvhd:compare-opt';
   var RANGES = [['24h', '24 h', 24], ['3d', '3 d', 72], ['7d', '7 d', 168], ['30d', '30 d', 720]];
-  var DEFAULT = ['DET', 'GPR', 'LOP', 'CGR'];
   var SITES = {}, DAMS = [], GAUGES = [];
   H.projects.forEach(function (p) { SITES[p.code] = { key: p.code, kind: 'res', e: p }; DAMS.push(p.code); });
   H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; GAUGES.push(s.short); });
+  var DEFAULT = DAMS.slice(); // first visit: all 13 dams, no river gauges
   // Panels and chips in three groups, each in basin order (upstream first).
   var GROUPS = [{ key: 'wil', label: 'Willamette', sites: ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'] },
     { key: 'san', label: 'Santiam', sites: ['DET', 'BCL', 'GPR', 'FOS'] }, { key: 'riv', label: 'Rivers', sites: GAUGES }];
@@ -602,7 +602,7 @@
       } else if (all) {
         var ak = all.getAttribute('data-cp-all'), set = ak === 'dams' ? DAMS : GROUPS.filter(function (g) { return g.key === ak; })[0].sites, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
         st.sites = has ? st.sites.filter(function (k2) { return set.indexOf(k2) < 0; }) : ordered(st.sites.concat(set));
-        if (!st.sites.length) st.sites = DEFAULT.slice();
+        if (!st.sites.length) st.sites = [set[0]]; // never empty: keep the first of the cleared group
         saveSites(); render();
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
       else if (sc) { st.scale = sc.getAttribute('data-cp-scale'); saveOpt(); render(); }

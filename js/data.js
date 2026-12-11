@@ -149,6 +149,13 @@
       map: { x: 352, y: 176, lx: -12, ly: 4, anchor: 'end' } }
   ];
 
+  // Overview board rows and project tabs follow the owner's order (other pages keep the basin order above).
+  var BOARD_ORDER = ['LOP', 'DEX', 'HCR', 'CGR', 'FAL', 'COT', 'DOR', 'BLU', 'FRN', 'GPR', 'DET', 'BCL', 'FOS'];
+  function boardProjects() {
+    var rank = function (p) { var i = BOARD_ORDER.indexOf(p.code); return i < 0 ? BOARD_ORDER.length : i; };
+    return projects.slice().sort(function (a, b) { return rank(a) - rank(b); });
+  }
+
   // USGS gage directly below each dam. Checked 2026-11-28 over 24 h: at every project listed, the USACE
   // CWMS outflow equals this gage's discharge reading for reading (median difference ≤ 0.2 %), but CWMS
   // posts each value ~15 min later than USGS. Site names verified against USGS. HCRO and FALO sit a
@@ -848,6 +855,8 @@
     endpoints: { usgs: USGS_IV, cwms: CWMS_TS, cwmsAccept: CWMS_ACCEPT, usacePortal: USACE_PORTAL },
     stations: stations,
     projects: projects,
+    BOARD_ORDER: BOARD_ORDER,
+    boardProjects: boardProjects,
     basinMap: basinMap,
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
