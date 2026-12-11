@@ -819,3 +819,11 @@ ratings, so judge the look, not the numbers.
 - Table: 72 h median, ensemble p10–p90, chance of ≥ 1 in, and a model-agreement chip (the six totals on hover).
 - Selected basin, top to bottom: hourly rain (model mean); ensemble cumulative p10–p90 with the median and its 24 h / 72 h values; snow level against the basin's elevation range; and "rain on X % of the basin".
 - Storm outlook: the AR proxy at Newport in 6-h blocks (weak / moderate / strong) and NWS alerts. Revisions: the next 72 h as each archived cycle had it ("No earlier cycles archived yet" until rain.json exists). The caption carries the verification line.
+## Alert settings: forecast updates during an active alert (claude/ui-alerts-rise)
+- `alerts-rise-desktop.png`, `alerts-rise-phone.png`: under Heavy rain, "Again if the forecast rises ≥ 0.5 in and ≥ 50 % · note when it eases"; under Flood forecasts, "Again if the crest rises ≥ 0.5 ft". These are top-level settings for scripts/alerts.js on claude/data-forecast-vintages, disabled while their group is off.
+## How the forecast moved (claude/ui-alerts-rise, forecast archive from claude/data-forecast-vintages)
+- Storm mock: today's basin forecast is 1.80 in over the next 24 h; yesterday's forecast for the same hours was 0.49 in. NWRFC's Detroit peak rose from 2,800 to 4,500 cfs between runs.
+- `vintage-strips-{desktop,phone}.png`: on the trend card, yesterday’s rain forecast shows as faint bars (keyed "Yesterday’s forecast"), with "Next 24 h 1.80 in · forecast was 0.49 in yesterday". The previous NWRFC run is dotted, tagged "NWRFC forecast raised +1,700 cfs vs previous run". Neither is read out at the cursor.
+- `vintage-balance-{desktop,phone}.png`: the basin-balance rain column adds "next 24 h forecast raised 0.49 → 1.80 in".
+- `vintage-compare-{desktop,phone}.png`: faint bars plus a legend entry "yesterday’s rain forecast"; the cell reads "0.00→1.80 (fcst was 0.49)".
+- Crests: the NWS "Forecast peak (7 d)" line on a river gauge adds "(forecast was 13.2 ft)" when the crest moved 0.1 ft or more since the previous issuance (checked offline; no NWPS mock).

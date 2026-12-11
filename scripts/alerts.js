@@ -114,9 +114,9 @@ const DEFAULTS = {
   defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
     poolfc: { on: false, hours: 36, confidence: 'line' } },
   projects: {},
-  rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, overrides: {},
+  rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, riseFrac: 0.5, riseIn: 0.5, downgrade: true, overrides: {},
     basins: { 'Middle Fork Willamette': ['HCR', 'LOP', 'FAL'], 'Coast Fork / Row River': ['COT', 'DOR'], McKenzie: ['CGR', 'BLU'], 'Long Tom': ['FRN'], 'North Santiam': ['DET'], 'South Santiam': ['GPR', 'FOS'] } },
-  flood: { on: true, category: 'action', days: 5, overrides: {} }
+  flood: { on: true, category: 'action', days: 5, riseFt: 0.5, overrides: {} }
 };
 function okField(spec, v) {
   if (spec[0] === 'b') return typeof v === 'boolean';
@@ -161,11 +161,14 @@ function normalize(raw) {
   const rr = r.rain && typeof r.rain === 'object' ? r.rain : {}, ff = r.flood && typeof r.flood === 'object' ? r.flood : {};
   const only = (o, keys) => { const x = {}; keys.forEach((k) => { if (o[k] !== undefined) x[k] = o[k]; }); return x; };
   cfg.rain = Object.assign({ on: D.rain.on, in24: D.rain.in24, in72: D.rain.in72 }, pick('rain', only(rr, ['on', 'in24', 'in72']), 'rain', w),
-    { rearmFrac: num(rr.rearmFrac, 0.05, 1, D.rain.rearmFrac), basins: {}, overrides: {} });
+    { rearmFrac: num(rr.rearmFrac, 0.05, 1, D.rain.rearmFrac), basins: {}, overrides: {},
+      // an active event re-alerts when its forecast rises by riseFrac AND riseIn; a 'forecast eased' note when it re-arms
+      riseFrac: num(rr.riseFrac, 0.05, 10, D.rain.riseFrac), riseIn: num(rr.riseIn, 0.01, 20, D.rain.riseIn),
+      downgrade: typeof rr.downgrade === 'boolean' ? rr.downgrade : (rr.downgrade !== undefined && w.push('rain.downgrade: not true/false'), D.rain.downgrade) });
   Object.keys(rr.basins && typeof rr.basins === 'object' ? rr.basins : D.rain.basins).forEach((b) => { const src = rr.basins && typeof rr.basins === 'object' ? rr.basins : D.rain.basins; const c = src[b]; if (Array.isArray(c) && c.every((x) => /^[A-Z]{3}$/.test(x))) cfg.rain.basins[b] = c; else w.push('rain.basins.' + b + ': not a list of project codes'); });
   Object.keys(rr.overrides && typeof rr.overrides === 'object' ? rr.overrides : {}).forEach((b) => { cfg.rain.overrides[b] = pick('rain', rr.overrides[b], 'rain.overrides.' + b, w); });
   cfg.flood = Object.assign({ on: D.flood.on, category: D.flood.category }, pick('flood', only(ff, ['on', 'category']), 'flood', w),
-    { days: num(ff.days, 1, 10, D.flood.days), overrides: {} });
+    { days: num(ff.days, 1, 10, D.flood.days), riseFt: num(ff.riseFt, 0.05, 20, D.flood.riseFt), overrides: {} });   // an active flood forecast re-alerts when the crest rises riseFt
   Object.keys(ff.overrides && typeof ff.overrides === 'object' ? ff.overrides : {}).forEach((id) => { cfg.flood.overrides[id] = pick('flood', ff.overrides[id], 'flood.overrides.' + id, w); });
   cfg.brief = require('./brief.js').normalizeBrief(r.brief, w);
   cfg.mainstemFc = Object.assign({ on: false, days: 5 }, pick('mainstemFc', r.mainstemFc, 'mainstemFc', w));
@@ -291,11 +294,21 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     const key = 'rain:' + basin, st = state[key] || {}, r = basinRain(rc.basins[basin], inputs && inputs.rain, area), er = effRain(cfg, basin);
     if (!r || !er.on) return;
     const hit = r.next24 >= er.in24 || r.next72 >= er.in72;
+    // change vs the forecast issued 24 h ago (js/fcstvintage.js), when the archive has it
+    const ch = inputs.rainChange && inputs.rainChange[basin], dd = ch && ch.h72 && ch.h72.dDay != null && Math.abs(ch.h72.dDay) >= 0.1 ? ' (' + (ch.h72.dDay > 0 ? '+' : '−') + Math.abs(ch.h72.dDay).toFixed(1) + ' vs yesterday’s forecast)' : '';
+    const rose = (x, was) => was != null && x - was >= rc.riseIn && x >= was * (1 + rc.riseFrac);
     if (hit && !st.active) {
-      msgs.push({ key, title: 'Heavy rain ahead: ' + basin, message: r.next24.toFixed(1) + ' in next 24 h · ' + r.next72.toFixed(1) + ' in next 72 h (basin average)',
+      msgs.push({ key, title: 'Heavy rain ahead: ' + basin, message: r.next24.toFixed(1) + ' in next 24 h · ' + r.next72.toFixed(1) + ' in next 72 h (basin average)' + dd,
         click: link(rc.basins[basin][0]), tags: ['cloud_with_rain'], priority: 3 });
       state[key] = { active: true, at: now, next24: +r.next24.toFixed(2), next72: +r.next72.toFixed(2) };
+    } else if (st.active && (rose(r.next72, st.next72) || rose(r.next24, st.next24))) {
+      const by72 = rose(r.next72, st.next72);
+      msgs.push({ key, title: 'Rain forecast up: ' + basin, message: (by72 ? r.next72.toFixed(1) + ' in next 72 h, up from ' + st.next72.toFixed(1) : r.next24.toFixed(1) + ' in next 24 h, up from ' + st.next24.toFixed(1)) + ' at the last alert' + dd,
+        click: link(rc.basins[basin][0]), tags: ['cloud_with_rain'], priority: 3 });
+      state[key] = { active: true, at: st.at, upAt: now, next24: +r.next24.toFixed(2), next72: +r.next72.toFixed(2) };
     } else if (st.active && r.next24 < er.in24 * rc.rearmFrac && r.next72 < er.in72 * rc.rearmFrac) {
+      if (rc.downgrade && st.next72 != null) msgs.push({ key, title: 'Rain forecast eased: ' + basin, message: r.next72.toFixed(1) + ' in next 72 h now (was ' + st.next72.toFixed(1) + ')',
+        click: link(rc.basins[basin][0]), tags: ['white_sun_rain_cloud'], priority: 2 });
       state[key] = { active: false, at: st.at };
     }
   });
@@ -305,10 +318,16 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     if (!ef.on) return;
     const key = 'flood:' + id, st = state[key] || {}, g = inputs.flood[id], p = g && g.peak;
     const rank = p && p.category ? RANK[p.category] || 0 : 0;
+    // the previous NWS issuance's crest (js/fcstvintage.js), when the archive has it
+    const pv = inputs.crestPrev && inputs.crestPrev[id], was = pv && pv.prevStage != null && Math.abs(pv.stage - pv.prevStage) >= 0.1 ? ' (was ' + pv.prevStage.toFixed(1) + ')' : '';
     if (rank >= min && rank > (RANK[st.cat] || 0)) {
-      msgs.push({ key, title: 'Flood forecast: ' + (g.name || nm(id)), message: CAT_LABEL[p.category] + ' forecast, ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft') + ' crest ' + dayHhmm(p.t),
+      msgs.push({ key, title: 'Flood forecast: ' + (g.name || nm(id)), message: CAT_LABEL[p.category] + ' forecast, ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft') + ' crest ' + dayHhmm(p.t) + was,
         click: link(id), tags: ['warning'], priority: rank >= 2 ? 4 : 3 });
       state[key] = { cat: p.category, at: now, stage: p.stage };
+    } else if (st.cat && rank >= min && st.stage != null && p.stage - st.stage >= cfg.flood.riseFt) {
+      msgs.push({ key, title: 'Flood crest up: ' + (g.name || nm(id)), message: 'Crest now ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft') + ' ' + dayHhmm(p.t) + ' (was ' + st.stage.toFixed(1) + ' at the last alert) · ' + CAT_LABEL[p.category],
+        click: link(id), tags: ['warning'], priority: rank >= 2 ? 4 : 3 });
+      state[key] = Object.assign({}, st, { cat: rank > (RANK[st.cat] || 0) ? p.category : st.cat, stage: p.stage, upAt: now });
     } else if (st.cat && rank < min) {
       state[key] = { cat: null, at: st.at };
     }
@@ -356,6 +375,9 @@ async function gather(H, cfg, now) {
     const w = await W.load({ force: true });
     if (w.error) errors.push('rain: ' + w.error);
     Object.keys(w.basins || {}).forEach((c) => { const r = W.summarize(w.basins[c], now); if (r) inputs.rain[c] = { next24: r.next24, next72: r.next72 }; });
+    // hourly series from now on, for the forecast archive and the change vs earlier issuances (js/fcstvintage.js)
+    inputs.rainSeries = {};
+    Object.keys(w.basins || {}).forEach((c) => { const b = w.basins[c], t = [], p = []; (b.t || []).forEach((x, i) => { if (x > now - HOUR) { t.push(x); p.push(b.p[i]); } }); inputs.rainSeries[c] = { t, p }; });
   } catch (e) { errors.push('rain: ' + e.message); }
   try {
     const all = await N.loadAll({ force: true });
@@ -363,7 +385,7 @@ async function gather(H, cfg, now) {
       const x = all[id];
       if (x.error) errors.push('flood ' + id + ': ' + x.error);
       if (!x.gauge) return;
-      inputs.flood[id] = { name: x.gauge.name || id, units: x.gauge.stageUnits, peak: N.forecastPeak(x.gauge, now, cfg.flood.days) };
+      inputs.flood[id] = { name: x.gauge.name || id, units: x.gauge.stageUnits, peak: N.forecastPeak(x.gauge, now, cfg.flood.days), issued: x.gauge.forecast ? x.gauge.forecast.issued : null };
     });
   } catch (e) { errors.push('flood: ' + e.message); }
   return { inputs, errors };
@@ -394,6 +416,24 @@ async function main() {
   errors.forEach((e) => console.log('warning: ' + e));
   const cnt = (o) => Object.keys(o || {}).length;
   console.log('inputs: release ' + cnt(inputs.release) + ' projects, inflow ' + cnt(inputs.inflow) + ', rain ' + cnt(inputs.rain) + ' projects, flood ' + cnt(inputs.flood) + ' gauges');
+  // Forecast vintages: compare with earlier issuances, then store this one (data/forecast-archive/).
+  const FV = require('../js/fcstvintage.js'), ARC = path.join(ROOT, 'data', 'forecast-archive'), rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ARC, f), 'utf8')); } catch (e) { return null; } };
+  let rainArc = rd('rain.json'), crestArc = rd('crests.json');
+  if (inputs.rainSeries) {
+    inputs.rainChange = {};
+    Object.keys(cfg.rain.basins).forEach((b) => { const codes = cfg.rain.basins[b]; inputs.rainChange[b] = { h24: FV.rainChange(rainArc, inputs.rainSeries, codes, now, 24, W.localArea), h72: FV.rainChange(rainArc, inputs.rainSeries, codes, now, 72, W.localArea) }; });
+  }
+  inputs.crestPrev = {};
+  let crestNew = false, rainNew = false;
+  Object.keys(inputs.flood || {}).forEach((id) => { const g = inputs.flood[id]; if (g.peak && g.issued) { const a = FV.addCrest(crestArc, id, g.issued, g.peak); crestArc = a.arc; crestNew = crestNew || a.added; } const c = FV.crestChange(crestArc, id); if (c) inputs.crestPrev[id] = c; });
+  if (inputs.rainSeries) { const n0 = rainArc && rainArc.issues ? rainArc.issues.length : 0, a = FV.addRain(rainArc, now, inputs.rainSeries); rainArc = a.arc; rainNew = a.added || rainArc.issues.length !== n0; }
+  if (!fixture && !argv.includes('--dry-run')) {
+    fs.mkdirSync(ARC, { recursive: true });
+    const put = (f, o) => { const out = JSON.stringify(Object.assign({ src: f === 'rain.json' ? 'Open-Meteo basin rain (js/weather.js), one issuance per 6-h model cycle, hourly next 168 h per project basin, ~2 days kept' : 'NWS / NWRFC forecast crest (js/nwps.js) per issuance and gauge, last 8 kept', updated: new Date(now).toISOString() }, o)) + '\n'; fs.writeFileSync(path.join(ARC, f), out); };
+    // written only when an issuance was added or dropped (the workflow commits what changed)
+    if (rainArc && rainNew) put('rain.json', { issues: rainArc.issues });
+    if (crestArc && crestNew) put('crests.json', { gauges: crestArc.gauges });
+  }
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
   // Forecast alerts (off by default): pool forecast passing its target, NWS mainstem flow below the minimum.
   const AF = require('./alerts-forecast.js');
@@ -409,6 +449,8 @@ async function main() {
   if (fixture ? argv.includes('--brief') : B.due(cfg.brief, state, now)) {
     let bd = fixture ? JSON.parse(fs.readFileSync(fixture, 'utf8')).brief : null;
     if (!bd) { const g = await B.gather(H, cfg, now, r.state, inputs); g.errors.forEach((e) => console.log('warning: ' + e)); bd = g.d; }
+    if (inputs.rainChange && !bd.rainChange) bd.rainChange = inputs.rainChange;
+    if (inputs.crestPrev && !bd.crestPrev) bd.crestPrev = inputs.crestPrev;
     const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
   }

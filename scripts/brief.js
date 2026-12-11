@@ -96,13 +96,17 @@ function build(d, cfg, now, names, A) {
     const parts = Object.keys(cfg.rain.basins).map((bn) => {
       let w = 0, p = 0, n = 0;
       cfg.rain.basins[bn].forEach((c) => { const r = d.rain && d.rain[c]; if (!r || r.past24 == null) return; const k = A.localArea ? A.localArea(c) : 1; w += k; p += k * r.past24; n += k * r.next24; });
-      return w ? (SHORT_BASIN[bn] || bn) + ' ' + (p / w).toFixed(1) + '/' + (n / w).toFixed(1) : null;
+      // the next 24 h vs the forecast issued 24 h ago for the same hours (js/fcstvintage.js), when it moved ≥ 0.1 in
+      const ch = d.rainChange && d.rainChange[bn] && d.rainChange[bn].h24, dd = ch && ch.dDay != null && Math.abs(ch.dDay) >= 0.1 ? ' (forecast ' + (ch.dDay > 0 ? '+' : '−') + Math.abs(ch.dDay).toFixed(1) + ' since yesterday)' : '';
+      return w ? (SHORT_BASIN[bn] || bn) + ' ' + (p / w).toFixed(1) + '/' + (n / w).toFixed(1) + dd : null;
     }).filter(Boolean);
     if (parts.length) lines.push('Rain past/next 24 h, in: ' + parts.join(' · '));
   }
   if (has('crests')) {
     const c = (d.crests || []).filter((x) => x.category && x.category !== 'none');
-    lines.push(c.length ? 'NWS crests ≥ action (5 d): ' + c.map((x) => x.name + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' (' + x.category + ')').join(' · ') : 'NWS crests ≥ action (5 d): none');
+    // the previous NWS issuance's crest (js/fcstvintage.js) when it differs by ≥ 0.1 ft: "(was 13.2)"
+    const was = (x) => { const p = d.crestPrev && d.crestPrev[x.id]; return p && p.prevStage != null && Math.abs(x.stage - p.prevStage) >= 0.1 ? ', was ' + p.prevStage.toFixed(1) : ''; };
+    lines.push(c.length ? 'NWS crests ≥ action (5 d): ' + c.map((x) => x.name + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' (' + x.category + was(x) + ')').join(' · ') : 'NWS crests ≥ action (5 d): none');
   }
   if (has('mainstem') && d.mainstem) {
     const m = ['salem', 'albany'].map((k) => {

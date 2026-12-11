@@ -93,5 +93,33 @@ function main() {
   return r.lines.length;
 }
 
-if (require.main === module) main();
-module.exports = { line, newLines, decode, readLines, monthFile, DIR };
+/*
+ * Latest vs previous NWRFC issuance per project, for the page (previous forecast drawn beside the current one) and the
+ * brief: data/forecast-archive/inflow.json { CODE: { issued, prevIssued, fcst: [[t, cfs]…], prev: [[t, cfs]…], peak, peakT
+ * (this issuance's own peak), samePeak, prevPeak, prevPeakT, dPeak (samePeak − prevPeak: both over the hours both
+ * issuances cover) } }. Pure (check.js).
+ */
+function vintages(lines) {
+  const by = {}, out = {};
+  lines.forEach((l) => { (by[l.c] = by[l.c] || []).push(l); });
+  Object.keys(by).sort().forEach((c) => {
+    const ls = by[c].sort((a, b) => Date.parse(a.i) - Date.parse(b.i)), cur = decode(ls[ls.length - 1]), prv = ls.length > 1 ? decode(ls[ls.length - 2]) : null;
+    const peakIn = (f, a, b) => f.filter((x) => x[0] >= a && x[0] <= b).reduce((m, x) => (!m || x[1] > m[1] ? x : m), null);
+    const a = cur.fcst.length ? cur.fcst[0][0] : null, b = prv && prv.fcst.length ? Math.min(cur.fcst[cur.fcst.length - 1][0], prv.fcst[prv.fcst.length - 1][0]) : null;
+    const pAll = peakIn(cur.fcst, -Infinity, Infinity), pc = b != null ? peakIn(cur.fcst, a, b) : null, pp = prv && b != null ? peakIn(prv.fcst, a, b) : null;
+    out[c] = { issued: cur.issued, prevIssued: prv ? prv.issued : null, fcst: cur.fcst, prev: prv ? prv.fcst.filter((x) => x[0] >= a - 24 * HOUR) : null,
+      peak: pAll ? pAll[1] : null, peakT: pAll ? pAll[0] : null, samePeak: pc ? pc[1] : null, prevPeak: pp ? pp[1] : null, prevPeakT: pp ? pp[0] : null, dPeak: pc && pp ? pc[1] - pp[1] : null };
+  });
+  return out;
+}
+function writeVintages() {
+  const now = new Date(), months = [new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), now].map((d) => path.join(DIR, d.toISOString().slice(0, 7) + '.jsonl.gz'));
+  const lines = months.reduce((a, f) => a.concat(readLines(f)), []);
+  if (!lines.length) return;
+  const out = path.join(ROOT, 'data', 'forecast-archive', 'inflow.json');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, JSON.stringify({ src: 'NWRFC reservoir inflow forecasts (data/inflowfc-archive): latest and previous issuance per project', updated: now.toISOString(), projects: vintages(lines) }) + '\n');
+}
+
+if (require.main === module) { const n = main(); if (n || !fs.existsSync(path.join(ROOT, 'data', 'forecast-archive', 'inflow.json'))) writeVintages(); }
+module.exports = { line, newLines, decode, readLines, monthFile, vintages, DIR };

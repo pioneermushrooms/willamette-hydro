@@ -2656,3 +2656,12 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .wx-rr { display: grid; grid-template-columns: 9.5em 1fr 3.5em; align-items: center; gap: 6px; }
 .wx-rr i { display: block; height: 9px; background: #2471a3; border-radius: 2px; }
 .wx-rr.now i { background: #7cc4f0; } .wx-rr b { text-align: right; }
+/* ---- How the forecast moved (js/fcstghost.js): yesterday's rain forecast, previous NWRFC run, crest change ---- */
+.st-bars.st-ghost { fill: var(--text-2); opacity: 0.22; }
+.st-line.st-ghostl { opacity: 0.45; stroke-dasharray: 2 4; }
+.st-key i.st-ghost { background: var(--text-2); opacity: 0.35; }
+.vt-tag { font: 500 11px var(--mono); color: var(--text-2); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.cp-rain-gh { fill: var(--text-2); opacity: 0.22; }
+[data-cv].vt { white-space: nowrap; }
+.cp-legend .lg-rain-gh { border-top: 7px solid var(--text-2); width: 7px; opacity: 0.4; }
+.bal-s.vt-line { color: var(--text-2); font-size: 11.5px; }

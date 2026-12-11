@@ -2638,6 +2638,53 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'weather: weather.yml refreshes data/weather every 6 h; js/weather.js loads the page files and area-weights basin groups');
 }
 
+// ---- Forecast vintages (js/fcstvintage.js, data/forecast-archive/; alerts and brief) ----
+{
+  const FV = require('./js/fcstvintage.js'), AL = require('./scripts/alerts.js'), BR = require('./scripts/brief.js'), AR = require('./scripts/archive-inflow-fcst.js'), W = require('./js/weather.js');
+  const HR = 3600e3, t0 = Date.UTC(2026, 11, 11, 5);
+  check(FV.slotOf(t0) === Date.UTC(2026, 11, 11, 0) && FV.slotOf(Date.UTC(2026, 11, 11, 3, 59)) === Date.UTC(2026, 11, 10, 18), 'forecast vintages: issuances are grouped by 6-h model cycle (a cycle counts 4 h after its run)');
+  // hourly rain series: `rate` in/h from t until t + 168 h
+  const ser = (t, rate) => { const o = { t: [], p: [] }; for (let k = 1; k <= 170; k++) { o.t.push(Math.floor(t / HR) * HR + k * HR); o.p.push(rate); } return o; };
+  const mk = (t, rate) => ({ CGR: ser(t, rate), BLU: ser(t, rate) });
+  let a = FV.addRain(null, t0 - 24 * HR, mk(t0 - 24 * HR, 0.01));
+  const a2 = FV.addRain(a.arc, t0 - 23 * HR, mk(t0 - 23 * HR, 0.05));
+  a = FV.addRain(a2.arc, t0 - 6 * HR, mk(t0 - 6 * HR, 0.02));
+  const old = FV.addRain({ issues: [{ slot: 0, at: t0 - 80 * HR, t0: t0 - 80 * HR, codes: { CGR: [1] } }] }, t0, mk(t0, 0.03));
+  check(a.arc.issues.length === 2 && a2.added === false && old.arc.issues.length === 1 && old.added, 'forecast vintages: one issuance per cycle is stored; issuances older than ~2 days are dropped');
+  const ch = FV.rainChange(a.arc, mk(t0, 0.03), ['CGR', 'BLU'], t0, 24, W.localArea);
+  check(ch.now === 0.72 && ch.dayAgo === 0.24 && ch.dDay === 0.48 && ch.prev === 0.48 && ch.dPrev === 0.24 && ch.dayAgoAt === t0 - 24 * HR,
+    'forecast vintages: next 24 h now 0.72 in vs 0.24 in the forecast issued 24 h ago (+0.48) and 0.48 the previous cycle — over the same hours');
+  const cr = FV.addCrest(FV.addCrest(null, 'g', t0 - 12 * HR, { t: t0 + 48 * HR, stage: 13.2 }).arc, 'g', t0, { t: t0 + 40 * HR, stage: 14.1 }), cc = FV.crestChange(cr.arc, 'g');
+  check(cc.stage === 14.1 && cc.prevStage === 13.2 && cc.dStage === 0.9 && FV.addCrest(cr.arc, 'g', t0, { t: 1, stage: 1 }).added === false, 'forecast vintages: NWS crest per issuance — now 14.1 ft, was 13.2');
+  // alerts: an active rain event re-alerts on a material rise, notes when it eases; a flood crest re-alerts when it rises
+  const cfg = AL.normalize({}).cfg, names = AL.namesFrom(H), ev = (inp, st) => AL.evaluate(inp, st, cfg, t0, names, W.localArea);
+  const rain = (n24, n72) => ({ CGR: { next24: n24, next72: n72 }, BLU: { next24: n24, next72: n72 } });
+  const up = ev({ rain: rain(1.2, 2.0), rainChange: { McKenzie: { h72: { dDay: 0.7 } } } }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 1.2 } });
+  const flat = ev({ rain: rain(1.2, 1.5) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 1.2 } });
+  const eased = ev({ rain: rain(0.2, 0.6) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 2.3 } });
+  const mu = up.msgs.find((m) => m.key === 'rain:McKenzie'), me = eased.msgs.find((m) => m.key === 'rain:McKenzie');
+  check(mu && mu.title === 'Rain forecast up: McKenzie' && /2\.0 in next 72 h, up from 1\.2 at the last alert \(\+0\.7 vs yesterday’s forecast\)/.test(mu.message) && up.state['rain:McKenzie'].next72 === 2 &&
+    !flat.msgs.some((m) => m.key === 'rain:McKenzie') && me && /0\.6 in next 72 h now \(was 2\.3\)/.test(me.message) && eased.state['rain:McKenzie'].active === false && cfg.rain.riseFrac === 0.5 && cfg.rain.riseIn === 0.5,
+    'alerts: a rain event re-alerts when its forecast rises ≥ 50 % and ≥ 0.5 in ("2.0 in next 72 h, up from 1.2"), and says when it eases');
+  const fl = (stage) => ({ 'willamette-harrisburg': { name: 'Willamette at Harrisburg', units: 'ft', peak: { t: t0 + 40 * HR, stage, category: 'action' } } });
+  const f1 = ev({ flood: fl(14.1), crestPrev: { 'willamette-harrisburg': { stage: 14.1, prevStage: 13.2 } } }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } });
+  const f0 = ev({ flood: fl(13.4) }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } }), fm = f1.msgs.find((m) => m.key === 'flood:willamette-harrisburg');
+  check(fm && fm.title === 'Flood crest up: Willamette at Harrisburg' && /Crest now 14\.1 ft .*\(was 13\.2 at the last alert\)/.test(fm.message) && !f0.msgs.length && cfg.flood.riseFt === 0.5,
+    'alerts: an active flood forecast re-alerts when the crest rises ≥ 0.5 ft ("crest now 14.1 ft … was 13.2")');
+  // brief: rain change since yesterday, crest vs the previous issuance
+  const bcfg = Object.assign({}, cfg, { brief: Object.assign({}, cfg.brief, { sections: ['rain', 'crests'] }) });
+  const bm = BR.build({ out: {}, elev: {}, targets: {}, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.2, next24: 1.4 } }, rainChange: { McKenzie: { h24: { dDay: 0.7 } } },
+    crests: [{ id: 'willamette-harrisburg', name: 'Harrisburg', stage: 14.1, units: 'ft', t: t0 + 40 * HR, category: 'action' }], crestPrev: { 'willamette-harrisburg': { prevStage: 13.2 } }, state: {} }, bcfg, t0, names, { eff: AL.eff, localArea: W.localArea });
+  check(/McK 0\.2\/1\.4 \(forecast \+0\.7 since yesterday\)/.test(bm.message) && /Harrisburg 14\.1 ft \w+ \(action, was 13\.2\)/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
+  // NWRFC: latest vs previous issuance
+  const ln = (i, f) => ({ c: 'FOS', lid: 'FOSO3', i, f });
+  const vi = AR.vintages([ln('2026-12-09T22:29:00Z', [[6, 3000], [30, 3800], [54, 3500]]), ln('2026-12-10T23:33:00Z', [[6, 4200], [30, 6281], [54, 5000], [78, 4000]])]).FOS;
+  check(vi.peak === 6281 && vi.samePeak === 4200 && vi.prevPeak === 3500 && vi.dPeak === 700 && vi.prev.length >= 1 && vi.prevIssued === Date.parse('2026-12-09T22:29:00Z'),
+    'forecast vintages: NWRFC latest vs previous issuance — the new peak (6,281 cfs), and the change over the hours both cover (+700)');
+  const aw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), bw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
+  check(/git add data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
+}
+
 // ---- Saved reference data (js/ref.js, scripts/snapshot-ref.js, data/ref/): fallback when CWMS / USGS are down ----
 {
   const RF = require('./js/ref.js'), SR = require('./scripts/snapshot-ref.js'), HD = require('./js/data.js'), RT = require('./js/ratings.js'), LVm = require('./js/cwms-levels.js');
@@ -2992,6 +3039,40 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
     /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /Atmospheric river \(proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
+}
+
+// ---- Alert settings: forecast updates during an active alert (rain riseIn / riseFrac / downgrade, flood riseFt) ----
+{
+  const A = require('./js/alerts-config.js'), av = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8');
+  const n = A.normalize({ rain: { in24: 1 }, flood: {} });
+  const bad = A.normalize({ rain: { riseIn: 0, riseFrac: 0.5, downgrade: 'yes', overrides: { MF: { riseIn: 1 } } }, flood: { riseFt: 30 } });
+  const errs = A.validate(bad, null);
+  check(n.rain.riseIn === 0.5 && n.rain.riseFrac === 0.5 && n.rain.downgrade === true && n.flood.riseFt === 0.5 && A.validate(n, null).length === 0 &&
+    errs.some((e) => /Forecast rise rain riseIn/.test(e)) && errs.some((e) => /Forecast rise rain downgrade/.test(e)) && errs.some((e) => /Forecast rise flood riseFt/.test(e)) && errs.some((e) => /MF: unknown setting "riseIn"/.test(e)) &&
+    /data-al-rise="rain\|riseIn"/.test(av) && /data-al-rise="rain\|riseFrac"/.test(av) && /data-al-rise="rain\|downgrade"/.test(av) && /data-al-rise="flood\|riseFt"/.test(av) && /v = Math\.round\(v\) \/ 100/.test(av),
+    'alerts: forecast-rise settings (rain: again if up ≥ in and ≥ %, note when it eases; flood: again if the crest rises ≥ ft) — top level only, defaults 0.5 in / 50 % / on / 0.5 ft, validated; per-basin overrides of them rejected');
+}
+
+// ---- How the forecast moved, on the page (js/fcstghost.js on js/fcstvintage.js) ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const FVm = require('./js/fcstvintage.js'); global.HYDRO.fcstVintage = FVm;
+  const G = require('./js/fcstghost.js'), HR = 3600e3, now = Date.UTC(2026, 11, 11, 18), t0 = Math.floor((now - 24 * HR) / HR) * HR, v = [];
+  for (let k = 1; k <= 168; k++) v.push(t0 + k * HR > now && t0 + k * HR <= now + 24 * HR ? 0.02 : 0);
+  G.set({ issues: [{ slot: FVm.slotOf(now - 24 * HR), at: now - 24 * HR, t0, codes: { DET: v } }] },
+    { projects: { DET: { issued: now, prevIssued: now - 24 * HR, prev: [[now, 1000], [now + 6 * HR, 1500]], dPeak: 2479, peak: 7775, prevPeak: 3802 }, FOS: { prev: [[now, 1]], dPeak: 40 } } },
+    { gauges: { HARO3: [{ issued: 1, t: now, stage: 13.2 }, { issued: 2, t: now + HR, stage: 14.1 }], JASO3: [{ issued: 1, t: now, stage: 9 }, { issued: 2, t: now, stage: 9.05 }] } });
+  const ser = { t: [], p: [] }; for (let h = -2; h <= 48; h++) { ser.t.push(now + h * HR); ser.p.push(h > 0 && h <= 24 ? 0.05 : 0); }
+  const gh = G.rainGhost('DET', now, now + 48 * HR, now), rd = G.rainDelta(['DET'], { DET: ser }, 24, null, now), ip = G.inflowPrev('DET');
+  check(gh && gh.t.length === 48 && gh.v.filter((x) => x > 0).length === 24 && gh.v[0] === 0.02 && G.rainGhost('FOS', now, now + 48 * HR, now) === null && rd && Math.abs(rd.d - 0.72) < 1e-9 && G.rainTag(rd, 'was') === 'forecast was 0.48 in yesterday' && G.rainTag(rd, 'short') === 'fcst was 0.48' && G.rainTag(rd, 'move') === 'forecast raised 0.48 → 1.20 in' && G.rainTag({ d: -0.3, now: 0.2, was: 0.5 }, 'move') === 'forecast lowered 0.50 → 0.20 in' && G.rainTag({ d: 0.05, now: 1, was: 0.95 }) === '' && G.rainTag(null) === '' &&
+    ip && ip.prev.t.length === 2 && G.inflowTag(ip) === 'NWRFC forecast raised +2,479 cfs vs previous run' && G.inflowTag(G.inflowPrev('FOS')) === '' &&
+    G.crestWas(G.crest('HARO3')) === '(forecast was 13.2 ft)' && G.crestWas(G.crest('JASO3')) === '' && G.crest('NONE') === null,
+    'vintage: worded as a forecast revision — "forecast was 0.48 in yesterday", "fcst was 0.48", "forecast raised 0.48 → 1.20 in" (hidden under 0.1 in), "NWRFC forecast raised +2,479 cfs vs previous run" (≥ 100 cfs), "(forecast was 13.2 ft)" when the crest moved ≥ 0.1 ft');
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  check(/sd = withVintage\(def, sd, M\);/.test(app) && /cls: 'st-a st-ghost', bars: true, fc: true, ghost: true/.test(app) && /cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true/.test(app) && /return !l\.ghost && \(ahead \? l\.fc : !l\.fc\)/.test(app) &&
+    /rainVintage\(\) \+ runoffLine\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
+    /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
+    'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

@@ -24,6 +24,12 @@
     // Forecast alert (scripts/alerts-forecast.js): the pool forecast passes the governing target within `hours`.
     poolfc: { on: { kind: 'bool', def: false }, hours: { kind: 'int', min: 6, max: 120, def: 36 }, confidence: { kind: 'choice', values: ['line', 'band'], def: 'line' } }
   };
+  // Forecast updates during an active alert, top level only (scripts/alerts.js): rain re-alerts when its 24-h or 72-h
+  // forecast rises by both riseIn and riseFrac; downgrade sends a note when it eases; flood re-alerts when the crest rises riseFt.
+  var RISE = {
+    rain: { riseIn: { kind: 'num', min: 0.01, max: 20, def: 0.5 }, riseFrac: { kind: 'num', min: 0.05, max: 10, def: 0.5 }, downgrade: { kind: 'bool', def: true } },
+    flood: { riseFt: { kind: 'num', min: 0.05, max: 20, def: 0.5 } }
+  };
   var PROJECT_TYPES = ['release', 'net', 'netAccel', 'poolfc'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
@@ -73,6 +79,7 @@
     c.projects = c.projects || {};
     ['rain', 'flood'].forEach(function (t) {
       Object.keys(SPEC[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = SPEC[t][f].def; });
+      Object.keys(RISE[t]).forEach(function (f) { if (!own(c[t], f)) c[t][f] = RISE[t][f].def; });
       c[t].overrides = c[t].overrides || {};
     });
     if (c.mainstemFc == null || (typeof c.mainstemFc === 'object' && !Array.isArray(c.mainstemFc))) {
@@ -157,6 +164,9 @@
       var top = {};
       Object.keys(SPEC[g]).forEach(function (f) { if (c[g] && own(c[g], f)) top[f] = c[g][f]; });
       chk('Defaults ' + g, SPEC[g], top);
+      var rise = {};
+      Object.keys(RISE[g]).forEach(function (f) { if (c[g] && own(c[g], f)) rise[f] = c[g][f]; });
+      chk('Forecast rise ' + g, RISE[g], rise);
       Object.keys((c[g] && c[g].overrides) || {}).forEach(function (k) {
         if (known && known[g] && known[g].indexOf(k) < 0) errs.push('Unknown ' + (g === 'rain' ? 'basin' : 'gauge') + ' ' + k);
         chk(k, SPEC[g], c[g].overrides[k]);
@@ -255,5 +265,5 @@
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, RISE: RISE, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
 });
