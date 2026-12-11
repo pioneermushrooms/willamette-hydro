@@ -12,9 +12,20 @@ const fs = require('fs'), path = require('path'), W = require('../js/weather.js'
 const OUT = path.join(__dirname, '..', 'data', 'geo'), TOL = 0.004;
 async function get(u) { for (let k = 0; ; k++) { try { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (e) { if (k >= 3) throw new Error(u + ': ' + e.message); await new Promise((s) => setTimeout(s, 3000 * (k + 1))); } } }
 
-// Douglas–Peucker on a ring of [lon, lat].
+// Douglas–Peucker on a ring of [lon, lat]. A closed ring (first point = last) is split at the point farthest from its
+// start, so the first baseline is not of zero length.
 function simplify(pts, tol) {
   if (pts.length < 5) return pts;
+  const f = pts[0], l = pts[pts.length - 1];
+  if (f[0] === l[0] && f[1] === l[1]) {
+    let m = 1, dm = -1;
+    for (let i = 1; i < pts.length - 1; i++) { const d = Math.hypot(pts[i][0] - f[0], pts[i][1] - f[1]); if (d > dm) { dm = d; m = i; } }
+    return dpLine(pts.slice(0, m + 1), tol).concat(dpLine(pts.slice(m), tol).slice(1));
+  }
+  return dpLine(pts, tol);
+}
+function dpLine(pts, tol) {
+  if (pts.length < 3) return pts;
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
   const stack = [[0, pts.length - 1]];
   while (stack.length) {
@@ -33,7 +44,7 @@ function simplifyGeom(g) {
   return g;
 }
 
-(async () => {
+if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await get('https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/4/query?where=huc8+LIKE+%271709%25%27&outFields=huc8,name,areasqkm&returnGeometry=true&outSR=4326&f=geojson');
   const huc = { type: 'FeatureCollection', src: 'USGS Watershed Boundary Dataset (public domain), simplified', features: h.features.map((f) => ({ type: 'Feature', properties: { huc8: f.properties.huc8, name: f.properties.name, areaSqMi: Math.round(f.properties.areasqkm / 2.59) }, geometry: simplifyGeom(f.geometry) })) };
@@ -53,3 +64,4 @@ function simplifyGeom(g) {
   fs.writeFileSync(path.join(OUT, 'project-basins.json'), JSON.stringify({ type: 'FeatureCollection', src: 'USGS NLDI / NHDPlus basins above each dam (public domain), simplified', features: feats }) + '\n');
   ['willamette-huc8.json', 'project-basins.json'].forEach((f) => console.log(f, Math.round(fs.statSync(path.join(OUT, f)).size / 1024), 'KB'));
 })();
+module.exports = { simplify, simplifyGeom };
