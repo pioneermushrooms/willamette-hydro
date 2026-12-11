@@ -25,6 +25,8 @@
   var fDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric' });
   var fHr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric' });
   var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fDn = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', day: 'numeric' }), fHa = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric' });
+  function roTime(t) { return fWk.format(t) + ' ' + fDn.format(t) + ' · ' + fHa.format(t); }
   var fWk = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   var fH2 = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fMD = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
@@ -167,8 +169,8 @@
   function chart() {
     var c = st.sel, m = st.d.models, e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
-    var n = Math.min(b.precip.length, 168), t0 = m.t0, W = 1300, ML = 64, MR = 64, PW = W - ML - MR;
-    var RT = 20, RH = 150, ST = RT + RH + 30, SH = 120, AT = ST + SH + 18, AH = 16, Hh = AT + AH + 22;
+    var narrow = st.el && st.el.clientWidth && st.el.clientWidth < 700, n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
+    var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
     var x = function (i) { return ML + i / n * PW; }, f = function (v) { return v.toFixed(1); }, s = '';
     // time axis: midnight grid across the panels, day names at noon
     for (var d = Math.ceil((t0 + 8 * HOUR) / DAY) * DAY - 16 * HOUR; d < t0 + n * HOUR; d += DAY) {
@@ -201,46 +203,84 @@
     [24, 72].forEach(function (hh) { if (hh <= n) s += '<circle class="wx-cd" cx="' + f(x(hh)) + '" cy="' + f(yc(cum[hh - 1])) + '" r="3"/><text class="wx-pt" x="' + f(x(hh)) + '" y="' + f(yc(cum[hh - 1]) - 7) + '" text-anchor="middle">' + hh + ' h</text>'; });
     s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (RT + RH) + '" y2="' + (RT + RH) + '"/>' +
       '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (RT - 9) + '" text-anchor="end">in/hr</text><text class="wx-unit" x="' + (W - MR + 6) + '" y="' + (RT - 9) + '">in total</text>';
-    // Snow level vs the basin's elevations
+    // Share of the basin getting rain (not snow), 0–100 %: blue = rain, grey = snow
     var SM = H.snowmelt, el = SM && SM.HYPSO[c], fz = b.freezingFt || [], below = SM ? SM.SNOW_BELOW_FZ : 1000, rs = el ? rainShareOver(b.precip, fz, el, 72, below) : null;
-    var fzv = fz.slice(0, n).filter(function (v) { return v != null; });
-    if (el) {
-      var lo = Math.floor(Math.min(el[0], fzv.length ? Math.min.apply(null, fzv) - below : el[0]) / 1000) * 1000, hi = Math.min(SL_CAP, Math.ceil(Math.max(el[1], fzv.length ? Math.max.apply(null, fzv) - below : el[1]) / 1000) * 1000);
-      lo = Math.max(0, lo); var ys = function (v) { return ST + SH - (Math.max(lo, Math.min(v, hi)) - lo) / (hi - lo) * SH; }, es = niceStep(hi - lo, 3);
-      for (tk = Math.ceil(lo / es) * es; tk <= hi; tk += es) s += '<line class="wx-hg" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ys(tk)) + '" y2="' + f(ys(tk)) + '"/><text class="wx-ax" x="' + (ML - 6) + '" y="' + f(ys(tk) + 3) + '" text-anchor="end">' + fmt(tk) + '</text>';
-      s += '<rect class="wx-elev" x="' + ML + '" width="' + PW + '" y="' + f(ys(el[1])) + '" height="' + f(ys(el[0]) - ys(el[1])) + '"/>';
-      if (fzv.length) {
-        // the part of the basin above the snow level (snow), then the snow-level line
-        var top = '', bot = '', sl = ''; pen = false;
-        for (i = 0; i < n; i++) { var sv = fz[i] == null ? null : fz[i] - below; if (sv == null) { pen = false; continue; } var cut = Math.max(el[0], Math.min(el[1], sv)); top += (top ? 'L' : 'M') + f(x(i + 0.5)) + ' ' + f(ys(el[1])); bot = 'L' + f(x(i + 0.5)) + ' ' + f(ys(cut)) + bot; sl += (pen ? 'L' : 'M') + f(x(i + 0.5)) + ' ' + f(ys(sv)); pen = true; }
-        s += '<path class="wx-snow" d="' + top + bot + 'Z"/><path class="wx-sl" d="' + sl + '"/>';
-        var li = Math.min(n - 1, 71), lv = fz[li] == null ? null : fz[li] - below;
-        if (lv != null) s += '<text class="wx-dl" x="' + f(x(li) + 6) + '" y="' + f(ys(lv) - 5) + '">snow level</text>';
+    var share = []; for (i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
+    var ysh = function (v) { return ST + SH - v * SH; };
+    [0, 0.5, 1].forEach(function (v) { s += '<line class="wx-hg" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ysh(v)) + '" y2="' + f(ysh(v)) + '"/><text class="wx-ax" x="' + (ML - 6) + '" y="' + f(ysh(v) + 3) + '" text-anchor="end">' + Math.round(v * 100) + '</text>'; });
+    if (share.some(function (v) { return v != null; })) {
+      var rp = '', sp = '';
+      for (i = 0; i < n; i++) {
+        if (share[i] == null) continue;
+        var xa = f(x(i)), w = f(Math.max(0.6, PW / n + 0.3)), yv = ysh(share[i]);
+        rp += 'M' + xa + ' ' + (ST + SH) + 'V' + f(yv) + 'h' + w + 'V' + (ST + SH) + 'Z';
+        sp += 'M' + xa + ' ' + ST + 'V' + f(yv) + 'h' + w + 'V' + ST + 'Z';
       }
-      s += '<text class="wx-dl wx-dim2" x="' + (W - MR - 6) + '" y="' + f(ys(el[0]) - 5) + '" text-anchor="end">basin elevations ' + fmt(el[0]) + '–' + fmt(el[1]) + ' ft</text>' +
-        (rs != null ? '<text class="wx-dl wx-rs" x="' + (W - MR - 6) + '" y="' + (ST + 12) + '" text-anchor="end">rain on ' + Math.round(rs * 100) + ' % of basin (72 h)</text>' : '') +
-        '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (ST - 9) + '" text-anchor="end">ft</text>';
+      s += '<path class="wx-rainsh" d="' + rp + '"/><path class="wx-snowsh" d="' + sp + '"/>';
+      // one snow-level label: at the heaviest rain hour of the next 72 h
+      var hi = -1, hv = 0; for (i = 0; i < Math.min(n, 72); i++) if ((b.precip[i] || 0) > hv && fz[i] != null) { hv = b.precip[i]; hi = i; }
+      if (hi >= 0) s += '<text class="wx-dl" x="' + f(Math.min(W - MR - 140, x(hi) + 6)) + '" y="' + (ST + 13) + '">snow level ' + fmt(Math.round((fz[hi] - below) / 100) * 100) + ' ft</text>';
     }
-    // AR proxy (Newport), 6-h blocks on the same time axis
-    var a = st.d.ar;
-    if (a && a.blocks) a.blocks.forEach(function (bk) {
-      var i0 = (bk.t - t0) / HOUR, i1 = i0 + 6; if (i1 <= 0 || i0 >= n) return;
-      var xa = x(Math.max(0, i0)), xb = x(Math.min(n, i1));
-      s += '<rect class="wx-ar wx-ar-' + esc(bk.level) + '" x="' + f(xa + 0.5) + '" y="' + AT + '" width="' + f(Math.max(0.5, xb - xa - 1)) + '" height="' + AH + '"><title>' + esc(fHr.format(bk.t) + ': ' + bk.level + ' (ECMWF ' + fmt(bk.ecmwf) + ', GFS ' + fmt(bk.gfs) + ')') + '</title></rect>';
-    });
-    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT + 12) + '" text-anchor="end">AR</text>';
+    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (ST - 9) + '" text-anchor="end">% rain</text>' +
+      (rs != null ? '<text class="wx-dl wx-rs" x="' + (W - MR - 6) + '" y="' + (ST - 8) + '" text-anchor="end">72 h: rain on ' + Math.round(rs * 100) + ' % of basin</text>' : '');
+    // AR proxy (Newport): hourly value (larger of ECMWF / GFS), filled by level, with the 250 / 500 / 750 lines
+    var a = st.d.ar, arv = [];
+    if (a && a.hourly) {
+      var off = Math.round(((a.t0 || t0) - t0) / HOUR);
+      for (i = 0; i < n; i++) { var k2 = i - off, e1 = a.hourly.ecmwf && a.hourly.ecmwf[k2], g1 = a.hourly.gfs && a.hourly.gfs[k2]; arv.push(e1 == null && g1 == null ? null : Math.max(e1 || 0, g1 || 0)); }
+      var amax = Math.max(800, Math.max.apply(null, arv.filter(function (v) { return v != null; }).concat(0))), ya = function (v) { return AT + AH - Math.min(v, amax) / amax * AH; };
+      var lv = function (v) { return v >= 750 ? 'strong' : v >= 500 ? 'moderate' : v >= 250 ? 'weak' : 'none'; }, paths = { none: '', weak: '', moderate: '', strong: '' };
+      for (i = 0; i < n; i++) if (arv[i] != null && arv[i] > 0) paths[lv(arv[i])] += 'M' + f(x(i)) + ' ' + (AT + AH) + 'V' + f(ya(arv[i])) + 'h' + f(Math.max(0.6, PW / n + 0.3)) + 'V' + (AT + AH) + 'Z';
+      Object.keys(paths).forEach(function (k3) { if (paths[k3]) s += '<path class="wx-arf wx-arf-' + k3 + '" d="' + paths[k3] + '"/>'; });
+      [[250, 'weak'], [500, 'mod'], [750, 'strong']].forEach(function (q) { s += '<line class="wx-arl" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ya(q[0])) + '" y2="' + f(ya(q[0])) + '"/><text class="wx-ax wx-axr" x="' + (W - MR + 6) + '" y="' + f(ya(q[0]) + 3) + '">' + q[1] + '</text>'; });
+      s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (AT + AH) + '" y2="' + (AT + AH) + '"/>';
+    }
+    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)</text>';
+    // crosshair: hit area and the line (the readout is an HTML box over the chart)
+    s += '<line class="wx-xh" x1="0" x2="0" y1="' + RT + '" y2="' + (AT + AH) + '" style="display:none"/><rect class="wx-hit" x="' + ML + '" y="' + RT + '" width="' + PW + '" height="' + (AT + AH - RT) + '"/>';
+    var ghAt = function (j) {
+      if (gh && gh.length && gh[j] != null) return gh[j];
+      if (ghB) { var tt = t0 + (j + 1) * HOUR, v = null; ghB.forEach(function (p) { if (p.t <= tt) v = p.v; }); return v; }
+      return null;
+    };
+    st.cur = { c: c, t0: t0, n: n, W: W, ML: ML, PW: PW, precip: b.precip, cum: cum, ens: eb && eb.cum ? eb.cum : null, ghAt: ghAt, fz: fz, below: below, share: share, ar: arv };
     var x72 = eb && eb.t72, tag = '';
     if (wv && Math.abs(wv.d) >= 0.1) {
-      var up = wv.d > 0, cls = up && wv.d >= 0.25 ? 'wx-rise' : !up ? 'wx-fall' : '';
+      var upd = wv.d > 0, cls = upd && wv.d >= 0.25 ? 'wx-rise' : !upd ? 'wx-fall' : '';
       var tip = wv.src === 'models' ? 'Same 72 h (whole 6-h blocks from ' + fHr.format(wv.from) + '), median of the six models: ' + fmt(wv.was, 2) + ' in in the run of ' + wv.name + ', ' + fmt(wv.now, 2) + ' in now' : 'Next 72 h: ' + fmt(wv.was, 2) + ' in in the forecast cycle ' + wv.name + ' (archived), ' + fmt(wv.now, 2) + ' in now';
-      tag = ' · <span class="wx-was ' + cls + '" title="' + esc(tip) + '">' + (up ? '▲ +' : '▼ −') + fmt(Math.abs(wv.d), 2) + ' vs ' + esc(wv.name) + '</span>';
+      tag = ' · <span class="wx-was ' + cls + '" title="' + esc(tip) + '">' + (upd ? '▲ +' : '▼ −') + fmt(Math.abs(wv.d), 2) + ' vs ' + esc(wv.name) + '</span>';
     }
     var head = '<div class="wx-sh"><b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
-    return head + '<div class="wx-chs"><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, snow level, atmospheric-river proxy">' + s + '</svg></div>' +
-      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total (model mean)</span><span><i class="k-band"></i>ensemble 10–90 %</span>' + (gh ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
-      '<span><i class="k-sl"></i>snow level</span><span><i class="k-snow"></i>snow</span><span class="wx-ark">AR strength (coast proxy): <i class="wx-ar-weak"></i>weak <i class="wx-ar-moderate"></i>moderate <i class="wx-ar-strong"></i>strong</span></div>';
+    return head + '<div class="wx-chs" data-wx-chart><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, share of the basin getting rain, atmospheric-river proxy">' + s + '</svg><div class="wx-ro" data-wx-ro hidden></div></div>' +
+      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span><span><i class="k-band"></i>ensemble 10–90 %</span>' + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
+      '<span><i class="k-rsh"></i>rain</span><span><i class="k-ssh"></i>snow</span><span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span></div>';
   }
+  // Readout at hour j of the drawn chart (st.cur). -> html
+  function readout(j) {
+    var C = st.cur, t = C.t0 + j * HOUR, L = [];
+    L.push('<b>' + esc(roTime(t)) + '</b>');
+    L.push('rain <b>' + fmt(C.precip[j], 2) + '</b> in/hr · total <b>' + fmt(C.cum[j], 2) + '</b> in');
+    var g = C.ghAt(j);
+    if (C.ens || g != null) L.push((C.ens ? 'ensemble ' + fmt(C.ens.p10[j], 2) + '–' + fmt(C.ens.p90[j], 2) : '') + (g != null ? (C.ens ? ' · ' : '') + 'earlier ' + fmt(g, 2) : '') + ' in');
+    if (C.fz[j] != null) L.push('snow level ' + fmt(Math.round((C.fz[j] - C.below) / 100) * 100) + ' ft' + (C.share[j] != null ? ' · rain on ' + Math.round(C.share[j] * 100) + ' %' : ''));
+    if (C.ar[j] != null) { var v = C.ar[j]; L.push('AR ' + fmt(v) + ' (' + (v >= 750 ? 'strong' : v >= 500 ? 'moderate' : v >= 250 ? 'weak' : 'none') + ')'); }
+    return L.join('<br>');
+  }
+  // Scrub: pointer / finger across the chart moves the line and the readout.
+  function scrub(ev) {
+    var box = ev.target.closest && ev.target.closest('[data-wx-chart]'), C = st.cur;
+    if (!box || !C) return;
+    var svg = box.querySelector('svg'), ln = svg.querySelector('.wx-xh'), ro = box.querySelector('[data-wx-ro]'), r = svg.getBoundingClientRect();
+    var sx = (ev.clientX - r.left) / r.width * C.W, j = Math.floor((sx - C.ML) / C.PW * C.n);
+    if (j < 0 || j >= C.n) { hideScrub(box); return; }
+    var xl = C.ML + (j + 0.5) / C.n * C.PW;
+    ln.setAttribute('x1', xl.toFixed(1)); ln.setAttribute('x2', xl.toFixed(1)); ln.style.display = '';
+    ro.innerHTML = readout(j); ro.hidden = false;
+    var px = (xl / C.W) * r.width, right = px > r.width * 0.6;
+    ro.style.left = right ? '' : (px + 12) + 'px'; ro.style.right = right ? (r.width - px + 12) + 'px' : '';
+  }
+  function hideScrub(box) { var ln = box && box.querySelector('.wx-xh'), ro = box && box.querySelector('[data-wx-ro]'); if (ln) ln.style.display = 'none'; if (ro) ro.hidden = true; }
 
   // ---- NWS alerts ----
   function storm() {
@@ -303,6 +343,9 @@
     render: function (el) {
       st.el = el;
       el.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t) select(t.getAttribute('data-wx-b')); });
+      el.addEventListener('pointermove', scrub);
+      el.addEventListener('pointerdown', scrub);
+      el.addEventListener('pointerleave', function (e) { hideScrub(el.querySelector('[data-wx-chart]')); }, true);
       el.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(t.getAttribute('data-wx-b')); } });
       render();
       var W = H.weather;
@@ -312,7 +355,7 @@
       if (H.http) H.http.fetchJson('data/forecast-archive/rain.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (d) { st.d.rain = d; render(); }, function () { st.d.rain = null; });
       if (H.hazards) H.hazards.load().then(function (r) { st.hz = r; render(); }, function () { st.hz = { alerts: [] }; render(); });
     },
-    _rainShare: rainShare, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
+    _rainShare: rainShare, _readout: readout, _roTime: roTime, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = H.views.weather;
 })(typeof self !== 'undefined' ? self : this);
