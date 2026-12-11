@@ -850,3 +850,5 @@ ratings, so judge the look, not the numbers.
 - `weather3-hover-desktop.png`, `weather3-hover-phone.png`, `weather3-desktop.png`, `weather3-phone.png`: one scrub line runs across rain, rain share and AR (mouse, or drag a finger). The readout shows the time, rain/hr, total, ensemble range, earlier forecast, snow level with % rain, and AR level.
   - The AR panel is the hourly proxy (the larger of ECMWF and GFS), filled by level, with weak / mod / strong lines.
   - The elevation panel is replaced by "% rain", the share of the basin getting rain (blue) vs snow (grey). It carries one "snow level … ft" label at the heaviest-rain hour and "72 h: rain on X % of basin".
+## Alerts page: inflow surge and gage check (claude/ui-alerts-surge)
+- `alerts-surge-desktop.png`, `alerts-surge-phone.png`: the dam table gains Inflow surge (on, cfs, % above baseline, calm h, rain in, ~/mo) and Gage check (on, < −cfs, flat h, gap h, ~/mo) from data-net-alerts. Net flow and net-flow change are hidden unless a project uses them; a "show net-flow columns" button in the Dams heading brings them back (remembered).

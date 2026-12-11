@@ -3232,6 +3232,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'weather v3: one scrub line across rain, rain share and AR with a readout (time, rain/hr, total, ensemble, earlier, snow level + % rain, AR level); AR drawn from the hourly proxy with weak / mod / strong lines; the elevation panel replaced by % of the basin getting rain');
 }
 
+// ---- Alerts page: inflow surge / gage check columns; net-flow columns on request ----
+{
+  const av = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), A = require('./js/alerts-config.js');
+  const cols = new Function(/(var PCT = [^\n]*\n  var COLS = \{[^\n]*\};)/.exec(av)[1] + '\nreturn { COLS: COLS, PCT: PCT };')();
+  check(A.PROJECT_TYPES.every((t) => cols.COLS[t] && cols.COLS[t].every((f) => A.SPEC[t][f])) && cols.COLS.surge.join() === 'on,cfs,frac,quietHours,rainIn' && cols.COLS.gage.join() === 'on,negCfs,flatHours,gapHours' && cols.PCT.frac === 1 &&
+    /surge: \['Inflow surge'/.test(av) && /gage: \['Gage check'/.test(av) && /var NET_KEY = 'wvhd:alerts-net';/.test(av) && /\(t !== 'net' && t !== 'netAccel'\)/.test(av) && /data-al-net aria-pressed=/.test(av),
+    'alerts page: every project alert type has its columns (Inflow surge: on, cfs, % above baseline, calm h, rain in; Gage check: on, < −cfs, flat h, gap h) with backtest rates; net flow / net-flow change hidden unless used or asked for');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

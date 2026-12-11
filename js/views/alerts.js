@@ -101,23 +101,32 @@
     if (spec.kind === 'bool') return '<input type="checkbox" data-al="' + id + '" aria-label="' + esc(field) + '">';
     if (spec.kind === 'choice') return '<select data-al="' + id + '" title="' + esc(CHOICE_TIP[field] || '') + '">' + spec.values.map(function (v) { return '<option value="' + v + '">' + v + '</option>'; }).join('') + '</select>';
     if (spec.kind === 'cat') return '<select data-al="' + id + '">' + A.CATS.map(function (c) { return '<option value="' + c + '">' + (H.nwps ? H.nwps.LABEL[c] : c) + '</option>'; }).join('') + '</select>';
-    var lim = field === 'pct' ? [spec.min * 100, spec.max * 100] : [spec.min, spec.max];
+    var lim = PCT[field] ? [spec.min * 100, spec.max * 100] : [spec.min, spec.max];
     return '<input type="number" inputmode="decimal" data-al="' + id + '" min="' + lim[0] + '" max="' + lim[1] + '" step="' + (spec.kind === 'int' ? 1 : 0.1) + '" data-lim="' + lim[0] + '–' + fmt(lim[1]) + '" title="' + lim[0] + '–' + fmt(lim[1]) + '">';
   }
   function rateHTML(group, key, type) { return A.hasRates(st.bt, group) ? '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>' : ''; }
-  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'], poolfc: ['on', 'hours', 'confidence'] };
+  var PCT = { pct: 1, frac: 1 };   // fractions shown as %
+  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], surge: ['on', 'cfs', 'frac', 'quietHours', 'rainIn'], gage: ['on', 'negCfs', 'flatHours', 'gapHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'], poolfc: ['on', 'hours', 'confidence'] };
   var CHOICE_TIP = { confidence: 'line: the forecast line passes the target · band: its whole band does' };
-  var HEAD = { confidence: 'when', on: 'On', pct: '%', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
-  var HTIP = { meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
+  var HEAD = { confidence: 'when', on: 'On', pct: '%', frac: '%', quietHours: 'calm h', rainIn: 'rain in', negCfs: '< −cfs', flatHours: 'flat h', gapHours: 'gap h', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
+  var HTIP = { frac: 'And this share above the recent baseline', quietHours: 'Baseline: inflow steady for these hours before', rainIn: 'With less basin rain than this over 12 h it is sent as a suspect gage', negCfs: 'Inflow below −this is impossible', flatHours: 'Reading unchanged this long', gapHours: 'No reading this long', meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
   var TYPE_HEAD = { release: ['Release change', 'Alert when the release changes by both this % and these cfs'], net: ['Net flow', 'Alert when inflow − outflow stays past ± this'],
-    netAccel: ['Net flow change', 'Alert when net flow changes this fast'], poolfc: ['Pool forecast', 'Alert when the pool forecast passes the target within these hours'] };
+    netAccel: ['Net flow change', 'Alert when net flow changes this fast'], surge: ['Inflow surge', 'Alert when inflow jumps this much above its recent baseline'], gage: ['Gage check', 'Alert on impossible, stuck or missing readings'], poolfc: ['Pool forecast', 'Alert when the pool forecast passes the target within these hours'] };
   var FC_TH = '<th title="Alerts a month and share of false alarms at this setting, last year">~/mo · false</th>';
   // Forecast-alert rate cell (painted from data/alerts/forecast-backtest.json).
   function fcRateHTML(key) { return st.fbt ? '<td class="al-rate mono" data-al-fc="' + key + '"></td>' : ''; }
   var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
+  // Net flow / net-flow change are superseded by surge / gage: shown only on request (remembered) or when a project uses them.
+  var NET_KEY = 'wvhd:alerts-net';
+  function netShown() {
+    try { if (localStorage.getItem(NET_KEY) === '1') return true; } catch (e) { /* default */ }
+    var c = st.cfg; if (!c) return false;
+    return ['net', 'netAccel'].some(function (t) { return (c.defaults[t] && c.defaults[t].on) || Object.keys(c.projects || {}).some(function (k) { return c.projects[k][t] && c.projects[k][t].on; }); });
+  }
+  function shownTypes() { var n = netShown(); return A.PROJECT_TYPES.filter(function (t) { return COLS[t] && (n || (t !== 'net' && t !== 'netAccel')); }); }
   function projRow(code) {
     var p = code === '*' ? null : proj(code), cells = '';
-    A.PROJECT_TYPES.filter(function (t) { return COLS[t]; }).forEach(function (t) {
+    shownTypes().forEach(function (t) {
       if (t === 'poolfc' && p && A.NO_POOLFC.indexOf(code) >= 0) { cells += '<td colspan="' + (COLS[t].length + (st.fbt ? 1 : 0)) + '" class="al-na" title="Power pool: no forecast alert">—</td>'; return; }
       COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; });
       cells += t === 'poolfc' ? fcRateHTML(p ? code : '*') : rateHTML('project', p ? code : '*', t);
@@ -133,8 +142,8 @@
   }
   function tables() {
     var pr = A.hasRates(st.bt, 'project'), ncol = 1;
-    var h = '<h3 class="al-h">Dams</h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
-    A.PROJECT_TYPES.filter(function (t) { return COLS[t]; }).forEach(function (t) {
+    var nets = netShown(), h = '<h3 class="al-h">Dams <button type="button" class="al-netsw" data-al-net aria-pressed="' + nets + '" title="Net flow and net-flow change (replaced by Inflow surge and Gage check)">' + (nets ? 'hide' : 'show') + ' net-flow columns</button></h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
+    shownTypes().forEach(function (t) {
       var fc = t === 'poolfc', n = COLS[t].length + ((fc ? st.fbt : pr) ? 1 : 0); ncol += n;
       h += '<th colspan="' + n + '" title="' + TYPE_HEAD[t][1] + '">' + TYPE_HEAD[t][0] + '</th>';
       h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] && !fc ? ' title="' + HTIP[f] + '"' : fc && f === 'hours' ? ' title="Forecast hours ahead"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : fc && f === 'hours' ? 'within h' : HEAD[f]) + '</th>'; }).join('') + (fc ? (st.fbt ? FC_TH : '') : pr ? RATE_TH : '');
@@ -330,10 +339,10 @@
         var p = inp.getAttribute('data-al').split('|'), key = p[1] === '*' ? null : p[1], eff = A.effective(c, p[0], key, p[2]), v = eff[p[3]];
         var inh = key != null && !A.isOverridden(c, p[0], key, p[2], p[3]);
         if (inp.type === 'checkbox') inp.checked = !!v;
-        else if (document.activeElement !== inp) inp.value = p[3] === 'pct' ? String(Math.round(v * 1000) / 10) : String(v);
+        else if (document.activeElement !== inp) inp.value = PCT[p[3]] ? String(Math.round(v * 1000) / 10) : String(v);
         inp.classList.toggle('inh', inh);
         // Hint: the backtest's suggested value for this field (lowest threshold at <= 2 alerts a month).
-        var sg = key != null && p[0] === 'project' ? A.suggested(st.bt, key, p[2]) : null, hint = sg && sg[p[3]] != null ? 'Suggested: ' + (p[3] === 'pct' ? fmt(sg[p[3]] * 100) + ' %' : fmt(sg[p[3]])) : '';
+        var sg = key != null && p[0] === 'project' ? A.suggested(st.bt, key, p[2]) : null, hint = sg && sg[p[3]] != null ? 'Suggested: ' + (PCT[p[3]] ? fmt(sg[p[3]] * 100) + ' %' : fmt(sg[p[3]])) : '';
         if (inp.type !== 'checkbox') {
           if (inp.getAttribute('data-hint') !== hint) { inp.setAttribute('data-hint', hint); inp.title = hint || inp.getAttribute('data-lim') || ''; }
         }
@@ -369,7 +378,7 @@
     else if (spec.kind === 'cat' || spec.kind === 'choice') v = inp.value;
     else {
       v = parseFloat(inp.value);
-      if (p[3] === 'pct') v = Math.round(v * 10) / 1000;
+      if (PCT[p[3]]) v = Math.round(v * 10) / 1000;
       if (spec.kind === 'int') v = Math.round(v);
       var ok = isFinite(v) && v >= spec.min && v <= spec.max;
       inp.classList.toggle('bad', !ok);
@@ -384,6 +393,7 @@
     st.el.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || t.disabled) return;
+      if (t.hasAttribute('data-al-net')) { try { localStorage.setItem(NET_KEY, t.getAttribute('aria-pressed') === 'true' ? '0' : '1'); } catch (er) { /* not remembered */ } render(); return; }
       if (t.hasAttribute('data-al-brief-sec')) toggleSec(t.getAttribute('data-al-brief-sec'));
       else if (t.hasAttribute('data-al-save')) save();
       else if (t.hasAttribute('data-al-copy')) copy();
