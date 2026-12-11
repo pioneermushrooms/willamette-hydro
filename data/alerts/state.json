@@ -13,12 +13,12 @@
   "out": 495
  },
  "poolfc:DOR": {
-  "active": false,
+  "active": true,
   "dir": "above",
-  "t": 1797023700000,
-  "at": 1796942720070,
+  "t": 1797039000000,
+  "at": 1796954355447,
   "target": 770.5,
-  "lead": 23,
+  "lead": 24,
   "band": true
  },
  "poolfc:GPR": {
