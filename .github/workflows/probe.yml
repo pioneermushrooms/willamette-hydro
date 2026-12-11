@@ -1,4 +1,4 @@
-name: probe (temporary) net alerts dry run
+name: probe (temporary) net alerts dry run v2
 on:
   push:
     paths: ['.github/workflows/probe.yml']

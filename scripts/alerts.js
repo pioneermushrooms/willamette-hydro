@@ -459,6 +459,13 @@ async function main() {
     const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
   }
+  // Net / net-rate alerts newly switched on for a project: the first evaluation only records the current state, so the
+  // differences that already exist are not sent as "new" (state 'seed:net' lists the projects seeded).
+  const seeded = new Set((state['seed:net'] || []).concat(Object.keys(state).map((k) => (/^(net|netAccel):([A-Z]{3})$/.exec(k) || [])[2]).filter(Boolean))), skip = [];   // a project with net state is already live (BLU)
+  r.msgs = r.msgs.filter((m) => { const mm = /^(net|netAccel):([A-Z]{3})$/.exec(m.key); if (!mm || seeded.has(mm[2])) return true; skip.push(m.key); return false; });
+  H.projects.forEach((p) => { if (eff(cfg, 'net', p.code).on || eff(cfg, 'netAccel', p.code).on) seeded.add(p.code); });
+  r.state['seed:net'] = Array.from(seeded).sort();
+  if (skip.length) console.log('seeded (not sent, already out of band when switched on): ' + skip.join(', '));
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {
