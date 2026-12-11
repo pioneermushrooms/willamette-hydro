@@ -1601,12 +1601,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   let ok = true, why = '';
   for (const y of fs.readdirSync('data/scorecards').filter((f) => /^\d{4}\.json$/.test(f))) {
     const d = JSON.parse(fs.readFileSync('data/scorecards/' + y, 'utf8')), b = d.basin.benchmark;
-    if (!b || b.composite == null || b.composite < 0 || b.composite > 100 || b.allInBandAchievable == null) { ok = false; why = y + ' basin'; }
+    if (!b || b.composite == null || b.composite < 0 || b.composite > 100 || b.allReachable == null) { ok = false; why = y + ' basin'; }
     Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark; if (!p || p.composite == null || p.composite < 0 || p.composite > 100 || !d.projects[c].supply) { ok = false; why = y + ' ' + c; } });
-    if (!d.notes.some((n) => /^Composite 0–100/.test(n)) || d.notes.filter((n) => /^Benchmark/.test(n)).length !== 1) { ok = false; why = y + ' notes'; }
+    if (!d.notes.some((n) => /^Composite 0–100/.test(n)) || d.notes.filter((n) => /^Bounds/.test(n)).length !== 1 || d.notes.some((n) => /^Benchmark/.test(n))) { ok = false; why = y + ' notes'; }
+    // Actual never above its bound (pool reachable, minimum could be met, refill, Salem / Albany).
+    const le = (u, v) => u == null || v == null || u <= v + 1e-9;
+    Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark;
+      if (!le(p.pool.actual, p.pool.bound) || (p.minimum && !le(p.minimum.actual, p.minimum.bound)) || (p.refill && !le(p.refill.actual, p.refill.bound)) || Object.keys(p.scores).some((k) => p.scores[k] != null && p.scores[k] > 1)) { ok = false; why = y + ' ' + c + ' actual > bound'; } });
+    ['salem', 'albany'].forEach((k) => { if (!le(b[k].actual, b[k].bound)) { ok = false; why = y + ' ' + k + ' actual > bound'; } });
+    if (!le(b.allInBandActual, b.allReachable) || !le(b.meanInBandActual, b.meanReachable)) { ok = false; why = y + ' basin actual > bound'; }
   }
   check(wsum === 100 && s16.class === 'insufficient' && s16.classMean === 80 && s16.vsClass === -20 && s16.rank === '2 of 2' && s16.expected != null && s17.classMean === 60 && ok,
-    'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the benchmark and the composite weights (sum 100) in its notes, once' + (why ? ' — ' + why : ''));
+    'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the bounds and weights (sum 100) in its notes, once; actual ≤ bound for pool in band, minimum met, refill, Salem / Albany and the basin, every year and project; scores ≤ 1' + (why ? ' — ' + why : ''));
 }
 
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
