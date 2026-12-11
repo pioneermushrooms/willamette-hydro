@@ -617,6 +617,7 @@
     return '<div class="wi-bar" data-cp-wibar>What if ' + esc(nm) + ' releases <span class="wi-seg" role="group"><button type="button" data-cp-wi-mode="±" aria-pressed="' + (w.mode === '±') + '" title="Change by">±</button><button type="button" data-cp-wi-mode="=" aria-pressed="' + (w.mode === '=') + '" title="New release">=</button></span>' +
       '<input class="wi-v" data-cp-wi-v inputmode="decimal" value="' + esc(w.mode === '±' ? (w.v > 0 ? '+' : '') + w.v : w.v) + '" aria-label="cfs"> cfs from <select data-cp-wi-t aria-label="Start">' +
       wiStarts().map(function (t) { return '<option value="' + t + '"' + (t === w.start ? ' selected' : '') + '>' + hmT(t) + (t - Date.now() > 20 * HOUR ? ' tomorrow' : '') + '</option>'; }).join('') + '</select> ' + sum +
+      (H.travelMap ? ' <a class="wi-tt" href="#/tools" data-cp-tt title="Hours to each gauge below the dams">travel times ↗</a>' : '') +
       '<button type="button" class="wi-x" data-cp-wi-x aria-label="Close what-if" title="Close">✕</button></div>';
   }
   // The dashed line for a river panel: its latest flow plus the routed change, from the change's start.
@@ -664,6 +665,7 @@
   function bind() {
     st.el.addEventListener('click', function (e) {
       var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
+      if (e.target.closest('[data-cp-tt]')) { try { root.sessionStorage.setItem('wvhd:tools-tt-go', '1'); } catch (er) { /* opens without the jump */ } return; }
       var wb = e.target.closest('[data-cp-wi]'), wm = e.target.closest('[data-cp-wi-mode]'), wx = e.target.closest('[data-cp-wi-x]');
       if (wb) { wiOpen(wb.getAttribute('data-cp-wi')); return; }
       if (wx) { wiOpen(st.wi.code); return; }

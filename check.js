@@ -2957,6 +2957,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard: folded notes start with how the upper bounds read, and say every minimum miss was an operating choice only when the minimum was 100 % possible everywhere that year');
 }
 
+// ---- Travel-time map (js/travelmap.js; Tools › River; link from the what-if bar) ----
+{
+  const T = require('./js/travelmap.js'), ts = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8');
+  const P = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'params.json'), 'utf8')), Dm = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'routing', 'distances.json'), 'utf8'));
+  const m = T.build(P, Dm), path_ = (a, b) => m.paths.find((p) => p.from === a && p.to === b);
+  const sumDS = ['14150000>14152000', '14152000>14166000', '14166000>14171600', '14171600>14174000', '14174000>14191000'].reduce((s, k) => s + P.reaches[k].lag + P.reaches[k].n * P.reaches[k].k, 0);
+  const svg = T.svg(m), html = T.html(P, Dm), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  check(T.travelH({ reaches: { 'a>b': { lag: 1, n: 2, k: 0.25 } } }, 'a>b') === 1.5 && T.travelH(P, 'x>y') === null &&
+    m.edges.every((e) => T.NODES[e.a] && T.NODES[e.b] && e.h != null && e.mi != null) && m.edges.length === Object.keys(T.DOWN).length + T.SPURS.length &&
+    Math.abs(path_('14150000', '14191000').h - sumDS) < 1e-9 && path_('14181500', '14191000').h > 15 && path_('14150000', '14191000').h > 25 && m.paths.every((p) => p.h != null),
+    'travel map: each reach = lag + n·k from the routing fit, every station placed, path totals summed down the network (Dexter → Salem ' + Math.round(path_('14150000', '14191000').h) + ' h, Big Cliff → Salem ' + Math.round(path_('14181500', '14191000').h) + ' h)');
+  check(/<svg class="tm-svg" viewBox="0 0 \d+ \d+"/.test(svg) && (svg.match(/class="tm-dam"/g) || []).length === 9 && (svg.match(/class="tm-g"/g) || []).length === 12 && />Hills Creek</.test(svg) && /Dexter → Salem/.test(html) &&
+    /<details class="tl-card tm-card" data-tm/.test(ts) && /H\.routing\.load\(\), H\.http\.fetchJson\('data\/routing\/distances\.json'/.test(ts) && /var TT_KEY = 'wvhd:tools-tt'/.test(ts) &&
+    /data-cp-tt title=/.test(cmp) && /sessionStorage\.setItem\('wvhd:tools-tt-go', '1'\)/.test(cmp) && idx.indexOf('js/travelmap.js') > 0 && idx.indexOf('js/travelmap.js') < idx.indexOf('js/views/tools.js'),
+    'travel map: Tools › River card (collapsed by default, remembered), drawn on open from params / distances; "travel times ↗" in the what-if bar opens it');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -3191,10 +3208,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'tools org: one pool field in the now line (live by default, typed value shown amber with "live …" to go back) feeds pool ↔ storage, the gates and the free spillway; the cards have no pool inputs');
   check(/concat\(free \? \[\['spillFree', 'Spillway \(free\)'\]\] : \[\]\)/.test(ts) && /if \(freeOn\(\) \|\| \(!gateDef\(\) && C\.spill\.def\(\)\)\) return C\.spill\.calc\(\);/.test(ts) && /var DAM_CARDS = \['gate', 'gauge', 'stor'\];/.test(ts),
     'tools org: the free spillway is the gate card\'s last tab ("Spillway (free)"), not a card of its own');
-  check(/secHTML\('release', cardOf\('gate'\)\) \+ secHTML\('river', cardOf\('gauge'\)\) \+ secHTML\('volume', '<div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
+  check(/secHTML\('release', cardOf\('gate'\)\) \+ secHTML\('river', cardOf\('gauge'\) \+ ttHTML\(\)\) \+ secHTML\('volume', '<div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
     /secHTML\('pool', cardOf\('stor'\) \+ '<div data-calc-slot="whatif"><\/div><div data-calc-slot="plan"><\/div>'\)/.test(ts) && /var SEC_KEY = 'wvhd:tools-sections';/.test(ts) &&
     /return !\(narrow && \(k === 'river' \|\| k === 'volume'\)\);/.test(ts) && /aria-expanded="' \+ o \+ '"/.test(ts),
-    'tools org: sections Release (gate) · River (gauge) · Volume | Pool (storage, level at a time, target by a time); collapsible, remembered per browser; River and Volume start closed on a phone');
+    'tools org: sections Release (gate) · River (gauge, travel times) · Volume | Pool (storage, level at a time, target by a time); collapsible, remembered per browser; River and Volume start closed on a phone');
   check(/@media \(min-width: 1100px\) \{ \.tl-cols \{ grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 1fr\); \}/.test(css) && /\.tl-sec\[data-tl-sec="pool"\] \{ order: 2; \}/.test(css) &&
     /' · ratings saved ' \+ fMD\.format/.test(ts) && /tag\.textContent = r\.tag \|\| '';/.test(ts),
     'tools org: two columns from 1,100 px (one column below, Pool right after Release); the saved-rating date once in the now line, not on every card');
