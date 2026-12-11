@@ -2855,6 +2855,22 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'rivers.json: one label anchor per river ({ river, name, lon, lat, angle within ±90° })');
 }
 
+// ---- Gauge positions and gauged tributaries (data/geo/gauges.json, tributaries.json) ----
+{
+  const RT = require('./js/routing.js'), RG = require('./scripts/rivers-geo.js'), G = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'gauges.json'), 'utf8')).gauges;
+  const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'tributaries.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const segIds = []; rv.features.forEach((f) => [f.properties.from, f.properties.to].forEach((x) => { if (/^\d{8}$/.test(x)) segIds.push(x); }));
+  const kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  // every gauge that a river segment starts or ends at sits on that end
+  const onEnds = rv.features.every((f) => ['from', 'to'].every((k) => { const id = f.properties[k]; if (!/^\d{8}$/.test(id)) return true; const cs = f.geometry.coordinates, e = k === 'from' ? cs[0] : cs[cs.length - 1]; return kmOf(e, [G[id][1], G[id][0]]) < 1.5; }));
+  check(Object.keys(RT.SITES).concat(segIds).every((id) => G[id] && G[id][0] > 43.4 && G[id][0] < 45.1 && G[id][1] > -124 && G[id][1] < -121.7 && typeof G[id][2] === 'string') && onEnds,
+    'gauges.json: [lat, lon, name] for every routing site (tributaries and the Lebanon canal included) and every gauge on the river lines, which sit on their segment ends');
+  const tribs = Object.keys(RG.TRIBS);
+  check(T.features.length === tribs.length && T.features.every((f) => tribs.indexOf(f.properties.gauge) >= 0 && f.properties.name && f.properties.km > 5 && f.properties.km < 60 && T.confluences.some((c) => c.id === f.properties.to) &&
+    f.geometry.coordinates.some((c) => kmOf(c, [G[f.properties.gauge][1], G[f.properties.gauge][0]]) < 1.5)),
+    'tributaries.json: a stem for each gauged tributary of the routing model (not the canal), through its gauge to its confluence');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
