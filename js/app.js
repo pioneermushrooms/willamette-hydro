@@ -215,6 +215,13 @@
     if (tv != null && (!r || tv < r.v)) return { v: tv, label: tg.label, kind: 'target', rule: r || null };
     return r ? { v: r.v, label: 'rule curve', kind: 'rule', rule: r } : null;
   }
+  // Board tooltip for the "vs target" cell. Any of the rule curve (r), the pool (el) or the target (gv) can be missing
+  // while feeds load or are blocked.
+  function govTip(gv, r, el) {
+    if (!gv) return '';
+    if (gv.kind === 'target') return 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r && el ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : r ? ', ' + fmt(r.v, 1) + ' ft' : '') + ')';
+    return 'Rule curve ' + fmt((r || gv).v, 1) + ' ft today';
+  }
   function govShort(g) { return g.kind === 'rule' ? 'rule' : /^[A-Z]{3,}$/.test(g.label) ? g.label : g.label.replace(/ target$/i, ' tgt').toLowerCase();
   }
 
@@ -1443,7 +1450,7 @@
       return listRow(p,
         cell(el ? fmt(el.v, 1) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
-          gv ? (gv.kind === 'target' ? 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r && el ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : '') + ')' : 'Rule curve ' + fmt((r || gv).v, 1) + ' ft today') : '') +
+          govTip(gv, r, el)) +
         rateCell(d && poolOf(d)) +
         (oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +

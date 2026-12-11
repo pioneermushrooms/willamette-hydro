@@ -2870,6 +2870,28 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecard: 0–100 score leads (vs years of the same water supply, else vs the storage-based expectation; basin sparkline), actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
 }
 
+// ---- Board: "vs target" tooltip with feeds missing (rule curve, pool or target not loaded) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('  function govTip(gv, r, el)'), app.indexOf('  function govShort(g)'));
+  const govTip = new Function('function fmt(n, d) { return Number(n).toFixed(d || 0); }\nfunction signed(n, d) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n), d); }\n' + fn + '\nreturn govTip;')();
+  const tg = { v: 1540, label: 'injunction', kind: 'target' }, rule = { v: 1550 }, pool = { v: 1545 };
+  let ok = true, out = [];
+  try {
+    out = [govTip(tg, null, pool), govTip(tg, rule, null), govTip(tg, null, null), govTip(tg, rule, pool), govTip({ v: 1550, label: 'rule curve', kind: 'rule' }, null, null), govTip(null, rule, pool)];
+  } catch (e) { ok = false; }
+  check(ok && /it supersedes the rule curve\)$/.test(out[0]) && /rule curve, 1550\.0 ft\)$/.test(out[1]) && /supersedes the rule curve\)$/.test(out[2]) && /pool −5\.0 ft vs rule\)$/.test(out[3]) &&
+    out[4] === 'Rule curve 1550.0 ft today' && out[5] === '' && /govTip\(gv, r, el\)\) \+/.test(app),
+    'board: "vs target" tooltip never throws with the rule curve, the pool or the target missing (rule-kind target with a null rule curve falls back to the target value)');
+}
+
+// ---- Browser smoke test (scripts/smoke.js, run by CI) ----
+{
+  const sm = fs.readFileSync(path.join(__dirname, 'scripts', 'smoke.js'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'check.yml'), 'utf8');
+  check(/var ROUTES = / .test(sm) && /page\.on\('pageerror'/.test(sm) && /'blocked', 'empty'/.test(sm) && /r\.abort\(\)/.test(sm) && /node scripts\/smoke\.js/.test(wf) && /playwright install --with-deps chromium/.test(wf),
+    'smoke: every route in one browser session with the APIs blocked and then empty, failing on any page error; run in CI');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

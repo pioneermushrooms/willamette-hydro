@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- 2026-12-11 Browser smoke test (`claude/ui-smoke`): scripts/smoke.js opens every route in one session with the APIs blocked, then answering empty, and fails on any page error; CI job `smoke` (Playwright 1.63, about 1 min). Board "vs target" tooltip moved into govTip() with a check for a missing rule curve, pool or target. The smoke test catches the null-rule-curve crash on 370631d^.
 - Scorecard v2 (`claude/ui-scorecards`): graded against what was achievable (schedule-scorecards context): score first, actual / achievable, out of reach days, basin row. Awaiting owner review.
 - Fish page (`claude/ui-fish`): #/fish from data/fish (merged with `claude/data-fish`). Owner approved: jacks folded under adult rows (sub-value + tooltip), annual chart from 1971. Ready to merge.
 - [ ] Delete leftover branches on GitHub (Branches page): claude/data-probe-blu, claude/data-snotel-trend, claude/schedule-santiam-cache, claude/ui-map-dams — cloud sessions cannot delete branches (area: owner)

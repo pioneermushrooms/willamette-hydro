@@ -15,3 +15,16 @@ jobs:
         with:
           node-version: '20'
       - run: node check.js
+
+  # Every page in one browser session with the outside APIs blocked, then answering empty: fails on any page error.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke.js
