@@ -1566,6 +1566,49 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   function EN_CODES_ALL(rr) { return rr.projects.filter((p) => p.days).map((p) => p.code); }
 }
 
+// ---- Yearly scorecards (scripts/scorecards.js) on the real-data fixture's 2026 (6-hour means as hourly values) ----
+{
+  const SC = require('./scripts/scorecards.js'), FX = require('./scripts/schedule-fixture.js'), BT = require('./scripts/schedule-backtest.js');
+  const fx = FX.load(), inp = BT.fromDoc(fx), y = 2026, a = SC.yearStart(y), end = Math.min(SC.yearStart(y + 1), inp.today - 8 * 864e5), n = Math.round((end - a) / 36e5);
+  const hrs = (srs) => { const o = []; for (let h = 0; h < n; h++) { const v = BT.at(srs, a + h * 36e5 + 18e5); o.push(v == null ? null : Math.round(v * 100) / 100); } return o; };
+  const raw = { year: y, start: a, end, hours: n, projects: {}, gages: fx.gages || {}, ms: { salem: {}, albany: {} }, temp: null };
+  Object.keys(fx.raw).forEach((c) => { const x = inp.data[c]; raw.projects[c] = { E: hrs(x.elev), Q: hrs(x.out), I: hrs(x.inflow), rule: x.rule, rating: x.rating, lv: fx.raw[c].lv }; });
+  ['salem', 'albany'].forEach((k) => { inp.ms[k].t.forEach((t, i) => { raw.ms[k][new Date(t + 4 * 36e5).toISOString().slice(0, 10)] = inp.ms[k].v[i]; }); });
+  const wy = JSON.parse(fs.readFileSync('data/schedule/wateryear.json', 'utf8'));
+  const base = SC.scoreYear(raw, wy, 'test');
+  // Inject a 2,000 cfs one-hour jump at Fall Creek in July and a week of zero release at Cottage Grove in August.
+  const hJ = Math.round((Date.UTC(2026, 6, 10, 10) - a) / 36e5), dA = Math.round((Date.UTC(2026, 7, 10, 7) - a) / 864e5);
+  raw.projects.FAL.Q = raw.projects.FAL.Q.slice(); raw.projects.FAL.Q[hJ] += 2000;
+  raw.projects.COT.Q = raw.projects.COT.Q.map((q, h) => (h >= dA * 24 && h < (dA + 7) * 24 ? 0 : q));
+  const hit = SC.scoreYear(raw, wy, 'test'), P = (d, c) => d.projects[c];
+  const size = JSON.stringify(base).length;
+  check(Object.keys(base.projects).length === 13 && base.year === 2026 && base.days >= 300 && P(base, 'DEX').pool.withinBand >= 95 && P(base, 'DEX').refill === null && P(base, 'DET').ramps.unrestricted &&
+    P(base, 'HCR').refill && P(base, 'HCR').refill.date === '2026-05-15' && P(base, 'FAL').minimum.n > 200 && P(base, 'FAL').ramps.hours > 7000 && base.basin.designation === wy.years['2026'].designation && base.basin.salem.n > 300 && base.notes.length >= 6 && size < 20000,
+    'scorecards: 13 projects with n per metric (pool vs governing target, refill 15 May, minimums, ramps, peaks), basin with the year’s designation; a year file < 20 kB (' + size + ' B)');
+  check(P(hit, 'FAL').ramps.breaches === P(base, 'FAL').ramps.breaches + 2 && P(hit, 'FAL').ramps.worst.ratio > 3 && P(hit, 'FAL').ramps.up >= 1 && P(hit, 'FAL').ramps.down >= 1 &&
+    P(hit, 'COT').minimum.met < P(base, 'COT').minimum.met && P(hit, 'COT').minimum.worst.release === 0 && /2026-08-1/.test(P(hit, 'COT').minimum.worst.date),
+    'scorecards: an injected 2,000 cfs hourly jump counts as two ramp breaches (up, then down) and is the worst; a week of zero release lowers minimum-met with the worst day dated');
+}
+
+// ---- Scorecard context (scripts/scorecards-context.js): benchmark, composite, supply class ----
+{
+  const CX = require('./scripts/scorecards-context.js');
+  const card = (y, cls, st, v) => ({ basin: { designation: cls, storage15May: { af: st }, benchmark: { composite: v } }, projects: { DET: { benchmark: { composite: v } } } });
+  const cards = { 2015: card(2015, 'deficit', 0.8e6, 50), 2016: card(2016, 'insufficient', 1.0e6, 60), 2017: card(2017, 'insufficient', 1.1e6, 80), 2018: card(2018, 'adequate', 1.3e6, 90) };
+  CX.supplyContext(cards);
+  const s16 = cards[2016].projects.DET.supply, s17 = cards[2017].basin.supply;
+  const w = CX.WEIGHTS, wsum = Object.keys(w).reduce((a, k) => a + w[k], 0);
+  let ok = true, why = '';
+  for (const y of fs.readdirSync('data/scorecards').filter((f) => /^\d{4}\.json$/.test(f))) {
+    const d = JSON.parse(fs.readFileSync('data/scorecards/' + y, 'utf8')), b = d.basin.benchmark;
+    if (!b || b.composite == null || b.composite < 0 || b.composite > 100 || b.allInBandAchievable == null) { ok = false; why = y + ' basin'; }
+    Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark; if (!p || p.composite == null || p.composite < 0 || p.composite > 100 || !d.projects[c].supply) { ok = false; why = y + ' ' + c; } });
+    if (!d.notes.some((n) => /^Composite 0–100/.test(n)) || d.notes.filter((n) => /^Benchmark/.test(n)).length !== 1) { ok = false; why = y + ' notes'; }
+  }
+  check(wsum === 100 && s16.class === 'insufficient' && s16.classMean === 80 && s16.vsClass === -20 && s16.rank === '2 of 2' && s16.expected != null && s17.classMean === 60 && ok,
+    'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the benchmark and the composite weights (sum 100) in its notes, once' + (why ? ' — ' + why : ''));
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));
@@ -2799,6 +2842,34 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'forecast alerts: backtest of the pool alert on the fixture year (36 h, band: LOP ' + Math.round(r36.projects.LOP.falseAlarm * 100) + '% false alarms, DET ' + r36.projects.DET.warned + ' of ' + r36.projects.DET.realCrossings + ' crossings warned)');
 }
 
+// ---- Scorecard (#/scorecard, js/views/scorecard.js; data/scorecards/) ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const sidx = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', 'index.json'), 'utf8'));
+  const body = scs.slice(scs.indexOf('  // Rank of `year`'), scs.indexOf('  // Sparkline'));
+  const rankOf = new Function(body + '\nreturn rankOf;')();
+  const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
+  check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
+    'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
+  check(/var ROUTES = \['overview', 'compare', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+    /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
+    /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
+    'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
+}
+
+// ---- Scorecard graded against what was achievable (benchmark / reach / supply from claude/schedule-scorecards) ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8');
+  const isShort = new Function('var SHORT = 0.75;\n' + scs.slice(scs.indexOf('  function isShort'), scs.indexOf('  function cell(c, code)')) + '\nreturn isShort;')();
+  check(isShort('pool', { v: 4.2, a: 12 }) && !isShort('pool', { v: 2.5, a: 2.2 }) && !isShort('pool', { v: 2.2, a: 3.6 }) && isShort('min', { v: 23.2, a: 55.7 }) && !isShort('min', { v: 53.5, a: 70.3 }) && !isShort('min', { v: 61.3, a: 68.6 }) &&
+    isShort('refill', { v: -10, score: 0.6 }) && !isShort('refill', { v: -10, score: 0.83 }) && !isShort('pool', null),
+    'scorecard: amber only when actual is well under achievable (under 75 % of it and ≥ 5 points short; refill by its score) — not on raw values');
+  const y21 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scorecards', '2021.json'), 'utf8'));
+  check(/Score<br>' \+ sparkBasin\(\)/.test(scs) && /scoreCell\(pp && pp\.benchmark, pp && pp\.supply\)/.test(scs) && /' vs expected'/.test(scs) && /out of reach ' \+ x\.out \+ ' d/.test(scs) &&
+    /class="sc-basinrow"/.test(scs) && /mainsCell\('Albany', bb\.albany, bbm\.albanyAchievable\)/.test(scs) && y21.basin.benchmark.composite != null && y21.projects.FOS.benchmark.pool.achievable != null && y21.projects.DET.benchmark.reach.daysOutOfReach > 0,
+    'scorecard: 0–100 score leads (vs years of the same water supply, else vs the storage-based expectation; basin sparkline), actual / achievable per metric, "out of reach N d", basin row with Salem / Albany actual / achievable');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
@@ -2914,7 +2985,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const doc = { through: '2025-10', missingMonths: [7], daily: [{ date: '2025-03-02', winterSteelhead: 3 }, { date: '2025-06-10', springChinook: 40 }, { date: '2025-11-01', springChinook: 9 }] };
   check(F._fosterTo(doc, 6).springChinook === 40 && F._fosterTo(doc, 6).winterSteelhead === 3 && !F._fosterTo(doc, 5).springChinook && F._fosterComplete(doc, 6) && !F._fosterComplete(doc, 8) && !F._fosterComplete(doc, 11),
     'fish: Foster to-month totals from the trap days; earlier years count only when their sheets reach the month with none missing');
-  check(/'schedule', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
+  check(/'scorecard', 'fish', 'alerts'/.test(rs) && /<a href="#\/fish" data-route="fish">Fish<\/a>/.test(idx) && /data-view="fish"/.test(idx) && /js\/views\/fish\.js\?v=/.test(idx) && /data\/fish\//.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8')),
     'fish: #/fish route, "Fish" nav link, its section and script; reads data/fish/');
   const fsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'fish.js'), 'utf8');
   check(/var ORDER = \['springChinook', 'fallChinook', 'coho', 'steelhead'\];/.test(fsrc) && /S\.species\[k \+ 'Jack'\]/.test(fsrc) && /title="Jacks: /.test(fsrc) &&

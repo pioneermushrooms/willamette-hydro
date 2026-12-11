@@ -1,5 +1,23 @@
 # Previews
 
+## Scorecard (branch `claude/ui-scorecards`, on `claude/schedule-scorecards`; for review)
+
+| | |
+|---|---|
+| 2015 (deficit) | ![](scorecard-2015.png) |
+| 2021 | ![](scorecard-2021.png) |
+| 2026 (to date) | ![](scorecard-2026.png) |
+| 2021, phone (code column sticky; table scrolls sideways) | ![](scorecard-phone.png) |
+
+- **Route:** new, **#/scorecard**, after Schedule.
+- **Year chips:** 2015–2026; dry years (deficit / insufficient) in amber text.
+- **Table:** one projects × metrics table, grouped by basin.
+  - Columns: Pool in band %, Refill May 15 (ft below rule), Minimum met %, Ramp breaches, Temp rule met %, Peak release cfs (information).
+  - Values turn amber when among that project's worst third of its own years.
+  - Tooltips: the detail (worst event, n) and the rank, e.g. "Rank 11 of 12 years".
+  - Under four headers, a sparkline of the yearly median across projects, with the chosen year marked.
+  - LOP / GPR / DET ramps show "no limit".
+- **Below the table:** Salem / Albany / Salem 7-day minimum met and May 15 storage; the grading caveat; the year's notes (folded).
 ## What-if on Compare (branch `claude/ui-whatif`, on `claude/data-routing`, for review)
 
 | | |
@@ -778,3 +796,9 @@ ratings, so judge the look, not the numbers.
 - `fish-desktop.png` (jacks and mini-jacks folded under their adult rows as small sub-values): Willamette Falls species table showing to date, 10-yr average to date, % of average (green ≥ 110 %, amber < 75 %), and monthly bars against the 10-yr avg tick and min–max range. Below the table, the selected species gets its cumulative chart (with last year, the 10-yr avg and the 10-yr band) and its annual counts since 1971 (the dashed bar is this year, partial). Dam traps: Foster to the latest sheet month vs 2018–2025 to the same month (complete sheets only), plus ODFW's printed cumulative; Minto's latest two year-to-date snapshots.
 - `fish-coho-desktop.png`: the same panel with Coho selected.
 - `fish-phone.png`: on phones the average columns are hidden so the % column fits.
+
+## Scorecard graded against what was achievable (claude/ui-scorecards, with claude/schedule-scorecards context)
+- `scorecard-2015-desktop.png`, `scorecard-2021-desktop.png`, `scorecard-2026-desktop.png`, `scorecard-2021-phone.png`.
+- The 0–100 score comes first. Its sub-line compares it with years of the same water supply, e.g. "+7 vs insufficient yrs" (green at +5 or more, amber at −5 or less). 2015 is the only deficit year, so it falls back to "vs expected" from May 15 storage. The sparkline shows the basin score per year.
+- Pool and minimum show actual / achievable, plus "out of reach N d" where the target could not be reached. Refill shows ft vs the achievable refill, with the distance below the rule curve underneath. Amber means actual is under 75 % of achievable and at least 5 points short; ramps and temperature keep the "worst third of own years" rule.
+- The basin row comes first: basin score, mean pool-in-band, and Salem / Albany minimum met as actual / achievable (amber at 5 points or more short; Albany misses in 2021).
