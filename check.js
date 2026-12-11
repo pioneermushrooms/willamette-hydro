@@ -3078,7 +3078,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
   check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
-    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /AR strength \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
+    /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /AR strength \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
 
@@ -3141,6 +3141,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-snow"/.test(ws) && />snow level</.test(ws) && /basin elevations /.test(ws) && /rain on ' \+ Math\.round\(rs \* 100\) \+ ' % of basin \(72 h\)/.test(ws) &&
     /class="wx-ar wx-ar-' \+ esc\(bk\.level\)/.test(ws) && /forecast was ' \+ fmt\(wv\.was, 2\) \+ ' in at '/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
     'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations with the snow part shaded and "rain on X % of basin", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
+}
+
+// ---- Weather: real run times and the like-for-like six-model "was" (data/forecast-archive/models.json) ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const WV = require('./js/views/weather.js'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), HR = 3600e3;
+  const t12 = Date.UTC(2026, 11, 11, 12), t6 = Date.UTC(2026, 11, 11, 6);
+  const rt = WV._runsText({ modelLabels: { ecmwf_ifs025: 'ECMWF', gfs_seamless: 'GFS' }, runs: { ecmwf_ifs025: { init: t12 }, gfs_seamless: { init: t6 }, icon_seamless: { init: null } } });
+  const fb = WV._runsText({ generated: '2026-12-11T19:42:00Z', latestRun: t12 }), bc = WV._blockCum({ start: t6, models: { a: [0.1, 0.2, 0.3], b: [0.3, 0.4, 0.1], c: [0.2, 0.3, 0.2] } }, t12);
+  check(rt === 'Runs ECMWF 12Z · GFS 06Z' && /^Model run 12Z Dec 11$/.test(fb) && bc && bc.length === 2 && Math.abs(bc[0].v - 0.3) < 1e-9 && Math.abs(bc[1].v - 0.5) < 1e-9 && bc[0].t === t12 + 6 * HR &&
+    WV._ago(2 * HR) === '2 h ago' && WV._ago(50 * HR) === '2 d ago' &&
+    /W\.wasIssue\(ma, m\.latestRun, 24\) \|\| W\.wasIssue\(ma, m\.latestRun, 6\)/.test(ws) && /W\.medianWindow\(b\.blocks, a, bb\)/.test(ws) && /\(now ' \+ fmt\(wv\.now, 2\) \+ ', same 72 h\)/.test(ws) && /72 h total by model run/.test(ws),
+    'weather: "Runs ECMWF 12Z · GFS 06Z" from the model metadata (else the inferred cycle), fetched time with its age; "was" from the six-model archive over the same whole 6-h blocks (median of the models), dashed as its cumulative; 72 h by run from the archive history');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

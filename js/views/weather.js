@@ -25,6 +25,7 @@
   var fDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric' });
   var fHr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric' });
   var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fWk = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   var fH2 = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fMD = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
   var fH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
@@ -124,14 +125,40 @@
   function cycleName(iss, now) {
     var sl = iss.slot != null ? iss.slot : iss.at, z = ('0' + new Date(sl).getUTCHours()).slice(-2) + 'Z';
     var dd = Math.round((Math.floor(now / DAY) - Math.floor(sl / DAY)));
-    return z + ' ' + (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fDay.format(sl).split(' ')[0]);
+    return z + ' ' + (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fWk.format(sl));
   }
   // { was, d, name } for a basin's next 72 h vs the earlier forecast, or null.
+  function zName(t, now) {
+    var z = ('0' + new Date(t).getUTCHours()).slice(-2) + 'Z', dd = Math.floor(now / DAY) - Math.floor(t / DAY);
+    return z + ' ' + (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fWk.format(t));
+  }
+  // A basin's next 72 h now vs an earlier forecast. Preferred: the six-model archive, like for like (the same whole 6-h
+  // blocks, median of the models; data/forecast-archive/models.json). Fallback: the alerts' rain archive.
+  // -> { now, was, d, name, hours, src: 'models' | 'rain', iss } | null
   function was72(c, now) {
-    var m = st.d.models, e = earlier(st.d.rain), b = m && m.basins[c];
+    var m = st.d.models, b = m && m.basins[c], W = H.weather, ma = st.d['models-archive'];
+    if (b && b.blocks && ma && W && W.wasIssue && W.medianWindow) {
+      var iss = W.wasIssue(ma, m.latestRun, 24) || W.wasIssue(ma, m.latestRun, 6), a = b.blocks.start, bb = a + 72 * HOUR;
+      var nv = W.medianWindow(b.blocks, a, bb), wv = iss && iss.basins && iss.basins[c] ? W.medianWindow(iss.basins[c], a, bb) : null;
+      if (nv != null && wv != null) return { now: nv, was: wv, d: nv - wv, name: zName(iss.latestRun || iss.t0, now), from: a, src: 'models', iss: iss };
+      return null;
+    }
+    var e = earlier(st.d.rain);
     if (!e || !b || b.t72 == null) return null;
-    var a = Math.floor(now / HOUR) * HOUR, v = issueSum(e.iss, c, a, a + 72 * HOUR);
-    return v == null ? null : { was: v, d: b.t72 - v, name: cycleName(e.iss, now), iss: e.iss };
+    var a2 = Math.floor(now / HOUR) * HOUR, v = issueSum(e.iss, c, a2, a2 + 72 * HOUR);
+    return v == null ? null : { now: b.t72, was: v, d: b.t72 - v, name: cycleName(e.iss, now), src: 'rain', iss: e.iss };
+  }
+  // Cumulative median of an archived run's 6-h blocks for a basin, from `from`: [{ t (block end), v }].
+  function blockCum(bl, from) {
+    if (!bl || !bl.models) return null;
+    var keys = Object.keys(bl.models), n = keys.reduce(function (x, k) { return Math.max(x, bl.models[k].length); }, 0), acc = 0, out = [];
+    for (var k = 0; k < n; k++) {
+      var s0 = bl.start + k * 6 * HOUR; if (s0 < from) continue;
+      var vs = keys.map(function (q) { return bl.models[q][k]; }).filter(function (v) { return v != null; }).sort(function (x, y) { return x - y; });
+      if (!vs.length) break;
+      var mid = vs.length >> 1; acc += vs.length % 2 ? vs[mid] : (vs[mid - 1] + vs[mid]) / 2; out.push({ t: s0 + 6 * HOUR, v: acc });
+    }
+    return out.length ? out : null;
   }
 
   // ---- Selected basin chart: rain (bars, in/hr; cumulative line and ensemble band, in total), snow level vs the
@@ -157,8 +184,9 @@
     // Cumulative on the right axis (in total): model-mean line, ensemble 10–90 % band, the earlier forecast dashed
     var cum = [], acc = 0; for (i = 0; i < n; i++) { acc += b.precip[i] || 0; cum.push(acc); }
     var wv = was72(c, now), gh = null;
-    if (wv) { gh = []; var g0 = Math.floor(now / HOUR) * HOUR, ga = 0, vv = wv.iss.codes[c]; for (i = 0; i < n; i++) { var te = t0 + (i + 1) * HOUR, j2 = Math.round((te - wv.iss.t0) / HOUR) - 1; if (te > g0 && vv && j2 >= 0 && j2 < vv.length && vv[j2] != null) ga += vv[j2]; gh.push(j2 >= 0 && vv && j2 < vv.length ? ga : null); } }
-    var cmax = Math.max(0.1, cum[n - 1], eb && eb.cum ? eb.cum.p90[n - 1] : 0, gh ? Math.max.apply(null, gh.filter(function (v) { return v != null; }).concat(0)) : 0), cs = niceStep(cmax, 3), ctop = Math.ceil(cmax / cs) * cs, yc = function (v) { return RT + RH - v / ctop * RH; };
+    var ghB = wv && wv.src === 'models' ? blockCum(wv.iss.basins[c], wv.from) : null;
+    if (wv && wv.src === 'rain') { gh = []; var g0 = Math.floor(now / HOUR) * HOUR, ga = 0, vv = wv.iss.codes[c]; for (i = 0; i < n; i++) { var te = t0 + (i + 1) * HOUR, j2 = Math.round((te - wv.iss.t0) / HOUR) - 1; if (te > g0 && vv && j2 >= 0 && j2 < vv.length && vv[j2] != null) ga += vv[j2]; gh.push(j2 >= 0 && vv && j2 < vv.length ? ga : null); } }
+    var cmax = Math.max(0.1, cum[n - 1], eb && eb.cum ? eb.cum.p90[n - 1] : 0, gh ? Math.max.apply(null, gh.filter(function (v) { return v != null; }).concat(0)) : 0, wv && wv.src === 'models' ? wv.was : 0), cs = niceStep(cmax, 3), ctop = Math.ceil(cmax / cs) * cs, yc = function (v) { return RT + RH - v / ctop * RH; };
     for (tk = 0; tk <= ctop + 1e-9; tk += cs) s += '<text class="wx-ax wx-axr" x="' + (W - MR + 6) + '" y="' + f(yc(tk) + 3) + '">' + fmt(tk, cs < 1 ? 1 : 0) + '</text>';
     if (eb && eb.cum) {
       var up = '', dn = '';
@@ -166,7 +194,8 @@
       for (i = n - 1; i >= 0; i--) dn += 'L' + f(x(i + 1)) + ' ' + f(yc(eb.cum.p10[i]));
       s += '<path class="wx-band" d="' + up + dn + 'Z"/>';
     }
-    if (gh) { var gp = '', pen = false; for (i = 0; i < n; i++) { if (gh[i] == null) { pen = false; continue; } gp += (pen ? 'L' : 'M') + f(x(i + 1)) + ' ' + f(yc(gh[i])); pen = true; } s += '<path class="wx-ghost" d="' + gp + '"/>'; }
+    if (ghB) { var gq = 'M' + f(x((wv.from - t0) / HOUR)) + ' ' + f(yc(0)); ghB.forEach(function (p) { var xi2 = (p.t - t0) / HOUR; if (xi2 <= n) gq += 'L' + f(x(xi2)) + ' ' + f(yc(p.v)); }); s += '<path class="wx-ghost" d="' + gq + '"/>'; gh = gh || []; }
+    if (gh && gh.length) { var gp = '', pen = false; for (i = 0; i < n; i++) { if (gh[i] == null) { pen = false; continue; } gp += (pen ? 'L' : 'M') + f(x(i + 1)) + ' ' + f(yc(gh[i])); pen = true; } s += '<path class="wx-ghost" d="' + gp + '"/>'; }
     var cl = ''; for (i = 0; i < n; i++) cl += (i ? 'L' : 'M') + f(x(i + 1)) + ' ' + f(yc(cum[i]));
     s += '<path class="wx-cum" d="' + cl + '"/>';
     [24, 72].forEach(function (hh) { if (hh <= n) s += '<circle class="wx-cd" cx="' + f(x(hh)) + '" cy="' + f(yc(cum[hh - 1])) + '" r="3"/><text class="wx-pt" x="' + f(x(hh)) + '" y="' + f(yc(cum[hh - 1]) - 7) + '" text-anchor="middle">' + hh + ' h</text>'; });
@@ -200,7 +229,7 @@
       s += '<rect class="wx-ar wx-ar-' + esc(bk.level) + '" x="' + f(xa + 0.5) + '" y="' + AT + '" width="' + f(Math.max(0.5, xb - xa - 1)) + '" height="' + AH + '"><title>' + esc(fHr.format(bk.t) + ': ' + bk.level + ' (ECMWF ' + fmt(bk.ecmwf) + ', GFS ' + fmt(bk.gfs) + ')') + '</title></rect>';
     });
     s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT + 12) + '" text-anchor="end">AR</text>';
-    var x72 = eb && eb.t72, tag = wv && Math.abs(wv.d) >= 0.1 ? ' · <span class="wx-was" title="Next 72 h in the forecast cycle ' + esc(wv.name) + ' (archived), same hours">forecast was ' + fmt(wv.was, 2) + ' in at ' + esc(wv.name) + '</span>' : '';
+    var x72 = eb && eb.t72, tag = wv && Math.abs(wv.d) >= 0.1 ? ' · <span class="wx-was" title="' + esc(wv.src === 'models' ? 'Median of the six models over the same 72 h from ' + fHr.format(wv.from) + ': ' + fmt(wv.now, 2) + ' in now, ' + fmt(wv.was, 2) + ' in in the run of ' + wv.name : 'Next 72 h in the forecast cycle ' + wv.name + ' (archived), same hours') + '">forecast was ' + fmt(wv.was, 2) + ' in at ' + esc(wv.name) + (wv.src === 'models' ? ' (now ' + fmt(wv.now, 2) + ', same 72 h)' : '') + '</span>' : '';
     var head = '<div class="wx-sh"><b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs"><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, snow level, atmospheric-river proxy">' + s + '</svg></div>' +
@@ -218,6 +247,11 @@
 
   // ---- Revisions (archived forecast cycles) ----
   function revisions() {
+    var ma = st.d['models-archive'], hist = ma && ma.history ? ma.history.filter(function (h) { return h.t && h.t[st.sel] && h.t[st.sel][1] != null; }) : [];
+    if (hist.length) {
+      var rows2 = hist.slice(-10), mx2 = Math.max.apply(null, rows2.map(function (h) { return h.t[st.sel][1]; }).concat(0.1)), now2 = Date.now();
+      return '<div class="wx-rev">' + rows2.map(function (h, i) { var v = h.t[st.sel][1], last = i === rows2.length - 1; return '<div class="wx-rr' + (last ? ' now' : '') + '"><span class="mono">' + esc(h.latestRun ? zName(h.latestRun, now2) : fHM.format(h.at)) + '</span><i style="width:' + Math.round(v / mx2 * 100) + '%"></i><b class="mono">' + fmt(v, 2) + '</b></div>'; }).join('') + '</div>';
+    }
     var arc = st.d.rain, c = st.sel, now = Date.now(), a = Math.floor(now / HOUR) * HOUR, b = a + 72 * HOUR;
     var rows = arc && arc.issues ? arc.issues.map(function (iss) { return { at: iss.at, v: issueSum(iss, c, a, b) }; }).filter(function (r) { return r.v != null; }) : [];
     var cur = st.d.models && st.d.models.basins[c] ? st.d.models.basins[c].t72 : null;
@@ -234,17 +268,27 @@
     body.innerHTML = '<p class="wx-cap">' + runLine(m) + (v && v.line ? ' · <span title="' + esc(v.note || '') + '">' + esc(v.line) + '</span>' : '') + '</p>' +
       '<div class="wx-top"><div class="wx-mapbox">' + mapSVG() + '</div><div class="wx-tbox">' + table() + '</div></div>' +
       '<section class="wx-sec"><h3>Selected basin</h3>' + chart() + storm() + '</section>' +
-      '<section class="wx-sec"><h3>Next 72 h, ' + esc(st.sel) + ', by forecast cycle</h3>' + revisions() + '</section>';
+      '<section class="wx-sec"><h3>72 h total by model run, ' + esc(st.sel) + '</h3>' + revisions() + '</section>';
   }
   // "Model run 12Z Dec 11 · fetched 11:42 PT · next ~16:17 PT"; purple when the fetch is over 8 h old.
   var CRON_H = [4, 10, 16, 22], CRON_M = 17;
   function nextRun(now) { var d = Math.floor(now / DAY) * DAY; for (var k = 0; k < 8; k++) { var t = d + Math.floor(k / 4) * DAY + CRON_H[k % 4] * HOUR + CRON_M * 60000; if (t > now) return t; } return null; }
+  // Model run hours (Open-Meteo metadata, models.json runs): "ECMWF 12Z · GFS 06Z · …"; else the cycle inferred from the
+  // fetch time. -> html
+  function runsText(m) {
+    var lab = m.modelLabels || {}, rs = m.runs || {}, items = Object.keys(rs).filter(function (k) { return rs[k] && rs[k].init; }).map(function (k) { return (lab[k] || k) + ' ' + ('0' + new Date(rs[k].init).getUTCHours()).slice(-2) + 'Z'; });
+    if (items.length) return 'Runs ' + items.join(' · ');
+    var gen = Date.parse(m.generated) || null, FV = H.fcstVintage, run = m.latestRun || (gen && FV ? FV.slotOf(gen) : null);
+    return run != null ? 'Model run ' + ('0' + new Date(run).getUTCHours()).slice(-2) + 'Z ' + fMD.format(run) : '';
+  }
+  function ago(ms) { var h = Math.round(ms / HOUR); return h < 1 ? 'just now' : h < 48 ? h + ' h ago' : Math.round(h / 24) + ' d ago'; }
+  // "Runs ECMWF 12Z · GFS 06Z … · fetched 11:42 PT (2 h ago) · next ~14:17 PT"; the fetch in purple when over 8 h old.
   function runLine(m) {
     if (!m) return 'Loading…';
-    var now = Date.now(), gen = Date.parse(m.generated) || null, FV = H.fcstVintage, run = gen && FV ? FV.slotOf(gen) : null, nx = nextRun(now), stale = gen && now - gen > 8 * HOUR;
-    var hm = function (t) { return fH2.format(t).replace(/^24/, '00'); };
-    return '<span class="' + (stale ? 'wx-stale' : '') + '" title="' + esc('6 deterministic models' + (st.d.ensemble ? ', ' + st.d.ensemble.basins[ORDER[0]].members + ' ensemble members' : '') + '; Open-Meteo, refreshed every 6 h') + '">' +
-      (run != null ? 'Model run ' + ('0' + new Date(run).getUTCHours()).slice(-2) + 'Z ' + esc(fMD.format(run)) + ' · ' : '') + (gen ? 'fetched ' + esc(hm(gen)) + ' PT' : '') + (stale ? ' (old)' : '') + '</span>' +
+    var now = Date.now(), gen = Date.parse(m.generated) || null, nx = nextRun(now), stale = gen && now - gen > 8 * HOUR;
+    var hm = function (t) { return fH2.format(t).replace(/^24/, '00'); }, rt = runsText(m);
+    return '<span title="' + esc('6 deterministic models' + (st.d.ensemble ? ', ' + st.d.ensemble.basins[ORDER[0]].members + ' ensemble members' : '') + '; Open-Meteo, refreshed every 6 h') + '">' + esc(rt) + '</span>' +
+      (gen ? (rt ? ' · ' : '') + '<b class="' + (stale ? 'wx-stale' : 'wx-fresh') + '">fetched ' + esc(hm(gen)) + ' PT (' + ago(now - gen) + ')</b>' : '') +
       (nx ? ' · next ~' + esc(hm(nx)) + ' PT' : '');
   }
   function select(c) { if (c && c !== st.sel) { st.sel = c; render(); } }
@@ -257,13 +301,13 @@
       el.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(t.getAttribute('data-wx-b')); } });
       render();
       var W = H.weather;
-      ['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins'].forEach(function (k) {
+      ['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'].forEach(function (k) {
         W.pageData(k).then(function (d) { st.d[k] = d; if (k === 'models' && !d) st.err = 'models'; render(); });
       });
       if (H.http) H.http.fetchJson('data/forecast-archive/rain.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (d) { st.d.rain = d; render(); }, function () { st.d.rain = null; });
       if (H.hazards) H.hazards.load().then(function (r) { st.hz = r; render(); }, function () { st.hz = { alerts: [] }; render(); });
     },
-    _rainShare: rainShare, _earlier: earlier, _cycleName: cycleName, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
+    _rainShare: rainShare, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = H.views.weather;
 })(typeof self !== 'undefined' ? self : this);

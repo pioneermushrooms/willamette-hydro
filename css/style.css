@@ -2682,3 +2682,4 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .wx-stale { color: var(--stale); }
 .wx-nws { margin-top: 6px; }
 .wx-chs { overflow-x: auto; } @media (max-width: 640px) { .wx-ch { min-width: 820px; } }
+.wx-fresh { font-weight: 600; color: var(--text); } b.wx-stale { font-weight: 600; }

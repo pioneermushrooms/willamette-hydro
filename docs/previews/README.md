@@ -839,3 +839,9 @@ ratings, so judge the look, not the numbers.
 - Headline: "72 h: 1.20 in · forecast was 0.49 in at 12Z yesterday". The table gains a "Δ prev" column.
 - Top line: "Model run 12Z Dec 11 · fetched 11:42 PT · next ~14:17 PT", shown in purple when the fetch is over 8 h old.
 - On phones the chart keeps a minimum width and scrolls sideways.
+
+## Weather: real run times and a like-for-like "was" (claude/ui-weather-runtime)
+- `weather-runtime-desktop.png`, `weather-runtime-phone.png`. These use a mock in the data-weather-runtime format: `runs` / `latestRun`, `blocks`, and data/forecast-archive/models.json, with yesterday's 12Z run at 45 % of today's.
+- Top line: "Runs ECMWF 12Z · GFS 06Z · ICON 12Z · GEM 12Z · NBM 12Z · HRRR 18Z · fetched 11:42 PT (1 h ago) · next ~14:17 PT". The fetched part is bold, and purple when over 8 h old. Without run metadata the page falls back to the inferred cycle.
+- "forecast was 0.41 in at 12Z yesterday (now 0.90, same 72 h)": the median of the six models over the same whole 6-h blocks in both runs. The dashed line is that earlier run's cumulative, from the same block start.
+- "72 h total by model run": the archive history, last 10 runs.
