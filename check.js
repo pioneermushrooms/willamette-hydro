@@ -2839,6 +2839,22 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'rivers.json: lengths agree with the routing distances (Mehama → Jefferson ~27.9 mi, Dexter → Jasper ~8 mi)');
 }
 
+// ---- Headwater stems above the dams and river labels (data/geo/headwaters.json, rivers.json labels) ----
+{
+  const RG = require('./scripts/rivers-geo.js'), hw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'headwaters.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'rivers.json'), 'utf8'));
+  const F = hw.features, codes = H.projects.map((p) => p.code), kmOf = (a, b) => Math.hypot((b[0] - a[0]) * 80.2, (b[1] - a[1]) * 111.2);
+  const damsFed = ['HCR', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'GPR', 'FOS'];
+  // a stem ends at its dam (the start of that dam's first river segment) or at its listed confluence
+  const startOf = (code) => { const f = rv.features.find((x) => x.properties.from === code); return f && f.geometry.coordinates[0]; };
+  const ends = F.every((f) => { const cs = f.geometry.coordinates, e = cs[cs.length - 1], to = f.properties.to, c = hw.confluences.concat(rv.confluences).find((x) => x.id === to), at = c ? [c.lon, c.lat] : startOf(to); return at && kmOf(e, at) < 2; });
+  check(F.length === 13 && F.every((f) => /^hw:[a-z-]+$/.test(f.properties.from) && f.geometry.coordinates.length >= 5 && f.properties.km >= 15 && f.properties.km <= 60 && (f.properties.inflowOf == null ? f.properties.river === 'mck' : codes.indexOf(f.properties.inflowOf) >= 0)) &&
+    damsFed.every((c) => F.some((f) => f.properties.to === c && f.properties.inflowOf === c)) && hw.confluences.length === 2 && ends && fs.statSync(path.join(__dirname, 'data', 'geo', 'headwaters.json')).size <= 40 * 1024,
+    'headwaters.json: the inflow stem above each of the 10 head dams (15–60 km, ending at the dam) plus the upper McKenzie, Breitenbush and Quartzville; inflowOf names the dam');
+  const L = rv.labels || [];
+  check(L.length === Object.keys(RG.NAMES).length && L.every((l) => l.name && l.angle >= -90 && l.angle <= 90 && l.lon > -124 && l.lon < -121.7 && l.lat > 43.4 && l.lat < 45.1) && L.find((l) => l.river === 'mck').name === 'McKenzie',
+    'rivers.json: one label anchor per river ({ river, name, lon, lat, angle within ±90° })');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
