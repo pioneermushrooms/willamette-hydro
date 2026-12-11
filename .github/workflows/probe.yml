@@ -1,0 +1,14 @@
+name: probe (temporary) alerts bridge live
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/alerts.js --dry-run 2>&1 | grep -vE "^  (Willamette brief)" | head -30
+      - run: sleep 20; node scripts/alerts.js --dry-run 2>&1 | head -30; ls -la .cache
+      - run: node scripts/events-reconstruct.js
