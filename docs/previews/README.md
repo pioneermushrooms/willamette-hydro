@@ -845,3 +845,6 @@ ratings, so judge the look, not the numbers.
 - Top line: "Runs ECMWF 12Z · GFS 06Z · ICON 12Z · GEM 12Z · NBM 12Z · HRRR 18Z · fetched 11:42 PT (1 h ago) · next ~14:17 PT". The fetched part is bold, and purple when over 8 h old. Without run metadata the page falls back to the inferred cycle.
 - "72 h: 1.20 in · ▲ +0.49 vs 12Z yesterday" (amber for a rise of 0.25 in or more, cyan for a fall); the was / now values are in the tooltip. The comparison uses the median of the six models over the same whole 6-h blocks in both runs. The dashed line is that earlier run's cumulative, from the same block start.
 - "72 h total by model run": the archive history, last 10 runs.
+
+## Alerts page: inflow surge and gage check (claude/ui-alerts-surge)
+- `alerts-surge-desktop.png`, `alerts-surge-phone.png`: the dam table gains Inflow surge (on, cfs, % above baseline, calm h, rain in, ~/mo) and Gage check (on, < −cfs, flat h, gap h, ~/mo) from data-net-alerts. Net flow and net-flow change are hidden unless a project uses them; a "show net-flow columns" button in the Dams heading brings them back (remembered).
