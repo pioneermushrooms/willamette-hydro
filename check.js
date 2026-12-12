@@ -2955,6 +2955,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const o3 = AL.evaluate({ release: rels, inflow: fresh }, o2.state, cfgG, end + 2 * Q, nm);
   check(o1.msgs.length === 1 && o1.msgs[0].key === 'gap' && o1.msgs[0].title === 'USACE data stalled' && /^No inflow update since \d\d:\d\d at 4 projects: CGR, DET, HCR, LOP \(data feed\?\)$/.test(o1.msgs[0].message) && !o2.msgs.length && o3.state.gap.codes.length === 0,
     'sudden: missing inflow at several projects is one "data stalled" message, sent once, re-armed when data returns — got ' + (o1.msgs[0] && o1.msgs[0].message));
+  // steep-rise trigger (off by default): ≥ cfs / 2 within 1 h fires before the baseline test passes; not from a
+  // negative reading (a gage recovering); with releaseFilter, not after a release step of that size in the last 2 h
+  const cfgT = (o) => AL.normalize({ defaults: { release: { on: false }, surge: Object.assign({ on: true, cfs: 600 }, o) }, rain: { basins: {} } }).cfg;
+  const fast = q15((i) => (i >= N - 1 ? 850 : 500), N), relStep = q15((i) => (i >= N - 3 ? 900 : 400), N);
+  const st0 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: fast } }, {}, cfgT({}), end + 60e3, nm), st1 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: fast } }, {}, cfgT({ steep: true }), end + 60e3, nm);
+  const st2 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: q15((i) => (i >= N - 1 ? 300 : i >= N - 5 ? -100 : 500), N) } }, {}, cfgT({ steep: true }), end + 60e3, nm);
+  const st3 = AL.evaluate({ release: { HCR: relStep }, inflow: { HCR: fast } }, {}, cfgT({ steep: true, releaseFilter: true }), end + 60e3, nm);
+  check(AL.DEFAULTS.defaults.surge.steep === false && !st0.msgs.length && st1.msgs.length === 1 && st1.msgs[0].message.startsWith('Hills Creek inflow rising fast: 500 → 850 cfs in 1 h') && st1.state['surge:HCR'].trigger === 'steep' &&
+    !st2.msgs.length && !st3.msgs.length, 'sudden: the steep-rise trigger (off by default) fires on ≥ cfs / 2 in 1 h, not on a recovery from a negative reading, and with releaseFilter not after a release step — got ' + (st1.msgs[0] && st1.msgs[0].message));
   // replay: the backtest runs the same rules (hourly fixture) and reads the feeding dam's release
   const yr = { t0, out: Array(40).fill(400), in: Array(40).fill(500).map((v, i) => (i >= 36 ? 1400 : v)), elev: Array(40).fill(1500) };
   const rp = AB.replay(yr, 'HCR', AB.only('surge', { cfs: 300 }), nm);

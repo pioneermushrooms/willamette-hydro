@@ -69,7 +69,14 @@ function baseline(s, t) {
  * Surge state machine over the readings of s newer than st.t (at most the last 3 h). Returns the alert
  * { t, v, base, onset, d } or null; updates st. onset = the first reading in the rise at ≥ 25 % of the threshold.
  */
-function surgeStep(s, e, st) {
+// A release step at any of `rels` ({t, v} series) of ≥ thr between consecutive hours within the 2 h up to t.
+function releaseStep(rels, t, thr) {
+  return (rels || []).some((r) => [0, 1, 2].some((h) => { const a = at(r, t - h * HOUR), b = at(r, t - (h + 1) * HOUR); return a != null && b != null && Math.abs(a - b) >= thr; }));
+}
+// e.steep (off by default; measured, not yet chosen): also fire on a rise of ≥ cfs / 2 within 1 h from a reading ≥ 0
+// (a jump back from a negative one is a gage recovering), before the baseline
+// test passes; e.releaseFilter: not when a release step (same / feeding dam, rels) of that size came in the 2 h before.
+function surgeStep(s, e, st, rels) {
   let hit = null;
   for (let i = 0; i < s.t.length; i++) {
     const t = s.t[i], v = s.v[i];
@@ -83,7 +90,13 @@ function surgeStep(s, e, st) {
       let o = i;
       while (o > 0 && s.t[i] - s.t[o - 1] <= 6 * HOUR && s.v[o - 1] != null && s.v[o - 1] - b >= 0.25 * thr) o--;
       hit = { t, v, base: b, onset: s.t[o], d: v - b };
-      Object.assign(st, { active: true, at: t, onset: s.t[o], base: Math.round(b), v: Math.round(v) });
+      Object.assign(st, { active: true, at: t, onset: s.t[o], base: Math.round(b), v: Math.round(v), trigger: 'baseline' });
+    } else if (e.steep) {
+      const p = at(s, t - HOUR, 30 * 60e3);
+      if (p != null && p >= 0 && v - p >= e.cfs / 2 && !(e.releaseFilter && releaseStep(rels, t, e.cfs / 2))) {
+        hit = { t, v, base: b, onset: t - HOUR, d: v - p, from: p, steep: true };
+        Object.assign(st, { active: true, at: t, onset: t - HOUR, base: Math.round(b), v: Math.round(v), from: Math.round(p), trigger: 'steep' });
+      }
     }
   }
   return hit;
@@ -129,7 +142,7 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
     const es = eff('surge', code), eg = eff('gage', code), inS = inputs.inflow && inputs.inflow[code];
     if (es.on && inS && inS.t && inS.t.length) {
       const up = UPSTREAM[code], loc = up ? localSeries(inS, inputs.upstream && inputs.upstream[code]) : inS;
-      const key = 'surge:' + code, st = Object.assign({}, state[key]), h = (!up || (inputs.upstream && inputs.upstream[code])) ? surgeStep(loc, es, st) : null;
+      const key = 'surge:' + code, st = Object.assign({}, state[key]), h = (!up || (inputs.upstream && inputs.upstream[code])) ? surgeStep(loc, es, st, [inputs.release && inputs.release[code], up && inputs.upstream && inputs.upstream[code]].filter(Boolean)) : null;
       state[key] = st;
       if (h) {
         const rp = inputs.rainPast && inputs.rainPast[code], dry = rp != null && rp < es.rainIn, mins = Math.round((h.t - h.onset) / 60e3);
@@ -137,6 +150,7 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
         const what = up ? 'local inflow' : 'inflow';
         msgs.push(dry
           ? { key, kind: 'gage', title: nm(code) + ' ' + what + ' suspect', message: nm(code) + ' ' + what + ' suspect: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' cfs in ' + span + ', no rain (gage?) · ' + hhmm(h.t), click: link(code), tags: ['grey_question'], priority: 3 }
+          : h.steep ? { key, kind: 'surge', title: nm(code) + ' inflow rising fast', message: nm(code) + ' ' + what + ' rising fast: ' + fmt(h.from) + ' → ' + fmt(h.v) + ' cfs in 1 h' + (up ? ' (less ' + nm(up) + ' release)' : '') + ' · ' + hhmm(h.t), click: link(code), tags: ['ocean'], priority: 4, steep: true }
           : { key, kind: 'surge', title: nm(code) + ' inflow surge', message: nm(code) + ' ' + what + ' up ' + fmt(h.d) + ' cfs: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' in ' + span + (up ? ' (less ' + nm(up) + ' release)' : '') + ' · ' + hhmm(h.t), click: link(code), tags: ['ocean'], priority: 4 });
       }
     }
@@ -176,4 +190,4 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
   return msgs;
 }
 
-module.exports = { STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };
+module.exports = { releaseStep, STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };
