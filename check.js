@@ -3457,6 +3457,25 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'board: Net cfs on a chip, blue filling / red drafting, five steps by |net| on a log scale relative to the dam\'s typical inflow (geometric mean of its p1–p99 inflow), plain near zero and when old');
 }
 
+// ---- Geographic map: river warning levels (NWS flood categories; p99 stand-in) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const src = app.slice(app.indexOf('  var LV_CAT = '), app.indexOf('  function geoPulse(d, L, w)'));
+  const mk = (gauge, R, proj) => new Function('H', 'geo', 'state', 'stData', 'projData', 'outOf', 'fmt', src + '\nreturn geoLevel;')(
+    { stations: gauge.e ? [gauge.e] : [], projects: proj ? [proj.p] : [], latest: (x) => x && x.v != null ? { v: x.v } : null },
+    { range: { ranges: R }, ds: gauge.ds || {}, dsStage: gauge.dsStage || {}, dsNwps: gauge.dsNwps || {} },
+    { nwps: gauge.nwps || {} }, () => gauge.d || {}, () => proj ? proj.d : {}, (d) => d.out, (v, n) => Number(v).toFixed(n || 0));
+  const th = { action: { stage: 10 }, minor: { stage: 12 }, moderate: { stage: 14 }, major: { stage: 16 } };
+  const ds = (h) => mk({ ds: { '14191000': 5000 }, dsStage: { '14191000': h }, dsNwps: { '14191000': { thresholds: th } } }, {})('14191000');
+  const p99 = mk({ ds: { '14165000': 3500 } }, { '14165000': [16, 3020] })('14165000');
+  const dam = mk({}, { FAL: [50, 3030] }, { p: { code: 'FAL' }, d: { out: { v: 3100 } } })('FAL');
+  check(ds(9.9).lv === 0 && ds(10).lv === 1 && ds(12.5).lv === 2 && ds(14).lv === 3 && ds(17).lv === 4 && /^Moderate flood 14\.0 ft · now 14\.0 ft$/.test(ds(14).line) &&
+    p99.lv === 1 && /^≈ action \(99th pct\) 3020 cfs · now 3500 cfs$/.test(p99.line) && dam.lv === 1 && mk({ ds: { '14187600': 999 } }, { '14187600': [50, 224] })('14187600').lv === 0 &&
+    /geoPulse\(d, RL, w\) \+ '<path class="gm-river gm-q/.test(app) && /class="gm-lvring lv'/.test(app) && /class="gm-kl lv4"/.test(app) && /'st-lv' \+ lv/.test(app) &&
+    /\.gm-pulse\.lv4, \.gm-lvring\.lv4/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{ \.gm-pulse, \.gm-lvring \{ animation: none/.test(css),
+    'geographic map: rivers and gauge rings pulse by NWS level (amber action, soft red minor, red moderate, magenta-red major, faster as it rises; static under reduced motion); no NWS stages: p99 flow as an amber "≈ action"; the Lebanon canal has none; tooltips name the level; legend; the board\'s stage cell tinted the same');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];
