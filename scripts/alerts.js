@@ -457,7 +457,7 @@ async function main() {
     const AE = require('./alerts-events.js'), ev = await AE.run(cfg, r.state, now, cfg.site);
     ev.errors.forEach((e) => console.log('warning: events ' + e));
     const lv = (l) => ev.events.filter((e) => e.level === l).length;
-    console.log('events: ' + (ev.seeded ? 'first snapshot (seeded, nothing sent)' : ev.events.length + ' new (' + lv('alert') + ' alert, ' + lv('watch') + ' watch) → ' + ev.msgs.length + ' to send'));
+    console.log('events: ' + (ev.seeded ? 'first snapshot (seeded, nothing sent)' : ev.events.length + ' new (' + lv('alert') + ' alert, ' + lv('watch') + ' watch) → ' + ev.msgs.length + ' to send' + (ev.muted && ev.muted.length ? ', ' + ev.muted.length + ' skipped (muted project)' : '')));
     r.msgs.push(...ev.msgs); Object.assign(r.state, ev.sentKeys);
   }
   // Morning brief: once a day, on the first run at or after brief.hour (Pacific). After the forecast alerts, so its

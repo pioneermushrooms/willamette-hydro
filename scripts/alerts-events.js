@@ -10,6 +10,8 @@
  * Kinds 'release' and 'net' need the full CWMS / USGS snapshot and are covered by alerts.js's own release / net alerts.
  *
  * Config (data/alerts/config.json): events: { on, alert, watch, kinds: { rain, wind, fire, alert, power, forecast } }.
+ * Events tied to a project whose per-project alerts are all off (entityId; e.g. the muted GPR / DET / BCL / FOS) are
+ * not sent.
  */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -47,14 +49,22 @@ function writeSnap(s) { fs.mkdirSync(path.dirname(SNAP), { recursive: true }); f
  * New events between two snapshots -> ntfy messages, given the config and the state (ids already sent). Pure (check.js).
  * Returns { msgs, events (all detected), sentKeys: { 'event:<id>': { at, level, kind } } }.
  */
+// Page ids (js/data.js) of the projects with every per-project alert type off (owner-muted dams): their events — basin
+// rain / wind, fires nearest them — are not sent. Pure.
+function mutedIds(cfg) {
+  if (!cfg || !cfg.defaults) return new Set();
+  const A = require('./alerts.js'), H = require('../js/data.js');
+  return new Set(H.projects.filter((p) => A.PTYPES.every((t) => !A.eff(cfg, t, p.code).on)).map((p) => p.id));
+}
 function evaluate(prev, next, now, cfg, state, site, detect) {
-  const ec = cfg.events || DEFAULTS, out = { msgs: [], events: [], sentKeys: {} };
+  const ec = cfg.events || DEFAULTS, out = { msgs: [], events: [], sentKeys: {}, muted: [] };
   if (!ec.on || !prev || !next) return out;
-  const evs = (detect || require('../js/events.js').detect)(prev, next, now);
+  const evs = (detect || require('../js/events.js').detect)(prev, next, now), muted = mutedIds(cfg);
   out.events = evs;
   evs.forEach((e) => {
     const want = (e.level === 'alert' && ec.alert) || (e.level === 'watch' && ec.watch);
     if (!want || !ec.kinds[e.kind] || state['event:' + e.id]) return;
+    if (e.entityId && muted.has(e.entityId)) { out.muted.push(e.id); return; }
     const key = 'event:' + e.id;
     out.msgs.push({ key, title: e.title, message: e.detail || e.title, click: (site || '') + '#/overview' + (e.entityId ? '/' + e.entityId : ''),
       tags: [TAGS[e.kind] || 'bell'], priority: e.level === 'alert' ? 5 : 3 });
@@ -76,4 +86,4 @@ async function run(cfg, state, now, site) {
   return Object.assign(r, { errors: s.errors, seeded: !prev });
 }
 
-module.exports = { DEFAULTS, KINDS, normalizeEvents, snapshot, evaluate, prune, run, readSnap, writeSnap, SNAP };
+module.exports = { mutedIds, DEFAULTS, KINDS, normalizeEvents, snapshot, evaluate, prune, run, readSnap, writeSnap, SNAP };

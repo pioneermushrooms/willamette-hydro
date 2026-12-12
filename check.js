@@ -2723,6 +2723,18 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(r1.msgs.length === 2 && r1.msgs[0].priority === 5 && r1.msgs[0].key === 'event:nws:on:Winter Storm Warning|Cascades of Lane County:1797010000000' && r1.msgs[0].click === 'https://x/#/overview' && r2.msgs.length === 0 &&
     rw.msgs.map((m) => m.key.split(':')[1]).join() === 'nws,rain' && rw.msgs[1].priority === 3 && rw.msgs[1].click === '#/overview/cougar' && AE.evaluate(null, snap, t, cfg, {}, '', stub).msgs.length === 0,
     'events to phone: level alert events go out at high priority, once per event id (the page’s ids); watch events only when enabled; kinds can be switched off; release / net stay with the ntfy alerts; the first snapshot only seeds');
+  // Muted dams (every per-project alert off, as GPR / DET / BCL / FOS in config.json): their basin rain / wind and nearest
+  // fires are not sent; others still are
+  const cfgFile = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg, mids = AE.mutedIds(cfgFile);
+  const idOf = (c) => H.projects.find((p) => p.code === c).id, stubM = () => [
+    { id: 'rain:p6:1:DET:1', kind: 'rain', level: 'alert', title: 'Heavy rain: Detroit', entityId: idOf('DET') },
+    { id: 'wind:GPR:warning:1', kind: 'wind', level: 'alert', title: 'Wind warning: Green Peter', entityId: idOf('GPR') },
+    { id: 'fire:new:9', kind: 'fire', level: 'alert', title: 'New fire 10 mi E of Foster', entityId: idOf('FOS') },
+    { id: 'rain:p6:1:CGR:1', kind: 'rain', level: 'alert', title: 'Heavy rain: Cougar', entityId: idOf('CGR') },
+    { id: 'nws:on:x', kind: 'alert', level: 'alert', title: 'Winter Storm Warning' }];
+  const rm = AE.evaluate(snap, snap, t, Object.assign({}, cfgFile, { site: '' }), {}, '', stubM);
+  check(['GPR', 'DET', 'BCL', 'FOS'].every((c) => mids.has(idOf(c))) && mids.size === 4 && rm.msgs.map((m) => m.key).join() === 'event:rain:p6:1:CGR:1,event:nws:on:x' && rm.muted.length === 3 && AE.mutedIds(null).size === 0,
+    'events to phone: events tied to a muted dam (all its alerts off: GPR / DET / BCL / FOS now) are not sent; other dams and area-wide warnings still are');
   const st = { 'event:a': { at: t - 5 * 864e5 }, 'event:b': { at: t - 864e5 }, 'release:LOP': { at: 1 } };
   check(AE.prune(st, t) === 1 && !st['event:a'] && st['event:b'] && st['release:LOP'], 'events to phone: sent event ids are kept 4 days in state.json');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8');
