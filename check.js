@@ -2791,16 +2791,23 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
 }
 
+// Owner, Dec 2026: no alarms for now at GPR, DET, BCL, FOS (every type 'on: false' in their project block).
+// unmute() gives the config as it was before, so the rule checks below still test the per-dam settings.
+const MUTED = ['GPR', 'DET', 'BCL', 'FOS'];
+const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((k) => { const b = o.projects[k] || {}; Object.keys(b).forEach((t) => { delete b[t].on; }); if (k !== 'BCL') b.surge.on = true; }); return o; };
+
 // ---- Alerts v2: per-project config, net flow, net acceleration, backtest (scripts/alerts.js, scripts/alerts-backtest.js) ----
 {
   const AL = require('./scripts/alerts.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3;
   const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), nf = AL.normalize(cfgFile);
   const SURGE = { HCR: 300, LOP: 1000, GPR: 1500, DET: 1000, FOS: 1000, CGR: 500, FRN: 500, COT: 200, DOR: 750, FAL: 500, BLU: 750 };
-  const sudden = H.projects.every((p) => { const n = AL.eff(nf.cfg, 'net', p.code), a = AL.eff(nf.cfg, 'netAccel', p.code), s = AL.eff(nf.cfg, 'surge', p.code), g = AL.eff(nf.cfg, 'gage', p.code);
-    return !n.on && !a.on && g.on && (SURGE[p.code] ? s.on && s.cfs === SURGE[p.code] : !s.on); });
+  const muted = MUTED.every((k) => AL.PTYPES.every((t) => !AL.eff(nf.cfg, t, k).on));
+  const nu = AL.normalize(unmute(cfgFile));
+  const sudden = muted && H.projects.every((p) => { const n = AL.eff(nu.cfg, 'net', p.code), a = AL.eff(nu.cfg, 'netAccel', p.code), s = AL.eff(nu.cfg, 'surge', p.code), g = AL.eff(nu.cfg, 'gage', p.code);
+    return !n.on && !a.on && g.on && (SURGE[p.code] ? s.on && s.cfs === SURGE[p.code] : !s.on); }) && H.projects.every((p) => MUTED.indexOf(p.code) >= 0 || AL.eff(nf.cfg, 'gage', p.code).on);
   check(!nf.warnings.length && sudden && AL.eff(nf.cfg, 'gage', 'FRN').negCfs === 500 && AL.eff(nf.cfg, 'gage', 'HCR').negCfs === 100 && AL.eff(nf.cfg, 'gage', 'HCR').gapHours === 3 &&
     AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6 && AL.PTYPES.indexOf('surge') >= 0,
-    'alerts v2: config — standing net / net-rate alerts off at all 13 (owner); inflow surge at the 11 dams with their own inflow (not DEX / BCL), per-dam thresholds from the year replay; gage checks at all 13; no warnings');
+    'alerts v2: config — standing net / net-rate alerts off at all 13 (owner); inflow surge at the 11 dams with their own inflow (not DEX / BCL), per-dam thresholds from the year replay; gage checks at all 13; GPR / DET / BCL / FOS muted for now (owner); no warnings');
   const old = AL.normalize({ release: { pct: 0.3, cfs: 400, lookbackHours: 3, quietHours: 3 }, rain: { in24: 1.5 } }), bad = AL.normalize({ defaults: { net: { cfs: -1, on: 'yes', bogus: 1 } }, projects: { xx: {}, BLU: { net: { holdHours: 2.5 } } }, flood: { category: 'severe' } });
   check(old.cfg.defaults.release.pct === 0.3 && old.cfg.defaults.release.cfs === 400 && old.cfg.rain.in24 === 1.5 && !old.warnings.length &&
     bad.warnings.length === 6 && bad.cfg.defaults.net.cfs === 2000 && bad.cfg.defaults.net.on === false && AL.eff(bad.cfg, 'net', 'BLU').holdHours === 2 && bad.cfg.flood.category === 'action' &&
@@ -3077,7 +3084,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
 // ---- Morning brief (scripts/brief.js via scripts/alerts.js) ----
 {
   const B = require('./scripts/brief.js'), AL = require('./scripts/alerts.js'), W = require('./js/weather.js'), HR = 3600e3;
-  const cfg = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
+  const cfg = AL.normalize(unmute(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')))).cfg;
   const six = Date.parse('2026-12-10T14:05:00Z'), b = cfg.brief;
   check(b.on && b.hour === 6 && b.sections.length === 6 && B.due(b, {}, six) && !B.due(b, {}, six - 20 * 60e3) && !B.due(b, { brief: { day: '2026-12-10' } }, six) && B.due(b, { brief: { day: '2026-12-09' } }, six) &&
     !B.due(b, {}, Date.parse('2026-12-11T02:30:00Z')) && !B.due(Object.assign({}, b, { on: false }), {}, six),

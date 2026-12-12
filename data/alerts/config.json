@@ -33,7 +33,9 @@
    "cfs": 500,
    "frac": 0.2,
    "quietHours": 6,
-   "rainIn": 0.05
+   "rainIn": 0.05,
+   "steep": true,
+   "releaseFilter": true
   },
   "gage": {
    "on": true,
@@ -56,16 +58,26 @@
   },
   "DET": {
    "release": {
-    "meanHours": 24
+    "meanHours": 24,
+    "on": false
    },
    "poolfc": {
-    "on": true,
+    "on": false,
     "hours": 36,
     "confidence": "band"
    },
    "surge": {
-    "on": true,
+    "on": false,
     "cfs": 1000
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "gage": {
+    "on": false
    }
   },
   "DOR": {
@@ -81,19 +93,27 @@
   },
   "GPR": {
    "release": {
-    "meanHours": 24
+    "meanHours": 24,
+    "on": false
    },
    "poolfc": {
-    "on": true,
+    "on": false,
     "hours": 36,
     "confidence": "band"
    },
    "surge": {
-    "on": true,
+    "on": false,
     "cfs": 1500
    },
    "gage": {
-    "negCfs": 200
+    "negCfs": 200,
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
    }
   },
   "HCR": {
@@ -123,7 +143,23 @@
   },
   "BCL": {
    "gage": {
-    "negCfs": 500
+    "negCfs": 500,
+    "on": false
+   },
+   "release": {
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "poolfc": {
+    "on": false
+   },
+   "surge": {
+    "on": false
    }
   },
   "BLU": {
@@ -146,8 +182,23 @@
   },
   "FOS": {
    "surge": {
-    "on": true,
+    "on": false,
     "cfs": 1000
+   },
+   "release": {
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "poolfc": {
+    "on": false
+   },
+   "gage": {
+    "on": false
    }
   },
   "FRN": {
