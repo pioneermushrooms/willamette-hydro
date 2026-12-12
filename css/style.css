@@ -2794,3 +2794,18 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .net-chip.nf4 { background: rgba(70, 150, 255, 0.33); color: #d8ebff; } .net-chip.nf5 { background: rgba(70, 150, 255, 0.44); color: #eef6ff; }
 .net-chip.nd1 { background: rgba(235, 80, 70, 0.10); } .net-chip.nd2 { background: rgba(235, 80, 70, 0.17); } .net-chip.nd3 { background: rgba(235, 80, 70, 0.26); }
 .net-chip.nd4 { background: rgba(235, 80, 70, 0.33); color: #ffdcd7; } .net-chip.nd5 { background: rgba(235, 80, 70, 0.44); color: #fff0ee; }
+
+/* River warning levels (NWS flood categories; js/app.js geoLevel): a soft glow under the reach and a ring on the
+   gauge, pulsing faster as the level rises. Amber = action, soft red = minor, red = moderate, magenta-red = major.
+   The ants run on top; reduced motion keeps the colour still. */
+.gm-pulse { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; opacity: 0.45; animation: gm-lvp ease-in-out infinite; }
+.gm-lvring { fill: none; stroke-width: 1.6; pointer-events: none; opacity: 0.8; animation: gm-lvp ease-in-out infinite; }
+.gm-pulse.lv1, .gm-lvring.lv1, .gm-kl.lv1 { stroke: #ffb000; background: #ffb000; animation-duration: 3.2s; }
+.gm-pulse.lv2, .gm-lvring.lv2, .gm-kl.lv2 { stroke: #ff7a6b; background: #ff7a6b; animation-duration: 2.4s; }
+.gm-pulse.lv3, .gm-lvring.lv3, .gm-kl.lv3 { stroke: #ff3b30; background: #ff3b30; animation-duration: 1.6s; }
+.gm-pulse.lv4, .gm-lvring.lv4, .gm-kl.lv4 { stroke: #ff2d87; background: #ff2d87; animation-duration: 1s; }
+@keyframes gm-lvp { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.75; } }
+.gm-kl { display: inline-block; width: 10px; height: 4px; border-radius: 2px; margin: 0 3px 1px 6px; vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { .gm-pulse, .gm-lvring { animation: none; opacity: 0.6; } }
+/* the same levels on the River gauges board's stage cell: text tint only */
+.ws-v.st-lv1 { color: #ffc24a; } .ws-v.st-lv2 { color: #ff8a7d; } .ws-v.st-lv3 { color: #ff5a50; font-weight: 600; } .ws-v.st-lv4 { color: #ff4f9b; font-weight: 700; }

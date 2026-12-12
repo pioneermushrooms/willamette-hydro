@@ -927,13 +927,14 @@
     // above the dams: the rivers into each reservoir, styled by that dam's inflow (neutral where there is none)
     var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
     var qc = function (q) { return q == null ? 'x' : q >= 8000 ? 4 : q >= 3000 ? 3 : q >= 1000 ? 2 : 1; };
+    var lmemo = {};
     hw.forEach(function (f) {
       // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
       var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
       var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), false);
-      var rk = 'r:' + (ri++), rw = q == null ? 1 : qw(q) * 0.8;
-      tips[rk] = { title: pr.name || geoTitle(GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river), lines: [pr.gauge ? 'Through the ' + geoName(pr.gauge) + ' gauge to ' + geoName(pr.to) : 'Into ' + (p ? p.name : geoName(pr.to)), q != null ? fmt(q, 0) + ' cfs' + (pr.gauge ? '' : ' (inflow to ' + (p ? p.name : pr.to) + ')') : 'Flow not measured'] };
-      s += '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + rw.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.gauge || 'in:' + pr.inflowOf, {}), rw);
+      var rk = 'r:' + (ri++), rw = q == null ? 1 : qw(q) * 0.8, HL = geoLevel(pr.gauge || 'in:' + pr.inflowOf, lmemo);
+      tips[rk] = { title: pr.name || geoTitle(GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river), lines: [pr.gauge ? 'Through the ' + geoName(pr.gauge) + ' gauge to ' + geoName(pr.to) : 'Into ' + (p ? p.name : geoName(pr.to)), q != null ? fmt(q, 0) + ' cfs' + (pr.gauge ? '' : ' (inflow to ' + (p ? p.name : pr.to) + ')') : 'Flow not measured'].concat(HL.lv ? [HL.line] : []) };
+      s += geoPulse(d, HL, rw) + '<path class="gm-river gm-hw ' + (q == null ? 'gm-hwx' : 'gm-q' + qc(q)) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + rw.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.gauge || 'in:' + pr.inflowOf, {}), rw);
       rhit += '<path class="gm-rhit" data-gm-tip="' + rk + '" d="' + d + '" stroke-width="' + Math.max(7, rw + 5).toFixed(1) + '"/>';
     });
     (geo.rivers.labels || []).forEach(function (lb) { if (!GEO_HWNAME[lb.river]) return; var a = P(lb.lon, lb.lat); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + lb.angle + ') translate(0 -4)" text-anchor="middle">' + GEO_HWNAME[lb.river] + '</text>'; });
@@ -958,9 +959,11 @@
       var pr = f.properties, q = geoFlow(pr.from, memo), w = q == null ? 1.2 : Math.max(1.4, qw(q));
       var sp = geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), d = geoSmooth(sp, false);
       // the river's name along its longest segment, reading left to right
-      var rk = 'r:' + (ri++);
-      tips[rk] = { title: geoTitle(GEO_RIVER[pr.river] || pr.river || 'River'), lines: [geoName(pr.from) + ' → ' + geoName(pr.to), q != null ? fmt(q, 0) + ' cfs' : 'Flow not known'] };
-      s += '<path class="gm-river gm-q' + qc(q) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.from, rmemo), w);
+      // warning level: the gauge (or dam release) the reach starts at, or the gauge it ends at, whichever is higher
+      var rk = 'r:' + (ri++), RL = /^(\d{8}|[A-Z]{3})$/.test(pr.from) ? geoLevel(pr.from, lmemo) : { lv: 0 }, RT = /^\d{8}$/.test(pr.to) ? geoLevel(pr.to, lmemo) : { lv: 0 };
+      if (RT.lv > RL.lv) RL = RT;
+      tips[rk] = { title: geoTitle(GEO_RIVER[pr.river] || pr.river || 'River'), lines: [geoName(pr.from) + ' → ' + geoName(pr.to), q != null ? fmt(q, 0) + ' cfs' : 'Flow not known'].concat(RL.lv ? [RL.line] : []) };
+      s += geoPulse(d, RL, w) + '<path class="gm-river gm-q' + qc(q) + '" data-gm-hot="' + rk + '" d="' + d + '" stroke-width="' + w.toFixed(1) + '"/>' + geoAnt(d, q, geoRange(pr.from, rmemo), w);
       rhit += '<path class="gm-rhit" data-gm-tip="' + rk + '" d="' + d + '" stroke-width="' + Math.max(7, w + 5).toFixed(1) + '"/>';
     });
     // river names at fixed spots beside the lines (as on the schematic)
@@ -968,7 +971,7 @@
     GEO_RNAME.forEach(function (r) { var a = P(r[2], r[1]); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + r[3] + ')" text-anchor="middle">' + r[0] + '</text>'; });
     Object.keys(GEO_DS).forEach(function (k) {
       var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k], o = PL.at[k] || [6, 3, 'start'];
-      s += '<g class="gm-ds gm-g' + (g[3] ? ' trib' : '') + '" data-gm-g="' + k + '" data-gm-tip="g:' + k + '" data-gm-hot="g:' + k + '" tabindex="0" role="img" aria-label="' + esc(g[0] + (q != null ? ', ' + fmt(q, 0) + ' cfs' : '')) + '"><circle class="gm-hit" r="8" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text class="gm-gname" x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0]) + '</text></g>';
+      s += '<g class="gm-ds gm-g' + (g[3] ? ' trib' : '') + '" data-gm-g="' + k + '" data-gm-tip="g:' + k + '" data-gm-hot="g:' + k + '" tabindex="0" role="img" aria-label="' + esc(g[0] + (q != null ? ', ' + fmt(q, 0) + ' cfs' : '')) + '"><circle class="gm-hit" r="8" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/>' + (geoLevel(k, lmemo).lv ? '<circle class="gm-lvring lv' + geoLevel(k, lmemo).lv + '" r="6" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/>' : '') + '<circle r="' + (g[3] ? 2.4 : 3.2) + '" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><text class="gm-gname" x="' + f1(a[0] + o[0]) + '" y="' + f1(a[1] + o[1]) + '" text-anchor="' + o[2] + '">' + esc(g[0]) + '</text></g>';
     });
     (geo.rivers.confluences || []).forEach(function (cf) { var a = P(cf.lon, cf.lat); s += '<circle class="gm-conf" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="2.4"><title>' + esc(cf.name) + '</title></circle>'; });
     // the board's overlay markers (fires, power outages) at their real positions; any outside the map are left off
@@ -981,15 +984,16 @@
     });
     all.forEach(function (e) {
       var n = NP[geoKey(e)]; if (!n) return;
-      var a = [n[0], n[1]], dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId, lb = PL.at[geoKey(e)] || GEO_LBL[geoKey(e)] || [8, 3, 'start'];
+      var NL = geoLevel(geoKey(e), lmemo), a = [n[0], n[1]], dam = e.kind === 'reservoir', st = statusOf(e), sel = e.id === state.selectedId, lb = PL.at[geoKey(e)] || GEO_LBL[geoKey(e)] || [8, 3, 'start'];
       s += '<g class="node gm-node ' + (dam ? 'dam' : 'station gm-g') + (dam && /Re-regulating/.test(e.purpose || '') ? ' rereg' : '') + (sel ? ' selected' : '') + '" data-id="' + e.id + '"' + (dam ? ' data-gm-tip="d:' + e.code + '" data-gm-hot="d:' + e.code + '"' : ' data-gm-g="' + e.site + '" data-gm-tip="g:' + e.site + '" data-gm-hot="g:' + e.site + '"') + ' tabindex="0" role="button" aria-pressed="' + sel +
         '" aria-label="' + esc((dam ? 'Dam: ' : 'USGS gauge: ') + e.name + ', ' + st.label.toLowerCase()) + '" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ')">' +
-        '<circle class="hit" r="11"/><circle class="halo ' + st.level + '" r="' + (dam ? 6 : 5) + '"/>' + (dam ? '<rect class="body" x="-5" y="-3.5" width="10" height="7" rx="1.2"/>' : '<circle class="body" r="4.2"/>') +
+        '<circle class="hit" r="11"/>' + (NL.lv ? '<circle class="gm-lvring lv' + NL.lv + '" r="' + (dam ? 9 : 7.5) + '"/>' : '') + '<circle class="halo ' + st.level + '" r="' + (dam ? 6 : 5) + '"/>' + (dam ? '<rect class="body" x="-5" y="-3.5" width="10" height="7" rx="1.2"/>' : '<circle class="body" r="4.2"/>') +
         '<circle class="core ' + st.level + '" r="' + (dam ? 2.6 : 2.1) + '"/><circle class="ring" r="' + (dam ? 10 : 8) + '"/>' +
         '<text class="node-label ' + (dam ? 'gm-label' : 'gm-gname') + '" x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="' + lb[2] + '">' + esc(dam ? e.code : geoGName(e)) + '</text></g>';
     });
     var key = '<div class="gm-key"><span>72 h rain</span>' + GEO_SCALE.map(function (g, i) { return '<i style="background:' + g[1] + '"></i>' + (i === 0 ? '&lt;0.1' : i === GEO_SCALE.length - 1 ? '3+' : GEO_SCALE[i - 1][0] + '–' + g[0]) ; }).join('') +
-      '<span class="gm-ksep">rivers by flow, cfs</span><b class="gm-kq gm-q1"></b>&lt;1k <b class="gm-kq gm-q2"></b>1–3k <b class="gm-kq gm-q3"></b>3–8k <b class="gm-kq gm-q4"></b>8k+</div>';
+      '<span class="gm-ksep">rivers by flow, cfs</span><b class="gm-kq gm-q1"></b>&lt;1k <b class="gm-kq gm-q2"></b>1–3k <b class="gm-kq gm-q3"></b>3–8k <b class="gm-kq gm-q4"></b>8k+' +
+      '<span class="gm-ksep">warning</span><b class="gm-kl lv1"></b>action <b class="gm-kl lv2"></b>minor <b class="gm-kl lv3"></b>moderate <b class="gm-kl lv4"></b>major</div>';
     var svg = '<svg class="gm-svg" viewBox="0 0 ' + W + ' ' + Hh + '" role="group" aria-label="Basin map on real geography. Select a dam or gauge.">' + s + '</svg>';
     var mapEl = box.querySelector('[data-gm-map]');
     if (mapEl) mapEl.innerHTML = svg + key;
@@ -1045,7 +1049,8 @@
   function geoTitle(n) { return String(n || '').toLowerCase().replace(/(^|[\s./-])([a-z])/g, function (m, a, c) { return a + c.toUpperCase(); }).replace(/^Mck/, 'McK').replace(/ Mck/, ' McK'); }
   function geoDamTip(code) {
     var p = H.projects.filter(function (x) { return x.code === code; })[0], d = p && projData(p), el = d && H.latest(poolOf(d)), i = d && H.latest(d.inflow), o = d && H.latest(outOf(d));
-    return { title: p ? p.name + ' Dam' : code, lines: [el ? 'Pool ' + fmt(el.v, 1) + ' ft' : 'Pool —', 'In ' + (i ? fmt(i.v, 0) : '—') + ' · out ' + (o ? fmt(o.v, 0) : '—') + ' cfs'] };
+    var L = geoLevel(code);
+    return { title: p ? p.name + ' Dam' : code, lines: [el ? 'Pool ' + fmt(el.v, 1) + ' ft' : 'Pool —', 'In ' + (i ? fmt(i.v, 0) : '—') + ' · out ' + (o ? fmt(o.v, 0) : '—') + ' cfs'].concat(L.lv ? ['Release ' + L.line] : []) };
   }
   function geoTipContent(key) {
     var k = key.slice(2), t = key.charAt(0);
@@ -1105,11 +1110,9 @@
   function geoGName(e) { var n = e.short || e.name; return n.charAt(0) + n.slice(1).toLowerCase(); }
   // Tooltip for a gauge: name, flow, stage, and the NWS flood thresholds (action / flood / moderate / major) with how far below each.
   function geoGaugeTip(k) {
-    var e = H.stations.filter(function (x) { return x.site === k; })[0], g = GEO_DS[k], gg = geo.gauges && geo.gauges[k];
-    var d = e && stData(e), lf = d && H.latest(d.flow), ls = d && H.latest(d.stage);
-    var q = e ? (lf ? lf.v : null) : geo.ds && geo.ds[k] != null ? geo.ds[k] : null, h = e ? (ls ? ls.v : null) : geo.dsStage && geo.dsStage[k] != null ? geo.dsStage[k] : null;
-    var nw = e ? (state.nwps && state.nwps[e.id] && state.nwps[e.id].gauge) : geo.dsNwps && geo.dsNwps[k], th = nw && nw.thresholds;
+    var G = geoGaugeNow(k), e = G.e, g = GEO_DS[k], gg = geo.gauges && geo.gauges[k], q = G.q, h = G.h, th = G.th, L = geoLevel(k);
     var lines = [(q != null ? fmt(q, 0) + ' cfs' : 'flow —') + ' · ' + (h != null ? fmt(h, 2) + ' ft' : 'stage —')];
+    if (L.lv) lines.push(L.line);
     if (th) {
       var lab = { action: 'Action', minor: 'Flood', moderate: 'Moderate', major: 'Major' };
       ['action', 'minor', 'moderate', 'major'].forEach(function (c) {
@@ -1120,6 +1123,41 @@
     }
     return { title: e ? e.name : gg ? gg[2] : g ? g[0] : 'USGS ' + k, lines: lines };
   }
+  // ---- Warning levels (NWS flood categories) -------------------------------------------------------------
+  // 0 none · 1 action · 2 minor · 3 moderate · 4 major. Where NWS publishes no stages (Coburg, the tributaries, dam
+  // releases and inflows) the site's p99 flow (data/geo/flowrange.json) stands in as an "action" level, amber only.
+  var LV_CAT = { none: 0, action: 1, minor: 2, moderate: 3, major: 4 }, LV_NAME = ['', 'Action', 'Minor flood', 'Moderate flood', 'Major flood'];
+  function lvOfCat(c) { return LV_CAT[c] || 0; }
+  function geoGaugeNow(k) {
+    var e = H.stations.filter(function (x) { return x.site === k; })[0], d = e && stData(e), lf = d && H.latest(d.flow), ls = d && H.latest(d.stage);
+    var q = e ? (lf ? lf.v : null) : geo.ds && geo.ds[k] != null ? geo.ds[k] : null, h = e ? (ls ? ls.v : null) : geo.dsStage && geo.dsStage[k] != null ? geo.dsStage[k] : null;
+    var nw = e ? (state.nwps && state.nwps[e.id] && state.nwps[e.id].gauge) : geo.dsNwps && geo.dsNwps[k];
+    return { e: e, q: q, h: h, th: nw && nw.thresholds };
+  }
+  // { lv, line } for a gauge site, a dam code (its release) or 'in:CODE' (inflow); memoised per draw in `memo`.
+  function geoLevel(key, memo) {
+    if (memo && memo[key] !== undefined) return memo[key];
+    if (key === '14187600') return { lv: 0, line: '' };      // Lebanon Santiam canal: a diversion, no flood level
+    var out = { lv: 0, line: '' }, q = null, th = null, h = null, R = geo.range && geo.range.ranges;
+    if (/^\d{8}$/.test(key)) {
+      var g = geoGaugeNow(key); q = g.q; h = g.h; th = g.th;
+      if (th) {
+        var cs = ['action', 'minor', 'moderate', 'major'], useStage = cs.some(function (c) { return th[c] && th[c].stage != null; }), v = useStage ? h : q;
+        if (v != null) cs.forEach(function (c, i) { var t = th[c] && (useStage ? th[c].stage : th[c].flow); if (t != null && v >= t) out = { lv: i + 1, line: LV_NAME[i + 1] + ' ' + (useStage ? fmt(t, 1) + ' ft · now ' + fmt(v, 1) + ' ft' : fmt(t, 0) + ' cfs · now ' + fmt(v, 0) + ' cfs') }; });
+        if (memo) memo[key] = out;
+        return out;
+      }
+    } else if (/^in:/.test(key)) {
+      var p = H.projects.filter(function (x) { return x.code === key.slice(3); })[0], d = p && projData(p), li = d && H.latest(d.inflow); q = li ? li.v : null;
+    } else if (/^[A-Z]{3}$/.test(key)) {
+      var p2 = H.projects.filter(function (x) { return x.code === key; })[0], d2 = p2 && projData(p2), lo = d2 && H.latest(outOf(d2)); q = lo ? lo.v : null;
+    }
+    var p99 = R && R[key] && R[key][1];
+    if (q != null && p99 && q >= p99) out = { lv: 1, line: '≈ action (99th pct) ' + fmt(p99, 0) + ' cfs · now ' + fmt(q, 0) + ' cfs', approx: true };
+    if (memo) memo[key] = out;
+    return out;
+  }
+  function geoPulse(d, L, w) { return L && L.lv ? '<path class="gm-pulse lv' + L.lv + '" d="' + d + '" stroke-width="' + (w + 5).toFixed(1) + '"/>' : ''; }
   // Greedy label placement for the gauges (dam labels stay as set in GEO_LBL). Text boxes are estimated from the
   // character count (monospace). Returns { at: key -> [dx, dy, anchor], boxes: every marker and label box }.
   function geoHit(boxes, r) { return boxes.some(function (q) { return r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]; }); }
@@ -1917,9 +1955,9 @@
       var g = nwpsGauge(s), cat = g && (g.observed.category || (N && N.categoryFor(l && !flow ? l.v : g.observed.stage, g.thresholds)));
       return listRow(s,
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
-        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '')) +
+        cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '') + (!flow && l && lvOfCat(cat) ? ' st-lv' + lvOfCat(cat) : '')) +
         cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
-        (function () { var sl = flow && d && H.latest(d.stage); return cell(sl ? fmt(sl.v, 2) : none, '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
+        (function () { var sl = flow && d && H.latest(d.stage), lv = lvOfCat(cat); return cell(sl ? fmt(sl.v, 2) : none, sl && lv ? 'st-lv' + lv : '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
         tempCell(s.id, d && d.tempC, 'USGS ' + s.site) + wxCells(gaugeWx(s)), null, null, (cat && cat !== 'none' ? fcatBadge(cat, '') : '') + rowAge([l]));
     }).join(''));
   }

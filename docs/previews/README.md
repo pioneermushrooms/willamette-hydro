@@ -899,3 +899,11 @@ ratings, so judge the look, not the numbers.
 - The size is relative to each dam's typical inflow: the geometric mean of its p1–p99 inflow in data/geo/flowrange.json (Cottage Grove ≈ 220 cfs, Lookout Point ≈ 2,600). The scale is log, full strength at twice typical. So Fern Ridge −780 reads strong and Big Cliff +133 faint. The tooltip gives the % of typical.
 - Text stays the normal colour, slightly lighter on the two strongest steps.
 - The preview's flows are mocks chosen to show the range.
+
+## River warning levels (claude/ui-river-stages)
+- `river-stages-map-{desktop,phone}.png`, `river-stages-tip-{desktop,phone}.png`, `river-stages-board-{desktop,phone}.png`. The mock storm puts Harrisburg and Salem at action, Vida and Albany at minor, Jasper at moderate and Goshen at major; the Mohawk is above its p99.
+- Rivers and gauge rings pulse by the NWS flood category: amber = action, soft red = minor flood, red = moderate, magenta-red = major. The pulse gets faster as the level rises, and the ants keep running on top. With reduced motion the colour stays still.
+- A reach takes the level of the gauge (or dam release) it starts at, or of the gauge it ends at, whichever is higher.
+- Where NWS publishes no stages (Coburg, the tributaries, dam releases and inflows), flow at or above the site's p99 (flowrange.json) shows amber, and the tooltip says "≈ action (99th pct)". The Lebanon canal (a diversion) has no level.
+- Tooltips name the level ("Moderate flood 4.5 ft · now 4.6 ft"). The legend gains a "warning" row.
+- The River gauges board tints the stage cell in the same colours (text only), following the flood badge's category.
