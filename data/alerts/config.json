@@ -240,7 +240,14 @@
     "FOS"
    ]
   },
-  "overrides": {}
+  "overrides": {
+   "North Santiam": {
+    "on": false
+   },
+   "South Santiam": {
+    "on": false
+   }
+  }
  },
  "flood": {
   "category": "action",

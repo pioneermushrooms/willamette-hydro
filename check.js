@@ -3528,7 +3528,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(c.rain.overrides.McKenzie.on === false && A.effective(c, 'flood', 'willamette-eugene', 'flood').category === 'minor' && A.effective(c, 'flood', 'mckenzie-vida', 'flood').category === c.flood.category,
     'alert settings: rain basins and flood gauges override the top-level rain / flood values');
   const bad = JSON.parse(JSON.stringify(c)); bad.defaults.release.pct = 9; bad.projects.XYZ = { net: { cfs: -5 } }; bad.flood.overrides['willamette-eugene'].category = 'huge';
-  check(A.validate(bad, { projects: Object.keys(c.projects), rain: ['McKenzie'], flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
+  check(A.validate(bad, { projects: Object.keys(c.projects), rain: Object.keys(c.rain.basins), flood: ['willamette-eugene'] }).length === 4, 'alert settings: out-of-range values, unknown sites and categories are refused before saving');
   const base = A.normalize(cfg0), remote = JSON.parse(JSON.stringify(base)); remote.maxPerRun = 9;
   const merged = A.applyChanges(remote, A.changes(base, c));
   check(merged.maxPerRun === 9 && merged.projects.LOP.net.on === true && merged.defaults.release.cfs === 300 && merged.rain.overrides.McKenzie.on === false,
