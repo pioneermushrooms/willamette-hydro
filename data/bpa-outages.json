@@ -1,9 +1,45 @@
 {
- "fetchedAt": "2026-12-13T01:27:51.508Z",
+ "fetchedAt": "2026-12-13T14:57:13.875Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 230,
+ "rowsParsed": 234,
  "errors": [],
  "items": [
+  {
+   "table": "Customer Service Interruptions",
+   "name": "Blue River: Lane Elec Coop 115kV Feeder 1",
+   "kv": 115,
+   "out": "2026-12-12T21:56:00.000Z",
+   "in": "2026-12-12T21:57:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236367"
+  },
+  {
+   "table": "Customer Service Interruptions",
+   "name": "Carmen PH: EWEB (Eugene OR) 115kV Feeder 1",
+   "kv": 115,
+   "out": "2026-12-12T21:56:00.000Z",
+   "in": "2026-12-13T01:37:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236368"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Cougar-Carmen Smith section of Cougar-Holden Creek No 1 115kV line",
+   "kv": 115,
+   "out": "2026-12-12T21:56:00.000Z",
+   "in": "2026-12-13T02:18:00.000Z",
+   "stillOut": false,
+   "type": "Auto",
+   "cause": "Unknown",
+   "district": "EUG",
+   "id": "236369"
+  },
   {
    "table": "Customer Service Interruptions",
    "name": "Oakridge: Lane Elec Coop 115kV Feeder 1",
