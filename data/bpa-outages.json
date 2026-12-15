@@ -1,9 +1,57 @@
 {
- "fetchedAt": "2026-12-15T05:21:47.736Z",
+ "fetchedAt": "2026-12-15T16:58:18.173Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 237,
+ "rowsParsed": 243,
  "errors": [],
  "items": [
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Jefferson-Westmoreland 115kV line",
+   "kv": 115,
+   "out": "2026-12-14T20:10:00.000Z",
+   "in": "2026-12-14T22:41:00.000Z",
+   "stillOut": false,
+   "type": "Plan",
+   "cause": "Emergency",
+   "district": "EUG",
+   "id": "236391"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Seneca-Westmoreland 115kV line",
+   "kv": 115,
+   "out": "2026-12-14T20:10:00.000Z",
+   "in": "2026-12-14T22:41:00.000Z",
+   "stillOut": false,
+   "type": "Plan",
+   "cause": "Emergency",
+   "district": "EUG",
+   "id": "236392"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Westmoreland-Willow Creek 115kV line",
+   "kv": 115,
+   "out": "2026-12-14T20:10:00.000Z",
+   "in": "2026-12-14T22:41:00.000Z",
+   "stillOut": false,
+   "type": "Plan",
+   "cause": "Emergency",
+   "district": "EUG",
+   "id": "236393"
+  },
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Danebo-Lane 115kV line",
+   "kv": 115,
+   "out": "2026-12-14T15:53:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Maintenance",
+   "district": "EUG",
+   "id": "236380"
+  },
   {
    "table": "Customer Service Interruptions",
    "name": "Blue River: Lane Elec Coop 115kV Feeder 1",
@@ -87,30 +135,6 @@
    "cause": "Maintenance",
    "district": "WEN",
    "id": "236340"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Alvey 500/230kV Tie Line No 1 500kV line",
-   "kv": 500,
-   "out": "2026-12-07T16:00:00.000Z",
-   "in": "2026-12-07T23:41:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Urgent",
-   "district": "EUG",
-   "id": "236304"
-  },
-  {
-   "table": "Transformer Interruptions",
-   "name": "Alvey: 500/230kV Transformer 5",
-   "kv": 500,
-   "out": "2026-12-07T16:00:00.000Z",
-   "in": "2026-12-07T23:41:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Urgent",
-   "district": "EUG",
-   "id": "236303"
   },
   {
    "table": "Transmission Line Interruptions",
