@@ -2519,8 +2519,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const okFiles = wffYears[0] <= 2000 && wffYears[wffYears.length - 1] >= yNow - 1 && wffYears.length >= 26 && Object.keys(w26.species).length === 7 && w26.src && /DART/.test(sumDoc.src) && sumDoc.years10 && sumDoc.years10[1] === sumDoc.year - 1;
   const fosterNow = fs.existsSync(path.join(fdir, 'foster-' + sumDoc.year + '.json')) || fs.existsSync(path.join(fdir, 'foster-' + (sumDoc.year - 1) + '.json'));
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'fish.yml'), 'utf8');
-  check(okFiles && fosterNow && fs.existsSync(path.join(fdir, 'minto.json')) && fs.existsSync(path.join(fdir, 'wf-annual.json')) && /cron:/.test(wf) && /fish-fetch\.js" "\$@"|fish-fetch\.js "\$@"/.test(wf) && /git add data\/fish/.test(wf),
-    'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them');
+  check(okFiles && fosterNow && fs.existsSync(path.join(fdir, 'minto.json')) && fs.existsSync(path.join(fdir, 'wf-annual.json')) && /cron:/.test(wf) && /fish-fetch\.js" "\$@"|fish-fetch\.js "\$@"/.test(wf) && /git add data\/fish/.test(wf) && /\$age" -ge 6/.test(wf) && /minto\.json'\)\.fetched/.test(wf),
+    'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them (Foster / Minto on Mondays or when 6+ days old, as the cron runs hours late)');
 }
 
 // ---- What-if horizon: long enough for the slow mainstem (routing refit: Salem ~1.5 days to half-way) ----
