@@ -2418,12 +2418,12 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const names = AL.namesFrom(H), ev = (inp, st, t) => AL.evaluate(inp, st, cfg, t, names, W.localArea);
   const a = ev(fx.inputs, {}, now), keys = a.msgs.map((m) => m.key).sort().join(',');
   const lop = a.msgs.find((m) => m.key === 'release:LOP');
-  check(keys === 'flood:willamette-harrisburg,rain:McKenzie,release:LOP' && lop && lop.message === 'Lookout Point release 1,300 → 2,400 cfs (14:00)' && /#\/overview\/lookout-point$/.test(lop.click),
+  check(keys === 'flood:willamette-harrisburg,rain:McKenzie,release:LOP' && lop && lop.title === 'Lookout Point · release up' && /^Out 1,300 → 2,400 cfs\n\+1,100 cfs\n(Pool [\d,.]+ ft\n)?14:00 PT$/.test(lop.message) && /#\/overview\/lookout-point$/.test(lop.click),
     'alerts: the fixture gives a Lookout Point release alert (1,300 → 2,400 cfs, 14:00 Pacific), McKenzie heavy rain and Harrisburg action stage; small changes (DET +150, FAL +180 cfs) stay quiet');
   const b = ev(fx.inputs, a.state, now + 15 * 60e3);
   check(b.msgs.length === 0, 'alerts: the next run sends nothing again (state per key)');
   const more = JSON.parse(JSON.stringify(fx.inputs)); more.release.LOP.t.push(Date.parse('2026-12-04T23:00:00Z')); more.release.LOP.v.push(3600);
-  check(ev(more, a.state, now + 45 * 60e3).msgs.length === 0 && ev(more, {}, now + 45 * 60e3).msgs.some((m) => m.message === 'Lookout Point release 1,300 → 3,600 cfs (15:00)'),
+  check(ev(more, a.state, now + 45 * 60e3).msgs.length === 0 && ev(more, {}, now + 45 * 60e3).msgs.some((m) => /^Out 1,300 → 3,600 cfs\n\+2,300 cfs\n/.test(m.message) && /15:00 PT$/.test(m.message)),
     'alerts: a project stays quiet for quietHours after a release alert; steps not yet alerted are joined into one message (first → last)');
   const dry = JSON.parse(JSON.stringify(fx.inputs)); dry.rain.CGR = { next24: 0.3, next72: 0.6 }; dry.rain.BLU = { next24: 0.2, next72: 0.5 };
   const c = ev(dry, a.state, now + HR), d = ev(fx.inputs, c.state, now + 2 * HR);
@@ -2432,7 +2432,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'alerts: heavy rain is sent once per event, re-armed only when the outlook drops below half the thresholds');
   const up = JSON.parse(JSON.stringify(fx.inputs)); up.flood['willamette-harrisburg'].peak.category = 'minor';
   const gone = JSON.parse(JSON.stringify(fx.inputs)); gone.flood['willamette-harrisburg'].peak = null;
-  check(ev(up, a.state, now + HR).msgs.some((m) => m.key === 'flood:willamette-harrisburg' && /^Minor flood/.test(m.message)) && ev(gone, a.state, now + HR).state['flood:willamette-harrisburg'].cat === null,
+  check(ev(up, a.state, now + HR).msgs.some((m) => m.key === 'flood:willamette-harrisburg' && /· minor flood forecast$/.test(m.title) && /^Crest [\d.]+ ft\n/.test(m.message)) && ev(gone, a.state, now + HR).state['flood:willamette-harrisburg'].cat === null,
     'alerts: a flood forecast is sent again only when its category rises, and re-armed when it drops below action');
   const hs = AL.hourly({ t: [0, HR + 10 * 60e3, 5 * HR], v: [1, 2, 4] }, 0, 5 * HR);
   check(JSON.stringify(hs.map((x) => x.t / HR)) === '[0,1,2,5]' && JSON.stringify(hs.map((x) => x.v)) === '[1,1,2,4]',
@@ -2684,19 +2684,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const flat = ev({ rain: rain(1.2, 1.5) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 1.2 } });
   const eased = ev({ rain: rain(0.2, 0.6) }, { 'rain:McKenzie': { active: true, at: t0 - 6 * HR, next24: 1.1, next72: 2.3 } });
   const mu = up.msgs.find((m) => m.key === 'rain:McKenzie'), me = eased.msgs.find((m) => m.key === 'rain:McKenzie');
-  check(mu && mu.title === 'Rain forecast up: McKenzie' && /2\.0 in next 72 h, up from 1\.2 at the last alert \(\+0\.7 vs yesterday’s forecast\)/.test(mu.message) && up.state['rain:McKenzie'].next72 === 2 &&
-    !flat.msgs.some((m) => m.key === 'rain:McKenzie') && me && /0\.6 in next 72 h now \(was 2\.3\)/.test(me.message) && eased.state['rain:McKenzie'].active === false && cfg.rain.riseFrac === 0.5 && cfg.rain.riseIn === 0.5,
+  check(mu && mu.title === 'McKenzie · rain forecast up' && /^Next 72h 1\.2 → 2\.0 in\nSince last alert\n\+0\.7 in vs yesterday\n\d\d:\d\d PT$/.test(mu.message) && up.state['rain:McKenzie'].next72 === 2 &&
+    !flat.msgs.some((m) => m.key === 'rain:McKenzie') && me && /^Next 72h 2\.3 → 0\.6 in\n/.test(me.message) && eased.state['rain:McKenzie'].active === false && cfg.rain.riseFrac === 0.5 && cfg.rain.riseIn === 0.5,
     'alerts: a rain event re-alerts when its forecast rises ≥ 50 % and ≥ 0.5 in ("2.0 in next 72 h, up from 1.2"), and says when it eases');
   const fl = (stage) => ({ 'willamette-harrisburg': { name: 'Willamette at Harrisburg', units: 'ft', peak: { t: t0 + 40 * HR, stage, category: 'action' } } });
   const f1 = ev({ flood: fl(14.1), crestPrev: { 'willamette-harrisburg': { stage: 14.1, prevStage: 13.2 } } }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } });
   const f0 = ev({ flood: fl(13.4) }, { 'flood:willamette-harrisburg': { cat: 'action', at: t0 - 12 * HR, stage: 13.2 } }), fm = f1.msgs.find((m) => m.key === 'flood:willamette-harrisburg');
-  check(fm && fm.title === 'Flood crest up: Willamette at Harrisburg' && /Crest now 14\.1 ft .*\(was 13\.2 at the last alert\)/.test(fm.message) && !f0.msgs.length && cfg.flood.riseFt === 0.5,
+  check(fm && fm.title === 'Harrisburg · flood crest up' && /^Crest 13\.2 → 14\.1 ft\n\w{3} \d\d:\d\d PT\nAction stage\n/.test(fm.message) && !f0.msgs.length && cfg.flood.riseFt === 0.5,
     'alerts: an active flood forecast re-alerts when the crest rises ≥ 0.5 ft ("crest now 14.1 ft … was 13.2")');
   // brief: rain change since yesterday, crest vs the previous issuance
   const bcfg = Object.assign({}, cfg, { brief: Object.assign({}, cfg.brief, { sections: ['rain', 'crests'] }) });
   const bm = BR.build({ out: {}, elev: {}, targets: {}, rain: { CGR: { past24: 0.2, next24: 1.4 }, BLU: { past24: 0.2, next24: 1.4 } }, rainChange: { McKenzie: { h24: { dDay: 0.7 } } },
     crests: [{ id: 'willamette-harrisburg', name: 'Harrisburg', stage: 14.1, units: 'ft', t: t0 + 40 * HR, category: 'action' }], crestPrev: { 'willamette-harrisburg': { prevStage: 13.2 } }, state: {} }, bcfg, t0, names, { eff: AL.eff, localArea: W.localArea });
-  check(/McK 0\.2\/1\.4 \(forecast \+0\.7 since yesterday\)/.test(bm.message) && /Harrisburg 14\.1 ft \w+ \(action, was 13\.2\)/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
+  check(/\nMcK 0\.2 \/ 1\.4 · fcst \+0\.7\n/.test(bm.message) && /\nHarrisburg 14\.1 ft \w+ action · was 13\.2$/.test(bm.message), 'brief: the rain line says how the next 24 h moved since yesterday; crests say what the previous NWS issuance had');
   // NWRFC: latest vs previous issuance
   const ln = (i, f) => ({ c: 'FOS', lid: 'FOSO3', i, f });
   const vi = AR.vintages([ln('2026-12-09T22:29:00Z', [[6, 3000], [30, 3800], [54, 3500]]), ln('2026-12-10T23:33:00Z', [[6, 4200], [30, 6281], [54, 5000], [78, 4000]])]).FOS;
@@ -2817,7 +2817,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const nu = AL.normalize(unmute(cfgFile));
   const sudden = muted && H.projects.every((p) => { const n = AL.eff(nu.cfg, 'net', p.code), a = AL.eff(nu.cfg, 'netAccel', p.code), s = AL.eff(nu.cfg, 'surge', p.code), g = AL.eff(nu.cfg, 'gage', p.code);
     return !n.on && !a.on && g.on && (SURGE[p.code] ? s.on && s.cfs === SURGE[p.code] : !s.on); }) && H.projects.every((p) => MUTED.indexOf(p.code) >= 0 || AL.eff(nf.cfg, 'gage', p.code).on);
-  check(!nf.warnings.length && sudden && AL.eff(nf.cfg, 'gage', 'FRN').negCfs === 500 && AL.eff(nf.cfg, 'gage', 'HCR').negCfs === 100 && AL.eff(nf.cfg, 'gage', 'HCR').gapHours === 3 &&
+  check(!nf.warnings.length && sudden && AL.eff(nf.cfg, 'gage', 'FRN').negCfs === 500 && AL.eff(nf.cfg, 'gage', 'HCR').negCfs === 100 && AL.eff(nf.cfg, 'gage', 'HCR').gapHours === 4 && AL.eff(nf.cfg, 'gage', 'HCR').gapHoursHourly === 6 &&
     AL.eff(nf.cfg, 'release', 'LOP').meanHours === 24 && AL.eff(nf.cfg, 'release', 'HCR').meanHours === 1 && Object.keys(nf.cfg.rain.basins).length === 6 && AL.PTYPES.indexOf('surge') >= 0,
     'alerts v2: config — standing net / net-rate alerts off at all 13 (owner); inflow surge at the 11 dams with their own inflow (not DEX / BCL), per-dam thresholds from the year replay; gage checks at all 13; GPR / DET / BCL / FOS muted for now (owner); no warnings');
   const old = AL.normalize({ release: { pct: 0.3, cfs: 400, lookbackHours: 3, quietHours: 3 }, rain: { in24: 1.5 } }), bad = AL.normalize({ defaults: { net: { cfs: -1, on: 'yes', bogus: 1 } }, projects: { xx: {}, BLU: { net: { holdHours: 2.5 } } }, flood: { category: 'severe' } });
@@ -2833,13 +2833,13 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const n1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), {}, cfgN, nowN, nm);
   const n0 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 300, 300, 238]), {}, cfgN, nowN, nm);
   const n2 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [400, 380, 300, 260, 240, 238]), n1.state, cfgN, nowN + HR, nm);
-  check(n1.msgs.length === 1 && n1.msgs[0].message === 'Blue River net −112 cfs (in 238, out 350) · drafting ~0.05 ft/hr' && n1.state['net:BLU'].net === -112 && n0.msgs.length === 0 && n2.msgs.length === 0,
+  check(n1.msgs.length === 1 && n1.msgs[0].title === 'Blue River · net −112 cfs' && /^Net −112 cfs\nIn 238 · out 350 cfs\nDrafting 0\.05 ft\/h\n\d\d:\d\d PT$/.test(n1.msgs[0].message) && n1.state['net:BLU'].net === -112 && n0.msgs.length === 0 && n2.msgs.length === 0,
     'alerts v2: net alert after 2 h beyond ±100 cfs, with in / out and the pool trend; not repeated — got ' + (n1.msgs[0] && n1.msgs[0].message));
   const n3 = AL.evaluate(inp([350, 350, 350, 350, 350, 350, 350], [238, 238, 238, 238, 238, 310, 320]), n1.state, cfgN, nowN + HR, nm);
   check(n3.state['net:BLU'].active === false && n3.msgs.length === 0, 'alerts v2: the net alert re-arms when |net| drops below half the threshold');
   const cfgA = AL.normalize({ defaults: { release: { on: false }, netAccel: { on: true, cfsPerHour: 40, hours: 3 } }, rain: { basins: {} } }).cfg;
   const a1 = AL.evaluate(inp([350, 350, 350, 350, 350, 350], [370, 370, 370, 330, 280, 240]), {}, cfgA, nowN, nm);
-  check(a1.msgs.length === 1 && a1.msgs[0].message === 'Blue River net falling fast: +20 → −110 cfs in 3 h (inflow dropping)' && a1.state['netAccel:BLU'].rate === -43,
+  check(a1.msgs.length === 1 && a1.msgs[0].title === 'Blue River · net falling fast' && /^Net \+20 → −110 cfs\nIn 3 h\nInflow dropping\n/.test(a1.msgs[0].message) && a1.state['netAccel:BLU'].rate === -43,
     'alerts v2: net acceleration alert names the change and its cause — got ' + (a1.msgs[0] && a1.msgs[0].message));
   // Release on 24-h means: hourly peaking (0 / 3,000) is quiet; a change in the daily mean alerts.
   const peak = []; for (let i = 0; i < 60; i++) peak.push(i % 24 < 12 ? 3000 : 0);
@@ -2847,7 +2847,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const cfgR = AL.normalize({ defaults: { release: { on: true, pct: 0.2, cfs: 200, meanHours: 24 } }, rain: { basins: {} } }).cfg, nowR = t0 + 59 * HR + 60e3;
   const lop = { LOP: { name: 'Lookout Point', id: 'lookout-point' } };
   const r24a = AL.evaluate({ release: { LOP: ser(peak) } }, {}, cfgR, nowR, lop), r24b = AL.evaluate({ release: { LOP: ser(step) } }, {}, cfgR, nowR, lop);
-  check(r24a.msgs.length === 0 && r24b.msgs.length === 1 && /Lookout Point release 1,500 → 2,\d{3} cfs \(24-h mean, /.test(r24b.msgs[0].message),
+  check(r24a.msgs.length === 0 && r24b.msgs.length === 1 && r24b.msgs[0].title === 'Lookout Point · release up' && /^Daily mean 1,500 → 2,\d{3} cfs\n\+1,\d{3} cfs\n\d\d:\d\d PT$/.test(r24b.msgs[0].message),
     'alerts v2: release on 24-h means ignores hourly peaking and catches a change in the daily mean — got ' + (r24b.msgs[0] && r24b.msgs[0].message));
   // Backtest file: per project, the shape the setup page reads.
   const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'backtest.json'), 'utf8')), codes = Object.keys(bt.projects);
@@ -2923,6 +2923,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(dm.join() === '2.5,5' && FR.range(Array(200).fill(0).map((_, i) => i - 50)).join() === '10,148', 'flowrange: daily means need half a day of values; percentiles of positive values, floored at 10 cfs');
 }
 
+// ---- Phone notification layout (scripts/ntfy-format.js, scripts/ntfy-samples.js) ----
+{
+  const NF = require('./scripts/ntfy-format.js'), NS = require('./scripts/ntfy-samples.js'), all = NS.samples();
+  const types = all.map((x) => x.type), need = ['release', 'surge', 'surge (steep)', 'gage (jump, no rain)', 'gage (negative)', 'gap', 'gap back', 'poolfc', 'mainstemFc', 'rain', 'rain up', 'rain eased', 'flood', 'flood crest up', 'event', 'brief'];
+  const wide = all.filter((x) => NF.longest(x.message) > NF.WIDTH || x.title.length > NF.WIDTH).map((x) => x.type);
+  const timed = all.filter((x) => x.type !== 'brief').every((x) => /\n\d\d:\d\d PT$/.test(x.message));
+  const site = all.filter((x) => x.type !== 'event' && x.type !== 'brief').every((x) => / · /.test(x.title));
+  check(need.every((t) => types.indexOf(t) >= 0) && !wide.length && timed && site && !all.some((x) => /\(gage\?\)|\(data feed\?\)|basin average|\(was /.test(x.message)),
+    'ntfy layout: every message type has a "<site> · <what>" title and one short fact per line (≤ ' + NF.WIDTH + ' characters), the time last; no method notes' + (wide.length ? ' — too wide: ' + wide.join(', ') : ''));
+  check(NF.dur(45 * 60e3) === '45 min' && NF.dur(90 * 60e3) === '1.5 h' && NF.dur(26 * 3600e3) === '26 h' && NF.wrap('No inflow: ', ['Hills Creek', 'Lookout Point', 'Cougar', 'Dorena']).every((l) => l.length <= 40) &&
+    NF.signed(-862) === '−862' && NF.minus(-100) === '−100' && NF.time(Date.UTC(2026, 11, 10, 15, 15)) === '07:15 PT', 'ntfy layout: helpers (durations, wrapped lists, signs, Pacific time)');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
@@ -2934,7 +2947,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   // flat 500 for 28 h, then 500 → 1,200 over the last hour
   const rise = q15((i) => (i >= N - 4 ? 500 + 175 * (i - N + 5) : 500), N), s1 = run(rise);
   const s2 = run(q15((i) => (i >= N - 4 ? 500 + 175 * (i - N + 5) : 500), N + 1), s1.state, end + Q + 60e3);
-  check(s1.msgs.length === 1 && s1.msgs[0].key === 'surge:HCR' && s1.msgs[0].kind === 'surge' && s1.msgs[0].priority === 4 && /^Hills Creek inflow up [\d,]+ cfs: 500 → [\d,]+ in (15|30|45) min · \d\d:\d\d$/.test(s1.msgs[0].message) && !s2.msgs.length,
+  check(s1.msgs.length === 1 && s1.msgs[0].key === 'surge:HCR' && s1.msgs[0].kind === 'surge' && s1.msgs[0].priority === 4 && s1.msgs[0].title === 'Hills Creek · inflow surge' && /^In 500 → [\d,]+ cfs\n\+[\d,]+ cfs in (15|30|45) min\nOut 400 cfs\n\d\d:\d\d PT$/.test(s1.msgs[0].message) && !s2.msgs.length,
     'sudden: an inflow jump over the recent baseline alerts once, at the reading it crosses, and is not repeated — got ' + (s1.msgs[0] && s1.msgs[0].message));
   const back = q15((i) => (i >= N - 4 && i < N ? 500 + 175 * (i - N + 5) : 500), N + 7 * 4), s3 = run(back, s1.state, end + 7 * HR + 60e3);
   check(s3.state['surge:HCR'].active === false && !s3.msgs.length, 'sudden: the surge re-arms once inflow is back near its baseline (after quietHours)');
@@ -2947,33 +2960,41 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const cfgL = AL.normalize({ defaults: { release: { on: false }, surge: { on: true, cfs: 500 } }, rain: { basins: {} } }).cfg;
   const l1 = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: lopIn }, upstream: { LOP: hcrUp } }, {}, cfgL, end + 60e3, nm);
   const l2 = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: lopStep }, upstream: { LOP: hcrFlat } }, {}, cfgL, end + 60e3, nm);
-  check(!l1.msgs.length && l2.msgs.length === 1 && /^Lookout Point local inflow up 1,000 cfs: 600 → 1,600 in .* \(less Hills Creek release\)/.test(l2.msgs[0].message),
+  check(!l1.msgs.length && l2.msgs.length === 1 && l2.msgs[0].title === 'Lookout Point · local inflow surge' && /^Local in 600 → 1,600 cfs\n\+1,000 cfs in /.test(l2.msgs[0].message),
     'sudden: below a dam the upstream release is taken off (an upstream release step is not a surge) — got ' + (l2.msgs[0] && l2.msgs[0].message));
   // no rain in the basin over 12 h: the jump is sent as a suspect gage reading
   const dry = run(rise, {}, null, { rainPast: { HCR: 0 } }), wet = run(rise, {}, null, { rainPast: { HCR: 0.4 } });
-  check(dry.msgs.length === 1 && dry.msgs[0].kind === 'gage' && /^Hills Creek inflow suspect: 500 → .* cfs in .*, no rain \(gage\?\)/.test(dry.msgs[0].message) && wet.msgs[0].kind === 'surge',
+  check(dry.msgs.length === 1 && dry.msgs[0].kind === 'gage' && dry.msgs[0].title === 'Hills Creek · inflow suspect' && /^In 500 → [\d,]+ cfs\n.*\nNo rain in 12 h\nGage or data error\?\n/.test(dry.msgs[0].message) && /\nRain 12h 0\.4 in\n/.test(wet.msgs[0].message) && wet.msgs[0].kind === 'surge',
     'sudden: a jump with no basin rain in the last 12 h is labelled a suspect gage — got ' + (dry.msgs[0] && dry.msgs[0].message));
   // storm: a second dam surging within STORM_HOURS arrives silently
   const two = AL.evaluate({ release: { HCR: rel, CGR: rel }, inflow: { HCR: rise, CGR: q15((i) => (i >= N - 4 ? 900 + 175 * (i - N + 5) : 900), N) } }, {}, cfgS, end + 60e3, nm);
-  check(two.msgs.length === 2 && two.msgs.filter((m) => m.priority === 4).length === 1 && two.msgs.some((m) => m.priority === 2 && /\(also\)$/.test(m.title)) && AS.STORM_HOURS === 6,
+  check(two.msgs.length === 2 && two.msgs.filter((m) => m.priority === 4).length === 1 && two.msgs.some((m) => m.priority === 2) && AS.STORM_HOURS === 6,
     'sudden: in a storm only the first surge rings; others within 6 h arrive silently');
   // gage: 450 → −100 in an hour
   const neg = q15((i) => (i >= N - 2 ? -100 : 450), N), g1 = run(neg), g2 = run(q15((i) => (i >= N - 2 ? -100 : 450), N + 1), g1.state, end + Q + 60e3);
   const g3 = run(q15((i) => (i >= N - 2 && i < N + 2 ? -100 : 450), N + 3), g2.state, end + 3 * Q + 60e3);
-  check(g1.msgs.length === 1 && g1.msgs[0].key === 'gage:HCR' && g1.msgs[0].title === 'Hills Creek inflow suspect' && g1.msgs[0].message === 'Hills Creek inflow 450 → −100 cfs in 1 h (gage?)' && !g2.msgs.length && g3.state['gage:HCR'].inflow.active === false,
+  check(g1.msgs.length === 1 && g1.msgs[0].key === 'gage:HCR' && g1.msgs[0].title === 'Hills Creek · inflow suspect' && /^In 450 → −100 cfs in 1 h\nGage or data error\?\n\d\d:\d\d PT$/.test(g1.msgs[0].message) && !g2.msgs.length && g3.state['gage:HCR'].inflow.active === false,
     'sudden: an inflow reading below −100 where it was positive is a suspect gage, sent once, re-armed at ≥ 0 — got ' + (g1.msgs[0] && g1.msgs[0].message));
   const small = run(q15((i) => (i >= N - 2 ? -120 : 30), N));
   check(!small.msgs.length, 'sudden: small negatives around zero (evaporation, noise) are not gage alerts');
   const flat = run(q15((i) => (i < N - 52 ? 500 + (i % 3) : 640), N));
-  check(flat.msgs.length === 1 && /^Hills Creek inflow stuck at 640 cfs since \d\d:\d\d \(gage\?\)$/.test(flat.msgs[0].message), 'sudden: an inflow unchanged for 12 h is flagged as stuck — got ' + (flat.msgs[0] && flat.msgs[0].message));
-  // missing data: one message for all projects out (a USACE outage), sent once, re-armed when data returns
-  const stale = q15((i) => 500 + (i % 5), N - 16), codes = ['HCR', 'LOP', 'CGR', 'DET'], ins = {}, rels = {}; codes.forEach((c) => { ins[c] = stale; rels[c] = rel; });
+  check(flat.msgs.length === 1 && /^In stuck at 640 cfs\nSince \d\d:\d\d PT\nGage or data error\?\n\d\d:\d\d PT$/.test(flat.msgs[0].message), 'sudden: an inflow unchanged for 12 h is flagged as stuck — got ' + (flat.msgs[0] && flat.msgs[0].message));
+  // missing data: one message for all projects out (a USACE outage), only when seen on 2 consecutive runs, sent once;
+  // a quiet "data back" note when it returns; the hourly computed inflows get 6 h (USACE posts them ~1–4 h late)
+  const stale = q15((i) => 500 + (i % 5), N - 17), codes = ['HCR', 'LOP', 'CGR', 'DET'], ins = {}, rels = {}; codes.forEach((c) => { ins[c] = stale; rels[c] = rel; });
   const cfgG = AL.normalize({ defaults: { release: { on: false }, gage: { on: true } }, rain: { basins: {} } }).cfg;
-  const o1 = AL.evaluate({ release: rels, inflow: ins }, {}, cfgG, end + 60e3, nm), o2 = AL.evaluate({ release: rels, inflow: ins }, o1.state, cfgG, end + Q + 60e3, nm);
-  const fresh = {}; codes.forEach((c) => { fresh[c] = q15((i) => 500 + (i % 5), N); });
-  const o3 = AL.evaluate({ release: rels, inflow: fresh }, o2.state, cfgG, end + 2 * Q, nm);
-  check(o1.msgs.length === 1 && o1.msgs[0].key === 'gap' && o1.msgs[0].title === 'USACE data stalled' && /^No inflow update since \d\d:\d\d at 4 projects: CGR, DET, HCR, LOP \(data feed\?\)$/.test(o1.msgs[0].message) && !o2.msgs.length && o3.state.gap.codes.length === 0,
-    'sudden: missing inflow at several projects is one "data stalled" message, sent once, re-armed when data returns — got ' + (o1.msgs[0] && o1.msgs[0].message));
+  const o0 = AL.evaluate({ release: rels, inflow: ins }, {}, cfgG, end + 60e3, nm), o1 = AL.evaluate({ release: rels, inflow: ins }, o0.state, cfgG, end + Q + 60e3, nm), o2 = AL.evaluate({ release: rels, inflow: ins }, o1.state, cfgG, end + 2 * Q + 60e3, nm);
+  const fresh = {}; codes.forEach((c) => { fresh[c] = q15((i) => 500 + (i % 5), N + 3); });
+  const o3 = AL.evaluate({ release: rels, inflow: fresh }, o2.state, cfgG, end + 3 * Q + 60e3, nm), bk = o3.msgs.find((m) => m.key === 'gapback');
+  const once = AL.evaluate({ release: rels, inflow: fresh }, o0.state, cfgG, end + Q + 60e3, nm);
+  check(!o0.msgs.length && o1.msgs.length === 1 && o1.msgs[0].key === 'gap' && o1.msgs[0].title === 'USACE data · stalled' && /^No inflow: CGR, DET, HCR, LOP\nLast reading \d\d:\d\d PT\n4\.\d h ago\n\d\d:\d\d PT$/.test(o1.msgs[0].message) &&
+    !o2.msgs.length && o3.state.gap.codes.length === 0 && bk && bk.priority === 2 && /^Inflow back: CGR, DET, HCR, LOP\nLatest reading \d\d:\d\d PT\nBack after \d+ min\n/.test(bk.message) && !once.msgs.length,
+    'sudden: missing inflow at several projects is one "data stalled" message once seen on 2 runs, sent once, then a quiet "data back" note; a gap that clears after one run sends nothing — got ' + (o1.msgs[0] && JSON.stringify(o1.msgs[0].message)));
+  const hrly = (hoursOld) => { const t = [], v = []; for (let k = 30; k >= hoursOld; k--) { t.push(end - k * HR); v.push(800 + (k % 3)); } return { t, v }; };
+  const lop5 = (n) => { let st = {}, m = []; for (let k = 0; k < n; k++) { const r = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: hrly(5) } }, st, cfgG, end + k * Q, nm); st = r.state; m = m.concat(r.msgs); } return m; };
+  const lop7 = (n) => { let st = {}, m = []; for (let k = 0; k < n; k++) { const r = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: hrly(7) } }, st, cfgG, end + k * Q, nm); st = r.state; m = m.concat(r.msgs); } return m; };
+  check(AS.stepMin(hrly(5)) === 60 && !lop5(3).length && lop7(3).length === 1 && lop7(3)[0].title === 'Lookout Point · no inflow data' && AS.GAP_RUNS === 2,
+    'sudden: an hourly computed inflow (Lookout Point) 5 h behind is normal USACE lag, not a gap; 7 h behind is');
   // steep-rise trigger (off by default): ≥ cfs / 2 within 1 h fires before the baseline test passes; not from a
   // negative reading (a gage recovering); with releaseFilter, not after a release step of that size in the last 2 h
   const cfgT = (o) => AL.normalize({ defaults: { release: { on: false }, surge: Object.assign({ on: true, cfs: 600 }, o) }, rain: { basins: {} } }).cfg;
@@ -2981,7 +3002,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const st0 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: fast } }, {}, cfgT({}), end + 60e3, nm), st1 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: fast } }, {}, cfgT({ steep: true }), end + 60e3, nm);
   const st2 = AL.evaluate({ release: { HCR: rel }, inflow: { HCR: q15((i) => (i >= N - 1 ? 300 : i >= N - 5 ? -100 : 500), N) } }, {}, cfgT({ steep: true }), end + 60e3, nm);
   const st3 = AL.evaluate({ release: { HCR: relStep }, inflow: { HCR: fast } }, {}, cfgT({ steep: true, releaseFilter: true }), end + 60e3, nm);
-  check(AL.DEFAULTS.defaults.surge.steep === false && !st0.msgs.length && st1.msgs.length === 1 && st1.msgs[0].message.startsWith('Hills Creek inflow rising fast: 500 → 850 cfs in 1 h') && st1.state['surge:HCR'].trigger === 'steep' &&
+  check(AL.DEFAULTS.defaults.surge.steep === false && !st0.msgs.length && st1.msgs.length === 1 && st1.msgs[0].title === 'Hills Creek · inflow rising fast' && st1.msgs[0].message.startsWith('In 500 → 850 cfs\n+350 cfs in 1 h\n') && st1.state['surge:HCR'].trigger === 'steep' &&
     !st2.msgs.length && !st3.msgs.length, 'sudden: the steep-rise trigger (off by default) fires on ≥ cfs / 2 in 1 h, not on a recovery from a negative reading, and with releaseFilter not after a release step — got ' + (st1.msgs[0] && st1.msgs[0].message));
   // replay: the backtest runs the same rules (hourly fixture) and reads the feeding dam's release
   const yr = { t0, out: Array(40).fill(400), in: Array(40).fill(500).map((v, i) => (i >= 36 ? 1400 : v)), elev: Array(40).fill(1500) };
@@ -3113,10 +3134,10 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     state: { 'rain:McKenzie': { active: true }, 'rain:Long Tom': { active: true }, 'release:DET': { at: six - 3 * HR, from: 2242, to: 1380 }, 'net:BLU': { active: true, net: -112 }, 'surge:CGR': { at: six - 2 * HR, base: 1618, v: 2227 }, 'gage:HCR': { inflow: { active: true } }, gap: { codes: ['DOR'] },
       'poolfc:GPR': { active: true, dir: 'below' }, 'mainstemFc:albany': { active: true } } };
   const m = B.build(d, cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea }), L = m.message.split('\n');
-  check(m.title === 'Willamette brief · Thu, Dec 10' && L[0] === 'Releases overnight: FOS 1,374→2,082' && /^Pools: GPR −138\.4 ft vs target, \+1\.4 ft\/d$/.test(L[1]) &&
-    /^Rain past\/next 24 h, in: McK 0\.\d\/1\.\d$/.test(L[2]) && /Harrisburg 12\.4 ft Sat \(action\)/.test(L[3]) && L[4] === 'Salem 10,300 (min 6,500) · Albany 4,840 (min 5,000, BELOW) cfs' &&
-    L[5] === 'Alerts: heavy rain LT, McK · HCR gage suspect · no inflow data DOR · Albany forecast below min · BLU net −112 · GPR forecast below target · DET release 2,242→1,380 · CGR inflow surge 1,618→2,227' && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
-    'brief: one line per section — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
+  const want = ['Releases overnight', 'FOS 1,374 → 2,082 cfs', 'Pools', 'GPR −138.4 ft vs tgt, +1.4 ft/d', 'Rain past / next 24h, in', 'RAIN', 'Crests ≥ action, 5 days', 'Harrisburg 12.4 ft Sat action',
+    'Salem 10,300 cfs · min 6,500', 'Albany 4,840 cfs, BELOW min 5,000', 'Alerts', 'Heavy rain LT, McK', 'HCR gage suspect', 'No inflow: DOR', 'Albany fcst below min', 'BLU net −112', 'GPR pool fcst below tgt', 'DET release 2,242 → 1,380', 'CGR surge 1,618 → 2,227'];
+  check(m.title === 'Willamette · brief Thu, Dec 10' && L.length === want.length && L.every((l, i) => (want[i] === 'RAIN' ? /^McK 0\.\d \/ 1\.\d$/.test(l) : l === want[i]) && l.length <= 40) && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
+    'brief: a short header per section and one item per line (≤ 40 characters) — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
 }
 
 // ---- Small-pool inflow (js/inflowsmooth.js, scripts/inflow-smooth-eval.js) ----
@@ -3155,9 +3176,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const flat = { t0, v: v.map(() => 782.7), lo: v.map(() => 781.7), hi: v.map(() => 783.7) };
   const a3 = AF.evaluate({ poolfc: { GPR: { f: flat, tgt } } }, a1.state, cfg, t0 + 12 * HR, names, AL.eff);
   const gm = a1.msgs.find((m) => m.key === 'poolfc:GPR'), am = a1.msgs.find((m) => m.key === 'mainstemFc:albany');
-  check(gm && /^Green Peter forecast to fall below its target \(780\.0 ft\) in ~19 h · −3\.6 ft\/day · forecast line/.test(gm.message) && am && /Albany forecast 4,810 cfs .*below its 5,000 cfs minimum/.test(am.message) &&
+  check(gm && gm.title === 'Green Peter · pool forecast below target' && /^Below target in ~19 h\nTarget 780\.0 ft\nTrend −3\.6 ft\/day\n\d\d:\d\d PT$/.test(gm.message) && am && am.title === 'Albany · forecast below minimum' && /^Forecast 4,810 cfs\n\w{3} \d\d:\d\d PT\nMinimum 5,000 cfs\n/.test(am.message) &&
     a2.msgs.length === 0 && a3.state['poolfc:GPR'].active === false && AF.evaluate({ poolfc: { DEX: { f, tgt } } }, {}, AL.normalize({ defaults: { poolfc: { on: true } } }).cfg, t0, {}, AL.eff).msgs.length === 0,
-    'forecast alerts: pool and mainstem forecast alerts fire once per event, re-arm when the forecast clears; Dexter / Big Cliff have no target crossing — got ' + (gm && gm.message));
+    'forecast alerts: pool and mainstem forecast alerts fire once per event, re-arm when the forecast clears; Dexter / Big Cliff have no target crossing — got ' + JSON.stringify([gm && gm.title, gm && gm.message, am && am.title, am && am.message]));
   const bt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'forecast-backtest.json'), 'utf8')), r36 = bt.runs.find((r) => r.hours === 36 && r.confidence === 'band');
   check(r36 && Object.keys(r36.projects).length === 11 && r36.projects.LOP.falseAlarm <= 0.1 && r36.projects.DET.warned >= 4,
     'forecast alerts: backtest of the pool alert on the fixture year (36 h, band: LOP ' + Math.round(r36.projects.LOP.falseAlarm * 100) + '% false alarms, DET ' + r36.projects.DET.warned + ' of ' + r36.projects.DET.realCrossings + ' crossings warned)');

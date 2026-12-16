@@ -21,7 +21,7 @@
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     // Sudden changes (scripts/alerts-sudden.js): inflow jump over its recent baseline; impossible / stuck / missing readings.
     surge: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 500 }, frac: { kind: 'num', min: 0, max: 5, def: 0.2 }, quietHours: { kind: 'int', min: 0, max: 72, def: 6 }, rainIn: { kind: 'num', min: 0, max: 5, def: 0.05 }, steep: { kind: 'bool', def: false }, releaseFilter: { kind: 'bool', def: false } },
-    gage: { on: { kind: 'bool', def: false }, negCfs: { kind: 'num', min: 1, max: 1e6, def: 100 }, flatHours: { kind: 'int', min: 2, max: 72, def: 12 }, gapHours: { kind: 'int', min: 1, max: 48, def: 3 } },
+    gage: { on: { kind: 'bool', def: false }, negCfs: { kind: 'num', min: 1, max: 1e6, def: 100 }, flatHours: { kind: 'int', min: 2, max: 72, def: 12 }, gapHours: { kind: 'int', min: 1, max: 48, def: 4 }, gapHoursHourly: { kind: 'int', min: 1, max: 48, def: 6 } },
     rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.01, max: 50, def: 1 }, in72: { kind: 'num', min: 0.01, max: 100, def: 2 } },
     flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } },
     // Forecast alert (scripts/alerts-forecast.js): the pool forecast passes the governing target within `hours`.

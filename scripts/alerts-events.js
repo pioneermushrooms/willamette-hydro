@@ -14,6 +14,7 @@
  * not sent.
  */
 'use strict';
+const F = require('./ntfy-format.js');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), SNAP = path.join(ROOT, '.cache', 'events-snap.json'), KEEP = 4 * 864e5;
 const KINDS = ['rain', 'wind', 'fire', 'alert', 'power', 'forecast'];
@@ -66,7 +67,11 @@ function evaluate(prev, next, now, cfg, state, site, detect) {
     if (!want || !ec.kinds[e.kind] || state['event:' + e.id]) return;
     if (e.entityId && muted.has(e.entityId)) { out.muted.push(e.id); return; }
     const key = 'event:' + e.id;
-    out.msgs.push({ key, title: e.title, message: e.detail || e.title, click: (site || '') + '#/overview' + (e.entityId ? '/' + e.entityId : ''),
+    // the page's event, phone layout (scripts/ntfy-format.js): its detail one fact per line, then the time
+    const lines = String(e.detail || '').split(/\s+·\s+|;\s+/).map((x) => x.trim()).filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1));
+    // "Heavy rain: Cougar" -> "Cougar · heavy rain" (site first, as the other alerts); "Outage: 300 customers" stays
+    const tm = /^([^:]{3,40}): (\D.*)$/.exec(e.title || ''), title = tm ? F.title(tm[2], tm[1][0].toLowerCase() + tm[1].slice(1)) : e.title;
+    out.msgs.push({ key, title, message: F.body(lines.concat([F.time(e.time || now)])), click: (site || '') + '#/overview' + (e.entityId ? '/' + e.entityId : ''),
       tags: [TAGS[e.kind] || 'bell'], priority: e.level === 'alert' ? 5 : 3 });
     out.sentKeys[key] = { at: now, level: e.level, kind: e.kind };
   });

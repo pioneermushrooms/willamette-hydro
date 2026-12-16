@@ -67,7 +67,8 @@ function meanIn(s, a, b) {
  * state } (state.json). cfg: normalized alert config (release thresholds, rain basins, site). Pure (check.js).
  */
 function build(d, cfg, now, names, A) {
-  const b = cfg.brief, lines = [], nm = (c) => (names[c] && names[c].name) || c, has = (s) => b.sections.indexOf(s) >= 0;
+  // Phone layout (scripts/ntfy-format.js): a short header per section, then one item per line.
+  const b = cfg.brief, lines = [], has = (s) => b.sections.indexOf(s) >= 0;
   if (has('releases')) {
     const ch = [], since = now - 12 * HOUR;
     ALL_DAMS.forEach((c) => {
@@ -76,9 +77,9 @@ function build(d, cfg, now, names, A) {
       const a = e.meanHours > 1 ? meanIn(s, since - 12 * HOUR, since) : at(s, since), z = e.meanHours > 1 ? meanIn(s, since, now) : at(s, now);
       if (a == null || z == null) return;
       const dd = Math.abs(z - a);
-      if (dd >= e.cfs && dd >= e.pct * Math.abs(a)) ch.push(c + ' ' + fmt(a) + '→' + fmt(z) + (e.meanHours > 1 ? ' (12-h mean)' : ''));
+      if (dd >= e.cfs && dd >= e.pct * Math.abs(a)) ch.push(c + (e.meanHours > 1 ? ' mean ' : ' ') + fmt(a) + ' → ' + fmt(z) + ' cfs');
     });
-    lines.push('Releases overnight: ' + (ch.length ? ch.join(', ') : 'no big changes'));
+    if (ch.length) lines.push('Releases overnight', ...ch); else lines.push('Releases: no big changes');
   }
   if (has('pools')) {
     const off = [];
@@ -87,34 +88,35 @@ function build(d, cfg, now, names, A) {
       if (p == null) return;
       const rate = p24 == null ? null : p - p24, dv = tg == null ? null : p - tg;
       if ((dv != null && Math.abs(dv) > b.offFt) || (rate != null && Math.abs(rate) > b.fastFt)) {
-        off.push(c + ' ' + (dv != null ? sgn(dv) + ' ft vs target' : p.toFixed(1) + ' ft') + (rate != null ? ', ' + sgn(rate) + ' ft/d' : ''));
+        off.push(c + ' ' + (dv != null ? sgn(dv) + ' ft vs tgt' : p.toFixed(1) + ' ft') + (rate != null ? ', ' + sgn(rate) + ' ft/d' : ''));
       }
     });
-    if (off.length) lines.push('Pools: ' + off.join(' · '));
+    if (off.length) lines.push('Pools', ...off);
   }
   if (has('rain')) {
     const parts = Object.keys(cfg.rain.basins).map((bn) => {
       let w = 0, p = 0, n = 0;
       cfg.rain.basins[bn].forEach((c) => { const r = d.rain && d.rain[c]; if (!r || r.past24 == null) return; const k = A.localArea ? A.localArea(c) : 1; w += k; p += k * r.past24; n += k * r.next24; });
       // the next 24 h vs the forecast issued 24 h ago for the same hours (js/fcstvintage.js), when it moved ≥ 0.1 in
-      const ch = d.rainChange && d.rainChange[bn] && d.rainChange[bn].h24, dd = ch && ch.dDay != null && Math.abs(ch.dDay) >= 0.1 ? ' (forecast ' + (ch.dDay > 0 ? '+' : '−') + Math.abs(ch.dDay).toFixed(1) + ' since yesterday)' : '';
-      return w ? (SHORT_BASIN[bn] || bn) + ' ' + (p / w).toFixed(1) + '/' + (n / w).toFixed(1) + dd : null;
+      const ch = d.rainChange && d.rainChange[bn] && d.rainChange[bn].h24, dd = ch && ch.dDay != null && Math.abs(ch.dDay) >= 0.1 ? ' · fcst ' + (ch.dDay > 0 ? '+' : '−') + Math.abs(ch.dDay).toFixed(1) : '';
+      return w ? (SHORT_BASIN[bn] || bn) + ' ' + (p / w).toFixed(1) + ' / ' + (n / w).toFixed(1) + dd : null;
     }).filter(Boolean);
-    if (parts.length) lines.push('Rain past/next 24 h, in: ' + parts.join(' · '));
+    if (parts.length) lines.push('Rain past / next 24h, in', ...parts);
   }
   if (has('crests')) {
     const c = (d.crests || []).filter((x) => x.category && x.category !== 'none');
-    // the previous NWS issuance's crest (js/fcstvintage.js) when it differs by ≥ 0.1 ft: "(was 13.2)"
-    const was = (x) => { const p = d.crestPrev && d.crestPrev[x.id]; return p && p.prevStage != null && Math.abs(x.stage - p.prevStage) >= 0.1 ? ', was ' + p.prevStage.toFixed(1) : ''; };
-    lines.push(c.length ? 'NWS crests ≥ action (5 d): ' + c.map((x) => x.name + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' (' + x.category + was(x) + ')').join(' · ') : 'NWS crests ≥ action (5 d): none');
+    // the previous NWS issuance's crest (js/fcstvintage.js) when it differs by ≥ 0.1 ft
+    const was = (x) => { const p = d.crestPrev && d.crestPrev[x.id]; return p && p.prevStage != null && Math.abs(x.stage - p.prevStage) >= 0.1 ? ' · was ' + p.prevStage.toFixed(1) : ''; };
+    const short = (n) => String(n || '').replace(/^Willamette (River )?at /, '').replace(/ near .*$/, '').replace(/ River/, '');
+    if (c.length) lines.push('Crests ≥ action, 5 days', ...c.map((x) => short(x.name) + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' ' + x.category + was(x)));
+    else lines.push('Crests ≥ action: none');
   }
   if (has('mainstem') && d.mainstem) {
-    const m = ['salem', 'albany'].map((k) => {
+    ['salem', 'albany'].forEach((k) => {
       const x = d.mainstem[k];
-      if (!x || x.now == null) return null;
-      return (k === 'salem' ? 'Salem ' : 'Albany ') + fmt(x.now) + (x.min ? ' (min ' + fmt(x.min) + (x.now < x.min ? ', BELOW' : '') + ')' : '');
-    }).filter(Boolean);
-    if (m.length) lines.push(m.join(' · ') + ' cfs');
+      if (!x || x.now == null) return;
+      lines.push((k === 'salem' ? 'Salem ' : 'Albany ') + fmt(x.now) + ' cfs' + (x.min ? (x.now < x.min ? ', BELOW min ' : ' · min ') + fmt(x.min) : ''));
+    });
   }
   if (has('alerts')) {
     const st = d.state || {}, act = [], wet = [];
@@ -124,18 +126,18 @@ function build(d, cfg, now, names, A) {
       else if (type === 'flood' && x.cat) act.push(id.replace(/-/g, ' ') + ' ' + x.cat);
       else if (type === 'net' && x.active) act.push(id + ' net ' + sgn(x.net, 0));
       else if (type === 'netAccel' && x.active) act.push(id + ' net changing ' + sgn(x.rate, 0) + '/h');
-      else if (type === 'surge' && x.at > now - DAY && x.v != null) act.push(id + ' inflow surge ' + fmt(x.base) + '→' + fmt(x.v));
+      else if (type === 'surge' && x.at > now - DAY && x.v != null) act.push(id + ' surge ' + fmt(x.base) + ' → ' + fmt(x.v));
       else if (type === 'gage' && ((x.inflow && x.inflow.active) || (x.release && x.release.active) || x.flat)) act.push(id + ' gage suspect');
-      else if (type === 'gap' && x.codes && x.codes.length) act.push('no inflow data ' + (x.codes.length >= 3 ? x.codes.length + ' projects' : x.codes.join(', ')));
-      else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + '→' + fmt(x.to));
-      else if (type === 'poolfc' && x.active) act.push(id + ' forecast ' + x.dir + ' target');
-      else if (type === 'mainstemFc' && x.active) act.push((id === 'salem' ? 'Salem' : 'Albany') + ' forecast below min');
+      else if (type === 'gap' && x.codes && x.codes.length) act.push('No inflow: ' + (x.codes.length >= 3 ? x.codes.length + ' dams' : x.codes.join(', ')));
+      else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + ' → ' + fmt(x.to));
+      else if (type === 'poolfc' && x.active) act.push(id + ' pool fcst ' + x.dir + ' tgt');
+      else if (type === 'mainstemFc' && x.active) act.push((id === 'salem' ? 'Salem' : 'Albany') + ' fcst below min');
     });
-    if (wet.length) act.unshift('heavy rain ' + wet.join(', '));
-    if (act.length) lines.push('Alerts: ' + act.join(' · '));
+    if (wet.length) act.unshift('Heavy rain ' + wet.join(', '));
+    if (act.length) lines.push('Alerts', ...act);
   }
   return {
-    key: 'brief', title: 'Willamette brief · ' + pac(now, { weekday: 'short', month: 'short', day: 'numeric' }), message: lines.join('\n'),
+    key: 'brief', title: 'Willamette · brief ' + pac(now, { weekday: 'short', month: 'short', day: 'numeric' }), message: lines.join('\n'),
     click: (cfg.site || '') + '#/compare?s=' + ALL_DAMS.join(',') + '&r=3d', tags: ['sunrise'], priority: 2
   };
 }
