@@ -1,5 +1,5 @@
 name: Fish counts
-# Willamette Falls daily counts (DART) every day; Foster Dam and Minto (ODFW) on Mondays; the Willamette Falls annual
+# Willamette Falls daily counts (DART) every day; Foster Dam and Minto (ODFW) on Mondays or when 6+ days old; the Willamette Falls annual
 # sheet (ODFW) on the 1st. Data -> data/fish/ (scripts/fish-fetch.js). Commits to main.
 on:
   schedule:
@@ -30,7 +30,10 @@ jobs:
           run() { node scripts/fish-fetch.js "$@" || echo "::warning::fish-fetch $1 failed"; }
           dow=$(TZ=America/Los_Angeles date +%u); dom=$(TZ=America/Los_Angeles date +%d)
           case "$WHAT" in dart|all|scheduled) run dart ;; esac
-          if [ "$WHAT" = foster ] || [ "$WHAT" = minto ] || [ "$WHAT" = all ] || [ "$dow" = 1 ]; then
+          # Weekly: GitHub runs this cron hours late (05:46–12:06 UTC next day seen), so a Monday-only test can miss every
+          # Monday; also run when the last Foster / Minto fetch is 6+ days old.
+          age=$(node -e "try{const f=require('./data/fish/minto.json').fetched;console.log(Math.floor((Date.now()-Date.parse(f))/864e5))}catch(e){console.log(99)}")
+          if [ "$WHAT" = foster ] || [ "$WHAT" = minto ] || [ "$WHAT" = all ] || [ "$dow" = 1 ] || [ "$age" -ge 6 ]; then
             sudo apt-get install -y -q poppler-utils >/dev/null
             case "$WHAT" in minto) ;; *) run foster ;; esac
             case "$WHAT" in foster) ;; *) run minto ;; esac
