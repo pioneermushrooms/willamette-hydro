@@ -918,3 +918,14 @@ ratings, so judge the look, not the numbers.
   - **Schedule:** today's release changes from the issued schedule (≥ 50 cfs and 10 %).
 - A tile opens the full page (a dam's Trend Recorder). It refreshes every 5 min while on screen; pull down to refresh.
 - **Installable:** manifest.webmanifest (name "Willamette", standalone, starts at #/glance, icons/), with sw.js registered by js/pwa.js. The service worker caches the app shell only (pages, scripts, styles, icons) and never data/ or the agency APIs.
+
+## Add to phone (claude/ui-install)
+- `install-desktop.png`, `install-android.png` (Pixel 7, with Chrome's install prompt available), `install-ios.png` (iPhone 13), `install-ios-installed.png`.
+- The header has "📱 Add to phone", which opens #/install:
+  - **Android:** an Install button when Chrome offers the prompt (js/pwa.js keeps it), else "⋮ → Add to Home screen".
+  - **iPhone:** only Safari's Share → Add to Home Screen steps.
+  - **Desktop:** both sets of steps.
+  - **Installed** (display-mode standalone): "✓ Installed".
+  - `?os=ios|android|desktop` forces a view.
+- **iPhone widget without Claude:** docs/widget/willamette-scriptable.js for the free Scriptable app (medium / large). It shows the 72 h basin rain (total and 6-hour bars from data/weather/models.json), the highest river level and NWS alerts, and the dams with the largest |net| in cfs (data/glance.json). The data age turns purple past 30 min; a tap opens #/glance. It was dry-run against the repo's data with stubbed Scriptable classes; not yet run on a phone.
+- **Android:** the installed app or the Claude app's widget. No APK.

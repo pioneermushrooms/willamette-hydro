@@ -2850,3 +2850,18 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .gl-row b { font: 700 16px var(--mono); color: var(--text); }
 .gl-dim { color: var(--muted); font-size: 12px; }
 .gl-ch { font: 600 12.5px var(--mono); color: var(--text); white-space: nowrap; } .gl-ch i { font-style: normal; color: var(--cyan); margin: 0 2px; }
+
+/* ---- Add to phone: header link and #/install ------------------------------------------------------------- */
+.add-phone { justify-self: end; font: 600 12.5px var(--sans); color: var(--cyan); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.add-phone:hover { border-color: var(--cyan); }
+.in { max-width: 620px; }
+.in h2 { font-size: 18px; margin: 0 0 6px; }
+.in-lead { color: var(--text-2); margin: 0 0 12px; }
+.in-sec { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0 0 10px; background: var(--panel-2); }
+.in-sec h3 { font-size: 14.5px; margin: 0 0 6px; } .in-sec h3 small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.in-steps { margin: 0; padding-left: 20px; line-height: 1.7; }
+.in-note { color: var(--text-2); font-size: 13px; margin: 6px 0 0; }
+.in-ic { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.in-btn { min-height: 40px; color: #000; background: var(--amber); font-weight: 700; }
+.in-ok { color: var(--ok); font-weight: 600; font-size: 15px; }
+@media (max-width: 640px) { .add-phone { padding: 4px 9px; font-size: 12px; } }

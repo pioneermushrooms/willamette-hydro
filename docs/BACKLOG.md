@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Add to phone (`claude/ui-install`): header link, #/install (Android prompt / iOS steps / installed), Scriptable widget for iPhone (docs/widget). Awaiting review; the widget still needs a test on a real iPhone.
 - At a glance (`claude/ui-glance`, mockup): #/glance one-screen phone page + installable PWA (manifest, app-shell service worker). Awaiting review. Later: trim old ?v= entries from the shell cache.
 - River warning levels (`claude/ui-river-stages`): reaches and gauge rings pulse by NWS action / minor / moderate / major; p99 stand-in where NWS has no stages; board stage cell tinted. Awaiting review.
 - Net cfs colours (`claude/ui-net-colors`): graded blue / red chip by |net| relative to each dam's typical inflow (flowrange.json), log scale. Awaiting review.
