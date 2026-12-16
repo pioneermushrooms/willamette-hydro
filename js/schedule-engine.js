@@ -159,7 +159,7 @@
   }
 
   function planProject(code, p, inp, done) {
-    var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: [] };
+    var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: p.dataNote ? [p.dataNote] : [] };
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
     row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;

@@ -22,6 +22,47 @@
 
   function dkey(t) { return new Date(t).toISOString().slice(0, 10); }
 
+  /*
+   * Release and inflow now for a project from the live snapshot, not trusting a frozen feed. USACE's CBT release / inflow
+   * for Lookout Point, Green Peter and Detroit can stop for hours while the pools keep updating. When the last value is
+   * more than STALE_H old:
+   *   release: the re-regulating dam below's release (USGS-continued) less the difference between the two over the day
+   *            before the feed stopped (held); else the last value, flagged;
+   *   inflow:  release + the pool's storage change since the feed stopped (mass balance); else the last 24 h, flagged.
+   * -> { Q0, outT, inflowMean, stale: bool, note: text | null }.
+   */
+  var STALE_H = 3, AF = 3600 / 43560;
+  function meanOver(s, a, b) { if (!s || !s.t) return null; var sum = 0, k = 0; for (var i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b && s.v[i] != null) { sum += s.v[i]; k++; } return k ? sum / k : null; }
+  function liveFlows(H, snap, code, now, rating) {
+    var C = H.scheduleCore, E = H.scheduleEngine, byCode = {};
+    H.projects.forEach(function (p) { byCode[p.code] = p; });
+    var p = byCode[code], d = p && snap && snap.projects[p.id] || {}, outS = d.outNow || d.out, out = H.latest(outS), inS = d.inflow;
+    var res = { Q0: out ? out.v : null, outT: out ? out.t : null, inflowMean: C.recentMean(inS), stale: false, note: null }, notes = [];
+    var hrs = function (t) { return Math.round((now - t) / HOUR); };
+    if (out && now - out.t > STALE_H * HOUR) {
+      res.stale = true;
+      var dc = E.FEEDS_INTO && E.FEEDS_INTO[code], dd = dc && byCode[dc] ? snap.projects[byCode[dc].id] || {} : null, dS = dd ? dd.outNow || dd.out : null, qd = H.latest(dS);
+      var off = dS ? (meanOver(dS, out.t - DAY, out.t + 1) - meanOver(outS, out.t - DAY, out.t + 1)) : null;
+      if (qd && now - qd.t <= STALE_H * HOUR && off != null && isFinite(off)) {
+        res.Q0 = Math.max(0, Math.round(qd.v - off)); res.outT = qd.t;
+        notes.push('USACE release data stopped ' + hrs(out.t) + ' h ago: release estimated from ' + byCode[dc].name + '’s ' + Math.round(qd.v) + ' cfs less the ' + Math.round(off) + ' cfs difference before it stopped');
+      } else notes.push('USACE release data stopped ' + hrs(out.t) + ' h ago: its last value (' + Math.round(out.v) + ' cfs) is used');
+    }
+    var inLast = inS && inS.t && inS.t.length ? inS.t[inS.t.length - 1] : null;
+    if (inLast != null && now - inLast > STALE_H * HOUR) {
+      res.stale = true; res.inStale = true;
+      var P = d.pool || d.elev, e1 = H.latest(P), e0 = P ? H.interpolate(P, inLast) : null, rt = null;
+      try { rt = rating && H.drawdown ? H.drawdown.makeRating(rating.xs, rating.ys) : null; } catch (e) { rt = null; }
+      var dt = e1 ? (e1.t - inLast) / HOUR : 0;
+      if (rt && e1 && e0 != null && dt >= STALE_H && res.Q0 != null) {
+        try { res.inflowMean = Math.max(0, Math.round(res.Q0 + (rt.stor(e1.v) - rt.stor(e0)) / (dt * AF))); notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: inflow estimated from the pool change since then and the release (' + res.inflowMean + ' cfs)'); }
+        catch (e) { notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: its last day is used'); }
+      } else notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: its last day is used');
+    }
+    res.note = notes.length ? notes.join('; ') + '.' : null;
+    return res;
+  }
+
   function gather(H, env) {
     var C = H.scheduleCore, E = H.scheduleEngine, now = env.now || Date.now(), t0 = Math.ceil(now / HOUR) * HOUR, t1 = t0 + env.hours * HOUR;
     var cache = env.cache || { get: function () { return undefined; }, set: function () {} };
@@ -130,10 +171,10 @@
       var projects = {};
       codes.forEach(function (code, i) {
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
-        var pool = H.latest(d.pool || d.elev), out = H.latest(d.outNow || d.out), rl = r[1];
+        var pool = H.latest(d.pool || d.elev), lf = liveFlows(H, env.snap, code, now, r[0]), rl = r[1];
         projects[code] = {
-          name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: out ? out.v : null, outT: out ? out.t : null, outHist: d.outNow || d.out || null,
-          inflowMean: C.recentMean(d.inflow), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
+          name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
+          dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
@@ -151,7 +192,8 @@
       if (env.rainInflow === false || !PF || !W || !W.loadRange) return Promise.resolve();
       var skillP = env.poolSkill ? Promise.resolve(env.poolSkill) : PF.load ? PF.load().then(null, function () { return null; }) : Promise.resolve(null);
       return skillP.then(function (skill) {
-        return Promise.all(codes.filter(function (c) { return !E.FEEDS[c] && W.BASINS && W.BASINS[c]; }).map(function (code) {
+        // Not where the USACE inflow feed has stopped: the model would start from the frozen record (the estimate stands).
+        return Promise.all(codes.filter(function (c) { return !E.FEEDS[c] && W.BASINS && W.BASINS[c] && !projects[c].inflowStale; }).map(function (code) {
           var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, pr = projects[code];
           return W.loadRange(code, t0 - 10 * DAY, t0 + 7 * DAY).then(function (r) {
             var f = r && r.s ? PF.inflowSeries(code, { inflow: d.inflow, rain: r.s, fc: pr.fc, fcIssued: pr.fc && pr.fc.issued, skill: skill }, t0, env.hours) : null;
@@ -181,5 +223,5 @@
     ]
   };
 
-  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM };
+  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM, liveFlows: liveFlows, STALE_H: STALE_H };
 });
