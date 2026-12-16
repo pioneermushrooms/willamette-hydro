@@ -3172,7 +3172,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -3486,6 +3486,21 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /geoPulse\(d, RL, w\) \+ '<path class="gm-river gm-q/.test(app) && /class="gm-lvring lv'/.test(app) && /class="gm-kl lv4"/.test(app) && /'st-lv' \+ lv/.test(app) &&
     /\.gm-pulse\.lv4, \.gm-lvring\.lv4/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{ \.gm-pulse, \.gm-lvring \{ animation: none/.test(css),
     'geographic map: rivers and gauge rings pulse by NWS level (amber action, soft red minor, red moderate, magenta-red major, faster as it rises; static under reduced motion); no NWS stages: p99 flow as an amber "≈ action"; the Lebanon canal has none; tooltips name the level; legend; the board\'s stage cell tinted the same');
+}
+
+// ---- At a glance (#/glance) and the installable app (manifest, service worker) ----
+{
+  const GL = require('./js/views/glance.js'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8')), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const ch = GL._schedChanges({ schedule: { projects: [{ code: 'HCR', Q0: 443, release24: 690 }, { code: 'LOP', Q0: 1200, release24: 1180 }, { code: 'FOS', Q0: 3000, release24: 1500 }, { code: 'X', Q0: null, release24: 10 }] } });
+  const A = require('./js/alerts-config.js'), mu = GL._mutedCodes ? null : null;
+  check(ch.length === 2 && ch[0].code === 'HCR' && ch[0].from === 440 && ch[0].to === 690 && ch[1].code === 'FOS' && GL._schedChanges({}).length === 0 &&
+    GL._flowK(12906) === '12.9k' && GL._flowK(980) === '980' && GL._flowK(null) === '—' &&
+    man.short_name === 'Willamette' && man.start_url === './#/glance' && man.display === 'standalone' && man.icons.every((i) => fs.existsSync(path.join(__dirname, i.src))) &&
+    /<link rel="manifest" href="manifest\.webmanifest">/.test(html) && /<section class="view view-glance" data-view="glance" hidden><\/section>/.test(html) && html.indexOf('js/views/glance.js') < html.indexOf('js/router.js') && html.indexOf('js/pwa.js') > 0 &&
+    /if \(!isShell\(url\)\) return;/.test(sw) && !/data\//.test(sw.replace(/\/\*[\s\S]*?\*\//g, '')) && /'glance'\]/.test(rt) && /classList\.toggle\('glance-mode', r === 'glance'\)/.test(rt) &&
+    /H\.glanceModel = glanceModel;/.test(app) && /H\.refreshNow = function/.test(app),
+    'at a glance: #/glance one-screen phone page (dam tiles, river gauges by warning level, rain, today\'s release changes ≥ 50 cfs and 10 %, alerts, data age), installable (manifest starts at #/glance; the service worker caches the app shell only, never data/ or the agency APIs)');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

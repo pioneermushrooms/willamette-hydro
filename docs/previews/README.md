@@ -907,3 +907,14 @@ ratings, so judge the look, not the numbers.
 - Where NWS publishes no stages (Coburg, the tributaries, dam releases and inflows), flow at or above the site's p99 (flowrange.json) shows amber, and the tooltip says "≈ action (99th pct)". The Lebanon canal (a diversion) has no level.
 - Tooltips name the level ("Moderate flood 4.5 ft · now 4.6 ft"). The legend gains a "warning" row.
 - The River gauges board tints the stage cell in the same colours (text only), following the flood badge's category.
+
+## At a glance (claude/ui-glance)
+- `glance-phone-storm.png` and `glance-phone-quiet-stale.png`, at 390 × 844. The site is dark-only, so there is no light version.
+- #/glance is one phone screen with no scrolling. The site header, tabs and footer are hidden on this route.
+  - **Status strip:** the worst river warning level and where; active NWS alerts and new feed events; "upd hh:mm · data hh:mm". It turns purple when the newest reading is over 30 min old.
+  - **13 dam tiles** in basin order: code, status dot, pool vs what governs today (ft), and net cfs on the board's graded red / blue chip. Dams with every alert type off are dimmed (DET, BCL, GPR, FOS today).
+  - **9 river gauges** with flow, tinted by the NWS warning level.
+  - **Rain:** basin rain next 24 h / 72 h, and the past 24 h.
+  - **Schedule:** today's release changes from the issued schedule (≥ 50 cfs and 10 %).
+- A tile opens the full page (a dam's Trend Recorder). It refreshes every 5 min while on screen; pull down to refresh.
+- **Installable:** manifest.webmanifest (name "Willamette", standalone, starts at #/glance, icons/), with sw.js registered by js/pwa.js. The service worker caches the app shell only (pages, scripts, styles, icons) and never data/ or the agency APIs.

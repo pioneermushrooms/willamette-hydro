@@ -1,5 +1,5 @@
 /*
- * Hash router: #/overview (default), #/compare, #/weather, #/tools, #/schedule, #/scorecard, #/fish, #/alerts, #/sources, #/docs. The old #/teacup lands
+ * Hash router: #/overview (default), #/compare, #/weather, #/tools, #/schedule, #/scorecard, #/fish, #/alerts, #/sources, #/docs, #/glance (phone app). The old #/teacup lands
  * on Overview; #/tables and #/calc land on Tools.
  * Plain in-page anchors (#trends, #reservoirs, ...) keep the Overview view and scroll as usual.
  * Views register in HYDRO.views[name] = { title, render(el) } and render once, lazily, on first visit.
@@ -7,12 +7,12 @@
 (function (root) {
   'use strict';
   var H = root.HYDRO;
-  var ROUTES = ['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs'];
+  var ROUTES = ['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance'];
   // Retired pages that now live in Tools.
   var ALIAS = { tables: 'tools', calc: 'tools' };   // #/teacup (retired) falls back to Overview
   // Unlinked diagnostic views: rendered only for their exact hash, never listed in a menu.
   var HIDDEN = { '#/x-outflow': 'x-outflow' };
-  var TITLES = { overview: 'Overview', compare: 'Compare', weather: 'Weather', tools: 'Tools', schedule: 'Automatic Schedule', scorecard: 'Scorecard', fish: 'Fish counts', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs' };
+  var TITLES = { overview: 'Overview', compare: 'Compare', weather: 'Weather', tools: 'Tools', schedule: 'Automatic Schedule', scorecard: 'Scorecard', fish: 'Fish counts', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs', glance: 'At a glance' };
   var BASE_TITLE = document.title;
   var rendered = {};
   var last = null;
@@ -28,6 +28,8 @@
 
   function apply() {
     var r = current();
+    // #/glance is a one-screen phone page: no site header, tabs or footer
+    if (document.body) document.body.classList.toggle('glance-mode', r === 'glance');
     document.querySelectorAll('[data-view]').forEach(function (el) { el.hidden = el.getAttribute('data-view') !== r; });
     document.querySelectorAll('.routes a[data-route]').forEach(function (a) {
       if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page');

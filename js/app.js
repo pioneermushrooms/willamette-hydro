@@ -4018,6 +4018,36 @@
   if (saved0) { state.snap = withUsgsFill(saved0); H.live = { snap: state.snap, nwps: null, tdg: null, wx: null }; }
   renderAll(true);
   poll();
+  // ---- At-a-glance model (#/glance, js/views/glance.js): the board's numbers, status and levels in one object ----
+  var GLANCE_GAUGES = ['14191000', '14174000', '14166000', '14152000', '14157500', '14162500', '14165500', '14189000', '14183000'];
+  function glanceModel() {
+    var s = state.snap; if (!s) return null;
+    geoDsLoad();
+    if (!geo.range && !geo.rangeBusy && H.http) { geo.rangeBusy = true; H.http.fetchJson('data/geo/flowrange.json', {}, 15000, 1).then(function (j) { geo.range = j; document.dispatchEvent(new CustomEvent('hydro:data')); }, function () { /* no p99 stand-ins */ }); }
+    var newest = 0, seen = function (l) { if (l && l.t > newest) newest = l.t; return l; }, lmemo = {};
+    var dams = H.projects.map(function (p) {
+      var d = projData(p), el = seen(d && H.latest(poolOf(d))), gv = d && govTarget(p), out = seen(d && H.latest(outOf(d))), sm = d && smoothInflow(p, d), inn = sm || (d && H.latest(d.inflow));
+      var net = inn && out ? inn.v - out.v : null, st = statusOf(p);
+      return { id: p.id, code: p.code, name: p.name, pool: el ? el.v : null, dev: el && gv ? el.v - gv.v : null, gov: gv ? (gv.kind === 'target' ? govShort(gv) : 'rule') : null,
+        out: out ? out.v : null, net: net, netLv: net == null ? 0 : netLevel(net, netScale(p.code)), status: st.level, statusLabel: st.label, stale: !!(el && isStale(el.t)) };
+    });
+    var gauges = GLANCE_GAUGES.map(function (k) {
+      var e = H.stations.filter(function (x) { return x.site === k; })[0], g = geoGaugeNow(k), L = geoLevel(k, lmemo);
+      if (e) { var d = stData(e); seen(d && H.latest(d.flow)); seen(d && H.latest(d.stage)); }
+      var nm = e ? geoGName(e) : GEO_DS[k] ? GEO_DS[k][0] : k;
+      return { site: k, id: e ? e.id : null, name: nm, flow: g.q, stage: g.h, lv: L.lv, line: L.line, approx: !!L.approx };
+    });
+    var W = H.weather, o = W && state.wx && state.wx.basins ? W.basinOutlook(state.wx.basins, Date.now()) : null;
+    var worst = { lv: 0, where: null };
+    gauges.forEach(function (g) { if (g.lv > worst.lv) worst = { lv: g.lv, where: g.name, approx: g.approx }; });
+    var alerts = state.hz && state.hz.alerts ? state.hz.alerts.length : null, unread = H.notify && H.notify._store ? (function () { var st0 = H.notify._store(); return st0.events.filter(function (e) { return e.time > st0.readAt && !(st0.read && st0.read[e.id]); }).length; })() : 0;
+    return { fetchedAt: s.fetchedAt, newest: newest || null, fetching: !!state.fetching, dams: dams, gauges: gauges, worst: worst, levelNames: LV_NAME,
+      rain: o ? { next24: o.next24, next72: o.next72, past24: o.past24, cond: o.cond ? o.cond.label : null } : null, nwsAlerts: alerts, unread: unread };
+  }
+  H.glanceModel = glanceModel;
+  // Fetch now (the glance page's pull-to-refresh and 5-min timer); the regular poll carries on after it.
+  H.refreshNow = function () { if (!state.fetching) { state.nextPollAt = 0; poll(); } };
+
   // Deep link #/overview/<project or gauge id> (phone alerts) opens that point in the Trend Recorder.
   function deepLink() {
     var m = /^#\/overview\/([a-z-]+)$/.exec(location.hash);
