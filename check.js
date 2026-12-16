@@ -1669,6 +1669,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   // Re-issue rule: on plan -> none; a pool well off the plan, away from target -> revise; issued release below the minimum -> revise.
   const ex = f1.expect.E[72], keep = (pool) => EN.build(base(t2, pool, { holdProfile: { FRN: q2 }, keepHours: 48 })).projects[0];
   const on = EN.reissueCheck(q2, keep(pool2), ex), off = EN.reissueCheck(q2, keep(pool2 + 6), ex), lowQ = EN.reissueCheck(q2.map(() => 10), Object.assign({}, keep(pool2), { minimum: 50 }), ex);
+  // Flow band: a pool off its plan whose fresh plan keeps the release within max(200 cfs, 15 %) is watched, not revised.
+  const kp = keep(pool2 + 6), same = EN.reissueCheck(kp.profile.slice(), kp, ex), sameOff = EN.reissueCheck(kp.profile.slice(), kp, ex, { flowBand: false });
+  check(!same.need && /within/.test(same.watch || '') && sameOff.need,
+    'schedule re-issue rule: a pool off its plan is not revised when the fresh plan keeps the release within the flow band (watch instead); minimums always revise');
   check(!on.need && off.need && /above the issued plan/.test(off.why) && lowQ.need && /below the minimum/.test(lowQ.why),
     'schedule re-issue rule: none on plan; revised when the pool would end more than max(1 ft, 2 × band) off the issued plan away from target, or below the minimum');
 }

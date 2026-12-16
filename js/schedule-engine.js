@@ -591,7 +591,18 @@
    *     alone); re-regulating pools: more than 0.5 ft outside their power pool.
    * -> { need, why, dev (ft, kept − expected) }.
    */
-  function reissueCheck(issuedQ, p, expectE) {
+  function reissueCheck(issuedQ, p, expectE, opts) {
+    var r = reissueCheck0(issuedQ, p, expectE);
+    // A pool off its plan is revised only when the fresh plan's release (at 24 h) differs from the issued one by more
+    // than the flow band (max(200 cfs, 15 %)): a revision that leaves the release about where it is changes nothing
+    // (e.g. a dam already at its minimum). Minimum shortfalls always revise. opts.flowBand === false: off.
+    if (r.need && r.kind === 'pool' && !(opts && opts.flowBand === false) && p.profile && p.profile.length > 24) {
+      var qi = issuedQ[Math.min(24, issuedQ.length - 1)], qn = p.profile[24], fb = Math.max(200, 0.15 * Math.max(qi || 0, qn || 0));
+      if (Math.abs(qn - qi) <= fb) return { need: false, why: null, watch: r.why + '; the new plan’s release (' + fmt(qn) + ' cfs) is within ' + fmt(fb) + ' cfs of the issued one', dev: r.dev };
+    }
+    return r;
+  }
+  function reissueCheck0(issuedQ, p, expectE) {
     if (!p || p.error || !issuedQ || !issuedQ.length) return { need: false, why: null };
     var lo = Infinity; for (var h = 0; h < Math.min(24, issuedQ.length); h++) lo = Math.min(lo, issuedQ[h]);
     var b = p.band || { kind: 'pool', pool: 0.5, flow: 200 };
@@ -601,12 +612,12 @@
     if (p.keepE == null || p.target == null) return { need: false, why: null };
     var g = { v: p.target, band: p.targetBand };
     // Re-regulating pools: only when they would leave their power pool by more than half a foot.
-    if (b.kind === 'power') { var out = C.missFrom(g, p.keepE); return out > 0.5 ? { need: true, why: 'the pool would be ' + out.toFixed(1) + ' ft outside its power pool by the next issue' } : { need: false, why: null }; }
+    if (b.kind === 'power') { var out = C.missFrom(g, p.keepE); return out > 0.5 ? { need: true, kind: 'pool', why: 'the pool would be ' + out.toFixed(1) + ' ft outside its power pool by the next issue' } : { need: false, why: null }; }
     if (expectE == null) return { need: false, why: null };
     // Off by more than a daily grade's "miss" (twice the pool band), at least 1 ft.
     var tol = Math.max(1, 2 * b.pool), dev = Math.round((p.keepE - expectE) * 100) / 100;
     if (Math.abs(dev) > tol && C.missFrom(g, p.keepE) > C.missFrom(g, expectE))
-      return { need: true, why: 'the pool would be ' + Math.abs(dev).toFixed(1) + ' ft ' + (dev > 0 ? 'above' : 'below') + ' the issued plan by the next issue (band ' + tol.toFixed(1) + ' ft)', dev: dev };
+      return { need: true, kind: 'pool', why: 'the pool would be ' + Math.abs(dev).toFixed(1) + ' ft ' + (dev > 0 ? 'above' : 'below') + ' the issued plan by the next issue (band ' + tol.toFixed(1) + ' ft)', dev: dev };
     return { need: false, why: null, dev: dev };
   }
 
