@@ -2919,6 +2919,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(Object.keys(G).every((id) => ok(R[id])) && codes.every((c) => ok(R[c]) && ok(R['in:' + c])) && Object.keys(R).length === Object.keys(G).length + 26 &&
     R['14191000'][1] > R['14174000'][1] && R['14174000'][1] > R['14166000'][1] && R['14158050'][0] === R['14152000'][0] + R['14157500'][0] && R['in:BLU'][0] >= R.BLU[0] / 2,
     'flowrange.json: [p1, p99] cfs for every gauge, each dam\'s release and inflow (ranges grow down the mainstem; Eugene = Jasper + Goshen; small-pool inflow floored at the release p1)');
+  check(codes.every((c) => fr.p50 && fr.p50['in:' + c] > R['in:' + c][0] && fr.p50['in:' + c] < R['in:' + c][1] && fr.p50[c] > 0), 'flowrange.json: median daily inflow / release per dam (p50, inside its p1–p99), the glance snapshot\'s typical inflow');
   const dm = FR.dailyMeans({ t0: Date.UTC(2020, 0, 1), dt: 6 * 3600e3, v: [1, 2, 3, 4, 10, null, null, null, 5, 5] });
   check(dm.join() === '2.5,5' && FR.range(Array(200).fill(0).map((_, i) => i - 50)).join() === '10,148', 'flowrange: daily means need half a day of values; percentiles of positive values, floored at 10 cfs');
 }
@@ -2934,6 +2935,31 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'ntfy layout: every message type has a "<site> · <what>" title and one short fact per line (≤ ' + NF.WIDTH + ' characters), the time last; no method notes' + (wide.length ? ' — too wide: ' + wide.join(', ') : ''));
   check(NF.dur(45 * 60e3) === '45 min' && NF.dur(90 * 60e3) === '1.5 h' && NF.dur(26 * 3600e3) === '26 h' && NF.wrap('No inflow: ', ['Hills Creek', 'Lookout Point', 'Cougar', 'Dorena']).every((l) => l.length <= 40) &&
     NF.signed(-862) === '−862' && NF.minus(-100) === '−100' && NF.time(Date.UTC(2026, 11, 10, 15, 15)) === '07:15 PT', 'ntfy layout: helpers (durations, wrapped lists, signs, Pacific time)');
+}
+
+// ---- Live snapshot for the phone widget (data/glance.json, scripts/glance.js) ----
+{
+  const G = require('./scripts/glance.js'), AL = require('./scripts/alerts.js'), W = require('./js/weather.js'), HR = 3600e3, now = Date.UTC(2026, 11, 16, 18, 7);
+  const s = (v, ago) => ({ t: [now - (ago || 0) - HR, now - (ago || 0)], v: [v, v] }), inputs = { release: {}, inflow: {}, elev: {}, rain: {} };
+  H.projects.forEach((p, i) => { inputs.release[p.code] = s(1000 + i); inputs.inflow[p.code] = s(1200 + i, 30 * 60e3); inputs.elev[p.code] = s(1500.123 + i); inputs.rain[p.code] = { next24: 0.84, next72: 2.11 }; });
+  const usgs = {}; G.EXTRA.concat(H.stations.map((x) => [x.site])).forEach(([site]) => { usgs[site] = { flow: s(60000), stage: s(14.37) }; });
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')), cfg = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
+  const sched = { projects: [{ code: 'GPR', changes: [{ from: Date.UTC(2026, 11, 16, 16), q0: 1030, q1: 140 }, { from: Date.UTC(2026, 11, 18, 16), q0: 140, q1: 500 }] }] };
+  const muted = {}; H.projects.forEach((p) => { muted[p.code] = AL.PTYPES.every((t) => !AL.eff(cfg, t, p.code).on); });
+  const state = { 'rain:McKenzie': { active: true }, 'flood:willamette-harrisburg': { cat: 'action' }, 'release:LOP': { at: now }, gap: { codes: [] } };
+  const g = G.build({ now, projects: H.projects, stations: H.stations, inputs, usgs, thresholds: { '14166000': { action: { stage: 14 }, minor: { stage: 18 } } }, flowrange: fr, targets: { HCR: 1495 }, muted,
+    basins: cfg.rain.basins, basinRain: (c) => AL.basinRain(c, inputs.rain, W.localArea), state, sent: [{ key: 'release:LOP', title: 'Lookout Point · release up' }, { key: 'brief', title: 'brief' }],
+    prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
+  const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
+  const keys = (o) => Object.keys(o).join();
+  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule' && g.dams.length === 13 && keys(d0) === 'code,name,pool,target,vsTarget,inflow,outflow,net,netTypical,t,muted' &&
+    g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
+    g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
+    Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&
+    g.schedule.length === 1 && g.schedule[0].from === 1030 && g.schedule[0].to === 140 && g.newest === new Date(now).toISOString() && size <= 15 * 1024 && !/ntfy|topic|secret/i.test(JSON.stringify(g)),
+    'glance.json: stable keys — dams × 13 (pool, target, inflow / outflow / net, typical inflow, muted), gauges with NWS level or p99, basin rain, active / latest alerts, today\'s schedule changes; ≤ 15 KB (' + (size / 1024).toFixed(1) + ' KB)');
+  check(G.same(g, Object.assign({}, g, { generated: 'x' })) && !G.same(g, Object.assign({}, g, { newest: 'x' })) && /data\/glance\.json/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8')),
+    'glance.json: rewritten only when something besides the run time changed, and committed with the alert state');
 }
 
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----

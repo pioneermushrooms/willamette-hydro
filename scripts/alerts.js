@@ -375,6 +375,11 @@ async function gather(H, cfg, now) {
     await one('release', p.code, p.series.out, span);
     if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 4); }   // elev: the pool line in messages
   }
+  // data/glance.json shows every dam: inflow and pool also where no alert needs them (muted dams).
+  for (const p of H.projects) {
+    if (!inputs.inflow[p.code]) await one('inflow', p.code, p.series.inflow, 4);
+    if (!inputs.elev[p.code]) await one('elev', p.code, p.series.elev, 4);
+  }
   // The feeding dam's release, for the local inflow below it (scripts/alerts-sudden.js UPSTREAM).
   Object.keys(S.UPSTREAM).forEach((c) => { if (inputs.release[S.UPSTREAM[c]]) inputs.upstream[c] = inputs.release[S.UPSTREAM[c]]; });
   try {
@@ -394,10 +399,16 @@ async function gather(H, cfg, now) {
       const x = all[id];
       if (x.error) errors.push('flood ' + id + ': ' + x.error);
       if (!x.gauge) return;
-      inputs.flood[id] = { name: x.gauge.name || id, units: x.gauge.stageUnits, peak: N.forecastPeak(x.gauge, now, cfg.flood.days), issued: x.gauge.forecast ? x.gauge.forecast.issued : null };
+      inputs.flood[id] = { name: x.gauge.name || id, units: x.gauge.stageUnits, peak: N.forecastPeak(x.gauge, now, cfg.flood.days), issued: x.gauge.forecast ? x.gauge.forecast.issued : null, thresholds: x.gauge.thresholds };
     });
   } catch (e) { errors.push('flood: ' + e.message); }
   return { inputs, errors };
+}
+
+// The gauges of data/glance.json (USGS flow + stage, last 6 h) in one request; null when it fails.
+async function gatherGauges(H) {
+  const G = require('./glance.js'), sites = Array.from(new Set(H.stations.map((s) => s.site).concat(G.EXTRA.map((x) => x[0]))));
+  try { return H.parseUsgs(await H.usgsFetch({ sites, codes: ['00060', '00065'], period: 'PT6H' }, 45000)); } catch (e) { return { error: e.message }; }
 }
 
 async function post(m, topic) {
@@ -480,6 +491,24 @@ async function main() {
     console.log('  ' + m.title + ' | ' + m.message.replace(/\n/g, ' ⏎ ') + ' | ' + m.click);
     if (dry) continue;
     try { await post(m, topic); sent[m.key] = r.state[m.key]; } catch (e) { console.log('warning: not sent (' + e.message + '): ' + m.key); }
+  }
+  // data/glance.json: the phone widget's live snapshot (scripts/glance.js); written only when its content changed.
+  if (!fixture) {
+    try {
+      const G = require('./glance.js'), GF = path.join(ROOT, 'data', 'glance.json'), usgs = await gatherGauges(H);
+      if (usgs.error) console.log('warning: glance gauges: ' + usgs.error);
+      const rd = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+      const prev = rd(GF), sch = rd(path.join(ROOT, 'data', 'schedule', 'latest.json')), sched = sch && sch.schedule, targets = {}, thresholds = {}, muted = {};
+      ((sched && sched.projects) || []).forEach((p) => { if (p.target != null) targets[p.code] = p.target; });
+      H.stations.forEach((st) => { const f = inputs.flood && inputs.flood[st.id]; if (f && f.thresholds) thresholds[st.site] = f.thresholds; });
+      H.projects.forEach((p) => { muted[p.code] = PTYPES.every((t) => !eff(cfg, t, p.code).on); });
+      const g = G.build({ now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
+        targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched });
+      const out = JSON.stringify(g);
+      console.log('glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));
+      if (!dry && !G.same(g, prev)) fs.writeFileSync(GF, out + '\n');
+      if (process.env.GLANCE_PRINT) console.log(out);
+    } catch (e) { console.log('warning: glance: ' + e.message); }
   }
   if (dry) return;
   // Keep re-arm changes, and the state of alerts actually delivered (a failed post is retried next run).
