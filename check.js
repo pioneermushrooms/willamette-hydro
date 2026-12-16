@@ -2919,6 +2919,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(Object.keys(G).every((id) => ok(R[id])) && codes.every((c) => ok(R[c]) && ok(R['in:' + c])) && Object.keys(R).length === Object.keys(G).length + 26 &&
     R['14191000'][1] > R['14174000'][1] && R['14174000'][1] > R['14166000'][1] && R['14158050'][0] === R['14152000'][0] + R['14157500'][0] && R['in:BLU'][0] >= R.BLU[0] / 2,
     'flowrange.json: [p1, p99] cfs for every gauge, each dam\'s release and inflow (ranges grow down the mainstem; Eugene = Jasper + Goshen; small-pool inflow floored at the release p1)');
+  check(codes.every((c) => fr.p50 && fr.p50['in:' + c] > R['in:' + c][0] && fr.p50['in:' + c] < R['in:' + c][1] && fr.p50[c] > 0), 'flowrange.json: median daily inflow / release per dam (p50, inside its p1–p99), the glance snapshot\'s typical inflow');
   const dm = FR.dailyMeans({ t0: Date.UTC(2020, 0, 1), dt: 6 * 3600e3, v: [1, 2, 3, 4, 10, null, null, null, 5, 5] });
   check(dm.join() === '2.5,5' && FR.range(Array(200).fill(0).map((_, i) => i - 50)).join() === '10,148', 'flowrange: daily means need half a day of values; percentiles of positive values, floored at 10 cfs');
 }

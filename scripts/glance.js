@@ -2,8 +2,8 @@
  * data/glance.json: a compact live snapshot for the phone widget and the #/glance page, written by scripts/alerts.js
  * on every run from the data it already gathers (plus one USGS request for the gauges). Stable keys, ≤ 15 KB:
  *   generated  ISO time of the run;  newest  ISO time of the newest reading in the file
- *   dams       [{ code, name, pool, target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: geometric mean
- *              of the inflow's p1–p99, data/geo/flowrange.json), t (ISO reading time), muted (every alert off) }] × 13
+ *   dams       [{ code, name, pool, target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: median daily
+ *              inflow 2015–, data/geo/flowrange.json p50), t (ISO reading time), muted (every alert off) }] × 13
  *   gauges     [{ id, name, cfs, stageFt, level (none | action | minor | moderate | major: NWS stage thresholds;
  *              p99: flow above its 1-in-100-days level), t }]: the board gauges + Salem, Albany, Jefferson, Mehama
  *   rain       { basin: { next24, next72 } } in inches (Open-Meteo, area-weighted)
@@ -50,7 +50,7 @@ function build(o) {
     if (t) times.push(t);
     return { code: p.code, name: p.name, pool: pool ? r2(pool.v) : null, target: r2(tg), vsTarget: pool && tg != null ? r2(pool.v - tg) : null,
       inflow: qi ? r0(qi.v) : null, outflow: qo ? r0(qo.v) : null, net: qi && qo ? r0(qi.v - qo.v) : null,
-      netTypical: ri ? r0(Math.sqrt(ri[0] * ri[1])) : null, t: t ? iso(t) : null, muted: !!(o.muted && o.muted[p.code]) };
+      netTypical: o.flowrange && o.flowrange.p50 && o.flowrange.p50['in:' + p.code] != null ? o.flowrange.p50['in:' + p.code] : ri ? r0(Math.sqrt(ri[0] * ri[1])) : null, t: t ? iso(t) : null, muted: !!(o.muted && o.muted[p.code]) };
   });
   const seen = {}, list = [];
   (o.stations || []).forEach((s) => { if (!seen[s.site]) { seen[s.site] = 1; list.push([s.site, s.name, s.id]); } });
