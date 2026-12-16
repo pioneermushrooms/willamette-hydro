@@ -373,12 +373,12 @@ async function gather(H, cfg, now) {
     const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
       span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
     await one('release', p.code, p.series.out, span);
-    if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 4); }   // elev: the pool line in messages
+    if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
   }
   // data/glance.json shows every dam: inflow and pool also where no alert needs them (muted dams).
   for (const p of H.projects) {
     if (!inputs.inflow[p.code]) await one('inflow', p.code, p.series.inflow, 4);
-    if (!inputs.elev[p.code]) await one('elev', p.code, p.series.elev, 4);
+    if (!inputs.elev[p.code]) await one('elev', p.code, p.series.elev, 7);
   }
   // The feeding dam's release, for the local inflow below it (scripts/alerts-sudden.js UPSTREAM).
   Object.keys(S.UPSTREAM).forEach((c) => { if (inputs.release[S.UPSTREAM[c]]) inputs.upstream[c] = inputs.release[S.UPSTREAM[c]]; });

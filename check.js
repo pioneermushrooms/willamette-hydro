@@ -2941,18 +2941,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 {
   const G = require('./scripts/glance.js'), AL = require('./scripts/alerts.js'), W = require('./js/weather.js'), HR = 3600e3, now = Date.UTC(2026, 11, 16, 18, 7);
   const s = (v, ago) => ({ t: [now - (ago || 0) - HR, now - (ago || 0)], v: [v, v] }), inputs = { release: {}, inflow: {}, elev: {}, rain: {} };
-  H.projects.forEach((p, i) => { inputs.release[p.code] = s(1000 + i); inputs.inflow[p.code] = s(1200 + i, 30 * 60e3); inputs.elev[p.code] = s(1500.123 + i); inputs.rain[p.code] = { next24: 0.84, next72: 2.11 }; });
+  H.projects.forEach((p, i) => { inputs.release[p.code] = s(1000 + i); inputs.inflow[p.code] = s(1200 + i, 30 * 60e3); inputs.elev[p.code] = { t: [0, 1, 2, 3, 4, 5, 6].map((h) => now - (6 - h) * HR), v: [0, 1, 2, 3, 4, 5, 6].map((h) => 1500.123 + i - (p.code === 'LOP' ? 0.12 * h : 0)) }; inputs.rain[p.code] = { next24: 0.84, next72: 2.11 }; });
   const usgs = {}; G.EXTRA.concat(H.stations.map((x) => [x.site])).forEach(([site]) => { usgs[site] = { flow: s(60000), stage: s(14.37) }; });
   const fr = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')), cfg = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8'))).cfg;
   const sched = { projects: [{ code: 'GPR', changes: [{ from: Date.UTC(2026, 11, 16, 16), q0: 1030, q1: 140 }, { from: Date.UTC(2026, 11, 18, 16), q0: 140, q1: 500 }] }] };
   const muted = {}; H.projects.forEach((p) => { muted[p.code] = AL.PTYPES.every((t) => !AL.eff(cfg, t, p.code).on); });
   const state = { 'rain:McKenzie': { active: true }, 'flood:willamette-harrisburg': { cat: 'action' }, 'release:LOP': { at: now }, gap: { codes: [] } };
+  inputs.elev.CGR = s(1509.3);   // two readings: too few for a rate
   const g = G.build({ now, projects: H.projects, stations: H.stations, inputs, usgs, thresholds: { '14166000': { action: { stage: 14 }, minor: { stage: 18 } } }, flowrange: fr, targets: { HCR: 1495 }, muted,
     basins: cfg.rain.basins, basinRain: (c) => AL.basinRain(c, inputs.rain, W.localArea), state, sent: [{ key: 'release:LOP', title: 'Lookout Point · release up' }, { key: 'brief', title: 'brief' }],
     prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
   const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
   const keys = (o) => Object.keys(o).join();
-  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule' && g.dams.length === 13 && keys(d0) === 'code,name,pool,target,vsTarget,inflow,outflow,net,netTypical,t,muted' &&
+  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule' && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,outflow,net,netTypical,t,muted' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
     g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
     g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
     Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&

@@ -2,7 +2,7 @@
  * data/glance.json: a compact live snapshot for the phone widget and the #/glance page, written by scripts/alerts.js
  * on every run from the data it already gathers (plus one USGS request for the gauges). Stable keys, ≤ 15 KB:
  *   generated  ISO time of the run;  newest  ISO time of the newest reading in the file
- *   dams       [{ code, name, pool, target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: median daily
+ *   dams       [{ code, name, pool, ftHr (pool ft/hr, the board's 6-h slope; null with too few readings), target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: median daily
  *              inflow 2015–, data/geo/flowrange.json p50), t (ISO reading time), muted (every alert off) }] × 13
  *   gauges     [{ id, name, cfs, stageFt, level (none | action | minor | moderate | major: NWS stage thresholds;
  *              p99: flow above its 1-in-100-days level), t }]: the board gauges + Salem, Albany, Jefferson, Mehama
@@ -48,7 +48,8 @@ function build(o) {
     const tg = o.targets && o.targets[p.code] != null ? o.targets[p.code] : null, ri = R['in:' + p.code];
     const t = Math.max.apply(null, [pool, qi, qo].filter(Boolean).map((x) => x.t).concat([0]));
     if (t) times.push(t);
-    return { code: p.code, name: p.name, pool: pool ? r2(pool.v) : null, target: r2(tg), vsTarget: pool && tg != null ? r2(pool.v - tg) : null,
+    const pr = require('../js/data.js').poolRate(inp.elev && inp.elev[p.code]);   // the board's ft/hr: slope of the last 6 h
+    return { code: p.code, name: p.name, pool: pool ? r2(pool.v) : null, ftHr: pr ? r2(pr.v) : null, target: r2(tg), vsTarget: pool && tg != null ? r2(pool.v - tg) : null,
       inflow: qi ? r0(qi.v) : null, outflow: qo ? r0(qo.v) : null, net: qi && qo ? r0(qi.v - qo.v) : null,
       netTypical: o.flowrange && o.flowrange.p50 && o.flowrange.p50['in:' + p.code] != null ? o.flowrange.p50['in:' + p.code] : ri ? r0(Math.sqrt(ri[0] * ri[1])) : null, t: t ? iso(t) : null, muted: !!(o.muted && o.muted[p.code]) };
   });
