@@ -503,6 +503,7 @@ async function main() {
       H.stations.forEach((st) => { const f = inputs.flood && inputs.flood[st.id]; if (f && f.thresholds) thresholds[st.site] = f.thresholds; });
       H.projects.forEach((p) => { muted[p.code] = PTYPES.every((t) => !eff(cfg, t, p.code).on); });
       const g = G.build({ now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
+        nws: await require('../js/hazards.js').load().then((h) => h.alerts || [], () => []),   // cached from the events bridge's load this run
         targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched });
       const out = JSON.stringify(g);
       console.log('glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));

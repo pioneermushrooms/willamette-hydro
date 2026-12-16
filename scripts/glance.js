@@ -9,12 +9,32 @@
  *   rain       { basin: { next24, next72 } } in inches (Open-Meteo, area-weighted)
  *   alerts     { active (alerts now in effect), latest: [{ title, at }] up to 5, newest first }
  *   schedule   today's (Pacific) issued release changes [{ code, from, to (cfs), at (ISO) }]
+ *   nws        active NWS alerts for the basin (js/hazards.js): every wind product and every warning, most severe then
+ *              newest first, ≤ 6: [{ event, severity, areas (zone / county names in the basin), until (ISO), url }]
+ * Order: dams as js/data.js lists the projects; gauges upstream → downstream (GAUGE_ORDER).
  * build() is pure (check.js).
  */
 'use strict';
 
 const EXTRA = [['14191000', 'Willamette at Salem'], ['14174000', 'Willamette at Albany'], ['14189000', 'Santiam at Jefferson'], ['14183000', 'North Santiam at Mehama'], ['14166000', 'Willamette at Harrisburg']];
 const CATS = ['major', 'moderate', 'minor', 'action'];
+// Gauges upstream → downstream: Middle / Coast Fork, Eugene, the McKenzie, the mainstem to Albany, the Santiam, Salem.
+const GAUGE_ORDER = ['14152000', '14157500', '14158050', '14162500', '14163150', '14165500', '14166000', '14174000', '14183000', '14189000', '14191000'];
+// NWS alerts for the widget: every wind product, and every warning (js/hazards.js keeps those naming the basin's areas).
+const NWS_KEEP = /wind|warning/i, SEV = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 }, AREA_RE = /\b(Lane|Linn|Douglas|Marion)\b|Willamette|Cascade|Eugene|Springfield|Oakridge|McKenzie|Cottage Grove|Santiam|Coast Range/i;
+// Active NWS alerts -> [{ event, severity, areas, until, url }], most severe then newest first, ≤ 6. Pure.
+function nwsList(alerts) {
+  const rank = (a) => (SEV[a.severity] || 0) * 10 + (/warning/i.test(a.event) ? 3 : /watch/i.test(a.event) ? 2 : 1);
+  const seen = {};
+  return (alerts || []).filter((a) => a && NWS_KEEP.test(a.event || '') && !/cancel/i.test(a.event || ''))
+    .sort((a, b) => rank(b) - rank(a) || (b.onset || 0) - (a.onset || 0))
+    .filter((a) => { const k = a.event + '|' + a.area; if (seen[k]) return false; seen[k] = 1; return true; })
+    .slice(0, 6)
+    .map((a) => {
+      const parts = String(a.area || '').split(/;\s*/).map((x) => x.trim()).filter(Boolean), near = parts.filter((x) => AREA_RE.test(x));
+      return { event: a.event, severity: a.severity || null, areas: (near.length ? near : parts).slice(0, 4), until: a.ends ? new Date(a.ends).toISOString() : null, url: a.url || null };
+    });
+}
 const r0 = (v) => (v == null || !isFinite(v) ? null : Math.round(v));
 const r1 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100);
@@ -56,6 +76,7 @@ function build(o) {
   const seen = {}, list = [];
   (o.stations || []).forEach((s) => { if (!seen[s.site]) { seen[s.site] = 1; list.push([s.site, s.name, s.id]); } });
   EXTRA.forEach((x) => { if (!seen[x[0]]) { seen[x[0]] = 1; list.push([x[0], x[1], null]); } });
+  list.sort((a, b) => { const i = GAUGE_ORDER.indexOf(a[0]), j = GAUGE_ORDER.indexOf(b[0]); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
   const gauges = list.map(([site, name]) => {
     const u = (o.usgs && o.usgs[site]) || {}, q = last(u.flow), h = last(u.stage), th = o.thresholds && o.thresholds[site], rg = R[site];
     let level = 'none';
@@ -72,7 +93,7 @@ function build(o) {
   const today = pacDay(o.now), schedule = [];
   ((o.sched && o.sched.projects) || []).forEach((p) => (p.changes || []).forEach((c) => { if (pacDay(c.from) === today) schedule.push({ code: p.code, from: r0(c.q0), to: r0(c.q1), at: iso(c.from) }); }));
   schedule.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule };
+  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws) };
 }
 // Same content apart from the run time (the workflow commits only a real change). Pure.
 function same(a, b) {
@@ -81,4 +102,4 @@ function same(a, b) {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-module.exports = { EXTRA, build, same, activeCount };
+module.exports = { EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList };
