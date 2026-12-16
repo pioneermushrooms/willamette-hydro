@@ -22,3 +22,14 @@ const now = Date.now(), begin = now - 31 * 864e5;
   fs.mkdirSync('probe-out', { recursive: true });
   fs.writeFileSync('probe-out/entry.json.gz', zlib.gzipSync(JSON.stringify(out)));
 })();
+// Inflow series only, compact (t/60e3 and entry lag in minutes), gz + base64 in the log for offline replay.
+setTimeout(() => {}, 0);
+process.on('beforeExit', () => {
+  if (process.__dumped) return; process.__dumped = true;
+  try {
+    const o = JSON.parse(zlib.gunzipSync(fs.readFileSync('probe-out/entry.json.gz')));
+    const c = {}; Object.keys(o.series).filter((k) => /:in$/.test(k)).forEach((k) => { c[k] = o.series[k].map((x) => [Math.round(x[0] / 60e3), x[1] ? Math.round((x[1] - x[0]) / 60e3) : null]); });
+    const b = zlib.gzipSync(JSON.stringify({ now: o.now, s: c })).toString('base64');
+    console.log('B64LEN', b.length); for (let i = 0; i < b.length; i += 8000) console.log('B64 ' + b.slice(i, i + 8000));
+  } catch (e) { console.log('dump failed', e.message); }
+});
