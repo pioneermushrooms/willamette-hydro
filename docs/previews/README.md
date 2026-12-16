@@ -929,3 +929,16 @@ ratings, so judge the look, not the numbers.
   - `?os=ios|android|desktop` forces a view.
 - **iPhone widget without Claude:** docs/widget/willamette-scriptable.js for the free Scriptable app (medium / large). It shows the 72 h basin rain (total and 6-hour bars from data/weather/models.json), the highest river level and NWS alerts, and the dams with the largest |net| in cfs (data/glance.json). The data age turns purple past 30 min; a tap opens #/glance. It was dry-run against the repo's data with stubbed Scriptable classes; not yet run on a phone.
 - **Android:** the installed app or the Claude app's widget. No APK.
+
+## Add to phone, round 2 (claude/ui-install-2)
+- `install2-header-{desktop,phone}-{before,after}.png`: "📱 Add to phone" is out of the header. The header and banner are back to their original layout. On desktop it is the last, quiet item of the tab row; on phones that item is hidden and a dismissible one-line bottom hint appears instead (`install2-hint-phone.png`). The hint is not shown in the installed app, on #/install or on #/glance.
+- `install2-ios.png`, `install2-android.png`, `install2-desktop.png`: #/install now leads with the simplest step.
+  - **iPhone:** "3 taps", with Safari's Share icon drawn: Share → Add to Home Screen → Add.
+  - **Android:** Install button first.
+  - **Desktop:** iPhone steps, then Android.
+  - The Scriptable widget is folded under "Advanced: home-screen widget".
+- `install2-glance-wind.png`: #/glance shows active NWS wind products (Wind Advisory, High Wind Watch / Warning) above the status strip. Their zones are shortened ("Cascades of Lane, Linn · South Willamette Valley · until Wed 2:41 AM"), and a Warning is red. The dam tiles follow the board's order (H.boardProjects). Gauges follow the board's River gauges list (its flow gauges), then Albany, Salem, Jefferson and Mehama.
+- `install3-ios-widget.png` (round 3): the iPhone widget steps (under Advanced) are now 7 explicit numbered steps: install Scriptable → Copy script → paste, rename "Untitled Script" to Willamette, Done → run it once (the preview must show data) → add a Small / Medium / Large Scriptable widget → long-press, Edit Widget, Script: Willamette, When Interacting: Open URL or Run Script → wait about a minute.
+  - "Copy script" now copies inside the tap; the text is fetched in advance because iOS refuses clipboard writes after an await. If the copy is refused, the script appears in a box to select and copy.
+  - Alternative to copy / paste: the raw script file (raw.githubusercontent) → Share → Scriptable.
+  - The script now checks the HTTP status and shows the failing file and reason on the widget (e.g. "glance.json: HTTP 404"). It has a compact small size and takes the 72 h rain from the same model file in every size. It refreshes every 15 min, or 5 min after an error.
