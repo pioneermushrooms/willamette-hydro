@@ -4019,19 +4019,40 @@
   renderAll(true);
   poll();
   // ---- At-a-glance model (#/glance, js/views/glance.js): the board's numbers, status and levels in one object ----
-  var GLANCE_GAUGES = ['14191000', '14174000', '14166000', '14152000', '14157500', '14162500', '14165500', '14189000', '14183000'];
+  // Gauges in the board's order (its River gauges list, flow gauges), then the downstream points down the valley.
+  var GLANCE_DS = ['14174000', '14191000', '14189000', '14183000'];
+  function glanceGauges() { return H.stations.filter(function (x) { return x.primary === 'flow' && x.site !== '14163150'; }).map(function (x) { return x.site; }).concat(GLANCE_DS); }
+  // NWS zone list -> short text: "Cascades in Lane County; Cascades in Linn County; Lane" -> "Cascades of Lane, Linn · Lane"
+  function glanceAreas(area) {
+    var groups = [], by = {};
+    String(area || '').split(';').forEach(function (x) {
+      x = x.trim(); if (!x) return;
+      var m = /^(.*?) in (.+?) County$/.exec(x), k = m ? m[1] : '', v = m ? m[2] : x.replace(/ County$/, '');
+      if (!by[k]) { by[k] = []; groups.push(k); }
+      if (by[k].indexOf(v) < 0) by[k].push(v);
+    });
+    var out = groups.map(function (k) { return (k ? k + ' of ' : '') + by[k].join(', '); });
+    return out.slice(0, 2).join(' · ') + (out.length > 2 ? ' +' + (out.length - 2) : '');
+  }
+  // Active NWS wind products for the basin: [{ event, where, ends }] (Wind Advisory, High Wind Watch / Warning).
+  function glanceWind() {
+    var al = state.hz && state.hz.alerts ? state.hz.alerts : [], now = Date.now();
+    return al.filter(function (a) { return /wind (advisory|watch|warning)/i.test(a.event || '') && (!a.ends || a.ends > now); }).map(function (a) {
+      return { event: a.event, where: glanceAreas(a.area), ends: a.ends };
+    });
+  }
   function glanceModel() {
     var s = state.snap; if (!s) return null;
     geoDsLoad();
     if (!geo.range && !geo.rangeBusy && H.http) { geo.rangeBusy = true; H.http.fetchJson('data/geo/flowrange.json', {}, 15000, 1).then(function (j) { geo.range = j; document.dispatchEvent(new CustomEvent('hydro:data')); }, function () { /* no p99 stand-ins */ }); }
     var newest = 0, seen = function (l) { if (l && l.t > newest) newest = l.t; return l; }, lmemo = {};
-    var dams = H.projects.map(function (p) {
+    var dams = (H.boardProjects ? H.boardProjects() : H.projects).map(function (p) {
       var d = projData(p), el = seen(d && H.latest(poolOf(d))), gv = d && govTarget(p), out = seen(d && H.latest(outOf(d))), sm = d && smoothInflow(p, d), inn = sm || (d && H.latest(d.inflow));
       var net = inn && out ? inn.v - out.v : null, st = statusOf(p);
       return { id: p.id, code: p.code, name: p.name, pool: el ? el.v : null, dev: el && gv ? el.v - gv.v : null, gov: gv ? (gv.kind === 'target' ? govShort(gv) : 'rule') : null,
         out: out ? out.v : null, net: net, netLv: net == null ? 0 : netLevel(net, netScale(p.code)), status: st.level, statusLabel: st.label, stale: !!(el && isStale(el.t)) };
     });
-    var gauges = GLANCE_GAUGES.map(function (k) {
+    var gauges = glanceGauges().map(function (k) {
       var e = H.stations.filter(function (x) { return x.site === k; })[0], g = geoGaugeNow(k), L = geoLevel(k, lmemo);
       if (e) { var d = stData(e); seen(d && H.latest(d.flow)); seen(d && H.latest(d.stage)); }
       var nm = e ? geoGName(e) : GEO_DS[k] ? GEO_DS[k][0] : k;
@@ -4042,7 +4063,7 @@
     gauges.forEach(function (g) { if (g.lv > worst.lv) worst = { lv: g.lv, where: g.name, approx: g.approx }; });
     var alerts = state.hz && state.hz.alerts ? state.hz.alerts.length : null, unread = H.notify && H.notify._store ? (function () { var st0 = H.notify._store(); return st0.events.filter(function (e) { return e.time > st0.readAt && !(st0.read && st0.read[e.id]); }).length; })() : 0;
     return { fetchedAt: s.fetchedAt, newest: newest || null, fetching: !!state.fetching, dams: dams, gauges: gauges, worst: worst, levelNames: LV_NAME,
-      rain: o ? { next24: o.next24, next72: o.next72, past24: o.past24, cond: o.cond ? o.cond.label : null } : null, nwsAlerts: alerts, unread: unread };
+      rain: o ? { next24: o.next24, next72: o.next72, past24: o.past24, cond: o.cond ? o.cond.label : null } : null, nwsAlerts: alerts, unread: unread, wind: glanceWind() };
   }
   H.glanceModel = glanceModel;
   // Fetch now (the glance page's pull-to-refresh and 5-min timer); the regular poll carries on after it.

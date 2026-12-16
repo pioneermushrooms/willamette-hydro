@@ -2852,8 +2852,6 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .gl-ch { font: 600 12.5px var(--mono); color: var(--text); white-space: nowrap; } .gl-ch i { font-style: normal; color: var(--cyan); margin: 0 2px; }
 
 /* ---- Add to phone: header link and #/install ------------------------------------------------------------- */
-.add-phone { justify-self: end; font: 600 12.5px var(--sans); color: var(--cyan); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
-.add-phone:hover { border-color: var(--cyan); }
 .in { max-width: 620px; }
 .in h2 { font-size: 18px; margin: 0 0 6px; }
 .in-lead { color: var(--text-2); margin: 0 0 12px; }
@@ -2864,4 +2862,19 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .in-ic { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
 .in-btn { min-height: 40px; color: #000; background: var(--amber); font-weight: 700; }
 .in-ok { color: var(--ok); font-weight: 600; font-size: 15px; }
-@media (max-width: 640px) { .add-phone { padding: 4px 9px; font-size: 12px; } }
+
+/* "Add to phone": the last, quiet item of the tab row (desktop); on phones a dismissible one-line hint at the bottom */
+.tabs a.tab-add { margin-left: auto; color: var(--cyan); border-color: transparent; background: none; text-transform: none; letter-spacing: 0.02em; font-family: var(--sans); }
+.tabs a.tab-add:hover, .tabs a.tab-add[aria-current="page"] { border-color: var(--cyan); }
+@media (max-width: 640px) { .tabs a.tab-add { display: none; } }
+.add-hint { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 60; display: flex; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(20, 24, 28, 0.97); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 13.5px; }
+.add-hint a { flex: 1; color: var(--cyan); text-decoration: none; font-weight: 600; }
+.add-hint button { min-height: 32px; min-width: 32px; border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.in-main { border-color: rgba(57, 208, 224, 0.45); }
+.in-big { font-size: 15.5px; line-height: 2; }
+.in-share { width: 20px; height: 20px; vertical-align: -4px; fill: none; stroke: #3d9bff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.in-adv { margin-top: 4px; } .in-adv > summary { cursor: pointer; color: var(--text-2); font-size: 13.5px; padding: 6px 0; } .in-adv[open] > summary { margin-bottom: 6px; }
+.gl-wind { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 176, 0, 0.55); background: rgba(255, 176, 0, 0.12); color: #ffd27a; font-size: 12.5px; line-height: 1.35; }
+.gl-wind.warn { border-color: rgba(255, 90, 80, 0.6); background: rgba(255, 90, 80, 0.14); color: #ffb0a8; }
+.gl-wind b { font-weight: 700; }

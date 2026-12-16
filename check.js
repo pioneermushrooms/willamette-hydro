@@ -3560,11 +3560,23 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const IN = require('./js/views/install.js'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), pwa = fs.readFileSync(path.join(__dirname, 'js', 'pwa.js'), 'utf8');
   const iv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'install.js'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'docs', 'widget', 'willamette-scriptable.js'), 'utf8');
   check(IN._platform('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 5) === 'ios' && IN._platform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5) === 'ios' && IN._platform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0) === 'desktop' &&
-    IN._platform('Mozilla/5.0 (Linux; Android 14; Pixel 7)', 5) === 'android' && /<a class="add-phone" href="#\/install"/.test(html) && /data-view="install"/.test(html) && html.indexOf('js/views/install.js') < html.indexOf('js/router.js') &&
+    IN._platform('Mozilla/5.0 (Linux; Android 14; Pixel 7)', 5) === 'android' && /<a href="#\/install" data-route="install" class="tab-add"/.test(html) && !/class="add-phone"/.test(html) && /data-view="install"/.test(html) && html.indexOf('js/views/install.js') < html.indexOf('js/router.js') &&
     /addEventListener\('beforeinstallprompt', function \(e\) \{\s*e\.preventDefault\(\);\s*H\.installPrompt = e;/.test(pwa) && /display-mode: standalone/.test(iv) && /root\.navigator\.standalone === true/.test(iv) &&
     /os === 'ios' \? iosHTML\(\) : os === 'android' \? androidHTML\(\)/.test(iv) && /docs\/widget\/willamette-scriptable\.js/.test(iv) &&
     /data\/'/.test(scr) && /getJSON\('glance\.json'\)/.test(scr) && /getJSON\('weather\/models\.json'\)/.test(scr) && /config\.widgetFamily/.test(scr) && /Script\.setWidget\(widget\)/.test(scr) && / cfs'\)/.test(scr),
-    'add to phone: header link to #/install; Android Install button from beforeinstallprompt (else ⋮ → Add to Home screen), iPhone Share → Add to Home Screen only, installed state; Scriptable widget (72 h rain, worst river level, dams by |net| cfs; medium / large)');
+    'add to phone: a tab-row link to #/install (a dismissible bottom hint on phones); Android Install button from beforeinstallprompt (else ⋮ → Add to Home screen), iPhone Share → Add to Home Screen only, installed state; Scriptable widget (72 h rain, worst river level, dams by |net| cfs; medium / large)');
+}
+
+// ---- Add to phone, round 2: iPhone first and simple, widget under Advanced; glance wind strip, board order ----
+{
+  const iv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'install.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), GL = require('./js/views/glance.js');
+  const t0 = Date.parse('2026-12-16T18:00:00Z');   // 10:00 PST
+  check(/os === 'ios' \? iosHTML\(\) : os === 'android' \? androidHTML\(\) : iosHTML\(\) \+ androidHTML\(\)/.test(iv) && /class="in-share"/.test(iv) && /<details class="in-adv"><summary>Advanced: home-screen widget<\/summary>/.test(iv) &&
+    /var HINT_KEY = 'wvhd:addhint'/.test(iv) && /root\.innerWidth <= 640 && !standalone\(\)/.test(iv) &&
+    /H\.boardProjects \? H\.boardProjects\(\) : H\.projects/.test(app) && /function glanceWind\(\)/.test(app) && /wind \(advisory\|watch\|warning\)/.test(app) && !/var ORDER = \[/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'glance.js'), 'utf8')) &&
+    new Function(app.slice(app.indexOf('  function glanceAreas(area)'), app.indexOf('  // Active NWS wind products')) + '\nreturn glanceAreas;')()('Cascades in Lane County; Cascades in Linn County; South Willamette Valley') === 'Cascades of Lane, Linn · South Willamette Valley' &&
+    GL._until(Date.parse('2026-12-17T00:00:00Z'), t0) === 'until 4 PM' && GL._until(Date.parse('2026-12-18T00:00:00Z'), t0) === 'until Thu 4 PM',
+    'add to phone round 2: iPhone leads with Share → Add to Home Screen → Add (Share icon drawn), Android keeps Install first, the widget under "Advanced"; phones get a dismissible bottom hint; #/glance shows active wind products above the status strip, and dams / gauges in the board\'s order');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

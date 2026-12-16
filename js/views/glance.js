@@ -1,5 +1,6 @@
 /*
  * At a glance (#/glance): one phone screen, no scrolling, for a home-screen app (manifest.webmanifest starts here).
+ *  - active NWS wind products (Wind Advisory, High Wind Watch / Warning) with their areas, above everything;
  *  - status strip: the worst river warning level, active NWS alerts and new feed events, and the data's age
  *    (fetched / newest reading; purple when the newest reading is over 30 min old);
  *  - the 13 dams as tiles: code, status dot, pool vs what governs today, net cfs on the board's graded chip
@@ -17,8 +18,13 @@
   var REFRESH_MS = 5 * 60 * 1000, OLD_MS = 30 * 60 * 1000, PULL_PX = 70;
   var st = { el: null, muted: null, sched: null, timer: null, pull: null };
   var LV_SHORT = ['', 'Action', 'Minor flood', 'Moderate flood', 'Major flood'];
-  // Tiles by basin: Middle Fork + Fall Creek, Coast Fork / Row + McKenzie, Santiam, Long Tom
-  var ORDER = ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'DET', 'BCL', 'GPR', 'FOS', 'FRN'];
+  var dayF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }), hourF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
+  // "until 4 PM" today, "until Wed 4 PM" on another day
+  function until(t, now) {
+    if (!t) return '';
+    var h = hourF.format(t).replace(':00', '');
+    return 'until ' + (dayF.format(t) === dayF.format(now || Date.now()) && t - (now || Date.now()) < 864e5 ? '' : dayF.format(t) + ' ') + h;
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -67,8 +73,10 @@
     var m = H.glanceModel ? H.glanceModel() : null, body = el.querySelector('[data-gl]');
     if (!m) { body.innerHTML = '<p class="gl-wait">Loading live data…</p>'; return; }
     var ch = schedChanges(st.sched), r = m.rain;
-    body.innerHTML = strip(m) +
-      '<div class="gl-dams">' + m.dams.slice().sort(function (a, b) { return ORDER.indexOf(a.code) - ORDER.indexOf(b.code); }).map(damTile).join('') + '<a class="gl-dam gl-key" href="#/overview"><span>pool vs tgt</span><span>net cfs</span><span class="gl-keyl">full board ›</span></a></div>' +
+    // active wind products first, above the status strip
+    var wind = (m.wind || []).map(function (w) { return '<div class="gl-wind' + (/warning/i.test(w.event) ? ' warn' : '') + '"><b>' + esc(w.event) + '</b>' + (w.where ? ' · ' + esc(w.where) : '') + (w.ends ? ' · ' + esc(until(w.ends)) : '') + '</div>'; }).join('');
+    body.innerHTML = wind + strip(m) +
+      '<div class="gl-dams">' + m.dams.map(damTile).join('') + '<a class="gl-dam gl-key" href="#/overview"><span>pool vs tgt</span><span>net cfs</span><span class="gl-keyl">full board ›</span></a></div>' +
       '<div class="gl-sec">Rivers <small>cfs</small></div><div class="gl-gauges">' + m.gauges.map(gaugeTile).join('') + '</div>' +
       '<a class="gl-row gl-rain" href="#/weather"><span>Rain</span><span>24 h <b>' + (r ? fmt(r.next24, 2) : '—') + '</b></span><span>72 h <b>' + (r ? fmt(r.next72, 2) : '—') + '</b> in</span><span class="gl-dim">past 24 h ' + (r ? fmt(r.past24, 2) : '—') + '</span></a>' +
       '<a class="gl-row gl-sched" href="#/schedule"><span>Schedule</span>' + (st.sched == null ? '<span class="gl-dim">…</span>' : ch.length ? ch.slice(0, 6).map(function (c) { return '<span class="gl-ch">' + esc(c.code) + ' ' + flowK(c.from) + '<i>' + (c.to > c.from ? '↑' : '↓') + '</i>' + flowK(c.to) + '</span>'; }).join('') : '<span class="gl-dim">no release changes today</span>') + '</a>';
@@ -102,6 +110,6 @@
     paint();
   }
 
-  H.views.glance = { title: 'At a glance', render: render, _schedChanges: schedChanges, _mutedCodes: mutedCodes, _flowK: flowK };
+  H.views.glance = { title: 'At a glance', render: render, _schedChanges: schedChanges, _mutedCodes: mutedCodes, _flowK: flowK, _until: until };
   if (typeof module !== 'undefined' && module.exports) module.exports = H.views.glance;
 })(typeof self !== 'undefined' ? self : this);
