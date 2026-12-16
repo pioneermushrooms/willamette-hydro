@@ -2,7 +2,8 @@
  * data/glance.json: a compact live snapshot for the phone widget and the #/glance page, written by scripts/alerts.js
  * on every run from the data it already gathers (plus one USGS request for the gauges). Stable keys, ≤ 15 KB:
  *   generated  ISO time of the run;  newest  ISO time of the newest reading in the file
- *   dams       [{ code, name, pool, ftHr (pool ft/hr, the board's 6-h slope; null with too few readings), target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: median daily
+ *   dams       [{ code, name, pool, (…) inflow (USACE computed inflow when ≤ 3 h old, else the pool + outflow estimate),
+ *              inflowSrc ('usace' | 'est' | null), inflowT (ISO time of USACE's last computed inflow), ftHr (pool ft/hr, the board's 6-h slope; null with too few readings), target, vsTarget (ft), inflow, outflow, net (cfs), netTypical (cfs: median daily
  *              inflow 2015–, data/geo/flowrange.json p50), t (ISO reading time), muted (every alert off) }] × 13
  *   gauges     [{ id, name, cfs, stageFt, level (none | action | minor | moderate | major: NWS stage thresholds;
  *              p99: flow above its 1-in-100-days level), t }]: the board gauges + Salem, Albany, Jefferson, Mehama
@@ -18,6 +19,7 @@
 
 const EXTRA = [['14191000', 'Willamette at Salem'], ['14174000', 'Willamette at Albany'], ['14189000', 'Santiam at Jefferson'], ['14183000', 'North Santiam at Mehama'], ['14166000', 'Willamette at Harrisburg']];
 const CATS = ['major', 'moderate', 'minor', 'action'];
+const IN_STALE_H = 3;   // USACE computed inflow older than this: shown as the mass-balance estimate instead
 // Gauges upstream → downstream: Middle / Coast Fork, Eugene, the McKenzie, the mainstem to Albany, the Santiam, Salem.
 const GAUGE_ORDER = ['14152000', '14157500', '14158050', '14162500', '14163150', '14165500', '14166000', '14174000', '14183000', '14189000', '14191000'];
 // NWS alerts for the widget: every wind product, and every warning (js/hazards.js keeps those naming the basin's areas).
@@ -64,13 +66,18 @@ function activeCount(state) {
 function build(o) {
   const R = (o.flowrange && o.flowrange.ranges) || {}, inp = o.inputs || {}, times = [];
   const dams = o.projects.map((p) => {
-    const pool = last(inp.elev && inp.elev[p.code]), qi = last(inp.inflow && inp.inflow[p.code]), qo = last(inp.release && inp.release[p.code]);
+    const pool = last(inp.elev && inp.elev[p.code]), qr = last(inp.inflow && inp.inflow[p.code]), qo = last(inp.release && inp.release[p.code]);
+    // USACE's computed inflow when it is current; when its computation stalls (it did for LOP / GPR / DET overnight
+    // 2026-12-16), the estimate from the pool's storage change + the outflow (js/inflowsmooth.js massBalance, 6 h).
+    const fresh = qr && o.now - qr.t <= IN_STALE_H * 3600e3, rt = o.ratings && o.ratings[p.code];
+    const est = !fresh && rt ? require('../js/inflowsmooth.js').massBalance(inp.release && inp.release[p.code], inp.elev && inp.elev[p.code], rt, o.now, 6) : null;
+    const qi = fresh ? qr : est != null ? { t: o.now, v: est } : null, inflowSrc = fresh ? 'usace' : est != null ? 'est' : null;
     const tg = o.targets && o.targets[p.code] != null ? o.targets[p.code] : null, ri = R['in:' + p.code];
-    const t = Math.max.apply(null, [pool, qi, qo].filter(Boolean).map((x) => x.t).concat([0]));
+    const t = Math.max.apply(null, [pool, qr, qo].filter(Boolean).map((x) => x.t).concat([0]));
     if (t) times.push(t);
     const pr = require('../js/data.js').poolRate(inp.elev && inp.elev[p.code]);   // the board's ft/hr: slope of the last 6 h
     return { code: p.code, name: p.name, pool: pool ? r2(pool.v) : null, ftHr: pr ? r2(pr.v) : null, target: r2(tg), vsTarget: pool && tg != null ? r2(pool.v - tg) : null,
-      inflow: qi ? r0(qi.v) : null, outflow: qo ? r0(qo.v) : null, net: qi && qo ? r0(qi.v - qo.v) : null,
+      inflow: qi ? r0(qi.v) : null, inflowSrc, inflowT: qr ? iso(qr.t) : null, outflow: qo ? r0(qo.v) : null, net: qi && qo ? r0(qi.v - qo.v) : null,
       netTypical: o.flowrange && o.flowrange.p50 && o.flowrange.p50['in:' + p.code] != null ? o.flowrange.p50['in:' + p.code] : ri ? r0(Math.sqrt(ri[0] * ri[1])) : null, t: t ? iso(t) : null, muted: !!(o.muted && o.muted[p.code]) };
   });
   const seen = {}, list = [];
@@ -102,4 +109,4 @@ function same(a, b) {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-module.exports = { EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList };
+module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList };

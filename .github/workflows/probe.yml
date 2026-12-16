@@ -11,3 +11,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/probe-inflow.js
+      - run: GLANCE_PRINT=1 node scripts/alerts.js --dry-run | grep -E '^glance|^\{"generated'

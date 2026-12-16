@@ -31,7 +31,7 @@ function samples(root) {
   add('gage (jump, no rain)', ev(Object.assign({}, cg, { rainPast: { CGR: 0 } }), base({ surge: { on: true, cfs: 500 } })).msgs[0]);
   add('gage (negative)', ev({ release: { HCR: ser(N, () => 400) }, inflow: { HCR: ser(N, (i) => (i >= N - 2 ? -100 : 450)) } }, base({ gage: { on: true } })).msgs[0]);
   // gap: four dams without inflow for 4+ h, two runs; then the data back
-  const stale = ser(N - 17, (i) => 500 + (i % 5)), ins = {}, rels = {}; ['HCR', 'LOP', 'CGR', 'DOR'].forEach((c) => { ins[c] = { t: stale.t.map((x) => x - 17 * Q), v: stale.v }; rels[c] = ser(8, () => 400); });
+  const stale = ser(N - 17, (i) => 500 + (i % 5)), ins = {}, rels = {}; ['HCR', 'LOP', 'CGR', 'DOR'].forEach((c) => { ins[c] = { t: stale.t.map((x) => x - 17 * Q), v: stale.v }; rels[c] = { t: stale.t.map((x) => x - 17 * Q), v: stale.v.map(() => 400) }; });   // the whole feed stale
   const g0 = ev({ release: rels, inflow: ins }, base({ gage: { on: true } })), g1 = ev({ release: rels, inflow: ins }, base({ gage: { on: true } }), g0.state, t0 + Q + 60e3);
   add('gap', (g0.msgs.find((m) => m.key === 'gap')) || g1.msgs.find((m) => m.key === 'gap'));
   const lone = { LOP: { t: stale.t.map((x) => x - 17 * Q), v: stale.v } }, l0 = ev({ release: { LOP: rels.LOP }, inflow: lone }, base({ gage: { on: true, gapHoursHourly: 4 } }));
