@@ -938,3 +938,7 @@ ratings, so judge the look, not the numbers.
   - **Desktop:** iPhone steps, then Android.
   - The Scriptable widget is folded under "Advanced: home-screen widget".
 - `install2-glance-wind.png`: #/glance shows active NWS wind products (Wind Advisory, High Wind Watch / Warning) above the status strip. Their zones are shortened ("Cascades of Lane, Linn · South Willamette Valley · until Wed 2:41 AM"), and a Warning is red. The dam tiles follow the board's order (H.boardProjects). Gauges follow the board's River gauges list (its flow gauges), then Albany, Salem, Jefferson and Mehama.
+- `install3-ios-widget.png` (round 3): the iPhone widget steps (under Advanced) are now 7 explicit numbered steps: install Scriptable → Copy script → paste, rename "Untitled Script" to Willamette, Done → run it once (the preview must show data) → add a Small / Medium / Large Scriptable widget → long-press, Edit Widget, Script: Willamette, When Interacting: Open URL or Run Script → wait about a minute.
+  - "Copy script" now copies inside the tap; the text is fetched in advance because iOS refuses clipboard writes after an await. If the copy is refused, the script appears in a box to select and copy.
+  - Alternative to copy / paste: the raw script file (raw.githubusercontent) → Share → Scriptable.
+  - The script now checks the HTTP status and shows the failing file and reason on the widget (e.g. "glance.json: HTTP 404"). It has a compact small size and takes the 72 h rain from the same model file in every size. It refreshes every 15 min, or 5 min after an error.

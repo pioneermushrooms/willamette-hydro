@@ -3579,6 +3579,17 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'add to phone round 2: iPhone leads with Share → Add to Home Screen → Add (Share icon drawn), Android keeps Install first, the widget under "Advanced"; phones get a dismissible bottom hint; #/glance shows active wind products above the status strip, and dams / gauges in the board\'s order');
 }
 
+// ---- iPhone widget: explicit steps, copy inside the tap, a robust Scriptable script ----
+{
+  const iv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'install.js'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'docs', 'widget', 'willamette-scriptable.js'), 'utf8');
+  const steps = (iv.slice(iv.indexOf('<ol class="in-steps in-long">'), iv.indexOf("'</ol>' +", iv.indexOf('in-long'))).match(/<li>/g) || []).length;
+  check(steps === 7 && /Copy script/.test(iv) && /Untitled Script/.test(iv) && /Select script in widget configurator/.test(iv) && /When Interacting/.test(iv) && /raw\.githubusercontent\.com\/pioneermushrooms\/willamette-hydro\/main\/docs\/widget\/willamette-scriptable\.js/.test(iv) &&
+    /document\.execCommand\('copy'\)/.test(iv) && /loadScript\(\);/.test(iv) &&
+    /r\.response && r\.response\.statusCode/.test(scr) && /file \+ ': HTTP ' \+ code/.test(scr) && /if \(fam === 'small'\) return small\(/.test(scr) && /presentSmall\(\)/.test(scr) && /presentMedium\(\)/.test(scr) &&
+    /w\.refreshAfterDate = new Date/.test(scr) && /String\(e && e\.message \? e\.message : e\)/.test(scr),
+    'iPhone widget: 7 explicit numbered steps (copy, rename, test run, add, pick the script, when interacting, wait), the script copied inside the tap (else shown to copy by hand), a raw-file Share → Scriptable alternative; the script names the failing file and HTTP status, has a small size, and sets its refresh');
+}
+
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
 {
   const exts = /\.(js|css|html|md|json|yml)$/, bad = [];

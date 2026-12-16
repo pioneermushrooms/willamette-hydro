@@ -12,8 +12,8 @@
   'use strict';
   var H = root.HYDRO = root.HYDRO || {};
   H.views = H.views || {};
-  var SCRIPT = 'docs/widget/willamette-scriptable.js', REPO_SCRIPT = 'https://github.com/pioneermushrooms/willamette-hydro/blob/main/docs/widget/willamette-scriptable.js';
-  var st = { el: null };
+  var SCRIPT = 'docs/widget/willamette-scriptable.js', RAW_SCRIPT = 'https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/docs/widget/willamette-scriptable.js';
+  var st = { el: null, script: null };
 
   // 'ios' | 'android' | 'desktop' from the user agent (iPadOS reports a Mac with touch).
   function platform(ua, touch) {
@@ -42,11 +42,17 @@
       '<p class="in-note">It opens straight to the one-screen summary.</p></section>';
   }
   function widgetHTML(os) {
-    var ios = '<section class="in-sec"><h3>iPhone widget</h3><ol class="in-steps">' +
-      '<li>Install <b>Scriptable</b> (free) from the App Store.</li>' +
-      '<li>In Scriptable tap <b>+</b>, paste <a href="' + SCRIPT + '" target="_blank" rel="noopener">this script</a> <button type="button" class="chip small" data-copy-script>Copy</button>, name it “Willamette”.</li>' +
-      '<li>On the home screen: long-press → <b>+</b> → <b>Scriptable</b>, medium or large; tap it and pick <b>Willamette</b>.</li></ol>' +
-      '<p class="in-note">Shows the 72 h basin rain, the highest river level and the dams filling or drafting most; tap it to open the site.</p></section>';
+    var ios = '<section class="in-sec"><h3>iPhone widget <small>with the free Scriptable app · about 2 minutes</small></h3><ol class="in-steps in-long">' +
+      '<li>Install <b>Scriptable</b> from the App Store.</li>' +
+      '<li>Tap <button type="button" class="btn in-copy" data-copy-script>Copy script</button>' +
+        '<textarea class="in-code" data-script-box readonly hidden aria-label="Widget script: select all and copy"></textarea></li>' +
+      '<li>Open Scriptable → <b>+</b> (top right) → paste → tap the title <b>Untitled Script</b> and rename it <b>Willamette</b> → <b>Done</b>.</li>' +
+      '<li>Tap the script once to run it. You should see the preview with data. If it says “data unavailable”, stop here and send the message it shows.</li>' +
+      '<li>Go to the home screen → long-press an empty spot → <b>Edit</b> / <b>+</b> (top left) → search <b>Scriptable</b> → choose <b>Small</b>, <b>Medium</b> or <b>Large</b> → <b>Add Widget</b>.</li>' +
+      '<li>It shows “Select script in widget configurator”: long-press the widget → <b>Edit Widget</b> → <b>Script</b> → <b>Willamette</b>. Set <b>When Interacting</b> to <b>Open URL</b> (the script sets the address itself) or <b>Run Script</b>. Tap outside to close.</li>' +
+      '<li>Wait up to a minute for the first refresh.</li></ol>' +
+      '<p class="in-note"><b>Instead of copy / paste (steps 2–3):</b> open <a href="' + RAW_SCRIPT + '" target="_blank" rel="noopener">the script file</a> in Safari → <b>Share</b> → <b>Scriptable</b> (if offered), then continue at step 4.</p>' +
+      '<p class="in-note">The widget shows the 72 h basin rain, the highest river level and the dams filling or drafting most; tapping it opens the site.</p></section>';
     var and = '<section class="in-sec"><h3>Android widget</h3><p class="in-note">Use the installed app’s icon, or the Claude app’s widget. A true Android widget for this site would need a third-party widget app.</p></section>';
     return '<details class="in-adv"><summary>Advanced: home-screen widget</summary>' + (os === 'ios' ? ios : os === 'android' ? and : ios + and) + '</details>';
   }
@@ -59,15 +65,29 @@
       '<h2>📱 Add to your phone</h2><p class="in-lead">The site works as a home-screen app: one tap to a one-screen summary of the dams, rivers and rain.' +
       (os === 'desktop' && !forced() ? ' Open this page on your phone, or follow the steps for your phone below.' : '') + '</p>' + body + widgetHTML(os);
   }
+  // Copy the widget script. iOS only lets a page write the clipboard inside the tap itself, so the text is fetched
+  // beforehand (render) and written synchronously; if that is refused, the text appears selected in a box to copy by hand.
+  function loadScript() { if (st.script == null && root.fetch) fetch(SCRIPT, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { st.script = t; }, function () { /* the raw link still works */ }); }
+  function copyScript(btn) {
+    var box = st.el && st.el.querySelector('[data-script-box]'), t = st.script, ok = false;
+    if (!t) { root.open(RAW_SCRIPT, '_blank'); return; }
+    if (box) {
+      box.value = t; box.hidden = false; box.focus(); box.select(); try { box.setSelectionRange(0, t.length); } catch (e) { /* older Safari */ }
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    }
+    if (!ok && root.navigator.clipboard) root.navigator.clipboard.writeText(t).then(function () { btn.textContent = 'Copied ✓'; if (box) box.hidden = true; }, function () { btn.textContent = 'Select all in the box below and copy'; });
+    else if (ok) { btn.textContent = 'Copied ✓'; if (box) box.hidden = true; }
+    else btn.textContent = 'Select all in the box below and copy';
+  }
   function render(el) {
     st.el = el;
+    loadScript();
     el.innerHTML = '<div class="in" data-in></div>';
     el.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-install]');
       if (b && H.installPrompt) { var p = H.installPrompt; H.installPrompt = null; p.prompt(); (p.userChoice || Promise.resolve()).then(paint, paint); return; }
       var c = e.target.closest && e.target.closest('[data-copy-script]');
-      if (c) fetch(SCRIPT, { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (t) { return root.navigator.clipboard.writeText(t); })
-        .then(function () { c.textContent = 'Copied'; }, function () { root.open(REPO_SCRIPT, '_blank'); });
+      if (c) copyScript(c);
     });
     document.addEventListener('hydro:installable', paint);
     document.addEventListener('hydro:installed', paint);

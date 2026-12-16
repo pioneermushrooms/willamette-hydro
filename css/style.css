@@ -2878,3 +2878,7 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .gl-wind { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 176, 0, 0.55); background: rgba(255, 176, 0, 0.12); color: #ffd27a; font-size: 12.5px; line-height: 1.35; }
 .gl-wind.warn { border-color: rgba(255, 90, 80, 0.6); background: rgba(255, 90, 80, 0.14); color: #ffb0a8; }
 .gl-wind b { font-weight: 700; }
+.in-long { line-height: 1.55; } .in-long li { margin: 0 0 7px; }
+.in-copy { min-height: 34px; padding: 0 14px; color: #000; background: var(--cyan); font-weight: 700; }
+.in-code { display: block; width: 100%; height: 120px; margin-top: 6px; box-sizing: border-box; font: 11px var(--mono); color: var(--text); background: #0b0c0e; border: 1px solid var(--line); border-radius: 4px; }
+.in-code[hidden] { display: none; }
