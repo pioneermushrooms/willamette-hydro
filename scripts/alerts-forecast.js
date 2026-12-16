@@ -12,6 +12,7 @@
  * Backtest of the pool alert: scripts/alerts-forecast-backtest.js.
  */
 'use strict';
+const F = require('./ntfy-format.js');
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const pac = (t, o) => new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: 'America/Los_Angeles' }, o)).format(t);
@@ -59,9 +60,8 @@ function evaluate(inputs, state0, cfg, now, names, eff) {
     if (!e.on || NO_TARGET[code]) return;
     const x = inputs.poolfc[code], c = crossing(x.f, x.tgt, e.hours, e.confidence);
     if (c && (!st.active || st.dir !== c.dir)) {
-      const when = c.lead <= 30 ? 'in ~' + c.lead + ' h' : pac(c.t, { weekday: 'short', hour: 'numeric' });
-      msgs.push({ key, title: nm(code) + ' forecast ' + (c.dir === 'below' ? 'below' : 'above') + ' target', click: link(code), tags: ['crystal_ball'], priority: 3,
-        message: nm(code) + ' forecast to ' + (c.dir === 'below' ? 'fall below' : 'rise above') + ' its target (' + c.target.toFixed(1) + ' ft) ' + when + ' · ' + (c.rate >= 0 ? '+' : '−') + Math.abs(c.rate * 24).toFixed(1) + ' ft/day' + (c.band ? ' · whole forecast band' : ' · forecast line (band straddles)') });
+      msgs.push({ key, title: F.title(nm(code), 'pool forecast ' + c.dir + ' target'), click: link(code), tags: ['crystal_ball'], priority: 3,
+        message: F.body([(c.dir === 'below' ? 'Below ' : 'Above ') + 'target ' + (c.lead <= 30 ? 'in ~' + c.lead + ' h' : F.dayTime(c.t)), 'Target ' + F.ft1(c.target) + ' ft', 'Trend ' + F.sft(c.rate * 24) + ' ft/day', c.band ? 'Whole forecast band' : null, F.time(now)]) });
       state[key] = { active: true, dir: c.dir, t: c.t, at: now, target: +c.target.toFixed(2), lead: c.lead, band: c.band };
     } else if (!c && st.active) state[key] = Object.assign({}, st, { active: false });
   });
@@ -72,8 +72,8 @@ function evaluate(inputs, state0, cfg, now, names, eff) {
       if (!x) return;
       const b = belowMin(x.fc, x.min, now, mc.days), N = id === 'salem' ? 'Salem' : 'Albany';
       if (b && !st.active) {
-        msgs.push({ key, title: N + ' forecast below minimum', click: site + '#/schedule', tags: ['droplet'], priority: 3,
-          message: 'Willamette at ' + N + ' forecast ' + fmt(b.flow) + ' cfs ' + pac(b.t, { weekday: 'short', hour: 'numeric' }) + ', below its ' + fmt(b.min) + ' cfs minimum (NWS forecast)' });
+        msgs.push({ key, title: F.title(N, 'forecast below minimum'), click: site + '#/schedule', tags: ['droplet'], priority: 3,
+          message: F.body(['Forecast ' + F.fmt(b.flow) + ' cfs', F.dayTime(b.t), 'Minimum ' + F.fmt(b.min) + ' cfs', F.time(now)]) });
         state[key] = { active: true, t: b.t, at: now, flow: Math.round(b.flow), min: b.min };
       } else if (!b && st.active) state[key] = Object.assign({}, st, { active: false });
     });

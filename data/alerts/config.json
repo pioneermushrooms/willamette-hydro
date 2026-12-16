@@ -41,7 +41,8 @@
    "on": true,
    "negCfs": 100,
    "flatHours": 12,
-   "gapHours": 3
+   "gapHours": 4,
+   "gapHoursHourly": 6
   }
  },
  "projects": {

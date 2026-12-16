@@ -40,6 +40,7 @@ const HOUR = 3600e3;
 const RANK = { none: 0, action: 1, minor: 2, moderate: 3, major: 4 };
 const CAT_LABEL = { action: 'Action stage', minor: 'Minor flood', moderate: 'Moderate flood', major: 'Major flood' };
 
+const F = require('./ntfy-format.js');
 const fmtNum = (v) => Math.round(v).toLocaleString('en-US');
 const pacific = (t, opts) => new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: 'America/Los_Angeles', hourCycle: 'h23' }, opts)).format(t);
 const hhmm = (t) => pacific(t, { hour: '2-digit', minute: '2-digit' });
@@ -107,7 +108,7 @@ const SPEC = {
   net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
   surge: { on: ['b'], cfs: ['n', 1, 1e6], frac: ['n', 0, 5], quietHours: ['i', 0, 72], rainIn: ['n', 0, 5], steep: ['b'], releaseFilter: ['b'] },
-  gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48] },
+  gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48], gapHoursHourly: ['i', 1, 48] },
   poolfc: { on: ['b'], hours: ['i', 6, 120], confidence: ['c', ['line', 'band']] },
   mainstemFc: { on: ['b'], days: ['i', 1, 10] },
   rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
@@ -118,7 +119,7 @@ const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
   defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
-    surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 3 },
+    surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 4, gapHoursHourly: 6 },
     poolfc: { on: false, hours: 36, confidence: 'line' } },
   projects: {},
   rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, riseFrac: 0.5, riseIn: 0.5, downgrade: true, overrides: {},
@@ -256,8 +257,8 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     if (!steps.length) return;
     if (st.at && now - st.at < Math.max(cfg.release.quietHours, e.meanHours || 1) * HOUR) return;
     const first = steps[0], last = steps[steps.length - 1], up = last.to > first.from;
-    const avg = e.meanHours > 1 ? e.meanHours + '-h mean, ' : '';
-    msgs.push({ key, title: nm(code) + ' release ' + (up ? 'up' : 'down'), message: nm(code) + ' release ' + fmtNum(first.from) + ' → ' + fmtNum(last.to) + ' cfs (' + avg + hhmm(last.t) + ')',
+    msgs.push({ key, title: F.title(nm(code), 'release ' + (up ? 'up' : 'down')),
+      message: F.body([(e.meanHours === 24 ? 'Daily mean ' : e.meanHours > 1 ? e.meanHours + '-h mean ' : 'Out ') + F.fmt(first.from) + ' → ' + F.fmt(last.to) + ' cfs', F.signed(last.to - first.from) + ' cfs'].concat(F.context(inputs, code, { noOut: true, noRain: true }), [F.time(last.t)])),
       click: link(code), tags: [up ? 'arrow_up' : 'arrow_down'], priority: 3 });
     state[key] = { t: last.t, at: now, from: Math.round(first.from), to: Math.round(last.to) };
   });
@@ -279,8 +280,7 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
       const key = 'net:' + code, st = state[key] || {}, hold = ns.slice(-en.holdHours), sign = last.net > 0 ? 1 : -1;
       const hit = hold.length === en.holdHours && hold.every((x, i) => Math.abs(x.net) >= en.cfs && (x.net > 0 ? 1 : -1) === sign && (i === 0 || x.t - hold[i - 1].t === HOUR));
       if (hit && (!st.active || st.sign !== sign)) {
-        const trend = rate == null ? '' : ' · ' + (rate < 0 ? 'drafting' : 'filling') + ' ~' + Math.abs(rate).toFixed(2) + ' ft/hr';
-        msgs.push({ key, title: nm(code) + ' net ' + signed(last.net) + ' cfs', message: nm(code) + ' net ' + signed(last.net) + ' cfs (in ' + fmtNum(last.in) + ', out ' + fmtNum(last.out) + (Mn > 1 ? '; ' + Mn + '-h means' : '') + ')' + trend,
+        msgs.push({ key, title: F.title(nm(code), 'net ' + F.signed(last.net) + ' cfs'), message: F.body(['Net ' + F.signed(last.net) + ' cfs', 'In ' + F.fmt(last.in) + ' · out ' + F.fmt(last.out) + ' cfs', rate == null ? null : (rate < 0 ? 'Drafting ' : 'Filling ') + Math.abs(rate).toFixed(2) + ' ft/h', F.time(last.t)]),
           click: link(code), tags: [sign > 0 ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: 3 });
         state[key] = { active: true, sign, t: last.t, at: now, net: Math.round(last.net), in: Math.round(last.in), out: Math.round(last.out) };
       } else if (st.active && Math.abs(last.net) < en.cfs / 2) state[key] = Object.assign({}, st, { active: false });
@@ -293,7 +293,7 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
       if (Math.abs(r) >= ea.cfsPerHour && (!st.active || st.sign !== sign)) {
         const din = last.in - past.in, dout = last.out - past.out;
         const why = Math.abs(din) >= Math.abs(dout) ? (din < 0 ? 'inflow dropping' : 'inflow rising') : (dout > 0 ? 'release up' : 'release down');
-        msgs.push({ key, title: nm(code) + ' net ' + (sign < 0 ? 'falling' : 'rising') + ' fast', message: nm(code) + ' net ' + (sign < 0 ? 'falling' : 'rising') + ' fast: ' + signed(past.net) + ' → ' + signed(last.net) + ' cfs in ' + ea.hours + ' h (' + why + ')',
+        msgs.push({ key, title: F.title(nm(code), 'net ' + (sign < 0 ? 'falling' : 'rising') + ' fast'), message: F.body(['Net ' + F.signed(past.net) + ' → ' + F.signed(last.net) + ' cfs', 'In ' + ea.hours + ' h', why[0].toUpperCase() + why.slice(1), F.time(last.t)]),
           click: link(code), tags: ['zap'], priority: 3 });
         state[key] = { active: true, sign, t: last.t, at: now, from: Math.round(past.net), to: Math.round(last.net), hours: ea.hours, rate: Math.round(r) };
       } else if (st.active && (Math.abs(r) < ea.cfsPerHour / 2 || sign !== st.sign)) state[key] = Object.assign({}, st, { active: false });
@@ -306,19 +306,19 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     if (!r || !er.on) return;
     const hit = r.next24 >= er.in24 || r.next72 >= er.in72;
     // change vs the forecast issued 24 h ago (js/fcstvintage.js), when the archive has it
-    const ch = inputs.rainChange && inputs.rainChange[basin], dd = ch && ch.h72 && ch.h72.dDay != null && Math.abs(ch.h72.dDay) >= 0.1 ? ' (' + (ch.h72.dDay > 0 ? '+' : '−') + Math.abs(ch.h72.dDay).toFixed(1) + ' vs yesterday’s forecast)' : '';
+    const ch = inputs.rainChange && inputs.rainChange[basin], dd = ch && ch.h72 && ch.h72.dDay != null && Math.abs(ch.h72.dDay) >= 0.1 ? F.sft(ch.h72.dDay) + ' in vs yesterday' : null;
     const rose = (x, was) => was != null && x - was >= rc.riseIn && x >= was * (1 + rc.riseFrac);
     if (hit && !st.active) {
-      msgs.push({ key, title: 'Heavy rain ahead: ' + basin, message: r.next24.toFixed(1) + ' in next 24 h · ' + r.next72.toFixed(1) + ' in next 72 h (basin average)' + dd,
+      msgs.push({ key, title: F.title(basin, 'heavy rain ahead'), message: F.body(['Next 24h ' + r.next24.toFixed(1) + ' in', 'Next 72h ' + r.next72.toFixed(1) + ' in', dd, F.time(now)]),
         click: link(rc.basins[basin][0]), tags: ['cloud_with_rain'], priority: 3 });
       state[key] = { active: true, at: now, next24: +r.next24.toFixed(2), next72: +r.next72.toFixed(2) };
     } else if (st.active && (rose(r.next72, st.next72) || rose(r.next24, st.next24))) {
       const by72 = rose(r.next72, st.next72);
-      msgs.push({ key, title: 'Rain forecast up: ' + basin, message: (by72 ? r.next72.toFixed(1) + ' in next 72 h, up from ' + st.next72.toFixed(1) : r.next24.toFixed(1) + ' in next 24 h, up from ' + st.next24.toFixed(1)) + ' at the last alert' + dd,
+      msgs.push({ key, title: F.title(basin, 'rain forecast up'), message: F.body([by72 ? 'Next 72h ' + st.next72.toFixed(1) + ' → ' + r.next72.toFixed(1) + ' in' : 'Next 24h ' + st.next24.toFixed(1) + ' → ' + r.next24.toFixed(1) + ' in', 'Since last alert', dd, F.time(now)]),
         click: link(rc.basins[basin][0]), tags: ['cloud_with_rain'], priority: 3 });
       state[key] = { active: true, at: st.at, upAt: now, next24: +r.next24.toFixed(2), next72: +r.next72.toFixed(2) };
     } else if (st.active && r.next24 < er.in24 * rc.rearmFrac && r.next72 < er.in72 * rc.rearmFrac) {
-      if (rc.downgrade && st.next72 != null) msgs.push({ key, title: 'Rain forecast eased: ' + basin, message: r.next72.toFixed(1) + ' in next 72 h now (was ' + st.next72.toFixed(1) + ')',
+      if (rc.downgrade && st.next72 != null) msgs.push({ key, title: F.title(basin, 'rain forecast eased'), message: F.body(['Next 72h ' + st.next72.toFixed(1) + ' → ' + r.next72.toFixed(1) + ' in', F.time(now)]),
         click: link(rc.basins[basin][0]), tags: ['white_sun_rain_cloud'], priority: 2 });
       state[key] = { active: false, at: st.at };
     }
@@ -330,13 +330,14 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     const key = 'flood:' + id, st = state[key] || {}, g = inputs.flood[id], p = g && g.peak;
     const rank = p && p.category ? RANK[p.category] || 0 : 0;
     // the previous NWS issuance's crest (js/fcstvintage.js), when the archive has it
-    const pv = inputs.crestPrev && inputs.crestPrev[id], was = pv && pv.prevStage != null && Math.abs(pv.stage - pv.prevStage) >= 0.1 ? ' (was ' + pv.prevStage.toFixed(1) + ')' : '';
+    const pv = inputs.crestPrev && inputs.crestPrev[id], was = pv && pv.prevStage != null && Math.abs(pv.stage - pv.prevStage) >= 0.1 ? 'Prior forecast ' + pv.prevStage.toFixed(1) + ' ' + (g.units || 'ft') : null;
+    const site = (g.name || nm(id)).replace(/^Willamette (River )?at /, '').replace(/ near .*$/, '');
     if (rank >= min && rank > (RANK[st.cat] || 0)) {
-      msgs.push({ key, title: 'Flood forecast: ' + (g.name || nm(id)), message: CAT_LABEL[p.category] + ' forecast, ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft') + ' crest ' + dayHhmm(p.t) + was,
+      msgs.push({ key, title: F.title(site, CAT_LABEL[p.category].toLowerCase() + ' forecast'), message: F.body(['Crest ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft'), F.dayTime(p.t), was, F.time(now)]),
         click: link(id), tags: ['warning'], priority: rank >= 2 ? 4 : 3 });
       state[key] = { cat: p.category, at: now, stage: p.stage };
     } else if (st.cat && rank >= min && st.stage != null && p.stage - st.stage >= cfg.flood.riseFt) {
-      msgs.push({ key, title: 'Flood crest up: ' + (g.name || nm(id)), message: 'Crest now ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft') + ' ' + dayHhmm(p.t) + ' (was ' + st.stage.toFixed(1) + ' at the last alert) · ' + CAT_LABEL[p.category],
+      msgs.push({ key, title: F.title(site, 'flood crest up'), message: F.body(['Crest ' + st.stage.toFixed(1) + ' → ' + p.stage.toFixed(1) + ' ' + (g.units || 'ft'), F.dayTime(p.t), CAT_LABEL[p.category], F.time(now)]),
         click: link(id), tags: ['warning'], priority: rank >= 2 ? 4 : 3 });
       state[key] = Object.assign({}, st, { cat: rank > (RANK[st.cat] || 0) ? p.category : st.cat, stage: p.stage, upAt: now });
     } else if (st.cat && rank < min) {
@@ -372,7 +373,7 @@ async function gather(H, cfg, now) {
     const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
       span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
     await one('release', p.code, p.series.out, span);
-    if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); if (en.on) await one('elev', p.code, p.series.elev, 4); }
+    if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 4); }   // elev: the pool line in messages
   }
   // The feeding dam's release, for the local inflow below it (scripts/alerts-sudden.js UPSTREAM).
   Object.keys(S.UPSTREAM).forEach((c) => { if (inputs.release[S.UPSTREAM[c]]) inputs.upstream[c] = inputs.release[S.UPSTREAM[c]]; });

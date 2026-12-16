@@ -13,8 +13,10 @@
  *          STORM_HOURS arrive silently (ntfy priority 2).
  *   gage   a reading that cannot be right: inflow (or release) at or below −negCfs where its 6-h median was ≥ negCfs / 2
  *          ("Hills Creek inflow suspect: 450 → −100 cfs in 1 h (gage?)"; re-armed at ≥ 0), or the same value for
- *          flatHours (re-armed when it changes). Missing data for gapHours is collected over all projects into one
- *          message (key 'gap'; a USACE outage is one alert, not 13).
+ *          flatHours (re-armed when it changes). Missing data (gapHours for the 15-min series, gapHoursHourly for the hourly
+ *          computed inflows, seen on GAP_RUNS consecutive runs: USACE posts late now and then) is collected over all
+ *          projects into one message (key 'gap'; a USACE outage is one alert, not 13); a quiet 'data back' note
+ *          (key 'gapback') follows when an alerted dam's data returns.
  *
  * Inputs (scripts/alerts.js): inflow / release { CODE: {t, v} } (15-min USACE values, ≥ 26 h), upstream { CODE: {t, v} }
  * (the feeding dam's release), rainPast { CODE: inches in the last 12 h } (optional). Pure: state is changed in place
@@ -24,6 +26,13 @@
 
 const HOUR = 3600e3;
 const STORM_HOURS = 6;
+const GAP_RUNS = 2;   // a missing-data gap must be seen on this many consecutive runs before it is sent
+const F = require('./ntfy-format.js');
+// Median spacing of a series' last readings, minutes (15 for the 15-min series, 60 for the hourly computed inflows).
+function stepMin(s) {
+  const d = []; for (let i = Math.max(1, s.t.length - 8); i < s.t.length; i++) d.push(s.t[i] - s.t[i - 1]);
+  return d.length ? median(d) / 60e3 : 15;
+}
 const UP_LAG = 1;   // h: the release shows in the computed inflow below about an hour later (year replay: DEX / BCL / FOS quietest at 1 h)
 const UPSTREAM = { LOP: 'HCR', DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };
 const fmt = (v) => Math.round(v).toLocaleString('en-US');
@@ -145,13 +154,12 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
       const key = 'surge:' + code, st = Object.assign({}, state[key]), h = (!up || (inputs.upstream && inputs.upstream[code])) ? surgeStep(loc, es, st, [inputs.release && inputs.release[code], up && inputs.upstream && inputs.upstream[code]].filter(Boolean)) : null;
       state[key] = st;
       if (h) {
-        const rp = inputs.rainPast && inputs.rainPast[code], dry = rp != null && rp < es.rainIn, mins = Math.round((h.t - h.onset) / 60e3);
-        const span = mins >= 60 ? (mins / 60).toFixed(mins % 60 ? 1 : 0) + ' h' : Math.max(15, mins) + ' min';
-        const what = up ? 'local inflow' : 'inflow';
+        const rp = inputs.rainPast && inputs.rainPast[code], dry = rp != null && rp < es.rainIn;
+        const span = h.steep ? '1 h' : F.dur(h.t - h.onset), lead = up ? 'Local in ' : 'In ', from = h.steep ? h.from : h.base;
+        const head = [lead + F.fmt(from) + ' → ' + F.fmt(h.v) + ' cfs', F.signed(h.v - from) + ' cfs in ' + span];
         msgs.push(dry
-          ? { key, kind: 'gage', title: nm(code) + ' ' + what + ' suspect', message: nm(code) + ' ' + what + ' suspect: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' cfs in ' + span + ', no rain (gage?) · ' + hhmm(h.t), click: link(code), tags: ['grey_question'], priority: 3 }
-          : h.steep ? { key, kind: 'surge', title: nm(code) + ' inflow rising fast', message: nm(code) + ' ' + what + ' rising fast: ' + fmt(h.from) + ' → ' + fmt(h.v) + ' cfs in 1 h' + (up ? ' (less ' + nm(up) + ' release)' : '') + ' · ' + hhmm(h.t), click: link(code), tags: ['ocean'], priority: 4, steep: true }
-          : { key, kind: 'surge', title: nm(code) + ' inflow surge', message: nm(code) + ' ' + what + ' up ' + fmt(h.d) + ' cfs: ' + fmt(h.base) + ' → ' + fmt(h.v) + ' in ' + span + (up ? ' (less ' + nm(up) + ' release)' : '') + ' · ' + hhmm(h.t), click: link(code), tags: ['ocean'], priority: 4 });
+          ? { key, kind: 'gage', title: F.title(nm(code), 'inflow suspect'), message: F.body(head.concat(['No rain in 12 h', 'Gage or data error?'], F.context(inputs, code, { noRain: true }), [F.time(h.t)])), click: link(code), tags: ['grey_question'], priority: 3 }
+          : { key, kind: 'surge', title: F.title(nm(code), (up ? 'local ' : '') + (h.steep ? 'inflow rising fast' : 'inflow surge')), message: F.body(head.concat(F.context(inputs, code), [F.time(h.t)])), click: link(code), tags: ['ocean'], priority: 4, steep: !!h.steep });
       }
     }
     if (!eg.on) return;
@@ -160,34 +168,51 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
       if (!s || !s.t || !s.t.length) return;
       const ns = Object.assign({}, st[what]), h = negStep(s, eg, ns);
       st[what] = ns;
-      if (h) parts.push(what + ' ' + sgn(h.from) + ' → ' + sgn(h.v) + ' cfs' + (h.mins ? ' in 1 h' : ' (vs its 6-h median)'));
+      if (h) parts.push({ what, lines: [(what === 'inflow' ? 'In ' : 'Out ') + F.minus(h.from) + ' → ' + F.minus(h.v) + ' cfs' + (h.mins ? ' in 1 h' : '')] });
     });
     if (inS && inS.t && inS.t.length) {
       const f = flatRun(inS, eg.flatHours);
-      if (f && !st.flat) { parts.push('inflow stuck at ' + sgn(f.v) + ' cfs since ' + hhmm(f.since)); st.flat = true; }
+      if (f && !st.flat) { parts.push({ what: 'inflow', lines: ['In stuck at ' + F.minus(f.v) + ' cfs', 'Since ' + F.time(f.since)] }); st.flat = true; }
       else if (!f) st.flat = false;
-      const last = inS.t[inS.t.length - 1];
-      if (now - last >= eg.gapHours * HOUR) gaps.push({ code, last });
+      const last = inS.t[inS.t.length - 1], hourly = stepMin(inS) >= 50;
+      if (now - last >= (hourly ? eg.gapHoursHourly : eg.gapHours) * HOUR) gaps.push({ code, last });
     } else if (inS && inS.t) gaps.push({ code, last: null });   // fetched, nothing in the window
     state[key] = st;
-    if (parts.length) msgs.push({ key, kind: 'gage', title: nm(code) + ' ' + parts[0].split(' ')[0] + ' suspect', message: nm(code) + ' ' + parts.join('; ') + ' (gage?)', click: link(code), tags: ['grey_question'], priority: 3 });
+    if (parts.length) msgs.push({ key, kind: 'gage', title: F.title(nm(code), parts[0].what + ' suspect'), message: F.body([].concat(...parts.map((x) => x.lines), ['Gage or data error?', F.time(now)])), click: link(code), tags: ['grey_question'], priority: 3 });
   });
   // Storms raise several dams within hours: the first surge rings (priority 4); surges within STORM_HOURS after a
   // ringing one arrive silently (priority 2), still one message each.
   msgs.filter((m) => m.kind === 'surge').forEach((m) => {
     const L = state.surgeLoud;
-    if (L && now - L.at < STORM_HOURS * HOUR) { m.priority = 2; m.title += ' (also)'; } else state.surgeLoud = { at: now, code: m.key.slice(6) };
+    if (L && now - L.at < STORM_HOURS * HOUR) m.priority = 2; else state.surgeLoud = { at: now, code: m.key.slice(6) };
   });
-  // Missing inflow: one message for all projects newly out; a project re-arms when its data returns.
-  const was = (state.gap && state.gap.codes) || [], now0 = gaps.map((g) => g.code), fresh = gaps.filter((g) => was.indexOf(g.code) < 0);
+  // Missing inflow (USACE posts late now and then: a gap must last GAP_RUNS runs, past gapHours, or gapHoursHourly for
+  // the hourly series): one message for all dams newly out; a quiet "data back" note when an alerted dam's data returns.
+  const G = Object.assign({ codes: [], pending: {}, since: {} }, state.gap), outNow = {}, msgsGap = [];
+  gaps.forEach((g) => { outNow[g.code] = g; });
+  const pending = {}; Object.keys(outNow).forEach((c) => { pending[c] = (G.pending[c] || 0) + 1; });
+  const fresh = Object.keys(outNow).filter((c) => pending[c] >= GAP_RUNS && G.codes.indexOf(c) < 0).sort().map((c) => outNow[c]);
+  const back = G.codes.filter((c) => !outNow[c]).sort();
   if (fresh.length) {
-    const lastT = fresh.map((g) => g.last).filter((x) => x != null), since = lastT.length ? ' since ' + hhmm(Math.max.apply(null, lastT)) : '';
-    msgs.push({ key: 'gap', kind: 'gage', title: fresh.length >= 3 ? 'USACE data stalled' : nm(fresh[0].code) + ' inflow missing',
-      message: (fresh.length >= 3 ? 'No inflow update' + since + ' at ' + fresh.length + ' projects: ' + fresh.map((g) => g.code).join(', ') : fresh.map((g) => nm(g.code)).join(', ') + ': no inflow update' + since) + ' (data feed?)',
+    const lastT = fresh.map((g) => g.last).filter((x) => x != null), newest = lastT.length ? Math.max.apply(null, lastT) : null;
+    const many = fresh.length >= 3, names = fresh.map((g) => many ? g.code : nm(g.code));
+    msgsGap.push({ key: 'gap', kind: 'gage', title: many ? 'USACE data · stalled' : F.title(fresh.length === 1 ? nm(fresh[0].code) : 'USACE data', 'no inflow data'),
+      message: F.body([].concat(fresh.length > 1 ? F.wrap('No inflow: ', names) : [], newest != null ? ['Last reading ' + F.time(newest), F.dur(now - newest) + ' ago'] : ['No reading in 30 h'], [F.time(now)])),
       click: link(fresh[0].code), tags: ['grey_question'], priority: 2 });
   }
-  if (fresh.length || was.length !== now0.length || was.some((c) => now0.indexOf(c) < 0)) state.gap = { codes: now0.sort(), at: fresh.length ? now : (state.gap && state.gap.at) || now };
+  if (back.length) {
+    const many = back.length >= 3, lastOf = (c) => { const s = inputs.inflow && inputs.inflow[c]; return s && s.t && s.t.length ? s.t[s.t.length - 1] : null; };
+    const t0 = Math.min.apply(null, back.map((c) => G.since[c] || now)), lt = back.map(lastOf).filter((x) => x != null);
+    msgsGap.push({ key: 'gapback', kind: 'gage', title: back.length === 1 ? F.title(nm(back[0]), 'data back') : 'USACE data · back',
+      message: F.body([].concat(back.length > 1 ? F.wrap('Inflow back: ', many ? back : back.map(nm)) : [], lt.length ? ['Latest reading ' + F.time(Math.max.apply(null, lt))] : [], ['Back after ' + F.dur(now - t0)], [F.time(now)])),
+      click: link(back[0]), tags: ['white_check_mark'], priority: 2 });
+    state.gapback = { at: now, codes: back };
+  }
+  const codesNow = G.codes.filter((c) => outNow[c]).concat(fresh.map((g) => g.code)).sort(), since = {};
+  codesNow.forEach((c) => { since[c] = G.since[c] || now; });
+  state.gap = { codes: codesNow, pending, since, at: fresh.length ? now : G.at || now };
+  msgs.push(...msgsGap);
   return msgs;
 }
 
-module.exports = { releaseStep, STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };
+module.exports = { stepMin, GAP_RUNS, releaseStep, STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };
