@@ -228,14 +228,15 @@ async function check(stdout) {
   re.projects.forEach((p) => { if (!p.error) replan[p.code] = { release24: p.release24, Efinal: p.Efinal, holdE: p.holdE }; });
   H.scheduleEngine.decide(c, replan, 100);
   const flag = {};
-  if (iss) re.projects.forEach((p) => { if (!hp[p.code]) return; const r = H.scheduleEngine.reissueCheck(hp[p.code], p, exp[p.code]); if (r.need) flag[p.code] = r.why; });
+  const watchWhy = {};
+  if (iss) re.projects.forEach((p) => { if (!hp[p.code]) return; const r = H.scheduleEngine.reissueCheck(hp[p.code], p, exp[p.code]); if (r.need) flag[p.code] = r.why; else if (r.watch) watchWhy[p.code] = r.watch; });
   const E = H.scheduleEngine;
   Object.keys(flag).forEach((k) => { [E.FEEDS[k], E.FEEDS_INTO[k]].forEach((c2) => { if (c2 && hp[c2] && !flag[c2]) flag[c2] = 'with ' + (E.NAMES[k] || k) + ' (pass-through)'; }); });
   // Monitoring only: 'change' becomes 'watch' (off its band, within the re-issue rule); 'revised' where the issue is revised.
   c.projects.forEach((x) => {
     const r = re.projects.filter((p) => p.code === x.code)[0];
     if (flag[x.code]) { x.action = 'revised'; x.why = flag[x.code]; if (r && !r.error) x.newSteps = r.steps; }
-    else if (x.action === 'change') x.action = 'watch';
+    else if (x.action === 'change' || watchWhy[x.code]) { x.action = 'watch'; if (watchWhy[x.code]) x.why = watchWhy[x.code]; }
   });
   const codes = Object.keys(flag);
   if (iss && codes.length) {

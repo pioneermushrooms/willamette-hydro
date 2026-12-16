@@ -220,7 +220,7 @@ function replay(inputs, opts) {
       const take = {};
       if (isIssue) { s.projects.forEach((p) => { if (!p.error && p.profile) take[p.code] = true; }); reissues.issues++; issued = issued || {}; sinceIssue = 0; }
       else if (cad.reissue !== false && !(cad.maxReissue != null && sinceIssue >= cad.maxReissue)) {
-        s.projects.forEach((p) => { if (p.error || !p.profile) return; const f = fromNow(p.code); const o = offOf(p.code), ex = issued[p.code] && issued[p.code].E ? issued[p.code].E[o + keepH] : null; const rc = f ? EN.reissueCheck(f, p, ex) : { need: true, why: 'issue ran out' }; if (rc.need) { take[p.code] = true; if (opts.onReissue) opts.onReissue(t0, p.code, rc); } });
+        s.projects.forEach((p) => { if (p.error || !p.profile) return; const f = fromNow(p.code); const o = offOf(p.code), ex = issued[p.code] && issued[p.code].E ? issued[p.code].E[o + keepH] : null; const rc = f ? EN.reissueCheck(f, p, ex, { flowBand: cad.flowBand }) : { need: true, why: 'issue ran out' }; if (rc.need) { take[p.code] = true; if (opts.onReissue) opts.onReissue(t0, p.code, rc); } });
         Object.keys(take).forEach((c) => { if (EN.FEEDS[c]) take[EN.FEEDS[c]] = true; if (EN.FEEDS_INTO[c]) take[EN.FEEDS_INTO[c]] = true; });
         const k = Object.keys(take).filter((c) => fromNow(c));
         if (k.length) { reissues.days++; sinceIssue++; k.forEach((c) => { reissues.projects[c] = (reissues.projects[c] || 0) + 1; }); }
