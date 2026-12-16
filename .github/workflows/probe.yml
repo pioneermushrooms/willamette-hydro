@@ -1,0 +1,13 @@
+name: probe
+on:
+  push:
+    branches: [claude/data-glance]
+    paths: [.github/workflows/probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: GLANCE_PRINT=1 node scripts/alerts.js --dry-run
