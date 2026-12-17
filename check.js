@@ -3254,7 +3254,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Board: "vs target" tooltip with feeds missing (rule curve, pool or target not loaded) ----
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
-  const fn = app.slice(app.indexOf('  function govTip(gv, r, el)'), app.indexOf('  function govShort(g)'));
+  const fn = app.slice(app.indexOf('  function govTip(gv, r, el, code)'), app.indexOf('  function govShort(g)'));
   const govTip = new Function('function fmt(n, d) { return Number(n).toFixed(d || 0); }\nfunction signed(n, d) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n), d); }\n' + fn + '\nreturn govTip;')();
   const tg = { v: 1540, label: 'injunction', kind: 'target' }, rule = { v: 1550 }, pool = { v: 1545 };
   let ok = true, out = [];
@@ -3262,7 +3262,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     out = [govTip(tg, null, pool), govTip(tg, rule, null), govTip(tg, null, null), govTip(tg, rule, pool), govTip({ v: 1550, label: 'rule curve', kind: 'rule' }, null, null), govTip(null, rule, pool)];
   } catch (e) { ok = false; }
   check(ok && /it supersedes the rule curve\)$/.test(out[0]) && /rule curve, 1550\.0 ft\)$/.test(out[1]) && /supersedes the rule curve\)$/.test(out[2]) && /pool −5\.0 ft vs rule\)$/.test(out[3]) &&
-    out[4] === 'Rule curve 1550.0 ft today' && out[5] === '' && /govTip\(gv, r, el\)\) \+/.test(app),
+    out[4] === 'Rule curve 1550.0 ft today' && out[5] === '' && /govTip\(gv, r, el, p\.code\)\) \+/.test(app),
     'board: "vs target" tooltip never throws with the rule curve, the pool or the target missing (rule-kind target with a null rule curve falls back to the target value)');
 }
 
@@ -3609,6 +3609,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /if \(old\) return cell\('—', 'flow-old', 'No net: ' \+ old\.text\);/.test(app) && /netCell\(inn, out, sm && sm\.note, p\.code, oi \|\| oo\)/.test(app) &&
     /H\.inflowSmooth\.massBalance\(outOf\(d\), poolOf\(d\), rt, Date\.now\(\), 6\)/.test(app) && /<small class="gl-est">est<\/small>/.test(gl) && /class="age-b">' \+ Math\.floor\(d\.old\.h\)/.test(gl),
     'stale flows: an inflow / outflow over 3 h old is greyed with its age ("9h") and "USACE inflow last posted 01:00 (9 h ago)", Net blank with why; on #/glance the 6-h mass-balance estimate marked "est", else "—" and the age');
+}
+
+// ---- Schedule's assumed / held targets: tag on the Schedule tab, a line in the board's vs-target tooltip ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), sv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8');
+  const sw = new Function('fmt', sv.slice(sv.indexOf('  function shortWhy(p) {'), sv.indexOf('  // A target the schedule assumed')) + '\nreturn shortWhy;')((n, d) => Number(n).toFixed(d || 0));
+  const asm = { pool: 780, target: 785, targetAssumed: true, targetWhy: 'assumed: held at its drawdown level until refill (1 Feb) — no published target in force', release24: 1500, floor: 50 };
+  const held = { pool: 1440, target: 1425, targetWhy: 'IRRM (last value, held since 2026-11-30)', release24: 1500, floor: 50 };
+  const st = new Function('H', 'SCHED', 'fmt', 'renderList', app.slice(app.indexOf('  function schedTarget(code) {'), app.indexOf('  function govTip(gv, r, el, code) {')) + '\nreturn schedTarget;')(
+    {}, { doc: { schedule: { projects: [Object.assign({ code: 'GPR' }, asm), Object.assign({ code: 'DET' }, held), { code: 'LOP', target: 800, targetWhy: 'rule curve' }] } }, at: Date.now() }, (n, d) => Number(n).toFixed(d || 0), () => {});
+  check(sw(asm) === 'Fill to 785.0 (assumed)' && sw(held) === 'Draft to 1425.0 (IRRM, held)' && /asmTag\(p\) \+/.test(sv) && /class="sc3-asm" title="/.test(sv) &&
+    st('GPR') === ' · Schedule target 785.0 ft [assumed]: held at its drawdown level until refill (1 Feb) — no published target in force' && st('DET') === ' · Schedule target 1425.0 ft: IRRM (last value, held since 2026-11-30)' && st('LOP') === '' && st('XXX') === '',
+    'schedule targets: an assumed target is tagged "assumed" on the Schedule tab (reason on hover) and named in the board\'s vs-target tooltip; a held published target shows "(…, held)" and its held-since label');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
