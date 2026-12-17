@@ -1669,6 +1669,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'stale USACE feed: Green Peter’s release 12 h frozen at 1,000 cfs is estimated from Foster now (1,800) less the 300 cfs difference before (' + lf.Q0 + ' cfs); inflow from the pool’s rise since (' + lf.inflowMean + ' cfs); noted');
   const fresh = IN.liveFlows(Hd, { projects: { [fo.id]: snap.projects[fo.id] } }, 'FOS', now, null);
   check(!fresh.stale && fresh.Q0 === 1800 && fresh.note === null, 'fresh feed: release / inflow used as they are, no note');
+  // The CBT inflow is 6-hour averages: 5 h since its last value is normal (not stale); 9 h is.
+  const in6 = (age) => { const sp = { projects: {} }; sp.projects[gp.id] = { out: ser(now - 48 * HR, now, () => 1000), inflow: ser(now - 48 * HR, now - age * HR, () => 900), pool: ser(now - 48 * HR, now, () => 900) }; sp.projects[fo.id] = snap.projects[fo.id]; return IN.liveFlows(Hd, sp, 'GPR', now, rating); };
+  const a5 = in6(5), a9 = in6(9);
+  check(!a5.stale && !a5.inStale && a5.note === null && a9.inStale && /inflow data stopped 9 h ago/.test(a9.note),
+    'stale inflow: the 6-hour-average inflow is stale only after 8 h (5 h: used as is; 9 h: estimated and noted); release stays at 3 h');
 }
 
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----

@@ -25,13 +25,15 @@
   /*
    * Release and inflow now for a project from the live snapshot, not trusting a frozen feed. USACE's CBT release / inflow
    * for Lookout Point, Green Peter and Detroit can stop for hours while the pools keep updating. When the last value is
-   * more than STALE_H old:
+   * more than STALE_H (release) / STALE_IN_H (inflow, 6-hour averages) old:
    *   release: the re-regulating dam below's release (USGS-continued) less the difference between the two over the day
    *            before the feed stopped (held); else the last value, flagged;
    *   inflow:  release + the pool's storage change since the feed stopped (mass balance); else the last 24 h, flagged.
    * -> { Q0, outT, inflowMean, stale: bool, note: text | null }.
    */
-  var STALE_H = 3, AF = 3600 / 43560;
+  // The release feed is hourly; the inflow feed is 6-hour averages (CBT-COMPUTED Ave.15Minutes.6Hours), so routinely
+  // up to ~7 h old at the top of a 6-h block.
+  var STALE_H = 3, STALE_IN_H = 8, AF = 3600 / 43560;
   function meanOver(s, a, b) { if (!s || !s.t) return null; var sum = 0, k = 0; for (var i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b && s.v[i] != null) { sum += s.v[i]; k++; } return k ? sum / k : null; }
   function liveFlows(H, snap, code, now, rating) {
     var C = H.scheduleCore, E = H.scheduleEngine, byCode = {};
@@ -49,12 +51,12 @@
       } else notes.push('USACE release data stopped ' + hrs(out.t) + ' h ago: its last value (' + Math.round(out.v) + ' cfs) is used');
     }
     var inLast = inS && inS.t && inS.t.length ? inS.t[inS.t.length - 1] : null;
-    if (inLast != null && now - inLast > STALE_H * HOUR) {
+    if (inLast != null && now - inLast > STALE_IN_H * HOUR) {
       res.stale = true; res.inStale = true;
       var P = d.pool || d.elev, e1 = H.latest(P), e0 = P ? H.interpolate(P, inLast) : null, rt = null;
       try { rt = rating && H.drawdown ? H.drawdown.makeRating(rating.xs, rating.ys) : null; } catch (e) { rt = null; }
       var dt = e1 ? (e1.t - inLast) / HOUR : 0;
-      if (rt && e1 && e0 != null && dt >= STALE_H && res.Q0 != null) {
+      if (rt && e1 && e0 != null && dt >= STALE_IN_H && res.Q0 != null) {
         try { res.inflowMean = Math.max(0, Math.round(res.Q0 + (rt.stor(e1.v) - rt.stor(e0)) / (dt * AF))); notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: inflow estimated from the pool change since then and the release (' + res.inflowMean + ' cfs)'); }
         catch (e) { notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: its last day is used'); }
       } else notes.push('USACE inflow data stopped ' + hrs(inLast) + ' h ago: its last day is used');

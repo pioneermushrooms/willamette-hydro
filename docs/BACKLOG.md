@@ -5,6 +5,8 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Schedule inflow staleness 8 h (`claude/schedule-stale-8h`): the CBT inflow is 6-hour averages, so the schedule's stale-inflow estimate / note now starts after 8 h, not 3 h (release stays 3 h). Thu 12/17 issue flagged GPR / LOP inflow at 3 h routinely. Awaiting merge.
+- [ ] Storm above a drawdown hold (`claude/schedule-storm-hold`, local draft): keep the pool where it is instead of the rule curve. Replaying 12 years (Dec 2025 especially) before proposing (schedule).
 - Assumed / held schedule targets (`claude/ui-target-assumed`): "assumed" tag on the Schedule tab, a schedule-target line in the board's vs-target tooltip. Reads targetAssumed / targetWhy (from claude/schedule-gpr-inflow). Awaiting review.
 - Stale flow cells (`claude/ui-stale-cells`): inflow / outflow over 3 h old greyed with age + tooltip, Net blank; #/glance uses the mass-balance estimate ("est"). Awaiting review.
 - Add to phone round 2 (`claude/ui-install-2`): link moved to the tab row (phone bottom hint), iPhone-first #/install with the widget under Advanced, glance wind strip and board order; explicit 7-step iPhone widget setup, copy fixed for iOS, script shows its error. Awaiting review; the widget still needs a retest on the owner's iPhone.
