@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Flood storage at USACE's pace (`claude/schedule-flood-evac`): EVAC cap per dam (p90 of USACE's release >10 ft above rule curve), lifted only to hold full pool; storm inflow without a forecast recedes (K 120 h) instead of being held a week; refill season keeps water above a rising rule curve (21 days ahead). 12-yr: release MAE down 10–25% at every dam, storm peaks near USACE's (Dec 2025 GPR 17.6k → 5.2k, actual 4.1k). Open: Blue River pool miss 6.2 → 8.5 ft (cap 2,100 cfs likely low); refill-ahead piece is mixed (pool miss better, MAE slightly worse). Awaiting review (schedule).
 - Schedule inflow staleness 8 h (`claude/schedule-stale-8h`): the CBT inflow is 6-hour averages, so the schedule's stale-inflow estimate / note now starts after 8 h, not 3 h (release stays 3 h). Thu 12/17 issue flagged GPR / LOP inflow at 3 h routinely. Awaiting merge.
 - [ ] Storm above a drawdown hold (`claude/schedule-storm-hold`, local draft): keep the pool where it is instead of the rule curve. Replaying 12 years (Dec 2025 especially) before proposing (schedule).
 - Assumed / held schedule targets (`claude/ui-target-assumed`): "assumed" tag on the Schedule tab, a schedule-target line in the board's vs-target tooltip. Reads targetAssumed / targetWhy (from claude/schedule-gpr-inflow). Awaiting review.
