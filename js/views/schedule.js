@@ -59,10 +59,12 @@
     return out.length ? out.join(' ') : '<span class="na">—</span>';
   }
   function shortWhy(p) {
-    var dir = p.target < p.pool - 0.05 ? 'Draft' : p.target > p.pool + 0.05 ? 'Fill' : 'Hold', tw = /inj/i.test(p.targetWhy) ? 'injunction' : /irrm/i.test(p.targetWhy) ? 'IRRM' : 'rule';
+    var dir = p.target < p.pool - 0.05 ? 'Draft' : p.target > p.pool + 0.05 ? 'Fill' : 'Hold', tw = p.targetAssumed ? 'assumed' : (/inj/i.test(p.targetWhy) ? 'injunction' : /irrm/i.test(p.targetWhy) ? 'IRRM' : 'rule') + (/held since/.test(p.targetWhy || '') ? ', held' : '');
     var atMin = p.release24 != null && p.floor != null && p.release24 <= p.floor + 1;
     return dir + ' to ' + fmt(p.target, 1) + ' (' + tw + ')' + (atMin ? ' · at minimum' : '');
   }
+  // A target the schedule assumed (no published target in force): a small tag; the reason is in its tooltip.
+  function asmTag(p) { return p.targetAssumed ? ' <span class="sc3-asm" title="' + esc(p.targetWhy || 'assumed target') + '">assumed</span>' : ''; }
   function checkFor(doc, p) { var c = doc && doc.check; return c ? c.projects.filter(function (x) { return x.code ? x.code === p.code : x.name === p.name; })[0] || null : null; }
   function actionOf(x) { return x.action || (x.onTrack ? 'on track' : 'change'); }
 
@@ -71,7 +73,7 @@
     var kv = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
     var h = '<dl class="sc3-kv">' +
       kv('Steps (cfs)', steps) +
-      kv('Pool → target', fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft (' + esc(p.targetWhy) + ') by ' + esc(day(s.t1)) + (p.Efinal != null ? '; ends ' + fmt(p.Efinal, 1) + ' ft' : '')) +
+      kv('Pool → target', fmt(p.pool, 1) + ' → ' + fmt(p.target, 1) + ' ft' + asmTag(p) + ' (' + esc(p.targetWhy) + ') by ' + esc(day(s.t1)) + (p.Efinal != null ? '; ends ' + fmt(p.Efinal, 1) + ' ft' : '')) +
       kv('Inflow', fmt(p.inflowMean) + ' cfs (' + esc(p.inflowSrc) + ')') +
       kv('Minimum', fmt(p.floor) + ' cfs <span class="hint">' + esc(p.floorSrc || '') + (p.floorNote ? ' · ' + esc(p.floorNote) : '') + minLinks(p.floorSrc) + '</span>') +
       (p.ramp ? kv('Ramp', esc(p.ramp.text) + ruleCite(p.code, p.ramp.srcLinks)) : '') +
@@ -183,7 +185,7 @@
       var op = !!st.open[id];
       return '<tr class="sc3-row' + (op ? ' open' : '') + '" data-sc3-row="' + esc(id) + '" tabindex="0" aria-expanded="' + op + '"><td><span class="light ' + stt.level + '" title="' + esc(stt.label) + '"></span></td>' +
         '<th>' + esc(p.name) + '</th><td class="mono num">' + fmt(p.Q0) + ' → <b class="sc3-sug">' + fmt(p.release24) + '</b></td>' +
-        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="num">' + tempCell(p.code) + '</td><td class="sc3-why">' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
+        '<td class="mono num ' + (d > 0.5 ? 'up' : d < -0.5 ? 'dn' : '') + '">' + signed(d, 0) + '</td><td class="sc3-gc">' + gradeCell(p.code) + '</td><td class="num">' + tempCell(p.code) + '</td><td class="sc3-why"' + (p.targetAssumed ? ' title="' + esc(p.targetWhy) + '"' : '') + '>' + esc(shortWhy(p)) + ((p.reasons || []).length ? ' <span class="sc2-x" title="' + esc(p.reasons.join(' ')) + '">⚠</span>' : '') + act + '</td><td class="sc3-riv">' + riverCell(p, pts) + '</td></tr>' +
         '<tr class="sc3-detail" data-sc3-detail="' + esc(id) + '"' + (op ? '' : ' hidden') + '><td></td><td colspan="7">' + detailHTML(s, p, ck) + '</td></tr>';
     }).join('');
     var h = '<div class="table-scroll sc3-scroll"><table class="ws-table sc3-table"><thead><tr><th class="sc3-l" aria-label="Status"></th><th>Project</th><th class="num">Now → by 24:00 cfs</th><th class="num">Change</th><th title="Latest graded day: H hit · C close · M miss (pool at 24:00 vs the schedule’s expected pool)">Last</th><th class="num" title="Latest day’s water temperature outside its target, °C (+ warm, − cold)">Temp Δ°C</th><th>Why</th><th>River</th></tr></thead><tbody>' + rows + '</tbody></table></div>';

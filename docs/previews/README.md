@@ -947,3 +947,10 @@ ratings, so judge the look, not the numbers.
 - `stale-cells-board-desktop-{before,after}.png`, `stale-cells-board-phone-after.png`, `stale-cells-glance-phone.png`. In the mock, USACE's computed inflow at LOP, GPR and DET stopped 9 h ago.
 - **Board:** an inflow or outflow reading more than 3 h old (the series' own last time) shows its value in grey with a small "9h" badge. The tooltip reads "USACE inflow last posted 01:00 (9 h ago)". Net cfs shows "—", with "No net: …" as the tooltip. These readings are left out of the row's age chip, so the age is shown once.
 - **#/glance:** like data/glance.json, a stale inflow is replaced by the 6-h mass-balance estimate (the pool's storage change + the outflow), marked "est". Without a rating for the estimate (GPR in the mock), the tile shows "— 9h". A stale outflow leaves no net at all.
+
+## Assumed / held schedule targets (claude/ui-target-assumed)
+- `target-assumed-schedule-{desktop,phone}.png` (Green Peter expanded). The mock latest.json gives GPR an assumed target and DET a held IRRM target.
+- **Schedule tab:**
+  - The Why column reads "(assumed)" for a target the schedule assumed, with the reason on hover, and "(IRRM, held)" for an ended published target kept at its last value.
+  - The expanded details tag the target "ASSUMED" (dashed amber), followed by the reason, e.g. "held at its drawdown level until refill (1 Feb) — no published target in force", or "IRRM (last value, held since 2026-11-30)".
+- **Board:** the vs-target tooltip adds one line from the issued schedule, e.g. "· Schedule target 785.0 ft [assumed]: held at its drawdown level …" or "· Schedule target 1,425.0 ft: IRRM (last value, held since 2026-11-30)".

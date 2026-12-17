@@ -217,8 +217,21 @@
   }
   // Board tooltip for the "vs target" cell. Any of the rule curve (r), the pool (el) or the target (gv) can be missing
   // while feeds load or are blocked.
-  function govTip(gv, r, el) {
+  // The issued schedule's target for this dam, when it assumed one or holds an ended published target's last value
+  // (data/schedule/latest.json: targetAssumed / targetWhy "… (last value, held since …)"): one more tooltip line.
+  var SCHED = { doc: null, at: 0 };
+  function schedTarget(code) {
+    if (H.http && Date.now() - SCHED.at > 30 * 60000) { SCHED.at = Date.now(); H.http.fetchJson('data/schedule/latest.json', {}, 15000, 1).then(function (j) { SCHED.doc = j; renderList(); }, function () { /* no line */ }); }
+    var ps = SCHED.doc && SCHED.doc.schedule && SCHED.doc.schedule.projects, x = ps && ps.filter(function (q) { return q.code === code; })[0];
+    if (!x || x.target == null) return '';
+    if (x.targetAssumed) return ' · Schedule target ' + fmt(x.target, 1) + ' ft [assumed]: ' + String(x.targetWhy || '').replace(/^assumed:\s*/, '');
+    if (/held since/.test(x.targetWhy || '')) return ' · Schedule target ' + fmt(x.target, 1) + ' ft: ' + x.targetWhy;
+    return '';
+  }
+  function govTip(gv, r, el, code) {
     if (!gv) return '';
+    var sx = code ? schedTarget(code) : '';
+    if (sx) return govTip(gv, r, el) + sx;
     if (gv.kind === 'target') return 'Pool vs the published ' + gv.label + ' ' + fmt(gv.v, 1) + ' ft today (it supersedes the rule curve' + (r && el ? ', ' + fmt(r.v, 1) + ' ft; pool ' + signed(el.v - r.v, 1) + ' ft vs rule' : r ? ', ' + fmt(r.v, 1) + ' ft' : '') + ')';
     return 'Rule curve ' + fmt((r || gv).v, 1) + ' ft today';
   }
@@ -1942,7 +1955,7 @@
       return listRow(p,
         cell(el ? fmt(el.v, 1) : none, 'hl' + (el && isStale(el.t) ? ' is-stale' : '') + (poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? ' usgs-fill' : ''), poolOf(d) && poolOf(d).usgsFrom && el && el.t >= poolOf(d).usgsFrom ? 'USGS lake gage ' + p.lake + ' at ' + stamp(el.t) + ' (USACE feed behind; its last reading ' + stamp(poolOf(d).cwmsLast) + ')' : '') +
         cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
-          govTip(gv, r, el)) +
+          govTip(gv, r, el, p.code)) +
         rateCell(d && poolOf(d)) +
         flowOldCell((oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))), oi) +

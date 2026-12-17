@@ -2888,3 +2888,4 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .age-b { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 3px; background: #262b31; color: var(--muted); font: 600 9.5px var(--mono); vertical-align: 1px; letter-spacing: 0; }
 .gl-est { margin-left: 4px; font: 600 9.5px var(--mono); color: var(--muted); text-transform: uppercase; }
 .gl-net .age-b { font-size: 10px; }
+.sc3-asm { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px dashed var(--warn); border-radius: 3px; color: var(--warn); font: 600 9.5px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; vertical-align: 1px; cursor: help; }
