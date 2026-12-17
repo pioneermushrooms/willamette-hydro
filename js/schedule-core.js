@@ -143,6 +143,42 @@
     }
     return g;
   }
+  /*
+   * Deep-drawdown season (1 Oct – 31 Jan; refill starts 1 Feb). Owner decision 2026-12-16:
+   * (a) heldPublished: a published (injunction) target that ends — no value at t — keeps its last value from the
+   *     previous HELD_DAYS days while it is below the rule curve, instead of the rule curve taking over;
+   * (b) drawdownHold (an ASSUMPTION, labelled): with no published target in force and the pool more than HOLD_BELOW_FT
+   *     below the rule curve and within HOLD_STORM_FT of its lowest level of the last weeks, the pool is held where it
+   *     is (no refill before 1 Feb) — e.g. Green Peter, whose injunction target has no version in force over the winter.
+   *     After a storm has raised it further, flood storage under the rule curve applies as before.
+   */
+  var HELD_DAYS = 60, HOLD_BELOW_FT = 50, HOLD_STORM_FT = 10;
+  function drawdownSeason(t) { var m = new Date(t - 8 * 3600e3).getUTCMonth() + 1; return m >= 10 || m === 1; }
+  // pubAt: t -> published value | null. -> { v, heldFrom: ms | null } | null.
+  // pool (optional): a storm that has raised the pool more than HOLD_STORM_FT above the held value -> no hold (flood
+  // storage under the rule curve, as before).
+  function heldPublished(pubAt, t, rule, pool) {
+    if (!pubAt || t == null) return null;
+    var v = pubAt(t);
+    if (v != null && isFinite(v)) return { v: v, heldFrom: null };
+    if (!drawdownSeason(t)) return null;
+    for (var k = 1; k <= HELD_DAYS; k++) {
+      var tk = t - k * DAY, w = pubAt(tk);
+      if (w != null && isFinite(w)) return (rule == null || w < rule) && !(pool != null && pool > w + HOLD_STORM_FT) ? { v: w, heldFrom: tk } : null;
+    }
+    return null;
+  }
+  // low: the lowest pool of the last weeks (the drawdown level reached); default the pool now. A pool raised by a storm
+  // goes back down to it (flood water evacuated), never below.
+  function drawdownHold(code, t, rule, published, pool, low) {
+    if (POWER_POOL[code] || published != null || rule == null || pool == null || !isFinite(pool) || !drawdownSeason(t)) return null;
+    var lvl = low != null && isFinite(low) ? Math.min(pool, low) : pool;
+    // A storm that has raised the pool more than HOLD_STORM_FT above that level: flood storage under the rule curve
+    // applies (store, evacuate later), not the hold.
+    if (pool > lvl + HOLD_STORM_FT) return null;
+    return lvl < rule - HOLD_BELOW_FT ? { v: pool, why: 'assumed: held at its drawdown level until refill (1 Feb) — no published target in force' } : null;
+  }
+
   // Distance (ft, >= 0) of a pool from a governing target (from its band when it has one).
   function missFrom(g, pool) {
     if (!g || pool == null) return null;
@@ -175,5 +211,5 @@
   }
 
   return { ORDER: ORDER, FEEDS: FEEDS, CONTROL: CONTROL, doy: doy, quantile: quantile, windowStats: windowStats, hourlyInflow: hourlyInflow,
-    mean: mean, recentMean: recentMean, targetElev: targetElev, governing: governing, missFrom: missFrom, POWER_POOL: POWER_POOL, REFILL_HOLD: REFILL_HOLD, roundFlow: roundFlow, controlPoints: controlPoints };
+    mean: mean, recentMean: recentMean, targetElev: targetElev, governing: governing, missFrom: missFrom, heldPublished: heldPublished, drawdownHold: drawdownHold, drawdownSeason: drawdownSeason, POWER_POOL: POWER_POOL, REFILL_HOLD: REFILL_HOLD, roundFlow: roundFlow, controlPoints: controlPoints };
 });

@@ -87,7 +87,8 @@
       if (!H.levels || !H.layers) return Promise.resolve(null);
       return H.levels.fetchProjectLevels(p.code).then(function (lv) {
         var tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, now) : null, eNov = tg && tNov ? H.levels.pick(lv, tg.id, tNov) : null;
-        return entry ? { label: tg.label, end: H.levels.evalSeasonal(entry, t1), nov: eNov ? H.levels.evalSeasonal(eNov, tNov) : null } : null;
+        var at = tg ? function (tt) { var e = H.levels.pick(lv, tg.id, tt); return e ? H.levels.evalSeasonal(e, tt) : null; } : null;
+        return tg ? { label: tg.label, end: entry ? H.levels.evalSeasonal(entry, t1) : null, nov: eNov ? H.levels.evalSeasonal(eNov, tNov) : null, at: at } : null;
       }, function () { return null; });
     }
     function hist(p) {
@@ -174,10 +175,13 @@
         var pool = H.latest(d.pool || d.elev), lf = liveFlows(H, env.snap, code, now, r[0]), rl = r[1];
         projects[code] = {
           name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
+          poolLow: (function () { var s2 = d.pool || d.elev, m = null; if (s2 && s2.t) for (var i = 0; i < s2.t.length; i++) if (s2.t[i] >= now - 60 * DAY && s2.v[i] != null && (m == null || s2.v[i] < m)) m = s2.v[i]; return m; })(),
           dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
+        // A published drawdown target that has ended keeps its last value in the drawdown season (js/schedule-core.js heldPublished).
+        if (r[2] && r[2].at && C.heldPublished) { var hp = C.heldPublished(r[2].at, t1, projects[code].ruleEnd, pool ? pool.v : null); projects[code].pubEnd = hp ? hp.v : null; projects[code].pubHeldFrom = hp ? hp.heldFrom : null; }
         if (tNov) { var gN = C.governing(code, tNov, rl && rl.t.length ? H.interpolate(rl, tNov) : null, r[2] ? r[2].nov : null, env.mode || 'limit', null); projects[code].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; }
       });
       // Routed mainstem: load js/routing.js parameters first where they are not yet (browser).

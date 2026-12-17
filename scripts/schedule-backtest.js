@@ -187,7 +187,7 @@ function replay(inputs, opts) {
       if (actPool == null || actQ == null) return;
       if (!sim[c] || opts.fromActual) { try { sim[c] = Object.assign({}, sim[c], { S: rt.stor(actPool), Q: actQ }); } catch (e) { return; } }
       let simPool; try { simPool = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, sim[c].S))); } catch (e) { return; }
-      const pubEnd = x.pub ? x.pub.at(t0 + 168 * HOUR) : null;
+      const hpE = x.pub ? C.heldPublished(x.pub.at, t0 + 168 * HOUR, at(x.rule, t0 + 168 * HOUR), simPool) : null, pubEnd = hpE ? hpE.v : null;
       // opts.rainInflow { R (data/poolfc rain fixture), skill (data/poolfc/skill.json) }: the pool forecast's inflow model
       // with the rain as forecast at the time (Open-Meteo previous runs) instead of persistence; storage projects only.
       const ri = opts && opts.rainInflow;
@@ -195,7 +195,8 @@ function replay(inputs, opts) {
       // opts.perfectInflow: the inflow that actually came (hindsight benchmark), as far as the record goes.
       if (opts && opts.perfectInflow && !EN.FEEDS[c]) { const ft = [], fv = []; for (let h = 0; h <= 168; h++) { const v = at(x.inflow, t0 + h * HOUR); if (v != null) { ft.push(t0 + h * HOUR); fv.push(Math.max(0, v)); } } fcRain = ft.length >= 2 ? { t: ft, v: fv, src: 'actual' } : null; }
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
-        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubLabel: x.pub ? x.pub.label : null, hist: null,
+        poolLow: (() => { let m = null; for (let i = 0; i < x.elev.t.length; i++) if (x.elev.t[i] >= t0 - 60 * DAY && x.elev.t[i] <= t0 && (m == null || x.elev.v[i] < m)) m = x.elev.v[i]; return m; })(),
+        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubHeldFrom: hpE ? hpE.heldFrom : null, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
       // Governing target on the coming 1 Nov (conservation season, Apr–Oct): the season budget's floor.
       { const dt = new Date(t0 - 8 * HOUR), m = dt.getUTCMonth(); if (m >= 3 && m <= 9) { const tN = Date.UTC(dt.getUTCFullYear(), 10, 1, 20), gN = C.governing(c, tN, at(x.rule, tN), x.pub ? x.pub.at(tN) : null, 'limit', null); inp.projects[c].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; } }
@@ -270,7 +271,11 @@ function replay(inputs, opts) {
       // scores
       const m = st.monthly[month] || (st.monthly[month] = { n: 0, absErr: 0, simMiss: 0, actMiss: 0 });
       if (actMean != null) { st.days++; st.absErr += Math.abs(sugMean - actMean); st.err += sugMean - actMean; if (Math.abs(sugMean - actMean) <= 0.15 * Math.max(actMean, 100)) st.within++; m.n++; m.absErr += Math.abs(sugMean - actMean); }
-      const actPool = at(x.elev, t0), tgtNow = C.governing(c, t0, at(x.rule, t0), x.pub ? x.pub.at(t0) : null, 'limit', null);
+      // Scored against the same target the engine plans to: a held published target, or the drawdown hold (the pool at 00:00).
+      const ruleT = at(x.rule, t0), hpT = x.pub ? C.heldPublished(x.pub.at, t0, ruleT, at(x.elev, t0)) : null, pubT = hpT ? hpT.v : null;
+      const lowT = (() => { let m = null; for (let i = 0; i < x.elev.t.length; i++) if (x.elev.t[i] >= t0 - 60 * DAY && x.elev.t[i] <= t0 && (m == null || x.elev.v[i] < m)) m = x.elev.v[i]; return m; })();
+      const holdT = opts.drawdownScore !== false ? C.drawdownHold(c, t0, ruleT, pubT, at(x.elev, t0), lowT) : null;
+      const actPool = at(x.elev, t0), tgtNow = C.governing(c, t0, ruleT, holdT ? holdT.v : pubT, 'limit', null);
       if (tgtNow && actPool != null) {
         const sp = inp.projects[c].pool.v, ms = C.missFrom(tgtNow, sp), ma = C.missFrom(tgtNow, actPool);   // simulated pool at 00:00 (before this day's releases)
         st.simMiss += ms; st.actMiss += ma; st.missN++; m.simMiss += ms; m.actMiss += ma;
