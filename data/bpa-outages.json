@@ -1,9 +1,21 @@
 {
- "fetchedAt": "2026-12-17T07:03:06.441Z",
+ "fetchedAt": "2026-12-17T14:09:59.698Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 234,
+ "rowsParsed": 249,
  "errors": [],
  "items": [
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Danebo-Prairie (EWEB) 115kV line",
+   "kv": 115,
+   "out": "2026-12-16T15:55:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Maintenance",
+   "district": "EUG",
+   "id": "236417"
+  },
   {
    "table": "Transmission Line Interruptions",
    "name": "Jefferson-Westmoreland 115kV line",
