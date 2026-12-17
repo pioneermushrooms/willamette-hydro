@@ -185,7 +185,9 @@
     // Governing target (js/schedule-core.js governing): lower of rule curve and published target; Dexter / Big Cliff
     // hold inside their power pool; Cougar's summer refill only to the temperature tower's level (WFOP).
     // Deep-drawdown season without a published target in force: hold the pool (an assumption, labelled).
-    var hold = inp.mode !== 'rule' && C.drawdownHold ? C.drawdownHold(code, t1, p.ruleEnd, p.pubEnd, p.pool.v, p.poolLow) : null;
+    // Only where a deep-drawdown program is in force (a published injunction / IRRM target version for the date):
+    // before it (e.g. 2015–2022 at Green Peter) a low pool is a drought or other operation, and refill applies.
+    var hold = inp.mode !== 'rule' && C.drawdownHold && p.drawdownProgram ? C.drawdownHold(code, t1, p.ruleEnd, p.pubEnd, p.pool.v, p.poolLow) : null;
     var tgt = C.governing(code, t1, p.ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
     row.target = tgt.v; row.targetBand = tgt.band || null;

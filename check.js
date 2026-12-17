@@ -1646,7 +1646,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const g = C.drawdownHold('GPR', dec20, 922, null, 785), gApr = C.drawdownHold('GPR', Date.UTC(2027, 3, 1, 20), 922, null, 785), gNear = C.drawdownHold('GPR', dec20, 922, null, 900);
   const rat = { xs: [700, 1100], ys: [0, 400000] }, t0 = Date.UTC(2026, 11, 17, 8);
   const s = EN.build({ t0, hours: 72, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag', gauges: { salem: { name: 'Salem', now: 30000, action: 90000 }, albany: { name: 'Albany', now: 30000, action: 90000 } },
-    projects: { GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 785, t: t0 }, Q0: 2000, inflowMean: 2000, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null } } });
+    projects: { GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 785, t: t0 }, Q0: 2000, inflowMean: 2000, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null, drawdownProgram: true } } });
   const gp = s.projects.filter((p) => p.code === 'GPR')[0];
   check(h && h.v === 750 && h.heldFrom != null && hMar === null && g && g.v === 785 && /assumed/.test(g.why) && gApr === null && gNear === null &&
     gp.target === 785 && gp.targetAssumed && /assumed/.test(gp.targetWhy) && gp.release24 >= 1500 && gp.reasons.some((r) => /assumed/.test(r)),

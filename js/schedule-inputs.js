@@ -88,7 +88,7 @@
       return H.levels.fetchProjectLevels(p.code).then(function (lv) {
         var tg = lv ? H.layers.targetFor(p.code, lv) : null, entry = tg ? H.levels.pick(lv, tg.id, now) : null, eNov = tg && tNov ? H.levels.pick(lv, tg.id, tNov) : null;
         var at = tg ? function (tt) { var e = H.levels.pick(lv, tg.id, tt); return e ? H.levels.evalSeasonal(e, tt) : null; } : null;
-        return tg ? { label: tg.label, end: entry ? H.levels.evalSeasonal(entry, t1) : null, nov: eNov ? H.levels.evalSeasonal(eNov, tNov) : null, at: at } : null;
+        return tg ? { label: tg.label, end: entry ? H.levels.evalSeasonal(entry, t1) : null, nov: eNov ? H.levels.evalSeasonal(eNov, tNov) : null, at: at, inForce: !!entry } : null;
       }, function () { return null; });
     }
     function hist(p) {
@@ -181,6 +181,7 @@
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
         // A published drawdown target that has ended keeps its last value in the drawdown season (js/schedule-core.js heldPublished).
+        projects[code].drawdownProgram = !!(r[2] && r[2].inForce);
         if (r[2] && r[2].at && C.heldPublished) { var hp = C.heldPublished(r[2].at, t1, projects[code].ruleEnd, pool ? pool.v : null); projects[code].pubEnd = hp ? hp.v : null; projects[code].pubHeldFrom = hp ? hp.heldFrom : null; }
         if (tNov) { var gN = C.governing(code, tNov, rl && rl.t.length ? H.interpolate(rl, tNov) : null, r[2] ? r[2].nov : null, env.mode || 'limit', null); projects[code].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; }
       });
