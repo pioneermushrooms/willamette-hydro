@@ -2957,7 +2957,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
   const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
   const keys = (o) => Object.keys(o).join();
-  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule,nws' && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,outflow,net,netTypical,t,muted' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
+  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule,nws' && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
     g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
     g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
     Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&
@@ -3018,20 +3018,21 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(flat.msgs.length === 1 && /^In stuck at 640 cfs\nSince \d\d:\d\d PT\nGage or data error\?\n\d\d:\d\d PT$/.test(flat.msgs[0].message), 'sudden: an inflow unchanged for 12 h is flagged as stuck — got ' + (flat.msgs[0] && flat.msgs[0].message));
   // missing data: one message for all projects out (a USACE outage), only when seen on 2 consecutive runs, sent once;
   // a quiet "data back" note when it returns; the hourly computed inflows get 6 h (USACE posts them ~1–4 h late)
-  const stale = q15((i) => 500 + (i % 5), N - 17), codes = ['HCR', 'LOP', 'CGR', 'DET'], ins = {}, rels = {}; codes.forEach((c) => { ins[c] = stale; rels[c] = rel; });
+  const stale = q15((i) => 500 + (i % 5), N - 17), codes = ['HCR', 'LOP', 'CGR', 'DET'], ins = {}, rels = {}; codes.forEach((c) => { ins[c] = stale; rels[c] = q15(() => 400, N - 17); });   // the whole feed stale
   const cfgG = AL.normalize({ defaults: { release: { on: false }, gage: { on: true } }, rain: { basins: {} } }).cfg;
   const o0 = AL.evaluate({ release: rels, inflow: ins }, {}, cfgG, end + 60e3, nm), o1 = AL.evaluate({ release: rels, inflow: ins }, o0.state, cfgG, end + Q + 60e3, nm), o2 = AL.evaluate({ release: rels, inflow: ins }, o1.state, cfgG, end + 2 * Q + 60e3, nm);
   const fresh = {}; codes.forEach((c) => { fresh[c] = q15((i) => 500 + (i % 5), N + 3); });
   const o3 = AL.evaluate({ release: rels, inflow: fresh }, o2.state, cfgG, end + 3 * Q + 60e3, nm), bk = o3.msgs.find((m) => m.key === 'gapback');
   const once = AL.evaluate({ release: rels, inflow: fresh }, o0.state, cfgG, end + Q + 60e3, nm);
-  check(!o0.msgs.length && o1.msgs.length === 1 && o1.msgs[0].key === 'gap' && o1.msgs[0].title === 'USACE data · stalled' && /^No inflow: CGR, DET, HCR, LOP\nLast reading \d\d:\d\d PT\n4\.\d h ago\n\d\d:\d\d PT$/.test(o1.msgs[0].message) &&
-    !o2.msgs.length && o3.state.gap.codes.length === 0 && bk && bk.priority === 2 && /^Inflow back: CGR, DET, HCR, LOP\nLatest reading \d\d:\d\d PT\nBack after \d+ min\n/.test(bk.message) && !once.msgs.length,
+  check(!o0.msgs.length && o1.msgs.length === 1 && o1.msgs[0].key === 'gap' && o1.msgs[0].title === 'USACE data · stalled' && /^No data: CGR, DET, HCR, LOP\nLast reading \d\d:\d\d PT\n4\.\d h ago\n\d\d:\d\d PT$/.test(o1.msgs[0].message) &&
+    !o2.msgs.length && o3.state.gap.codes.length === 0 && bk && bk.priority === 2 && /^Data back: CGR, DET, HCR, LOP\nLatest reading \d\d:\d\d PT\nBack after \d+ min\n/.test(bk.message) && !once.msgs.length,
     'sudden: missing inflow at several projects is one "data stalled" message once seen on 2 runs, sent once, then a quiet "data back" note; a gap that clears after one run sends nothing — got ' + (o1.msgs[0] && JSON.stringify(o1.msgs[0].message)));
   const hrly = (hoursOld) => { const t = [], v = []; for (let k = 30; k >= hoursOld; k--) { t.push(end - k * HR); v.push(800 + (k % 3)); } return { t, v }; };
-  const lop5 = (n) => { let st = {}, m = []; for (let k = 0; k < n; k++) { const r = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: hrly(5) } }, st, cfgG, end + k * Q, nm); st = r.state; m = m.concat(r.msgs); } return m; };
-  const lop7 = (n) => { let st = {}, m = []; for (let k = 0; k < n; k++) { const r = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: hrly(7) } }, st, cfgG, end + k * Q, nm); st = r.state; m = m.concat(r.msgs); } return m; };
-  check(AS.stepMin(hrly(5)) === 60 && !lop5(3).length && lop7(3).length === 1 && lop7(3)[0].title === 'Lookout Point · no inflow data' && AS.GAP_RUNS === 2,
-    'sudden: an hourly computed inflow (Lookout Point) 5 h behind is normal USACE lag, not a gap; 7 h behind is');
+  const runs = (o, relS, elS, n) => { let st = {}, m = []; for (let k = 0; k < n; k++) { const r = AL.evaluate({ release: { LOP: relS }, inflow: { LOP: hrly(o) }, elev: elS ? { LOP: elS } : {} }, st, cfgG, end + k * Q, nm); st = r.state; m = m.concat(r.msgs); } return m; };
+  const relOld = hrly(8), lop5 = runs(5, relOld, null, 3), lop7 = runs(7, relOld, null, 3), lopFresh = runs(9, rel, q15(() => 760.2, N), 3);
+  const old = AL.evaluate({ release: { LOP: rel }, inflow: { LOP: hrly(9) } }, { gap: { codes: ['LOP'], pending: { LOP: 3 }, since: { LOP: end - HR } } }, cfgG, end, nm);
+  check(AS.stepMin(hrly(5)) === 60 && !lop5.length && lop7.length === 1 && lop7[0].title === 'Lookout Point · no USACE data' && AS.GAP_RUNS === 2 && !lopFresh.length && !old.msgs.length && old.state.gap.v === 2 && !old.state.gap.codes.length,
+    'sudden: missing data = nothing new from the dam: an hourly computed inflow 5 h behind is normal lag, 7 h with the release stale too is a gap; USACE\'s inflow computation stalled 9 h while pool and release keep coming is not (LOP 2026-12-16); old gap state clears silently');
   // steep-rise trigger (off by default): ≥ cfs / 2 within 1 h fires before the baseline test passes; not from a
   // negative reading (a gage recovering); with releaseFilter, not after a release step of that size in the last 2 h
   const cfgT = (o) => AL.normalize({ defaults: { release: { on: false }, surge: Object.assign({ on: true, cfs: 600 }, o) }, rain: { basins: {} } }).cfg;
