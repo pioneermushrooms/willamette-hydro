@@ -65,6 +65,14 @@
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
+  // Flood-storage evacuation pace: USACE releases from flood storage at what the channels below carry without damage,
+  // over days to weeks, not to the rule curve within a week. EVAC is the 90th percentile of the daily release
+  // whenever the pool was more than 10 ft above its rule curve, Oct–Apr 2015–2026 (scorecard inputs); the plan does
+  // not release above it unless the pool would otherwise rise above full pool (FULL, top of conservation).
+  // Dexter and Big Cliff pass their upstream dam's release; they have no cap of their own.
+  var EVAC = { HCR: 4800, LOP: 9900, FAL: 3500, COT: 1850, DOR: 3800, CGR: 3000, BLU: 2100, FRN: 2900, GPR: 5200, DET: 7000, FOS: 9400 };
+  var REFILL_AHEAD_D = 21;
+  var FULL = { HCR: 1541, LOP: 926, FAL: 830, COT: 790, DOR: 832, CGR: 1690, BLU: 1350, FRN: 373.5, GPR: 1010, DET: 1563.5, FOS: 637 };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
   // Long Tom (FRN) joins above Albany; the Santiam (Big Cliff, Foster) joins between Albany and Salem.
   // lag: approximate travel time (hours) from each project's release to the point, from river distance at
@@ -188,10 +196,19 @@
     // Only where a deep-drawdown program is in force (a published injunction / IRRM target version for the date):
     // before it (e.g. 2015–2022 at Green Peter) a low pool is a drought or other operation, and refill applies.
     var hold = inp.mode !== 'rule' && C.drawdownHold && p.drawdownProgram ? C.drawdownHold(code, t1, p.ruleEnd, p.pubEnd, p.pool.v, p.poolLow) : null;
-    var tgt = C.governing(code, t1, p.ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
+    // Refill season: where the rule curve keeps rising after the window (p.ruleAhead, its value REFILL_AHEAD_D days
+    // later), water already above the rule curve counts toward refill: the pool is not drawn below where it is now,
+    // up to that later value.
+    var ruleEnd = p.ruleEnd;
+    if (inp.mode !== 'rule' && ruleEnd != null && p.ruleAhead != null && p.ruleAhead > ruleEnd + 0.5 && p.pool.v > ruleEnd) {
+      ruleEnd = Math.min(p.pool.v, p.ruleAhead);
+      row.refillAhead = { from: p.ruleEnd, to: ruleEnd, ahead: p.ruleAhead };
+    }
+    var tgt = C.governing(code, t1, ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
     row.target = tgt.v; row.targetBand = tgt.band || null;
     row.targetWhy = tgt.band || /WFOP/.test(tgt.why) ? tgt.why : tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
+    if (row.refillAhead && row.targetWhy === 'rule curve') { row.targetWhy = 'rule curve (refill: kept above the window’s end value)'; row.reasons.push('Refill season: water above the rule curve is kept toward refill (target ' + fmt(row.refillAhead.to) + ' ft, not the ' + fmt(row.refillAhead.from) + ' ft rule-curve value at the window’s end).'); }
     if (hold) { row.targetWhy = hold.why; row.targetAssumed = true; row.reasons.push('Target ' + fmt(hold.v) + ' ft ' + hold.why + ' (the rule curve, ' + fmt(p.ruleEnd) + ' ft, would refill now).'); }
     else if (p.pubHeldFrom != null && row.targetWhy === (p.pubLabel || 'published target')) row.targetWhy += ' (last value, held since ' + new Date(p.pubHeldFrom - 8 * HOUR).toISOString().slice(0, 10) + ')';
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
@@ -228,15 +245,20 @@
     if (up && up.out) {
       var local = localInflow(p, inp.projects[uc], t0);
       row.local = local;
-      inflow = up.out.map(function (q) { return q + local; });
-      src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
+      // In a storm Foster's local inflow recedes like a project's own (C.hourlyInflow), toward the same share of its base.
+      // Not at the re-regulating dams (Dexter, Big Cliff): they hold a narrow power pool day to day, and the next day's
+      // local inflow is closer to the last 24 h than to a recession.
+      var lb = code === 'FOS' && p.inflowBase != null && p.inflowMean > 0 ? local * Math.min(1, p.inflowBase / p.inflowMean) : null;
+      var lh = C.hourlyInflow(null, local, t0, n, lb).series;
+      inflow = up.out.map(function (q, h) { return q + lh[Math.min(h, lh.length - 1)]; });
+      src = up.name + '’s schedule + ' + fmt(local) + ' cfs local' + (lb != null && local > 2 * lb ? ', receding (storm)' : '');
     } else {
       // The pool forecast's inflow where given (js/poolfc.js inflowSeries, p.fcRain: NWRFC where its case is switched on,
       // else recession + forecast rain + melt); else the NWRFC series; else the last 24 h held.
       var useRain = p.fcRain && p.fcRain.t && p.fcRain.t.length >= 2;
-      var hi = C.hourlyInflow(useRain ? p.fcRain : p.fc, p.inflowMean, t0, n);
+      var hi = C.hourlyInflow(useRain ? p.fcRain : p.fc, p.inflowMean, t0, n, p.inflowBase);
       inflow = hi.series;
-      src = useRain ? (p.fcRain.src === 'nwrfc' ? 'NWRFC forecast (pool-forecast model)' : 'rain outlook (inflow model)') : hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
+      src = useRain ? (p.fcRain.src === 'nwrfc' ? 'NWRFC forecast (pool-forecast model)' : 'rain outlook (inflow model)') : hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : hi.source === 'recession' ? 'last 24 h, receding (storm; no forecast)' : 'last 24 h (no forecast)';
     }
     if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
     row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);
@@ -244,9 +266,32 @@
     // Seasonal maximum (WFOP 2026: Foster, Cougar): kept unless the pool would then end above its target.
     var cap = MF.projectMax ? MF.projectMax(code, t0) : null, Qcap = cap && cap.cfs > row.floor && (Qmax == null || cap.cfs < Qmax) ? cap.cfs : null;
     try {
-      var planWith = function (qx) { return D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
-      var r = planWith(Qcap != null ? Qcap : Qmax);
-      if (Qcap != null) {
+      var planWith = function (qx, st) { return D.plan({ rating: rt, S0: S0, St: st != null ? st : St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
+      // Flood-storage evacuation at USACE's pace (EVAC), lifted only when the pool would rise above full pool.
+      var Qev = inp.mode !== 'rule' && inp.floodPace !== false && EVAC[code] && EVAC[code] > row.floor ? EVAC[code] : null;
+      if (Qev != null && ((Qcap != null && Qcap <= Qev) || (Qcap == null && Qmax != null && Qmax <= Qev))) Qev = null;
+      var r = null;
+      if (Qev != null) {
+        var rEv = planWith(Qev);
+        if (rEv.status === 'infeasible-max') {
+          var eEv = simulate(rt, S0, inflow, rEv.schedule.map(function (x) { return x.O; })).E, top = Math.max.apply(null, eEv);
+          if (FULL[code] == null || top <= FULL[code]) {
+            r = rEv;
+            row.evac = { cfs: Qev, end: Math.round(eEv[eEv.length - 1] * 10) / 10 };
+            row.reasons.push('Flood storage released at up to ' + fmt(Qev) + ' cfs (USACE’s usual pace): the pool ends the window at ' + fmt(row.evac.end) + ' ft, above its ' + fmt(tgt.v) + ' ft target.');
+          } else {
+            // Would rise above full pool even so: release more, but only what brings it back to full pool, not to the rule curve.
+            var Sfull = null; try { Sfull = stAt(rt, FULL[code]); } catch (e) { Sfull = null; }
+            if (Sfull != null && Sfull > St) {
+              r = planWith(Qcap != null && Qcap > Qev ? Qcap : Qmax, Sfull);
+              row.evac = { cfs: null, end: FULL[code], full: true };
+              row.reasons.push('Flood storage: the pool would rise above full pool (' + fmt(FULL[code]) + ' ft) at USACE’s usual ' + fmt(Qev) + ' cfs, so the release is raised to hold it there.');
+            }
+          }
+        } else r = rEv;
+      }
+      if (!r) r = planWith(Qcap != null ? Qcap : Qmax);
+      if (Qcap != null && !row.evac) {
         row.cap = { cfs: cap.cfs, src: cap.src, srcLinks: cap.srcLinks, kept: r.status !== 'infeasible-max' };
         if (!row.cap.kept) {
           r = planWith(Qmax);
@@ -627,5 +672,5 @@
     return { need: false, why: null, dev: dev };
   }
 
-  return { reissueCheck: reissueCheck, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
+  return { reissueCheck: reissueCheck, EVAC: EVAC, FULL: FULL, REFILL_AHEAD_D: REFILL_AHEAD_D, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
 });

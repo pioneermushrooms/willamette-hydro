@@ -84,7 +84,8 @@
     }
     // 1 Nov of the conservation season (Apr–Oct; null otherwise): the mainstem season budget's floor (seasonEnd).
     var tNov = (function () { var d = new Date(t0 - 8 * HOUR), m = d.getUTCMonth(); return m >= 3 && m <= 9 ? Date.UTC(d.getUTCFullYear(), 10, 1, 20) : null; })();
-    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, Math.max(t1, tNov || 0) + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
+    var tAhead = t1 + ((E && E.REFILL_AHEAD_D) || 21) * DAY;
+    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, Math.max(tAhead, tNov || 0) + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
     function target(p) {
       if (!H.levels || !H.layers) return Promise.resolve(null);
       return H.levels.fetchProjectLevels(p.code).then(function (lv) {
@@ -178,8 +179,8 @@
         projects[code] = {
           name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
           poolLow: (function () { var s2 = d.pool || d.elev, m = null; if (s2 && s2.t) for (var i = 0; i < s2.t.length; i++) if (s2.t[i] >= now - 60 * DAY && s2.v[i] != null && (m == null || s2.v[i] < m)) m = s2.v[i]; return m; })(),
-          dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
-          ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
+          dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, inflowBase: lf.inStale ? null : C.inflowBase(d.inflow, t0), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
+          ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null, ruleAhead: rl && rl.t.length && rl.t[rl.t.length - 1] >= tAhead ? H.interpolate(rl, tAhead) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
         // A published drawdown target that has ended keeps its last value in the drawdown season (js/schedule-core.js heldPublished).

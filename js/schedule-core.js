@@ -77,9 +77,15 @@
    * its first value before it starts, its last value after it ends), else `fallback` (cfs).
    * -> { series: [n + 1 values], fcHours: hours covered by the forecast, source: 'forecast'|'mixed'|'recent' }
    */
-  function hourlyInflow(fc, fallback, t0, n) {
+  // No forecast: the last 24 h held, except in a storm (the last 24 h more than RECEDE_X times the lowest daily mean of
+  // the 7 days before, base): then a recession toward that base, time constant RECEDE_K h. Holding a storm day for a
+  // week overstates the inflow and drives early flood releases. Scored on 2015–2026 Oct–Apr storm days (10 storage
+  // projects): 7-day inflow error 1,237 cfs held (+516 bias) vs 898 cfs (−343) receding.
+  var RECEDE_X = 2, RECEDE_K = 120;
+  function hourlyInflow(fc, fallback, t0, n, base) {
     var out = [], cover = 0;
     var has = fc && fc.t && fc.t.length >= 2;
+    var recede = !has && fallback != null && base != null && base >= 0 && fallback > RECEDE_X * base;
     for (var h = 0; h <= n; h++) {
       var t = t0 + h * HOUR, v = null;
       if (has) {
@@ -90,11 +96,26 @@
         }
         if (t <= fc.t[fc.t.length - 1]) cover = h;
       }
-      if (v == null) v = fallback;
+      if (v == null) v = recede ? base + (fallback - base) * Math.exp(-(h + 0.5) / RECEDE_K) : fallback;
       out.push(v == null ? null : Math.max(0, v));
     }
-    var src = !has ? 'recent' : cover >= n ? 'forecast' : 'mixed';
+    var src = !has ? (recede ? 'recession' : 'recent') : cover >= n ? 'forecast' : 'mixed';
     return { series: out, fcHours: has ? cover : 0, source: src };
+  }
+
+  // Lowest daily mean of a series { t, v } over the 7 days before t0 (at least 2 full days of data), or null: the base a
+  // storm recedes toward (hourlyInflow).
+  function inflowBase(s, t0) {
+    if (!s || !s.t || !s.t.length) return null;
+    var lo = null, k = 0, i0 = 0, i1 = s.t.length, a0 = t0 - 7 * DAY;
+    while (i0 < i1) { var mid = (i0 + i1) >> 1; if (s.t[mid] < a0) i0 = mid + 1; else i1 = mid; }
+    for (var d = 7; d >= 1; d--) {
+      var a = t0 - d * DAY, b = a + DAY, sum = 0, n = 0;
+      for (var i = i0; i < s.t.length && s.t[i] < b; i++) if (s.t[i] >= a && s.v[i] != null && isFinite(s.v[i])) { sum += s.v[i]; n++; }
+      i0 = i;
+      if (n >= 4) { var m = Math.max(0, sum / n); lo = lo == null ? m : Math.min(lo, m); k++; }
+    }
+    return k >= 2 ? lo : null;
   }
 
   function mean(a) { var s = 0, k = 0; a.forEach(function (x) { if (x != null && isFinite(x)) { s += x; k++; } }); return k ? s / k : null; }
@@ -210,6 +231,6 @@
     });
   }
 
-  return { ORDER: ORDER, FEEDS: FEEDS, CONTROL: CONTROL, doy: doy, quantile: quantile, windowStats: windowStats, hourlyInflow: hourlyInflow,
+  return { ORDER: ORDER, FEEDS: FEEDS, CONTROL: CONTROL, doy: doy, quantile: quantile, windowStats: windowStats, hourlyInflow: hourlyInflow, inflowBase: inflowBase,
     mean: mean, recentMean: recentMean, targetElev: targetElev, governing: governing, missFrom: missFrom, heldPublished: heldPublished, drawdownHold: drawdownHold, drawdownSeason: drawdownSeason, POWER_POOL: POWER_POOL, REFILL_HOLD: REFILL_HOLD, roundFlow: roundFlow, controlPoints: controlPoints };
 });

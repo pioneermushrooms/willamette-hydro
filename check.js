@@ -1653,6 +1653,29 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'drawdown season: an ended published target keeps its last value (Lookout Point 750 ft after 15 Dec, not in March); with none in force a pool far below the rule curve is held (Green Peter 785 ft, labelled assumed) and the plan passes the inflow (' + gp.release24 + ' cfs) instead of refilling');
 }
 
+// ---- Flood storage at USACE's pace (js/schedule-engine.js EVAC / FULL, refill ahead; js/schedule-core.js storm recession) ----
+{
+  const C = require('./js/schedule-core.js'), EN = require('./js/schedule-engine.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 20, 8);
+  // No forecast: a storm day (20,000 cfs vs a 2,000 cfs base) recedes; an ordinary day is held.
+  const st = C.hourlyInflow(null, 20000, t0, 168, 2000), calm = C.hourlyInflow(null, 3000, t0, 168, 2000);
+  const ser = (a, n, f) => { const t = [], v = []; for (let h = 0; h < n; h++) { t.push(a + h * HR); v.push(f(h)); } return { t, v }; };
+  const base = C.inflowBase(ser(t0 - 7 * 24 * HR, 7 * 24, (h) => (h < 48 ? 1500 : 4000)), t0);
+  check(st.source === 'recession' && st.series[0] < 20000 && st.series[168] < 6500 && st.series[168] > 2000 && calm.source === 'recent' && calm.series[168] === 3000 && base === 1500,
+    'storm inflow without a forecast recedes toward the 7-day low (20,000 → ' + Math.round(st.series[168]) + ' cfs in a week); an ordinary day is held; base = lowest daily mean of the last 7 days');
+  // Green Peter in a storm: 900 ft (rule curve 922), 12,000 cfs in for a week. USACE stores it and releases at its pace.
+  const rat = { xs: [700, 1100], ys: [0, 800000] };
+  const mk = (pool, inflow, extra) => EN.build(Object.assign({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
+    projects: { GPR: Object.assign({ name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
+  const g = mk(900, 12000), gHigh = mk(1005, 12000), gOff = mk(900, 12000, { inp: { floodPace: false } });
+  const mx = (p) => Math.max.apply(null, p.profile);
+  check(mx(g) <= EN.EVAC.GPR && g.reasons.some((r) => /USACE’s usual pace/.test(r)) && mx(gHigh) > EN.EVAC.GPR && mx(gOff) > EN.EVAC.GPR,
+    'flood storage: Green Peter in a storm releases at most ' + EN.EVAC.GPR + ' cfs (USACE’s pace; ' + Math.round(mx(g)) + ' cfs), storing the rest above its rule curve; lifted near full pool (' + Math.round(mx(gHigh)) + ' cfs) and with floodPace off (' + Math.round(mx(gOff)) + ' cfs)');
+  // Refill season: rule curve 900 ft at the window's end but 930 ft three weeks later; the pool at 915 ft is kept, not drawn to 900.
+  const f = mk(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mk(915, 2000, { ruleEnd: 900 });
+  check(f.target === 915 && /refill/.test(f.targetWhy) && fNo.target === 900 && mx(f) < mx(fNo),
+    'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');
+}
+
 // ---- Stale USACE CBT feeds (js/schedule-inputs.js liveFlows): a frozen release / inflow is not taken as current ----
 {
   const Hd = require('./js/data.js'); Hd.scheduleCore = require('./js/schedule-core.js'); Hd.scheduleEngine = require('./js/schedule-engine.js'); Hd.drawdown = require('./js/drawdown.js');

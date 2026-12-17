@@ -179,7 +179,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodPace: opts.floodPace !== false };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -194,10 +194,10 @@ function replay(inputs, opts) {
       let fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
       // opts.perfectInflow: the inflow that actually came (hindsight benchmark), as far as the record goes.
       if (opts && opts.perfectInflow && !EN.FEEDS[c]) { const ft = [], fv = []; for (let h = 0; h <= 168; h++) { const v = at(x.inflow, t0 + h * HOUR); if (v != null) { ft.push(t0 + h * HOUR); fv.push(Math.max(0, v)); } } fcRain = ft.length >= 2 ? { t: ft, v: fv, src: 'actual' } : null; }
-      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
+      inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), inflowBase: opts.recede === false ? null : C.inflowBase(x.inflow, t0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         drawdownProgram: !!(x.pub && x.pub.inForce(t0)),
         poolLow: (() => { let m = null; for (let i = 0; i < x.elev.t.length; i++) if (x.elev.t[i] >= t0 - 60 * DAY && x.elev.t[i] <= t0 && (m == null || x.elev.v[i] < m)) m = x.elev.v[i]; return m; })(),
-        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), pubEnd: pubEnd, pubHeldFrom: hpE ? hpE.heldFrom : null, pubLabel: x.pub ? x.pub.label : null, hist: null,
+        ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), ruleAhead: opts.refillAhead === false ? null : at(x.rule, t0 + 168 * HOUR + EN.REFILL_AHEAD_D * DAY), pubEnd: pubEnd, pubHeldFrom: hpE ? hpE.heldFrom : null, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
       // Governing target on the coming 1 Nov (conservation season, Apr–Oct): the season budget's floor.
       { const dt = new Date(t0 - 8 * HOUR), m = dt.getUTCMonth(); if (m >= 3 && m <= 9) { const tN = Date.UTC(dt.getUTCFullYear(), 10, 1, 20), gN = C.governing(c, tN, at(x.rule, tN), x.pub ? x.pub.at(tN) : null, 'limit', null); inp.projects[c].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; } }
