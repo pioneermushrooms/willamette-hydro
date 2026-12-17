@@ -942,3 +942,8 @@ ratings, so judge the look, not the numbers.
   - "Copy script" now copies inside the tap; the text is fetched in advance because iOS refuses clipboard writes after an await. If the copy is refused, the script appears in a box to select and copy.
   - Alternative to copy / paste: the raw script file (raw.githubusercontent) → Share → Scriptable.
   - The script now checks the HTTP status and shows the failing file and reason on the widget (e.g. "glance.json: HTTP 404"). It has a compact small size and takes the 72 h rain from the same model file in every size. It refreshes every 15 min, or 5 min after an error.
+
+## Stale inflow / outflow cells (claude/ui-stale-cells)
+- `stale-cells-board-desktop-{before,after}.png`, `stale-cells-board-phone-after.png`, `stale-cells-glance-phone.png`. In the mock, USACE's computed inflow at LOP, GPR and DET stopped 9 h ago.
+- **Board:** an inflow or outflow reading more than 3 h old (the series' own last time) shows its value in grey with a small "9h" badge. The tooltip reads "USACE inflow last posted 01:00 (9 h ago)". Net cfs shows "—", with "No net: …" as the tooltip. These readings are left out of the row's age chip, so the age is shown once.
+- **#/glance:** like data/glance.json, a stale inflow is replaced by the 6-h mass-balance estimate (the pool's storage change + the outflow), marked "est". Without a rating for the estimate (GPR in the mock), the tile shows "— 9h". A stale outflow leaves no net at all.

@@ -63,7 +63,9 @@
     return '<a class="gl-dam' + (muted ? ' muted' : '') + (d.stale ? ' stale' : '') + '" href="#/overview/' + esc(d.id) + '" title="' + esc(d.name + ' · ' + d.statusLabel + (d.gov ? ' · vs ' + d.gov : '') + (muted ? ' · alerts off' : '')) + '">' +
       '<span class="gl-dh"><b>' + esc(d.code) + '</b><i class="gl-dot ' + esc(d.status) + '"></i></span>' +
       '<span class="gl-dev">' + (d.dev == null ? '—' : signed(d.dev, 1)) + '<small>ft</small></span>' +
-      '<span class="gl-net">' + (d.net == null ? '—' : d.netLv ? '<span class="net-chip ' + (d.net > 0 ? 'nf' : 'nd') + d.netLv + '">' + signed(d.net, 0) + '</span>' : signed(d.net, 0)) + '</span></a>';
+      '<span class="gl-net"' + (d.old ? ' title="' + esc(d.old.text + (d.netEst ? ' · net from the pool’s storage change + outflow (6 h)' : '')) + '"' : '') + '>' +
+        (d.net == null ? '—' : d.netLv ? '<span class="net-chip ' + (d.net > 0 ? 'nf' : 'nd') + d.netLv + '">' + signed(d.net, 0) + '</span>' : signed(d.net, 0)) +
+        (d.netEst ? '<small class="gl-est">est</small>' : d.old ? '<span class="age-b">' + Math.floor(d.old.h) + 'h</span>' : '') + '</span></a>';
   }
   function gaugeTile(g) {
     return '<a class="gl-g lv' + g.lv + '" href="#/overview' + (g.id ? '/' + esc(g.id) : '') + '" title="' + esc(g.name + (g.line ? ' · ' + g.line : '')) + '"><span>' + esc(g.name) + '</span><b>' + flowK(g.flow) + '</b></a>';

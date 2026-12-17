@@ -1936,6 +1936,7 @@
     if (state.snap) { loadOest(); loadTempTargets(); }
     setHTML($('#res-list'), H.boardProjects().map(function (p) {
       var d = projData(p), el = d && H.latest(poolOf(d)), r = d && H.ruleToday(d.rule), out = d && H.latest(outOf(d)), inn0 = d && H.latest(d.inflow), sm = smoothInflow(p, d), inn = sm || inn0;
+      var oi = flowOld(inn0, 'inflow'), oo = flowOld(out, 'outflow');
       var gv = d && govTarget(p), dev = el && gv ? el.v - gv.v : null, st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null;
       var tip = p.name + (el ? ' · pool ' + fmt(el.v, 1) + ' ft' : '') + (pf ? ' · ' + (pf.below ? 'below conservation pool' : fmt(pf.clamped, 1) + ' % full') : '') + (r ? ' · rule curve ' + fmt(r.v, 1) + ' ft' : '');
       return listRow(p,
@@ -1943,11 +1944,11 @@
         cell(dev == null ? none : signed(dev, 1) + (gv.kind === 'target' ? '<span class="unit gov-t">' + esc(govShort(gv).replace(/ tgt$/, '').replace(/^injunction$/, 'INJ').toUpperCase()) + '</span>' : ''), dev == null ? '' : dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'off' : '',
           govTip(gv, r, el)) +
         rateCell(d && poolOf(d)) +
-        (oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
-          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))) +
-        (oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
-          cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')) +
-        netCell(inn, out, sm && sm.note, p.code) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, inn, out]));
+        flowOldCell((oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
+          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))), oi) +
+        flowOldCell((oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
+          cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')), oo) +
+        netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -2052,6 +2053,21 @@
   }
 
   function netLimit() { return H.events && H.events.netLimit ? H.events.netLimit() : 500; }
+  // A USACE inflow / outflow reading more than 3 h old (its computation or feed stalled): the cell is greyed with its
+  // age ("9h") and the tooltip says when it was last posted; Net is left blank. { h, text } or null.
+  var FLOW_OLD_H = 3;
+  function flowOld(l, what) {
+    if (!l || l.t == null) return null;
+    var h = (Date.now() - l.t) / HOUR;
+    return h > FLOW_OLD_H ? { h: h, text: 'USACE ' + what + ' last posted ' + fmtHM(l.t) + ' (' + fmt(Math.floor(h), 0) + ' h ago)' } : null;
+  }
+  function fmtHM(t) { return fmtClock.format(t).replace(/^24/, '00').slice(0, 5); }
+  // the cell's own markup, greyed, with the age badge and the "last posted" tooltip
+  function flowOldCell(html, o) {
+    if (!o) return html;
+    return html.replace(/^<span class="ws-v mono([^"]*)"(?: title="[^"]*")?>/, function (m, c) { return '<span class="ws-v mono' + c.replace(/ ?is-stale/, '') + ' flow-old" title="' + esc(o.text) + '">'; })
+      .replace(/<\/span>$/, '<span class="age-b">' + Math.floor(o.h) + 'h</span></span>');
+  }
   // Net = inflow − outflow (+ filling, − drafting) on a chip graded by size: blue filling, red drafting, plain near zero.
   // Size is relative to the dam's typical inflow (geometric mean of its p1–p99, data/geo/flowrange.json), on a log
   // scale, so a small dam's big swing reads as strongly as a large dam's. Old readings stay plain.
@@ -2068,8 +2084,9 @@
     var f = Math.log(1 + a / (0.05 * S)) / Math.log(41);      // full strength at twice the typical inflow
     return f < 0.35 ? 1 : f < 0.5 ? 2 : f < 0.65 ? 3 : f < 0.8 ? 4 : 5;
   }
-  function netCell(inn, out, note, code) {
+  function netCell(inn, out, note, code, old) {
     if (!inn || !out) return cell('<span class="na">—</span>');
+    if (old) return cell('—', 'flow-old', 'No net: ' + old.text);
     var n = inn.v - out.v, old = isStale(inn.t) || isStale(out.t), lim = netLimit(), S = netScale(code), lv = old ? 0 : netLevel(n, S);
     var cls = old ? 'is-stale' : '';
     return cell(lv ? '<span class="net-chip ' + (n > 0 ? 'nf' : 'nd') + lv + '">' + signed(n, 0) + '</span>' : signed(n, 0), cls,
@@ -4048,9 +4065,13 @@
     var newest = 0, seen = function (l) { if (l && l.t > newest) newest = l.t; return l; }, lmemo = {};
     var dams = (H.boardProjects ? H.boardProjects() : H.projects).map(function (p) {
       var d = projData(p), el = seen(d && H.latest(poolOf(d))), gv = d && govTarget(p), out = seen(d && H.latest(outOf(d))), sm = d && smoothInflow(p, d), inn = sm || (d && H.latest(d.inflow));
-      var net = inn && out ? inn.v - out.v : null, st = statusOf(p);
+      // USACE inflow over 3 h old: the 6-h mass-balance estimate (as data/glance.json); old outflow: no net at all
+      var oi = flowOld(d && H.latest(d.inflow), 'inflow'), oo = flowOld(out, 'outflow'), est = null;
+      if (oi && !oo && out && H.inflowSmooth && H.inflowSmooth.massBalance) { var rt = roRating(p.code); if (rt && rt.xs) est = H.inflowSmooth.massBalance(outOf(d), poolOf(d), rt, Date.now(), 6); }
+      var net = oo ? null : oi ? (est != null ? est - out.v : null) : inn && out ? inn.v - out.v : null, st = statusOf(p), old = oo || oi;
       return { id: p.id, code: p.code, name: p.name, pool: el ? el.v : null, dev: el && gv ? el.v - gv.v : null, gov: gv ? (gv.kind === 'target' ? govShort(gv) : 'rule') : null,
-        out: out ? out.v : null, net: net, netLv: net == null ? 0 : netLevel(net, netScale(p.code)), status: st.level, statusLabel: st.label, stale: !!(el && isStale(el.t)) };
+        out: out ? out.v : null, net: net, netEst: !!(oi && est != null && !oo), netLv: net == null ? 0 : netLevel(net, netScale(p.code)), status: st.level, statusLabel: st.label, stale: !!(el && isStale(el.t)),
+        old: old ? { h: Math.max(oi ? oi.h : 0, oo ? oo.h : 0), text: [oi && oi.text, oo && oo.text].filter(Boolean).join(' · ') } : null };
     });
     var gauges = glanceGauges().map(function (k) {
       var e = H.stations.filter(function (x) { return x.site === k; })[0], g = geoGaugeNow(k), L = geoLevel(k, lmemo);

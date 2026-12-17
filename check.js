@@ -608,8 +608,8 @@ console.log('map dams');
   const H0 = require('./js/data.js'), dams = H0.projects.filter((p) => /Re-regulating/.test(p.purpose || '')).map((p) => p.code).sort().join();
   check(dams === 'BCL,DEX', 'map: the re-regulating dams (smaller glyph) are Big Cliff and Dexter');
   const rl = appM.slice(appM.indexOf('  function renderList()'), appM.indexOf('  function netLimit()'));
-  check(/rowAge\(\[el, inn, out\]\)/.test(rl) && /rowAge\(\[l\]\)/.test(rl) && !/ageChip\(/.test(rl) && /\.ws-name \.row-age \{/.test(cssM),
-    'board: one age chip per stale row (after the name), none inside the number cells; stale cells stay purple');
+  check(/rowAge\(\[el, oi \? null : inn, oo \? null : out\]\)/.test(rl) && /rowAge\(\[l\]\)/.test(rl) && !/ageChip\(/.test(rl) && /\.ws-name \.row-age \{/.test(cssM),
+    'board: one age chip per stale row (after the name), none inside the number cells (an inflow / outflow over 3 h old carries its own short age instead, and is left out of the row chip); stale cells stay purple');
   // Label boxes (approx. 6.4 px per character at 10.5 px mono, 9 px tall above the baseline) must not overlap each
   // other or sit on a dam glyph (±11 px around the dam).
   const allN = H0.projects.concat(H0.stations).filter((e) => e.map), box = (e) => {
@@ -3522,7 +3522,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Board: Net cfs chip graded by size relative to the dam's typical inflow ----
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  const lv = new Function(app.slice(app.indexOf('  function netLevel(n, S)'), app.indexOf('  function netCell(inn, out, note, code)')) + '\nreturn netLevel;')();
+  const lv = new Function(app.slice(app.indexOf('  function netLevel(n, S)'), app.indexOf('  function netCell(inn, out, note, code, old)')) + '\nreturn netLevel;')();
   check(lv(10, 1000) === 0 && lv(29, 1000) === 0 && lv(40, 1000) >= 1 && lv(2000, 1000) === 5 && lv(-2000, 1000) === 5 && lv(300, 300) > lv(300, 3000) && [50, 100, 200, 400, 800, 1600].map((n) => lv(n, 1000)).every((v, i, a) => !i || v >= a[i - 1]) &&
     /'<span class="net-chip ' \+ \(n > 0 \? 'nf' : 'nd'\) \+ lv \+ '">'/.test(app) && /NET_FR\.r\['in:' \+ code\]/.test(app) && /\.net-chip\.nf5 \{/.test(css) && /\.net-chip\.nd5 \{/.test(css) && !/net-up' : 'net-dn'/.test(app),
     'board: Net cfs on a chip, blue filling / red drafting, five steps by |net| on a log scale relative to the dam\'s typical inflow (geometric mean of its p1–p99 inflow), plain near zero and when old');
@@ -3595,6 +3595,20 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /r\.response && r\.response\.statusCode/.test(scr) && /file \+ ': HTTP ' \+ code/.test(scr) && /if \(fam === 'small'\) return small\(/.test(scr) && /presentSmall\(\)/.test(scr) && /presentMedium\(\)/.test(scr) &&
     /w\.refreshAfterDate = new Date/.test(scr) && /'at ' \+ STEP \+ ': ' \+ String\(\(e && e\.message\) \|\| e\)/.test(scr) && /console\.error\(e\)/.test(scr) && /function section\(w, name, fn\)/.test(scr) && !/toLocale/.test(scr),
     'iPhone widget: 7 explicit numbered steps (copy, rename, test run, add, pick the script, when interacting, wait), the script copied inside the tap (else shown to copy by hand), a raw-file Share → Scriptable alternative; the script names the failing file and HTTP status, has a small size, and sets its refresh');
+}
+
+// ---- Board / glance: USACE inflow or outflow over 3 h old ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), gl = fs.readFileSync(path.join(__dirname, 'js', 'views', 'glance.js'), 'utf8');
+  const src = app.slice(app.indexOf('  var FLOW_OLD_H = 3;'), app.indexOf('  // Net = inflow − outflow (+ filling, − drafting) on a chip'));
+  const HOUR = 3600e3, now = Date.now(), fmtClock = { format: () => '01:00:00' };
+  const fn = new Function('HOUR', 'fmtClock', 'fmt', 'esc', src + '\nreturn { old: flowOld, cell: flowOldCell };')(HOUR, fmtClock, (v) => String(v), (x) => x);
+  const o = fn.old({ t: now - 9.2 * HOUR, v: 1 }, 'inflow');
+  check(fn.old({ t: now - 2.9 * HOUR }, 'inflow') === null && o && o.text === 'USACE inflow last posted 01:00 (9 h ago)' &&
+    fn.cell('<span class="ws-v mono is-stale" title="x">2,439</span>', o) === '<span class="ws-v mono flow-old" title="USACE inflow last posted 01:00 (9 h ago)">2,439<span class="age-b">9h</span></span>' &&
+    /if \(old\) return cell\('—', 'flow-old', 'No net: ' \+ old\.text\);/.test(app) && /netCell\(inn, out, sm && sm\.note, p\.code, oi \|\| oo\)/.test(app) &&
+    /H\.inflowSmooth\.massBalance\(outOf\(d\), poolOf\(d\), rt, Date\.now\(\), 6\)/.test(app) && /<small class="gl-est">est<\/small>/.test(gl) && /class="age-b">' \+ Math\.floor\(d\.old\.h\)/.test(gl),
+    'stale flows: an inflow / outflow over 3 h old is greyed with its age ("9h") and "USACE inflow last posted 01:00 (9 h ago)", Net blank with why; on #/glance the 6-h mass-balance estimate marked "est", else "—" and the age');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
@@ -3816,7 +3830,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), docs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8'), IS = require('./js/inflowsmooth.js');
   check(JSON.stringify(Object.keys(IS.BEST).sort()) === '["BCL","DOR"]' && /sm = smoothInflow\(p, d\), inn = sm \|\| inn0;/.test(app) && /S\.best\(p\.code, \{ inflow: d\.inflow, out: outOf\(d\), elev: poolOf\(d\) \}, rt, now - 6 \* HOUR, now\)/.test(app) &&
-    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note, p\.code\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
+    /note: 'smoothed \(' \+ m\.hours \+ '-h ' \+ \(m\.method === 'median' \? 'median' : 'mass balance'\) \+ '\)'/.test(app) && /netCell\(inn, out, sm && sm\.note, p\.code, oi \|\| oo\)/.test(app) && /if \(H\.inflowSmooth && H\.inflowSmooth\.BEST\[code\]\) renderList\(\);/.test(app) &&
     /Negative summer inflow at Fern Ridge and Cottage Grove is real, not an error: lake evaporation and withdrawals then exceed what flows in\./.test(docs),
     'inflow: the board\'s inflow and net at Big Cliff (12-h median) and Dorena (6-h mass balance) use the smoothed series, tooltip "smoothed (…)" with the latest reading; Docs explains negative summer inflow at Fern Ridge / Cottage Grove');
 }
