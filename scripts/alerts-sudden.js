@@ -29,6 +29,10 @@ const STORM_HOURS = 6;
 const GAP_RUNS = 2;   // a missing-data gap must be seen on this many consecutive runs before it is sent
 const F = require('./ntfy-format.js');
 // Median spacing of a series' last readings, minutes (15 for the 15-min series, 60 for the hourly computed inflows).
+// Is anything from the dam current: its pool or its release reading within lim? Pure.
+function feedFresh(inputs, code, now, lim) {
+  return ['elev', 'release'].some((k) => { const s = inputs[k] && inputs[k][code]; return s && s.t && s.t.length && now - s.t[s.t.length - 1] < lim; });
+}
 function stepMin(s) {
   const d = []; for (let i = Math.max(1, s.t.length - 8); i < s.t.length; i++) d.push(s.t[i] - s.t[i - 1]);
   return d.length ? median(d) / 60e3 : 15;
@@ -174,9 +178,12 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
       const f = flatRun(inS, eg.flatHours);
       if (f && !st.flat) { parts.push({ what: 'inflow', lines: ['In stuck at ' + F.minus(f.v) + ' cfs', 'Since ' + F.time(f.since)] }); st.flat = true; }
       else if (!f) st.flat = false;
-      const last = inS.t[inS.t.length - 1], hourly = stepMin(inS) >= 50;
-      if (now - last >= (hourly ? eg.gapHoursHourly : eg.gapHours) * HOUR) gaps.push({ code, last });
-    } else if (inS && inS.t) gaps.push({ code, last: null });   // fetched, nothing in the window
+      // Missing data = nothing new from the dam at all: inflow AND pool AND outflow stale. USACE's computed inflow alone
+      // stalls now and then (LOP / GPR / DET overnight 2026-12-16) while the pool and release keep coming; that is
+      // not a feed failure (the page and data/glance.json show an estimate from pool + outflow meanwhile).
+      const last = inS.t[inS.t.length - 1], hourly = stepMin(inS) >= 50, lim = (hourly ? eg.gapHoursHourly : eg.gapHours) * HOUR;
+      if (now - last >= lim && !feedFresh(inputs, code, now, lim)) gaps.push({ code, last });
+    } else if (inS && inS.t && !feedFresh(inputs, code, now, eg.gapHours * HOUR)) gaps.push({ code, last: null });   // fetched, nothing in the window
     state[key] = st;
     if (parts.length) msgs.push({ key, kind: 'gage', title: F.title(nm(code), parts[0].what + ' suspect'), message: F.body([].concat(...parts.map((x) => x.lines), ['Gage or data error?', F.time(now)])), click: link(code), tags: ['grey_question'], priority: 3 });
   });
@@ -188,7 +195,8 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
   });
   // Missing inflow (USACE posts late now and then: a gap must last GAP_RUNS runs, past gapHours, or gapHoursHourly for
   // the hourly series): one message for all dams newly out; a quiet "data back" note when an alerted dam's data returns.
-  const G = Object.assign({ codes: [], pending: {}, since: {} }, state.gap), outNow = {}, msgsGap = [];
+  // state from before 2026-12-16 counted inflow-only stalls: start over silently (no "data back" for those)
+  const G = Object.assign({ codes: [], pending: {}, since: {} }, state.gap && state.gap.v === 2 ? state.gap : {}), outNow = {}, msgsGap = [];
   gaps.forEach((g) => { outNow[g.code] = g; });
   const pending = {}; Object.keys(outNow).forEach((c) => { pending[c] = (G.pending[c] || 0) + 1; });
   const fresh = Object.keys(outNow).filter((c) => pending[c] >= GAP_RUNS && G.codes.indexOf(c) < 0).sort().map((c) => outNow[c]);
@@ -196,23 +204,23 @@ function evaluate(inputs, state, now, eff, nm, link, hhmm) {
   if (fresh.length) {
     const lastT = fresh.map((g) => g.last).filter((x) => x != null), newest = lastT.length ? Math.max.apply(null, lastT) : null;
     const many = fresh.length >= 3, names = fresh.map((g) => many ? g.code : nm(g.code));
-    msgsGap.push({ key: 'gap', kind: 'gage', title: many ? 'USACE data · stalled' : F.title(fresh.length === 1 ? nm(fresh[0].code) : 'USACE data', 'no inflow data'),
-      message: F.body([].concat(fresh.length > 1 ? F.wrap('No inflow: ', names) : [], newest != null ? ['Last reading ' + F.time(newest), F.dur(now - newest) + ' ago'] : ['No reading in 30 h'], [F.time(now)])),
+    msgsGap.push({ key: 'gap', kind: 'gage', title: many ? 'USACE data · stalled' : F.title(fresh.length === 1 ? nm(fresh[0].code) : 'USACE data', 'no USACE data'),
+      message: F.body([].concat(fresh.length > 1 ? F.wrap('No data: ', names) : [], newest != null ? ['Last reading ' + F.time(newest), F.dur(now - newest) + ' ago'] : ['No reading in 30 h'], [F.time(now)])),
       click: link(fresh[0].code), tags: ['grey_question'], priority: 2 });
   }
   if (back.length) {
     const many = back.length >= 3, lastOf = (c) => { const s = inputs.inflow && inputs.inflow[c]; return s && s.t && s.t.length ? s.t[s.t.length - 1] : null; };
     const t0 = Math.min.apply(null, back.map((c) => G.since[c] || now)), lt = back.map(lastOf).filter((x) => x != null);
     msgsGap.push({ key: 'gapback', kind: 'gage', title: back.length === 1 ? F.title(nm(back[0]), 'data back') : 'USACE data · back',
-      message: F.body([].concat(back.length > 1 ? F.wrap('Inflow back: ', many ? back : back.map(nm)) : [], lt.length ? ['Latest reading ' + F.time(Math.max.apply(null, lt))] : [], ['Back after ' + F.dur(now - t0)], [F.time(now)])),
+      message: F.body([].concat(back.length > 1 ? F.wrap('Data back: ', many ? back : back.map(nm)) : [], lt.length ? ['Latest reading ' + F.time(Math.max.apply(null, lt))] : [], ['Back after ' + F.dur(now - t0)], [F.time(now)])),
       click: link(back[0]), tags: ['white_check_mark'], priority: 2 });
     state.gapback = { at: now, codes: back };
   }
   const codesNow = G.codes.filter((c) => outNow[c]).concat(fresh.map((g) => g.code)).sort(), since = {};
   codesNow.forEach((c) => { since[c] = G.since[c] || now; });
-  state.gap = { codes: codesNow, pending, since, at: fresh.length ? now : G.at || now };
+  state.gap = { v: 2, codes: codesNow, pending, since, at: fresh.length ? now : G.at || now };
   msgs.push(...msgsGap);
   return msgs;
 }
 
-module.exports = { stepMin, GAP_RUNS, releaseStep, STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };
+module.exports = { feedFresh, stepMin, GAP_RUNS, releaseStep, STORM_HOURS, UPSTREAM, median, at, meanOver, localSeries, baseline, surgeStep, negStep, flatRun, evaluate };

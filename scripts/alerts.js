@@ -377,7 +377,7 @@ async function gather(H, cfg, now) {
   }
   // data/glance.json shows every dam: inflow and pool also where no alert needs them (muted dams).
   for (const p of H.projects) {
-    if (!inputs.inflow[p.code]) await one('inflow', p.code, p.series.inflow, 4);
+    if (!inputs.inflow[p.code]) await one('inflow', p.code, p.series.inflow, 30);   // 30 h: the last value and its time even when USACE's computation stalls
     if (!inputs.elev[p.code]) await one('elev', p.code, p.series.elev, 7);
   }
   // The feeding dam's release, for the local inflow below it (scripts/alerts-sudden.js UPSTREAM).
@@ -502,7 +502,8 @@ async function main() {
       ((sched && sched.projects) || []).forEach((p) => { if (p.target != null) targets[p.code] = p.target; });
       H.stations.forEach((st) => { const f = inputs.flood && inputs.flood[st.id]; if (f && f.thresholds) thresholds[st.site] = f.thresholds; });
       H.projects.forEach((p) => { muted[p.code] = PTYPES.every((t) => !eff(cfg, t, p.code).on); });
-      const g = G.build({ now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
+      const ratings = {}; H.projects.forEach((p) => { try { ratings[p.code] = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', require('../js/ref.js').ratingFile(p.code + '.Elev-Forebay;Stor.Standard.CENWP')), 'utf8')).data; } catch (e) { /* no storage rating: no estimate */ } });
+      const g = G.build({ ratings, now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
         nws: await require('../js/hazards.js').load().then((h) => h.alerts || [], () => []),   // cached from the events bridge's load this run
         targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched });
       const out = JSON.stringify(g);
