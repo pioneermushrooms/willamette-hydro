@@ -177,9 +177,9 @@
  "rain:McKenzie": {
   "active": true,
   "at": 1797472833956,
-  "upAt": 1797508832660,
-  "next24": 0.05,
-  "next72": 3.18
+  "upAt": 1797537634699,
+  "next24": 0.59,
+  "next72": 3.98
  },
  "rain:Middle Fork Willamette": {
   "active": true,
