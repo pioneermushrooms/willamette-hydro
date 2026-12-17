@@ -184,8 +184,9 @@
  "rain:Middle Fork Willamette": {
   "active": true,
   "at": 1797516032906,
-  "next24": 0.05,
-  "next72": 2.03
+  "upAt": 1797541235088,
+  "next24": 0.2,
+  "next72": 3.18
  },
  "rain:North Santiam": {
   "active": false,
