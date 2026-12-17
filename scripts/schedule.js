@@ -201,7 +201,9 @@ async function check(stdout) {
   const liveBy = {};
   H.projects.forEach((p) => {
     const d = snap.projects[p.id] || {};
-    liveBy[p.code] = { pool: H.latest(d.pool || d.elev), Q0: (H.latest(d.outNow || d.out) || {}).v };
+    // A frozen USACE release feed is not taken as the release now (js/schedule-inputs.js liveFlows).
+    const lf = IN.liveFlows(H, snap, p.code, now, null);
+    liveBy[p.code] = { pool: H.latest(d.pool || d.elev), Q0: lf.Q0, stale: lf.note };
   });
   const c = H.scheduleEngine.check(doc.schedule, liveBy, now);
   // What must change: re-plan from now to the same end of window.

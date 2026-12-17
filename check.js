@@ -1636,6 +1636,41 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'basin-wide schedule (default: routed, priority standard, Lookout Point strict): July shortfalls at Albany supplied by other dams with a reason each (' + Array.from(new Set(sup.map((x) => x.code))).join(', ') + '), none from Lookout Point below its target; the live job and the explore defaults agree');
 }
 
+// ---- Deep-drawdown season targets (js/schedule-core.js heldPublished / drawdownHold; owner 2026-12-16) ----
+{
+  const C = require('./js/schedule-core.js'), EN = require('./js/schedule-engine.js'), D1 = 864e5;
+  const dec20 = Date.UTC(2026, 11, 20, 20), endDec15 = Date.UTC(2026, 11, 15, 8);
+  // Lookout Point: published 750 ft to 15 Dec, nothing after -> held at 750 ft (below its 825 ft rule curve).
+  const pubAt = (t) => (t < endDec15 ? 750 : null), h = C.heldPublished(pubAt, dec20, 825), hMar = C.heldPublished(pubAt, Date.UTC(2027, 2, 1, 20), 825);
+  // Green Peter: no published target, pool 785 ft vs a 922 ft rule curve -> held at 785 (assumed); not in April; not near the rule.
+  const g = C.drawdownHold('GPR', dec20, 922, null, 785), gApr = C.drawdownHold('GPR', Date.UTC(2027, 3, 1, 20), 922, null, 785), gNear = C.drawdownHold('GPR', dec20, 922, null, 900);
+  const rat = { xs: [700, 1100], ys: [0, 400000] }, t0 = Date.UTC(2026, 11, 17, 8);
+  const s = EN.build({ t0, hours: 72, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'flag', gauges: { salem: { name: 'Salem', now: 30000, action: 90000 }, albany: { name: 'Albany', now: 30000, action: 90000 } },
+    projects: { GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 785, t: t0 }, Q0: 2000, inflowMean: 2000, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null, drawdownProgram: true } } });
+  const gp = s.projects.filter((p) => p.code === 'GPR')[0];
+  check(h && h.v === 750 && h.heldFrom != null && hMar === null && g && g.v === 785 && /assumed/.test(g.why) && gApr === null && gNear === null &&
+    gp.target === 785 && gp.targetAssumed && /assumed/.test(gp.targetWhy) && gp.release24 >= 1500 && gp.reasons.some((r) => /assumed/.test(r)),
+    'drawdown season: an ended published target keeps its last value (Lookout Point 750 ft after 15 Dec, not in March); with none in force a pool far below the rule curve is held (Green Peter 785 ft, labelled assumed) and the plan passes the inflow (' + gp.release24 + ' cfs) instead of refilling');
+}
+
+// ---- Stale USACE CBT feeds (js/schedule-inputs.js liveFlows): a frozen release / inflow is not taken as current ----
+{
+  const Hd = require('./js/data.js'); Hd.scheduleCore = require('./js/schedule-core.js'); Hd.scheduleEngine = require('./js/schedule-engine.js'); Hd.drawdown = require('./js/drawdown.js');
+  const IN = require('./js/schedule-inputs.js'), HR = 3600e3, now = Date.UTC(2026, 11, 16, 20), gp = Hd.projects.find((p) => p.code === 'GPR'), fo = Hd.projects.find((p) => p.code === 'FOS');
+  const ser = (a, b, f) => { const t = [], v = []; for (let x = a; x <= b; x += HR) { t.push(x); v.push(f(x)); } return { t, v }; };
+  const stopped = now - 12 * HR;
+  // Green Peter's CBT release / inflow stopped 12 h ago at 1,000 cfs; Foster (USGS-continued) was 1,300 before and is 1,800 now; the pool rose.
+  const snap = { projects: {} };
+  snap.projects[gp.id] = { out: ser(now - 48 * HR, stopped, () => 1000), inflow: ser(now - 48 * HR, stopped, () => 900), pool: ser(now - 48 * HR, now, (x) => 900 + Math.max(0, x - stopped) / HR * 0.05) };
+  snap.projects[fo.id] = { out: ser(now - 48 * HR, now, (x) => (x <= stopped ? 1300 : 1800)) };
+  const rating = { xs: [700, 1100], ys: [0, 400000] };
+  const lf = IN.liveFlows(Hd, snap, 'GPR', now, rating);
+  check(lf.stale && lf.Q0 === 1500 && /stopped 12 h ago/.test(lf.note) && lf.inflowMean > 1500 && lf.inStale,
+    'stale USACE feed: Green Peter’s release 12 h frozen at 1,000 cfs is estimated from Foster now (1,800) less the 300 cfs difference before (' + lf.Q0 + ' cfs); inflow from the pool’s rise since (' + lf.inflowMean + ' cfs); noted');
+  const fresh = IN.liveFlows(Hd, { projects: { [fo.id]: snap.projects[fo.id] } }, 'FOS', now, null);
+  check(!fresh.stale && fresh.Q0 === 1800 && fresh.note === null, 'fresh feed: release / inflow used as they are, no note');
+}
+
 // ---- Schedule job due (scripts/schedule-due.js: the alerts workflow starts schedule.yml when GitHub's cron is late) ----
 {
   const SD = require('./scripts/schedule-due.js'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdue-'));

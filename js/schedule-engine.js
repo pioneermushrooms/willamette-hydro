@@ -159,7 +159,7 @@
   }
 
   function planProject(code, p, inp, done) {
-    var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: [] };
+    var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: p.dataNote ? [p.dataNote] : [] };
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
     row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
@@ -184,10 +184,16 @@
     } : null;
     // Governing target (js/schedule-core.js governing): lower of rule curve and published target; Dexter / Big Cliff
     // hold inside their power pool; Cougar's summer refill only to the temperature tower's level (WFOP).
-    var tgt = C.governing(code, t1, p.ruleEnd, p.pubEnd, inp.mode, p.pool.v);
+    // Deep-drawdown season without a published target in force: hold the pool (an assumption, labelled).
+    // Only where a deep-drawdown program is in force (a published injunction / IRRM target version for the date):
+    // before it (e.g. 2015–2022 at Green Peter) a low pool is a drought or other operation, and refill applies.
+    var hold = inp.mode !== 'rule' && C.drawdownHold && p.drawdownProgram ? C.drawdownHold(code, t1, p.ruleEnd, p.pubEnd, p.pool.v, p.poolLow) : null;
+    var tgt = C.governing(code, t1, p.ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
     row.target = tgt.v; row.targetBand = tgt.band || null;
     row.targetWhy = tgt.band || /WFOP/.test(tgt.why) ? tgt.why : tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
+    if (hold) { row.targetWhy = hold.why; row.targetAssumed = true; row.reasons.push('Target ' + fmt(hold.v) + ' ft ' + hold.why + ' (the rule curve, ' + fmt(p.ruleEnd) + ' ft, would refill now).'); }
+    else if (p.pubHeldFrom != null && row.targetWhy === (p.pubLabel || 'published target')) row.targetWhy += ' (last value, held since ' + new Date(p.pubHeldFrom - 8 * HOUR).toISOString().slice(0, 10) + ')';
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
     var S0, St;
     try { S0 = rt.stor(p.pool.v); St = rt.stor(tgt.v); } catch (e) { row.error = e.message; return row; }
@@ -508,7 +514,7 @@
       var reached = Math.abs(r.Efinal - r.target) <= 0.3;
       if (!reached) r.reasons.push(r.Efinal > r.target ? 'Ends ' + (r.Efinal - r.target).toFixed(1) + ' ft above target: ' + (r.out[r.out.length - 1] <= r.floor + 1 ? 'inflow is too low to draft further while holding the minimum release' : 'release limited') + '.' : 'Ends ' + (r.target - r.Efinal).toFixed(1) + ' ft below target' + (r.out[24] <= r.floor + 1 ? ': already at the minimum release (' + fmt(r.floor) + ' cfs), inflow too low to fill' : r.basin > 0 ? ': releasing extra water for the river downstream' : '') + '.');
       out.projects.push({
-        code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
+        code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, targetAssumed: !!r.targetAssumed, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
         basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
