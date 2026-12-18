@@ -3019,7 +3019,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const arc = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'forecast-archive', 'controlpoints.json'), 'utf8')), ids = CP.POINTS.map((x) => x[0]);
   const okPoint = (p) => p && !p.error && p.issued > 0 && p.t.length >= 8 && p.t.length === p.stage.length && p.t.length === p.flow.length && p.t.every((t, i) => !i || t > p.t[i - 1]) &&
     p.units.flow === 'cfs' && p.thresholds && ['action', 'minor', 'moderate', 'major'].every((k) => p.thresholds[k] && p.thresholds[k].stage > 0);
-  check(ids.length === 8 && ids.every((id) => okPoint(c.points[id])) && c.points['14183000'].thresholds.action.flow === 16500 && c.points['14189000'].thresholds.action.flow === 42000 &&
+  check(ids.length === 8 && ids.every((id) => okPoint(c.points[id])) && Object.keys(c.ids).sort().join() === 'albany,goshen,harrisburg,jasper,jefferson,mehama,salem,vida' && Object.keys(c.ids).every((k) => c.points[c.ids[k]].id === k) && c.points['14183000'].thresholds.action.flow === 16500 && c.points['14189000'].thresholds.action.flow === 42000 &&
     ids.every((id) => arc.points[id] && arc.points[id].length >= 1 && arc.points[id][0].issued === c.points[id].issued) && /controlpoints\.js/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8')),
     'controlpoints: NWS stage + flow forecasts (epoch-ms steps) and action / minor / moderate / major thresholds at Jasper, Goshen, Vida, Harrisburg, Albany, Salem, Jefferson, Mehama (Mehama 16,500 / Jefferson 42,000 cfs action), archived per issuance, run by alerts.yml');
   const meta = { lid: 'XXXO3', usgsId: '14191000', flood: { stageUnits: 'ft', categories: { action: { stage: 21.2, flow: 91 } } } };

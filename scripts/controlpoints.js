@@ -4,7 +4,7 @@
  * thresholds. Run by .github/workflows/alerts.yml every 15 min; files are written only when an issuance changes.
  *
  *   data/forecast/controlpoints.json
- *     { src, fetched (ISO), points: { "<USGS site>": { name, lid, issued (ms), units: { stage: 'ft', flow: 'cfs' },
+ *     { src, fetched (ISO), ids: { <schedule point id>: "<USGS site>" }, points: { "<USGS site>": { id (schedule point id), name, lid, issued (ms), units: { stage: 'ft', flow: 'cfs' },
  *       thresholds: { action|minor|moderate|major: { stage, flow } } | null, t: [ms], stage: [ft|null], flow: [cfs|null],
  *       error? } } }
  *   data/forecast-archive/controlpoints.json
@@ -17,10 +17,10 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 
-const POINTS = [   // [USGS site, name, NWS location id]
-  ['14152000', 'Middle Fork at Jasper', 'JASO3'], ['14157500', 'Coast Fork near Goshen', 'GOSO3'], ['14162500', 'McKenzie near Vida', 'VIDO3'],
-  ['14166000', 'Willamette at Harrisburg', 'HARO3'], ['14174000', 'Willamette at Albany', 'ALBO3'], ['14191000', 'Willamette at Salem', 'SLMO3'],
-  ['14189000', 'Santiam at Jefferson', 'JFFO3'], ['14183000', 'North Santiam at Mehama', 'MEHO3']
+const POINTS = [   // [USGS site, name, NWS location id, schedule id (js/schedule-engine.js POINTS)]
+  ['14152000', 'Middle Fork at Jasper', 'JASO3', 'jasper'], ['14157500', 'Coast Fork near Goshen', 'GOSO3', 'goshen'], ['14162500', 'McKenzie near Vida', 'VIDO3', 'vida'],
+  ['14166000', 'Willamette at Harrisburg', 'HARO3', 'harrisburg'], ['14174000', 'Willamette at Albany', 'ALBO3', 'albany'], ['14191000', 'Willamette at Salem', 'SLMO3', 'salem'],
+  ['14189000', 'Santiam at Jefferson', 'JFFO3', 'jefferson'], ['14183000', 'North Santiam at Mehama', 'MEHO3', 'mehama']
 ];
 const KEEP = 40;   // issuances kept per point in the archive (~10 days at 4 a day)
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'data', 'forecast', 'controlpoints.json'), ARC = path.join(ROOT, 'data', 'forecast-archive', 'controlpoints.json');
@@ -51,7 +51,7 @@ if (require.main === module) (async () => {
   const H = require('../js/data.js'), N = require('../js/nwps.js');
   const rd = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
   const prev = rd(OUT), points = {};
-  for (const [site, name, lid] of POINTS) {
+  for (const [site, name, lid, id] of POINTS) {
     try {
       const meta = await H.http.fetchJson(N.BASE + lid, {}, 20000, 3);
       let fc = null; try { fc = await H.http.fetchJson(N.BASE + lid + '/stageflow/forecast', {}, 20000, 3); } catch (e) { /* no forecast: thresholds only */ }
@@ -59,13 +59,15 @@ if (require.main === module) (async () => {
     } catch (e) { points[site] = { name, lid, error: e.message }; }
     // keep the last good forecast when this run failed
     if (points[site].error && prev && prev.points && prev.points[site] && !prev.points[site].error) points[site] = Object.assign({}, prev.points[site], { error: points[site].error });
+    points[site].id = id;
     const p = points[site]; console.log(site, lid, p.error ? 'error: ' + p.error : 'issued ' + (p.issued ? new Date(p.issued).toISOString() : 'none') + ', ' + p.t.length + ' steps, thresholds ' + (p.thresholds ? 'yes' : 'no'));
   }
   const issuesOf = (o) => JSON.stringify(Object.keys((o && o.points) || {}).sort().map((k) => [k, o.points[k].issued, o.points[k].error || null]));
   const changed = issuesOf({ points }) !== issuesOf(prev);
   if (changed) {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
-    fs.writeFileSync(OUT, JSON.stringify({ src: 'NWS / NWPS (api.water.noaa.gov) stage + flow forecasts and flood thresholds, schedule control points (scripts/controlpoints.js)', fetched: new Date().toISOString(), points }) + '\n');
+    const ids = {}; POINTS.forEach((x) => { ids[x[3]] = x[0]; });
+    fs.writeFileSync(OUT, JSON.stringify({ src: 'NWS / NWPS (api.water.noaa.gov) stage + flow forecasts and flood thresholds, schedule control points (scripts/controlpoints.js)', fetched: new Date().toISOString(), ids, points }) + '\n');
   }
   const a = archive(rd(ARC), points);
   if (a.added) { fs.mkdirSync(path.dirname(ARC), { recursive: true }); fs.writeFileSync(ARC, JSON.stringify(a.arc) + '\n'); }
