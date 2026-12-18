@@ -3013,6 +3013,23 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'glance.json: rewritten only when something besides the run time changed, and committed with the alert state');
 }
 
+// ---- NWS forecasts at the schedule control points (data/forecast/controlpoints.json, scripts/controlpoints.js) ----
+{
+  const CP = require('./scripts/controlpoints.js'), N = require('./js/nwps.js'), c = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'forecast', 'controlpoints.json'), 'utf8'));
+  const arc = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'forecast-archive', 'controlpoints.json'), 'utf8')), ids = CP.POINTS.map((x) => x[0]);
+  const okPoint = (p) => p && !p.error && p.issued > 0 && p.t.length >= 8 && p.t.length === p.stage.length && p.t.length === p.flow.length && p.t.every((t, i) => !i || t > p.t[i - 1]) &&
+    p.units.flow === 'cfs' && p.thresholds && ['action', 'minor', 'moderate', 'major'].every((k) => p.thresholds[k] && p.thresholds[k].stage > 0);
+  check(ids.length === 8 && ids.every((id) => okPoint(c.points[id])) && Object.keys(c.ids).sort().join() === 'albany,goshen,harrisburg,jasper,jefferson,mehama,salem,vida' && Object.keys(c.ids).every((k) => c.points[c.ids[k]].id === k) && c.points['14183000'].thresholds.action.flow === 16500 && c.points['14189000'].thresholds.action.flow === 42000 &&
+    ids.every((id) => arc.points[id] && arc.points[id].length >= 1 && arc.points[id][0].issued === c.points[id].issued) && /controlpoints\.js/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8')),
+    'controlpoints: NWS stage + flow forecasts (epoch-ms steps) and action / minor / moderate / major thresholds at Jasper, Goshen, Vida, Harrisburg, Albany, Salem, Jefferson, Mehama (Mehama 16,500 / Jefferson 42,000 cfs action), archived per issuance, run by alerts.yml');
+  const meta = { lid: 'XXXO3', usgsId: '14191000', flood: { stageUnits: 'ft', categories: { action: { stage: 21.2, flow: 91 } } } };
+  const fc = { issuedTime: '2026-12-17T23:03:00Z', primaryUnits: 'ft', secondaryUnits: 'kcfs', data: [{ validTime: '2026-12-18T00:00:00Z', primary: 8.714, secondary: 19.8 }, { validTime: '2026-12-18T06:00:00Z', primary: 8.64, secondary: 19.5 }] };
+  const p1 = CP.point('14191000', 'Salem', meta, fc, N), bad = CP.point('14174000', 'Albany', meta, fc, N);
+  const a1 = CP.archive(null, { '14191000': p1 }), a2 = CP.archive(a1.arc, { '14191000': p1 });
+  check(p1.flow.join() === '19800,19500' && p1.stage[0] === 8.71 && p1.issued === Date.parse('2026-12-17T23:03:00Z') && /not 14174000/.test(bad.error) && a1.added === 1 && a2.added === 0 && a2.arc.points['14191000'].length === 1 && CP.KEEP === 40,
+    'controlpoints: kcfs to cfs, a NWS id that names another USGS site is refused, the archive adds each issuance once (newest first, 40 kept)');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
