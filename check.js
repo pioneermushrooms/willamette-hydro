@@ -3013,6 +3013,27 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'glance.json: rewritten only when something besides the run time changed, and committed with the alert state');
 }
 
+// ---- Hourly USGS history at the control points (scripts/usgs-hourly-history.js; manual workflow) ----
+{
+  const U = require('./scripts/usgs-hourly-history.js'), CP = require('./scripts/controlpoints.js');
+  check(U.SITES.slice().sort().join() === CP.POINTS.map((x) => x[0]).sort().join(), 'usgs hourly history: the same 8 USGS sites as the control points');
+  const y = U.yearSpan(2025, null, Date.UTC(2030, 0, 1)), f = U.yearSpan(2014, '2014-10-01T07:00:00Z', Date.UTC(2030, 0, 1)), cur = U.yearSpan(2026, null, Date.UTC(2026, 11, 18, 20, 37));
+  check(y.from === Date.UTC(2025, 0, 1, 8) && y.hours === 8760 && f.from === Date.UTC(2014, 9, 1, 7) && f.to === Date.UTC(2015, 0, 1, 8) &&
+    cur.to === Date.UTC(2026, 11, 18, 20) && cur.hours === Math.round((cur.to - cur.from) / 3600e3),
+    'usgs hourly history: a file covers one year from Jan 1 08:00Z (2014 from Oct 1), the current year up to the last full hour');
+  const acc = { q: { s: new Float64Array(3), c: new Uint16Array(3) }, h: { s: new Float64Array(3), c: new Uint16Array(3) } }, t0 = Date.UTC(2025, 0, 1, 8);
+  const iso = (m) => new Date(t0 + m * 60e3).toISOString();
+  U.accumulate(acc, { value: { timeSeries: [
+    { variable: { variableCode: [{ value: '00060' }] }, values: [{ value: [{ value: '100', dateTime: iso(0) }, { value: '201', dateTime: iso(15) }, { value: '-999999', dateTime: iso(30) }, { value: '500', dateTime: iso(120) }, { value: '9', dateTime: iso(-15) }] }] },
+    { variable: { variableCode: [{ value: '00065' }] }, values: [{ value: [{ value: '4.123', dateTime: iso(60) }, { value: '4.2', dateTime: iso(75) }] }] }
+  ] } }, t0, 3);
+  check(U.means(acc.q, 'q', 3).join() === '151,,500' && U.means(acc.h, 'h', 3).join() === ',4.16,',
+    'usgs hourly history: hourly means of the 15-min values (flow whole cfs, stage to 0.01 ft); fill values and values outside the file are dropped, empty hours null');
+  const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'usgs-hourly-history.yml'), 'utf8');
+  check(/workflow_dispatch/.test(wf) && !/schedule:|push:/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /git add data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf),
+    'usgs hourly history: manual workflow only (one job per year from 2014-10, or the current year), commits data/usgs-hourly');
+}
+
 // ---- NWS forecasts at the schedule control points (data/forecast/controlpoints.json, scripts/controlpoints.js) ----
 {
   const CP = require('./scripts/controlpoints.js'), N = require('./js/nwps.js'), c = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'forecast', 'controlpoints.json'), 'utf8'));
