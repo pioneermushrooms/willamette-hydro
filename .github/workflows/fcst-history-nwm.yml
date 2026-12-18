@@ -1,0 +1,76 @@
+name: Forecast history (NWM as issued)
+# NOAA National Water Model medium-range forecasts, as issued (00Z, 6-hourly to 240 h): reservoir inflow at 12 lakes
+# and flow at the 8 control points (scripts/fcst-history-nwm.py) -> data/forecast-archive/history/nwm-<YYYY>.json.gz.
+# A full build runs one job per year (2018-09 on); the weekly run extends the current year. Reduced series only.
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'rebuild every year (else the current year only)'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/data-fcst-history]
+    paths: [.github/workflows/fcst-history-nwm.yml, scripts/fcst-history-nwm.py]
+  schedule:
+    - cron: '53 8 * * 1'
+permissions:
+  contents: write
+concurrency:
+  group: fcst-history-nwm
+  cancel-in-progress: false
+jobs:
+  years:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        year: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q h5py fsspec aiohttp requests numpy
+      - run: python3 scripts/fcst-history-nwm.py --year ${{ matrix.year }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'nwm-${{ matrix.year }}', path: 'data/forecast-archive/history/nwm-${{ matrix.year }}.json.gz', if-no-files-found: ignore }
+
+  commit-all:
+    needs: years
+    if: always() && needs.years.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tmp-history, pattern: 'nwm-*', merge-multiple: true }
+      - name: Commit
+        run: |
+          mkdir -p data/forecast-archive/history && cp tmp-history/nwm-*.json.gz data/forecast-archive/history/ && rm -rf tmp-history
+          ls -la data/forecast-archive/history
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forecast-archive/history
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Forecast history: NWM as issued"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
+
+  current-year:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q h5py fsspec aiohttp requests numpy
+      - run: python3 scripts/fcst-history-nwm.py --year $(date -u +%Y)
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forecast-archive/history
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Forecast history: NWM as issued, current year"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
