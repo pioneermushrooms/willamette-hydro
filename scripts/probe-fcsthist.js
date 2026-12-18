@@ -1,31 +1,23 @@
-// Temporary probe: historical issued-forecast sources (NWRFC, IEM NWS text archive, Open-Meteo archives).
 'use strict';
-const get = async (u, txt) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(40000) }); const b = await r.text(); return { ok: r.ok, status: r.status, body: b }; } catch (e) { return { ok: false, status: 'ERR ' + e.message, body: '' }; } };
-const show = (label, r, n) => console.log('## ' + label + ' → ' + r.status + ' ' + r.body.length + ' B\n' + r.body.slice(0, n || 600).replace(/\n{3,}/g, '\n\n'));
+const get = async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(60000) }); return { status: r.status, body: await r.text() }; } catch (e) { return { status: 'ERR ' + e.message, body: '' }; } };
+const IDS = /\b(LOPO3|HCRO3|DEXO3|FALO3|COTO3|DORO3|CGRO3|BLUO3|FRNO3|DETO3|BCLO3|GPRO3|FOSO3|JASO3|GOSO3|VIDO3|HARO3|ALBO3|SLMO3|JFFO3|MEHO3)\b/g;
 (async () => {
-  // NWRFC
-  show('NWRFC downloads index', await get('https://www.nwrfc.noaa.gov/misc/downloads/'), 1500);
-  show('NWRFC textPlot LOPO3 QI', await get('https://www.nwrfc.noaa.gov/station/flowplot/textPlot.cgi?id=LOPO3&pe=QI'), 400);
-  show('NWRFC flowplot archive guess', await get('https://www.nwrfc.noaa.gov/station/flowplot/textPlot.cgi?id=LOPO3&pe=QI&issue=2025-12-01'), 300);
-  show('NWRFC hydrologic forecast archive page', await get('https://www.nwrfc.noaa.gov/forecast/'), 800);
-  // IEM AFOS product lists: what NWRFC (KPTR) and WFO Portland (KPQR) issued on a day
-  for (const [cccc, d] of [['KPTR', '2016-01-15'], ['KPTR', '2025-12-01'], ['KPQR', '2016-01-15'], ['KPQR', '2025-12-01']]) {
-    const r = await get('https://mesonet.agron.iastate.edu/api/1/nws/afos/list.json?cccc=' + cccc + '&date=' + d);
-    try { const j = JSON.parse(r.body), pils = {}; (j.data || []).forEach((x) => { pils[x.pil] = (pils[x.pil] || 0) + 1; }); console.log('## IEM list ' + cccc + ' ' + d + ': ' + Object.keys(pils).sort().map((p) => p + '×' + pils[p]).join(' ')); } catch (e) { show('IEM list ' + cccc + ' ' + d, r, 300); }
+  for (const d of ['2012-01-18', '2015-12-08', '2019-02-25', '2025-12-01']) {
+    const r = await get('https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=FOPNW&sdate=' + d + '&edate=' + d.slice(0, 8) + String(+d.slice(8) + 1).padStart(2, '0') + '&fmt=text&limit=30');
+    const ids = new Set((r.body.match(IDS) || [])), heads = (r.body.match(/^[A-Z]{4}\d\d KPTR \d{6}.*$/gm) || []).length;
+    console.log('## FOPNW ' + d + ' → ' + r.status + ' ' + r.body.length + ' B, products ' + heads + ', ids: ' + Array.from(ids).sort().join(' '));
+    const m = /(\.[AEB]R? (SLMO3|LOPO3|HARO3)[^\n]*\n(?:[^\n]*\n){0,8})/.exec(r.body); if (m) console.log(m[1].slice(0, 900));
   }
-  for (const pil of ['RVFPTR', 'RVFPQR', 'HYDPTR', 'RVDPTR', 'RRMPTR', 'FFGPTR']) {
-    for (const d of ['2015-12-08', '2025-12-01']) {
-      const r = await get('https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=' + pil + '&sdate=' + d + '&edate=' + d.slice(0, 8) + String(+d.slice(8) + 1).padStart(2, '0') + '&fmt=text&limit=3');
-      const hit = /HARO3|SLMO3|ALBO3|JFFO3|MEHO3|JASO3|GOSO3|VIDO3|LOPO3|DETO3/.exec(r.body);
-      console.log('## IEM ' + pil + ' ' + d + ' → ' + r.status + ' ' + r.body.length + ' B, Willamette ids: ' + (hit ? 'yes (' + hit[0] + ')' : 'no'));
-      if (hit) { const i = r.body.indexOf(hit[0]); console.log(r.body.slice(Math.max(0, i - 300), i + 700)); }
-    }
-  }
-  // Open-Meteo archives (basin point near Cougar)
+  const l = await get('https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=FOPNW&sdate=2015-12-08&edate=2015-12-09&fmt=text&limit=1');
+  console.log('## one FOPNW product head:\n' + l.body.slice(0, 1500));
+  for (const pil of ['RVFPH', 'RVFPTR']) { const r = await get('https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=' + pil + '&sdate=2025-12-01&edate=2025-12-02&fmt=text&limit=2'); console.log('## ' + pil + ' → ' + r.body.length + ' B ids ' + Array.from(new Set(r.body.match(IDS) || [])).join(' ') + '\n' + r.body.slice(0, 400)); }
+  const dl = await get('https://www.nwrfc.noaa.gov/misc/downloads/downloads.js?version=20250605v1');
+  console.log('## NWRFC downloads.js ' + dl.body.length + ' B; urls: ' + Array.from(new Set(dl.body.match(/["'](\/?[a-z_\/.-]*\.(?:cgi|php|csv|txt|py)[^"']*)["']/gi) || [])).slice(0, 25).join(' '));
+  console.log(dl.body.slice(0, 1500));
   const ll = 'latitude=44.13&longitude=-122.24';
-  show('OM historical-forecast 2021-06', await get('https://historical-forecast-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation&start_date=2021-06-01&end_date=2021-06-02'), 300);
-  show('OM historical-forecast 2022-01', await get('https://historical-forecast-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation&start_date=2022-01-01&end_date=2022-01-02'), 300);
-  show('OM previous-runs 2024-02', await get('https://previous-runs-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation,precipitation_previous_day1,precipitation_previous_day3,precipitation_previous_day5&start_date=2024-02-01&end_date=2024-02-02'), 500);
-  show('OM previous-runs 2022-06', await get('https://previous-runs-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation_previous_day1&start_date=2022-06-01&end_date=2022-06-02'), 300);
-  show('OM single-runs', await get('https://single-runs-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation&models=gfs_seamless&run=2024-02-01T00:00'), 300);
+  for (const u of ['https://historical-forecast-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation&start_date=2021-12-01&end_date=2021-12-02',
+    'https://previous-runs-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation_previous_day1,precipitation_previous_day3&start_date=2022-06-01&end_date=2022-06-02',
+    'https://previous-runs-api.open-meteo.com/v1/forecast?' + ll + '&hourly=precipitation_previous_day1,precipitation_previous_day5&start_date=2024-02-01&end_date=2024-02-02']) {
+    const r = await get(u); try { const j = JSON.parse(r.body), h = j.hourly; console.log('## OM ' + u.split('?')[0].split('//')[1].split('.')[0] + ' ' + u.match(/start_date=[\d-]+/)[0] + ': ' + Object.keys(h).filter((k) => k !== 'time').map((k) => k + ' nonnull ' + h[k].filter((x) => x != null).length + '/' + h[k].length + ' sum ' + h[k].reduce((a, b) => a + (b || 0), 0).toFixed(1)).join('; ')); } catch (e) { console.log(r.body.slice(0, 200)); }
+  }
 })();
