@@ -1668,7 +1668,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const mk = (pool, inflow, extra) => EN.build(Object.assign({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
     projects: { FAL: Object.assign({ name: 'Fall Creek', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 728, ruleEnd: 728, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
   const jas = (now) => ({ inp: { gauges: { jasper: { name: 'Jasper', now: now, action: 19500 } } } });
-  const fHi = mk(780, 3000, jas(17000)), fLo = mk(780, 3000, jas(5000)), fFull = mk(829, 6000, jas(18000));
+  const wf = (o) => Object.assign(o, { fullPool: 830 });
+  const fHi = mk(780, 3000, wf(jas(17000))), fLo = mk(780, 3000, wf(jas(5000))), fFull = mk(829, 6000, wf(jas(18000)));
   const mx = (p) => Math.max.apply(null, p.profile), mx24 = (p) => Math.max.apply(null, p.profile.slice(1, 25));
   check(fHi.flood && mx24(fHi) <= 0.9 * 19500 - 16000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
     'flood control: Fall Creek is held to the room under Jasper’s action flow while the river is high (first day ≤ ' + Math.round(mx24(fHi)) + ' cfs), releases freely when it is low (' + Math.round(mx(fLo)) + ' cfs), and never at the cost of rising above full pool');
@@ -1676,6 +1677,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const rat2 = { xs: [700, 1100], ys: [0, 800000] };
   const mg = (pool, inflow, extra) => EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
     projects: { GPR: Object.assign({ name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null }, extra || {}) } }).projects[0];
+  // Dam safety: 3 ft above full pool (1,010 ft) with 3,000 cfs in -> back to full pool within the day, whatever the dead band.
+  const sc = mg(1013, 3000, { fullPool: 1010, ruleEnd: 1010, Q0: 3000 }), scIn = EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {}, prev: { GPR: 3000 }, deadband: 500,
+    projects: { GPR: { name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: 1013, t: t0 }, Q0: 3000, inflowMean: 3000, fc: null, ruleNow: 1010, ruleEnd: 1010, pubEnd: null, hist: null, fullPool: 1010 } } }).projects[0];
+  check(/Dam safety/.test(sc.reasons[0]) && sc.expect.E[24] <= 1010.3 && scIn.expect.E[24] <= 1010.3,
+    'dam safety: a pool 3 ft above full pool is brought back within a day (' + sc.expect.E[24] + ' ft at 24 h), dead band or not');
   const f = mg(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mg(915, 2000, { ruleEnd: 900 });
   check(f.target === 915 && /refill/.test(f.targetWhy) && fNo.target === 900 && mx(f) < mx(fNo),
     'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');

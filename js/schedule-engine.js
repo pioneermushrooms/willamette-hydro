@@ -69,8 +69,10 @@
   // NWS action flow (inp.gauges[id].action), counting the uncontrolled flow there (now, less the dams' releases,
   // following the inflow forecast's rise or recession) and each dam's travel time (lag). Where the river has room the
   // plan releases as it would; while a peak passes it holds back; on the recession it releases again. Never at the
-  // cost of dam safety: a pool that would rise above full pool (FULL, top of conservation) keeps its uncapped plan.
+  // cost of dam safety: a pool that would rise above full pool (p.fullPool, top of conservation; FULL lists them) keeps
+  // its uncapped plan.
   var REFILL_AHEAD_D = 21;
+  var SURCHARGE_FT = 0.5;   // above full pool by more than this: back to full pool within a day (dam safety)
   var FLOOD_MARGIN = 0.9;   // releases fill the river to 90 % of the action flow, a margin for forecast and timing errors
   var FULL = { HCR: 1541, LOP: 926, FAL: 830, COT: 790, DOR: 832, CGR: 1690, BLU: 1350, FRN: 373.5, GPR: 1010, DET: 1563.5, FOS: 637 };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
@@ -298,8 +300,25 @@
         }
       }
     }
+    // Full pool (top of conservation, from the inputs): flood storage is never held above it.
+    var full = p.fullPool != null ? p.fullPool : null;
+    row.full = full;
     var fc = inp._floodCap && inp._floodCap[code];
     if (fc && row.out) capProfile(row, fc, inp, rt, S0, inflow, code);
+    // Dam safety: a pool above full pool (FULL) is brought back to it within a day, ramping up as fast as the plan's
+    // limits allow — not over the week, whatever the dead band or a flood cap would hold.
+    if (full != null && row.out && p.pool.v > full + SURCHARGE_FT && inp.mode !== 'rule') {
+      var Sf = null; try { Sf = stAt(rt, full); } catch (e) { Sf = null; }
+      if (Sf != null && S0 > Sf) {
+        var inMean = 0; for (var hh = 0; hh < 24; hh++) inMean += inflow[Math.min(hh, inflow.length - 1)]; inMean /= 24;
+        var need = inMean + (S0 - Sf) / (24 * AF), ramp = row.rampFn(p.Q0, Math.max(p.Q0, need), row.out.length - 1);
+        if (Math.max.apply(null, row.out.slice(1, 25)) < need - 1) {
+          row.out = row.out.map(function (q, h) { return h === 0 ? q : h <= 24 ? Math.max(q, ramp[h]) : q; });
+          row.surcharge = { need: Math.round(need) };
+          row.reasons.unshift('Dam safety: the pool is ' + (p.pool.v - full).toFixed(1) + ' ft above full pool (' + fmt(full) + ' ft); released at up to ' + fmt(need) + ' cfs to bring it back within a day.');
+        }
+      }
+    }
     // A re-regulating dam below a dam held for flood control passes its uneven release through (plus the day's
     // correction to its own target), instead of a plateau planned on the window's total.
     if ((code === 'DEX' || code === 'BCL') && up && up.flood && row.out) {
@@ -323,7 +342,8 @@
     for (i = n - 2; i >= 1; i--) q[i] = Math.min(q[i], q[i + 1] + R);            // start lowering early enough to meet a cap at the ramp rate
     for (i = 1; i < n; i++) q[i] = Math.max(row.floor, Math.max(q[i - 1] - R, Math.min(q[i], q[i - 1] + R)));
     var E = simulate(rt, S0, inflow, q).E, top = Math.max.apply(null, E);
-    if (FULL[code] != null && top > FULL[code] + 0.05) { row.reasons.push('Not held back for ' + fc.why + ': the pool would rise above full pool (' + fmt(FULL[code]) + ' ft).'); return; }
+    var full = row.full;
+    if (full != null && top > full + 0.05) { row.reasons.push('Not held back for ' + fc.why + ': the pool would rise above full pool (' + fmt(full) + ' ft).'); return; }
     var lo = Math.min.apply(null, q.slice(1, 25)), hi0 = Math.max.apply(null, row.out.slice(1));
     row.out = q; row.flood = { why: fc.why, min: Math.round(lo), was: Math.round(hi0) };
     row.reasons.push('Flood control: held to ' + fmt(lo) + '–' + fmt(Math.max.apply(null, q.slice(1))) + ' cfs (plan ' + fmt(hi0) + ' cfs) to keep ' + fc.why + '; the rest is stored and released as the river drops.');

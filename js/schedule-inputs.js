@@ -177,7 +177,7 @@
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
         var pool = H.latest(d.pool || d.elev), lf = liveFlows(H, env.snap, code, now, r[0]), rl = r[1];
         projects[code] = {
-          name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
+          name: p.name, fullPool: E.FULL && E.FULL[code] != null ? E.FULL[code] : null, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
           poolLow: (function () { var s2 = d.pool || d.elev, m = null; if (s2 && s2.t) for (var i = 0; i < s2.t.length; i++) if (s2.t[i] >= now - 60 * DAY && s2.v[i] != null && (m == null || s2.v[i] < m)) m = s2.v[i]; return m; })(),
           dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, inflowBase: lf.inStale ? null : C.inflowBase(d.inflow, t0), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
           ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null, ruleAhead: rl && rl.t.length && rl.t[rl.t.length - 1] >= tAhead ? H.interpolate(rl, tAhead) : null,
