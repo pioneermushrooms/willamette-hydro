@@ -2092,8 +2092,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'board temp: "Temp °F" header in both groups (after Gage ft); text colour only (amber / --cold gradient, no bold or background); temptargets.js loaded before app.js');
   const lastRule = (sel) => { const m = css.match(new RegExp('\\n' + sel.replace(/\./g, '\\.') + '[^{]*\\{ grid-template-columns: ([^;]+);', 'g')); return m ? m[m.length - 1].replace(/^[^:]+: /, '').replace(/;$/, '') : ''; };
   const cols = (t) => t.replace(/minmax\([^)]*\)/g, 'M').trim().split(/\s+/).length;
-  check(cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) === 12 && cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')) === 9,
-    'board temp: grids have one more column (reservoir 12, river 9) — ' + cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) + '/' + cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')));
+  check(cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) === 12 && cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')) === 10,
+    'board temp: grids have one more column (reservoir 12, river 10 with the forecast peak) — ' + cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) + '/' + cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')));
   // One fact, not two: no separate ODEQ line in the river details; the trend draws the band instead of the ODEQ line.
   check(!/ODEQ 2006 TMDL temperature target for DEX\/LOP today/.test(appSrc) && /L\.tempBand\(e\.id, start, end\)/.test(appSrc) && /st-tband/.test(appSrc) && /\.st-tband \{/.test(css),
     'temp target: DEX/LOP ODEQ text line removed; main chart and strips draw the target band');
@@ -3679,6 +3679,20 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(sw(asm) === 'Fill to 785.0 (assumed)' && sw(held) === 'Draft to 1425.0 (IRRM, held)' && /asmTag\(p\) \+/.test(sv) && /class="sc3-asm" title="/.test(sv) &&
     st('GPR') === ' · Schedule target 785.0 ft [assumed]: held at its drawdown level until refill (1 Feb) — no published target in force' && st('DET') === ' · Schedule target 1425.0 ft: IRRM (last value, held since 2026-11-30)' && st('LOP') === '' && st('XXX') === '',
     'schedule targets: an assumed target is tagged "assumed" on the Schedule tab (reason on hover) and named in the board\'s vs-target tooltip; a held published target shows "(…, held)" and its held-since label');
+}
+
+// ---- Forecast mockups: control-point peaks (board column, map tooltip), NWRFC inflow in the Trend Recorder and Compare ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), lay = fs.readFileSync(path.join(__dirname, 'js', 'layers.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), DAY = 864e5, HOUR = 3600e3, now = Date.now();
+  const peak = new Function('DAY', 'HOUR', app.slice(app.indexOf('  function cpPeak(pt, days)'), app.indexOf('  function cpK(q)')) + '\nreturn cpPeak;')(DAY, HOUR);
+  const pt = { t: [now + 6 * HOUR, now + 2 * DAY, now + 4 * DAY, now + 6 * DAY], flow: [1000, 21000, 8000, 99000], stage: [3, 10.2, 6, 20], thresholds: { action: { flow: 19500 }, minor: { flow: 22100 }, moderate: { flow: 40700 } }, issued: now };
+  const pk = peak(pt, 5);
+  check(pk && pk.q === 21000 && pk.lv === 1 && pk.h === 10.2 && peak({ t: [now - DAY], flow: [5] }, 5) === null &&
+    /return d && d\.points \? d\.points\[site\] \|\| null : null;/.test(app) && />Peak 5 d</.test(html) && /function cpSpark\(pt, pk\)/.test(app) && /extra: cpSpark\(cpFor\(k\), pk\)/.test(app) &&
+    /NWRFC forecast <span class="st-at">issued /.test(app) && /NWRFC 7 d mean/.test(app) && /Drawn as the continuation of the observed inflow/.test(lay) &&
+    /data-cp-fcin/.test(cmp) && /function fcInflow\(code, obs, now, b\)/.test(cmp) && /q\.fi === '1'/.test(cmp) && /class="cp-fcin"/.test(cmp),
+    'forecast mockups: River gauges "Peak 5 d" (NWS control-point forecast, tinted by the level it reaches) and a tooltip hydrograph; Trend Recorder NWRFC inflow dashed from the last observed inflow with its issue time and 7-day mean; Compare "NWRFC inflow" overlay');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----

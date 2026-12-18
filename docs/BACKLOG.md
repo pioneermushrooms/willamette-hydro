@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Forecast mockups (`claude/ui-fcst-mockups`): River gauges "Peak 5 d" + map tooltip hydrograph from controlpoints.json; NWRFC inflow continuation + 7 d mean in the Trend Recorder; Compare "NWRFC inflow" overlay. For the owner to see.
 - Schedule inflow staleness 8 h (`claude/schedule-stale-8h`, merged 2026-12-17): the CBT inflow is 6-hour averages, so the schedule's stale-inflow estimate / note now starts after 8 h, not 3 h (release stays 3 h). Thu 12/17 issue flagged GPR / LOP inflow at 3 h routinely.
 - Storm above a drawdown hold — rejected 2026-12-17 (`claude/schedule-storm-hold`, local draft, not pushed): keeping the pool where it is instead of the rule curve releases stored floods. Dec 2025 peak daily release GPR 17.5k → 21.3k, LOP 4.0k → 10.1k, FOS 22.6k → 27.0k cfs; 12-yr Nov–Jan release MAE GPR 1248 → 1323, LOP 1220 → 1243, FOS 1408 → 1471. The 10 ft storm guard (rule curve's flood storage) stays (schedule).
 - Assumed / held schedule targets (`claude/ui-target-assumed`): "assumed" tag on the Schedule tab, a schedule-target line in the board's vs-target tooltip. Reads targetAssumed / targetWhy (from claude/schedule-gpr-inflow). Awaiting review.

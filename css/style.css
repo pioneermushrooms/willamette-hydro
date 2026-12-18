@@ -2889,3 +2889,12 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .gl-est { margin-left: 4px; font: 600 9.5px var(--mono); color: var(--muted); text-transform: uppercase; }
 .gl-net .age-b { font-size: 10px; }
 .sc3-asm { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px dashed var(--warn); border-radius: 3px; color: var(--warn); font: 600 9.5px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; vertical-align: 1px; cursor: help; }
+
+/* River gauges: NWS forecast peak, next 5 days (a column after Δ 24 h) */
+.ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(112px, 1.2fr) minmax(50px, 0.55fr) minmax(80px, 0.8fr) minmax(48px, 0.55fr) minmax(74px, 0.7fr) minmax(62px, 0.6fr) minmax(44px, 0.45fr) minmax(118px, 1fr) minmax(98px, 0.8fr); }
+@media (max-width: 420px) { .ws-row-riv, .ws-hrow.ws-row-riv { grid-template-columns: 22px minmax(118px, 1.2fr) 46px 80px 50px 70px 56px 44px 128px 104px; } }
+.cp-spark { display: block; margin-top: 5px; background: rgba(255, 255, 255, 0.03); border-radius: 3px; }
+.cp-line { fill: none; stroke: var(--cyan); stroke-width: 1.4; } .cp-act { stroke: #ffb000; stroke-dasharray: 3 2; stroke-width: 1; }
+.cp-actl { fill: #ffc24a; font: 8px var(--mono); } .cp-pk { fill: var(--text); } .cp-pk.lv1 { fill: #ffb000; } .cp-pk.lv2 { fill: #ff7a6b; } .cp-pk.lv3 { fill: #ff3b30; } .cp-pk.lv4 { fill: #ff2d87; }
+.cp-note { display: block; font-size: 10.5px; color: var(--muted); }
+.cp-fcin { fill: none; stroke: #d95926; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.9; } .cp-fcl { fill: #e98a5e; font: calc(8.5px * var(--k, 1)) var(--mono); paint-order: stroke; stroke: #0a0c0e; stroke-width: 3px; }

@@ -323,6 +323,14 @@
     // Forecast points in the window, plus one either side so the line reaches the edges.
     pf.t.forEach(function (ft, i) { if ((ft >= start && ft <= until) || (pf.t[i + 1] >= start && ft < start) || (pf.t[i - 1] <= until && ft > until)) { t.push(ft); v.push(pf.v[i]); } });
     if (t.length < 2) { r.note = 'NWRFC inflow forecast for ' + e.name + ' does not cover this window.'; return r; }
+    // Drawn as the continuation of the observed inflow: from its last reading on, forecast points after it.
+    var ob = r.lines.filter(function (l) { return !l.fc && /(^|\s)st-in(\s|$)/.test(l.cls || ''); })[0], oi = ob ? ob.t.length - 1 : -1;
+    while (oi >= 0 && ob.v[oi] == null) oi--;
+    if (oi >= 0 && ob.t[oi] < t[t.length - 1]) {
+      var t2 = [ob.t[oi]], v2 = [ob.v[oi]];
+      t.forEach(function (ft, i) { if (ft > ob.t[oi]) { t2.push(ft); v2.push(v[i]); } });
+      if (t2.length >= 2) { t = t2; v = v2; }
+    }
     r.lines = r.lines.concat([{ label: 'Inflow forecast (NWRFC)', t: t, v: v, cls: 'st-in st-fcl', fc: true, issued: pf.issued, page: pf.page }]);
     r.src += '; dashed: NWRFC inflow forecast ' + (pf.lid || '') + ' (NW River Forecast Center, copied to this site every 30 min)';
     return r;

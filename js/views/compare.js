@@ -48,22 +48,23 @@
   // ---- Sites and options: the URL first (each window keeps its own view and can be bookmarked), then this tab's
   // sessionStorage, then localStorage, then defaults. URL: #/compare?s=LOP,DET&r=3d&sc=same&cfs=0&fit=1[&k=1]
   function readOpts(hash, stored) {
-    var o = { range: '3d', scale: 'same', flowShared: false, fit: true, kiosk: false }, q = {};
-    try { var j = JSON.parse(stored || '{}') || {}; ['range', 'scale', 'flowShared', 'fit'].forEach(function (k) { if (j[k] != null) o[k] = j[k]; }); } catch (e) { /* bad JSON */ }
+    var o = { range: '3d', scale: 'same', flowShared: false, fit: true, kiosk: false, fcIn: false }, q = {};
+    try { var j = JSON.parse(stored || '{}') || {}; ['range', 'scale', 'flowShared', 'fit', 'fcIn'].forEach(function (k) { if (j[k] != null) o[k] = j[k]; }); } catch (e) { /* bad JSON */ }
     (/\?(.*)$/.exec(hash || '') || ['', ''])[1].split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
     if (q.r) o.range = q.r;
     if (q.sc) o.scale = q.sc;
     if (q.cfs) o.flowShared = q.cfs === '1';
     if (q.fit) o.fit = q.fit !== '0';
+    if (q.fi) o.fcIn = q.fi === '1';
     o.kiosk = q.k === '1';
     if (!RANGES.some(function (r) { return r[0] === o.range; })) o.range = '3d';
     if (o.scale !== 'fit') o.scale = 'same';
-    o.fit = o.fit !== false; o.flowShared = !!o.flowShared;
+    o.fit = o.fit !== false; o.flowShared = !!o.flowShared; o.fcIn = !!o.fcIn;
     return o;
   }
   var STORES = [function () { return root.sessionStorage; }, function () { return root.localStorage; }];
   function stateHash() {
-    return '#/compare?s=' + st.sites.join(',') + '&r=' + st.range + '&sc=' + st.scale + '&cfs=' + (st.flowShared ? 1 : 0) + '&fit=' + (st.fit ? 1 : 0) + (st.kiosk ? '&k=1' : '');
+    return '#/compare?s=' + st.sites.join(',') + '&r=' + st.range + '&sc=' + st.scale + '&cfs=' + (st.flowShared ? 1 : 0) + '&fit=' + (st.fit ? 1 : 0) + (st.fcIn ? '&fi=1' : '') + (st.kiosk ? '&k=1' : '');
   }
   function saveOpt() { saveSites(); }
 
@@ -74,7 +75,7 @@
     return ordered(list.length ? list : DEFAULT);
   }
   function saveSites() {
-    var o = JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range, fit: st.fit });
+    var o = JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range, fit: st.fit, fcIn: st.fcIn });
     STORES.forEach(function (sto) { try { var S0 = sto && sto(); if (S0) { S0.setItem(KEY, JSON.stringify(st.sites)); S0.setItem(KEY_OPT, o); } } catch (e) { /* storage blocked */ } });
     var h = stateHash();
     if (location.hash !== h && history.replaceState) history.replaceState(null, '', h);
@@ -160,6 +161,16 @@
     r.sort(function (x, y) { return x - y; });
     return r[r.length >> 1];
   }
+  // NWRFC inflow forecast for a dam (js/inflowfc.js), from the last observed inflow to the window's end; null if none.
+  function fcInflow(code, obs, now, b) {
+    if (!st.ifc && !st.ifcBusy && H.inflowFc) { st.ifcBusy = true; H.inflowFc.load().then(function (r) { st.ifc = r || {}; st.ser = {}; render(); }, function () { st.ifc = {}; }); }
+    var pf = st.ifc && st.ifc.projects && st.ifc.projects[code];
+    if (!pf || !pf.t || !pf.t.length) return null;
+    var l = obs && obs.t.length ? { t: obs.t[obs.t.length - 1], v: obs.v[obs.v.length - 1] } : null, t = [], v = [];
+    if (l) { t.push(l.t); v.push(l.v); }
+    pf.t.forEach(function (tt, i) { if (tt > (l ? l.t : now) && tt <= b && pf.v[i] != null) { t.push(tt); v.push(pf.v[i]); } });
+    return t.length > 1 ? { t: t, v: v, issued: pf.issued } : null;
+  }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };
@@ -170,7 +181,7 @@
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
       return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
-        flowsIn: slice(src.inflow, a, now), flowsOut: out, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
+        flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
         rainD: H.fcstGhost && src.rain ? H.fcstGhost.rainDelta([site.e.code], (function () { var o = {}; o[site.e.code] = src.rain; return o; })(), 24, null, now) : null, steps: releaseSteps(out, H.events && H.events.T),
         rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
     }
@@ -289,7 +300,7 @@
     } else svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">no data</text>';
     // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
-      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : []) : S.sub.v;
+      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsFc ? S.flowsFc.v : []) : S.sub.v;
       var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = res && st.flowShared ? Math.max(g.fmax, 1) : Math.max.apply(null, mv);
       if (mhi - mlo < (res ? 1 : 0.2)) mhi = mlo + (res ? 1 : 0.2);
       mhi += (mhi - mlo) * 0.1;
@@ -306,6 +317,12 @@
         var li = last(S.flowsIn), lo2 = last(S.flowsOut), yi = li ? my(li.v) : null, yo = lo2 ? my(lo2.v) : null;
         if (yi != null && yo != null && Math.abs(yi - yo) < 11 * K) { var mid2 = (yi + yo) / 2, up2 = yi <= yo, hs = 5.5 * K; yi = mid2 + (up2 ? -hs : hs); yo = mid2 + (up2 ? hs : -hs); }
         if (S.flowsIn) svg += '<path class="cp-in" d="' + pathOf(S.flowsIn, x, my) + '"/>' + endLab(W - MR, yi, fmt(li.v), 'cp-end-in');
+        // NWRFC inflow forecast, dashed, continuing the inflow line; its 7-day mean and issue time at the start
+        if (S.flowsFc) {
+          var f7 = S.flowsFc.v.slice(1), m7 = f7.reduce(function (s0, q) { return s0 + q; }, 0) / Math.max(1, f7.length);
+          svg += '<path class="cp-fcin" d="' + pathOf(S.flowsFc, x, my) + '"><title>NWRFC inflow forecast, issued ' + fHM.format(new Date(S.flowsFc.issued)) + '</title></path>' +
+            '<text class="cp-fcl" x="' + (ML + 4) + '" y="' + (my0 + FH - 3 * K).toFixed(1) + '">NWRFC · mean ' + fmt(m7) + ' · issued ' + fHM.format(new Date(S.flowsFc.issued)) + '</text>';
+        }
         if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>' + endLab(W - MR, yo, fmt(lo2.v), 'cp-end-out');
       } else { var ls = last(S.sub); svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>' + endLab(W - MR, my(ls.v), fmt(ls.v, 2), 'cp-end-sub'); }
       svg += axLab(my0, fmt(mhi, res ? 0 : 1), res ? 'cfs' : 'ft');
@@ -438,6 +455,7 @@
       '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
       '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
       '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button>' +
+      '<button type="button" class="chip small" data-cp-fcin aria-pressed="' + !!st.fcIn + '" title="NWRFC inflow forecast, dashed after the observed inflow (dams)">NWRFC inflow</button>' +
       '<button type="button" class="chip small" data-cp-fit aria-pressed="' + st.fit + '" title="Charts fill the window, no scrolling">Fit window</button></div></div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span>' + (H.fcstGhost ? '<span><i class="lg-rain-gh"></i>yesterday’s rain forecast</span>' : '') + '<span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
@@ -675,7 +693,7 @@
       if (wb) { wiOpen(wb.getAttribute('data-cp-wi')); return; }
       if (wx) { wiOpen(st.wi.code); return; }
       if (wm && st.wi) { var md = wm.getAttribute('data-cp-wi-mode'); if (md !== st.wi.mode) { var q0w = liveOut(st.wi.code); st.wi.v = md === '=' ? Math.round((q0w || 0) + st.wi.v) : Math.round(st.wi.v - (q0w || 0)); st.wi.mode = md; } st.wiR = null; wiPaint(); wiRun(); return; }
-      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
+      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]'), fi = e.target.closest('[data-cp-fcin]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
         if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
@@ -688,6 +706,7 @@
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
       else if (sc) { st.scale = sc.getAttribute('data-cp-scale'); saveOpt(); render(); }
       else if (fl) { st.flowShared = !st.flowShared; saveOpt(); render(); }
+      else if (fi) { st.fcIn = !st.fcIn; st.ser = {}; saveOpt(); render(); }
       else if (ft) { st.fit = !st.fit; saveOpt(); render(); }
       else if (ki) kiosk(!st.kiosk, true);
       else if (o && H.trend) { e.preventDefault(); H.trend.open(o.getAttribute('data-cp-open'), st.range === '30d' ? '30d' : st.range === '24h' ? '24h' : '7d'); }
@@ -750,7 +769,7 @@
   function loadState() {
     st.sites = readSites(location.hash, lsGet(KEY));
     var o = readOpts(location.hash, lsGet(KEY_OPT));
-    st.range = o.range; st.scale = o.scale; st.flowShared = o.flowShared; st.fit = o.fit; st.kiosk = o.kiosk;
+    st.range = o.range; st.scale = o.scale; st.flowShared = o.flowShared; st.fit = o.fit; st.kiosk = o.kiosk; st.fcIn = o.fcIn;
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
