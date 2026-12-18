@@ -9,9 +9,6 @@ on:
         description: 'rebuild every year (else the current year only)'
         type: boolean
         default: false
-  push:   # TEMPORARY: one full run from the branch
-    branches: [claude/data-usgs-hourly-history]
-    paths: [.github/workflows/usgs-hourly-history.yml]
 permissions:
   contents: write
 concurrency:
@@ -19,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   years:
-    if: github.event_name == 'push' || inputs.full
+    if: inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -57,7 +54,7 @@ jobs:
           for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
 
   current-year:
-    if: github.event_name == 'workflow_dispatch' && !inputs.full
+    if: ${{ !inputs.full }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

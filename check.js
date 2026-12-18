@@ -3032,6 +3032,18 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'usgs-hourly-history.yml'), 'utf8');
   check(/workflow_dispatch/.test(wf) && !/schedule:|push:/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /git add data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf),
     'usgs hourly history: manual workflow only (one job per year from 2014-10, or the current year), commits data/usgs-hourly');
+  const zlib = require('zlib'), dir = path.join(__dirname, 'data', 'usgs-hourly'), files = fs.readdirSync(dir).filter((f) => /^cp-\d{4}\.json\.gz$/.test(f)).sort();
+  const yrs = files.map((f) => +f.slice(3, 7)), bad = [];
+  files.forEach((f) => {
+    const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, f)))), yr = +f.slice(3, 7), sp = U.yearSpan(yr, yr === 2014 ? '2014-10-01T07:00:00Z' : null, Date.now());
+    if (d.from !== sp.from || (yr < new Date().getUTCFullYear() && d.hours !== sp.hours)) bad.push(f + ' span');
+    U.SITES.forEach((s) => ['q', 'h'].forEach((p) => {
+      const a = d.sites[s] && d.sites[s][p];
+      if (!a || a.length !== d.hours || a.filter((v) => v != null).length < 0.85 * d.hours) bad.push(f + ' ' + s + p);
+    }));
+  });
+  check(yrs[0] === 2014 && yrs.every((y, i) => !i || y === yrs[i - 1] + 1) && yrs.length >= 13 && !bad.length,
+    'usgs hourly history: one file per year 2014 on with no gaps between years, each the full year span, flow and stage at all 8 sites at least 85 % complete' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
 }
 
 // ---- NWS forecasts at the schedule control points (data/forecast/controlpoints.json, scripts/controlpoints.js) ----
