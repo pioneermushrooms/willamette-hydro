@@ -72,6 +72,7 @@
   // cost of dam safety: a pool that would rise above full pool (p.fullPool, top of conservation; FULL lists them) keeps
   // its uncapped plan.
   var REFILL_AHEAD_D = 21;
+  var DD_URGENT_H = 48;   // deep drawdown: back to target within this many hours (planProject)
   var SURCHARGE_FT = 0.5;   // above full pool by more than this: back to full pool within a day (dam safety)
   var STORM_MARGIN = { FOS: { ft: 5, cfs: 6000 } };   // see planProject (storm margin)
   var TOP_MARGIN = { FOS: 1 };
@@ -288,6 +289,20 @@
       var planWith = function (qx, st) { return D.plan({ rating: rt, S0: S0, St: st != null ? st : St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
       var r = null;
       if (!r) r = planWith(Qcap != null ? Qcap : Qmax);
+      // Deep drawdown (a published target in force more than 5 ft under the rule curve; fish passage): a pool more than
+      // 2 ft above it returns within DD_URGENT_H hours, then passes its inflow — not spread over the week.
+      if (inp.mode !== 'rule' && p.pubEnd != null && p.ruleEnd != null && p.pubEnd < p.ruleEnd - 5 && tgt.v <= p.pubEnd + 0.01 && p.pool.v > tgt.v + 2 && n > DD_URGENT_H) {
+        try {
+          var rU = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t0 + DD_URGENT_H * HOUR, Q0: p.Q0, inflow: inflow.slice(0, DD_URGENT_H + 1), ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qcap != null ? Qcap : Qmax, dtHr: 1 });
+          var oU = rU.schedule.map(function (x) { return x.O; }).slice(0, DD_URGENT_H + 1);
+          if (oU.length === DD_URGENT_H + 1) {
+            var tail = row.rampFn(oU[DD_URGENT_H], Math.max(row.floor, C.mean(inflow.slice(DD_URGENT_H))), n - DD_URGENT_H);
+            r = { status: rU.status, plain: rU.plain, schedule: oU.concat(tail.slice(1)).map(function (q) { return { O: q }; }) };
+            row.ddUrgent = true;
+            row.reasons.push('Deep drawdown: back to the ' + fmt(tgt.v) + ' ft target within ' + DD_URGENT_H + ' h (fish passage), then passing the inflow.');
+          }
+        } catch (e) { /* keep the weekly plan */ }
+      }
       if (Qcap != null) {
         row.cap = { cfs: cap.cfs, src: cap.src, srcLinks: cap.srcLinks, kept: r.status !== 'infeasible-max' };
         if (!row.cap.kept) {
