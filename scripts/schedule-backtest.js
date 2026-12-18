@@ -144,6 +144,14 @@ async function mainstem(start, end) {
  */
 // Temperature-tower levels: Cougar's tower works above 1,571 ft (WFOP; js/schedule-core.js). No other tower level is encoded.
 const TOWER = { CGR: 1571 };
+// Control points (data/schedule/control-points.json.gz): NWS action / flood flows and USGS daily mean / daily max, 2014–2026.
+let CP_DOC;
+function controlPoints() {
+  if (CP_DOC !== undefined) return CP_DOC;
+  try { CP_DOC = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'data', 'schedule', 'control-points.json.gz')))); } catch (e) { CP_DOC = null; }
+  return CP_DOC;
+}
+const dayKeyP = (t) => new Date(t - 8 * HOUR).toISOString().slice(0, 10);   // Pacific standard day of t
 const CHANGE_MIN = 10;   // cfs: a smaller hour-to-hour difference is not counted as a release change
 function replay(inputs, opts) {
   // opts.routed: the mainstem balance through js/routing.js (data/routing/params.json) instead of fixed lags.
@@ -171,6 +179,9 @@ function replay(inputs, opts) {
   // (with its pass-through partner) where keeping it would miss.
   const trace = opts.trace ? {} : null;   // opts.trace: per project, each day's simulated pool (00:00) and suggested mean release
   const cad = opts.cadence || null, reissues = { issues: 0, days: 0, projects: {} };
+  // Outcomes: the dams' simulated hourly releases and daily pools (for the control points, refill, drawdown and dam safety).
+  const cpd = opts.controlPoints === false ? null : (opts.controlPoints || controlPoints());
+  const simH = {}, days = {};
   opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
   let prevPlan = null;   // yesterday's planned release for today (dead band)
@@ -179,7 +190,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodPace: opts.floodPace !== false };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodCaps: opts.floodCaps !== false };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -205,6 +216,8 @@ function replay(inputs, opts) {
     const prevDay = (s) => s ? meanOver(s, t0 - DAY - 12 * HOUR, t0 - 12 * HOUR + 1) : null;   // daily values are stamped at the day
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
+    // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
+    if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)]; inp.gauges[pt.id] = { name: pt.name, now: v == null ? null : v, action: o.cats.action.flow }; });
     const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
     const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
     const fromNow = (c) => { const o = offOf(c); return o == null || o + 24 >= issued[c].profile.length ? null : issued[c].profile.slice(o); };
@@ -267,6 +280,8 @@ function replay(inputs, opts) {
         if (md === '05-15') st.may15 = { sim: sp, act: at(x.elev, t0), rule: at(x.rule, t0) };
         if (TOWER[c] && md >= '06-01' && md <= '10-31') { st.towerN = (st.towerN || 0) + 1; if (sp < TOWER[c]) st.towerSim = (st.towerSim || 0) + 1; const ap = at(x.elev, t0); if (ap != null && ap < TOWER[c]) st.towerAct = (st.towerAct || 0) + 1; } }
       if (trace) (trace[c] = trace[c] || []).push({ t0, pool: inp.projects[c].pool.v, q: sugMean, actPool: at(x.elev, t0), actQ: actMean, floor: p.floor });
+      (simH[c] = simH[c] || {})[t0] = q24;
+      (days[c] = days[c] || []).push({ t0, sp: inp.projects[c].pool.v, ap: at(x.elev, t0), rule: at(x.rule, t0), pub: x.pub && x.pub.inForce(t0) ? x.pub.at(t0) : null });
       dg.days++;
       if (sugMean < p.floor - 1) { if (inp.projects[c].Q0 < p.floor - 1) dg.rampDays++; else dg.belowFloor++; }
       // scores
@@ -297,15 +312,64 @@ function replay(inputs, opts) {
   }
   });
 
+  const outcomes = scoreOutcomes(data, simH, days, cpd, opts.windows);
   const projects = EN.ORDER.map((c) => {
     const st = stat[c];
     return { code: c, name: EN.NAMES[c], may15: st.may15 || null, tower: st.towerN ? { level: TOWER[c], n: st.towerN, sim: st.towerSim || 0, act: st.towerAct || 0 } : null, changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
-  return { projects, diag, trace, reissues: cad ? reissues : null,
+  return { projects, diag, trace, outcomes, reissues: cad ? reissues : null,
     basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null, shortAct: basin.salem.shortAct || 0, shortSug: basin.salem.shortSug || 0 },
       albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null, shortAct: basin.albany.shortAct || 0, shortSug: basin.albany.shortSug || 0 } } };
+}
+
+/*
+ * Outcome scorecard, engine (sim) vs USACE (act), over the replayed days.
+ *   points:  per control point, days whose daily max is above the NWS action / minor-flood flow, and the peak.
+ *            Engine flow = actual daily max + the largest hourly change the engine's releases make there that day
+ *            (sim − actual release of each dam above it, moved by its travel time).
+ *   pools:   per dam — days above full pool (dam safety); deep-drawdown days (a published target in force more than
+ *            5 ft below the rule curve, Oct–Jan) with the pool within 2 ft of it; summer (Jun–Aug) mean shortfall
+ *            below the rule curve.
+ */
+function scoreOutcomes(data, simH, days, cpd, windows) {
+  const out = { points: {}, pools: {} };
+  const pm = {}, mid = (t) => { const k = Math.floor(t / HOUR); return pm[k] != null ? pm[k] : (pm[k] = pacificMidnight(t)); };
+  const relSim = (c, t) => { const k = mid(t), d = simH[c] && simH[c][k]; return d ? d[Math.min(23, Math.floor((t - k) / HOUR))] : null; };
+  if (cpd) EN.POINTS.forEach((pt) => {
+    const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return;
+    const act = o.cats.action.flow, minor = o.cats.minor ? o.cats.minor.flow : null, r = { action: act, minor, n: 0, actDays: 0, simDays: 0, actMinor: 0, simMinor: 0, actPeak: 0, simPeak: 0 };
+    windows.forEach(([a, b]) => {
+      for (let d = a; d <= b; d += DAY) {
+        const t0 = pacificMidnight(d + 12 * HOUR), mx = o.max[dayKeyP(t0 + 12 * HOUR)];
+        if (mx == null) continue;
+        let dmax = -Infinity;
+        for (let h = 0; h < 24; h++) {
+          let dq = 0;
+          pt.codes.forEach((c) => { const lag = (pt.lag && pt.lag[c]) || 0, t = t0 + h * HOUR - lag * HOUR, s = relSim(c, t), av = at(data[c].out, t); if (s != null && av != null) dq += s - av; });
+          if (dq > dmax) dmax = dq;
+        }
+        const sm = Math.max(0, mx + (isFinite(dmax) ? dmax : 0));
+        r.n++; if (mx >= act) r.actDays++; if (sm >= act) r.simDays++; if (minor && mx >= minor) r.actMinor++; if (minor && sm >= minor) r.simMinor++;
+        r.actPeak = Math.max(r.actPeak, mx); r.simPeak = Math.max(r.simPeak, sm);
+      }
+    });
+    out.points[pt.id] = r;
+  });
+  Object.keys(days).forEach((c) => {
+    const full = EN.FULL[c], r = { n: 0, actFull: 0, simFull: 0, ddN: 0, ddAct: 0, ddSim: 0, sumN: 0, sumAct: 0, sumSim: 0 };
+    days[c].forEach((x) => {
+      if (x.ap == null) return;
+      r.n++;
+      if (full != null) { if (x.sp > full + 0.1) r.simFull++; if (x.ap > full + 0.1) r.actFull++; }
+      const m = new Date(x.t0 + 12 * HOUR).getUTCMonth();
+      if (x.pub != null && x.rule != null && x.pub < x.rule - 5 && (m >= 9 || m === 0)) { r.ddN++; if (x.ap <= x.pub + 2) r.ddAct++; if (x.sp <= x.pub + 2) r.ddSim++; }
+      if (x.rule != null && m >= 5 && m <= 7) { r.sumN++; r.sumAct += Math.max(0, x.rule - x.ap); r.sumSim += Math.max(0, x.rule - x.sp); }
+    });
+    out.pools[c] = r;
+  });
+  return out;
 }
 
 async function main() {

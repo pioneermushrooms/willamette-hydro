@@ -65,12 +65,11 @@
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
-  // Flood-storage evacuation pace: USACE releases from flood storage at what the channels below carry without damage,
-  // over days to weeks, not to the rule curve within a week. EVAC is the 90th percentile of the daily release
-  // whenever the pool was more than 10 ft above its rule curve, Oct–Apr 2015–2026 (scorecard inputs); the plan does
-  // not release above it unless the pool would otherwise rise above full pool (FULL, top of conservation).
-  // Dexter and Big Cliff pass their upstream dam's release; they have no cap of their own.
-  var EVAC = { HCR: 4800, LOP: 9900, FAL: 3500, COT: 1850, DOR: 3800, CGR: 3000, BLU: 2100, FRN: 2900, GPR: 5200, DET: 7000, FOS: 9400 };
+  // Flood control at the control points (POINTS with an NWS id): in a storm the dams together keep each point below its
+  // NWS action flow (inp.gauges[id].action), counting the uncontrolled flow there (now, less the dams' releases,
+  // following the inflow forecast's rise or recession) and each dam's travel time (lag). Where the river has room the
+  // plan releases as it would; while a peak passes it holds back; on the recession it releases again. Never at the
+  // cost of dam safety: a pool that would rise above full pool (FULL, top of conservation) keeps its uncapped plan.
   var REFILL_AHEAD_D = 21;
   var FULL = { HCR: 1541, LOP: 926, FAL: 830, COT: 790, DOR: 832, CGR: 1690, BLU: 1350, FRN: 373.5, GPR: 1010, DET: 1563.5, FOS: 637 };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
@@ -267,31 +266,9 @@
     var cap = MF.projectMax ? MF.projectMax(code, t0) : null, Qcap = cap && cap.cfs > row.floor && (Qmax == null || cap.cfs < Qmax) ? cap.cfs : null;
     try {
       var planWith = function (qx, st) { return D.plan({ rating: rt, S0: S0, St: st != null ? st : St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
-      // Flood-storage evacuation at USACE's pace (EVAC), lifted only when the pool would rise above full pool.
-      var Qev = inp.mode !== 'rule' && inp.floodPace !== false && EVAC[code] && EVAC[code] > row.floor ? EVAC[code] : null;
-      if (Qev != null && ((Qcap != null && Qcap <= Qev) || (Qcap == null && Qmax != null && Qmax <= Qev))) Qev = null;
       var r = null;
-      if (Qev != null) {
-        var rEv = planWith(Qev);
-        if (rEv.status === 'infeasible-max') {
-          var eEv = simulate(rt, S0, inflow, rEv.schedule.map(function (x) { return x.O; })).E, top = Math.max.apply(null, eEv);
-          if (FULL[code] == null || top <= FULL[code]) {
-            r = rEv;
-            row.evac = { cfs: Qev, end: Math.round(eEv[eEv.length - 1] * 10) / 10 };
-            row.reasons.push('Flood storage released at up to ' + fmt(Qev) + ' cfs (USACE’s usual pace): the pool ends the window at ' + fmt(row.evac.end) + ' ft, above its ' + fmt(tgt.v) + ' ft target.');
-          } else {
-            // Would rise above full pool even so: release more, but only what brings it back to full pool, not to the rule curve.
-            var Sfull = null; try { Sfull = stAt(rt, FULL[code]); } catch (e) { Sfull = null; }
-            if (Sfull != null && Sfull > St) {
-              r = planWith(Qcap != null && Qcap > Qev ? Qcap : Qmax, Sfull);
-              row.evac = { cfs: null, end: FULL[code], full: true };
-              row.reasons.push('Flood storage: the pool would rise above full pool (' + fmt(FULL[code]) + ' ft) at USACE’s usual ' + fmt(Qev) + ' cfs, so the release is raised to hold it there.');
-            }
-          }
-        } else r = rEv;
-      }
       if (!r) r = planWith(Qcap != null ? Qcap : Qmax);
-      if (Qcap != null && !row.evac) {
+      if (Qcap != null) {
         row.cap = { cfs: cap.cfs, src: cap.src, srcLinks: cap.srcLinks, kept: r.status !== 'infeasible-max' };
         if (!row.cap.kept) {
           r = planWith(Qmax);
@@ -320,7 +297,74 @@
         }
       }
     }
+    var fc = inp._floodCap && inp._floodCap[code];
+    if (fc && row.out) capProfile(row, fc, inp, rt, S0, inflow, code);
     return row;
+  }
+
+  /*
+   * Hold a planned release under an hourly flood cap (fc.cap[h], from floodCaps): water the cap holds back is released
+   * in the next hours with room (none left in the window: it stays in the pool), never below the minimum release, and
+   * changed no faster than the plan's own ramp. Kept only if the pool stays at or below full pool (dam safety).
+   */
+  function capProfile(row, fc, inp, rt, S0, inflow, code) {
+    var q = row.out.slice(), n = q.length, cap = fc.cap, carry = 0, R = inp.ramp || 100, i;
+    for (i = 1; i < n; i++) R = Math.max(R, Math.abs(row.out[i] - row.out[i - 1]));
+    if (!q.some(function (x, h) { return h > 0 && x > cap[Math.min(h, cap.length - 1)] + 1; })) return;
+    for (i = 1; i < n; i++) { var c = Math.max(row.floor, cap[Math.min(i, cap.length - 1)]), d = q[i] + carry, v = Math.max(row.floor, Math.min(c, d)); carry = Math.max(0, d - v); q[i] = v; }
+    for (i = n - 2; i >= 1; i--) q[i] = Math.min(q[i], q[i + 1] + R);            // start lowering early enough to meet a cap at the ramp rate
+    for (i = 1; i < n; i++) q[i] = Math.max(row.floor, Math.max(q[i - 1] - R, Math.min(q[i], q[i - 1] + R)));
+    var E = simulate(rt, S0, inflow, q).E, top = Math.max.apply(null, E);
+    if (FULL[code] != null && top > FULL[code] + 0.05) { row.reasons.push('Not held back for ' + fc.why + ': the pool would rise above full pool (' + fmt(FULL[code]) + ' ft).'); return; }
+    var lo = Math.min.apply(null, q.slice(1, 25)), hi0 = Math.max.apply(null, row.out.slice(1));
+    row.out = q; row.flood = { why: fc.why, min: Math.round(lo), was: Math.round(hi0) };
+    row.reasons.push('Flood control: held to ' + fmt(lo) + '–' + fmt(Math.max.apply(null, q.slice(1))) + ' cfs (plan ' + fmt(hi0) + ' cfs) to keep ' + fc.why + '; the rest is stored and released as the river drops.');
+  }
+
+  /*
+   * Hourly flood caps per dam from the control points (see FULL above). For each point with an action flow and a
+   * reading now: uncontrolled flow = now − the dams' current releases, scaled through the window by the upstream
+   * inflow forecast (its storm rise or recession); room(h) = action − uncontrolled(h). When the planned releases,
+   * lagged to the point, would exceed the room, each dam gets the room in proportion to its planned release (never below
+   * its minimum). Dexter / Big Cliff / Foster caps pass to Lookout Point / Detroit / Green Peter less their local inflow.
+   * -> { CODE: { cap: [n+1], why } } or null.
+   */
+  function floodCaps(rows, inp) {
+    if (inp.mode === 'rule' || inp.floodCaps === false || !inp.gauges) return null;
+    var n = inp.hours, caps = {}, any = false;
+    var up = function (c) { return FEEDS[c] ? [FEEDS[c]].concat(c === 'DEX' ? ['HCR'] : []) : [c]; };
+    POINTS.forEach(function (pt) {
+      var g = inp.gauges[pt.id];
+      if (!pt.lid || !g || !(g.action > 0) || g.now == null) return;
+      var codes = pt.codes.filter(function (c) { return rows[c] && rows[c].out && !rows[c].error; });
+      if (!codes.length) return;
+      var nat0 = Math.max(0, g.now - codes.reduce(function (a, c) { return a + (rows[c].Q0 || 0); }, 0));
+      var stor = []; codes.forEach(function (c) { up(c).forEach(function (u) { if (rows[u] && rows[u].inflow && stor.indexOf(u) < 0) stor.push(u); }); });
+      var in0 = stor.reduce(function (a, u) { return a + rows[u].inflow[0]; }, 0);
+      var ratio = function (h) { h = Math.min(h, n); if (!(in0 > 0)) return 1; return stor.reduce(function (a, u) { return a + rows[u].inflow[Math.min(h, rows[u].inflow.length - 1)]; }, 0) / in0; };
+      var room = function (h) { return g.action - nat0 * ratio(h); };
+      var lag = function (c) { return (pt.lag && pt.lag[c]) || 0; };
+      var rel = function (c, h) { var r = rows[c]; if (h >= 0) return r.out[Math.min(h, r.out.length - 1)]; var v = r.relAt ? r.relAt(inp.t0 + h * HOUR) : null; return v == null ? r.Q0 : v; };
+      var bind = false;
+      for (var h = 0; h <= n && !bind; h++) { var a = 0; codes.forEach(function (c) { a += rel(c, h - lag(c)); }); if (a > room(h) + 1) bind = true; }
+      if (!bind) return;
+      var wish = codes.map(function (c) { var o = rows[c].out; return Math.max(1, o.reduce(function (x, y) { return x + y; }, 0) / o.length); }), ws = wish.reduce(function (x, y) { return x + y; }, 0);
+      var why = pt.name + ' under its action flow (' + fmt(g.action) + ' cfs)';
+      codes.forEach(function (c, i) {
+        var cp = []; for (var k = 0; k <= n; k++) cp.push(Math.max(rows[c].floor || 0, room(k + lag(c)) * wish[i] / ws));
+        if (!caps[c]) caps[c] = { cap: cp, why: why }; else { caps[c].cap = caps[c].cap.map(function (x, k) { if (cp[k] < x) { caps[c].why = why; return cp[k]; } return x; }); }
+        any = true;
+      });
+    });
+    if (!any) return null;
+    ['DEX', 'BCL', 'FOS'].forEach(function (c) {
+      var k = caps[c], u = FEEDS[c], r = rows[c], ru = rows[u];
+      if (!k || !ru || !ru.out || !r.inflow) return;
+      var cu = k.cap.map(function (x, h) { var loc = Math.max(0, r.inflow[Math.min(h, r.inflow.length - 1)] - ru.out[Math.min(h, ru.out.length - 1)]); return Math.max(ru.floor || 0, x - loc); });
+      if (!caps[u]) caps[u] = { cap: cu, why: k.why }; else caps[u].cap = caps[u].cap.map(function (x, h) { return Math.min(x, cu[h]); });
+      if (c !== 'FOS') delete caps[c];
+    });
+    return caps;
   }
 
   // Release reached by 24:00 (after the day's ramps): what the river settles at, for the basin balance.
@@ -547,6 +591,14 @@
   function build(inp) {
     var rows = {};
     ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
+    // Flood control at the control points: plan again with the caps (upstream dams first, so Dexter / Big Cliff / Foster
+    // see the capped releases).
+    var caps = floodCaps(rows, inp);
+    if (caps) {
+      var inp2 = Object.assign({}, inp, { _floodCap: caps }), rows2 = {};
+      ORDER.forEach(function (code) { if (inp.projects[code]) rows2[code] = planProject(code, inp.projects[code], inp2, rows2); });
+      rows = rows2;
+    }
     var b = basin(rows, inp), n = inp.hours, eh = Math.min(n, inp.expectHours || 24);
     var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, waterYear: inp.waterYear || null, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
@@ -562,7 +614,7 @@
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, targetAssumed: !!r.targetAssumed, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
-        basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
+        basinShift: r.basin || 0, flood: r.flood || null, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
         steps: table(r, inp.t0, Math.min(r.out.length - 1, inp.expectHours || 24)),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h, or of inp.expectHours (an issue covering several days),
@@ -672,5 +724,5 @@
     return { need: false, why: null, dev: dev };
   }
 
-  return { reissueCheck: reissueCheck, EVAC: EVAC, FULL: FULL, REFILL_AHEAD_D: REFILL_AHEAD_D, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
+  return { reissueCheck: reissueCheck, FULL: FULL, floodCaps: floodCaps, REFILL_AHEAD_D: REFILL_AHEAD_D, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
 });

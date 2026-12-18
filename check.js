@@ -1662,16 +1662,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const base = C.inflowBase(ser(t0 - 7 * 24 * HR, 7 * 24, (h) => (h < 48 ? 1500 : 4000)), t0);
   check(st.source === 'recession' && st.series[0] < 20000 && st.series[168] < 6500 && st.series[168] > 2000 && calm.source === 'recent' && calm.series[168] === 3000 && base === 1500,
     'storm inflow without a forecast recedes toward the 7-day low (20,000 → ' + Math.round(st.series[168]) + ' cfs in a week); an ordinary day is held; base = lowest daily mean of the last 7 days');
-  // Green Peter in a storm: 900 ft (rule curve 922), 12,000 cfs in for a week. USACE stores it and releases at its pace.
-  const rat = { xs: [700, 1100], ys: [0, 800000] };
+  // Fall Creek in a storm, 780 ft (rule curve 728), 6,000 cfs in. Jasper (action 19,500 cfs) already carries 18,000 cfs:
+  // the release is held to the room left there; with the river low (5,000 cfs) the plan releases freely.
+  const rat = { xs: [680, 840], ys: [0, 160000] };
   const mk = (pool, inflow, extra) => EN.build(Object.assign({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
-    projects: { GPR: Object.assign({ name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
-  const g = mk(900, 12000), gHigh = mk(1005, 12000), gOff = mk(900, 12000, { inp: { floodPace: false } });
-  const mx = (p) => Math.max.apply(null, p.profile);
-  check(mx(g) <= EN.EVAC.GPR && g.reasons.some((r) => /USACE’s usual pace/.test(r)) && mx(gHigh) > EN.EVAC.GPR && mx(gOff) > EN.EVAC.GPR,
-    'flood storage: Green Peter in a storm releases at most ' + EN.EVAC.GPR + ' cfs (USACE’s pace; ' + Math.round(mx(g)) + ' cfs), storing the rest above its rule curve; lifted near full pool (' + Math.round(mx(gHigh)) + ' cfs) and with floodPace off (' + Math.round(mx(gOff)) + ' cfs)');
+    projects: { FAL: Object.assign({ name: 'Fall Creek', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 728, ruleEnd: 728, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
+  const jas = (now) => ({ inp: { gauges: { jasper: { name: 'Jasper', now: now, action: 19500 } } } });
+  const fHi = mk(780, 6000, jas(18000)), fLo = mk(780, 6000, jas(5000)), fFull = mk(829, 6000, jas(18000));
+  const mx = (p) => Math.max.apply(null, p.profile), mx24 = (p) => Math.max.apply(null, p.profile.slice(1, 25));
+  check(fHi.flood && mx24(fHi) <= 19500 - 17000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
+    'flood control: Fall Creek is held to the room under Jasper’s action flow while the river is high (first day ≤ ' + Math.round(mx24(fHi)) + ' cfs), releases freely when it is low (' + Math.round(mx(fLo)) + ' cfs), and never at the cost of rising above full pool');
   // Refill season: rule curve 900 ft at the window's end but 930 ft three weeks later; the pool at 915 ft is kept, not drawn to 900.
-  const f = mk(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mk(915, 2000, { ruleEnd: 900 });
+  const rat2 = { xs: [700, 1100], ys: [0, 800000] };
+  const mg = (pool, inflow, extra) => EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
+    projects: { GPR: Object.assign({ name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null }, extra || {}) } }).projects[0];
+  const f = mg(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mg(915, 2000, { ruleEnd: 900 });
   check(f.target === 915 && /refill/.test(f.targetWhy) && fNo.target === 900 && mx(f) < mx(fNo),
     'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');
 }
