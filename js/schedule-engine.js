@@ -330,8 +330,9 @@
         var simA = simulate(rt, S0, inflow, row.out), hx = -1, worst = 0;
         for (var hh2 = 1; hh2 < simA.S.length; hh2++) if (simA.S[hh2] - Sl > worst) { worst = simA.S[hh2] - Sl; hx = hh2; }
         if (hx < 1 || worst < 1) break;
-        var add = worst / (AF * hx), R2 = Math.max(inp.ramp || 100, 300);
-        row.out = row.out.map(function (q, h) { return h >= 1 && h <= hx ? q + Math.min(add * (1 + 0.5 * it), R2 * h + add) : q; });
+        // Spread over at least 6 h, each hour's extra no more than the ramp allows from now (R2 cfs/h).
+        var hs = Math.max(hx, 6), add = worst / (AF * hs) * (1 + 0.5 * it), R2 = Math.max(inp.ramp || 100, 300);
+        row.out = row.out.map(function (q, h) { return h >= 1 && h <= hs ? q + Math.min(add, R2 * h) : q; });
         if (!row.lookAhead) { row.lookAhead = true; row.reasons.push('Dam safety: released ahead so the pool does not rise above full pool (' + fmt(full) + ' ft) in the coming days.'); }
       }
     }
