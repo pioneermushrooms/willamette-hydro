@@ -18,6 +18,16 @@
   "level": "alert",
   "kind": "fire"
  },
+ "event:nws:on:Winter Storm Warning|Central Douglas County:1797789600000": {
+  "at": 1797618635631,
+  "level": "alert",
+  "kind": "alert"
+ },
+ "event:nws:on:Winter Storm Warning|Eastern Douglas County Foothills; South Central Oregon Cascades; Siskiyou Mountains and Southern Oregon Cascades:1797789600000": {
+  "at": 1797618635631,
+  "level": "alert",
+  "kind": "alert"
+ },
  "event:pw:new:eweb:INC 16004925": {
   "at": 1797372026331,
   "level": "alert",
@@ -25,73 +35,73 @@
  },
  "gage:BLU": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797616800000
   },
   "release": {
-   "t": 1797615900000
+   "t": 1797616800000
   },
   "flat": false
  },
  "gage:CGR": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797616800000
   },
   "release": {
-   "t": 1797616800000
+   "t": 1797617700000
   },
   "flat": false
  },
  "gage:COT": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797615900000
   },
   "release": {
-   "t": 1797616800000
+   "t": 1797617700000
   },
   "flat": false
  },
  "gage:DEX": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797615900000
   },
   "release": {
-   "t": 1797615900000
+   "t": 1797616800000
   },
   "flat": false
  },
  "gage:DOR": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797615900000
   },
   "release": {
-   "t": 1797615900000
+   "t": 1797616800000
   },
   "flat": false
  },
  "gage:FAL": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797615900000
   },
   "release": {
-   "t": 1797615900000
+   "t": 1797616800000
   },
   "flat": false
  },
  "gage:FRN": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797615900000
   },
   "release": {
-   "t": 1797615900000
+   "t": 1797616800000
   },
   "flat": false
  },
  "gage:HCR": {
   "inflow": {
-   "t": 1797614100000
+   "t": 1797616800000
   },
   "release": {
-   "t": 1797616800000
+   "t": 1797617700000
   },
   "flat": false
  },
@@ -100,7 +110,7 @@
    "t": 1797613200000
   },
   "release": {
-   "t": 1797613200000
+   "t": 1797616800000
   },
   "flat": false
  },
@@ -223,25 +233,25 @@
   "to": 1325
  },
  "surge:BLU": {
-  "t": 1797614100000
+  "t": 1797616800000
  },
  "surge:CGR": {
-  "t": 1797614100000
+  "t": 1797616800000
  },
  "surge:COT": {
-  "t": 1797614100000
+  "t": 1797615900000
  },
  "surge:DOR": {
-  "t": 1797614100000
+  "t": 1797615900000
  },
  "surge:FAL": {
-  "t": 1797614100000
+  "t": 1797615900000
  },
  "surge:FRN": {
-  "t": 1797614100000
+  "t": 1797615900000
  },
  "surge:HCR": {
-  "t": 1797614100000
+  "t": 1797616800000
  },
  "surge:LOP": {
   "t": 1797613200000
