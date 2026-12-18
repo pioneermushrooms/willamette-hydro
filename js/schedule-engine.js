@@ -299,6 +299,13 @@
     }
     var fc = inp._floodCap && inp._floodCap[code];
     if (fc && row.out) capProfile(row, fc, inp, rt, S0, inflow, code);
+    // A re-regulating dam below a dam held for flood control passes its uneven release through (plus the day's
+    // correction to its own target), instead of a plateau planned on the window's total.
+    if ((code === 'DEX' || code === 'BCL') && up && up.flood && row.out) {
+      var corr = (S0 - St) / (24 * 3600 / 43560);
+      row.out = row.out.map(function (q, h) { return h === 0 ? q : Math.max(row.floor, inflow[Math.min(h, inflow.length - 1)] + (h <= 24 ? corr : 0)); });
+      row.reasons.push('Passes ' + up.name + '’s flood-control release through.');
+    }
     return row;
   }
 
@@ -563,6 +570,9 @@
     pts.forEach(function (pt) {
       var pr = project(pt);
       if (pt.action && pr.projected != null && pr.projected > pt.action) {
+        // Points with a reading now are handled hour by hour by the flood caps (floodCaps) before this step.
+        var gp = inp.gauges && inp.gauges[pt.id];
+        if (inp.mode !== 'rule' && inp.floodCaps !== false && gp && gp.now != null) { notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, above the NWS action flow ' + fmt(pt.action) + ' cfs' + (rows[pt.codes[0]] && rows[pt.codes[0]].flood ? '' : ' with the river’s own flow') + '.'); return; }
         var moved = adjust(pt.codes, pt.action - pr.projected, pt.name + ' NWS action flow ' + fmt(pt.action) + ' cfs');
         notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, above the NWS action flow ' + fmt(pt.action) + ' cfs: releases cut ' + fmt(-moved) + ' cfs above it' + (pr.projected + moved > pt.action ? ' (not enough room above the minimums to stay below it)' : '') + '.');
       }

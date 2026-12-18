@@ -217,7 +217,7 @@ function replay(inputs, opts) {
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
     // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
-    if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)]; inp.gauges[pt.id] = { name: pt.name, now: v == null ? null : v, action: o.cats.action.flow }; });
+    if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow }; });
     const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
     const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
     const fromNow = (c) => { const o = offOf(c); return o == null || o + 24 >= issued[c].profile.length ? null : issued[c].profile.slice(o); };
@@ -306,6 +306,7 @@ function replay(inputs, opts) {
       if (actQ == null || min == null) return;
       let delta = 0; codes.forEach((c) => { if (sug[c] != null && act[c] != null) delta += sug[c] - act[c]; });
       basin[k].n++; if (actQ >= min) basin[k].act++; if (actQ + delta >= min) basin[k].sug++;
+      if (process.env.BT_DBG_MAIN && actQ >= min && actQ + delta < min) log('MAINMISS ' + k + ' ' + new Date(t0).toISOString().slice(0, 10) + ' act ' + Math.round(actQ) + ' delta ' + Math.round(delta) + ' min ' + min + ' ' + codes.map((c) => c + ':' + Math.round((sug[c] || 0) - (act[c] || 0))).join(' '));
       basin[k].shortAct = (basin[k].shortAct || 0) + Math.max(0, min - actQ); basin[k].shortSug = (basin[k].shortSug || 0) + Math.max(0, min - actQ - delta);
     });
     if ((t0 - dStart) % (30 * DAY) < DAY) log(new Date(t0).toISOString().slice(0, 10) + ' done');
