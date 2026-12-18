@@ -145,6 +145,37 @@ async function mainstem(start, end) {
 // Temperature-tower levels: Cougar's tower works above 1,571 ft (WFOP; js/schedule-core.js). No other tower level is encoded.
 const TOWER = { CGR: 1571 };
 // Control points (data/schedule/control-points.json.gz): NWS action / flood flows and USGS daily mean / daily max, 2014–2026.
+// As-issued forecast history (data/forecast-archive/history): GEFS basin rain and NWM medium-range, per year.
+const FH = {};
+function fcHist(kind, y) {
+  const k = kind + y;
+  if (FH[k] === undefined) { try { FH[k] = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'data', 'forecast-archive', 'history', kind + '-' + y + '.json.gz')))); } catch (e) { FH[k] = null; } }
+  return FH[k];
+}
+function fcIssue(kind, day) { const d = fcHist(kind, +day.slice(0, 4)); return d && d.issues ? { doc: d, iss: d.issues[day] || null } : null; }
+// GEFS rain as known at t0 (00:00 Pacific of local day L): the 00Z issue of L (out by ~22:00 the evening before) for the
+// future, and each earlier day's own issue (its first 24 h) for the 10 days before -> the inflow model's rain { t, p }.
+function gefsRain(c, t0) {
+  const L = new Date(t0 + 12 * HOUR - 8 * HOUR).toISOString().slice(0, 10), z0 = Date.parse(L + 'T00:00:00Z'), o = { t: [], p: [], fz: [], temp: [] };
+  for (let d = 10; d >= 1; d--) {
+    const day = new Date(z0 - d * DAY).toISOString().slice(0, 10), f = fcIssue('rain', day), v = f && f.iss && f.iss[c];
+    for (let k = 0; k < 4; k++) { o.t.push(z0 - d * DAY + (k + 1) * 6 * HOUR); o.p.push(v ? v[k] || 0 : 0); o.fz.push(null); o.temp.push(null); }
+  }
+  const f = fcIssue('rain', L), v = f && f.iss && f.iss[c];
+  if (!v) return null;
+  f.doc.leads_h.forEach((lh, k) => { o.t.push(z0 + lh * HOUR); o.p.push(v[k] || 0); o.fz.push(null); o.temp.push(null); });
+  return o;
+}
+// NWM medium-range series (reservoir inflow by project code, or control-point flow by USGS site) as issued for local day L.
+function nwmSeries(key, t0) {
+  const L = new Date(t0 + 12 * HOUR - 8 * HOUR).toISOString().slice(0, 10), z0 = Date.parse(L + 'T00:00:00Z'), f = fcIssue('nwm', L), v = f && f.iss && f.iss[key];
+  if (!v || !v.some((x) => x != null)) return null;
+  const t = [], q = [];
+  f.doc.leads_h.forEach((lh, k) => { if (v[k] != null) { t.push(z0 + lh * HOUR); q.push(Math.max(0, v[k])); } });
+  return t.length > 1 ? { t, q, issued: z0 } : null;
+}
+let SKILL_DOC;
+function poolSkill() { if (SKILL_DOC === undefined) { try { SKILL_DOC = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'poolfc', 'skill.json'), 'utf8')); } catch (e) { SKILL_DOC = null; } } return SKILL_DOC; }
 let CP_DOC;
 function controlPoints() {
   if (CP_DOC !== undefined) return CP_DOC;
@@ -181,7 +212,7 @@ function replay(inputs, opts) {
   const cad = opts.cadence || null, reissues = { issues: 0, days: 0, projects: {} };
   // Outcomes: the dams' simulated hourly releases and daily pools (for the control points, refill, drawdown and dam safety).
   const cpd = opts.controlPoints === false ? null : (opts.controlPoints || controlPoints());
-  const simH = {}, days = {};
+  const simH = {}, days = {}, skill = {};
   opts.windows.forEach(([dStart, dEnd]) => {
   const sim = {};   // simulated state per project: { S, Q }
   let prevPlan = null;   // yesterday's planned release for today (dead band)
@@ -201,18 +232,27 @@ function replay(inputs, opts) {
       const hpE = x.pub ? C.heldPublished(x.pub.at, t0 + 168 * HOUR, at(x.rule, t0 + 168 * HOUR), simPool) : null, pubEnd = hpE ? hpE.v : null;
       // opts.rainInflow { R (data/poolfc rain fixture), skill (data/poolfc/skill.json) }: the pool forecast's inflow model
       // with the rain as forecast at the time (Open-Meteo previous runs) instead of persistence; storage projects only.
+      // opts.fcHist 'gefs' | 'nwm': inflow forecasts as issued (no hindsight) — our inflow model on that day's GEFS rain, or
+      // NWM's reservoir inflow; storage projects only.
+      let fcH = null;
+      if (opts.fcHist === 'gefs' && !EN.FEEDS[c]) { const rn = gefsRain(c, t0); const sk = poolSkill() && poolSkill().projects && poolSkill().projects[c]; fcH = rn ? PF.inflowSeries(c, { inflow: x.inflow, rain: rn, skill: sk && sk.rain ? { rain: sk.rain } : null }, t0, 168) : null; if (fcH) fcH.src = 'gefs'; }
+      if (opts.fcHist === 'nwm' && !EN.FEEDS[c]) { const nw = nwmSeries(c, t0); fcH = nw ? { t: nw.t, v: nw.q, src: 'nwm' } : null; }
       const ri = opts && opts.rainInflow;
       let fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
       // opts.perfectInflow: the inflow that actually came (hindsight benchmark), as far as the record goes.
       // Hindsight local inflow below a feeding dam (Foster / Dexter / Big Cliff): the inflow that came less the upstream release then.
       let localFc = null;
       if (opts && opts.perfectInflow && EN.FEEDS[c] && data[EN.FEEDS[c]]) { localFc = []; for (let h = 0; h <= 168; h++) { const t = t0 + h * HOUR, a = at(x.inflow, t), u = at(data[EN.FEEDS[c]].out, t); if (a == null || u == null) { localFc = null; break; } localFc.push(Math.max(0, a - u)); } }
+      if (fcH) fcRain = fcH;
       if (opts && opts.perfectInflow && !EN.FEEDS[c]) { const ft = [], fv = []; for (let h = 0; h <= 168; h++) { const v = at(x.inflow, t0 + h * HOUR); if (v != null) { ft.push(t0 + h * HOUR); fv.push(Math.max(0, v)); } } fcRain = ft.length >= 2 ? { t: ft, v: fv, src: 'actual' } : null; }
       inp.projects[c] = { name: EN.NAMES[c], rating: x.rating, consBottom: byCode[c].cons && byCode[c].cons.storBottom != null ? byCode[c].cons.storBottom : null, pool: { v: simPool, t: t0 }, Q0: sim[c].Q, outHist: x.out, fullPool: EN.FULL[c] != null ? EN.FULL[c] : null, localFc: c === 'FOS' ? localFc : null, inflowMean: Math.max(0, meanOver(x.inflow, t0 - DAY, t0) || 0), inflowBase: opts.recede === false ? null : C.inflowBase(x.inflow, t0), fc: null, fcRain: fcRain ? { t: fcRain.t, v: fcRain.v, src: fcRain.src } : null,
         drawdownProgram: !!(x.pub && x.pub.inForce(t0)),
         poolLow: (() => { let m = null; for (let i = 0; i < x.elev.t.length; i++) if (x.elev.t[i] >= t0 - 60 * DAY && x.elev.t[i] <= t0 && (m == null || x.elev.v[i] < m)) m = x.elev.v[i]; return m; })(),
         ruleNow: at(x.rule, t0), ruleEnd: at(x.rule, t0 + 168 * HOUR), ruleAhead: opts.refillAhead === false ? null : at(x.rule, t0 + 168 * HOUR + EN.REFILL_AHEAD_D * DAY), pubEnd: pubEnd, pubHeldFrom: hpE ? hpE.heldFrom : null, pubLabel: x.pub ? x.pub.label : null, hist: null,
         gage: RA.RULES[c] && RA.RULES[c].gage && inputs.gages ? inputs.gages[RA.RULES[c].gage] || null : null };
+      // Inflow forecast skill (what the plan uses): next-72-h mean, forecast vs what came; storm = more than 2× the 7-day low.
+      { const pc = inp.projects[c], fs = C.hourlyInflow(pc.fcRain || pc.fc, pc.inflowMean, t0, 72, pc.inflowBase).series, fm = fs.reduce((a, b) => a + (b || 0), 0) / fs.length, am = meanOver(x.inflow, t0, t0 + 72 * HOUR);
+        if (am != null && !EN.FEEDS[c]) { const k = skill[c] || (skill[c] = { n: 0, ae: 0, e: 0, sn: 0, sae: 0, se: 0 }), storm = pc.inflowBase != null && am > 2 * pc.inflowBase; k.n++; k.ae += Math.abs(fm - am); k.e += fm - am; if (storm) { k.sn++; k.sae += Math.abs(fm - am); k.se += fm - am; } } }
       // Governing target on the coming 1 Nov (conservation season, Apr–Oct): the season budget's floor.
       { const dt = new Date(t0 - 8 * HOUR), m = dt.getUTCMonth(); if (m >= 3 && m <= 9) { const tN = Date.UTC(dt.getUTCFullYear(), 10, 1, 20), gN = C.governing(c, tN, at(x.rule, tN), x.pub ? x.pub.at(tN) : null, 'limit', null); inp.projects[c].seasonEnd = gN ? (gN.band ? gN.band[0] : gN.v) : null; } }
     });
@@ -222,6 +262,7 @@ function replay(inputs, opts) {
     // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
     if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow, minor: o.cats.minor ? o.cats.minor.flow : null, daily: true };
       // Hindsight (opts.perfectInflow): the uncontrolled flow that came, hourly = the day's max less the dams' releases then.
+      if (opts.fcHist === 'nwm') { const nw = nwmSeries(o.site, t0); if (nw) inp.gauges[pt.id].fc = nw; }
       if (opts.perfectInflow) { const nf = []; for (let h = 0; h <= 168 + 48; h++) { const t = t0 + h * HOUR, mx = o.max[dayKeyP(t)]; if (mx == null) break; let rel = 0; pt.codes.forEach((c) => { const v = at(data[c].out, t - ((pt.lag && pt.lag[c]) || 0) * HOUR); if (v != null) rel += v; }); nf.push(Math.max(0, mx - rel)); } if (nf.length) inp.gauges[pt.id].natFc = nf; } });
     const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
     const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
@@ -325,7 +366,8 @@ function replay(inputs, opts) {
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
-  return { projects, diag, trace, outcomes, reissues: cad ? reissues : null,
+  const inflowSkill = {}; Object.keys(skill).forEach((c) => { const k = skill[c]; inflowSkill[c] = { n: k.n, mae: k.n ? k.ae / k.n : null, bias: k.n ? k.e / k.n : null, stormN: k.sn, stormMae: k.sn ? k.sae / k.sn : null, stormBias: k.sn ? k.se / k.sn : null }; });
+  return { projects, diag, trace, outcomes, inflowSkill, reissues: cad ? reissues : null,
     basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null, shortAct: basin.salem.shortAct || 0, shortSug: basin.salem.shortSug || 0 },
       albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null, shortAct: basin.albany.shortAct || 0, shortSug: basin.albany.shortSug || 0 } } };
 }
