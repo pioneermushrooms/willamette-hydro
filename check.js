@@ -1662,15 +1662,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const base = C.inflowBase(ser(t0 - 7 * 24 * HR, 7 * 24, (h) => (h < 48 ? 1500 : 4000)), t0);
   check(st.source === 'recession' && st.series[0] < 20000 && st.series[168] < 6500 && st.series[168] > 2000 && calm.source === 'recent' && calm.series[168] === 3000 && base === 1500,
     'storm inflow without a forecast recedes toward the 7-day low (20,000 → ' + Math.round(st.series[168]) + ' cfs in a week); an ordinary day is held; base = lowest daily mean of the last 7 days');
-  // Fall Creek in a storm, 780 ft (rule curve 728), 6,000 cfs in. Jasper (action 19,500 cfs) already carries 18,000 cfs:
-  // the release is held to the room left there; with the river low (5,000 cfs) the plan releases freely.
+  // Fall Creek in a storm, 780 ft (rule curve 728), 3,000 cfs in. Jasper (action 19,500 cfs) already carries 17,000 cfs:
+  // the release is held to the room left under 90 % of action; with the river low (5,000 cfs) the plan releases freely.
   const rat = { xs: [680, 840], ys: [0, 160000] };
   const mk = (pool, inflow, extra) => EN.build(Object.assign({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
     projects: { FAL: Object.assign({ name: 'Fall Creek', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 728, ruleEnd: 728, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
   const jas = (now) => ({ inp: { gauges: { jasper: { name: 'Jasper', now: now, action: 19500 } } } });
-  const fHi = mk(780, 6000, jas(18000)), fLo = mk(780, 6000, jas(5000)), fFull = mk(829, 6000, jas(18000));
+  const fHi = mk(780, 3000, jas(17000)), fLo = mk(780, 3000, jas(5000)), fFull = mk(829, 6000, jas(18000));
   const mx = (p) => Math.max.apply(null, p.profile), mx24 = (p) => Math.max.apply(null, p.profile.slice(1, 25));
-  check(fHi.flood && mx24(fHi) <= 19500 - 17000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
+  check(fHi.flood && mx24(fHi) <= 0.9 * 19500 - 16000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
     'flood control: Fall Creek is held to the room under Jasper’s action flow while the river is high (first day ≤ ' + Math.round(mx24(fHi)) + ' cfs), releases freely when it is low (' + Math.round(mx(fLo)) + ' cfs), and never at the cost of rising above full pool');
   // Refill season: rule curve 900 ft at the window's end but 930 ft three weeks later; the pool at 915 ft is kept, not drawn to 900.
   const rat2 = { xs: [700, 1100], ys: [0, 800000] };

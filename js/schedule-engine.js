@@ -71,6 +71,7 @@
   // plan releases as it would; while a peak passes it holds back; on the recession it releases again. Never at the
   // cost of dam safety: a pool that would rise above full pool (FULL, top of conservation) keeps its uncapped plan.
   var REFILL_AHEAD_D = 21;
+  var FLOOD_MARGIN = 0.9;   // releases fill the river to 90 % of the action flow, a margin for forecast and timing errors
   var FULL = { HCR: 1541, LOP: 926, FAL: 830, COT: 790, DOR: 832, CGR: 1690, BLU: 1350, FRN: 373.5, GPR: 1010, DET: 1563.5, FOS: 637 };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
   // Long Tom (FRN) joins above Albany; the Santiam (Big Cliff, Foster) joins between Albany and Salem.
@@ -355,14 +356,15 @@
       var ratio = function (h) { h = Math.min(h, n); if (!(in0 > 0)) return 1; return stor.reduce(function (a, u) { return a + rows[u].inflow[Math.min(h, rows[u].inflow.length - 1)]; }, 0) / in0; };
       // g.natFc: a forecast of the uncontrolled flow there, hourly from t0 (an NWS river forecast less the dams' releases;
       // the backtest's hindsight run uses what came); else the reading scaled by the inflow forecast.
-      var room = function (h) { if (g.natFc && g.natFc.length) return g.action - g.natFc[Math.min(h, g.natFc.length - 1)]; return g.action - nat0 * ratio(h); };
+      var lim = FLOOD_MARGIN * g.action;
+      var room = function (h) { if (g.natFc && g.natFc.length) return lim - g.natFc[Math.min(h, g.natFc.length - 1)]; return lim - nat0 * ratio(h); };
       var lag = function (c) { return (pt.lag && pt.lag[c]) || 0; };
       var rel = function (c, h) { var r = rows[c]; if (h >= 0) return r.out[Math.min(h, r.out.length - 1)]; var v = r.relAt ? r.relAt(inp.t0 + h * HOUR) : null; return v == null ? r.Q0 : v; };
       var bind = false;
       for (var h = 0; h <= n && !bind; h++) { var a = 0; codes.forEach(function (c) { a += rel(c, h - lag(c)); }); if (a > room(h) + 1) bind = true; }
       if (!bind) return;
       var wish = codes.map(function (c) { var o = rows[c].out; return Math.max(1, o.reduce(function (x, y) { return x + y; }, 0) / o.length); }), ws = wish.reduce(function (x, y) { return x + y; }, 0);
-      var why = pt.name + ' under its action flow (' + fmt(g.action) + ' cfs)';
+      var why = pt.name + ' under its action flow (' + fmt(g.action) + ' cfs, with a ' + Math.round(100 * (1 - FLOOD_MARGIN)) + '% margin)';
       codes.forEach(function (c, i) {
         var cp = []; for (var k = 0; k <= n; k++) cp.push(Math.max(rows[c].floor || 0, room(k + lag(c)) * wish[i] / ws));
         if (!caps[c]) caps[c] = { cap: cp, why: why }; else { caps[c].cap = caps[c].cap.map(function (x, k) { if (cp[k] < x) { caps[c].why = why; return cp[k]; } return x; }); }
@@ -711,6 +713,14 @@
    * -> { need, why, dev (ft, kept − expected) }.
    */
   function reissueCheck(issuedQ, p, expectE, opts) {
+    // Flood control: a fresh plan held back for a control point that would release less over the next day than the
+    // issued schedule (by more than the flow band) revises it — the river is rising toward its action flow.
+    if (p && !p.error && p.flood && p.profile && issuedQ && issuedQ.length > 1) {
+      var n24 = Math.min(25, issuedQ.length, p.profile.length), si = 0, sn = 0;
+      for (var k = 1; k < n24; k++) { si += issuedQ[k]; sn += p.profile[k]; }
+      si /= n24 - 1; sn /= n24 - 1;
+      if (si - sn > Math.max(200, 0.15 * si)) return { need: true, kind: 'flood', why: 'flood control: ' + p.flood.why + ' (next 24 h ' + fmt(sn) + ' cfs vs ' + fmt(si) + ' cfs issued)' };
+    }
     var r = reissueCheck0(issuedQ, p, expectE);
     // A pool off its plan is revised only when the fresh plan's release (at 24 h) differs from the issued one by more
     // than the flow band (max(200 cfs, 15 %)): a revision that leaves the release about where it is changes nothing
