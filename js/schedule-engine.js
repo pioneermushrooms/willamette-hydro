@@ -73,8 +73,10 @@
   // its uncapped plan.
   var REFILL_AHEAD_D = 21;
   var DD_URGENT_H = 48;
+  var DD_RIVER_FRAC = 0.6;
   var LOOKAHEAD_FT = 1;   // ...and only for an overtop of more than this (a smaller one fits in the surcharge space)
-  var LOOKAHEAD_H = 48;   // dam-safety look-ahead acts only on an overtop forecast within this many hours (further out the
+  var LOOKAHEAD_H = 48;
+  var LOOKAHEAD_AT = { FOS: true };   // where the look-ahead is on by default (inp.lookAhead true: everywhere; false: nowhere)   // dam-safety look-ahead acts only on an overtop forecast within this many hours (further out the
                          // inflow forecast is too uncertain to release into the river for it; the surcharge rule still acts)   // deep drawdown: back to target within this many hours (planProject)
   var SURCHARGE_FT = 0.5;   // above full pool by more than this: back to full pool within a day (dam safety)
   var STORM_MARGIN = { FOS: { ft: 5, cfs: 6000 } };   // see planProject (storm margin)
@@ -298,6 +300,11 @@
       // a drawdown pool into a rising river adds to the downstream peak.
       var inPk48 = 0; for (var h48 = 0; h48 <= Math.min(DD_URGENT_H, inflow.length - 1); h48++) inPk48 = Math.max(inPk48, inflow[h48]);
       var receding = inPk48 <= 1.1 * inflow[0] + 50;
+      // ...and not while a river point below is high (> DD_RIVER_FRAC of its action flow; inp.cpState or the gauges):
+      // the dam's own inflow may have peaked while the river below is still rising from other tributaries.
+      var cps = inp.cpState || inp.gauges || {}, dc2 = FEEDS_INTO[code] || code;
+      var riverHigh = POINTS.some(function (pt) { var g = cps[pt.id]; return g && g.action > 0 && g.now != null && (pt.codes.indexOf(code) >= 0 || pt.codes.indexOf(dc2) >= 0) && g.now > DD_RIVER_FRAC * g.action; });
+      receding = receding && !riverHigh;
       if (inp.mode !== 'rule' && inp.ddUrgent !== false && receding && p.pubEnd != null && p.ruleEnd != null && p.pubEnd < p.ruleEnd - 5 && tgt.v <= p.pubEnd + 0.01 && p.pool.v > tgt.v + 2 && n > DD_URGENT_H) {
         try {
           var rU = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t0 + DD_URGENT_H * HOUR, Q0: p.Q0, inflow: inflow.slice(0, DD_URGENT_H + 1), ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qcap != null ? Qcap : Qmax, dtHr: 1 });
@@ -348,7 +355,7 @@
     // pools into rising rivers, raising Salem's April 2019 peak; the surcharge rule below keeps the dam-safety gain):
     // if the planned pool would rise above full pool within LOOKAHEAD_H, release more before that
     // hour (spread evenly from now to it, ramped), so the pool peaks at full pool.
-    if (full != null && row.out && inp.mode !== 'rule' && inp.lookAhead === true) {
+    if (full != null && row.out && inp.mode !== 'rule' && (inp.lookAhead === true || (inp.lookAhead !== false && LOOKAHEAD_AT[code]))) {
       var lim0 = full + LOOKAHEAD_FT - (inp.fosterMargin === false ? 0 : (TOP_MARGIN[code] || 0)), Sl = null; try { Sl = stAt(rt, lim0); } catch (e) { Sl = null; }
       for (var it = 0; it < 3 && Sl != null; it++) {
         var simA = simulate(rt, S0, inflow, row.out), hx = -1, worst = 0;

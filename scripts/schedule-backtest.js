@@ -223,7 +223,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodCaps: opts.floodCaps === undefined ? true : opts.floodCaps, drawdownFlood: opts.drawdownFlood || 0, fosterMargin: opts.fosterMargin !== false, ddUrgent: opts.ddUrgent !== false, lookAhead: opts.lookAhead === true };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodCaps: opts.floodCaps === undefined ? true : opts.floodCaps, drawdownFlood: opts.drawdownFlood || 0, fosterMargin: opts.fosterMargin !== false, ddUrgent: opts.ddUrgent !== false, lookAhead: opts.lookAhead };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -262,6 +262,8 @@ function replay(inputs, opts) {
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
     // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
+    // River state at the control points (yesterday's mean, action flow) for the drawdown-return gate (engine cpState).
+    if (cpd) { inp.cpState = {}; EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (o && o.cats && o.cats.action) inp.cpState[pt.id] = { now: o.mean[dayKeyP(t0 - 12 * HOUR)], action: o.cats.action.flow }; }); }
     // Only where the flood caps can act (a river forecast in this run, or caps from the reading alone): otherwise the
     // replay keeps main's gauges (Salem / Albany, no action flows) — the caps are off without a fresh forecast.
     const cpOn = inp.floodCaps !== false && (opts.perfectInflow || opts.fcHist === 'nwm' || opts.fcHist === 'both' || inp.floodCaps === 'all');
