@@ -383,17 +383,18 @@
     }
     // A re-regulating dam below a dam held for flood control passes its uneven release through (plus the day's
     // correction to its own target), instead of a plateau planned on the window's total.
-    // Also whenever the plan would leave its power pool within 48 h (a sharply rising or falling upstream release:
-    // the planner's plateau, set on the window's total, drains or overfills the small pool first).
+    // Also whenever the plan would drain it below its power pool within 48 h (a sharply rising upstream release: the
+    // planner's plateau, set on the window's total, empties the small pool first). Not for overfilling: passing the
+    // upstream swings through then sends them down the river (Jasper / Mehama).
     var leaves = false;
     if ((code === 'DEX' || code === 'BCL') && up && row.out && tgt.band) {
       var eL = simulate(rt, S0, inflow, row.out).E;
-      for (var hl = 1; hl <= Math.min(48, eL.length - 1); hl++) if (eL[hl] < tgt.band[0] - 0.5 || eL[hl] > tgt.band[1] + 0.5) { leaves = true; break; }
+      for (var hl = 1; hl <= Math.min(48, eL.length - 1); hl++) if (eL[hl] < tgt.band[0] - 0.5) { leaves = true; break; }
     }
     if ((code === 'DEX' || code === 'BCL') && up && (up.flood || leaves) && row.out) {
       var corr = (S0 - St) / (24 * 3600 / 43560);
       row.out = row.out.map(function (q, h) { return h === 0 ? q : Math.max(row.floor, inflow[Math.min(h, inflow.length - 1)] + (h <= 24 ? corr : 0)); });
-      row.reasons.push(up.flood ? 'Passes ' + up.name + '’s flood-control release through.' : 'Passes ' + up.name + '’s release through (its changes would otherwise take the pool out of its power pool).');
+      row.reasons.push(up.flood ? 'Passes ' + up.name + '’s flood-control release through.' : 'Passes ' + up.name + '’s release through (its changes would otherwise drain the pool below its power pool).');
     }
     return row;
   }
