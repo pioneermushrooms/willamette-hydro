@@ -35,6 +35,19 @@
   // up to ~7 h old at the top of a 6-h block.
   var STALE_H = 3, STALE_IN_H = 8, AF = 3600 / 43560;
   function meanOver(s, a, b) { if (!s || !s.t) return null; var sum = 0, k = 0; for (var i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b && s.v[i] != null) { sum += s.v[i]; k++; } return k ? sum / k : null; }
+  // data/forecast/controlpoints.json -> { pointId: { t, q (cfs), issued } } (flow steps with a value only).
+  function cpForecasts(doc) {
+    var out = {};
+    if (!doc || !doc.points) return out;
+    Object.keys(doc.points).forEach(function (site) {
+      var p = doc.points[site], id = p && (p.id || (doc.ids && Object.keys(doc.ids).filter(function (k) { return doc.ids[k] === site; })[0]));
+      if (!id || !p.t || !p.flow) return;
+      var t = [], q = [];
+      p.t.forEach(function (x, i) { if (p.flow[i] != null && isFinite(p.flow[i])) { t.push(x); q.push(p.flow[i]); } });
+      if (t.length > 1) out[id] = { t: t, q: q, issued: p.issued || null, lid: p.lid || null };
+    });
+    return out;
+  }
   function liveFlows(H, snap, code, now, rating) {
     var C = H.scheduleCore, E = H.scheduleEngine, byCode = {};
     H.projects.forEach(function (p) { byCode[p.code] = p; });
@@ -125,8 +138,8 @@
           return { action: cf('action'), minor: cf('minor') };
         }, function () { return null; });
       }));
-      // NWS river forecasts at the control points (data area: H.nwps.controlForecasts -> { id: { t, q, issued } }), for the flood caps.
-      var fcP = H.nwps && H.nwps.controlForecasts ? H.nwps.controlForecasts().then(null, function () { return {}; }) : Promise.resolve({});
+      // NWS river forecasts at the control points (env.cpFc: data/forecast/controlpoints.json, refreshed by alerts.yml), for the flood caps.
+      var fcP = Promise.resolve(cpForecasts(env.cpFc));
       return Promise.all([nowP, histP, actP, fcP]).then(function (r) {
         var out = {}, fcs = r[3] || {};
         pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i] ? r[2][i].action : null, minor: r[2][i] ? r[2][i].minor : null, hist: r[1][p.site] || null, fc: fcs[p.id] && fcs[p.id].t && fcs[p.id].q ? fcs[p.id] : null }; });
@@ -232,5 +245,5 @@
     ]
   };
 
-  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM, liveFlows: liveFlows, STALE_H: STALE_H };
+  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM, liveFlows: liveFlows, cpForecasts: cpForecasts, STALE_H: STALE_H };
 });

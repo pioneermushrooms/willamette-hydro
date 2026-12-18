@@ -1692,6 +1692,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');
 }
 
+// ---- NWS control-point forecasts (data/forecast/controlpoints.json -> js/schedule-inputs.js cpForecasts) ----
+{
+  const IN = require('./js/schedule-inputs.js');
+  const doc = { ids: { salem: '14191000', mehama: '14183000' }, points: { '14191000': { id: 'salem', lid: 'SLMO3', issued: 5, t: [1, 2, 3], flow: [19800, null, 19100] }, '14183000': { lid: 'MEHO3', t: [1, 2], flow: [null, null] } } };
+  const o = IN.cpForecasts(doc);
+  check(o.salem && o.salem.q.join() === '19800,19100' && o.salem.issued === 5 && !o.mehama && Object.keys(IN.cpForecasts(null)).length === 0,
+    'control-point forecasts: NWS flow steps by point id (null steps dropped; a point without flow skipped)');
+}
+
 // ---- Stale USACE CBT feeds (js/schedule-inputs.js liveFlows): a frozen release / inflow is not taken as current ----
 {
   const Hd = require('./js/data.js'); Hd.scheduleCore = require('./js/schedule-core.js'); Hd.scheduleEngine = require('./js/schedule-engine.js'); Hd.drawdown = require('./js/drawdown.js');
