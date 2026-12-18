@@ -121,16 +121,15 @@
       var actP = Promise.all(pts.map(function (p) {
         if (!p.lid) return Promise.resolve(null);
         return H.http.fetchJson(NWPS + p.lid, {}, 20000, 2).then(function (j) {
-          var c = j && j.flood && j.flood.categories && j.flood.categories.action, f = c && +c.flow;
-          if (!(f > 0)) return null;
-          return f < 1000 ? f * 1000 : f;   // NWPS gives kcfs for some gauges
+          var cats = j && j.flood && j.flood.categories, cf = function (k) { var f = cats && cats[k] && +cats[k].flow; return f > 0 ? (f < 1000 ? f * 1000 : f) : null; };   // NWPS gives kcfs for some gauges
+          return { action: cf('action'), minor: cf('minor') };
         }, function () { return null; });
       }));
       // NWS river forecasts at the control points (data area: H.nwps.controlForecasts -> { id: { t, q, issued } }), for the flood caps.
       var fcP = H.nwps && H.nwps.controlForecasts ? H.nwps.controlForecasts().then(null, function () { return {}; }) : Promise.resolve({});
       return Promise.all([nowP, histP, actP, fcP]).then(function (r) {
         var out = {}, fcs = r[3] || {};
-        pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i], hist: r[1][p.site] || null, fc: fcs[p.id] && fcs[p.id].t && fcs[p.id].q ? fcs[p.id] : null }; });
+        pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i] ? r[2][i].action : null, minor: r[2][i] ? r[2][i].minor : null, hist: r[1][p.site] || null, fc: fcs[p.id] && fcs[p.id].t && fcs[p.id].q ? fcs[p.id] : null }; });
         return out;
       });
     }
