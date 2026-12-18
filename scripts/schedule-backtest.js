@@ -332,7 +332,7 @@ function replay(inputs, opts) {
  *   points:  per control point, days whose daily max is above the NWS action / minor-flood flow, and the peak.
  *            Engine flow = actual daily max + the largest hourly change the engine's releases make there that day
  *            (sim − actual release of each dam above it, moved by its travel time).
- *   pools:   per dam — days above full pool (dam safety); deep-drawdown days (a published target in force more than
+ *   pools:   per dam — days more than 1 ft above full pool and the most above it (dam safety); deep-drawdown days (a published target in force more than
  *            5 ft below the rule curve, Oct–Jan) with the pool within 2 ft of it; summer (Jun–Aug) mean shortfall
  *            below the rule curve.
  */
@@ -365,7 +365,7 @@ function scoreOutcomes(data, simH, days, cpd, windows) {
     days[c].forEach((x) => {
       if (x.ap == null) return;
       r.n++;
-      if (full != null) { if (x.sp > full + 0.1) r.simFull++; if (x.ap > full + 0.1) r.actFull++; }
+      if (full != null) { if (x.sp > full + 1) r.simFull++; if (x.ap > full + 1) r.actFull++; r.simOver = Math.max(r.simOver || 0, x.sp - full); r.actOver = Math.max(r.actOver || 0, x.ap - full); }
       const m = new Date(x.t0 + 12 * HOUR).getUTCMonth();
       if (x.pub != null && x.rule != null && x.pub < x.rule - 5 && (m >= 9 || m === 0)) { r.ddN++; if (x.ap <= x.pub + 2) r.ddAct++; if (x.sp <= x.pub + 2) r.ddSim++; }
       if (x.rule != null && m >= 5 && m <= 7) { r.sumN++; r.sumAct += Math.max(0, x.rule - x.ap); r.sumSim += Math.max(0, x.rule - x.sp); }
