@@ -169,7 +169,7 @@
     var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: p.dataNote ? [p.dataNote] : [] };
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
-    row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
+    row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0; row.outHist = p.outHist || null;
     // Ramping: the published limits (js/ramps.js) or one flat rate.
     // A peaking dam above a re-regulating one has no limit of its own, but its daily schedule is planned at the
     // re-regulating dam's limits (what can reach the river; the re-regulating pool only smooths within the day).
@@ -345,11 +345,17 @@
       if (!pt.lid || !g || !(g.action > 0) || g.now == null) return;
       var codes = pt.codes.filter(function (c) { return rows[c] && rows[c].out && !rows[c].error; });
       if (!codes.length) return;
-      var nat0 = Math.max(0, g.now - codes.reduce(function (a, c) { return a + (rows[c].Q0 || 0); }, 0));
+      // g.daily: the reading is yesterday's daily mean (the backtest); compare it with yesterday's releases (moved by their
+      // travel time) and inflow. Otherwise a reading now, with the releases and inflow now.
+      var lagC = function (c) { return (pt.lag && pt.lag[c]) || 0; };
+      var relRef = function (c) { var r = rows[c]; if (!g.daily) return r.Q0 || 0; var m = meanRelease(r.outHist, inp.t0 - (24 + lagC(c)) * HOUR, inp.t0 - lagC(c) * HOUR); return m == null ? r.Q0 || 0 : m; };
+      var nat0 = Math.max(0, g.now - codes.reduce(function (a, c) { return a + relRef(c); }, 0));
       var stor = []; codes.forEach(function (c) { up(c).forEach(function (u) { if (rows[u] && rows[u].inflow && stor.indexOf(u) < 0) stor.push(u); }); });
-      var in0 = stor.reduce(function (a, u) { return a + rows[u].inflow[0]; }, 0);
+      var in0 = stor.reduce(function (a, u) { var pm = inp.projects[u] && inp.projects[u].inflowMean; return a + (g.daily && pm != null ? pm : rows[u].inflow[0]); }, 0);
       var ratio = function (h) { h = Math.min(h, n); if (!(in0 > 0)) return 1; return stor.reduce(function (a, u) { return a + rows[u].inflow[Math.min(h, rows[u].inflow.length - 1)]; }, 0) / in0; };
-      var room = function (h) { return g.action - nat0 * ratio(h); };
+      // g.natFc: a forecast of the uncontrolled flow there, hourly from t0 (an NWS river forecast less the dams' releases;
+      // the backtest's hindsight run uses what came); else the reading scaled by the inflow forecast.
+      var room = function (h) { if (g.natFc && g.natFc.length) return g.action - g.natFc[Math.min(h, g.natFc.length - 1)]; return g.action - nat0 * ratio(h); };
       var lag = function (c) { return (pt.lag && pt.lag[c]) || 0; };
       var rel = function (c, h) { var r = rows[c]; if (h >= 0) return r.out[Math.min(h, r.out.length - 1)]; var v = r.relAt ? r.relAt(inp.t0 + h * HOUR) : null; return v == null ? r.Q0 : v; };
       var bind = false;

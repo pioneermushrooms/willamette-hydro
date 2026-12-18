@@ -217,7 +217,9 @@ function replay(inputs, opts) {
     inp.gauges.salem = { name: 'Salem', now: prevDay(ms.salem), action: null };
     inp.gauges.albany = { name: 'Albany', now: prevDay(ms.albany), action: null };
     // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
-    if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow }; });
+    if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow, daily: true };
+      // Hindsight (opts.perfectInflow): the uncontrolled flow that came, hourly = the day's max less the dams' releases then.
+      if (opts.perfectInflow) { const nf = []; for (let h = 0; h <= 168 + 48; h++) { const t = t0 + h * HOUR, mx = o.max[dayKeyP(t)]; if (mx == null) break; let rel = 0; pt.codes.forEach((c) => { const v = at(data[c].out, t - ((pt.lag && pt.lag[c]) || 0) * HOUR); if (v != null) rel += v; }); nf.push(Math.max(0, mx - rel)); } if (nf.length) inp.gauges[pt.id].natFc = nf; } });
     const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
     const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
     const fromNow = (c) => { const o = offOf(c); return o == null || o + 24 >= issued[c].profile.length ? null : issued[c].profile.slice(o); };
