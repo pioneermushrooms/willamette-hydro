@@ -1,7 +1,7 @@
 {
- "fetchedAt": "2026-12-18T08:00:18.151Z",
+ "fetchedAt": "2026-12-18T14:52:26.307Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 249,
+ "rowsParsed": 238,
  "errors": [],
  "items": [
   {
@@ -9,8 +9,8 @@
    "name": "Danebo-Prairie (EWEB) 115kV line",
    "kv": 115,
    "out": "2026-12-16T15:55:00.000Z",
-   "in": null,
-   "stillOut": true,
+   "in": "2026-12-17T18:17:00.000Z",
+   "stillOut": false,
    "type": "Plan",
    "cause": "Maintenance",
    "district": "EUG",
@@ -99,30 +99,6 @@
    "cause": "Unknown",
    "district": "EUG",
    "id": "236369"
-  },
-  {
-   "table": "Customer Service Interruptions",
-   "name": "Oakridge: Lane Elec Coop 115kV Feeder 1",
-   "kv": 115,
-   "out": "2026-12-10T17:42:00.000Z",
-   "in": "2026-12-10T21:43:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236354"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Hills Creek-Oakridge section of Hills Creek-Lookout Point No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-10T17:42:00.000Z",
-   "in": "2026-12-10T21:43:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236355"
   },
   {
    "table": "Transmission Line Interruptions",
