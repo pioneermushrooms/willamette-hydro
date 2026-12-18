@@ -12,4 +12,4 @@ jobs:
         with: { node-version: 20 }
       - run: node .github/probe/cp.js
       - uses: actions/upload-artifact@v4
-        with: { name: control-points, path: out/control-points.json.gz }
+        with: { name: control-points-max, path: out/control-points-max.json.gz }
