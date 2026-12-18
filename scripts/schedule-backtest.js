@@ -451,4 +451,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { replay, fromDoc, dedupe, withPub, at, meanOver, hourly, HOUR, DAY };
+module.exports = { replay, fromDoc, dedupe, withPub, at, meanOver, hourly, HOUR, DAY, _gefsRain: gefsRain, _nwmSeries: nwmSeries };
