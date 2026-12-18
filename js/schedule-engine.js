@@ -72,7 +72,10 @@
   // cost of dam safety: a pool that would rise above full pool (p.fullPool, top of conservation; FULL lists them) keeps
   // its uncapped plan.
   var REFILL_AHEAD_D = 21;
-  var DD_URGENT_H = 48;   // deep drawdown: back to target within this many hours (planProject)
+  var DD_URGENT_H = 48;
+  var LOOKAHEAD_FT = 1;   // ...and only for an overtop of more than this (a smaller one fits in the surcharge space)
+  var LOOKAHEAD_H = 48;   // dam-safety look-ahead acts only on an overtop forecast within this many hours (further out the
+                         // inflow forecast is too uncertain to release into the river for it; the surcharge rule still acts)   // deep drawdown: back to target within this many hours (planProject)
   var SURCHARGE_FT = 0.5;   // above full pool by more than this: back to full pool within a day (dam safety)
   var STORM_MARGIN = { FOS: { ft: 5, cfs: 6000 } };   // see planProject (storm margin)
   var TOP_MARGIN = { FOS: 1 };
@@ -291,7 +294,11 @@
       if (!r) r = planWith(Qcap != null ? Qcap : Qmax);
       // Deep drawdown (a published target in force more than 5 ft under the rule curve; fish passage): a pool more than
       // 2 ft above it returns within DD_URGENT_H hours, then passes its inflow — not spread over the week.
-      if (inp.mode !== 'rule' && p.pubEnd != null && p.ruleEnd != null && p.pubEnd < p.ruleEnd - 5 && tgt.v <= p.pubEnd + 0.01 && p.pool.v > tgt.v + 2 && n > DD_URGENT_H) {
+      // Only once the storm has peaked here (the inflow forecast for the next 48 h no longer rises above now): releasing
+      // a drawdown pool into a rising river adds to the downstream peak.
+      var inPk48 = 0; for (var h48 = 0; h48 <= Math.min(DD_URGENT_H, inflow.length - 1); h48++) inPk48 = Math.max(inPk48, inflow[h48]);
+      var receding = inPk48 <= 1.1 * inflow[0] + 50;
+      if (inp.mode !== 'rule' && inp.ddUrgent !== false && receding && p.pubEnd != null && p.ruleEnd != null && p.pubEnd < p.ruleEnd - 5 && tgt.v <= p.pubEnd + 0.01 && p.pool.v > tgt.v + 2 && n > DD_URGENT_H) {
         try {
           var rU = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t0 + DD_URGENT_H * HOUR, Q0: p.Q0, inflow: inflow.slice(0, DD_URGENT_H + 1), ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qcap != null ? Qcap : Qmax, dtHr: 1 });
           var oU = rU.schedule.map(function (x) { return x.O; }).slice(0, DD_URGENT_H + 1);
@@ -337,13 +344,15 @@
     row.full = full;
     var fc = inp._floodCap && inp._floodCap[code];
     if (fc && row.out) capProfile(row, fc, inp, rt, S0, inflow, code);
-    // Dam safety look-ahead: if the planned pool would rise above full pool inside the window, release more before that
+    // Dam safety look-ahead (inp.lookAhead true; off by default: as-issued replays showed it pre-releasing small spring-full
+    // pools into rising rivers, raising Salem's April 2019 peak; the surcharge rule below keeps the dam-safety gain):
+    // if the planned pool would rise above full pool within LOOKAHEAD_H, release more before that
     // hour (spread evenly from now to it, ramped), so the pool peaks at full pool.
-    if (full != null && row.out && inp.mode !== 'rule') {
-      var lim0 = full - (TOP_MARGIN[code] || 0) * 0.5, Sl = null; try { Sl = stAt(rt, lim0); } catch (e) { Sl = null; }
+    if (full != null && row.out && inp.mode !== 'rule' && inp.lookAhead === true) {
+      var lim0 = full + LOOKAHEAD_FT - (inp.fosterMargin === false ? 0 : (TOP_MARGIN[code] || 0)), Sl = null; try { Sl = stAt(rt, lim0); } catch (e) { Sl = null; }
       for (var it = 0; it < 3 && Sl != null; it++) {
         var simA = simulate(rt, S0, inflow, row.out), hx = -1, worst = 0;
-        for (var hh2 = 1; hh2 < simA.S.length; hh2++) if (simA.S[hh2] - Sl > worst) { worst = simA.S[hh2] - Sl; hx = hh2; }
+        for (var hh2 = 1; hh2 < Math.min(simA.S.length, LOOKAHEAD_H + 1); hh2++) if (simA.S[hh2] - Sl > worst) { worst = simA.S[hh2] - Sl; hx = hh2; }
         if (hx < 1 || worst < 1) break;
         // Spread over at least 6 h, each hour's extra no more than the ramp allows from now (R2 cfs/h).
         var hs = Math.max(hx, 6), add = worst / (AF * hs) * (1 + 0.5 * it), R2 = Math.max(inp.ramp || 100, 300);
