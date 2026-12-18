@@ -652,7 +652,7 @@
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, targetAssumed: !!r.targetAssumed, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
-        basinShift: r.basin || 0, flood: r.flood || null, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
+        basinShift: r.basin || 0, flood: r.flood || null, surcharge: r.surcharge || null, full: r.full != null ? r.full : null, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
         steps: table(r, inp.t0, Math.min(r.out.length - 1, inp.expectHours || 24)),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h, or of inp.expectHours (an issue covering several days),
@@ -733,6 +733,8 @@
    * -> { need, why, dev (ft, kept − expected) }.
    */
   function reissueCheck(issuedQ, p, expectE, opts) {
+    // Dam safety: a pool above full pool always revises (the fresh plan brings it back within a day).
+    if (p && !p.error && (p.surcharge || (p.full != null && p.pool > p.full + SURCHARGE_FT))) return { need: true, kind: 'safety', why: 'dam safety: the pool is above full pool' };
     // Flood control: a fresh plan held back for a control point that would release less over the next day than the
     // issued schedule (by more than the flow band) revises it — the river is rising toward its action flow.
     if (p && !p.error && p.flood && p.profile && issuedQ && issuedQ.length > 1) {
