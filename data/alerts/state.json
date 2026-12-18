@@ -28,6 +28,21 @@
   "level": "alert",
   "kind": "alert"
  },
+ "event:nws:on:Winter Storm Warning|North Oregon Cascades; Cascades of Marion and Linn Counties; Cascades of Lane County:1797768000000": {
+  "at": 1797620459704,
+  "level": "alert",
+  "kind": "alert"
+ },
+ "event:nws:on:Winter Storm Warning|North Oregon Coast Range:1797768000000": {
+  "at": 1797620459704,
+  "level": "alert",
+  "kind": "alert"
+ },
+ "event:nws:on:Winter Storm Warning|West Columbia River Gorge of Oregon above 500 ft; Clackamas County Cascade Foothills; Cascade Foothills of Marion and Linn Counties; Lane County Cascade Foothills:1797768000000": {
+  "at": 1797620459704,
+  "level": "alert",
+  "kind": "alert"
+ },
  "event:pw:new:eweb:INC 16004925": {
   "at": 1797372026331,
   "level": "alert",
@@ -35,79 +50,79 @@
  },
  "gage:BLU": {
   "inflow": {
-   "t": 1797616800000
-  },
-  "release": {
    "t": 1797617700000
-  },
-  "flat": false
- },
- "gage:CGR": {
-  "inflow": {
-   "t": 1797616800000
-  },
-  "release": {
-   "t": 1797617700000
-  },
-  "flat": false
- },
- "gage:COT": {
-  "inflow": {
-   "t": 1797615900000
   },
   "release": {
    "t": 1797618600000
   },
   "flat": false
  },
- "gage:DEX": {
+ "gage:CGR": {
   "inflow": {
-   "t": 1797615900000
+   "t": 1797617700000
   },
   "release": {
+   "t": 1797619500000
+  },
+  "flat": false
+ },
+ "gage:COT": {
+  "inflow": {
    "t": 1797617700000
+  },
+  "release": {
+   "t": 1797619500000
+  },
+  "flat": false
+ },
+ "gage:DEX": {
+  "inflow": {
+   "t": 1797617700000
+  },
+  "release": {
+   "t": 1797618600000
   },
   "flat": false
  },
  "gage:DOR": {
   "inflow": {
-   "t": 1797615900000
+   "t": 1797617700000
   },
   "release": {
-   "t": 1797617700000
+   "t": 1797619500000
   },
   "flat": false
  },
  "gage:FAL": {
   "inflow": {
-   "t": 1797615900000
+   "t": 1797617700000
   },
   "release": {
-   "t": 1797617700000
+   "t": 1797618600000
   },
   "flat": false
  },
  "gage:FRN": {
   "inflow": {
-   "t": 1797615900000
+   "t": 1797617700000
   },
   "release": {
-   "t": 1797617700000
+   "t": 1797618600000
   },
   "flat": false
  },
  "gage:HCR": {
   "inflow": {
-   "t": 1797616800000
+   "t": 1797617700000
   },
   "release": {
-   "t": 1797617700000
+   "t": 1797619500000
   },
   "flat": false
  },
  "gage:LOP": {
   "inflow": {
-   "t": 1797613200000
+   "t": 1797616800000
   },
   "release": {
    "t": 1797616800000
@@ -233,27 +248,27 @@
   "to": 1325
  },
  "surge:BLU": {
-  "t": 1797616800000
+  "t": 1797617700000
  },
  "surge:CGR": {
-  "t": 1797616800000
+  "t": 1797617700000
  },
  "surge:COT": {
-  "t": 1797615900000
+  "t": 1797617700000
  },
  "surge:DOR": {
-  "t": 1797615900000
+  "t": 1797617700000
  },
  "surge:FAL": {
-  "t": 1797615900000
+  "t": 1797617700000
  },
  "surge:FRN": {
-  "t": 1797615900000
+  "t": 1797617700000
  },
  "surge:HCR": {
-  "t": 1797616800000
+  "t": 1797617700000
  },
  "surge:LOP": {
-  "t": 1797613200000
+  "t": 1797616800000
  }
 }
