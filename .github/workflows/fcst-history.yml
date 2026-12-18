@@ -1,0 +1,78 @@
+name: Forecast history (rain as issued)
+# NOAA GEFS 00Z control-run rain forecasts, as issued, at the 13 project basins (scripts/fcst-history-rain.py) ->
+# data/forecast-archive/history/rain-<YYYY>.json.gz. A full build runs one job per year (WY2015 on); the weekly run
+# extends the current year. Only reduced series are committed, never GRIB files.
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'rebuild every year (else the current year only)'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/data-fcst-history]
+    paths: [.github/workflows/fcst-history.yml, scripts/fcst-history-rain.py]
+  schedule:
+    - cron: '41 7 * * 1'
+permissions:
+  contents: write
+concurrency:
+  group: fcst-history
+  cancel-in-progress: false
+jobs:
+  years:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        year: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pygrib
+      - name: Build ${{ matrix.year }}
+        run: |
+          from=""; [ "${{ matrix.year }}" = 2014 ] && from="--from 2014-10-01"
+          python3 scripts/fcst-history-rain.py --year ${{ matrix.year }} $from
+      - uses: actions/upload-artifact@v4
+        with: { name: 'rain-${{ matrix.year }}', path: 'data/forecast-archive/history/rain-${{ matrix.year }}.json.gz' }
+
+  commit-all:
+    needs: years
+    if: always() && needs.years.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tmp-history, pattern: 'rain-*', merge-multiple: true }
+      - name: Commit
+        run: |
+          mkdir -p data/forecast-archive/history && cp tmp-history/rain-*.json.gz data/forecast-archive/history/ && rm -rf tmp-history
+          ls -la data/forecast-archive/history
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forecast-archive/history
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Forecast history: rain as issued (GEFS)"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
+
+  current-year:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pygrib
+      - run: python3 scripts/fcst-history-rain.py --year $(date -u +%Y)
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forecast-archive/history
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "Forecast history: rain as issued (GEFS), current year"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
