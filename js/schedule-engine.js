@@ -383,10 +383,17 @@
     }
     // A re-regulating dam below a dam held for flood control passes its uneven release through (plus the day's
     // correction to its own target), instead of a plateau planned on the window's total.
-    if ((code === 'DEX' || code === 'BCL') && up && up.flood && row.out) {
+    // Also whenever the plan would leave its power pool within 48 h (a sharply rising or falling upstream release:
+    // the planner's plateau, set on the window's total, drains or overfills the small pool first).
+    var leaves = false;
+    if ((code === 'DEX' || code === 'BCL') && up && row.out && tgt.band) {
+      var eL = simulate(rt, S0, inflow, row.out).E;
+      for (var hl = 1; hl <= Math.min(48, eL.length - 1); hl++) if (eL[hl] < tgt.band[0] - 0.5 || eL[hl] > tgt.band[1] + 0.5) { leaves = true; break; }
+    }
+    if ((code === 'DEX' || code === 'BCL') && up && (up.flood || leaves) && row.out) {
       var corr = (S0 - St) / (24 * 3600 / 43560);
       row.out = row.out.map(function (q, h) { return h === 0 ? q : Math.max(row.floor, inflow[Math.min(h, inflow.length - 1)] + (h <= 24 ? corr : 0)); });
-      row.reasons.push('Passes ' + up.name + '’s flood-control release through.');
+      row.reasons.push(up.flood ? 'Passes ' + up.name + '’s flood-control release through.' : 'Passes ' + up.name + '’s release through (its changes would otherwise take the pool out of its power pool).');
     }
     return row;
   }
@@ -605,13 +612,17 @@
           // A peaking dam above a re-regulating one: the change reaches the river through the re-regulating dam,
           // so it follows that dam's limits (its new release ramps there; the upstream release moves with it).
           var dNew = d.rampFn(d.Q0, day1(d) + share, n1).map(function (q) { return Math.max(d.floor, q); });
-          r.out = before.map(function (q, h) { return Math.max(0, q + dNew[h] - d.out[h]); });
+          r.out = before.map(function (q, h) { return Math.max(r.floor || 0, q + dNew[h] - d.out[h]); });
         } else r.out = r.rampFn(r.Q0, target, n1);
+        // The re-regulating dam below passes the change hour for hour; where that would take it under its own minimum,
+        // the upstream release keeps that much more (else the re-regulating pool releases its minimum on less inflow
+        // and drains: Big Cliff, Dexter).
+        if (d && d.out) r.out = r.out.map(function (q, h) { if (h === 0 || h >= before.length || h >= d.out.length) return q; var dq = d.out[h] + q - before[h]; return dq < d.floor ? q + (d.floor - dq) : q; });
         r.basin = (r.basin || 0) + share; moved += share;
         if (share > 0) supply.push({ code: r.code, name: r.name, cfs: Math.round(share), for: why, why: supplyWhy && supplyWhy[i] ? supplyWhy[i] : 'share of the storage that can be spared to 1 Nov' });
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
         if (d && d.out) {   // the change passes through the downstream dam, hour by hour
-          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
+          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });   // ≥ floor already (above)
           d.inflow = d.inflow.map(function (q, h) { return h < r.out.length ? q + r.out[h] - before[h] : q; });
           d.basin = (d.basin || 0) + share;
           d.reasons.push('Passes ' + signed0(share) + ' cfs from ' + r.name + ' for ' + why + '.');

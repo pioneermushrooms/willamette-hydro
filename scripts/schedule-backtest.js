@@ -266,7 +266,9 @@ function replay(inputs, opts) {
     if (cpd) { inp.cpState = {}; EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (o && o.cats && o.cats.action) inp.cpState[pt.id] = { now: o.mean[dayKeyP(t0 - 12 * HOUR)], action: o.cats.action.flow }; }); }
     // Only where the flood caps can act (a river forecast in this run, or caps from the reading alone): otherwise the
     // replay keeps main's gauges (Salem / Albany, no action flows) — the caps are off without a fresh forecast.
-    const cpOn = inp.floodCaps !== false && (opts.perfectInflow || opts.fcHist === 'nwm' || opts.fcHist === 'both' || inp.floodCaps === 'all');
+    // opts.actionGauges: action flows at the points with the caps off — the basin step's own action-flow cut (as live
+    // without a fresh forecast).
+    const cpOn = opts.actionGauges || (inp.floodCaps !== false && (opts.perfectInflow || opts.fcHist === 'nwm' || opts.fcHist === 'both' || inp.floodCaps === 'all'));
     if (cpd && cpOn) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow, minor: o.cats.minor ? o.cats.minor.flow : null, daily: true };
       // Hindsight (opts.perfectInflow): the uncontrolled flow that came, hourly = the day's max less the dams' releases then.
       if (opts.fcHist === 'nwm' || opts.fcHist === 'both') { const nw = nwmSeries(o.site, t0); if (nw) inp.gauges[pt.id].fc = nw; }
