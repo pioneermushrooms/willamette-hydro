@@ -293,9 +293,11 @@
     if (!H.live || !H.live.snap) { st.live = { error: 'Live data still loading.' }; render(); return; }
     st.liveBusy = true; render();
     var fcP = H.inflowFc ? H.inflowFc.load().catch(function () { return null; }) : Promise.resolve(null);
+    var cpP = typeof fetch === 'function' ? fetch('data/forecast/controlpoints.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : Promise.resolve(null);
     var mem = {};
-    fcP.then(function (fc) {
-      return H.scheduleInputs.gather(H, Object.assign({ now: Date.now(), snap: H.live.snap, fc: fc, cache: {
+    Promise.all([fcP, cpP]).then(function (fx) {
+      var fc = fx[0];
+      return H.scheduleInputs.gather(H, Object.assign({ now: Date.now(), snap: H.live.snap, fc: fc, cpFc: fx[1], cache: {
         get: function (k) { if (k in mem) return mem[k]; try { var j = JSON.parse(localStorage.getItem('wvhd:' + k) || 'null'); return j && j.day === today() ? j.v : undefined; } catch (e) { return undefined; } },
         set: function (k, v) { mem[k] = v; try { localStorage.setItem('wvhd:' + k, JSON.stringify({ day: today(), v: v })); } catch (e) { /* full */ } } } }, cfg));
     }).then(function (inp) { st.live = { s: E.build(inp), at: Date.now() }; }, function (e) { st.live = { error: e.message || 'failed' }; })

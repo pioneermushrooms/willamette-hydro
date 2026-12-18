@@ -1653,6 +1653,58 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'drawdown season: an ended published target keeps its last value (Lookout Point 750 ft after 15 Dec, not in March); with none in force a pool far below the rule curve is held (Green Peter 785 ft, labelled assumed) and the plan passes the inflow (' + gp.release24 + ' cfs) instead of refilling');
 }
 
+// ---- Flood storage at USACE's pace (js/schedule-engine.js EVAC / FULL, refill ahead; js/schedule-core.js storm recession) ----
+{
+  const C = require('./js/schedule-core.js'), EN = require('./js/schedule-engine.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 20, 8);
+  // No forecast: a storm day (20,000 cfs vs a 2,000 cfs base) recedes; an ordinary day is held.
+  const st = C.hourlyInflow(null, 20000, t0, 168, 2000), calm = C.hourlyInflow(null, 3000, t0, 168, 2000);
+  const ser = (a, n, f) => { const t = [], v = []; for (let h = 0; h < n; h++) { t.push(a + h * HR); v.push(f(h)); } return { t, v }; };
+  const base = C.inflowBase(ser(t0 - 7 * 24 * HR, 7 * 24, (h) => (h < 48 ? 1500 : 4000)), t0);
+  check(st.source === 'recession' && st.series[0] < 20000 && st.series[168] < 6500 && st.series[168] > 2000 && calm.source === 'recent' && calm.series[168] === 3000 && base === 1500,
+    'storm inflow without a forecast recedes toward the 7-day low (20,000 → ' + Math.round(st.series[168]) + ' cfs in a week); an ordinary day is held; base = lowest daily mean of the last 7 days');
+  // Fall Creek in a storm, 780 ft (rule curve 728), 3,000 cfs in. Jasper (action 19,500 cfs) already carries 17,000 cfs:
+  // the release is held to the room left under 90 % of action; with the river low (5,000 cfs) the plan releases freely.
+  const rat = { xs: [680, 840], ys: [0, 160000] };
+  const mk = (pool, inflow, extra) => EN.build(Object.assign({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
+    projects: { FAL: Object.assign({ name: 'Fall Creek', rating: rat, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 728, ruleEnd: 728, pubEnd: null, hist: null }, extra || {}) } }, extra && extra.inp || {})).projects[0];
+  const jas = (now) => ({ inp: { gauges: { jasper: { name: 'Jasper', now: now, action: 19500, fc: { t: [t0, t0 + 300 * HR], q: [now, now], issued: t0 - 3 * HR } } } } });
+  const wf = (o) => Object.assign(o, { fullPool: 830 });
+  const fHi = mk(780, 3000, wf(jas(17000))), fLo = mk(780, 3000, wf(jas(5000))), fFull = mk(829, 6000, wf(jas(18000)));
+  const mx = (p) => Math.max.apply(null, p.profile), mx24 = (p) => Math.max.apply(null, p.profile.slice(1, 25));
+  // An NWS forecast at Jasper rising to 18,500 cfs within 12 h (river 5,000 now): Fall Creek is held back ahead of the rise.
+  const fcJ = { t: [t0, t0 + 12 * HR, t0 + 200 * HR], q: [5000, 18500, 18500], issued: t0 - 3 * HR };
+  const fFc = mk(780, 3000, wf({ inp: { gauges: { jasper: { name: 'Jasper', now: 5000, action: 19500, fc: fcJ } } } }));
+  const fOld = mk(780, 3000, wf({ inp: { gauges: { jasper: { name: 'Jasper', now: 5000, action: 19500, fc: Object.assign({}, fcJ, { issued: t0 - 48 * HR }) } } } }));
+  check(fHi.flood && mx24(fHi) <= 0.9 * 19500 - 16000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
+    'flood control: Fall Creek is held to the room under Jasper’s action flow while the river is high (first day ≤ ' + Math.round(mx24(fHi)) + ' cfs), releases freely when it is low (' + Math.round(mx(fLo)) + ' cfs), and never at the cost of rising above full pool');
+  check(fFc.flood && mx(fFc) < mx(fLo) && !fOld.flood, 'flood control: an NWS forecast rise at Jasper holds Fall Creek back before it arrives (' + Math.round(mx(fFc)) + ' vs ' + Math.round(mx(fLo)) + ' cfs); a forecast over 36 h old is ignored');
+  // Refill season: rule curve 900 ft at the window's end but 930 ft three weeks later; the pool at 915 ft is kept, not drawn to 900.
+  const rat2 = { xs: [700, 1100], ys: [0, 800000] };
+  const mg = (pool, inflow, extra) => EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
+    projects: { GPR: Object.assign({ name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: pool, t: t0 }, Q0: 1000, inflowMean: inflow, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null }, extra || {}) } }).projects[0];
+  // Dam safety: 3 ft above full pool (1,010 ft) with 3,000 cfs in -> back to full pool within the day, whatever the dead band.
+  const sc = mg(1013, 3000, { fullPool: 1010, ruleEnd: 1010, Q0: 3000 }), scIn = EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {}, prev: { GPR: 3000 }, deadband: 500,
+    projects: { GPR: { name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: 1013, t: t0 }, Q0: 3000, inflowMean: 3000, fc: null, ruleNow: 1010, ruleEnd: 1010, pubEnd: null, hist: null, fullPool: 1010 } } }).projects[0];
+  check(/Dam safety/.test(sc.reasons[0]) && sc.expect.E[24] <= 1010.3 && scIn.expect.E[24] <= 1010.3,
+    'dam safety: a pool 3 ft above full pool is brought back within a day (' + sc.expect.E[24] + ' ft at 24 h), dead band or not');
+  // Deep drawdown: Green Peter at 800 ft, published target 780 ft (rule curve 922): back to it within 48 h, not over the week.
+  const ddU = mg(800, 2000, { pubEnd: 780, drawdownProgram: true, Q0: 2000 }), ddR = mg(800, 2000, { pubEnd: 780, ruleEnd: 785, Q0: 2000 });
+  check(ddU.reasons.some((r) => /Deep drawdown/.test(r)) && ddU.expect.E.length > 24 && ddU.profile[24] > ddR.profile[24],
+    'deep drawdown: a pool 20 ft above its published target returns within 48 h (release at 24 h ' + Math.round(ddU.profile[24]) + ' vs ' + Math.round(ddR.profile[24]) + ' cfs when it is not deep drawdown)');
+  const f = mg(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mg(915, 2000, { ruleEnd: 900 });
+  check(f.target === 915 && /refill/.test(f.targetWhy) && fNo.target === 900 && mx(f) < mx(fNo),
+    'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');
+}
+
+// ---- NWS control-point forecasts (data/forecast/controlpoints.json -> js/schedule-inputs.js cpForecasts) ----
+{
+  const IN = require('./js/schedule-inputs.js');
+  const doc = { ids: { salem: '14191000', mehama: '14183000' }, points: { '14191000': { id: 'salem', lid: 'SLMO3', issued: 5, t: [1, 2, 3], flow: [19800, null, 19100] }, '14183000': { lid: 'MEHO3', t: [1, 2], flow: [null, null] } } };
+  const o = IN.cpForecasts(doc);
+  check(o.salem && o.salem.q.join() === '19800,19100' && o.salem.issued === 5 && !o.mehama && Object.keys(IN.cpForecasts(null)).length === 0,
+    'control-point forecasts: NWS flow steps by point id (null steps dropped; a point without flow skipped)');
+}
+
 // ---- Stale USACE CBT feeds (js/schedule-inputs.js liveFlows): a frozen release / inflow is not taken as current ----
 {
   const Hd = require('./js/data.js'); Hd.scheduleCore = require('./js/schedule-core.js'); Hd.scheduleEngine = require('./js/schedule-engine.js'); Hd.drawdown = require('./js/drawdown.js');

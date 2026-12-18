@@ -35,6 +35,19 @@
   // up to ~7 h old at the top of a 6-h block.
   var STALE_H = 3, STALE_IN_H = 8, AF = 3600 / 43560;
   function meanOver(s, a, b) { if (!s || !s.t) return null; var sum = 0, k = 0; for (var i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b && s.v[i] != null) { sum += s.v[i]; k++; } return k ? sum / k : null; }
+  // data/forecast/controlpoints.json -> { pointId: { t, q (cfs), issued } } (flow steps with a value only).
+  function cpForecasts(doc) {
+    var out = {};
+    if (!doc || !doc.points) return out;
+    Object.keys(doc.points).forEach(function (site) {
+      var p = doc.points[site], id = p && (p.id || (doc.ids && Object.keys(doc.ids).filter(function (k) { return doc.ids[k] === site; })[0]));
+      if (!id || !p.t || !p.flow) return;
+      var t = [], q = [];
+      p.t.forEach(function (x, i) { if (p.flow[i] != null && isFinite(p.flow[i])) { t.push(x); q.push(p.flow[i]); } });
+      if (t.length > 1) out[id] = { t: t, q: q, issued: p.issued || null, lid: p.lid || null };
+    });
+    return out;
+  }
   function liveFlows(H, snap, code, now, rating) {
     var C = H.scheduleCore, E = H.scheduleEngine, byCode = {};
     H.projects.forEach(function (p) { byCode[p.code] = p; });
@@ -84,7 +97,8 @@
     }
     // 1 Nov of the conservation season (Apr–Oct; null otherwise): the mainstem season budget's floor (seasonEnd).
     var tNov = (function () { var d = new Date(t0 - 8 * HOUR), m = d.getUTCMonth(); return m >= 3 && m <= 9 ? Date.UTC(d.getUTCFullYear(), 10, 1, 20) : null; })();
-    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, Math.max(t1, tNov || 0) + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
+    var tAhead = t1 + ((E && E.REFILL_AHEAD_D) || 21) * DAY;
+    function rule(p) { return H.fetchCwms(p.series.rule, t0 - 2 * DAY, Math.max(tAhead, tNov || 0) + 2 * DAY).then(function (s) { return s; }, function () { return null; }); }
     function target(p) {
       if (!H.levels || !H.layers) return Promise.resolve(null);
       return H.levels.fetchProjectLevels(p.code).then(function (lv) {
@@ -120,14 +134,15 @@
       var actP = Promise.all(pts.map(function (p) {
         if (!p.lid) return Promise.resolve(null);
         return H.http.fetchJson(NWPS + p.lid, {}, 20000, 2).then(function (j) {
-          var c = j && j.flood && j.flood.categories && j.flood.categories.action, f = c && +c.flow;
-          if (!(f > 0)) return null;
-          return f < 1000 ? f * 1000 : f;   // NWPS gives kcfs for some gauges
+          var cats = j && j.flood && j.flood.categories, cf = function (k) { var f = cats && cats[k] && +cats[k].flow; return f > 0 ? (f < 1000 ? f * 1000 : f) : null; };   // NWPS gives kcfs for some gauges
+          return { action: cf('action'), minor: cf('minor') };
         }, function () { return null; });
       }));
-      return Promise.all([nowP, histP, actP]).then(function (r) {
-        var out = {};
-        pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i], hist: r[1][p.site] || null }; });
+      // NWS river forecasts at the control points (env.cpFc: data/forecast/controlpoints.json, refreshed by alerts.yml), for the flood caps.
+      var fcP = Promise.resolve(cpForecasts(env.cpFc));
+      return Promise.all([nowP, histP, actP, fcP]).then(function (r) {
+        var out = {}, fcs = r[3] || {};
+        pts.forEach(function (p, i) { var s = r[0][p.site] && r[0][p.site].flow, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; out[p.id] = { name: p.name, now: l ? l.v : null, t: l ? l.t : null, action: r[2][i] ? r[2][i].action : null, minor: r[2][i] ? r[2][i].minor : null, hist: r[1][p.site] || null, fc: fcs[p.id] && fcs[p.id].t && fcs[p.id].q ? fcs[p.id] : null }; });
         return out;
       });
     }
@@ -176,10 +191,10 @@
         var p = byCode[code], d = env.snap && env.snap.projects[p.id] || {}, r = res[0][i];
         var pool = H.latest(d.pool || d.elev), lf = liveFlows(H, env.snap, code, now, r[0]), rl = r[1];
         projects[code] = {
-          name: p.name, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
+          name: p.name, fullPool: E.FULL && E.FULL[code] != null ? E.FULL[code] : null, rating: r[0], consBottom: p.cons && p.cons.storBottom != null ? p.cons.storBottom : null, pool: pool, Q0: lf.Q0, outT: lf.outT, outHist: d.outNow || d.out || null,
           poolLow: (function () { var s2 = d.pool || d.elev, m = null; if (s2 && s2.t) for (var i = 0; i < s2.t.length; i++) if (s2.t[i] >= now - 60 * DAY && s2.v[i] != null && (m == null || s2.v[i] < m)) m = s2.v[i]; return m; })(),
-          dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
-          ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null,
+          dataNote: lf.note, inflowStale: lf.inStale, inflowMean: lf.inflowMean, inflowBase: lf.inStale ? null : C.inflowBase(d.inflow, t0), fc: env.fc && env.fc.projects ? env.fc.projects[code] || null : null,
+          ruleNow: rl && rl.t.length ? H.interpolate(rl, t0) : null, ruleEnd: rl && rl.t.length ? H.interpolate(rl, t1) : null, ruleAhead: rl && rl.t.length && rl.t[rl.t.length - 1] >= tAhead ? H.interpolate(rl, tAhead) : null,
           pubEnd: r[2] ? r[2].end : null, pubLabel: r[2] ? r[2].label : null, hist: r[3], gage: r[4]
         };
         // A published drawdown target that has ended keeps its last value in the drawdown season (js/schedule-core.js heldPublished).
@@ -230,5 +245,5 @@
     ]
   };
 
-  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM, liveFlows: liveFlows, STALE_H: STALE_H };
+  return { gather: gather, NWPS: NWPS, MAINSTEM: MAINSTEM, liveFlows: liveFlows, cpForecasts: cpForecasts, STALE_H: STALE_H };
 });
