@@ -232,10 +232,10 @@ function replay(inputs, opts) {
       const hpE = x.pub ? C.heldPublished(x.pub.at, t0 + 168 * HOUR, at(x.rule, t0 + 168 * HOUR), simPool) : null, pubEnd = hpE ? hpE.v : null;
       // opts.rainInflow { R (data/poolfc rain fixture), skill (data/poolfc/skill.json) }: the pool forecast's inflow model
       // with the rain as forecast at the time (Open-Meteo previous runs) instead of persistence; storage projects only.
-      // opts.fcHist 'gefs' | 'nwm': inflow forecasts as issued (no hindsight) — our inflow model on that day's GEFS rain, or
+      // opts.fcHist 'gefs' | 'nwm' | 'both' (GEFS-driven inflow, NWM control points): inflow forecasts as issued (no hindsight) — our inflow model on that day's GEFS rain, or
       // NWM's reservoir inflow; storage projects only.
       let fcH = null;
-      if (opts.fcHist === 'gefs' && !EN.FEEDS[c]) { const rn = gefsRain(c, t0); const sk = poolSkill() && poolSkill().projects && poolSkill().projects[c]; fcH = rn ? PF.inflowSeries(c, { inflow: x.inflow, rain: rn, skill: sk && sk.rain ? { rain: sk.rain } : null }, t0, 168) : null; if (fcH) fcH.src = 'gefs'; }
+      if ((opts.fcHist === 'gefs' || opts.fcHist === 'both') && !EN.FEEDS[c]) { const rn = gefsRain(c, t0); const sk = poolSkill() && poolSkill().projects && poolSkill().projects[c]; fcH = rn ? PF.inflowSeries(c, { inflow: x.inflow, rain: rn, skill: sk && sk.rain ? { rain: sk.rain } : null }, t0, 168) : null; if (fcH) fcH.src = 'gefs'; }
       if (opts.fcHist === 'nwm' && !EN.FEEDS[c]) { const nw = nwmSeries(c, t0); fcH = nw ? { t: nw.t, v: nw.q, src: 'nwm' } : null; }
       const ri = opts && opts.rainInflow;
       let fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
@@ -262,7 +262,7 @@ function replay(inputs, opts) {
     // Control points: yesterday's daily mean (what is known at 00:00) and the NWS action flow.
     if (cpd && inp.floodCaps !== false) EN.POINTS.forEach((pt) => { const o = cpd.sites[pt.id]; if (!o || !o.cats || !o.cats.action) return; const v = o.mean[dayKeyP(t0 - 12 * HOUR)], g0 = inp.gauges[pt.id]; inp.gauges[pt.id] = { name: pt.name, now: g0 && g0.now != null ? g0.now : v == null ? null : v, action: o.cats.action.flow, minor: o.cats.minor ? o.cats.minor.flow : null, daily: true };
       // Hindsight (opts.perfectInflow): the uncontrolled flow that came, hourly = the day's max less the dams' releases then.
-      if (opts.fcHist === 'nwm') { const nw = nwmSeries(o.site, t0); if (nw) inp.gauges[pt.id].fc = nw; }
+      if (opts.fcHist === 'nwm' || opts.fcHist === 'both') { const nw = nwmSeries(o.site, t0); if (nw) inp.gauges[pt.id].fc = nw; }
       if (opts.perfectInflow) { const nf = []; for (let h = 0; h <= 168 + 48; h++) { const t = t0 + h * HOUR, mx = o.max[dayKeyP(t)]; if (mx == null) break; let rel = 0; pt.codes.forEach((c) => { const v = at(data[c].out, t - ((pt.lag && pt.lag[c]) || 0) * HOUR); if (v != null) rel += v; }); nf.push(Math.max(0, mx - rel)); } if (nf.length) inp.gauges[pt.id].natFc = nf; } });
     const wd = new Date(t0 + 12 * HOUR).getUTCDay(), isIssue = cad && (!issued || cad.days.indexOf(wd) >= 0);
     const offOf = (c) => issued && issued[c] ? Math.round((t0 - issued[c].t0) / HOUR) : null;
