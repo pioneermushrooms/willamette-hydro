@@ -1671,8 +1671,13 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const wf = (o) => Object.assign(o, { fullPool: 830 });
   const fHi = mk(780, 3000, wf(jas(17000))), fLo = mk(780, 3000, wf(jas(5000))), fFull = mk(829, 6000, wf(jas(18000)));
   const mx = (p) => Math.max.apply(null, p.profile), mx24 = (p) => Math.max.apply(null, p.profile.slice(1, 25));
+  // An NWS forecast at Jasper rising to 18,500 cfs within 12 h (river 5,000 now): Fall Creek is held back ahead of the rise.
+  const fcJ = { t: [t0, t0 + 12 * HR, t0 + 200 * HR], q: [5000, 18500, 18500], issued: t0 - 3 * HR };
+  const fFc = mk(780, 3000, wf({ inp: { gauges: { jasper: { name: 'Jasper', now: 5000, action: 19500, fc: fcJ } } } }));
+  const fOld = mk(780, 3000, wf({ inp: { gauges: { jasper: { name: 'Jasper', now: 5000, action: 19500, fc: Object.assign({}, fcJ, { issued: t0 - 48 * HR }) } } } }));
   check(fHi.flood && mx24(fHi) <= 0.9 * 19500 - 16000 + 600 && /Jasper/.test(fHi.reasons.join(' ')) && !fLo.flood && mx(fLo) > mx(fHi) && !fFull.flood,
     'flood control: Fall Creek is held to the room under Jasper’s action flow while the river is high (first day ≤ ' + Math.round(mx24(fHi)) + ' cfs), releases freely when it is low (' + Math.round(mx(fLo)) + ' cfs), and never at the cost of rising above full pool');
+  check(fFc.flood && mx(fFc) < mx(fLo) && !fOld.flood, 'flood control: an NWS forecast rise at Jasper holds Fall Creek back before it arrives (' + Math.round(mx(fFc)) + ' vs ' + Math.round(mx(fLo)) + ' cfs); a forecast over 36 h old is ignored');
   // Refill season: rule curve 900 ft at the window's end but 930 ft three weeks later; the pool at 915 ft is kept, not drawn to 900.
   const rat2 = { xs: [700, 1100], ys: [0, 800000] };
   const mg = (pool, inflow, extra) => EN.build({ t0, hours: 168, mode: 'limit', ramp: 1000, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},

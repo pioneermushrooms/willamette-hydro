@@ -357,6 +357,11 @@
    * its minimum). Dexter / Big Cliff / Foster caps pass to Lookout Point / Detroit / Green Peter less their local inflow.
    * -> { CODE: { cap: [n+1], why } } or null.
    */
+  function interpAt(s, t) {
+    if (t < s.t[0] || t > s.t[s.t.length - 1]) return null;
+    for (var i = 1; i < s.t.length; i++) if (s.t[i] >= t) { var f = (t - s.t[i - 1]) / ((s.t[i] - s.t[i - 1]) || 1); return s.q[i - 1] + (s.q[i] - s.q[i - 1]) * f; }
+    return s.q[s.q.length - 1];
+  }
   function floodCaps(rows, inp) {
     if (inp.mode === 'rule' || inp.floodCaps === false || !inp.gauges) return null;
     var n = inp.hours, caps = {}, any = false;
@@ -376,6 +381,18 @@
       var ratio = function (h) { h = Math.min(h, n); if (!(in0 > 0)) return 1; return stor.reduce(function (a, u) { return a + rows[u].inflow[Math.min(h, rows[u].inflow.length - 1)]; }, 0) / in0; };
       // g.natFc: a forecast of the uncontrolled flow there, hourly from t0 (an NWS river forecast less the dams' releases;
       // the backtest's hindsight run uses what came); else the reading scaled by the inflow forecast.
+      // g.fc { t, q, issued }: an NWS river forecast at the point (it assumes USACE's planned releases, which we do not
+      // have): natural flow = forecast − the dams' releases there (recorded up to now, the current release held after).
+      if (!g.natFc && g.fc && g.fc.t && g.fc.t.length > 1 && !(g.fc.issued && inp.t0 - g.fc.issued > 36 * HOUR)) {
+        g = Object.assign({}, g, { natFc: [] });
+        for (var hf = 0; hf <= n + 48; hf++) {
+          var tf = inp.t0 + hf * HOUR, qf = interpAt(g.fc, tf);
+          if (qf == null) break;
+          var relF = 0; codes.forEach(function (c) { var tl = tf - lagC(c) * HOUR, r = rows[c], v = tl < inp.t0 && r.relAt ? r.relAt(tl) : null; relF += v == null ? (r.Q0 || 0) : v; });
+          g.natFc.push(Math.max(0, qf - relF));
+        }
+        if (!g.natFc.length) g.natFc = null;
+      }
       var lim = FLOOD_MARGIN * g.action;
       var room = function (h) { if (g.natFc && g.natFc.length) return lim - g.natFc[Math.min(h, g.natFc.length - 1)]; return lim - nat0 * ratio(h); };
       var lag = function (c) { return (pt.lag && pt.lag[c]) || 0; };
