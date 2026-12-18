@@ -1687,6 +1687,10 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     projects: { GPR: { name: 'Green Peter', rating: rat2, consBottom: 0, pool: { v: 1013, t: t0 }, Q0: 3000, inflowMean: 3000, fc: null, ruleNow: 1010, ruleEnd: 1010, pubEnd: null, hist: null, fullPool: 1010 } } }).projects[0];
   check(/Dam safety/.test(sc.reasons[0]) && sc.expect.E[24] <= 1010.3 && scIn.expect.E[24] <= 1010.3,
     'dam safety: a pool 3 ft above full pool is brought back within a day (' + sc.expect.E[24] + ' ft at 24 h), dead band or not');
+  // Deep drawdown: Green Peter at 800 ft, published target 780 ft (rule curve 922): back to it within 48 h, not over the week.
+  const ddU = mg(800, 2000, { pubEnd: 780, drawdownProgram: true, Q0: 2000 }), ddR = mg(800, 2000, { pubEnd: 780, ruleEnd: 785, Q0: 2000 });
+  check(ddU.reasons.some((r) => /Deep drawdown/.test(r)) && ddU.expect.E.length > 24 && ddU.profile[24] > ddR.profile[24],
+    'deep drawdown: a pool 20 ft above its published target returns within 48 h (release at 24 h ' + Math.round(ddU.profile[24]) + ' vs ' + Math.round(ddR.profile[24]) + ' cfs when it is not deep drawdown)');
   const f = mg(915, 2000, { ruleEnd: 900, ruleAhead: 930 }), fNo = mg(915, 2000, { ruleEnd: 900 });
   check(f.target === 915 && /refill/.test(f.targetWhy) && fNo.target === 900 && mx(f) < mx(fNo),
     'refill season: water above a rising rule curve is kept (target ' + f.target + ' ft instead of ' + fNo.target + ' ft; release ' + Math.round(mx(f)) + ' vs ' + Math.round(mx(fNo)) + ' cfs)');
