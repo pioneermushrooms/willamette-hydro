@@ -1710,6 +1710,17 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'control-point forecasts: NWS flow steps by point id (null steps dropped; a point without flow skipped)');
 }
 
+// ---- Outcome scorecard, engine vs USACE (scripts/schedule-scorecard.js -> data/schedule/scorecard-asissued.json) ----
+{
+  const f = path.join(__dirname, 'data', 'schedule', 'scorecard-asissued.json');
+  const d = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null, w = d && d.windows['WY2015-2026'];
+  const cols = (o) => o && ['usace', 'gefs', 'hindsight'].every((k) => k in o);
+  check(d && w && d.windows['NWM-era 2019-2026'] && Object.keys(w.points).length === 8 && Object.keys(w.dams).length === 13 && Object.keys(d.storms).length === 5 &&
+    Object.keys(w.points).every((k) => cols(w.points[k].actionDays) && cols(w.points[k].peakCfs)) && cols(w.dams.LOP.minimumMet) && w.dams.LOP.deepDrawdownDaysHeld && cols(w.dams.BCL.powerPoolDeviationFt) &&
+    cols(w.basin.salemMinimumMet) && d.method && d.method.caveats.length >= 4 && Object.keys(d.perYear).length === 12,
+    'scorecard: engine (as issued, hindsight) vs USACE for WY2015–2026 and 2019–26 — 8 control points, 13 dams, Salem / Albany, 5 named storms, per-year rows and method notes');
+}
+
 // ---- Stale USACE CBT feeds (js/schedule-inputs.js liveFlows): a frozen release / inflow is not taken as current ----
 {
   const Hd = require('./js/data.js'); Hd.scheduleCore = require('./js/schedule-core.js'); Hd.scheduleEngine = require('./js/schedule-engine.js'); Hd.drawdown = require('./js/drawdown.js');
