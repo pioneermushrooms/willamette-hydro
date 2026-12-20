@@ -1,0 +1,71 @@
+name: USGS hourly history (control points)
+# Hourly USGS flow and gage height at the 8 control points, one job per year (2014-10 on), for the schedule backtest
+# (scripts/usgs-hourly-history.js -> data/usgs-hourly/cp-<YYYY>.json.gz). Manual only: full = every year, else the
+# current year.
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'rebuild every year (else the current year only)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: usgs-hourly-history
+  cancel-in-progress: false
+jobs:
+  years:
+    if: inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        year: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build ${{ matrix.year }}
+        run: |
+          from=""; [ "${{ matrix.year }}" = 2014 ] && from="2014-10-01T07:00:00Z"
+          node scripts/usgs-hourly-history.js ${{ matrix.year }} $from
+      - uses: actions/upload-artifact@v4
+        with: { name: 'cp-${{ matrix.year }}', path: 'data/usgs-hourly/cp-${{ matrix.year }}.json.gz' }
+
+  commit-all:
+    needs: years
+    if: always() && needs.years.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tmp-usgs, pattern: 'cp-*', merge-multiple: true }
+      - name: Commit
+        run: |
+          mkdir -p data/usgs-hourly && cp tmp-usgs/cp-*.json.gz data/usgs-hourly/ && rm -rf tmp-usgs
+          ls -la data/usgs-hourly
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/usgs-hourly
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "USGS hourly history: control points"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
+
+  current-year:
+    if: ${{ !inputs.full }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/usgs-hourly-history.js $(date -u +%Y)
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/usgs-hourly
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "USGS hourly history: control points, current year"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1
