@@ -112,7 +112,9 @@ function live() {
 }
 function forecasts() {
   try { return FC.parse(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'inflow-fcst.json'), 'utf8'))); } catch (e) { return null; }
-}
+}// NWS river forecasts at the control points (data/forecast/controlpoints.json, js/schedule-inputs.js cpForecasts).
+function cpFc() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'forecast', 'controlpoints.json'), 'utf8')); } catch (e) { return null; } }
+
 function file(date) { return path.join(DIR, date + '.json'); }
 function read(date) { try { return JSON.parse(fs.readFileSync(file(date), 'utf8')); } catch (e) { return null; } }
 function write(doc, stdout) {
@@ -170,7 +172,7 @@ async function issue(stdout) {
   const coverTo = pacificMidnight(Date.parse(next + 'T12:00:00Z')) + DAY;
   const snap = await live(), old = readIssue(), prev = {};
   if (old) old.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, old.schedule.t0); if (q && q.length > 24) prev[p.code] = q[24]; });
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG));
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG));
   inp.t0 = t0; inp.expectHours = Math.round((coverTo - t0) / HOUR);
   const s = H.scheduleEngine.build(inp);
   const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
@@ -187,7 +189,7 @@ async function day(stdout) {
   if (!iss || !iss.cover || iss.cover.to < t0 + DAY || isIssueDay(date) && iss.date !== date) return issue(stdout);
   const snap = await live(), hp = {};
   iss.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, iss.schedule.t0); if (q) hp[p.code] = q; });
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG));
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc() }, CFG));
   inp.t0 = t0; inp.holdProfile = hp;
   const s = dayFromIssue(iss, H.scheduleEngine.build(inp));
   write({ date, issuedAt: iss.issuedAt, dayAt: new Date(now).toISOString(), cfg: CFG, schedule: s, check: null, sources: sources(snap, inp) }, stdout);
@@ -207,7 +209,7 @@ async function check(stdout) {
   });
   const c = H.scheduleEngine.check(doc.schedule, liveBy, now);
   // What must change: re-plan from now to the same end of window.
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts() }, CFG, { hours: Math.max(24, Math.round((doc.schedule.t1 - now) / 3600e3)) }));
+  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc() }, CFG, { hours: Math.max(24, Math.round((doc.schedule.t1 - now) / 3600e3)) }));
   // Also project the pool if the issued release is kept (the scheduled outflow for this hour).
   inp.hold = {};
   c.projects.forEach((x) => { if (x.expectQ != null) inp.hold[x.code] = x.expectQ; });

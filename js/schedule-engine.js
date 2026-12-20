@@ -65,6 +65,25 @@
   function stAt(rt, e) { return rt.stor(Math.max(rt.elev(rt.storMin), Math.min(rt.elev(rt.storMax), e))); }
   var MAIN_MARGIN = 0.08;   // Salem / Albany: plan 8% above the mainstem minimum
   var FEEDS_INTO = { LOP: 'DEX', DET: 'BCL', GPR: 'FOS' };
+  // Flood control at the control points (POINTS with an NWS id): in a storm the dams together keep each point below its
+  // NWS action flow (inp.gauges[id].action), counting the uncontrolled flow there (now, less the dams' releases,
+  // following the inflow forecast's rise or recession) and each dam's travel time (lag). Where the river has room the
+  // plan releases as it would; while a peak passes it holds back; on the recession it releases again. Never at the
+  // cost of dam safety: a pool that would rise above full pool (p.fullPool, top of conservation; FULL lists them) keeps
+  // its uncapped plan.
+  var REFILL_AHEAD_D = 21;
+  var DD_URGENT_H = 48;
+  var DD_RIVER_FRAC = 0.6;
+  var LOOKAHEAD_FT = 1;   // ...and only for an overtop of more than this (a smaller one fits in the surcharge space)
+  var LOOKAHEAD_H = 48;
+  var LOOKAHEAD_AT = { FOS: true };   // where the look-ahead is on by default (inp.lookAhead true: everywhere; false: nowhere)   // dam-safety look-ahead acts only on an overtop forecast within this many hours (further out the
+                         // inflow forecast is too uncertain to release into the river for it; the surcharge rule still acts)   // deep drawdown: back to target within this many hours (planProject)
+  var SURCHARGE_FT = 0.5;   // above full pool by more than this: back to full pool within a day (dam safety)
+  var STORM_MARGIN = { FOS: { ft: 5, cfs: 6000 } };   // see planProject (storm margin)
+  var TOP_MARGIN = { FOS: 1 };
+  var FLOOD_BUFFER = { FOS: 5 };   // ft under full pool a flood cap may not fill into (forecast error at a small, flashy pool)
+  var FLOOD_MARGIN = 0.9;   // releases fill the river to 90 % of the action flow, a margin for forecast and timing errors
+  var FULL = { HCR: 1541, LOP: 926, FAL: 830, COT: 790, DOR: 832, CGR: 1690, BLU: 1350, FRN: 373.5, GPR: 1010, DET: 1563.5, FOS: 637 };
   // River control points: USGS site, NWS gauge, projects above (the most downstream release on each river).
   // Long Tom (FRN) joins above Albany; the Santiam (Big Cliff, Foster) joins between Albany and Salem.
   // lag: approximate travel time (hours) from each project's release to the point, from river distance at
@@ -162,7 +181,7 @@
     var n = inp.hours, t0 = inp.t0, t1 = t0 + n * HOUR, row = { code: code, name: p.name || NAMES[code], reasons: p.dataNote ? [p.dataNote] : [] };
     if (!p.rating || !p.rating.xs || !p.pool || p.Q0 == null) { row.error = !p.rating ? 'No elevation–storage table.' : 'No current pool or outflow reading.'; return row; }
     var rt = D.makeRating(p.rating.xs, p.rating.ys);
-    row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0;
+    row.rt = rt; row.pool = p.pool.v; row.poolT = p.pool.t; row.Q0 = p.Q0; row.outHist = p.outHist || null;
     // Ramping: the published limits (js/ramps.js) or one flat rate.
     // A peaking dam above a re-regulating one has no limit of its own, but its daily schedule is planned at the
     // re-regulating dam's limits (what can reach the river; the re-regulating pool only smooths within the day).
@@ -188,10 +207,19 @@
     // Only where a deep-drawdown program is in force (a published injunction / IRRM target version for the date):
     // before it (e.g. 2015–2022 at Green Peter) a low pool is a drought or other operation, and refill applies.
     var hold = inp.mode !== 'rule' && C.drawdownHold && p.drawdownProgram ? C.drawdownHold(code, t1, p.ruleEnd, p.pubEnd, p.pool.v, p.poolLow) : null;
-    var tgt = C.governing(code, t1, p.ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
+    // Refill season: where the rule curve keeps rising after the window (p.ruleAhead, its value REFILL_AHEAD_D days
+    // later), water already above the rule curve counts toward refill: the pool is not drawn below where it is now,
+    // up to that later value.
+    var ruleEnd = p.ruleEnd;
+    if (inp.mode !== 'rule' && ruleEnd != null && p.ruleAhead != null && p.ruleAhead > ruleEnd + 0.5 && p.pool.v > ruleEnd) {
+      ruleEnd = Math.min(p.pool.v, p.ruleAhead);
+      row.refillAhead = { from: p.ruleEnd, to: ruleEnd, ahead: p.ruleAhead };
+    }
+    var tgt = C.governing(code, t1, ruleEnd, hold ? hold.v : p.pubEnd, inp.mode, p.pool.v);
     if (!tgt) { row.error = 'No rule curve or published target for the end of the window.'; return row; }
     row.target = tgt.v; row.targetBand = tgt.band || null;
     row.targetWhy = tgt.band || /WFOP/.test(tgt.why) ? tgt.why : tgt.why === 'rule curve' || tgt.why === 'rule curve (lower)' ? 'rule curve' : (p.pubLabel || 'published target');
+    if (row.refillAhead && row.targetWhy === 'rule curve') { row.targetWhy = 'rule curve (refill: kept above the window’s end value)'; row.reasons.push('Refill season: water above the rule curve is kept toward refill (target ' + fmt(row.refillAhead.to) + ' ft, not the ' + fmt(row.refillAhead.from) + ' ft rule-curve value at the window’s end).'); }
     if (hold) { row.targetWhy = hold.why; row.targetAssumed = true; row.reasons.push('Target ' + fmt(hold.v) + ' ft ' + hold.why + ' (the rule curve, ' + fmt(p.ruleEnd) + ' ft, would refill now).'); }
     else if (p.pubHeldFrom != null && row.targetWhy === (p.pubLabel || 'published target')) row.targetWhy += ' (last value, held since ' + new Date(p.pubHeldFrom - 8 * HOUR).toISOString().slice(0, 10) + ')';
     row.rule = p.ruleEnd; row.pub = p.pubEnd; row.pubLabel = p.pubLabel || null;
@@ -228,15 +256,21 @@
     if (up && up.out) {
       var local = localInflow(p, inp.projects[uc], t0);
       row.local = local;
-      inflow = up.out.map(function (q) { return q + local; });
-      src = up.name + '’s schedule + ' + fmt(local) + ' cfs local';
+      // In a storm Foster's local inflow recedes like a project's own (C.hourlyInflow), toward the same share of its base.
+      // Not at the re-regulating dams (Dexter, Big Cliff): they hold a narrow power pool day to day, and the next day's
+      // local inflow is closer to the last 24 h than to a recession.
+      var lb = code === 'FOS' && p.inflowBase != null && p.inflowMean > 0 ? local * Math.min(1, p.inflowBase / p.inflowMean) : null;
+      // p.localFc: a forecast of this local inflow, hourly from t0 (the backtest's hindsight run); else the recent local held / receding.
+      var lh = p.localFc && p.localFc.length ? p.localFc : C.hourlyInflow(null, local, t0, n, lb).series;
+      inflow = up.out.map(function (q, h) { return q + lh[Math.min(h, lh.length - 1)]; });
+      src = up.name + '’s schedule + ' + fmt(local) + ' cfs local' + (lb != null && local > 2 * lb ? ', receding (storm)' : '');
     } else {
       // The pool forecast's inflow where given (js/poolfc.js inflowSeries, p.fcRain: NWRFC where its case is switched on,
       // else recession + forecast rain + melt); else the NWRFC series; else the last 24 h held.
       var useRain = p.fcRain && p.fcRain.t && p.fcRain.t.length >= 2;
-      var hi = C.hourlyInflow(useRain ? p.fcRain : p.fc, p.inflowMean, t0, n);
+      var hi = C.hourlyInflow(useRain ? p.fcRain : p.fc, p.inflowMean, t0, n, p.inflowBase);
       inflow = hi.series;
-      src = useRain ? (p.fcRain.src === 'nwrfc' ? 'NWRFC forecast (pool-forecast model)' : 'rain outlook (inflow model)') : hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : 'last 24 h (no forecast)';
+      src = useRain ? (p.fcRain.src === 'nwrfc' ? 'NWRFC forecast (pool-forecast model)' : 'rain outlook (inflow model)') : hi.source === 'forecast' ? 'NWRFC forecast' : hi.source === 'mixed' ? 'NWRFC forecast, then held' : hi.source === 'recession' ? 'last 24 h, receding (storm; no forecast)' : 'last 24 h (no forecast)';
     }
     if (inflow.some(function (x) { return x == null; })) { row.error = 'No inflow to plan with.'; return row; }
     row.inflow = inflow; row.inflowSrc = src; row.inflowMean = C.mean(inflow);
@@ -244,8 +278,45 @@
     // Seasonal maximum (WFOP 2026: Foster, Cougar): kept unless the pool would then end above its target.
     var cap = MF.projectMax ? MF.projectMax(code, t0) : null, Qcap = cap && cap.cfs > row.floor && (Qmax == null || cap.cfs < Qmax) ? cap.cfs : null;
     try {
-      var planWith = function (qx) { return D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
-      var r = planWith(Qcap != null ? Qcap : Qmax);
+      // Storm margin (Foster, Oct–May): a small pool on a flashy river. With a storm in the inflow forecast (the next 72 h
+      // above max(2× now, STORM_IN cfs)) the target is kept STORM_MARGIN ft under full pool, drafting ahead of it.
+      // Top margin: a pool whose target is full pool aims TOP_MARGIN ft under it (inflow swings over a day overtop a small pool).
+      var tm = inp.fosterMargin === false ? null : TOP_MARGIN[code];
+      if (tm && p.fullPool != null && inp.mode !== 'rule' && row.target > p.fullPool - tm) { try { St = Math.min(St, rt.stor(p.fullPool - tm)); row.target = p.fullPool - tm; } catch (e) { /* keep */ } }
+      var sm = inp.fosterMargin === false ? null : STORM_MARGIN[code], mon = new Date(t0 - 8 * HOUR).getUTCMonth();
+      if (sm && p.fullPool != null && inp.mode !== 'rule' && (mon >= 9 || mon <= 4)) {
+        var pk = 0; for (var hk = 0; hk <= Math.min(72, inflow.length - 1); hk++) pk = Math.max(pk, inflow[hk]);
+        var lvl = p.fullPool - sm.ft;
+        if (pk > Math.max(2 * inflow[0], sm.cfs) && tgt.v > lvl) {
+          try { St = Math.min(St, rt.stor(lvl)); row.target = lvl; row.stormMargin = { ft: sm.ft, peak: Math.round(pk) }; row.reasons.push('Storm margin: inflow forecast to reach ' + fmt(pk) + ' cfs; the pool is kept ' + sm.ft + ' ft under full pool (' + fmt(lvl) + ' ft).'); } catch (e) { /* keep the target */ }
+        }
+      }
+      var planWith = function (qx, st) { return D.plan({ rating: rt, S0: S0, St: st != null ? st : St, t0: t0, tEnd: t1, Q0: p.Q0, inflow: inflow, ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: qx, dtHr: 1 }); };
+      var r = null;
+      if (!r) r = planWith(Qcap != null ? Qcap : Qmax);
+      // Deep drawdown (a published target in force more than 5 ft under the rule curve; fish passage): a pool more than
+      // 2 ft above it returns within DD_URGENT_H hours, then passes its inflow — not spread over the week.
+      // Only once the storm has peaked here (the inflow forecast for the next 48 h no longer rises above now): releasing
+      // a drawdown pool into a rising river adds to the downstream peak.
+      var inPk48 = 0; for (var h48 = 0; h48 <= Math.min(DD_URGENT_H, inflow.length - 1); h48++) inPk48 = Math.max(inPk48, inflow[h48]);
+      var receding = inPk48 <= 1.1 * inflow[0] + 50;
+      // ...and not while a river point below is high (> DD_RIVER_FRAC of its action flow; inp.cpState or the gauges):
+      // the dam's own inflow may have peaked while the river below is still rising from other tributaries.
+      var cps = inp.cpState || inp.gauges || {}, dc2 = FEEDS_INTO[code] || code;
+      var riverHigh = POINTS.some(function (pt) { var g = cps[pt.id]; return g && g.action > 0 && g.now != null && (pt.codes.indexOf(code) >= 0 || pt.codes.indexOf(dc2) >= 0) && g.now > DD_RIVER_FRAC * g.action; });
+      receding = receding && !riverHigh;
+      if (inp.mode !== 'rule' && inp.ddUrgent !== false && receding && p.pubEnd != null && p.ruleEnd != null && p.pubEnd < p.ruleEnd - 5 && tgt.v <= p.pubEnd + 0.01 && p.pool.v > tgt.v + 2 && n > DD_URGENT_H) {
+        try {
+          var rU = D.plan({ rating: rt, S0: S0, St: St, t0: t0, tEnd: t0 + DD_URGENT_H * HOUR, Q0: p.Q0, inflow: inflow.slice(0, DD_URGENT_H + 1), ru: inp.ramp, rd: inp.ramp, rampModel: row.rm, Qmin: row.floor, Qmax: Qcap != null ? Qcap : Qmax, dtHr: 1 });
+          var oU = rU.schedule.map(function (x) { return x.O; }).slice(0, DD_URGENT_H + 1);
+          if (oU.length === DD_URGENT_H + 1) {
+            var tail = row.rampFn(oU[DD_URGENT_H], Math.max(row.floor, C.mean(inflow.slice(DD_URGENT_H))), n - DD_URGENT_H);
+            r = { status: rU.status, plain: rU.plain, schedule: oU.concat(tail.slice(1)).map(function (q) { return { O: q }; }) };
+            row.ddUrgent = true;
+            row.reasons.push('Deep drawdown: back to the ' + fmt(tgt.v) + ' ft target within ' + DD_URGENT_H + ' h (fish passage), then passing the inflow.');
+          }
+        } catch (e) { /* keep the weekly plan */ }
+      }
       if (Qcap != null) {
         row.cap = { cfs: cap.cfs, src: cap.src, srcLinks: cap.srcLinks, kept: r.status !== 'infeasible-max' };
         if (!row.cap.kept) {
@@ -275,7 +346,164 @@
         }
       }
     }
+    // Full pool (top of conservation, from the inputs): flood storage is never held above it.
+    var full = p.fullPool != null ? p.fullPool : null;
+    row.full = full;
+    var fc = inp._floodCap && inp._floodCap[code];
+    if (fc && row.out) capProfile(row, fc, inp, rt, S0, inflow, code);
+    // Dam safety look-ahead (inp.lookAhead true; off by default: as-issued replays showed it pre-releasing small spring-full
+    // pools into rising rivers, raising Salem's April 2019 peak; the surcharge rule below keeps the dam-safety gain):
+    // if the planned pool would rise above full pool within LOOKAHEAD_H, release more before that
+    // hour (spread evenly from now to it, ramped), so the pool peaks at full pool.
+    if (full != null && row.out && inp.mode !== 'rule' && (inp.lookAhead === true || (inp.lookAhead !== false && LOOKAHEAD_AT[code]))) {
+      var lim0 = full + LOOKAHEAD_FT - (inp.fosterMargin === false ? 0 : (TOP_MARGIN[code] || 0)), Sl = null; try { Sl = stAt(rt, lim0); } catch (e) { Sl = null; }
+      for (var it = 0; it < 3 && Sl != null; it++) {
+        var simA = simulate(rt, S0, inflow, row.out), hx = -1, worst = 0;
+        for (var hh2 = 1; hh2 < Math.min(simA.S.length, LOOKAHEAD_H + 1); hh2++) if (simA.S[hh2] - Sl > worst) { worst = simA.S[hh2] - Sl; hx = hh2; }
+        if (hx < 1 || worst < 1) break;
+        // Spread over at least 6 h, each hour's extra no more than the ramp allows from now (R2 cfs/h).
+        var hs = Math.max(hx, 6), add = worst / (AF * hs) * (1 + 0.5 * it), R2 = Math.max(inp.ramp || 100, 300);
+        row.out = row.out.map(function (q, h) { return h >= 1 && h <= hs ? q + Math.min(add, R2 * h) : q; });
+        if (!row.lookAhead) { row.lookAhead = true; row.reasons.push('Dam safety: released ahead so the pool does not rise above full pool (' + fmt(full) + ' ft) in the coming days.'); }
+      }
+    }
+    // Dam safety: a pool above full pool (FULL) is brought back to it within a day, ramping up as fast as the plan's
+    // limits allow — not over the week, whatever the dead band or a flood cap would hold.
+    if (full != null && row.out && p.pool.v > full + SURCHARGE_FT && inp.mode !== 'rule') {
+      var Sf = null; try { Sf = stAt(rt, full); } catch (e) { Sf = null; }
+      if (Sf != null && S0 > Sf) {
+        var inMean = 0; for (var hh = 0; hh < 24; hh++) inMean += inflow[Math.min(hh, inflow.length - 1)]; inMean /= 24;
+        var need = inMean + (S0 - Sf) / (24 * AF), ramp = row.rampFn(p.Q0, Math.max(p.Q0, need), row.out.length - 1);
+        if (Math.max.apply(null, row.out.slice(1, 25)) < need - 1) {
+          row.out = row.out.map(function (q, h) { return h === 0 ? q : h <= 24 ? Math.max(q, ramp[h]) : q; });
+          row.surcharge = { need: Math.round(need) };
+          row.reasons.unshift('Dam safety: the pool is ' + (p.pool.v - full).toFixed(1) + ' ft above full pool (' + fmt(full) + ' ft); released at up to ' + fmt(need) + ' cfs to bring it back within a day.');
+        }
+      }
+    }
+    // A re-regulating dam below a dam held for flood control passes its uneven release through (plus the day's
+    // correction to its own target), instead of a plateau planned on the window's total.
+    // Also whenever the plan would drain it below its power pool within 48 h (a sharply rising upstream release: the
+    // planner's plateau, set on the window's total, empties the small pool first). Not for overfilling: passing the
+    // upstream swings through then sends them down the river (Jasper / Mehama).
+    var leaves = false;
+    if ((code === 'DEX' || code === 'BCL') && up && row.out && tgt.band) {
+      var eL = simulate(rt, S0, inflow, row.out).E;
+      for (var hl = 1; hl <= Math.min(48, eL.length - 1); hl++) if (eL[hl] < tgt.band[0] - 0.5) { leaves = true; break; }
+    }
+    if ((code === 'DEX' || code === 'BCL') && up && (up.flood || leaves) && row.out) {
+      var corr = (S0 - St) / (24 * 3600 / 43560);
+      row.out = row.out.map(function (q, h) { return h === 0 ? q : Math.max(row.floor, inflow[Math.min(h, inflow.length - 1)] + (h <= 24 ? corr : 0)); });
+      row.reasons.push(up.flood ? 'Passes ' + up.name + '’s flood-control release through.' : 'Passes ' + up.name + '’s release through (its changes would otherwise drain the pool below its power pool).');
+    }
     return row;
+  }
+
+  /*
+   * Hold a planned release under an hourly flood cap (fc.cap[h], from floodCaps): water the cap holds back is released
+   * in the next hours with room (none left in the window: it stays in the pool), never below the minimum release, and
+   * changed no faster than the plan's own ramp. Kept only if the pool stays at or below full pool (dam safety).
+   */
+  function capProfile(row, fc, inp, rt, S0, inflow, code) {
+    var q = row.out.slice(), n = q.length, cap = fc.cap, carry = 0, R = inp.ramp || 100, i;
+    for (i = 1; i < n; i++) R = Math.max(R, Math.abs(row.out[i] - row.out[i - 1]));
+    if (!q.some(function (x, h) { return h > 0 && x > cap[Math.min(h, cap.length - 1)] + 1; })) return;
+    for (i = 1; i < n; i++) { var c = Math.max(row.floor, cap[Math.min(i, cap.length - 1)]), d = q[i] + carry, v = Math.max(row.floor, Math.min(c, d)); carry = Math.max(0, d - v); q[i] = v; }
+    for (i = n - 2; i >= 1; i--) q[i] = Math.min(q[i], q[i + 1] + R);            // start lowering early enough to meet a cap at the ramp rate
+    for (i = 1; i < n; i++) q[i] = Math.max(row.floor, Math.max(q[i - 1] - R, Math.min(q[i], q[i - 1] + R)));
+    var E = simulate(rt, S0, inflow, q).E, top = Math.max.apply(null, E);
+    var full = row.full;
+    var buf = FLOOD_BUFFER[code] || 0;
+    if (full != null && top > full - buf + 0.05) { row.reasons.push('Not held back for ' + fc.why + ': the pool would rise above full pool (' + fmt(full) + ' ft).'); return; }
+    var lo = Math.min.apply(null, q.slice(1, 25)), hi0 = Math.max.apply(null, row.out.slice(1));
+    row.out = q; row.flood = { why: fc.why, min: Math.round(lo), was: Math.round(hi0) };
+    row.reasons.push('Flood control: held to ' + fmt(lo) + '–' + fmt(Math.max.apply(null, q.slice(1))) + ' cfs (plan ' + fmt(hi0) + ' cfs) to keep ' + fc.why + '; the rest is stored and released as the river drops.');
+  }
+
+  /*
+   * Hourly flood caps per dam from the control points (see FULL above). For each point with an action flow and a
+   * reading now: uncontrolled flow = now − the dams' current releases, scaled through the window by the upstream
+   * inflow forecast (its storm rise or recession); room(h) = action − uncontrolled(h). When the planned releases,
+   * lagged to the point, would exceed the room, each dam gets the room in proportion to its planned release (never below
+   * its minimum). Dexter / Big Cliff / Foster caps pass to Lookout Point / Detroit / Green Peter less their local inflow.
+   * -> { CODE: { cap: [n+1], why } } or null.
+   */
+  function interpAt(s, t) {
+    if (t < s.t[0] || t > s.t[s.t.length - 1]) return null;
+    for (var i = 1; i < s.t.length; i++) if (s.t[i] >= t) { var f = (t - s.t[i - 1]) / ((s.t[i] - s.t[i - 1]) || 1); return s.q[i - 1] + (s.q[i] - s.q[i - 1]) * f; }
+    return s.q[s.q.length - 1];
+  }
+  // A control point's flood cap is on only with a fresh NWS river forecast there (issued < 36 h; or a natural-flow
+  // forecast natFc), unless inp.floodCaps === 'all' (research: caps from the reading alone). Off with inp.floodCaps false.
+  function cpFresh(g, inp) {
+    if (!g || inp.mode === 'rule' || inp.floodCaps === false) return false;
+    if (inp.floodCaps === 'all') return g.now != null;
+    if (g.natFc && g.natFc.length) return true;
+    return !!(g.fc && g.fc.t && g.fc.t.length > 1 && g.fc.issued != null && inp.t0 - g.fc.issued <= 36 * HOUR);
+  }
+  function floodCaps(rows, inp) {
+    if (inp.mode === 'rule' || inp.floodCaps === false || !inp.gauges) return null;
+    var n = inp.hours, caps = {}, any = false;
+    var up = function (c) { return FEEDS[c] ? [FEEDS[c]].concat(c === 'DEX' ? ['HCR'] : []) : [c]; };
+    POINTS.forEach(function (pt) {
+      var g = inp.gauges[pt.id];
+      if (!pt.lid || !g || !(g.action > 0) || g.now == null || !cpFresh(g, inp)) return;
+      var codes = pt.codes.filter(function (c) { return rows[c] && rows[c].out && !rows[c].error; });
+      if (!codes.length) return;
+      // g.daily: the reading is yesterday's daily mean (the backtest); compare it with yesterday's releases (moved by their
+      // travel time) and inflow. Otherwise a reading now, with the releases and inflow now.
+      var lagC = function (c) { return (pt.lag && pt.lag[c]) || 0; };
+      var relRef = function (c) { var r = rows[c]; if (!g.daily) return r.Q0 || 0; var m = meanRelease(r.outHist, inp.t0 - (24 + lagC(c)) * HOUR, inp.t0 - lagC(c) * HOUR); return m == null ? r.Q0 || 0 : m; };
+      var nat0 = Math.max(0, g.now - codes.reduce(function (a, c) { return a + relRef(c); }, 0));
+      var stor = []; codes.forEach(function (c) { up(c).forEach(function (u) { if (rows[u] && rows[u].inflow && stor.indexOf(u) < 0) stor.push(u); }); });
+      var in0 = stor.reduce(function (a, u) { var pm = inp.projects[u] && inp.projects[u].inflowMean; return a + (g.daily && pm != null ? pm : rows[u].inflow[0]); }, 0);
+      var ratio = function (h) { h = Math.min(h, n); if (!(in0 > 0)) return 1; return stor.reduce(function (a, u) { return a + rows[u].inflow[Math.min(h, rows[u].inflow.length - 1)]; }, 0) / in0; };
+      // g.natFc: a forecast of the uncontrolled flow there, hourly from t0 (an NWS river forecast less the dams' releases;
+      // the backtest's hindsight run uses what came); else the reading scaled by the inflow forecast.
+      // g.fc { t, q, issued }: an NWS river forecast at the point (it assumes USACE's planned releases, which we do not
+      // have): natural flow = forecast − the dams' releases there (recorded up to now, the current release held after).
+      if (!g.natFc && g.fc && g.fc.t && g.fc.t.length > 1 && !(g.fc.issued && inp.t0 - g.fc.issued > 36 * HOUR)) {
+        g = Object.assign({}, g, { natFc: [] });
+        for (var hf = 0; hf <= n + 48; hf++) {
+          var tf = inp.t0 + hf * HOUR, qf = interpAt(g.fc, tf);
+          if (qf == null) break;
+          var relF = 0; codes.forEach(function (c) { var tl = tf - lagC(c) * HOUR, r = rows[c], v = tl < inp.t0 && r.relAt ? r.relAt(tl) : null; relF += v == null ? (r.Q0 || 0) : v; });
+          g.natFc.push(Math.max(0, qf - relF));
+        }
+        if (!g.natFc.length) g.natFc = null;
+      }
+      var lim = FLOOD_MARGIN * g.action;
+      var natAt = function (h) { return g.natFc && g.natFc.length ? g.natFc[Math.min(h, g.natFc.length - 1)] : nat0 * ratio(h); };
+      var room = function (h) { return lim - natAt(h); };
+      // Drawdown trade-off (inp.drawdownFlood, 0..1): for a dam in deep drawdown (a published target in force more than
+      // 5 ft under the rule curve) whose pool is above that target, the river may run from 90 % of action (0) up to the
+      // minor-flood flow (1) before it is held back — fish passage against downstream flood.
+      var ddT = inp.drawdownFlood > 0 && g.minor > g.action ? Math.min(1, inp.drawdownFlood) : 0;
+      var limDD = lim + ddT * (g.minor - lim);
+      var inDD = function (c) { return up(c).some(function (u) { var r = rows[u]; return r && r.pub != null && r.rule != null && r.pub < r.rule - 5 && r.pool > r.pub + 0.5; }); };
+      var lag = function (c) { return (pt.lag && pt.lag[c]) || 0; };
+      var rel = function (c, h) { var r = rows[c]; if (h >= 0) return r.out[Math.min(h, r.out.length - 1)]; var v = r.relAt ? r.relAt(inp.t0 + h * HOUR) : null; return v == null ? r.Q0 : v; };
+      var bind = false;
+      for (var h = 0; h <= n && !bind; h++) { var a = 0; codes.forEach(function (c) { a += rel(c, h - lag(c)); }); if (a > room(h) + 1) bind = true; }
+      if (!bind) return;
+      var wish = codes.map(function (c) { var o = rows[c].out; return Math.max(1, o.reduce(function (x, y) { return x + y; }, 0) / o.length); }), ws = wish.reduce(function (x, y) { return x + y; }, 0);
+      var why = pt.name + ' under its action flow (' + fmt(g.action) + ' cfs, with a ' + Math.round(100 * (1 - FLOOD_MARGIN)) + '% margin)';
+      codes.forEach(function (c, i) {
+        var dd = ddT > 0 && inDD(c), cp = [];
+        for (var k = 0; k <= n; k++) { var rm = dd ? limDD - natAt(k + lag(c)) : room(k + lag(c)); cp.push(Math.max(rows[c].floor || 0, rm * wish[i] / ws)); }
+        if (!caps[c]) caps[c] = { cap: cp, why: why }; else { caps[c].cap = caps[c].cap.map(function (x, k) { if (cp[k] < x) { caps[c].why = why; return cp[k]; } return x; }); }
+        any = true;
+      });
+    });
+    if (!any) return null;
+    ['DEX', 'BCL', 'FOS'].forEach(function (c) {
+      var k = caps[c], u = FEEDS[c], r = rows[c], ru = rows[u];
+      if (!k || !ru || !ru.out || !r.inflow) return;
+      var cu = k.cap.map(function (x, h) { var loc = Math.max(0, r.inflow[Math.min(h, r.inflow.length - 1)] - ru.out[Math.min(h, ru.out.length - 1)]); return Math.max(ru.floor || 0, x - loc); });
+      if (!caps[u]) caps[u] = { cap: cu, why: k.why }; else caps[u].cap = caps[u].cap.map(function (x, h) { return Math.min(x, cu[h]); });
+      if (c !== 'FOS') delete caps[c];
+    });
+    return caps;
   }
 
   // Release reached by 24:00 (after the day's ramps): what the river settles at, for the basin balance.
@@ -385,13 +613,17 @@
           // A peaking dam above a re-regulating one: the change reaches the river through the re-regulating dam,
           // so it follows that dam's limits (its new release ramps there; the upstream release moves with it).
           var dNew = d.rampFn(d.Q0, day1(d) + share, n1).map(function (q) { return Math.max(d.floor, q); });
-          r.out = before.map(function (q, h) { return Math.max(0, q + dNew[h] - d.out[h]); });
+          r.out = before.map(function (q, h) { return Math.max(r.floor || 0, q + dNew[h] - d.out[h]); });
         } else r.out = r.rampFn(r.Q0, target, n1);
+        // The re-regulating dam below passes the change hour for hour; where that would take it under its own minimum,
+        // the upstream release keeps that much more (else the re-regulating pool releases its minimum on less inflow
+        // and drains: Big Cliff, Dexter).
+        if (d && d.out) r.out = r.out.map(function (q, h) { if (h === 0 || h >= before.length || h >= d.out.length) return q; var dq = d.out[h] + q - before[h]; return dq < d.floor ? q + (d.floor - dq) : q; });
         r.basin = (r.basin || 0) + share; moved += share;
         if (share > 0) supply.push({ code: r.code, name: r.name, cfs: Math.round(share), for: why, why: supplyWhy && supplyWhy[i] ? supplyWhy[i] : 'share of the storage that can be spared to 1 Nov' });
         r.reasons.push((share > 0 ? 'Raised ' : 'Cut ') + fmt(Math.abs(share)) + ' cfs for ' + why + '.');
         if (d && d.out) {   // the change passes through the downstream dam, hour by hour
-          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });
+          d.out = d.out.map(function (q, h) { return h < r.out.length ? Math.max(d.floor, q + r.out[h] - before[h]) : q; });   // ≥ floor already (above)
           d.inflow = d.inflow.map(function (q, h) { return h < r.out.length ? q + r.out[h] - before[h] : q; });
           d.basin = (d.basin || 0) + share;
           d.reasons.push('Passes ' + signed0(share) + ' cfs from ' + r.name + ' for ' + why + '.');
@@ -474,6 +706,9 @@
     pts.forEach(function (pt) {
       var pr = project(pt);
       if (pt.action && pr.projected != null && pr.projected > pt.action) {
+        // Points with a reading now are handled hour by hour by the flood caps (floodCaps) before this step.
+        var gp = inp.gauges && inp.gauges[pt.id];
+        if (gp && gp.now != null && cpFresh(gp, inp)) { notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, above the NWS action flow ' + fmt(pt.action) + ' cfs' + (rows[pt.codes[0]] && rows[pt.codes[0]].flood ? '' : ' with the river’s own flow') + '.'); return; }
         var moved = adjust(pt.codes, pt.action - pr.projected, pt.name + ' NWS action flow ' + fmt(pt.action) + ' cfs');
         notes.push(pt.name + ' would be ' + fmt(pr.projected) + ' cfs, above the NWS action flow ' + fmt(pt.action) + ' cfs: releases cut ' + fmt(-moved) + ' cfs above it' + (pr.projected + moved > pt.action ? ' (not enough room above the minimums to stay below it)' : '') + '.');
       }
@@ -502,6 +737,14 @@
   function build(inp) {
     var rows = {};
     ORDER.forEach(function (code) { if (inp.projects[code]) rows[code] = planProject(code, inp.projects[code], inp, rows); });
+    // Flood control at the control points: plan again with the caps (upstream dams first, so Dexter / Big Cliff / Foster
+    // see the capped releases).
+    var caps = floodCaps(rows, inp);
+    if (caps) {
+      var inp2 = Object.assign({}, inp, { _floodCap: caps }), rows2 = {};
+      ORDER.forEach(function (code) { if (inp.projects[code]) rows2[code] = planProject(code, inp.projects[code], inp2, rows2); });
+      rows = rows2;
+    }
     var b = basin(rows, inp), n = inp.hours, eh = Math.min(n, inp.expectHours || 24);
     var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, waterYear: inp.waterYear || null, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
@@ -517,7 +760,7 @@
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, targetAssumed: !!r.targetAssumed, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
         inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
-        basinShift: r.basin || 0, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
+        basinShift: r.basin || 0, flood: r.flood || null, surcharge: r.surcharge || null, lookAhead: !!r.lookAhead, full: r.full != null ? r.full : null, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
         steps: table(r, inp.t0, Math.min(r.out.length - 1, inp.expectHours || 24)),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,
         // Expected pool and outflow each hour of the first 24 h, or of inp.expectHours (an issue covering several days),
@@ -598,6 +841,23 @@
    * -> { need, why, dev (ft, kept − expected) }.
    */
   function reissueCheck(issuedQ, p, expectE, opts) {
+    // Dam safety: a pool above full pool always revises (the fresh plan brings it back within a day).
+    if (p && !p.error && (p.surcharge || (p.full != null && p.pool > p.full + SURCHARGE_FT))) return { need: true, kind: 'safety', why: 'dam safety: the pool is above full pool' };
+    // ...or would rise above it under the issued schedule: the fresh plan releases ahead (by more than the flow band).
+    if (p && !p.error && p.lookAhead && p.profile && issuedQ && issuedQ.length > 1) {
+      var m24 = Math.min(25, issuedQ.length, p.profile.length), ai = 0, an = 0;
+      for (var k2 = 1; k2 < m24; k2++) { ai += issuedQ[k2]; an += p.profile[k2]; }
+      ai /= m24 - 1; an /= m24 - 1;
+      if (an - ai > Math.max(200, 0.15 * ai)) return { need: true, kind: 'safety', why: 'dam safety: the pool would rise above full pool under the issued schedule' };
+    }
+    // Flood control: a fresh plan held back for a control point that would release less over the next day than the
+    // issued schedule (by more than the flow band) revises it — the river is rising toward its action flow.
+    if (p && !p.error && p.flood && p.profile && issuedQ && issuedQ.length > 1) {
+      var n24 = Math.min(25, issuedQ.length, p.profile.length), si = 0, sn = 0;
+      for (var k = 1; k < n24; k++) { si += issuedQ[k]; sn += p.profile[k]; }
+      si /= n24 - 1; sn /= n24 - 1;
+      if (si - sn > Math.max(200, 0.15 * si)) return { need: true, kind: 'flood', why: 'flood control: ' + p.flood.why + ' (next 24 h ' + fmt(sn) + ' cfs vs ' + fmt(si) + ' cfs issued)' };
+    }
     var r = reissueCheck0(issuedQ, p, expectE);
     // A pool off its plan is revised only when the fresh plan's release (at 24 h) differs from the issued one by more
     // than the flow band (max(200 cfs, 15 %)): a revision that leaves the release about where it is changes nothing
@@ -627,5 +887,5 @@
     return { need: false, why: null, dev: dev };
   }
 
-  return { reissueCheck: reissueCheck, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
+  return { reissueCheck: reissueCheck, FULL: FULL, floodCaps: floodCaps, REFILL_AHEAD_D: REFILL_AHEAD_D, ORDER: ORDER, NAMES: NAMES, FEEDS: FEEDS, FEEDS_INTO: FEEDS_INTO, POINTS: POINTS, simulate: simulate, rampTo: rampTo, table: table, build: build, check: check, decide: decide, ramps: RA };
 });
