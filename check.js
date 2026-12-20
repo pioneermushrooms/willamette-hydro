@@ -3087,6 +3087,29 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'controlpoints: kcfs to cfs, a NWS id that names another USGS site is refused, the archive adds each issuance once (newest first, 40 kept)');
 }
 
+// ---- Forecast history as issued (data/forecast-archive/history, scripts/fcst-history-*.py) ----
+{
+  const zlib = require('zlib'), HD = path.join(__dirname, 'data', 'forecast-archive', 'history'), W = require('./js/weather.js');
+  const rainFiles = fs.existsSync(HD) ? fs.readdirSync(HD).filter((f) => /^rain-\d{4}\.json\.gz$/.test(f)).sort() : [];
+  const years = rainFiles.map((f) => +f.slice(5, 9)), rd = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HD, f))).toString());
+  let days = 0, bad = [], size = 0;
+  rainFiles.forEach((f) => {
+    const d = rd(f), keys = Object.keys(d.issues); days += keys.length; size += fs.statSync(path.join(HD, f)).size;
+    const okShape = d.dt_h === 6 && d.leads_h.length === 40 && d.leads_h[39] === 240 && d.codes.length === 13 && W.CODES.every((c) => d.codes.indexOf(c) >= 0) &&
+      keys.every((k) => d.model[k] && d.codes.every((c) => d.issues[k][c].length === 40 && d.issues[k][c].every((v) => v === null || (v >= 0 && v < 10)))) &&
+      d.codes.every((c) => JSON.stringify(d.pts[c]) === JSON.stringify(W.BASINS[c].pts));
+    if (!okShape) bad.push(f);
+  });
+  const r15 = rainFiles.length ? rd('rain-2015.json.gz') : null, dec8 = r15 && r15.issues['2015-12-08'];
+  check(years[0] === 2014 && years.indexOf(2026) >= 0 && years.every((y, i) => !i || y === years[i - 1] + 1) && !bad.length && days >= 4400 && size < 5 * 1024 * 1024 &&
+    dec8 && dec8.CGR.reduce((a, b) => a + (b || 0), 0) > 5,
+    'forecast history: GEFS rain as issued (00Z, 6-hourly to 240 h) for the 13 basins at the live outlook\'s points, Oct 2014 → now, one gzip file a year (' + days + ' issues, ' + (size / 1048576).toFixed(1) + ' MB; Dec 2015 storm forecast at Cougar)' + (bad.length ? ' — bad: ' + bad.join(', ') : ''));
+  const nwmFiles = fs.existsSync(HD) ? fs.readdirSync(HD).filter((f) => /^nwm-\d{4}\.json\.gz$/.test(f)) : [];
+  check(nwmFiles.every((f) => { const d = rd(f); return d.units === 'cfs' && d.leads_h.length === 40 && Object.keys(d.lakes).length === 12 && Object.keys(d.points).length === 8 &&
+    Object.keys(d.issues).every((k) => Object.keys(d.lakes).concat(Object.keys(d.points)).every((c) => d.issues[k][c].length === 40 && d.issues[k][c].every((v) => v === null || v >= 0))); }),
+    'forecast history: NWM files (when built) carry 40 six-hour leads of reservoir inflow at 12 lakes and flow at the 8 control points, in cfs, no negatives');
+}
+
 // ---- Sudden-change alerts: inflow surge, impossible / stuck / missing readings (scripts/alerts-sudden.js) ----
 {
   const AL = require('./scripts/alerts.js'), AS = require('./scripts/alerts-sudden.js'), AB = require('./scripts/alerts-backtest.js'), HR = 3600e3, Q = 15 * 60e3;
