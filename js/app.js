@@ -1075,7 +1075,7 @@
     var tip = $('#map-tip'), el = geoTipEl(key), it = el && geoTipContent(key);
     if (!tip || !it) { geoTipHide(); return; }
     gt.key = key;
-    var html = '<b>' + esc(it.title) + '</b>' + it.lines.map(function (l) { return '<br>' + esc(l); }).join('');
+    var html = '<b>' + esc(it.title) + '</b>' + it.lines.map(function (l) { return '<br>' + esc(l); }).join('') + (it.extra || '');
     if (tip.__html !== html) { tip.innerHTML = html; tip.__html = html; }
     tip.hidden = false;
     geoHot(key);
@@ -1121,6 +1121,42 @@
   function geoTipRefresh() { if (gt.key) { if (geoTipEl(gt.key)) geoTipShow(gt.key); else geoTipHide(); } }
   // A board gauge's map name in plain case ("Vida", "Harrisburg").
   function geoGName(e) { var n = e.short || e.name; return n.charAt(0) + n.slice(1).toLowerCase(); }
+  // ---- River forecasts at the control points (data/forecast/controlpoints.json: NWPS 6-hourly stage + flow, ~10 days,
+  // with action / minor / moderate / major). Peak in the next days, its warning level, and a small hydrograph. ----
+  var CP = { doc: null, at: 0 }, dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }), hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric' });
+  function cpLoad() {
+    if (!H.http || Date.now() - CP.at < 30 * 60000) return;
+    CP.at = Date.now();
+    H.http.fetchJson('data/forecast/controlpoints.json', {}, 15000, 1).then(function (j) { CP.doc = j; renderList(); if (geoOn()) geoDraw(); }, function () { /* no forecast column */ });
+  }
+  function cpFor(site) {
+    cpLoad();
+    var d = CP.doc;   // points keyed by USGS site (ids: point id -> site)
+    return d && d.points ? d.points[site] || null : null;
+  }
+  // { q, h, t, lv } — highest forecast flow from now through `days`, the stage then, and the NWS level it reaches.
+  function cpPeak(pt, days) {
+    if (!pt || !pt.t || !pt.t.length) return null;
+    var now = Date.now(), end = now + days * DAY, best = -1;
+    pt.t.forEach(function (t, i) { if (t >= now - 3 * HOUR && t <= end && pt.flow && pt.flow[i] != null && (best < 0 || pt.flow[i] > pt.flow[best])) best = i; });
+    if (best < 0) return null;
+    var q = pt.flow[best], h = pt.stage ? pt.stage[best] : null, th = pt.thresholds || {}, lv = 0;
+    ['action', 'minor', 'moderate', 'major'].forEach(function (c, k) { var x = th[c]; if (x && ((x.flow != null && q >= x.flow) || (x.flow == null && x.stage != null && h != null && h >= x.stage))) lv = k + 1; });
+    return { q: q, h: h, t: pt.t[best], lv: lv, issued: pt.issued, action: th.action || null };
+  }
+  function cpK(q) { return q == null ? '—' : q >= 9950 ? fmt(q / 1000, q >= 99500 ? 0 : 1) + 'k' : fmt(q, 0); }
+  function cpWhen(t) { var now = Date.now(); return t - now < 18 * HOUR && dayFmt.format(t) === dayFmt.format(now) ? 'today ' + hourFmt.format(t) : dayFmt.format(t) + ' ' + hourFmt.format(t); }
+  // The forecast hydrograph (flow) over its ~10 days against the action flow, the peak marked; 170 × 40 px.
+  function cpSpark(pt, pk) {
+    if (!pt || !pt.flow || pt.t.length < 3) return '';
+    var W = 170, Hh = 40, act = pt.thresholds && pt.thresholds.action && pt.thresholds.action.flow, mx = Math.max.apply(null, pt.flow.concat(act ? [act * 1.05] : [])), mn = 0;
+    var x = function (i) { return (i / (pt.t.length - 1) * (W - 4) + 2).toFixed(1); }, y = function (v) { return (Hh - 3 - (v - mn) / (mx - mn || 1) * (Hh - 8)).toFixed(1); };
+    var d = pt.flow.map(function (v, i) { return (i ? 'L' : 'M') + x(i) + ' ' + y(v); }).join(''), bi = pk ? pt.t.indexOf(pk.t) : -1;
+    return '<svg class="cp-spark" viewBox="0 0 ' + W + ' ' + Hh + '" width="' + W + '" height="' + Hh + '" aria-hidden="true">' +
+      (act ? '<line class="cp-act" x1="2" x2="' + (W - 2) + '" y1="' + y(act) + '" y2="' + y(act) + '"/><text class="cp-actl" x="' + (W - 3) + '" y="' + (+y(act) - 2).toFixed(1) + '" text-anchor="end">action ' + cpK(act) + '</text>' : '') +
+      '<path class="cp-line" d="' + d + '"/>' + (bi >= 0 ? '<circle class="cp-pk lv' + pk.lv + '" cx="' + x(bi) + '" cy="' + y(pt.flow[bi]) + '" r="2.6"/>' : '') + '</svg>' +
+      '<span class="cp-note">NWS forecast, ' + Math.round((pt.t[pt.t.length - 1] - pt.t[0]) / DAY) + ' d · issued ' + (pt.issued ? stamp(pt.issued) : '—') + '</span>';
+  }
   // Tooltip for a gauge: name, flow, stage, and the NWS flood thresholds (action / flood / moderate / major) with how far below each.
   function geoGaugeTip(k) {
     var G = geoGaugeNow(k), e = G.e, g = GEO_DS[k], gg = geo.gauges && geo.gauges[k], q = G.q, h = G.h, th = G.th, L = geoLevel(k);
@@ -1134,7 +1170,9 @@
         else if (t.flow != null) lines.push(lab[c] + ' ' + fmt(t.flow, 0) + ' cfs' + (q != null ? ' · ' + (q < t.flow ? fmt(t.flow - q, 0) + ' cfs below' : fmt(q - t.flow, 0) + ' cfs above') : ''));
       });
     }
-    return { title: e ? e.name : gg ? gg[2] : g ? g[0] : 'USGS ' + k, lines: lines };
+    var pk = cpPeak(cpFor(k), 5);
+    if (pk) lines.push('Peak 5 d: ' + cpK(pk.q) + ' cfs ' + cpWhen(pk.t) + (pk.lv ? ' · ' + LV_NAME[pk.lv] : ''));
+    return { title: e ? e.name : gg ? gg[2] : g ? g[0] : 'USGS ' + k, lines: lines, extra: cpSpark(cpFor(k), pk) };
   }
   // ---- Warning levels (NWS flood categories) -------------------------------------------------------------
   // 0 none · 1 action · 2 minor · 3 moderate · 4 major. Where NWS publishes no stages (Coburg, the tributaries, dam
@@ -1971,6 +2009,12 @@
         '<span class="ws-v">' + miniSpark(prim) + '</span>' +
         cell(l ? fmt(l.v, flow ? 0 : 2) + '<span class="unit">' + (flow ? 'cfs' : 'ft') + '</span>' : none, 'hl' + (l && isStale(l.t) ? ' is-stale' : '') + (!flow && l && lvOfCat(cat) ? ' st-lv' + lvOfCat(cat) : '')) +
         cell(ch == null ? none : signed(ch, flow ? 0 : 2), '', '24 h change') +
+        (function () {   // NWS forecast peak, next 5 days, tinted by the warning level it reaches
+          var pt = cpFor(s.site), pk = cpPeak(pt, 5);
+          if (!pk) return cell(none, '', pt ? 'No forecast in the next 5 days' : 'No NWS forecast for this gauge');
+          return cell(cpK(pk.q) + '<span class="unit">' + dayFmt.format(pk.t) + '</span>', pk.lv ? 'st-lv' + pk.lv : '',
+            'NWS forecast peak, next 5 days: ' + fmt(pk.q, 0) + ' cfs' + (pk.h != null ? ' (' + fmt(pk.h, 1) + ' ft)' : '') + ' ' + cpWhen(pk.t) + (pk.lv ? ' · reaches ' + LV_NAME[pk.lv] : '') + (pk.action && pk.action.flow ? ' · action ' + fmt(pk.action.flow, 0) + ' cfs' : '') + (pk.issued ? ' · issued ' + stamp(pk.issued) : ''));
+        })() +
         (function () { var sl = flow && d && H.latest(d.stage), lv = lvOfCat(cat); return cell(sl ? fmt(sl.v, 2) : none, sl && lv ? 'st-lv' + lv : '', sl ? 'Gage height (USGS 00065) at ' + stamp(sl.t) : (flow ? 'No gage height reported' : 'Gage height is the main reading for this gauge')); })() +
         tempCell(s.id, d && d.tempC, 'USGS ' + s.site) + wxCells(gaugeWx(s)), null, null, (cat && cat !== 'none' ? fcatBadge(cat, '') : '') + rowAge([l]));
     }).join(''));
@@ -3565,6 +3609,14 @@
         cells += '<span class="st-sv st-net ' + (nt > 0 ? 'up' : nt < 0 ? 'dn' : '') + (isStale(oldest) ? ' is-stale' : '') + '" title="Latest inflow − latest outflow; × 1.98 = ac-ft/day"><span class="st-sl">Net</span> <b class="mono">' + signed(nt, 0) + ' cfs</b> <span class="st-at">' + signed(nt * 1.9835, 0) + ' ac-ft/d · ' + (nt > 0 ? 'filling' : nt < 0 ? 'drafting' : 'balanced') + '</span>' + ageChip(oldest) + '</span>';
       }
     }
+    if (def.key === 'flows') {   // NWRFC inflow forecast: mean of the next 7 days (the forecast's own 6-hourly points)
+      var ce = state.geom && state.geom.M && state.geom.M.e, pf = ce && state.ifc && state.ifc.projects && state.ifc.projects[ce.code];
+      if (pf && pf.t && pf.t.length) {
+        var now7 = Date.now(), s7 = 0, n7 = 0;
+        pf.t.forEach(function (t, i) { if (t >= now7 && t <= now7 + 7 * DAY && pf.v[i] != null) { s7 += pf.v[i]; n7++; } });
+        if (n7) cells += '<span class="st-sv st-fc7" title="' + esc('Mean of the NWRFC inflow forecast over the next 7 days (' + n7 + ' points), issued ' + stamp(pf.issued)) + '"><span class="st-sl">NWRFC 7 d mean</span> <b class="mono">' + fmt(Math.round(s7 / n7 / 10) * 10, 0) + ' cfs</b></span>';
+      }
+    }
     if (sd.vtag) cells += ' <span class="vt-tag" title="' + esc(sd.vtip || '') + '">' + esc(sd.vtag) + '</span>';
     return cells;
   }
@@ -3582,6 +3634,7 @@
     // Forecast lines name their issue time and link to the forecaster's page.
     var keyLabel = function (l) {
       if (!l.fc || !l.issued) return esc(l.label);
+      if (/NWRFC/.test(l.label) && !l.ghost) return '<span title="' + esc('NW River Forecast Center inflow forecast, issued ' + stamp(l.issued)) + '">NWRFC forecast <span class="st-at">issued ' + esc(fmtClock.format(l.issued).replace(/^24/, '00').slice(0, 5)) + '</span></span>';
       return '<span title="' + esc(l.label.replace(/\)$/, ', issued ' + stamp(l.issued) + ')')) + '">' + esc(l.label.replace(/\s*\(.*\)\s*$/, '')) + '</span>';
     };
     var keys = sd.lines && sd.lines.length ? sd.lines.map(function (l) { return '<span class="st-key">' + (sd.lines.length > 1 ? '<i class="' + l.cls + '"></i>' + keyLabel(l) : '<span class="st-lab-1">latest</span>') + lastOf(l) + '</span>'; }).join('') : '';

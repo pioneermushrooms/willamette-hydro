@@ -954,3 +954,12 @@ ratings, so judge the look, not the numbers.
   - The Why column reads "(assumed)" for a target the schedule assumed, with the reason on hover, and "(IRRM, held)" for an ended published target kept at its last value.
   - The expanded details tag the target "ASSUMED" (dashed amber), followed by the reason, e.g. "held at its drawdown level until refill (1 Feb) — no published target in force", or "IRRM (last value, held since 2026-11-30)".
 - **Board:** the vs-target tooltip adds one line from the issued schedule, e.g. "· Schedule target 785.0 ft [assumed]: held at its drawdown level …" or "· Schedule target 1,425.0 ft: IRRM (last value, held since 2026-11-30)".
+
+## Forecast mockups (claude/ui-fcst-mockups)
+- **River forecast at the control points** (data/forecast/controlpoints.json, NWPS 6-hourly ~10 d):
+  - `fcst-peak-board-{desktop,phone}.png`: the River gauges board gains "Peak 5 d", the highest forecast flow in the next 5 days and its day ("38.3k Mon"), tinted by the NWS level it reaches (amber = action, soft red = minor, …). Gauges without a control-point forecast show "—". The tooltip gives the flow, stage, time, level, action flow and issue time.
+  - `fcst-peak-tip-{desktop,phone}.png`: the geo map's gauge tooltip adds "Peak 5 d: … · level" and a 170 px hydrograph of the ~10-day forecast against the dashed action flow, with the peak dotted in its level colour.
+  - The mock scales the real forecast up (Jasper ×4, Goshen ×3, Harrisburg ×1.7, …) so levels show.
+- **NWRFC reservoir inflow:**
+  - `fcst-inflow-trend-{desktop,phone}-after.png` (`-desktop-before.png` for comparison): in the Trend Recorder's Inflow / outflow strip, the NWRFC line now starts at the last observed inflow (a dashed continuation). Its key reads "NWRFC forecast issued hh:mm", and the summary row adds "NWRFC 7 d mean … cfs".
+  - `fcst-inflow-compare-{desktop,phone}.png`: Compare gains an "NWRFC inflow" option (URL `fi=1`). Each dam panel then draws the forecast dashed after the observed inflow, labelled "NWRFC · mean … · issued hh:mm" (mean over the window shown).
