@@ -322,7 +322,14 @@ function replay(inputs, opts) {
       // ramp is one); events = runs of consecutive changing hours (one ramp).
       { let prevQ = sim[c].Q, ch = 0, ev = 0, run = false;
         q24.forEach((q) => { const c1 = Math.abs(q - prevQ) >= CHANGE_MIN; if (c1) { ch++; if (!run) ev++; } run = c1; prevQ = q; });
-        st.chDays++; st.changes += ch; st.events += ev; if (ch > st.chMax) st.chMax = ch; }
+        st.chDays++; st.changes += ch; st.events += ev; if (ch > st.chMax) st.chMax = ch;
+        // Release changes at 6-h resolution, engine and USACE alike (the release record is 6-hourly): 6-h steps whose mean
+        // differs from the step before by ≥ max(50 cfs, 5 %).
+        const big = (a, b) => Math.abs(a - b) >= Math.max(50, 0.05 * Math.max(a, b));
+        const s6 = [0, 1, 2, 3].map((k) => q24.slice(6 * k, 6 * k + 6).reduce((a, b) => a + b, 0) / 6), a6 = [0, 1, 2, 3].map((k) => meanOver(x.out, t0 + 6 * k * HOUR, t0 + 6 * (k + 1) * HOUR));
+        if (st.prev6s != null) { let n = 0, p = st.prev6s; s6.forEach((v) => { if (big(v, p)) n++; p = v; }); st.ch6n = (st.ch6n || 0) + 1; st.ch6s = (st.ch6s || 0) + n; }
+        if (st.prev6a != null && a6.every((v) => v != null)) { let n = 0, p = st.prev6a; a6.forEach((v) => { if (big(v, p)) n++; p = v; }); st.ch6an = (st.ch6an || 0) + 1; st.ch6a = (st.ch6a || 0) + n; }
+        st.prev6s = s6[3]; st.prev6a = a6[3]; }
       let S = sim[c].S;
       dg.inflowAF += inH.reduce((a, b) => a + b, 0) * AF;
       for (let h = 0; h < 24; h++) {
@@ -371,7 +378,7 @@ function replay(inputs, opts) {
   const outcomes = scoreOutcomes(data, simH, days, cpd, opts.windows);
   const projects = EN.ORDER.map((c) => {
     const st = stat[c];
-    return { code: c, name: EN.NAMES[c], may15: st.may15 || null, tower: st.towerN ? { level: TOWER[c], n: st.towerN, sim: st.towerSim || 0, act: st.towerAct || 0 } : null, changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
+    return { code: c, name: EN.NAMES[c], may15: st.may15 || null, tower: st.towerN ? { level: TOWER[c], n: st.towerN, sim: st.towerSim || 0, act: st.towerAct || 0 } : null, changes6PerDay: st.ch6n ? st.ch6s / st.ch6n : null, actChanges6PerDay: st.ch6an ? st.ch6a / st.ch6an : null, changesPerDay: st.chDays ? st.changes / st.chDays : null, eventsPerDay: st.chDays ? st.events / st.chDays : null, changesMaxDay: st.chMax, days: st.days, releaseMAE: st.days ? st.absErr / st.days : null, releaseBias: st.days ? st.err / st.days : null, within15: st.days ? st.within / st.days : null,
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
@@ -387,7 +394,7 @@ function replay(inputs, opts) {
  *            Engine flow = actual daily max + the largest hourly change the engine's releases make there that day
  *            (sim − actual release of each dam above it, moved by its travel time).
  *   pools:   per dam — days more than 1 ft above full pool and the most above it (dam safety); deep-drawdown days (a published target in force more than
- *            5 ft below the rule curve, Oct–Jan) with the pool within 2 ft of it; summer (Jun–Aug) mean shortfall
+ *            5 ft below the rule curve, Oct–Jan) with the pool within 2 ft of it; summer (Jun–Sep) mean shortfall
  *            below the rule curve.
  */
 function scoreOutcomes(data, simH, days, cpd, windows) {
@@ -408,6 +415,7 @@ function scoreOutcomes(data, simH, days, cpd, windows) {
           if (dq > dmax) dmax = dq;
         }
         const sm = Math.max(0, mx + (isFinite(dmax) ? dmax : 0));
+        (r.daily = r.daily || []).push([dayKeyP(t0 + 12 * HOUR), Math.round(mx), Math.round(sm)]);
         r.n++; if (mx >= act) r.actDays++; if (sm >= act) r.simDays++; if (minor && mx >= minor) r.actMinor++; if (minor && sm >= minor) r.simMinor++;
         r.actPeak = Math.max(r.actPeak, mx); r.simPeak = Math.max(r.simPeak, sm);
       }
@@ -422,7 +430,7 @@ function scoreOutcomes(data, simH, days, cpd, windows) {
       if (full != null) { if (x.sp > full + 1) r.simFull++; if (x.ap > full + 1) r.actFull++; r.simOver = Math.max(r.simOver || 0, x.sp - full); r.actOver = Math.max(r.actOver || 0, x.ap - full); }
       const m = new Date(x.t0 + 12 * HOUR).getUTCMonth();
       if (x.pub != null && x.rule != null && x.pub < x.rule - 5 && (m >= 9 || m === 0)) { r.ddN++; if (x.ap <= x.pub + 2) r.ddAct++; if (x.sp <= x.pub + 2) r.ddSim++; }
-      if (x.rule != null && m >= 5 && m <= 7) { r.sumN++; r.sumAct += Math.max(0, x.rule - x.ap); r.sumSim += Math.max(0, x.rule - x.sp); }
+      if (x.rule != null && m >= 5 && m <= 8) { r.sumN++; r.sumAct += Math.max(0, x.rule - x.ap); r.sumSim += Math.max(0, x.rule - x.sp); }
     });
     out.pools[c] = r;
   });
