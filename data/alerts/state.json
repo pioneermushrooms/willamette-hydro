@@ -18,18 +18,8 @@
   "level": "alert",
   "kind": "power"
  },
- "event:nws:on:Winter Storm Warning|Central Douglas County:1797789600000": {
-  "at": 1797618635631,
-  "level": "alert",
-  "kind": "alert"
- },
  "event:nws:on:Winter Storm Warning|East Slopes of the Oregon Cascades:1797768000000": {
   "at": 1797661843946,
-  "level": "alert",
-  "kind": "alert"
- },
- "event:nws:on:Winter Storm Warning|Eastern Douglas County Foothills; South Central Oregon Cascades; Siskiyou Mountains and Southern Oregon Cascades:1797789600000": {
-  "at": 1797618635631,
   "level": "alert",
   "kind": "alert"
  },
@@ -403,7 +393,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797962400000
+   "t": 1797963300000
   },
   "flat": false
  },
@@ -412,7 +402,7 @@
    "t": 1797962400000
   },
   "release": {
-   "t": 1797963300000
+   "t": 1797964200000
   },
   "flat": false
  },
@@ -421,7 +411,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797963300000
+   "t": 1797964200000
   },
   "flat": false
  },
@@ -430,7 +420,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797962400000
+   "t": 1797963300000
   },
   "flat": false
  },
@@ -439,7 +429,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797962400000
+   "t": 1797963300000
   },
   "flat": false
  },
@@ -448,7 +438,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797962400000
+   "t": 1797963300000
   },
   "flat": false
  },
@@ -457,7 +447,7 @@
    "t": 1797961500000
   },
   "release": {
-   "t": 1797962400000
+   "t": 1797963300000
   },
   "flat": false
  },
@@ -466,13 +456,13 @@
    "t": 1797962400000
   },
   "release": {
-   "t": 1797963300000
+   "t": 1797964200000
   },
   "flat": false
  },
  "gage:LOP": {
   "inflow": {
-   "t": 1797958800000
+   "t": 1797962400000
   },
   "release": {
    "t": 1797962400000
@@ -690,7 +680,7 @@
   "trigger": "baseline"
  },
  "surge:LOP": {
-  "t": 1797958800000,
+  "t": 1797962400000,
   "active": false,
   "at": 1797735600000,
   "onset": 1797728400000,
