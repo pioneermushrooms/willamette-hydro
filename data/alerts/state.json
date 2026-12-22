@@ -23,23 +23,8 @@
   "level": "alert",
   "kind": "alert"
  },
- "event:nws:on:Winter Storm Warning|North Oregon Cascades; Cascades of Marion and Linn Counties; Cascades of Lane County:1797768000000": {
-  "at": 1797620459704,
-  "level": "alert",
-  "kind": "alert"
- },
- "event:nws:on:Winter Storm Warning|North Oregon Coast Range:1797768000000": {
-  "at": 1797620459704,
-  "level": "alert",
-  "kind": "alert"
- },
  "event:nws:on:Winter Storm Warning|North Oregon Coast Range; Willapa Hills:1797798240000": {
   "at": 1797798627846,
-  "level": "alert",
-  "kind": "alert"
- },
- "event:nws:on:Winter Storm Warning|West Columbia River Gorge of Oregon above 500 ft; Clackamas County Cascade Foothills; Cascade Foothills of Marion and Linn Counties; Lane County Cascade Foothills:1797768000000": {
-  "at": 1797620459704,
   "level": "alert",
   "kind": "alert"
  },
@@ -393,7 +378,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797964200000
+   "t": 1797965100000
   },
   "flat": false
  },
@@ -402,7 +387,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797965100000
+   "t": 1797966000000
   },
   "flat": false
  },
@@ -411,7 +396,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797965100000
+   "t": 1797966000000
   },
   "flat": false
  },
@@ -420,7 +405,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797964200000
+   "t": 1797965100000
   },
   "flat": false
  },
@@ -429,7 +414,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797963300000
+   "t": 1797965100000
   },
   "flat": false
  },
@@ -438,7 +423,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797964200000
+   "t": 1797965100000
   },
   "flat": false
  },
@@ -447,7 +432,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797964200000
+   "t": 1797965100000
   },
   "flat": false
  },
@@ -456,7 +441,7 @@
    "t": 1797963300000
   },
   "release": {
-   "t": 1797965100000
+   "t": 1797966000000
   },
   "flat": false
  },
