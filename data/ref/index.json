@@ -886,119 +886,119 @@
   "rule:LOP": {
    "kind": "rule",
    "id": "LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=LOP.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/LOP.json",
-   "bytes": 7110,
-   "gz": 2234
+   "bytes": 7036,
+   "gz": 2212
   },
   "rule:HCR": {
    "kind": "rule",
    "id": "HCR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=HCR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=HCR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/HCR.json",
-   "bytes": 7881,
-   "gz": 2301
+   "bytes": 7797,
+   "gz": 2290
   },
   "rule:DEX": {
    "kind": "rule",
    "id": "DEX.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DEX.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DEX.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/DEX.json",
-   "bytes": 8254,
-   "gz": 1621
+   "bytes": 8177,
+   "gz": 1608
   },
   "rule:GPR": {
    "kind": "rule",
    "id": "GPR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=GPR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=GPR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/GPR.json",
-   "bytes": 7452,
-   "gz": 2250
+   "bytes": 7376,
+   "gz": 2235
   },
   "rule:DET": {
    "kind": "rule",
    "id": "DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DET.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/DET.json",
-   "bytes": 8323,
-   "gz": 2314
+   "bytes": 8239,
+   "gz": 2301
   },
   "rule:BCL": {
    "kind": "rule",
    "id": "BCL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BCL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BCL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/BCL.json",
-   "bytes": 6792,
-   "gz": 1612
+   "bytes": 6729,
+   "gz": 1598
   },
   "rule:FOS": {
    "kind": "rule",
    "id": "FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FOS.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/FOS.json",
-   "bytes": 6887,
-   "gz": 2081
+   "bytes": 6823,
+   "gz": 2071
   },
   "rule:CGR": {
    "kind": "rule",
    "id": "CGR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=CGR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=CGR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/CGR.json",
-   "bytes": 7889,
-   "gz": 2339
+   "bytes": 7806,
+   "gz": 2327
   },
   "rule:FRN": {
    "kind": "rule",
    "id": "FRN.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FRN.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FRN.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/FRN.json",
-   "bytes": 7437,
-   "gz": 2039
+   "bytes": 7369,
+   "gz": 2029
   },
   "rule:COT": {
    "kind": "rule",
    "id": "COT.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=COT.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=COT.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/COT.json",
-   "bytes": 7021,
-   "gz": 2140
+   "bytes": 6965,
+   "gz": 2125
   },
   "rule:DOR": {
    "kind": "rule",
    "id": "DOR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DOR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=DOR.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/DOR.json",
-   "bytes": 7399,
-   "gz": 2164
+   "bytes": 7329,
+   "gz": 2151
   },
   "rule:FAL": {
    "kind": "rule",
    "id": "FAL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FAL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=FAL.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/FAL.json",
-   "bytes": 7056,
-   "gz": 2193
+   "bytes": 6986,
+   "gz": 2180
   },
   "rule:BLU": {
    "kind": "rule",
    "id": "BLU.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC",
-   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BLU.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-11T05:13:27.761Z&end=2028-01-20T05:13:27.761Z&page-size=5000",
-   "fetchedAt": 1797398007761,
+   "src": "https://cwms-data.usace.army.mil/cwms-data/timeseries?office=NWDP&name=BLU.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC&unit=ft&begin=2025-11-17T18:16:22.942Z&end=2028-01-26T18:16:22.942Z&page-size=5000",
+   "fetchedAt": 1797963382942,
    "file": "rule/BLU.json",
-   "bytes": 7799,
-   "gz": 2290
+   "bytes": 7721,
+   "gz": 2278
   }
  }
 }
