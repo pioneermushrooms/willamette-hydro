@@ -2934,3 +2934,13 @@ body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns
 }
 /* A basin with only the wildfire card (no NWS-alert or power card): it keeps its natural height at the top */
 body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start; }
+
+/* Reservoirs on the geographic map: water over the drainage shading (drawn fat: a lake is a few px wide here), a halo in
+   the dam's status colour, % full beside the dam's code */
+.gm-lake { stroke-width: 2.6; stroke-linejoin: round; cursor: help; }
+.gm-lake-halo { fill: none; stroke: #bfe6ff; stroke-width: 4.6; stroke-linejoin: round; stroke-opacity: 0.75; pointer-events: none; }
+.gm-lake-halo.lk-watch { stroke: #ffb000; stroke-opacity: 0.95; }
+.gm-lake-halo.lk-stale { stroke: #b48cff; }
+.gm-lake-halo.lk-low, .gm-lake-halo.lk-pending { stroke: #7d8a94; }
+.gm-lake:hover, .gm-lake.gm-hot { filter: brightness(1.35); }
+.gm-lakep { font: 600 7px var(--mono); fill: #9fdcff; }

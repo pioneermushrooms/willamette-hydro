@@ -4442,6 +4442,18 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; the map reads its reach file (headwater stems by dam inflow or their gauge, river names from its labels, drainages even-odd); plain river lines (another basin) are cut where the dams and gauges snap on into the same reaches (above a dam its inflow, then node → node, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
 }
 
+// ---- Geographic map: reservoirs as water (lakes.json per basin), tint by % of conservation storage, hover ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const fill = new Function(app.slice(app.indexOf('  var GEO_LAKE = '), app.indexOf('  function geoLakeNow(p)')) + '\nreturn geoLakeFill;')();
+  check(fill(null) === '#2a4559' && fill(0) === '#1d3c55' && fill(24) === '#1d3c55' && fill(50) === '#2470a0' && fill(99) === '#2f8fc6' && fill(100) === '#4fb6ea' &&
+    /get\(GD \+ 'lakes\.json'\)\]\)\.then/.test(app) && /geo\.lakes = r\[9\]/.test(app) && /s \+= rhit \+ geoLakes\(P, f1, tips\) \+ alabs;/.test(app) &&
+    /data-gm-tip="' \+ k \+ '" data-gm-hot="' \+ k \+ '" style="fill:' \+ col \+ ';stroke:' \+ col/.test(app) && /'<path class="gm-lake-halo lk-' \+ st\.level/.test(app) &&
+    /% of conservation storage/.test(app) && /Below the conservation pool/.test(app) && /<tspan class="gm-lakep" dx="2\.5">/.test(app) && /e\.code\.length \* 5\.9 \+ \(geoLakePct\(e\) != null \? 20 : 0\)/.test(app) &&
+    /\.gm-lake-halo\.lk-watch \{ stroke: #ffb000/.test(css) && /lakes, % of conservation storage/.test(app),
+    'geographic map: each reservoir as water from its basin\'s lakes.json, drawn fat over the drainage shading, deeper blue the fuller its conservation pool, a halo in the dam\'s status colour (amber off its target); % full beside the dam\'s code; hover: pool, governing target and difference, % of conservation storage (or below the pool); a key entry');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
