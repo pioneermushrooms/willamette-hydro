@@ -4296,6 +4296,22 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   }
 }
 
+// ---- Basin switch (js/basin-pick.js, js/basin-ui.js): Willamette default, ?basin= remembered, pages per basin ----
+{
+  const BP = require('./js/basin-pick.js'), BU = require('./js/basin-ui.js');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const mem = (v) => ({ v: v, getItem() { return this.v; }, setItem(k, x) { this.v = x; } });
+  const st = mem(null), loc = { pathname: '/willamette-hydro/', search: '?x=1&basin=willamette', hash: '#/compare?a=LOP', href: '' };
+  BP.go('rogue', loc, st);
+  check(BP.pick('', null) === 'willamette' && BP.pick('?basin=rogue', null) === 'rogue' && BP.pick('?basin=nile', mem('rogue')) === 'rogue' && BP.pick('', mem('rogue')) === 'rogue' && BP.pick('', mem('xyz')) === 'willamette' &&
+    BP.href('rogue', loc) === '/willamette-hydro/?x=1&basin=rogue#/compare?a=LOP' && st.v === 'rogue' && loc.href === '/willamette-hydro/?x=1&basin=rogue#/compare?a=LOP' &&
+    BU.id() === 'willamette' && BU.has('schedule') && BU.has('fish') && BU.routeOn('schedule') &&
+    idx.indexOf('js/basin-pick.js') > 0 && idx.indexOf('js/basin-pick.js') < idx.indexOf('js/data.js') && idx.indexOf('js/basin-ui.js') > idx.indexOf('js/data.js') && idx.indexOf('js/basin-ui.js') < idx.indexOf('js/router.js') &&
+    /<nav class="basin-sw" aria-label="Basin"><a href="\?basin=willamette" data-basin="willamette">Willamette<\/a><a href="\?basin=rogue" data-basin="rogue">Rogue<\/a><\/nav>/.test(idx) &&
+    /\(!H\.basinRouteOn \|\| H\.basinRouteOn\(m\[1\]\)\)/.test(rt),
+    'basin switch: Willamette by default; ?basin= wins and is remembered (localStorage), unknown ids ignored; the link keeps the page, its hash and other parameters; Willamette has every page; Schedule / Scorecard / Fish need the basin to have them (else Overview)');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
