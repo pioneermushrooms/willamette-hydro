@@ -601,11 +601,47 @@
         '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono' + (stNew != null && isStale(stNew) ? ' is-stale' : '') + '">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (stNew != null ? ageChip(stNew, true) : '') + '</div>' +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
+      wyCell() +
       rainCol() +
         '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
-          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' + '</div>' +
+          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' + tdgCell() + '</div>' +
       (movers ? '<div class="bal-movers">' + movers + '</div>' : '') +
       '</div>');
+  }
+
+  // ---- Water year so far vs normal (data/water-year/status.json, from the data session): one verdict, its three
+  // measures, and the sub-basins on hover. A true read of whether the conservation targets can be met in a dry year. ----
+  var WY = { doc: null, at: 0 }, WY_LAB = { dry: 'Dry', below: 'Below normal', near: 'Near normal', above: 'Above normal', wet: 'Wet' };
+  function wyLoad() {
+    if (!H.http || Date.now() - WY.at < 60 * 60000) return;
+    WY.at = Date.now();
+    H.http.fetchJson('data/water-year/status.json', {}, 15000, 1).then(function (j) { WY.doc = j; renderBalance(); }, function () { WY.doc = { missing: true }; renderBalance(); });
+  }
+  function pctTxt(v) { return v == null ? '—' : fmt(v, 0) + '%'; }
+  function wyCell() {
+    wyLoad();
+    var d = WY.doc, b = d && d.basin, head = '<span class="bal-l">Water year' + (d && d.wy ? ' ' + esc(String(d.wy)) : '') + '</span>';
+    if (!b) return '<div class="bal-k bal-wy">' + head + '<div class="bal-v"><b class="mono">' + (d ? NA : '…') + '</b></div>' + (d && d.missing ? '<div class="bal-s">not published yet</div>' : '') + '</div>';
+    var subs = (d.subbasins || []).map(function (x) { return x.name + ': ' + (WY_LAB[x.verdict] || x.verdict || '—') + ' · precip ' + pctTxt(x.precipPct) + ' · snow ' + pctTxt(x.swePct) + ' · inflow ' + pctTxt(x.inflowPct); });
+    var tip = 'Water year to date' + (d.through ? ' (through ' + d.through + ')' : '') + ': precipitation % of normal, snowpack (SWE) % of median, reservoir inflow volume % of average.' + (b.note ? ' ' + b.note : '') + (subs.length ? '\n' + subs.join('\n') : '');
+    return '<div class="bal-k bal-wy wy-' + esc(b.verdict || 'near') + '" title="' + esc(tip) + '">' + head +
+      '<div class="bal-v"><b class="wy-v">' + esc((WY_LAB[b.verdict] || b.verdict || '—').toUpperCase()) + '</b></div>' +
+      '<div class="bal-s">precip <b class="mono">' + pctTxt(b.precipPct) + '</b> · snow <b class="mono">' + pctTxt(b.swePct) + '</b></div>' +
+      '<div class="bal-s">inflow <b class="mono">' + pctTxt(b.inflowPct) + '</b> of avg</div></div>';
+  }
+  // ---- Total dissolved gas below the dams (js/tdg.js: Dexter, Cougar tailwaters): the highest latest reading vs the
+  // 110 % standard (a reference line, not a compliance statement). ----
+  function tdgCell() {
+    var T = H.tdg, rows = [];
+    if (T && state.tdg) Object.keys(state.tdg).forEach(function (k) { var s = state.tdg[k].series, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; if (l) rows.push({ code: k, label: (T.SERIES[k] || {}).label || k, t: l.t, v: l.v }); });
+    var head = '<span class="bal-l">TDG below dams</span>';
+    if (!rows.length) return '<div class="bal-k bal-tdg">' + head + '<div class="bal-v"><b class="mono">' + (state.tdg ? NA : '…') + '</b></div></div>';
+    rows.sort(function (a, b) { return b.v - a.v; });
+    var top = rows[0], over = top.v > T.STANDARD, old = isStale(top.t);
+    var tip = 'Total dissolved gas, % saturation, latest hourly reading (USACE, provisional): ' + rows.map(function (r) { return r.label + ' ' + fmt(r.v, 1) + '% at ' + fmtClock.format(r.t).replace(/^24/, '00').slice(0, 5); }).join(' · ') + '. 110% is the Oregon / EPA standard (a reference line).';
+    return '<div class="bal-k bal-tdg' + (over ? ' tdg-over' : '') + '" title="' + esc(tip) + '">' + head +
+      '<div class="bal-v"><b class="mono' + (old ? ' is-stale' : '') + '">' + fmt(top.v, 1) + '</b><i>%</i></div>' +
+      '<div class="bal-s">' + esc(top.code) + ' · ' + (over ? '<b class="tdg-w">over 110%</b>' : 'standard 110%') + '</div></div>';
   }
 
   // Basin rain next 24 h vs the forecast of 24 h ago (all basins, area-weighted): a short tag, or ''.
