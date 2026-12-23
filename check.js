@@ -3089,7 +3089,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(Object.keys(brief).join() === 'verdict,pct,precipPct,runoffPct,swePct,wsfPct,through,subs' && brief.through === '2026-12-21' && brief.swePct === null && brief.wsfPct === null && Object.keys(brief.subs).join() === 'MF,CF,MCK,LT,SAN' && G.wetdryBrief(null) === null,
     'wet/dry: glance.json carries the basin verdict, % of normal per part (snow null early in the season), the oldest data day and each sub-basin\'s verdict');
   const wf2 = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'scripts', 'wetdry.js'), 'utf8');
-  check(/cron:/.test(wf2) && /node scripts\/wetdry\.js/.test(wf2) && /git add data\/wetdry/.test(wf2) && /archive-api\.open-meteo\.com/.test(scr) && /centralTendencyType=MEDIAN/.test(scr) && /forecasts\?stationTriplets=/.test(scr) && /--normals/.test(scr) && /!\(x\.id in out\.runoff\)/.test(scr),
+  check(/cron:/.test(wf2) && !/push:/.test(wf2) && /node scripts\/wetdry\.js/.test(wf2) && /git add data\/wetdry/.test(wf2) && /archive-api\.open-meteo\.com/.test(scr) && /centralTendencyType=MEDIAN/.test(scr) && /forecasts\?stationTriplets=/.test(scr) && /--normals/.test(scr) && /!\(x\.id in out\.runoff\)/.test(scr),
     'wet/dry: daily workflow; Open-Meteo archive, USGS / NRCS daily flow, SNOTEL medians and NRCS forecasts; normals rebuilt on request, and built for a gauge added later');
   const dir = path.join(__dirname, 'data', 'wetdry');
   if (fs.existsSync(path.join(dir, 'latest.json'))) {
