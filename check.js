@@ -3049,6 +3049,58 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     NF.signed(-862) === '−862' && NF.minus(-100) === '−100' && NF.time(Date.UTC(2026, 11, 10, 15, 15)) === '07:15 PT', 'ntfy layout: helpers (durations, wrapped lists, signs, Pacific time)');
 }
 
+// ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
+{
+  const WD = require('./js/wetdry.js'), W = require('./js/weather.js'), H = require('./js/data.js'), G = require('./scripts/glance.js');
+  check(WD.wyOf('2026-12-22') === 2027 && WD.wyOf('2026-09-30') === 2026 && WD.dayIndex('2026-10-01') === 0 && WD.dayIndex('2026-12-22') === 82 && WD.dayIndex('2027-09-30') === 364 && WD.dayIndex('2024-09-30') === 365,
+    'wet/dry: water year from Oct 1 (WY 2027 starts 2026-10-01), day 0 on Oct 1, 365 on Sep 30 of a leap year');
+  check(WD.verdict(74) === 'dry' && WD.verdict(75) === 'below normal' && WD.verdict(89) === 'below normal' && WD.verdict(90) === 'normal' && WD.verdict(110) === 'normal' && WD.verdict(111) === 'wet' && WD.verdict(null) === null,
+    'wet/dry: verdict thresholds — < 75 % dry, 75–89 % below normal, 90–110 % normal, > 110 % wet');
+  const codes = [].concat.apply([], WD.SUBS.map((s) => s.projects)), trip = /^\d+:OR:(SNTL|USGS)$/;
+  check(WD.SUBS.map((s) => s.code).join() === 'MF,CF,MCK,LT,SAN' && codes.every((c) => W.BASINS[c]) && H.projects.filter((p) => p.code !== 'DEX').every((p) => codes.indexOf(p.code) >= 0) &&
+    WD.SUBS.every((s) => s.runoff.length && s.runoff.every((g) => /^\d{8}$/.test(g.id) && /^(usgs|awdb)$/.test(g.src)) && s.snotel.concat(s.wsf).every((t) => trip.test(t))) &&
+    WD.SUBS.reduce((a, s) => a + s.area, 0) === 3042,
+    'wet/dry: five sub-basins (Middle Fork, Coast Fork, McKenzie, Long Tom, Santiam) cover every project basin (Dexter shares Lookout Point\'s), each with runoff gauges, SNOTEL stations and NRCS forecast points');
+  // Synthetic year: 0.2 in/day; normal 0.25 in/day -> 80 %. A missing day of flow repeats the day before.
+  const byDay = {}, t0 = Date.UTC(2026, 9, 1);
+  for (let i = 0; i <= 82; i++) byDay[new Date(t0 + i * 864e5).toISOString().slice(0, 10)] = 0.2;
+  const normal = []; for (let i = 0; i < 366; i++) normal.push(Math.round(0.25 * (i + 1) * 100) / 100);
+  const pp = WD.precipPart(byDay, normal, '2026-12-23');
+  const fl = {}; for (let i = 0; i <= 80; i++) if (i !== 40) fl[new Date(t0 + i * 864e5).toISOString().slice(0, 10)] = 100;
+  const nf = []; for (let i = 0; i < 366; i++) nf.push(50 * (i + 1));
+  const ro = WD.runoffPart([{ id: 'a', byDay: fl, normal: nf }, { id: 'b', byDay: null, normal: nf }], '2026-12-23');
+  check(pp.through === '2026-12-22' && pp.in === 16.6 && pp.normalIn === 20.75 && pp.pct === 80 && ro.through === '2026-12-20' && ro.pct === 200 && ro.gauges.join() === 'a' && ro.kaf === Math.round(8100 * WD.CFSDAY_KAF * 10) / 10,
+    'wet/dry: precipitation to date vs the normal curve on the same day; runoff volume (kaf) to the last day every gauge reports, a gauge without data left out, a missing day filled with the day before');
+  const gap = {}; for (let i = 0; i <= 82; i++) if (i % 3) gap[new Date(t0 + i * 864e5).toISOString().slice(0, 10)] = 1;
+  const nc = WD.normalCurve(byDay, 'zero');
+  check(WD.cumulate(gap, 2027, 82, 'zero') === null && nc.every((v) => v === null),
+    'wet/dry: a year missing more than 5 % of its days is not used; a normal needs at least 20 complete years');
+  const sw = WD.swePart([{ triplet: 'x', swe: 8, median: 14.4, date: '2026-12-22' }, { triplet: 'y', swe: 4, median: 10, date: '2026-12-22' }, { triplet: 'z', swe: 3, median: null }]);
+  const early = WD.swePart([{ triplet: 'x', swe: 0.5, median: 1, date: '2026-11-10' }]);
+  const wf = WD.wsfPart([{ triplet: 'a', issued: '2026-03-01', value: 176, normal: 235 }, { triplet: 'b', issued: '2026-04-01', value: 100, normal: 0 }]);
+  check(sw.pct === 49 && sw.stations === 2 && sw.counted && !early.counted && wf.pct === 75 && wf.points === 1 && wf.issued === '2026-03-01',
+    'wet/dry: snowpack as the sum of SWE vs the sum of medians (counted once the station-mean median is ≥ 2 in); water supply forecast as 50 % exceedance vs normal');
+  const c1 = WD.compose({ precip: { pct: 80 }, runoff: { pct: 60 }, swe: early, wsf: null }), c2 = WD.compose({ precip: { pct: 80 }, runoff: { pct: 60 }, swe: sw, wsf: wf });
+  const wp = WD.weightedPrecip([{ area: 100, precip: { in: 10, normalIn: 20, through: '2026-12-22' } }, { area: 300, precip: { in: 30, normalIn: 30, through: '2026-12-21' } }, { area: 50, precip: null }]);
+  check(c1.pct === 70 && c1.verdict === 'dry' && c2.pct === Math.round((80 + 60 + 49 + 75) / 4) && c2.verdict === 'dry' && wp.pct === 91 && wp.through === '2026-12-21' && WD.compose({}).verdict === null,
+    'wet/dry: the verdict averages the available parts (early-season snow left out); basin-wide precipitation is area-weighted over the sub-basins');
+  const brief = G.wetdryBrief({ basin: { verdict: 'below normal', pct: 82, precip: { pct: 85, through: '2026-12-22' }, runoff: { pct: 79, through: '2026-12-21' }, swe: early, wsf: null },
+    subs: WD.SUBS.map((s) => ({ code: s.code, verdict: 'normal', pct: 95 })) });
+  check(Object.keys(brief).join() === 'verdict,pct,precipPct,runoffPct,swePct,wsfPct,through,subs' && brief.through === '2026-12-21' && brief.swePct === null && brief.wsfPct === null && Object.keys(brief.subs).join() === 'MF,CF,MCK,LT,SAN' && G.wetdryBrief(null) === null,
+    'wet/dry: glance.json carries the basin verdict, % of normal per part (snow null early in the season), the oldest data day and each sub-basin\'s verdict');
+  const wf2 = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'scripts', 'wetdry.js'), 'utf8');
+  check(/cron:/.test(wf2) && !/push:/.test(wf2) && /node scripts\/wetdry\.js/.test(wf2) && /git add data\/wetdry/.test(wf2) && /archive-api\.open-meteo\.com/.test(scr) && /centralTendencyType=MEDIAN/.test(scr) && /forecasts\?stationTriplets=/.test(scr) && /--normals/.test(scr) && /!\(x\.id in out\.runoff\)/.test(scr),
+    'wet/dry: daily workflow; Open-Meteo archive, USGS / NRCS daily flow, SNOTEL medians and NRCS forecasts; normals rebuilt on request, and built for a gauge added later');
+  const dir = path.join(__dirname, 'data', 'wetdry');
+  if (fs.existsSync(path.join(dir, 'latest.json'))) {
+    const L = JSON.parse(fs.readFileSync(path.join(dir, 'latest.json'), 'utf8')), N = JSON.parse(fs.readFileSync(path.join(dir, 'normals.json'), 'utf8'));
+    const okPart = (x, lo, hi) => x == null || (x.pct >= lo && x.pct <= hi);
+    check(L.basin && L.subs.map((s) => s.code).join() === 'MF,CF,MCK,LT,SAN' && [L.basin].concat(L.subs).every((b) => b.pct > 0 && b.pct < 400 && WD.verdict(b.pct) === b.verdict && b.precip && okPart(b.precip, 1, 500) && okPart(b.runoff, 1, 800)) &&
+      L.basin.runoff && L.basin.runoff.gauges.length >= 8 && N.period === 'WY1991–2020' && WD.SUBS.every((s) => N.precip[s.code] && N.precip[s.code].length === 366 && N.precip[s.code][364] > 30 && N.precip[s.code][364] < 150),
+      'wet/dry data: every sub-basin and the basin have a verdict from precipitation and runoff, ≥ 8 runoff gauges basin-wide; normals WY1991–2020 with a plausible annual precipitation (30–150 in)');
+  }
+}
+
 // ---- Live snapshot for the phone widget (data/glance.json, scripts/glance.js) ----
 {
   const G = require('./scripts/glance.js'), AL = require('./scripts/alerts.js'), W = require('./js/weather.js'), HR = 3600e3, now = Date.UTC(2026, 11, 16, 18, 7);
@@ -3065,7 +3117,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
   const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
   const keys = (o) => Object.keys(o).join();
-  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule,nws' && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
+  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry' && g.wetdry === null && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
     g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
     g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
     Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&

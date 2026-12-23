@@ -505,7 +505,7 @@ async function main() {
       const ratings = {}; H.projects.forEach((p) => { try { ratings[p.code] = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', require('../js/ref.js').ratingFile(p.code + '.Elev-Forebay;Stor.Standard.CENWP')), 'utf8')).data; } catch (e) { /* no storage rating: no estimate */ } });
       const g = G.build({ ratings, now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
         nws: await require('../js/hazards.js').load().then((h) => h.alerts || [], () => []),   // cached from the events bridge's load this run
-        targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched });
+        targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched, wetdry: rd(path.join(ROOT, 'data', 'wetdry', 'latest.json')) });
       const out = JSON.stringify(g);
       console.log('glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));
       if (!dry && !G.same(g, prev)) fs.writeFileSync(GF, out + '\n');
