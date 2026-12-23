@@ -235,6 +235,9 @@
           return W.loadRange(code, t0 - 10 * DAY, t0 + 7 * DAY).then(function (r) {
             var f = r && r.s ? PF.inflowSeries(code, { inflow: d.inflow, rain: r.s, fc: pr.fc, fcIssued: pr.fc && pr.fc.issued, skill: skill }, t0, env.hours) : null;
             if (f) pr.fcRain = { t: f.t, v: f.v, src: f.src };
+            // What drove it (decision log): the rain source, when it was fetched, and the basin rain forecast for the next 72 h.
+            var r72 = 0; r.s.t.forEach(function (tt, i) { if (tt > t0 && tt <= t0 + 72 * HOUR && r.s.p[i] != null) r72 += r.s.p[i]; });
+            pr.rainInfo = { src: r.src || null, fetchedAt: Date.now(), next72in: Math.round(r72 * 100) / 100 };
           }, function () { /* no rain series: the NWRFC / persistence inflow stands */ });
         }));
       });
