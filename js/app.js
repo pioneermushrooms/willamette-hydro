@@ -3002,6 +3002,8 @@
       ps.querySelector('[data-param="temp"]').disabled = M.e.params.indexOf('tempC') < 0;
     }
     setChartTitle(M.title);
+    var tfl = $('#trend-fl');   // forecast vs reality for this dam (js/views/forecasts.js)
+    if (tfl) { tfl.hidden = M.e.kind !== 'reservoir'; tfl.setAttribute('href', '#/forecasts?d=' + (M.e.code || '')); }
     $('#trend-tag').textContent = RANGE_TAG[state.range] + (M.fz ? ' + ' + (M.fz.h % 24 ? M.fz.h + ' H' : M.fz.h / 24 + ' D') + ' AHEAD' : '') + (M.long ? ' · HISTORY + LIVE' : ' · LIVE SERIES') +
       (state.snap && state.snap.fetchedAt ? ' · checked ' + fmtClock.format(state.snap.fetchedAt).replace(/^24/, '00').slice(0, 5) : '');
     setHTML($('#chart-src'), 'Source: ' + H.linkSources(M.src));

@@ -2934,3 +2934,48 @@ body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns
 }
 /* A basin with only the wildfire card (no NWS-alert or power card): it keeps its natural height at the top */
 body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start; }
+
+/* Forecast vs reality (#/forecasts, js/views/forecasts.js) */
+.fl-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.fl-head h2 { margin: 0; font-size: 15px; }
+.fl-picks { display: flex; flex-wrap: wrap; gap: 4px; }
+.fl-pick { font: 600 11px var(--mono); letter-spacing: 0.06em; padding: 3px 7px; border: 1px solid var(--line); border-radius: 3px; background: #0b0d0f; color: var(--text-2); cursor: pointer; }
+.fl-pick[aria-pressed="true"] { background: var(--cyan); color: #0b0d0f; border-color: var(--cyan); }
+.fl-sec { margin: 6px 0 18px; }
+.fl-sec h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 6px; }
+.fl-sec h3 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.fl-svg { display: block; width: 100%; height: auto; background: #0b0d0f; border: 1px solid var(--line); border-radius: 3px; }
+.fl-grid { stroke: #1e2428; } .fl-hg { stroke: #171c20; stroke-dasharray: 2 3; }
+.fl-ax { fill: var(--muted); font: 10px var(--mono); } .fl-unit { fill: var(--muted); font: 600 10px var(--mono); }
+.fl-now { stroke: #ffb000; stroke-dasharray: 3 3; } .fl-nowl { fill: #ffb000; font: 600 9px var(--mono); }
+.fl-obs { fill: none; stroke: #f2f5f7; stroke-width: 2.6; stroke-linejoin: round; }
+.fl-out { fill: none; stroke: #4fd18b; stroke-width: 1.6; opacity: 0.85; }
+.fl-run { fill: none; stroke: var(--cyan); stroke-width: 1.2; stroke-linejoin: round; }
+.fl-run.fl-latest { stroke-dasharray: 5 3; stroke-width: 1.6; }
+.fl-run.fl-bust { stroke: #ff7a6b; }
+.fl-bustd { fill: #ff3b30; stroke: #0b0d0f; stroke-width: 1; }
+.fl-dec line { stroke: #6b7a86; stroke-dasharray: 1 3; }
+.fl-assume { stroke: #ffb000; stroke-width: 1.6; stroke-dasharray: 4 2; fill: none; }
+.fl-rel { stroke: #4fd18b; stroke-width: 1.6; stroke-dasharray: 1 2; fill: none; }
+.fl-tri { fill: #6b7a86; } .fl-dec.fl-off .fl-tri { fill: #ffb000; } .fl-dec.fl-bust .fl-tri { fill: #ff3b30; } .fl-dec.fl-bust line { stroke: #ff3b30; }
+.fl-dec { cursor: help; }
+.fl-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 5px 0 0; font-size: 11.5px; color: var(--text-2); }
+.fl-key i { display: inline-block; width: 16px; height: 0; margin-right: 5px; vertical-align: middle; border-top: 2px solid; }
+.fl-key .k-obs { border-color: #f2f5f7; border-top-width: 3px; } .fl-key .k-run { border-color: var(--cyan); } .fl-key .k-out { border-color: #4fd18b; }
+.fl-key .k-assume { border-color: #ffb000; border-top-style: dashed; } .fl-key .k-rel { border-color: #4fd18b; border-top-style: dotted; }
+.fl-key .k-bust { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #ff3b30; }
+.fl-skill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.fl-sk { padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; background: #0b0d0f; display: grid; gap: 1px; cursor: help; }
+.fl-sk.fl-hi { border-color: rgba(255, 176, 0, 0.6); }
+.fl-skl { font: 600 10px var(--mono); letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+.fl-sk b.mono { font-size: 17px; } .fl-sks { font-size: 11.5px; color: var(--text-2); }
+.fl-bustt { color: #ff7a6b; }
+.fl-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+.fl-table th, .fl-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #1a1f23; }
+.fl-table th { font: 600 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fl-table tr.fl-r-bust td { background: rgba(255, 59, 48, 0.08); } .fl-table tr.fl-r-bust td:last-child { color: #ff7a6b; font-weight: 700; }
+.fl-table tr.fl-r-off td:last-child { color: #ffb000; }
+@media (max-width: 640px) { .fl-sk { padding: 5px 7px; } .fl-sk b.mono { font-size: 14px; } .fl-sks { font-size: 10.5px; } .fl-table { font-size: 11.5px; } .fl-table th, .fl-table td { padding: 3px 4px; } }
+.tr-fl { margin-left: auto; margin-right: 10px; font: 600 11px var(--mono); letter-spacing: 0.06em; color: var(--cyan); text-decoration: none; white-space: nowrap; }
+.tr-fl:hover { text-decoration: underline; }
+.fl-table td.mono { white-space: nowrap; }

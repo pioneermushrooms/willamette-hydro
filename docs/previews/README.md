@@ -992,3 +992,15 @@ Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and 
 ![overview phone](rogue-overview-phone.png)
 ![map desktop](rogue-map-desktop.png)
 ![map phone](rogue-map-phone.png)
+
+## Forecast vs reality (claude/ui-fcst-reality)
+A new **Forecasts** tab (`#/forecasts?d=DET`), linked from the Trend Recorder ("Forecast history ▸") for the selected dam. Per dam:
+- **Rain:** every archived forecast run is a thin line fanning off the rain that fell (bold), older runs paler and the latest dashed; a red dot marks a bust at 24 h.
+- **Skill strip:** forecast minus observed at 24 / 48 / 72 h (too wet / too dry), runs counted, busts.
+- **Inflow and the schedule:** USACE inflow (bold) and release, the NWRFC runs kept, and each daily schedule marked with the inflow it assumed (dashed amber) and the release it set (dotted green); the marker turns amber at 15 % off and red at 30 %.
+- **Decision log:** issued · assumed inflow · release set · actual inflow · miss.
+
+The view is **mocked from the current archives**: `data/forecast-archive/rain.json` / `models.json` / `inflow.json` and `data/schedule/<day>.json`. Data's forecast-run log (`claude/data-fcst-log`) and schedule's decision log (`claude/schedule-decision-log`) replace them when they land. In the previews the inflow record and the observed rain are mock readings.
+
+![desktop](fcst-reality-DET-desktop.png)
+![phone](fcst-reality-DET-phone.png)

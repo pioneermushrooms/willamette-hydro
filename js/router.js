@@ -1,5 +1,5 @@
 /*
- * Hash router: #/overview (default), #/compare, #/weather, #/tools, #/schedule, #/scorecard, #/fish, #/alerts, #/sources, #/docs, #/glance (phone app), #/install (add to phone). The old #/teacup lands
+ * Hash router: #/overview (default), #/compare, #/weather, #/forecasts, #/tools, #/schedule, #/scorecard, #/fish, #/alerts, #/sources, #/docs, #/glance (phone app), #/install (add to phone). The old #/teacup lands
  * on Overview; #/tables and #/calc land on Tools.
  * Plain in-page anchors (#trends, #reservoirs, ...) keep the Overview view and scroll as usual.
  * Views register in HYDRO.views[name] = { title, render(el) } and render once, lazily, on first visit.
@@ -7,12 +7,12 @@
 (function (root) {
   'use strict';
   var H = root.HYDRO;
-  var ROUTES = ['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'];
+  var ROUTES = ['overview', 'compare', 'weather', 'forecasts', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'];
   // Retired pages that now live in Tools.
   var ALIAS = { tables: 'tools', calc: 'tools' };   // #/teacup (retired) falls back to Overview
   // Unlinked diagnostic views: rendered only for their exact hash, never listed in a menu.
   var HIDDEN = { '#/x-outflow': 'x-outflow' };
-  var TITLES = { overview: 'Overview', compare: 'Compare', weather: 'Weather', tools: 'Tools', schedule: 'Automatic Schedule', scorecard: 'Scorecard', fish: 'Fish counts', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs', glance: 'At a glance', install: 'Add to phone' };
+  var TITLES = { overview: 'Overview', compare: 'Compare', weather: 'Weather', forecasts: 'Forecast vs reality', tools: 'Tools', schedule: 'Automatic Schedule', scorecard: 'Scorecard', fish: 'Fish counts', alerts: 'Alert settings', sources: 'Derivation & Sources', docs: 'Docs', glance: 'At a glance', install: 'Add to phone' };
   var BASE_TITLE = document.title;
   var rendered = {};
   var last = null;

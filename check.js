@@ -3570,7 +3570,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'weather', 'forecasts', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -3651,7 +3651,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(WV._issueSum(iss, 'CGR', 0, 2 * HR) - 0.3) < 1e-9 && WV._issueSum(iss, 'CGR', 0, 9 * HR) === null && WV._issueSum(iss, 'FOS', 0, HR) === null &&
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
-  check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
+  check(/'compare', 'weather', 'forecasts', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
     /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /atmospheric river \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
@@ -4440,6 +4440,29 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /geo\.raw = r\[0\]/.test(app) && /var GD = H\.basinDir\(\) \+ 'geo\/'/.test(app) && /H\.liveModels = function \(\)/.test(app) && /D \+ 'weather\/' \+ name/.test(wx) &&
     /reobj\(H\.nwps\.LIDS, L\)/.test(bu) && /refill\(H\.projects, c\.projects\)/.test(bu),
     'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; the map reads its reach file (headwater stems by dam inflow or their gauge, river names from its labels, drainages even-odd); plain river lines (another basin) are cut where the dams and gauges snap on into the same reaches (above a dam its inflow, then node → node, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
+}
+
+// ---- Forecast vs reality (#/forecasts, js/views/forecasts.js): forecast runs against what happened, schedule decisions ----
+{
+  const F = require('./js/views/forecasts.js'), H0 = 3600e3, D0 = 24 * H0;
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const t0 = Date.UTC(2026, 11, 20), obs = { t: [], p: [] };
+  for (let i = 1; i <= 96; i++) { obs.t.push(t0 + i * H0); obs.p.push(i <= 24 ? 0.02 : 0); }   // 0.48 in on day 1, dry after
+  const rain = { issues: [{ t0: t0, codes: { DET: Array(72).fill(0.05) } }, { t0: t0 + D0, codes: { DET: Array(72).fill(0) } }] };
+  const models = { history: [{ at: t0 + 6 * H0, latestRun: t0 + 6 * H0, t: { DET: [0.3, 0.5] } }] };
+  const S = F.rainSamples('DET', rain, models), K = F.rainSkill(S, obs, t0 + 4 * D0);
+  const inflow = { t: [], v: [] }; for (let i = 0; i < 72; i++) { inflow.t.push(t0 + i * H0); inflow.v.push(2000); }
+  const days = [{ date: '2026-12-20', issuedAt: '2026-12-23T08:00:00Z', schedule: { t0: t0, projects: [{ code: 'DET', inflowMean: 3000, inflowSrc: 'NWRFC forecast', release24: 3500 }] } },
+    { date: '2026-12-21', issuedAt: '2026-12-21T08:00:00Z', schedule: { t0: t0 + D0, projects: [{ code: 'DET', inflowMean: 2100, release24: 2000 }] } }];
+  const dec = F.decisions(days, 'DET', inflow, t0 + 3 * D0);
+  check(S.length === 3 && S[0].hourly && Math.abs(S[0].f[24] - 1.2) < 1e-9 && S[1].f[72] === 0.5 && !S[1].hourly &&
+    K[24].n === 3 && Math.abs(K[24].o - (0.48 + 0.36 + 0) / 3) < 1e-9 && K[24].busts.length === 1 && Math.abs(K[24].busts[0].f - 1.2) < 1e-9 && K[48].n === 2 && K[72].n === 3 &&
+    F.rainBust(1.2, 0.48) && !F.rainBust(0.3, 0.36) && !F.rainBust(0.2, 0) && F.flowLevel(0.35) === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
+    dec.length === 2 && dec[0].t === t0 && dec[0].actual === 2000 && Math.abs(dec[0].err - 0.5) < 1e-9 && dec[0].level === 'bust' && dec[1].level === 'ok' && dec[0].release === 3500 &&
+    F.obsSum(obs, t0, t0 + D0) > 0.47 && F.obsSum(obs, t0 - 2 * D0, t0) === null &&
+    /'weather', 'forecasts', 'tools'/.test(rt) && /<a href="#\/forecasts" data-route="forecasts"[^>]*>Forecasts<\/a>/.test(idx) && /data-view="forecasts"/.test(idx) && /js\/views\/forecasts\.js\?v=/.test(idx) &&
+    /id="trend-fl" href="#\/forecasts"/.test(idx) && /tfl\.setAttribute\('href', '#\/forecasts\?d=' \+/.test(app),
+    'forecast vs reality: each rain run (hourly runs and the 24 / 72 h model history, one per 6-h slot) scored at 24 / 48 / 72 h once its window has passed: bias, misses, busts (≥ 0.25 in and half of what fell); each schedule day at its own start with the inflow it assumed, the release it set, the inflow that came, the miss (30 %+ a bust); own tab, linked from the Trend Recorder for the dam');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
