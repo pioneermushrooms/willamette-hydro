@@ -4503,27 +4503,35 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; the map reads its reach file (headwater stems by dam inflow or their gauge, river names from its labels, drainages even-odd); plain river lines (another basin) are cut where the dams and gauges snap on into the same reaches (above a dam its inflow, then node → node, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
 }
 
-// ---- Forecast vs reality (#/forecasts, js/views/forecasts.js): forecast runs against what happened, schedule decisions ----
+// ---- Forecast vs reality (#/forecasts, js/views/forecasts.js): logged forecast runs against what happened, decisions ----
 {
-  const F = require('./js/views/forecasts.js'), H0 = 3600e3, D0 = 24 * H0;
-  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
-  const t0 = Date.UTC(2026, 11, 20), obs = { t: [], p: [] };
-  for (let i = 1; i <= 96; i++) { obs.t.push(t0 + i * H0); obs.p.push(i <= 24 ? 0.02 : 0); }   // 0.48 in on day 1, dry after
-  const rain = { issues: [{ t0: t0, codes: { DET: Array(72).fill(0.05) } }, { t0: t0 + D0, codes: { DET: Array(72).fill(0) } }] };
-  const models = { history: [{ at: t0 + 6 * H0, latestRun: t0 + 6 * H0, t: { DET: [0.3, 0.5] } }] };
-  const S = F.rainSamples('DET', rain, models), K = F.rainSkill(S, obs, t0 + 4 * D0);
+  const F = require('./js/views/forecasts.js'), H0 = 3600e3, B0 = 6 * H0, D0 = 24 * H0;
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), vw = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8');
+  const t0 = Date.UTC(2026, 11, 20);
+  // archive blocks for the first day, the live hourly series after them
+  const arch = { start: t0 - B0, v: [9, 0.1, 0.2, 0.3, 0.4, null, null] }, live = { t: [], p: [] };
+  for (let i = 1; i <= 48; i++) { live.t.push(t0 + 24 * H0 + i * H0); live.p.push(0.01); }
+  const oc = F.obsCum(arch, live, t0, t0 + 2 * D0 + H0);
+  const run = { start: t0 + D0, med: [0.5, 0.5, 0.5, 0.5, 0.2] }, rc = F.runCum(run, F.cumAt(oc, t0 + D0), t0 + D0 + 3 * B0);
+  const inf = F.inflowRun({ i: '2026-12-20T00:00:00Z', f: [[0.5, 100], [6.5, 200]] });
+  const ser = F.inflowSeries({ start: t0, v: [1000, null, 1200] }, { t: [t0 + 2 * B0, t0 + 3 * B0, t0 + 3 * B0 + H0], v: [7, 1300, 1310] });
+  const doc = { entries: [{ code: 'DET', kind: 'issue', t0: t0, decision: { release24: 3000, release72: 3200, reasons: ['refill'] }, inflow: { src: 'NWRFC forecast', mean72: 3000 }, rain: { next72in: 1.8 },
+    score: { actual72: 2000, errorPct: 50, hindsightRelease72: 2300, releasedForRainThatDidNotCome: true } }, { code: 'DET', kind: 'revision', t0: t0 + D0, decision: { release24: 2500 }, inflow: { mean72: 2100 }, rain: null, score: null }, { code: 'GPR', t0: t0 }] };
+  const L = F.decisionsLog(doc, 'DET');
   const inflow = { t: [], v: [] }; for (let i = 0; i < 72; i++) { inflow.t.push(t0 + i * H0); inflow.v.push(2000); }
-  const days = [{ date: '2026-12-20', issuedAt: '2026-12-23T08:00:00Z', schedule: { t0: t0, projects: [{ code: 'DET', inflowMean: 3000, inflowSrc: 'NWRFC forecast', release24: 3500 }] } },
-    { date: '2026-12-21', issuedAt: '2026-12-21T08:00:00Z', schedule: { t0: t0 + D0, projects: [{ code: 'DET', inflowMean: 2100, release24: 2000 }] } }];
-  const dec = F.decisions(days, 'DET', inflow, t0 + 3 * D0);
-  check(S.length === 3 && S[0].hourly && Math.abs(S[0].f[24] - 1.2) < 1e-9 && S[1].f[72] === 0.5 && !S[1].hourly &&
-    K[24].n === 3 && Math.abs(K[24].o - (0.48 + 0.36 + 0) / 3) < 1e-9 && K[24].busts.length === 1 && Math.abs(K[24].busts[0].f - 1.2) < 1e-9 && K[48].n === 2 && K[72].n === 3 &&
-    F.rainBust(1.2, 0.48) && !F.rainBust(0.3, 0.36) && !F.rainBust(0.2, 0) && F.flowLevel(0.35) === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
-    dec.length === 2 && dec[0].t === t0 && dec[0].actual === 2000 && Math.abs(dec[0].err - 0.5) < 1e-9 && dec[0].level === 'bust' && dec[1].level === 'ok' && dec[0].release === 3500 &&
-    F.obsSum(obs, t0, t0 + D0) > 0.47 && F.obsSum(obs, t0 - 2 * D0, t0) === null &&
-    /'weather', 'forecasts', 'tools'/.test(rt) && /<a href="#\/forecasts" data-route="forecasts"[^>]*>Forecasts<\/a>/.test(idx) && /data-view="forecasts"/.test(idx) && /js\/views\/forecasts\.js\?v=/.test(idx) &&
-    /id="trend-fl" href="#\/forecasts"/.test(idx) && /tfl\.setAttribute\('href', '#\/forecasts\?d=' \+/.test(app),
-    'forecast vs reality: each rain run (hourly runs and the 24 / 72 h model history, one per 6-h slot) scored at 24 / 48 / 72 h once its window has passed: bias, misses, busts (≥ 0.25 in and half of what fell); each schedule day at its own start with the inflow it assumed, the release it set, the inflow that came, the miss (30 %+ a bust); own tab, linked from the Trend Recorder for the dam');
+  const days = [{ date: '2026-12-20', issuedAt: '2026-12-23T08:00:00Z', schedule: { t0: t0, projects: [{ code: 'DET', inflowMean: 3000, inflowSrc: 'NWRFC forecast', release24: 3500 }] } }];
+  const dd = F.decisionsDaily(days, 'DET', inflow, t0 + 3 * D0);
+  check(oc.length === 9 && Math.abs(oc[4][1] - 1.0) < 1e-9 && oc[4][0] === t0 + D0 && Math.abs(oc[8][1] - 1.24) < 1e-9 &&
+    rc.length === 4 && rc[0][1] === oc[4][1] && Math.abs(rc[3][1] - 2.5) < 1e-9 &&
+    inf[0][0] === Date.parse('2026-12-20T00:30:00Z') && inf[1][1] === 200 && ser.v.join() === '1000,1200,1300,1310' &&
+    F.months(Date.UTC(2026, 10, 25), Date.UTC(2027, 0, 2)).join() === '2026-11,2026-12,2027-01' && F.parseJsonl('{"a":1}\n\nx\n{"b":2}').length === 2 &&
+    L.length === 2 && L[0].hours === 72 && L[0].assumed === 3000 && L[0].release === 3200 && L[0].actual === 2000 && L[0].err === 0.5 && L[0].level === 'bust' && L[0].hindsight === 2300 && L[0].noRain && L[0].rainIn === 1.8 &&
+    L[1].kind === 'revision' && L[1].release === 2500 && L[1].actual === null && L[1].level === '' &&
+    dd.length === 1 && dd[0].t === t0 && dd[0].actual === 2000 && dd[0].level === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
+    /'weather', 'forecasts', 'tools'/.test(rt) && /<a href="#\/forecasts" data-route="forecasts"[^>]*>Forecasts<\/a>/.test(idx) && /data-view="forecasts"/.test(idx) &&
+    idx.indexOf('js/fcstlog.js') > 0 && idx.indexOf('js/fcstlog.js') < idx.indexOf('js/views/forecasts.js') && /id="trend-fl" href="#\/forecasts"/.test(idx) && /tfl\.setAttribute\('href', '#\/forecasts\?d=' \+/.test(app) &&
+    /getGz\(dir \+ m \+ '\.jsonl\.gz'\)/.test(vw) && /many\(D \+ 'rain\/'\), many\('data\/inflowfc-archive\/'\)/.test(vw) && /get\(D \+ 'verify\.json'\)/.test(vw) && /get\('data\/schedule\/decisions\.json'\)/.test(vw) && /root\.HYDRO\.fcstview = api/.test(vw),
+    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); own tab, linked from the Trend Recorder');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

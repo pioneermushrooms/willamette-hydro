@@ -995,12 +995,12 @@ Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and 
 
 ## Forecast vs reality (claude/ui-fcst-reality)
 A new **Forecasts** tab (`#/forecasts?d=DET`), linked from the Trend Recorder ("Forecast history ▸") for the selected dam. Per dam:
-- **Rain:** every archived forecast run is a thin line fanning off the rain that fell (bold), older runs paler and the latest dashed; a red dot marks a bust at 24 h.
-- **Skill strip:** forecast minus observed at 24 / 48 / 72 h (too wet / too dry), runs counted, busts.
-- **Inflow and the schedule:** USACE inflow (bold) and release, the NWRFC runs kept, and each daily schedule marked with the inflow it assumed (dashed amber) and the release it set (dotted green); the marker turns amber at 15 % off and red at 30 %.
-- **Decision log:** issued · assumed inflow · release set · actual inflow · miss.
+- **Rain:** every logged model run (six-model median, 6-h blocks; `data/fcst-log/rain`) is a thin line fanning off the rain that fell (bold; `data/fcst-log/obs`, then the live weather fetch for the hours the archive has not reached). Older runs are paler, the latest dashed, and busts / misses in the first 24 h get a red dot.
+- **Skill strip:** forecast ÷ observed at 0–24 / 24–48 / 48–72 h, typical miss, runs, busts (`data/fcst-log/verify.json`).
+- **Inflow:** every NWRFC run (`data/inflowfc-archive`) against the USACE inflow and release, plus NWRFC skill at 24 / 48 / 72 h.
+- **Decisions:** each schedule decision with the inflow it assumed (dashed amber) and the release it set (dotted green). The marker goes amber at 15 % off and red at 30 %. With `data/schedule/decisions.json` (72 h: assumed vs actual, release in hindsight, "released for rain that did not come") once that file fills; until then the daily issues, comparing the plan's 7-day mean inflow with the 7 days that came.
 
-The view is **mocked from the current archives**: `data/forecast-archive/rain.json` / `models.json` / `inflow.json` and `data/schedule/<day>.json`. Data's forecast-run log (`claude/data-fcst-log`) and schedule's decision log (`claude/schedule-decision-log`) replace them when they land. In the previews the inflow record and the observed rain are mock readings.
+The forecast runs, observed record, skill and schedule files are real. In the previews, only the release line and the latest hours of inflow and rain are mock readings.
 
 ![desktop](fcst-reality-DET-desktop.png)
 ![phone](fcst-reality-DET-phone.png)
