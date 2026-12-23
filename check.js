@@ -3155,6 +3155,27 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   }
 }
 
+// ---- Reservoir outlines (scripts/lakes-geo.js -> data/geo/lakes.json, data/rogue/geo/lakes.json) ----
+{
+  const D = require('./js/data.js'), RB = require('./js/basins/rogue.js'), LG = require('./scripts/lakes-geo.js'), RG = require('./scripts/rivers-geo.js');
+  const lk = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+  const W = lk('data/geo/lakes.json'), R = lk('data/rogue/geo/lakes.json');
+  const ring = (g) => (g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]);
+  const inside = (pt, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const near = (f, ll) => ring(f.geometry).some((p) => Math.abs(p[0] - ll[1]) < 0.03 && Math.abs(p[1] - ll[0]) < 0.03);
+  const ok = (fc, projects, llOf) => fc.features.length === projects.length && fc.features.map((f) => f.properties.code).join() === projects.map((p) => p.code).join() &&
+    fc.features.every((f) => { const p = projects.find((x) => x.code === f.properties.code); return f.properties.name && f.properties.project === p.name && f.properties.fullPoolFt === LG.fullPool(p) && f.properties.fullPoolFt > 300 &&
+      f.properties.areaSqMi > 0.1 && f.properties.areaSqMi < 15 && ring(f.geometry).length >= 8 && near(f, llOf(p)); });
+  check(ok(W, D.projects, (p) => RG.DAMS[p.code]) && ok(R, RB.projects, (p) => p.ll) && !inside([-123.0, 44.0], ring(W.features[0].geometry)) &&
+    W.features.find((f) => f.properties.code === 'GPR').properties.name === 'Green Peter Lake' && W.features.find((f) => f.properties.code === 'DEX').properties.fullPoolFt === 695 &&
+    W.features.find((f) => f.properties.code === 'FAL').properties.fullPoolFt === 830 && R.features[0].properties.fullPoolFt === 1872 && fs.statSync(path.join(__dirname, 'data/geo/lakes.json')).size < 80 * 1024 &&
+    !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'lakes-bootstrap.yml')),
+    'reservoir outlines: one NHD lake polygon per dam (13 Willamette + Lost Creek, Applegate) at its dam, with the lake name, the dam, full pool (top of conservation; power pool at Dexter / Big Cliff; CWMS levels at Fall Creek / Blue River) and area; < 80 KB');
+  const fx = (n, a) => ({ attributes: { gnis_name: n, areasqkm: a } });
+  check(LG.pick('DET', 'Detroit', [fx('Big Cliff Reservoir', 9), fx('Detroit Lake', 14)]).attributes.gnis_name === 'Detroit Lake' && LG.pick('GPR', 'Green Peter', [fx(null, 1), fx(null, 15)]).attributes.areasqkm === 15,
+    'reservoir outlines: the lake named for the dam wins, else the largest waterbody near it');
+}
+
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
 {
   const WD = require('./js/wetdry.js'), W = require('./js/weather.js'), H = require('./js/data.js'), G = require('./scripts/glance.js');
