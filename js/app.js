@@ -1013,7 +1013,7 @@
     } else if (geo.basins) geo.basins.features.slice().sort(function (x, y) { return geoArea(y) - geoArea(x); }).forEach(function (f) {
       var c = f.properties.code, v = t72[c] ? t72[c].t72 : null, on = selP && selP.code === c;
       var rings = f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates);
-      s += '<path class="gm-basin' + (on ? ' on' : '') + '" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_BASIN), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
+      s += '<path class="gm-basin' + (on ? ' on' : '') + '" fill-rule="evenodd" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_BASIN), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
     });
     // above the dams: the rivers into each reservoir, styled by that dam's inflow (neutral where there is none)
     var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
@@ -1021,7 +1021,7 @@
     var lmemo = {};
     hw.forEach(function (f) {
       // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
-      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
+      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : geoFlow(pr.gauge, {})) : l ? l.v : null;
       var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), false);
       var rk = 'r:' + (ri++), rw = q == null ? 1 : qw(q) * 0.8, HL = geoLevel(pr.gauge || 'in:' + pr.inflowOf, lmemo);
       tips[rk] = { title: pr.name || geoTitle(GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river), lines: [pr.gauge ? 'Through the ' + geoName(pr.gauge) + ' gauge to ' + geoName(pr.to) : 'Into ' + (p ? p.name : geoName(pr.to)), q != null ? fmt(q, 0) + ' cfs' + (pr.gauge ? '' : ' (inflow to ' + (p ? p.name : pr.to) + ')') : 'Flow not measured'].concat(HL.lv ? [HL.line] : []) };
@@ -1374,7 +1374,7 @@
   function geoName(k) {
     var p = H.projects.filter(function (x) { return x.code === k; })[0], sn = H.stations.filter(function (x) { return x.site === k; })[0], cf = (geo.rivers.confluences || []).filter(function (x) { return x.id === k; })[0];
     var rv = /^(c|hw):(.+)$/.exec(k);   // another basin's river ends (geoSplitBasin): 'c:<river>' into the next river, 'hw:<river>' its source
-    return p ? p.name : sn ? sn.name : cf ? cf.name : rv ? (rv[1] === 'c' ? 'the next river' : 'the headwaters') : 'USGS ' + k;
+    return p ? p.name : sn ? sn.name : cf ? cf.name : rv ? (rv[1] === 'c' ? 'the next river' : 'the headwaters') : /^mouth:/.test(k) ? 'the ocean' : 'USGS ' + k;
   }
   function geoMap() {
     var wrap = document.querySelector('#ws-map .map-wrap'), head = document.querySelector('#ws-map .ws-group-head'), on = geoOn();
@@ -1424,6 +1424,17 @@
         // another basin's plain river lines (no from / to): cut at the dams and gauges in geoDraw; its outline shaded by
         // the basin-wide rain
         if (r[0] && r[0].features && r[0].features.length && !r[0].features[0].properties.from) { geo.raw = r[0]; geo.rawPlaced = -1; }
+        // headwater stems inside the rivers file (another basin): drawn as the Willamette's headwaters are, by the dam's
+        // inflow, or by the gauge they end at (pr.gauge)
+        if (r[0] && r[0].features) {
+          var hwIn = r[0].features.filter(function (f) { return /^hw:/.test(f.properties.from || ''); });
+          if (hwIn.length) {
+            r[0].features = r[0].features.filter(function (f) { return hwIn.indexOf(f) < 0; });
+            hwIn.forEach(function (f) { if (!f.properties.inflowOf && /^\d{8}$/.test(f.properties.to)) f.properties.gauge = f.properties.to; });
+            geo.hw = { features: ((r[3] && r[3].features) || []).concat(hwIn) };
+          }
+          if (H.basinId() !== 'willamette' && !GEO_RNAME.length && r[0].labels && r[0].labels.length) GEO_RNAME = r[0].labels.map(function (l) { return [String(l.name).toUpperCase(), l.lat, l.lon, l.angle]; });
+        }
         if (!r[1] && r[8] && r[8].features) r[8].features.forEach(function (f) { f.properties = f.properties || {}; if (!f.properties.code) f.properties.code = 'ALL'; }); geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4]; geo.range = r[6]; geo.areas = r[7];
         var gg = r[5] && r[5].gauges; geo.gauges = gg || null; if (gg) Object.keys(GEO_DS).forEach(function (k) { if (gg[k]) { GEO_DS[k][1] = gg[k][0]; GEO_DS[k][2] = gg[k][1]; } });
         geoDraw();

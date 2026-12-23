@@ -982,11 +982,11 @@ ratings, so judge the look, not the numbers.
 A "WILLAMETTE · ROGUE" switch in the header. `?basin=rogue` is remembered and the switch keeps the page; the Willamette is the default and unchanged. The Rogue gets the same overview:
 - **Basin balance:** inflow, release, net, storage, rain, runoff, and the water year (in the BPA cell's place).
 - **Reservoirs:** Lost Creek, Applegate. **River gauges:** 10, with temperature and NWS peaks.
-- **Geographic map:** rivers by flow with moving dots and warning levels, the basin outline shaded by 72 h rain.
-- **Rain chart:** from the page's own weather-model fetch at the Rogue rain points.
+- **Geographic map:** rivers by flow with moving dots and warning levels; the Lost Creek, Applegate and Rogue valley drainages shaded by 72 h rain, the selected one outlined.
+- **Rain chart:** data/rogue/weather/models.json, rain panel only (no ensemble, snow share or AR proxy for the Rogue yet).
 - **Project tabs:** Trend Recorder per dam.
 
-Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and power cards; SNOTEL. The previews use mock readings and approximate gauge coordinates (live, USGS supplies them).
+Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and power cards; SNOTEL. River reaches, drainages, positions and rain are real files from claude/rogue-data; pool and flow readings are mocked.
 
 ![overview desktop](rogue-overview-desktop.png)
 ![overview phone](rogue-overview-phone.png)

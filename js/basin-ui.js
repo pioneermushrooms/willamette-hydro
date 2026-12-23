@@ -36,11 +36,12 @@
   //   rname: river names [label, lat, lon, angle°]; river: stem ids -> name.
   var GEO = {
     rogue: {
-      // dams: the dam itself (approximate; it snaps to the river line); gauges come with their USGS coordinates
-      ll: { LOS: [42.672, -122.676], APP: [42.056, -123.116] },
+      // positions: each dam's and gauge's ll in js/basins/rogue.js; river names placed clear of the gauges (else the
+      // rivers file's labels)
+      ll: {},
       lbl: {},
       ds: {}, lid: {}, hw: {},
-      rname: [['ROGUE', 42.50, -123.80, 12], ['APPLEGATE', 42.22, -123.215, -62], ['ELK CR.', 42.80, -122.625, -72]],
+      rname: [['ROGUE', 42.585, -123.83, 25], ['APPLEGATE', 42.20, -123.32, -58], ['ELK CR.', 42.84, -122.62, -40]],
       river: { rogue: 'ROGUE', applegate: 'APPLEGATE', elk: 'ELK CREEK' }
     }
   };

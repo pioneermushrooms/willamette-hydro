@@ -172,8 +172,8 @@
     if (!b) return '<p class="na">No forecast for this basin.</p>';
     var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
     var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
-    // another basin's live rain (js/app.js H.liveModels): the rain panel only (no snow-share hypsometry or AR proxy there)
-    var lite = !!m.live;
+    // another basin (live rain from js/app.js H.liveModels, or no snow-share hypsometry for it): the rain panel only
+    var lite = !!m.live || !(H.snowmelt && H.snowmelt.HYPSO && H.snowmelt.HYPSO[c]);
     if (lite) { AT = RT + RH; AH = 0; Hh = RT + RH + 22; }
     var x = function (i) { return ML + i / n * PW; }, f = function (v) { return v.toFixed(1); }, s = '';
     // time axis: midnight grid across the panels, day names at noon
