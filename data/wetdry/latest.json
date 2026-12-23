@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T12:07:03.439Z",
+ "generated": "2026-12-23T20:48:34.669Z",
  "wy": 2027,
  "today": "2026-12-23",
  "normals": "WY1991–2020",
@@ -11,7 +11,7 @@
  "basin": {
   "code": "ALL",
   "name": "Willamette above Salem",
-  "pct": 67,
+  "pct": 68,
   "verdict": "dry",
   "precip": {
    "in": 17.61,
@@ -20,10 +20,10 @@
    "through": "2026-12-22"
   },
   "runoff": {
-   "kaf": 516.4,
-   "normalKaf": 934.1,
-   "pct": 55,
-   "through": "2026-12-21",
+   "kaf": 542.7,
+   "normalKaf": 951.8,
+   "pct": 57,
+   "through": "2026-12-22",
    "gauges": [
     "14151000",
     "14153500",
@@ -61,10 +61,10 @@
     "through": "2026-12-22"
    },
    "runoff": {
-    "kaf": 67.9,
-    "normalKaf": 134.3,
-    "pct": 51,
-    "through": "2026-12-21",
+    "kaf": 71.5,
+    "normalKaf": 136,
+    "pct": 53,
+    "through": "2026-12-22",
     "gauges": [
      "14151000"
     ]
@@ -83,7 +83,7 @@
    "code": "CF",
    "name": "Coast Fork",
    "area": 369,
-   "pct": 60,
+   "pct": 61,
    "verdict": "dry",
    "precip": {
     "in": 14.98,
@@ -92,10 +92,10 @@
     "through": "2026-12-22"
    },
    "runoff": {
-    "kaf": 95.2,
-    "normalKaf": 188.5,
-    "pct": 51,
-    "through": "2026-12-21",
+    "kaf": 103,
+    "normalKaf": 191.7,
+    "pct": 54,
+    "through": "2026-12-22",
     "gauges": [
      "14153500",
      "14155500"
