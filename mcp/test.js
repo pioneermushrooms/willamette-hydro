@@ -25,7 +25,7 @@ async function run(check) {
   check(T.TOOLS.every((t) => Object.keys(t.input).every((k) => ['string', 'number', 'boolean'].indexOf(t.input[k].type) >= 0 && t.input[k].description)),
     'mcp: every input has a type and a description (server.js turns them into zod schemas)');
 
-  const lp = await call('list_projects', {});
+  const lp = await call('list_projects', { basin: 'willamette' });
   check(envelope(lp) && lp.projects.length === 13 && lp.projects.filter((p) => !p.storage).map((p) => p.code).sort().join() === 'BCL,DEX' && lp.projects.find((p) => p.code === 'DEX').fedBy === 'LOP',
     'mcp list_projects: 13 projects, Dexter and Big Cliff re-regulating, DEX fed by LOP');
 
@@ -98,6 +98,25 @@ async function run(check) {
   const withFc = Object.keys(inf).find((c) => inf[c].fcst && inf[c].fcst.length > 4);
   const fc = withFc ? await call('get_inflow_forecast', { project: withFc }) : null, fx = await call('get_inflow_forecast', { project: 'BCL' });
   check((!withFc || (envelope(fc) && fc.forecast.length > 4 && isNum(fc.peak.cfs))) && fx.error && /No NWRFC/.test(fx.error), 'mcp get_inflow_forecast: a reservoir\'s NWRFC forecast (' + withFc + '); Big Cliff has none');
+
+  // ---- Basins: willamette (default) and rogue (js/basins/rogue.js; data/rogue/) ----
+  check(T.TOOLS.every((t) => t.input.basin && t.input.basin.optional && t.input.basin.enum.indexOf('rogue') >= 0), 'mcp basins: every tool takes an optional basin (willamette | rogue)');
+  const rg = await call('get_reservoir_status', { basin: 'rogue' }), rl = await call('get_reservoir_status', { project: 'Lost Creek' });
+  check(envelope(rg) && rg.basin === 'rogue' && rg.dams.map((x) => x.code).join() === 'LOS,APP' && rl.basin === 'rogue' && rl.dams[0].code === 'LOS' && rl.dams[0].target && rl.dams[0].target.kind === 'rule',
+    'mcp basins: Rogue status (LOS, APP) by basin or inferred from a Rogue project; the rule curve is its target');
+  check(st.basin === 'willamette' && (await call('get_reservoir_status', { project: 'DET', basin: 'rogue' })).error.indexOf('in the Rogue basin') > 0 && (await call('get_reservoir_status', { basin: 'nile' })).error.indexOf('Unknown basin') === 0,
+    'mcp basins: Willamette stays the default; a project outside the given basin or an unknown basin is refused');
+  const lpAll = await call('list_projects', {}), lpR = await call('list_projects', { basin: 'rogue' });
+  check(lpAll.projects.length === 15 && lpR.projects.length === 2 && lpR.projects[0].minimumReleaseCfs === 900, 'mcp basins: list_projects lists both basins (13 + 2), or one');
+  const rgt = await call('get_governing_target', { project: 'APP' });
+  check(envelope(rgt) && rgt.governing && rgt.governing.kind === 'rule' && /No injunction/.test(rgt.why), 'mcp basins: Rogue governing target = rule curve (no injunction / IRRM targets there)');
+  const rto = await call('required_outflow', { project: 'LOS', target: String(Math.round(rl.dams[0].pool) - 3), hours: 72, inflow_cfs: 1000 });
+  check(envelope(rto) && isNum(rto.requiredOutflowCfs) && rto.requiredOutflowCfs > 1000 && rto.minimumOutflowCfs === 900 && isNum((await call('time_to_target', { project: 'LOS', target: String(Math.round(rl.dams[0].pool) + 1), inflow_cfs: 2000, outflow_cfs: 900 })).crossing.hours),
+    'mcp basins: Lost Creek drawdown / fill arithmetic works (its rating\'s stray bottom point dropped); approximate 900 cfs minimum');
+  const rr = await call('get_rain_outlook', { basin: 'rogue' }), rv2 = await call('get_river_conditions', { basin: 'rogue', gauge: 'Grants Pass' });
+  check(envelope(rr) && rr.basins.length === 3 && envelope(rv2) && rv2.gauges[0].id === '14361500', 'mcp basins: Rogue rain (3 areas) and river gauges (Grants Pass)');
+  const na = await Promise.all(['get_schedule', 'get_tdg', 'travel_time', 'get_inflow_forecast'].map((n) => call(n, { basin: 'rogue', project: 'LOS' })));
+  check(na.every((r) => r.error && /not available for the Rogue basin/.test(r.error)), 'mcp basins: schedule, TDG, travel time and NWRFC inflow answer "not available for the Rogue basin"');
 
   check(typeof T.asText(lp) === 'string' && T.asText(lp).indexOf('```json') > 0 && T.asText(lp).indexOf('not official') > 0, 'mcp: text content = summary, provisional note, then the JSON');
   check(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf('claude mcp add') >= 0, 'mcp: README has the claude mcp add setup');

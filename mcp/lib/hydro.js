@@ -8,6 +8,7 @@ const H = require('../../js/data.js');
 // layers.targetFor reads H.levels at call time; set it only if the host has not (check.js shares this H).
 H.levels = H.levels || require('../../js/cwms-levels.js');
 const LAYERS = require('../../js/layers.js');
+require('../../js/basins/rogue.js');   // registers H.basins.rogue
 const REF = require('../../js/ref.js');
 const R = require('../../js/ratings.js');
 const D = require('../../js/drawdown.js');
@@ -78,14 +79,37 @@ function parseWhen(when, hours, now) {
 
 const ALIASES = { 'detroit lake': 'DET', 'foster lake': 'FOS', 'green peter lake': 'GPR', 'big cliff': 'BCL', 'fern ridge lake': 'FRN', 'lookout': 'LOP', 'hills creek lake': 'HCR', 'cougar lake': 'CGR', 'dexter lake': 'DEX', 'cottage grove lake': 'COT', 'dorena lake': 'DOR', 'fall creek lake': 'FAL', 'blue river lake': 'BLU' };
 function norm(s) { return String(s || '').toLowerCase().replace(/\b(dam|reservoir|res\.?)\b/g, '').replace(/\s+/g, ' ').trim(); }
-function project(q) {
-  if (q == null || q === '') throw new Error('Give a project (code such as DET, or a name such as Detroit).');
+// ---- Basins (js/data.js registry: willamette default; rogue from js/basins/rogue.js) ----
+const BASIN_IDS = () => Object.keys(H.basins);
+function basinCfg(id) {
+  const b = H.basin(id || 'willamette');
+  if (!b) throw new Error('Unknown basin "' + id + '". Basins: ' + BASIN_IDS().join(', ') + '.');
+  return b;
+}
+function basinProjects(id) { return (id || 'willamette') === 'willamette' ? H.projects : basinCfg(id).projects; }
+// A data file for a basin: the Willamette's at data/<rel>, others at data/<basin>/<rel>.
+function basinFile(id, rel) { return !id || id === 'willamette' ? 'data/' + rel : 'data/' + id + '/' + rel; }
+
+function findIn(list, q) {
   const s = norm(q), up = String(q).trim().toUpperCase();
-  let p = H.projects.find((x) => x.code === up);
-  if (!p && ALIASES[s]) p = H.projects.find((x) => x.code === ALIASES[s]);
-  if (!p) p = H.projects.find((x) => norm(x.name) === s) || H.projects.find((x) => norm(x.name).indexOf(s) === 0) || H.projects.find((x) => s.indexOf(norm(x.name)) >= 0);
-  if (!p) throw new Error('Unknown project "' + q + '". Projects: ' + H.projects.map((x) => x.code + ' ' + x.name).join(', ') + '.');
+  let p = list.find((x) => x.code === up);
+  if (!p && ALIASES[s]) p = list.find((x) => x.code === ALIASES[s]);
+  if (!p) p = list.find((x) => norm(x.name) === s) || list.find((x) => norm(x.name).indexOf(s) === 0) || list.find((x) => s.indexOf(norm(x.name)) >= 0) ||
+    list.find((x) => x.longName && norm(x.longName).indexOf(s) >= 0);
+  return p || null;
+}
+function project(q, basin) {
+  if (q == null || q === '') throw new Error('Give a project (code such as DET, or a name such as Detroit).');
+  const list = basinProjects(basin), p = findIn(list, q);
+  if (!p) throw new Error('Unknown project "' + q + '" in the ' + basinCfg(basin).name + ' basin. Projects: ' + list.map((x) => x.code + ' ' + x.name).join(', ') + '.');
   return p;
+}
+// Basin for a call: the basin argument, else the basin whose project matches (Willamette first), else willamette.
+function resolveBasin(args) {
+  if (args.basin) { const id = String(args.basin).toLowerCase().trim(); basinCfg(id); return id; }
+  const q = args.project || args.area;
+  if (q) for (const id of ['willamette'].concat(BASIN_IDS().filter((x) => x !== 'willamette'))) if (findIn(basinProjects(id), q)) return id;
+  return 'willamette';
 }
 const NO_STORAGE = { DEX: true, BCL: true };   // re-regulating pools, run in a power-pool band
 
@@ -97,17 +121,21 @@ function createContext(source, opts) {
   const used = [];
   function note(v, label) { if (v) used.push({ what: label, from: v.from, url: v.url, note: v.note }); return v; }
 
-  async function glance() { return note(await source.get('data/glance.json'), 'Willamette Hydro live snapshot (data/glance.json, from USACE CWMS + USGS, every ~15 min)'); }
+  async function glance(basin) { const f = basinFile(basin, 'glance.json'); return note(await source.get(f), 'Willamette Hydro live snapshot (' + f + ', from USACE CWMS + USGS, every ~15 min)'); }
   async function schedule() { return note(await source.tryGet('data/schedule/latest.json'), 'Issued schedule (data/schedule/latest.json, planning aid)'); }
 
   const ratingMemo = {};
   async function rating(code) {
     if (ratingMemo[code]) return ratingMemo[code];
-    const def = R.cwmsDefs('storage', code)[0];
-    if (!def) throw new Error('No elevation–storage rating for ' + code + '.');
+    // Willamette projects are listed in js/ratings.js; other basins use the same CWMS naming (snapshot-ref.js saves them).
+    const def = R.cwmsDefs('storage', code)[0] || { id: code + '.Elev-Forebay;Stor.Standard.CENWP' };
     const v = note(await source.get('data/ref/' + REF.ratingFile(def.id)), 'USACE CWMS elevation–storage rating ' + def.id);
     if (!v.data || !v.data.data || v.data.data.kind !== '1d') throw new Error('Elevation–storage rating for ' + code + ' is not a 1-D table.');
-    return (ratingMemo[code] = { rt: D.makeRating(v.data.data.xs, v.data.data.ys), id: def.id, fetchedAt: v.data.fetchedAt });
+    // Quirk: LOS's published table starts with a stray point (0.000128 ac-ft at 1,546.5 ft, then 1.3e-8): drop leading
+    // points that decrease so the table is monotonic (they sit at the dead bottom, far below any real pool).
+    let xs = v.data.data.xs.slice(), ys = v.data.data.ys.slice(), dropped = 0;
+    while (ys.length > 2 && ys[1] < ys[0]) { xs.shift(); ys.shift(); dropped++; }
+    return (ratingMemo[code] = { rt: D.makeRating(xs, ys), id: def.id, fetchedAt: v.data.fetchedAt, quirk: dropped ? 'dropped ' + dropped + ' non-monotonic point(s) at the bottom of the published table' : null });
   }
   async function ruleSeries(code, a, b) {
     const v = await source.tryGet('data/ref/' + REF.ruleFile(code));
@@ -147,8 +175,8 @@ function createContext(source, opts) {
   }
 
   // Dam row from glance.json (current pool / flows) -> object with stamps.
-  async function dam(code) {
-    const g = await glance(), now = clock();
+  async function dam(code, basin) {
+    const g = await glance(basin), now = clock();
     const d = (g.data.dams || []).find((x) => x.code === code);
     if (!d) return { code: code, missing: true, generated: g.data.generated };
     return {
@@ -179,4 +207,4 @@ function createContext(source, opts) {
   return { now: clock, source, glance, schedule, rating, ruleSeries, levels, targets, dam, routing, sources, note };
 }
 
-module.exports = { H, R, D, SC, ROUTING, HOUR, DAY, PROVISIONAL, SITE, STALE_H, NO_STORAGE, fmtPT, ms, iso, round, ageH, stamp, ptMidnight, parseWhen, project, createContext };
+module.exports = { basinCfg, basinProjects, basinFile, resolveBasin, BASIN_IDS, H, R, D, SC, ROUTING, HOUR, DAY, PROVISIONAL, SITE, STALE_H, NO_STORAGE, fmtPT, ms, iso, round, ageH, stamp, ptMidnight, parseWhen, project, createContext };
