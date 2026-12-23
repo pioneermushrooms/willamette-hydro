@@ -2903,7 +2903,7 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 /* Basin balance: the water-year verdict fills the 5th column over both rows (full width last on a phone) */
 @media (min-width: 641px) { .bal .bal-grid > .bal-k.bal-wy { grid-column: 5; grid-row: 1 / span 2; border-left: 1px solid #1e2226; padding-left: 12px; } }
 .bal-wy { cursor: help; } .bal-wy .wy-v { font: 700 17px var(--sans); letter-spacing: 0.04em; }
-.wy-dry .wy-v { color: #ff8a5c; } .wy-below .wy-v { color: #ffc24a; } .wy-near .wy-v { color: var(--text); } .wy-above .wy-v { color: #8fd4ff; } .wy-wet .wy-v { color: #4fb3ff; }
+.wy-dry .wy-v { color: #ff8a5c; } .wy-below .wy-v { color: #ffc24a; } .wy-near .wy-v { color: var(--text); } .wy-wet .wy-v { color: #4fb3ff; }
 
 
 /* Reservoir board: a TDG % column after Temp (Dexter, Cougar; "—" elsewhere), amber above the 110% standard */

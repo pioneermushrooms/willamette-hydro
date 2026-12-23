@@ -610,23 +610,27 @@
 
   // ---- Water year so far vs normal (data/water-year/status.json, from the data session): one verdict, its three
   // measures, and the sub-basins on hover. A true read of whether the conservation targets can be met in a dry year. ----
-  var WY = { doc: null, at: 0 }, WY_LAB = { dry: 'Dry', below: 'Below normal', near: 'Near normal', above: 'Above normal', wet: 'Wet' };
+  var WY = { doc: null, at: 0 }, WY_CLS = { dry: 'dry', 'below normal': 'below', normal: 'near', wet: 'wet' };
   function wyLoad() {
     if (!H.http || Date.now() - WY.at < 60 * 60000) return;
     WY.at = Date.now();
-    H.http.fetchJson('data/water-year/status.json', {}, 15000, 1).then(function (j) { WY.doc = j; renderBalance(); }, function () { WY.doc = { missing: true }; renderBalance(); });
+    H.http.fetchJson('data/wetdry/latest.json', {}, 15000, 1).then(function (j) { WY.doc = j; renderBalance(); }, function () { WY.doc = { missing: true }; renderBalance(); });
   }
   function pctTxt(v) { return v == null ? '—' : fmt(v, 0) + '%'; }
+  function wyPart(x, k) { var o = x && x[k]; return o && (k !== 'swe' || o.counted !== false) ? o.pct : null; }
+  function wyCap(v) { return v ? v.charAt(0).toUpperCase() + v.slice(1) : '—'; }
   function wyCell() {
     wyLoad();
     var d = WY.doc, b = d && d.basin, head = '<span class="bal-l">Water year' + (d && d.wy ? ' ' + esc(String(d.wy)) : '') + '</span>';
     if (!b) return '<div class="bal-k bal-wy">' + head + '<div class="bal-v"><b class="mono">' + (d ? NA : '…') + '</b></div>' + (d && d.missing ? '<div class="bal-s">not published yet</div>' : '') + '</div>';
-    var subs = (d.subbasins || []).map(function (x) { return x.name + ': ' + (WY_LAB[x.verdict] || x.verdict || '—') + ' · precip ' + pctTxt(x.precipPct) + ' · snow ' + pctTxt(x.swePct) + ' · inflow ' + pctTxt(x.inflowPct); });
-    var tip = 'Water year to date' + (d.through ? ' (through ' + d.through + ')' : '') + ': precipitation % of normal, snowpack (SWE) % of median, reservoir inflow volume % of average.' + (b.note ? ' ' + b.note : '') + (subs.length ? '\n' + subs.join('\n') : '');
-    return '<div class="bal-k bal-wy wy-' + esc(b.verdict || 'near') + '" title="' + esc(tip) + '">' + head +
-      '<div class="bal-v"><b class="wy-v">' + esc((WY_LAB[b.verdict] || b.verdict || '—').toUpperCase()) + '</b></div>' +
-      '<div class="bal-s">precip <b class="mono">' + pctTxt(b.precipPct) + '</b> · snow <b class="mono">' + pctTxt(b.swePct) + '</b></div>' +
-      '<div class="bal-s">inflow <b class="mono">' + pctTxt(b.inflowPct) + '</b> of avg</div></div>';
+    var parts = function (x) { return ['precip', 'runoff', 'swe', 'wsf'].map(function (k) { var v = wyPart(x, k); return v == null ? '' : ({ precip: 'precip', runoff: 'runoff', swe: 'snow', wsf: 'Apr–Sep fcst' })[k] + ' ' + pctTxt(v); }).filter(Boolean).join(' · '); };
+    var subs = (d.subs || []).map(function (x) { return x.name + ': ' + wyCap(x.verdict) + ' ' + pctTxt(x.pct) + (parts(x) ? ' · ' + parts(x) : ''); });
+    var tip = 'Water year to date vs normal (' + (d.normals || 'WY1991–2020') + '): ' + pctTxt(b.pct) + ', the mean of the parts shown.' + (subs.length ? '\n' + subs.join('\n') : '');
+    var sw = wyPart(b, 'swe'), wsf = wyPart(b, 'wsf');
+    return '<div class="bal-k bal-wy wy-' + (WY_CLS[b.verdict] || 'near') + '" title="' + esc(tip) + '">' + head +
+      '<div class="bal-v"><b class="wy-v">' + esc(wyCap(b.verdict).toUpperCase()) + '</b><i class="mono">' + pctTxt(b.pct) + '</i></div>' +
+      '<div class="bal-s">precip <b class="mono">' + pctTxt(wyPart(b, 'precip')) + '</b> · runoff <b class="mono">' + pctTxt(wyPart(b, 'runoff')) + '</b></div>' +
+      '<div class="bal-s">' + (wsf != null ? 'Apr–Sep fcst <b class="mono">' + pctTxt(wsf) + '</b>' + (sw != null ? ' · ' : '') : '') + (sw != null ? 'snow <b class="mono">' + pctTxt(sw) + '</b>' : wsf == null ? 'snow <b class="mono">—</b>' : '') + ' of normal</div></div>';
   }
   // Basin rain next 24 h vs the forecast of 24 h ago (all basins, area-weighted): a short tag, or ''.
   function rainVintage() {

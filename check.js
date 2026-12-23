@@ -3683,13 +3683,16 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     "function cell(v, cls, title) { return '<span class=\"ws-v mono' + (cls ? ' ' + cls : '') + '\"' + (title ? ' title=\"' + esc(title) + '\"' : '') + '>' + v + '</span>'; }",
     wysrc, tdsrc,
     'WY.doc = WYDOC; return { wy: wyCell(), cell: tdgCell, line: tdgLine, site: tdgAtSite };'].join('\n'))({ projects: PROJ, tdg: { STANDARD: 110, SERIES: { CGR: { label: 'Cougar tailwater' }, DEX: { label: 'Dexter tailwater' } } } }, { tdg: tdg }, wy);
-  const doc = { wy: 2027, through: '2026-12-22', basin: { verdict: 'dry', precipPct: 72, swePct: 58, inflowPct: 65 }, subbasins: [{ name: 'McKenzie', verdict: 'below', precipPct: 81, swePct: 66, inflowPct: 74 }, { name: 'Santiam', verdict: 'dry', precipPct: 68, swePct: 50, inflowPct: 60 }] };
+  const part = (pct, extra) => Object.assign({ pct: pct }, extra || {});
+  const doc = { wy: 2027, normals: 'WY1991–2020', basin: { pct: 67, verdict: 'dry', precip: part(80), runoff: part(56), swe: part(66, { counted: true }), wsf: null },
+    subs: [{ code: 'MCK', name: 'McKenzie', pct: 74, verdict: 'dry', precip: part(82), runoff: part(66), swe: part(73, { counted: true }), wsf: null }, { code: 'LT', name: 'Long Tom', pct: 76, verdict: 'below normal', precip: part(76), runoff: part(77), swe: null, wsf: null }] };
   const ser = (v) => ({ series: { t: [1, 2], v: [100, v] } });
-  const a = mk(doc, { CGR: ser(112.4), DEX: ser(104.8) }), b = mk(Object.assign({}, doc, { basin: { verdict: 'wet', precipPct: 130, swePct: 140, inflowPct: 125 } }), null), m = mk({ missing: true }, { CGR: { series: null }, DEX: ser(99) });
-  check(/wy-dry/.test(a.wy) && />DRY</.test(a.wy) && /precip <b class="mono">72%/.test(a.wy) && /snow <b class="mono">58%/.test(a.wy) && /inflow <b class="mono">65%/.test(a.wy) &&
-    /Water year 2027/.test(a.wy) && /McKenzie: Below normal · precip 81%/.test(a.wy) && /Santiam: Dry/.test(a.wy) && /wy-wet/.test(b.wy) && />WET</.test(b.wy) && /not published yet/.test(m.wy) &&
-    /fetchJson\('data\/water-year\/status\.json'/.test(app) && /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css),
-    'basin balance: a water-year cell (verdict tinted dry → wet, precip / snow / inflow % of normal, each sub-basin in the hover; "not published yet" without the file)');
+  const a = mk(doc, { CGR: ser(112.4), DEX: ser(104.8) }), b = mk(Object.assign({}, doc, { basin: { pct: 121, verdict: 'wet', precip: part(130), runoff: part(118), swe: part(20, { counted: false }), wsf: part(115) } }), null), m = mk({ missing: true }, { CGR: { series: null }, DEX: ser(99) });
+  check(/wy-dry/.test(a.wy) && />DRY<\/b><i class="mono">67%</.test(a.wy) && /precip <b class="mono">80%<\/b> · runoff <b class="mono">56%/.test(a.wy) && /snow <b class="mono">66%<\/b> of normal/.test(a.wy) &&
+    /Water year 2027/.test(a.wy) && /McKenzie: Dry 74% · precip 82% · runoff 66% · snow 73%/.test(a.wy) && /Long Tom: Below normal 76% · precip 76% · runoff 77%(\n|")/.test(a.wy) &&
+    /wy-wet/.test(b.wy) && />WET</.test(b.wy) && /Apr–Sep fcst <b class="mono">115%<\/b> of normal/.test(b.wy) && !/snow <b/.test(b.wy) && /not published yet/.test(m.wy) &&
+    /fetchJson\('data\/wetdry\/latest\.json'/.test(app) && /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css),
+    'basin balance: a water-year cell from data/wetdry/latest.json (verdict tinted dry → wet with its % of normal; precip, runoff, snow once counted, the Apr–Sep forecast once issued; each sub-basin in the hover; "not published yet" without the file)');
   check(/tdg-hi[^>]*title="Cougar tailwater TDG 112\.4% at Wed 10:15 · above the 110% standard">112\.4</.test(a.cell({ code: 'CGR' })) && !/tdg-hi/.test(a.cell({ code: 'DEX' })) && />104\.8</.test(a.cell({ code: 'DEX' })) &&
     /TDG not measured below this dam">.*—/.test(a.cell({ code: 'FAL' })) && />…</.test(b.cell({ code: 'DEX' })) && /no recent reading">.*—/.test(m.cell({ code: 'CGR' })) &&
     a.line('CGR') === 'TDG 112.4% · over 110% · 03:57' && a.line('DEX') === 'TDG 104.8% · 03:57' && a.line('FAL') === null &&
