@@ -1,7 +1,7 @@
 # Willamette Hydro MCP server (MVP)
 
 Lets an AI agent (Claude Desktop, Claude Code or any MCP client) ask Willamette Hydro about the 13 USACE Willamette
-Valley reservoirs. It runs locally over stdio from this repository and needs no hosting.
+Valley reservoirs (and the Rogue's two). It runs locally over stdio from this repository and needs no hosting.
 
 > **Provisional, not official.** Answers are public data and planning-aid arithmetic. They are not affiliated with
 > USACE, USGS or NOAA. Do not use them for safety, flood or operating decisions. Every answer carries this note,
@@ -52,6 +52,18 @@ Restart Claude Desktop after editing. To try it without a client, run
 - `HYDRO_DATA=local` reads only the checkout (offline use, tests).
 - `HYDRO_DATA_BASE=<url>/` reads from another mirror, e.g. the Pages site.
 - `get_tdg` is the only tool that calls an agency API live (USACE CWMS).
+
+## Basins
+
+Every tool takes an optional `basin`: `willamette` (default) or `rogue` (Lost Creek `LOS`, Applegate `APP`). If you
+leave it out, the basin is inferred from the project: "Lost Creek" means Rogue.
+
+On the Rogue:
+- **Work as for the Willamette:** status, governing target (the rule curve; the Rogue has no injunction / IRRM targets),
+  time to target, required outflow (with the approximate 900 / 170 cfs minimums), river gauges with NWS forecasts, and
+  alerts.
+- **Reduced:** the rain outlook gives only next 24 h / 72 h medians.
+- **Not available yet:** schedule, TDG, travel time and NWRFC inflow. These tools say so.
 
 ## Tools
 

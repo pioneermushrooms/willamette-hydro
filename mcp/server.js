@@ -28,7 +28,7 @@ async function main() {
   const source = createSource();
   const ctx = createContext(source);
   const server = new McpServer({ name: 'willamette-hydro', version: pkg.version }, {
-    instructions: 'Willamette Hydro: live status, targets, drawdown / fill arithmetic, rain outlook, river gauges, travel times and the suggested schedule for the 13 USACE Willamette Valley reservoirs (Oregon). Project codes: HCR LOP DEX FAL GPR FOS DET BCL CGR BLU FRN COT DOR. Times are given in UTC ISO and Pacific. All values are provisional and not official; say so when relaying them.'
+    instructions: 'Willamette Hydro: live status, targets, drawdown / fill arithmetic, rain outlook, river gauges, travel times and the suggested schedule for USACE reservoirs in Oregon: the 13 Willamette Valley projects (HCR LOP DEX FAL GPR FOS DET BCL CGR BLU FRN COT DOR; the default basin) and the Rogue (LOS Lost Creek, APP Applegate; pass basin: rogue or a Rogue project). Times are given in UTC ISO and Pacific. All values are provisional and not official; say so when relaying them.'
   });
   TOOLS.forEach((t) => {
     server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: zodShape(t.input) }, async (args) => {

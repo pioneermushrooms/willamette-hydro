@@ -63,39 +63,43 @@ async function nwrfcMean(ctx, code, a, b) {
 // ---- Tools ---------------------------------------------------------------------------
 
 const TOOLS = [];
-function tool(def) { TOOLS.push(def); }
+const BASIN_INPUT = { type: 'string', optional: true, enum: X.BASIN_IDS(), description: 'willamette (default) or rogue. Inferred from the project when omitted.' };
+const WHY_NOT = { get_schedule: 'the suggested schedule is built for the Willamette only', get_tdg: 'no public TDG series outside Dexter and Cougar', travel_time: 'no routing fit for this basin yet', get_inflow_forecast: 'no NWRFC inflow forecast archived for this basin yet' };
+function tool(def) { def.input = Object.assign({}, def.input, { basin: BASIN_INPUT }); TOOLS.push(def); }
 
 tool({
   name: 'list_projects',
-  title: 'List the 13 Willamette reservoirs',
-  description: 'The 13 USACE Willamette Valley projects: code, name, river, whether they store water, and which dam feeds a re-regulating dam. Use the codes with the other tools.',
+  title: 'List the reservoirs (Willamette, Rogue)',
+  description: 'The USACE projects by basin (Willamette: 13; Rogue: Lost Creek, Applegate): code, name, river, whether they store water, and which dam feeds a re-regulating dam. Use the codes with the other tools.',
   input: {},
   units: {},
   async run(a, ctx) {
     const feeds = SC.FEEDS || {};
     ctx.note({ from: 'code', url: 'js/data.js' }, 'Willamette Hydro project table (js/data.js)');
-    const list = H.projects.map((p) => ({ code: p.code, name: p.name, river: p.river, storage: !X.NO_STORAGE[p.code], reRegulating: !!X.NO_STORAGE[p.code], fedBy: feeds[p.code] || null }));
-    return { summary: list.map((p) => p.code + ' ' + p.name + ' (' + p.river + (p.fedBy ? '; re-regulates ' + p.fedBy : '') + ')').join('; '), projects: list };
+    const ids = a.basin ? [a._basin] : X.BASIN_IDS();
+    const list = [];
+    ids.forEach((b) => X.basinProjects(b).forEach((p) => list.push({ basin: b, code: p.code, name: p.name, river: p.river, storage: !X.NO_STORAGE[p.code], reRegulating: !!X.NO_STORAGE[p.code], fedBy: (b === 'willamette' && feeds[p.code]) || null, minimumReleaseCfs: p.minRelease ? p.minRelease.cfs : undefined })));
+    return { basins: ids.map((b) => ({ id: b, name: X.basinCfg(b).name, projects: X.basinProjects(b).length })), summary: list.map((p) => p.code + ' ' + p.name + ' (' + (p.basin !== 'willamette' ? p.basin + ' basin, ' : '') + p.river + (p.fedBy ? '; re-regulates ' + p.fedBy : '') + ')').join('; '), projects: list };
   }
 });
 
 tool({
   name: 'get_reservoir_status',
   title: 'Reservoir status: pool, rate, inflow / outflow / net, vs target',
-  description: 'Current pool elevation, its rate of change (ft/hr), inflow, outflow and net flow (cfs), each with its data time and staleness, plus the governing target (rule curve or the published injunction / IRRM target when lower) and the pool vs it. Omit project for all 13 dams.',
+  description: 'Current pool elevation, its rate of change (ft/hr), inflow, outflow and net flow (cfs), each with its data time and staleness, plus the governing target (rule curve or the published injunction / IRRM target when lower) and the pool vs it. Omit project for every dam in the basin.',
   input: { project: { type: 'string', optional: true, description: 'Project code or name, e.g. DET or Detroit. Omit for all dams.' } },
   units: { pool: 'ft (NGVD29 project datum)', ftHr: 'ft/hr', inflow: 'cfs', outflow: 'cfs', net: 'cfs (inflow − outflow; + = filling)', target: 'ft', storage: 'ac-ft', percentFull: '% of conservation storage (USACE teacup)' },
   async run(a, ctx) {
     const now = ctx.now();
-    const codes = a.project ? [X.project(a.project).code] : H.projects.map((p) => p.code);
+    const codes = a.project ? [X.project(a.project, a._basin).code] : X.basinProjects(a._basin).map((p) => p.code);
     const out = [];
     for (const code of codes) {
-      const d = await ctx.dam(code);
+      const d = await ctx.dam(code, a._basin);
       if (d.missing) { out.push({ code: code, error: 'Not in the live snapshot.' }); continue; }
       const T = await ctx.targets(code, now, now);
       const g = T.governing(now, d.pool), r = T.rule(now), pub = T.published(now);
       let storage = null, pct = null;
-      try { const rt = (await ctx.rating(code)).rt; storage = round(rt.stor(d.pool)); const p = H.projects.find((x) => x.code === code); const pf = H.percentFull(p, storage); pct = pf ? round(pf.pct, 1) : null; } catch (e) { /* out of table */ }
+      try { const rt = (await ctx.rating(code)).rt; storage = round(rt.stor(d.pool)); const p = X.basinProjects(a._basin).find((x) => x.code === code); const pf = H.percentFull(p, storage); pct = pf ? round(pf.pct, 1) : null; } catch (e) { /* out of table */ }
       out.push(Object.assign({}, d, {
         direction: poolDirection(d.net), storage: storage, percentFull: pct,
         target: g ? { v: round(g.v, 2), kind: g.kind, label: g.label, band: g.band || null } : null,
@@ -124,10 +128,10 @@ tool({
   },
   units: { elevations: 'ft (project datum)' },
   async run(a, ctx) {
-    const p = X.project(a.project), now = ctx.now();
+    const p = X.project(a.project, a._basin), now = ctx.now();
     let t = now;
     if (a.date) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.date); if (!m) throw new Error('date must be YYYY-MM-DD.'); t = X.ptMidnight(+m[1], +m[2], +m[3]) + 12 * HOUR; }
-    const d = await ctx.dam(p.code);
+    const d = await ctx.dam(p.code, a._basin);
     const T = await ctx.targets(p.code, t, t);
     const r = T.rule(t), pub = T.published(t), g = T.governing(t, d.pool);
     const s = await ctx.schedule();
@@ -135,7 +139,7 @@ tool({
     const sched = sp && Math.abs(t - now) < DAY ? { v: sp.target, why: sp.targetWhy, assumed: !!sp.targetAssumed, issued: s.data.issuedAt || null } : null;
     const why = g ? (g.kind === 'published' ? 'The published ' + pub.label + ' (' + num(pub.v, 1) + ' ft) is below the rule curve (' + num(r, 1) + ' ft), so it governs.' :
       g.kind === 'power-pool' ? 'Re-regulating pool: judged against its power-pool band ' + g.band.join('–') + ' ft.' :
-      pub ? 'The rule curve (' + num(r, 1) + ' ft) is at or below the published ' + pub.label + ' (' + num(pub.v, 1) + ' ft), so the rule curve governs.' : 'No published target in force; the rule curve governs.') : 'No rule curve or target available.';
+      a._basin !== 'willamette' && !pub ? 'No injunction / IRRM targets in the ' + X.basinCfg(a._basin).name + ' basin; the USACE rule curve governs.' : pub ? 'The rule curve (' + num(r, 1) + ' ft) is at or below the published ' + pub.label + ' (' + num(pub.v, 1) + ' ft), so the rule curve governs.' : 'No published target in force; the rule curve governs.') : 'No rule curve or target available.';
     return {
       summary: p.name + ' on ' + fmtPT(t).replace(/,\s*\d+:\d+.*$/, '') + ': governing target ' + (g ? num(g.v, 1) + ' ft' : 'n/a') + '. ' + why +
         (sched && sched.v != null ? ' Issued schedule target: ' + num(sched.v, 1) + ' ft (' + sched.why + (sched.assumed ? ', assumed' : '') + ').' : ''),
@@ -158,7 +162,7 @@ tool({
   },
   units: { elevations: 'ft', flows: 'cfs', storage: 'ac-ft', hours: 'h' },
   async run(a, ctx) {
-    const p = X.project(a.project), now = ctx.now(), d = await ctx.dam(p.code);
+    const p = X.project(a.project, a._basin), now = ctx.now(), d = await ctx.dam(p.code, a._basin);
     if (d.missing || d.pool == null) throw new Error('No current pool for ' + p.code + '.');
     const I = a.inflow_cfs != null ? +a.inflow_cfs : d.inflow, O = a.outflow_cfs != null ? +a.outflow_cfs : d.outflow;
     if (I == null || O == null) throw new Error('Inflow or outflow unavailable; pass inflow_cfs / outflow_cfs.');
@@ -207,7 +211,7 @@ tool({
   },
   units: { elevations: 'ft', flows: 'cfs', volume: 'ac-ft (+ = net release)', hours: 'h' },
   async run(a, ctx) {
-    const p = X.project(a.project), now = ctx.now(), d = await ctx.dam(p.code);
+    const p = X.project(a.project, a._basin), now = ctx.now(), d = await ctx.dam(p.code, a._basin);
     if (d.missing || d.pool == null) throw new Error('No current pool for ' + p.code + '.');
     const dl = X.parseWhen(a.by, a.hours, now);
     if (dl.t <= now + 0.25 * HOUR) throw new Error('The deadline must be at least 15 minutes from now.');
@@ -228,13 +232,13 @@ tool({
     const Oreq = I + conv.netFlow;
     const s = await ctx.schedule();
     const sp = s && s.data && s.data.schedule && (s.data.schedule.projects || []).find((x) => x.code === p.code);
-    const minimum = sp && sp.minimum != null ? sp.minimum : null;
+    const minimum = sp && sp.minimum != null ? sp.minimum : p.minRelease ? p.minRelease.cfs : null;
     const warnings = [];
     let reachAtZero = null;
     if (Oreq < 0) {
       try { reachAtZero = rt.elev(rt.stor(d.pool) + I * Hh * D.AF_PER_CFS_HR); } catch (e) { reachAtZero = null; }
       warnings.push('Not reachable by the deadline: even with zero outflow the pool only reaches ' + (reachAtZero != null ? num(reachAtZero, 1) + ' ft, ' + num(Et - reachAtZero, 1) + ' ft short' : 'the top of the table') + '.');
-    } else if (minimum != null && Oreq < minimum) warnings.push('Below the ' + num(minimum) + ' cfs minimum outflow (' + (sp.floorSrc || 'BiOp / WFOP') + ').');
+    } else if (minimum != null && Oreq < minimum) warnings.push('Below the ' + num(minimum) + ' cfs minimum outflow (' + (sp ? sp.floorSrc || 'BiOp / WFOP' : p.minRelease ? 'approximate: ' + p.minRelease.src : '') + ').');
     if (Oreq >= 0 && d.outflow != null && Math.abs(Oreq - d.outflow) > 1000) warnings.push('A ' + signed(Oreq - d.outflow) + ' cfs change from the current ' + num(d.outflow) + ' cfs; ramp-rate limits would slow it (see the Tools › Calculator planner).');
     return {
       summary: Oreq < 0 ? p.name + ': ' + num(Et, 1) + ' ft' + (tg.kind === 'elevation' ? '' : ' (' + tg.label + ')') + ' by ' + dl.label + ' from ' + num(d.pool, 2) + ' ft at ' + num(I) + ' cfs inflow: ' + warnings.join(' ') :
@@ -255,6 +259,13 @@ tool({
   input: { area: { type: 'string', optional: true, description: 'Project or basin name; omit for all.' } },
   units: { rain: 'in (basin average)', freezingLevel: 'ft' },
   async run(a, ctx) {
+    if (a._basin !== 'willamette') {
+      const g = await ctx.glance(a._basin), rain = g.data.rain || {}, cfg = X.basinCfg(a._basin);
+      let names = Object.keys(rain);
+      if (a.area && !a.basin) { const pr = X.project(a.area, a._basin), r = cfg.rain && cfg.rain[pr.code]; if (r) names = names.filter((n) => n === r.name); }
+      const rows = names.map((n) => ({ basin: n, models: { next24: rain[n].next24, next72: rain[n].next72 } }));
+      return { summary: cfg.name + ' basin rain forecast (snapshot ' + fmtPT(ms(g.data.generated)) + '; model median, no spread or 7-day total for this basin yet):\n' + rows.map((r) => r.basin + ': next 24 h ' + num(r.models.next24, 2) + ' in, 72 h ' + num(r.models.next72, 2) + ' in').join('\n'), generated: g.data.generated, basins: rows };
+    }
     const m = await ctx.source.get('data/weather/models.json'); ctx.note(m, 'Open-Meteo weather models (data/weather/models.json; CC BY 4.0)');
     const e = await ctx.source.tryGet('data/weather/ensemble.json'); if (e) ctx.note(e, 'Open-Meteo ensembles (data/weather/ensemble.json; CC BY 4.0)');
     let codes;
@@ -284,7 +295,7 @@ tool({
   input: {},
   units: {},
   async run(a, ctx) {
-    const g = await ctx.glance(), now = ctx.now(), al = g.data.alerts || {};
+    const g = await ctx.glance(a._basin), now = ctx.now(), al = g.data.alerts || {};
     const latest = (al.latest || []).map((x) => ({ title: x.title, at: x.at, pt: fmtPT(ms(x.at)), ageHours: X.ageH(x.at, now) }));
     return { summary: (al.active || 0) + ' active alert(s). Latest: ' + (latest.map((x) => x.title + ' (' + x.pt + ')').join('; ') || 'none') + '. NWS: ' + ((g.data.nws || []).length ? g.data.nws.map((x) => x.title || x.event || JSON.stringify(x)).join('; ') : 'no active river warnings') + '.', active: al.active || 0, latest: latest, nws: g.data.nws || [], snapshot: g.data.generated, page: X.SITE + '#/alerts' };
   }
@@ -297,8 +308,8 @@ tool({
   input: { gauge: { type: 'string', optional: true, description: 'USGS site number or name, e.g. 14191000 or Salem.' } },
   units: { flow: 'cfs', stage: 'ft', thresholds: 'ft / cfs (NWS action, minor, moderate, major)' },
   async run(a, ctx) {
-    const g = await ctx.glance(), now = ctx.now();
-    const cp = await ctx.source.tryGet('data/forecast/controlpoints.json'); if (cp) ctx.note(cp, 'NWS NWPS control-point forecasts (data/forecast/controlpoints.json)');
+    const g = await ctx.glance(a._basin), now = ctx.now();
+    const cpf = X.basinFile(a._basin, 'forecast/controlpoints.json'), cp = await ctx.source.tryGet(cpf); if (cp) ctx.note(cp, 'NWS NWPS control-point forecasts (' + cpf + ')');
     let list = g.data.gauges || [];
     if (a.gauge) { const s = String(a.gauge).toLowerCase(); list = list.filter((x) => x.id === a.gauge || String(x.name).toLowerCase().indexOf(s) >= 0); if (!list.length) throw new Error('No gauge matches "' + a.gauge + '". Gauges: ' + (g.data.gauges || []).map((x) => x.id + ' ' + x.name).join(', ')); }
     const rows = list.map((x) => {
@@ -321,6 +332,7 @@ tool({
 
 tool({
   name: 'travel_time',
+  basins: ['willamette'],
   title: 'Travel time of a release change to downstream gauges',
   description: 'When a release change at a dam arrives at each downstream gauge (hours until half of the change has arrived, and 90 %), and how much of it arrives (cfs, ft of stage where rated), from the site\'s fitted routing model (lag + linear reservoirs). Optionally a single gauge.',
   input: {
@@ -331,7 +343,7 @@ tool({
   },
   units: { time: 'h after the change starts', flow: 'cfs', stage: 'ft' },
   async run(a, ctx) {
-    const p = X.project(a.project), now = ctx.now(), RT = X.ROUTING, rp = await ctx.routing();
+    const p = X.project(a.project, a._basin), now = ctx.now(), RT = X.ROUTING, rp = await ctx.routing();
     const dq = a.change_cfs != null ? +a.change_cfs : 1000, ramp = +a.ramp_hours || 0;
     const res = RT.delta(p.code, dq, now, ramp, { hours: 168, params: rp.params, ratings: rp.ratings });
     if (!res) throw new Error('No routing for ' + p.code + '.');
@@ -353,6 +365,7 @@ tool({
 
 tool({
   name: 'get_schedule',
+  basins: ['willamette'],
   title: 'Today\'s suggested release schedule (planning aid)',
   description: 'The site\'s issued release schedule in force today: 24-h release, the target it aims for and why, the minimum flow, the pool expected at the end, and reasons. A SIMULATION / planning aid, not USACE\'s operating schedule.',
   input: { project: { type: 'string', optional: true, description: 'Project code or name; omit for all.' } },
@@ -362,7 +375,7 @@ tool({
     if (!s) throw new Error('No issued schedule found.');
     const sch = s.data.schedule || {};
     let ps = sch.projects || [];
-    if (a.project) { const c = X.project(a.project).code; ps = ps.filter((x) => x.code === c); }
+    if (a.project) { const c = X.project(a.project, a._basin).code; ps = ps.filter((x) => x.code === c); }
     const rows = ps.map((x) => ({ code: x.code, name: x.name, release24Cfs: x.release24, target: x.target, targetWhy: x.targetWhy, targetAssumed: !!x.targetAssumed, minimumCfs: x.minimum, minimumSource: x.floorSrc, poolNow: x.pool, poolEndFt: x.Efinal, reached: x.reached, status: x.status, inflowMeanCfs: x.inflowMean != null ? round(x.inflowMean) : null, inflowSource: x.inflowSrc, reasons: (x.reasons || []).slice(0, 4) }));
     return {
       summary: 'Schedule for ' + s.data.date + ' (issued ' + fmtPT(ms(s.data.issuedAt)) + '; planning aid, not USACE\'s schedule):\n' + rows.map((r) => r.name + ': release ' + num(r.release24Cfs, -1) + ' cfs, target ' + num(r.target, 1) + ' ft (' + r.targetWhy + (r.targetAssumed ? ', assumed' : '') + '), minimum ' + num(r.minimumCfs) + ' cfs, pool ' + num(r.poolNow, 1) + ' → ' + num(r.poolEndFt, 1) + ' ft').join('\n'),
@@ -373,12 +386,13 @@ tool({
 
 tool({
   name: 'get_inflow_forecast',
+  basins: ['willamette'],
   title: 'NWRFC inflow forecast for a reservoir',
   description: 'The NWS Northwest River Forecast Center inflow forecast for a reservoir: issue time, mean inflow over the next 24 / 72 h, peak and when, and the last observed values.',
   input: { project: { type: 'string', description: 'Project code or name (11 reservoirs have NWRFC forecasts; not Dexter or Big Cliff).' } },
   units: { inflow: 'cfs' },
   async run(a, ctx) {
-    const p = X.project(a.project), now = ctx.now();
+    const p = X.project(a.project, a._basin), now = ctx.now();
     const v = await ctx.source.get('data/inflow-fcst.json'); ctx.note(v, 'NWRFC reservoir inflow forecast (data/inflow-fcst.json)');
     const f = v.data.projects && v.data.projects[p.code];
     if (!f || !f.fcst || !f.fcst.length) throw new Error('No NWRFC inflow forecast for ' + p.name + '.');
@@ -394,6 +408,7 @@ tool({
 
 tool({
   name: 'get_tdg',
+  basins: ['willamette'],
   title: 'Total dissolved gas below Dexter and Cougar (live)',
   description: 'Latest total dissolved gas (% saturation) in the tailwater below Dexter and Cougar, the only Willamette projects with public TDG series, read live from USACE CWMS, with the 24-h maximum. 110 % is the Oregon / EPA reference line, not a compliance finding.',
   input: {},
@@ -418,11 +433,13 @@ tool({
 async function call(name, args, ctx) {
   const t = TOOLS.find((x) => x.name === name);
   if (!t) throw new Error('Unknown tool ' + name);
-  args = args || {};
+  args = Object.assign({}, args || {});
   Object.keys(t.input).forEach((k) => { if (!t.input[k].optional && (args[k] == null || args[k] === '')) throw new Error('Missing ' + k + '.'); });
+  args._basin = X.resolveBasin(args);
+  if (t.basins && t.basins.indexOf(args._basin) < 0) throw new Error(name + ' is not available for the ' + X.basinCfg(args._basin).name + ' basin (' + (WHY_NOT[name] || 'Willamette only') + ').');
   ctx.sources();   // reset
   const r = await t.run(args, ctx);
-  return Object.assign({ tool: name }, r, { units: t.units, asOf: new Date(ctx.now()).toISOString(), sources: ctx.sources(), provisional: X.PROVISIONAL, site: X.SITE });
+  return Object.assign({ tool: name, basin: args._basin }, r, { units: t.units, asOf: new Date(ctx.now()).toISOString(), sources: ctx.sources(), provisional: X.PROVISIONAL, site: X.SITE });
 }
 
 // MCP text content: the summary first, then the full JSON.
