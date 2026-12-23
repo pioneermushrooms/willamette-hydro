@@ -1000,7 +1000,7 @@ Each reservoir is drawn as water over the drainage shading, in both basins.
 - **Label:** % full beside the dam's code ("HCR 77%").
 - **Hover:** pool, governing target and the difference, % of conservation storage (or "below the conservation pool").
 
-The map reads `data/geo/lakes.json` / `data/rogue/geo/lakes.json` (one polygon per project, `properties.code`) from the data branch `claude/data-lakes`. Until then, the previews use **mock lakes** (the river widened above each dam) and a few raised mock pools to show the colour range.
+The outlines are real: `data/geo/lakes.json` / `data/rogue/geo/lakes.json` (USGS NHD waterbodies at their mapped pool, from claude/data-lakes). Pool readings are mocked, with a few raised to show the colour range.
 
 ![Willamette desktop](lakes-willamette-desktop.png)
 ![Willamette phone](lakes-willamette-phone.png)

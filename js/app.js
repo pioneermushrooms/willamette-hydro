@@ -862,7 +862,7 @@
   // Names for the headwater-only rivers (positions from data/geo/rivers.json labels).
   var GEO_HWNAME = { blue: 'BLUE R.', breit: 'BREITENBUSH', quartz: 'QUARTZVILLE CR.' };
   // River names: [label, lat, lon, angle°]
-  var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.80, -122.56, 37], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
+  var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.79, -122.535, 38], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
     ['N. SANTIAM', 44.825, -122.50, -4], ['S. SANTIAM', 44.50, -122.87, 52], ['SANTIAM', 44.735, -123.10, -30], ['ROW R.', 43.745, -122.99, -20], ['FALL CR.', 43.985, -122.72, -15], ['S.F. McK.', 44.00, -122.27, -80], ['M. SANTIAM', 44.475, -122.40, -15]];
   var GEO_RIVER = { mf: 'MIDDLE FORK', cf: 'COAST FORK', mck: 'McKENZIE', lt: 'LONG TOM', nsan: 'N. SANTIAM', ssan: 'S. SANTIAM', main: 'WILLAMETTE', san: 'SANTIAM', row: 'ROW R.', fall: 'FALL CR.', sfmck: 'S.F. McKENZIE', blue: 'BLUE R.', msan: 'M. SANTIAM' };
   // Another basin's labels and extra gauges (js/basin-ui.js); positions fall back to each gauge's lat / lon.
