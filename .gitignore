@@ -2,3 +2,6 @@
 # scratch output from probes and local debugging; never committed
 tmp/
 .cache/
+
+# MCP server dependencies (npm install in mcp/)
+mcp/node_modules/

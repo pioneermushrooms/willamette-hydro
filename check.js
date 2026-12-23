@@ -4295,3 +4295,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
       'gate calc: now line (as the board; "no live data" offline), Match inflow / Use current out at the current pool; the outlet-only caveat (no published powerhouse flow) in the card\'s "i" tooltip');
   }
 }
+
+// ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
+console.log('mcp');
+OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
