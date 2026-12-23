@@ -1,0 +1,15 @@
+{
+  "name": "willamette-hydro-mcp",
+  "version": "0.1.0",
+  "description": "MCP server (stdio) for Willamette Hydro: reservoir status, targets, drawdown math, rain, rivers, routing. Provisional, not official.",
+  "private": true,
+  "license": "MIT",
+  "main": "tools.js",
+  "bin": { "willamette-hydro-mcp": "server.js" },
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.0"
+  }
+}
