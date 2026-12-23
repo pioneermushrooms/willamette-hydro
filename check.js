@@ -1710,6 +1710,13 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'control-point forecasts: NWS flow steps by point id (null steps dropped; a point without flow skipped)');
 }
 
+// ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----
+{
+  const RA = require('./js/ramps.js'), pr = RA.profile('FAL', 1700, 696, Date.UTC(2024, 10, 23, 8), 24, null, 100);
+  check(pr.every((q, i) => !i || q <= pr[i - 1] + 1e-9) && Math.abs(pr[24] - 696) < 1,
+    'ramps: Fall Creek 1,700 -> 696 cfs falls steadily and stays at 696 (the daily 50 % limit never lifts the release back up: ' + pr.slice(0, 8).map(Math.round).join(' ') + ')');
+}
+
 // ---- Outcome scorecard, engine vs USACE (scripts/schedule-scorecard.js -> data/schedule/scorecard-asissued.json) ----
 {
   const f = path.join(__dirname, 'data', 'schedule', 'scorecard-asissued.json');

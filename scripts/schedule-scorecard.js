@@ -24,7 +24,7 @@ const EN = require('../js/schedule-engine.js');
 const DAY = 864e5, HOUR = 36e5;
 const OUT = path.join(__dirname, '..', 'data', 'schedule', 'scorecard-asissued.json');
 const BASE = { cadence: { days: [1, 4] }, routed: true, mainstemPriority: 'standard', protectMode: 'strict' };
-const VARIANTS = { gefs: { fcHist: 'gefs' }, perf: { perfectInflow: true } };
+const VARIANTS = { gefs: { fcHist: 'gefs' }, perf: { perfectInflow: true }, gefsop: { fcHist: 'gefs', operable: true }, perfop: { perfectInflow: true, operable: true } };
 const STORMS = [
   { id: 'dec2015', name: 'December 2015', year: 2015, from: '2015-12-01', to: '2015-12-31' },
   { id: 'feb-apr2019', name: 'February–April 2019', year: 2019, from: '2019-02-01', to: '2019-04-30' },

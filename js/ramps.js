@@ -234,7 +234,8 @@
         if (low) {
           var from = Math.max(0, h - 24), win = o.slice(from, h), hwin = hs.slice(from, h);
           if (dir === 'down') {
-            if (set.downDayFrac) nq = Math.max(nq, set.downDayFrac * Math.max.apply(null, win));
+            // The daily limit only slows a fall; it never lifts the release above where it is.
+            if (set.downDayFrac) nq = Math.max(nq, Math.min(q, set.downDayFrac * Math.max.apply(null, win)));
             if (set.downDayFt && stage) nq = Math.max(nq, Math.min(q, stage.flow(Math.max.apply(null, hwin) - set.downDayFt)));
           } else if (set.upDayFt && stage) {
             nq = Math.min(nq, Math.max(q, stage.flow(Math.min.apply(null, hwin) + set.upDayFt)));
