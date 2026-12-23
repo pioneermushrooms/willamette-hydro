@@ -23,8 +23,16 @@
       ['McKenzie', ['CGR', 'BLU'], ['VIDA', 'LEABURG', 'COBURG']], ['Long Tom', ['FRN'], []], ['Mainstem', [], ['EUGENE', 'HARRISBURG']]]],
     ['Santiam', [['North', ['DET', 'BCL'], []], ['South', ['GPR', 'FOS'], []]]]
   ];
+  // Another basin (js/basin-ui.js): one group, its rivers in config order, each with its dams and gauges.
+  if (H.basinId && H.basinId() !== 'willamette') {
+    var rivers = [];
+    H.projects.concat(H.stations).forEach(function (e) { if (rivers.indexOf(e.river) < 0) rivers.push(e.river); });
+    PICK = [[H.basinName(), rivers.map(function (rv) {
+      return [rv, H.projects.filter(function (p) { return p.river === rv; }).map(function (p) { return p.code; }), H.stations.filter(function (x) { return x.river === rv; }).map(function (x) { return x.short; })];
+    })]];
+  }
   var KEY = 'wvhd:tools-site';
-  var st = { el: null, sel: 'LOP', open: {}, in: {}, ent: {}, gq: null, gop: null, gn: 1, gmode: 'flow', gsrc: null, gkey: null, pool: null, stg: {}, saved: {} };
+  var st = { el: null, sel: H.projects[0].code, open: {}, in: {}, ent: {}, gq: null, gop: null, gn: 1, gmode: 'flow', gsrc: null, gkey: null, pool: null, stg: {}, saved: {} };
   // The pool every card uses: the one typed in the now line, else the live pool (ft) or null.
   function poolNow() { if (st.pool != null && isFinite(st.pool)) return st.pool; var v = nowVals(); return v && v.pool ? +v.pool.v.toFixed(2) : null; }
 

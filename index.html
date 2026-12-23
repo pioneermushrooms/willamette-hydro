@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Willamette">
-  <link rel="stylesheet" href="css/style.css?v=6cf22082dc">
+  <link rel="stylesheet" href="css/style.css?v=d4512d987c">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -139,7 +139,7 @@
       </div>
       <div class="panel ws-board" aria-label="Projects and gauges">
         <div class="ws-group">
-          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc" title="Pool minus what governs today: the rule curve, or the published injunction / IRRM target where that is lower (it supersedes the rule curve; marked INJ / IRRM)">vs tgt</span><span class="ws-hc" title="Pool rate of change, ft per hour: slope of the last 6 h of pool readings (+ rising, − falling)">ft/hr</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Inflow − outflow, cfs (+ filling, − drafting)">Net cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc" title="Water temperature below the dam, °F. Shaded by how far off its target.">Temp °F</span><span class="ws-hc" title="Total dissolved gas below the dam, % saturation (Dexter and Cougar only). Amber above the 110% standard.">TDG %</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
+          <div class="ws-group-head ws-hrow ws-row-res"><span></span><h2>Reservoirs</h2><span class="ws-hc">Pool ft</span><span class="ws-hc" title="Pool minus what governs today: the rule curve, or the published injunction / IRRM target where that is lower (it supersedes the rule curve; marked INJ / IRRM)">vs tgt</span><span class="ws-hc" title="Pool rate of change, ft per hour: slope of the last 6 h of pool readings (+ rising, − falling)">ft/hr</span><span class="ws-hc">In cfs</span><span class="ws-hc">Out cfs</span><span class="ws-hc" title="Inflow − outflow, cfs (+ filling, − drafting)">Net cfs</span><span class="ws-hc" title="Gage height just below the dam (USGS), ft; TW = tailwater pool elevation (Lookout Point → Dexter, Green Peter → Foster)">Gage ft</span><span class="ws-hc" title="Water temperature below the dam, °F. Shaded by how far off its target.">Temp °F</span><span class="ws-hc ws-hc-tdg" title="Total dissolved gas below the dam, % saturation (Dexter and Cougar only). Amber above the 110% standard.">TDG %</span><span class="ws-hc wc" title="Current conditions (icon) and basin rain: past 24 h → next 24 h, inches (weather model)">Rain 24 h → next</span><span class="ws-hc wc" title="Wind direction, mean speed and gusts, mph (weather model)">Wind mph</span></div>
           <ul class="ws-list" id="res-list" role="listbox" aria-label="Reservoirs"></ul>
         </div>
         <div class="ws-group">
@@ -245,67 +245,67 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/basin-pick.js?v=0"></script>
-  <script src="js/data.js?v=6cf22082dc"></script>
-  <script src="js/cite.js?v=6cf22082dc"></script>
-  <script src="js/ref.js?v=6cf22082dc"></script>
-  <script src="js/history.js?v=6cf22082dc"></script>
-  <script src="js/cwms-levels.js?v=6cf22082dc"></script>
-  <script src="js/temptargets.js?v=6cf22082dc"></script>
-  <script src="js/tempsurrogate.js?v=6cf22082dc"></script>
-  <script src="js/nwps.js?v=6cf22082dc"></script>
-  <script src="js/tdg.js?v=6cf22082dc"></script>
-  <script src="js/snotel.js?v=6cf22082dc"></script>
-  <script src="js/weather.js?v=6cf22082dc"></script>
-  <script src="js/basins/rogue.js?v=0"></script>
-  <script src="js/basin-ui.js?v=0"></script>
-  <script src="js/fcstvintage.js?v=6cf22082dc"></script>
-  <script src="js/fcstghost.js?v=6cf22082dc"></script>
-  <script src="js/hazards.js?v=6cf22082dc"></script>
-  <script src="js/outages.js?v=6cf22082dc"></script>
-  <script src="js/events.js?v=6cf22082dc"></script>
-  <script src="js/notify.js?v=6cf22082dc"></script>
-  <script src="js/teacup-core.js?v=6cf22082dc"></script>
-  <script src="js/zoom.js?v=6cf22082dc"></script>
-  <script src="js/layers.js?v=6cf22082dc"></script>
-  <script src="js/inflowfc.js?v=6cf22082dc"></script>
-  <script src="js/snowmelt.js?v=6cf22082dc"></script>
-  <script src="js/runoff.js?v=6cf22082dc"></script>
-  <script src="js/pastyears.js?v=6cf22082dc"></script>
-  <script src="js/ratings.js?v=6cf22082dc"></script>
-  <script src="js/ramps.js?v=6cf22082dc"></script>
-  <script src="js/gate-context.js?v=6cf22082dc"></script>
-  <script src="js/drawdown.js?v=6cf22082dc"></script>
-  <script src="js/poolfc.js?v=6cf22082dc"></script>
-  <script src="js/routing.js?v=6cf22082dc"></script>
-  <script src="js/whatif.js?v=6cf22082dc"></script>
-  <script src="js/travelmap.js?v=6cf22082dc"></script>
-  <script src="js/views/compare.js?v=6cf22082dc"></script>
-  <script src="js/views/calc.js?v=6cf22082dc"></script>
-  <script src="js/views/tools.js?v=6cf22082dc"></script>
-  <script src="js/schedule-core.js?v=6cf22082dc"></script>
-  <script src="js/minflows.js?v=6cf22082dc"></script>
-  <script src="js/schedule-score.js?v=6cf22082dc"></script>
-  <script src="js/schedule-engine.js?v=6cf22082dc"></script>
-  <script src="js/wateryear.js?v=6cf22082dc"></script>
-  <script src="js/schedule-inputs.js?v=6cf22082dc"></script>
-  <script src="js/views/schedule.js?v=6cf22082dc"></script>
-  <script src="js/views/scorecard.js?v=6cf22082dc"></script>
-  <script src="js/views/fish.js?v=6cf22082dc"></script>
-  <script src="js/views/weather.js?v=6cf22082dc"></script>
-  <script src="js/alerts-config.js?v=6cf22082dc"></script>
-  <script src="js/views/alerts.js?v=6cf22082dc"></script>
-  <script src="js/views/sources.js?v=6cf22082dc"></script>
-  <script src="js/views/docs.js?v=6cf22082dc"></script>
-  <script src="js/outflowcheck.js?v=6cf22082dc"></script>
-  <script src="js/outflowest.js?v=6cf22082dc"></script>
-  <script src="js/views/outflowcheck.js?v=6cf22082dc"></script>
-  <script src="js/views/glance.js?v=6cf22082dc"></script>
-  <script src="js/views/install.js?v=6cf22082dc"></script>
-  <script src="js/router.js?v=6cf22082dc"></script>
-  <script src="js/pwa.js?v=6cf22082dc"></script>
-  <script src="js/app.js?v=6cf22082dc"></script>
-  <script src="js/update-check.js?v=6cf22082dc"></script>
-  <script src="js/inflowsmooth.js?v=6cf22082dc"></script>
+  <script src="js/basin-pick.js?v=d4512d987c"></script>
+  <script src="js/data.js?v=d4512d987c"></script>
+  <script src="js/cite.js?v=d4512d987c"></script>
+  <script src="js/ref.js?v=d4512d987c"></script>
+  <script src="js/history.js?v=d4512d987c"></script>
+  <script src="js/cwms-levels.js?v=d4512d987c"></script>
+  <script src="js/temptargets.js?v=d4512d987c"></script>
+  <script src="js/tempsurrogate.js?v=d4512d987c"></script>
+  <script src="js/nwps.js?v=d4512d987c"></script>
+  <script src="js/tdg.js?v=d4512d987c"></script>
+  <script src="js/snotel.js?v=d4512d987c"></script>
+  <script src="js/weather.js?v=d4512d987c"></script>
+  <script src="js/basins/rogue.js?v=d4512d987c"></script>
+  <script src="js/basin-ui.js?v=d4512d987c"></script>
+  <script src="js/fcstvintage.js?v=d4512d987c"></script>
+  <script src="js/fcstghost.js?v=d4512d987c"></script>
+  <script src="js/hazards.js?v=d4512d987c"></script>
+  <script src="js/outages.js?v=d4512d987c"></script>
+  <script src="js/events.js?v=d4512d987c"></script>
+  <script src="js/notify.js?v=d4512d987c"></script>
+  <script src="js/teacup-core.js?v=d4512d987c"></script>
+  <script src="js/zoom.js?v=d4512d987c"></script>
+  <script src="js/layers.js?v=d4512d987c"></script>
+  <script src="js/inflowfc.js?v=d4512d987c"></script>
+  <script src="js/snowmelt.js?v=d4512d987c"></script>
+  <script src="js/runoff.js?v=d4512d987c"></script>
+  <script src="js/pastyears.js?v=d4512d987c"></script>
+  <script src="js/ratings.js?v=d4512d987c"></script>
+  <script src="js/ramps.js?v=d4512d987c"></script>
+  <script src="js/gate-context.js?v=d4512d987c"></script>
+  <script src="js/drawdown.js?v=d4512d987c"></script>
+  <script src="js/poolfc.js?v=d4512d987c"></script>
+  <script src="js/routing.js?v=d4512d987c"></script>
+  <script src="js/whatif.js?v=d4512d987c"></script>
+  <script src="js/travelmap.js?v=d4512d987c"></script>
+  <script src="js/views/compare.js?v=d4512d987c"></script>
+  <script src="js/views/calc.js?v=d4512d987c"></script>
+  <script src="js/views/tools.js?v=d4512d987c"></script>
+  <script src="js/schedule-core.js?v=d4512d987c"></script>
+  <script src="js/minflows.js?v=d4512d987c"></script>
+  <script src="js/schedule-score.js?v=d4512d987c"></script>
+  <script src="js/schedule-engine.js?v=d4512d987c"></script>
+  <script src="js/wateryear.js?v=d4512d987c"></script>
+  <script src="js/schedule-inputs.js?v=d4512d987c"></script>
+  <script src="js/views/schedule.js?v=d4512d987c"></script>
+  <script src="js/views/scorecard.js?v=d4512d987c"></script>
+  <script src="js/views/fish.js?v=d4512d987c"></script>
+  <script src="js/views/weather.js?v=d4512d987c"></script>
+  <script src="js/alerts-config.js?v=d4512d987c"></script>
+  <script src="js/views/alerts.js?v=d4512d987c"></script>
+  <script src="js/views/sources.js?v=d4512d987c"></script>
+  <script src="js/views/docs.js?v=d4512d987c"></script>
+  <script src="js/outflowcheck.js?v=d4512d987c"></script>
+  <script src="js/outflowest.js?v=d4512d987c"></script>
+  <script src="js/views/outflowcheck.js?v=d4512d987c"></script>
+  <script src="js/views/glance.js?v=d4512d987c"></script>
+  <script src="js/views/install.js?v=d4512d987c"></script>
+  <script src="js/router.js?v=d4512d987c"></script>
+  <script src="js/pwa.js?v=d4512d987c"></script>
+  <script src="js/app.js?v=d4512d987c"></script>
+  <script src="js/update-check.js?v=d4512d987c"></script>
+  <script src="js/inflowsmooth.js?v=d4512d987c"></script>
 </body>
 </html>
