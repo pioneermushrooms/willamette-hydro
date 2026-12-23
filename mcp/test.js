@@ -1,0 +1,114 @@
+'use strict';
+/*
+ * MCP tool tests against this checkout's data (no network, no npm packages): every tool returns a sane answer
+ * with units, data times, sources and the provisional note, and the drawdown answers agree with js/drawdown.js.
+ *   node mcp/test.js            standalone
+ *   node check.js               runs these too (OFFLINE_ASYNC)
+ * The clock is pinned to the snapshot's own time (data/glance.json "generated"), so staleness is deterministic.
+ */
+const path = require('path');
+const fs = require('fs');
+const T = require('./tools.js');
+const X = require('./lib/hydro.js');
+const { createSource } = require('./lib/source.js');
+
+async function run(check) {
+  const glance = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'glance.json'), 'utf8'));
+  const now = Date.parse(glance.generated);
+  const ctx = T.createContext(createSource({ mode: 'local' }), { now: now });
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const call = async (name, args) => { try { return await T.call(name, args, ctx); } catch (e) { return { error: e.message }; } };
+  const envelope = (r) => r && !r.error && typeof r.summary === 'string' && r.summary.length > 10 && /not official/.test(r.provisional) && r.units && Array.isArray(r.sources) && r.asOf === new Date(now).toISOString();
+
+  check(T.TOOLS.length === 12 && T.TOOLS.every((t) => /^[a-z_]+$/.test(t.name) && t.description.length > 40 && t.input && typeof t.run === 'function'),
+    'mcp: 12 tools, each with a name, description, input spec and run()');
+  check(T.TOOLS.every((t) => Object.keys(t.input).every((k) => ['string', 'number', 'boolean'].indexOf(t.input[k].type) >= 0 && t.input[k].description)),
+    'mcp: every input has a type and a description (server.js turns them into zod schemas)');
+
+  const lp = await call('list_projects', {});
+  check(envelope(lp) && lp.projects.length === 13 && lp.projects.filter((p) => !p.storage).map((p) => p.code).sort().join() === 'BCL,DEX' && lp.projects.find((p) => p.code === 'DEX').fedBy === 'LOP',
+    'mcp list_projects: 13 projects, Dexter and Big Cliff re-regulating, DEX fed by LOP');
+
+  const st = await call('get_reservoir_status', { project: 'Detroit' }), d = st.dams && st.dams[0];
+  check(envelope(st) && d.code === 'DET' && isNum(d.pool) && d.pool > 1100 && d.pool < 1600 && isNum(d.net) && d.net === d.inflow - d.outflow && d.poolTime.t && typeof d.poolTime.stale === 'boolean' && d.target && isNum(d.target.v) && isNum(d.vsTarget) && Math.abs(d.vsTarget - (d.pool - d.target.v)) < 0.02,
+    'mcp get_reservoir_status: Detroit pool, net = in − out, data time + staleness, governing target and pool vs it');
+  check(/^Detroit \(DET\): pool [\d,.]+ ft at .+(PST|PDT)/.test(st.summary) && st.sources.some((s) => /glance/.test(s.what)) && st.sources.some((s) => /rating/.test(s.what)),
+    'mcp get_reservoir_status: one-line summary in Pacific time; sources name the snapshot and the rating');
+  const all = await call('get_reservoir_status', {});
+  check(envelope(all) && all.dams.length === 13 && all.dams.filter((x) => !x.error).length >= 12, 'mcp get_reservoir_status: all 13 dams without a project');
+  check((await call('get_reservoir_status', { project: 'Nowhere' })).error.indexOf('Unknown project') === 0 && X.project('detroit lake').code === 'DET' && X.project('Green Peter').code === 'GPR' && X.project('fos').code === 'FOS',
+    'mcp: projects resolve by code or name (Detroit Lake, Green Peter, fos); unknown names list the choices');
+
+  const gt = await call('get_governing_target', { project: 'DET' }), gx = await call('get_governing_target', { project: 'DEX' });
+  check(envelope(gt) && isNum(gt.ruleCurve) && gt.governing && (gt.governing.kind === 'rule' || gt.governing.kind === 'published') &&
+    (gt.publishedTarget && gt.publishedTarget.v < gt.ruleCurve ? gt.governing.v === gt.publishedTarget.v : gt.governing.v === gt.ruleCurve) && gt.why.length > 20,
+    'mcp get_governing_target: the lower of rule curve and published target governs, with the reason');
+  check(envelope(gx) && gx.governing.kind === 'power-pool' && gx.governing.band.join() === '690,695', 'mcp get_governing_target: Dexter judged against its 690–695 ft power-pool band');
+  const gd = await call('get_governing_target', { project: 'FOS', date: '2027-05-15' });
+  check(envelope(gd) && isNum(gd.ruleCurve) && gd.scheduleTarget === null, 'mcp get_governing_target: a future date (rule curve repeats yearly; no schedule target off today)');
+
+  // time_to_target: an elevation target, checked against plain storage arithmetic.
+  const sd = st.dams[0], rt = (await ctx.rating('DET')).rt;
+  const tgtUp = Math.round(sd.pool) + 2, tt = await call('time_to_target', { project: 'DET', target: String(tgtUp), inflow_cfs: 3000, outflow_cfs: 1000 });
+  const expectH = (rt.stor(tgtUp) - rt.stor(sd.pool)) / (2000 * X.D.AF_PER_CFS_HR);
+  check(envelope(tt) && tt.crossing && Math.abs(tt.crossing.hours - expectH) < 1.01 && Math.abs(tt.fixedTargetEstimate.hours - expectH) < 0.06 && tt.netCfs === 2000,
+    'mcp time_to_target: 2,000 cfs net fill to pool + 2 ft takes ΔS ÷ (net × 0.0826) hours (' + (tt.crossing ? tt.crossing.hours : '?') + ' vs ' + expectH.toFixed(1) + ')');
+  const away = await call('time_to_target', { project: 'DET', target: String(tgtUp), inflow_cfs: 1000, outflow_cfs: 3000, horizon_days: 5 });
+  check(envelope(away) && away.crossing === null && away.fixedTargetEstimate.hours === null && /away from/.test(away.summary), 'mcp time_to_target: flows moving the pool away from the target say so');
+  const tg = await call('time_to_target', { project: 'LOP' });
+  check(envelope(tg) && tg.target.kind === 'governing' && isNum(tg.target.nowFt), 'mcp time_to_target: defaults to the governing target and the reported flows');
+
+  // required_outflow: agrees with js/drawdown.js convert (Calculator 1).
+  const ro = await call('required_outflow', { project: 'DET', target: String(Math.round(sd.pool) - 5), hours: 48, inflow_cfs: 2000 });
+  const net = (rt.stor(sd.pool) - rt.stor(Math.round(sd.pool) - 5)) * 43560 / (48 * 3600);
+  check(envelope(ro) && Math.abs(ro.requiredNetReleaseCfs - net) <= 1 && Math.abs(ro.requiredOutflowCfs - (2000 + net)) <= 1 && ro.steps.length >= 2 && ro.deadline.hours === 48,
+    'mcp required_outflow: outflow = inflow + Δstorage × 43,560 ÷ (h × 3,600), as the calculator (' + ro.requiredOutflowCfs + ' cfs)');
+  const ri = await call('required_outflow', { project: 'DET', target: String(Math.round(sd.pool) + 30), hours: 6, inflow_cfs: 500 });
+  check(envelope(ri) && ri.requiredOutflowCfs < 0 && /Not reachable/.test(ri.warnings.join(' ')), 'mcp required_outflow: a fill out of reach even at zero outflow is flagged');
+  const rn = await call('required_outflow', { project: 'HCR', by: 'tomorrow', inflow_source: 'nwrfc' });
+  check(rn.error ? /NWRFC/.test(rn.error) : envelope(rn) && /NWRFC/.test(rn.inflowFrom) && rn.deadline.hours > 24 && rn.deadline.hours <= 48,
+    'mcp required_outflow: by "tomorrow" = end of tomorrow Pacific; NWRFC mean inflow over the window');
+  const dl = X.parseWhen('2026-12-24', null, Date.UTC(2026, 11, 23, 12));
+  check(dl.t === Date.UTC(2026, 11, 25, 8) && X.parseWhen(null, 12, 0).t === 12 * 3600e3 && X.ptMidnight(2026, 7, 4) === Date.UTC(2026, 6, 4, 7),
+    'mcp: a bare date means the end of that day, 24:00 Pacific (PST and PDT)');
+
+  const rain = await call('get_rain_outlook', { area: 'North Santiam' }), rall = await call('get_rain_outlook', {});
+  const rb = rain.basins && rain.basins[0];
+  check(envelope(rain) && rb.code === 'DET' && isNum(rb.models.next24) && isNum(rb.models.next72) && rb.models.next72 >= rb.models.next24 && (!rb.ensemble || rb.ensemble.next72.p10 <= rb.ensemble.next72.p90) && /CC BY/.test(rain.sources.map((s) => s.what).join()),
+    'mcp get_rain_outlook: North Santiam 24 h ≤ 72 h, ensemble p10 ≤ p90, Open-Meteo credited');
+  check(envelope(rall) && rall.basins.length >= 6 && (await call('get_rain_outlook', { area: 'Cougar' })).basins[0].code === 'CGR', 'mcp get_rain_outlook: all basins, or one by dam name');
+
+  const al = await call('get_alerts', {});
+  check(envelope(al) && isNum(al.active) && Array.isArray(al.latest), 'mcp get_alerts: count and latest alerts');
+
+  const rv = await call('get_river_conditions', { gauge: 'Salem' });
+  check(envelope(rv) && rv.gauges.length === 1 && rv.gauges[0].id === '14191000' && isNum(rv.gauges[0].flowCfs) && (!rv.gauges[0].forecast || Date.parse(rv.gauges[0].forecast.peakAt) >= now - 3600e3),
+    'mcp get_river_conditions: Salem flow / stage; the forecast peak is never in the past');
+
+  const tr = await call('travel_time', { project: 'DET', gauge: 'Salem' }), tl = await call('travel_time', { project: 'LOP' });
+  check(envelope(tr) && tr.gauges.length === 1 && tr.gauges[0].halfArrivesH > 12 && tr.gauges[0].halfArrivesH < 72 && Math.abs(tr.gauges[0].arrivingCfs - 1000) < 100,
+    'mcp travel_time: Detroit → Salem half arrives in 12–72 h, ~all of +1,000 cfs arrives (' + (tr.gauges ? tr.gauges[0].halfArrivesH : '?') + ' h)');
+  check(envelope(tl) && tl.gauges.length >= 4 && tl.gauges.every((g, i, a) => !i || g.halfArrivesH >= a[i - 1].halfArrivesH) && tl.gauges[0].name.indexOf('Jasper') >= 0,
+    'mcp travel_time: Lookout Point reaches Jasper first, then the mainstem in order');
+
+  const sc = await call('get_schedule', { project: 'GPR' });
+  check(envelope(sc) && sc.projects.length === 1 && isNum(sc.projects[0].release24Cfs) && /planning aid/.test(sc.summary), 'mcp get_schedule: the issued schedule, labelled a planning aid');
+
+  const inf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'inflow-fcst.json'), 'utf8')).projects || {};
+  const withFc = Object.keys(inf).find((c) => inf[c].fcst && inf[c].fcst.length > 4);
+  const fc = withFc ? await call('get_inflow_forecast', { project: withFc }) : null, fx = await call('get_inflow_forecast', { project: 'BCL' });
+  check((!withFc || (envelope(fc) && fc.forecast.length > 4 && isNum(fc.peak.cfs))) && fx.error && /No NWRFC/.test(fx.error), 'mcp get_inflow_forecast: a reservoir\'s NWRFC forecast (' + withFc + '); Big Cliff has none');
+
+  check(typeof T.asText(lp) === 'string' && T.asText(lp).indexOf('```json') > 0 && T.asText(lp).indexOf('not official') > 0, 'mcp: text content = summary, provisional note, then the JSON');
+  check(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf('claude mcp add') >= 0, 'mcp: README has the claude mcp add setup');
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+  let pass = 0, fail = 0;
+  run((c, m) => { if (c) pass++; else { fail++; console.error('  FAIL ' + m); } }).then(() => {
+    console.log(pass + ' passed, ' + fail + ' failed');
+    process.exit(fail ? 1 : 0);
+  }, (e) => { console.error(e); process.exit(1); });
+}

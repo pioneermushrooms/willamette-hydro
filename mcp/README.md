@@ -1,0 +1,101 @@
+# Willamette Hydro MCP server (MVP)
+
+Lets an AI agent (Claude Desktop, Claude Code or any MCP client) ask Willamette Hydro about the 13 USACE Willamette
+Valley reservoirs. It runs locally over stdio from this repository and needs no hosting.
+
+> **Provisional, not official.** Answers are public data and planning-aid arithmetic. They are not affiliated with
+> USACE, USGS or NOAA. Do not use them for safety, flood or operating decisions. Every answer carries this note,
+> plus its units, data times and sources.
+
+## Setup
+
+You need Node 18 or newer and a clone of this repository. The server reuses the site's own modules in `js/`, so it
+must run from a clone.
+
+```sh
+git clone https://github.com/pioneermushrooms/willamette-hydro.git
+cd willamette-hydro/mcp
+npm install
+node test.js          # optional: should end "N passed, 0 failed"
+```
+
+**Claude Code:**
+
+```sh
+claude mcp add willamette-hydro -- node /absolute/path/to/willamette-hydro/mcp/server.js
+```
+
+**Claude Desktop:** in `claude_desktop_config.json` (Settings › Developer › Edit config), add:
+
+```json
+{
+  "mcpServers": {
+    "willamette-hydro": {
+      "command": "node",
+      "args": ["/absolute/path/to/willamette-hydro/mcp/server.js"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop after editing. To try it without a client, run
+`npx @modelcontextprotocol/inspector node mcp/server.js`.
+
+### Where the data comes from
+- By default, live outputs are read from the files the site's GitHub Actions commit to `main`:
+  - `data/glance.json`, every ~15 min;
+  - schedule, weather, NWS and NWRFC forecasts;
+  - ratings, rule curves and levels.
+
+  They are read through `raw.githubusercontent.com`, so they are as fresh as the site.
+- If GitHub can't be reached, the server falls back to this checkout's copy and the answer says so.
+- `HYDRO_DATA=local` reads only the checkout (offline use, tests).
+- `HYDRO_DATA_BASE=<url>/` reads from another mirror, e.g. the Pages site.
+- `get_tdg` is the only tool that calls an agency API live (USACE CWMS).
+
+## Tools
+
+| Tool | Answers | Built on |
+|---|---|---|
+| `get_reservoir_status` | Pool, ft/hr, inflow / outflow / net cfs, each with its time and a stale flag, plus the governing target and pool vs it. All dams if no project | glance.json, CWMS rating, rule curve + levels |
+| `time_to_target` | "At current flows, when do we reach the rule curve / target / 1450 ft?" | `js/drawdown.js` whatIf (the calculator's method), following a moving rule curve |
+| `required_outflow` | "What outflow gets us to the rule curve (or X ft) by tomorrow / a date?" Current or NWRFC inflow | `js/drawdown.js` convert (Calculator 1) |
+| `get_governing_target` | Rule curve, published injunction / IRRM target, which governs and why; the schedule's target | `js/layers.js`, `js/cwms-levels.js`, `js/schedule-core.js` |
+| `get_rain_outlook` | Basin rain, next 24 h / 72 h / 7 d: model median + spread, ensemble p10–p90, chance ≥ 1 in | data/weather (Open-Meteo, CC BY 4.0) |
+| `get_river_conditions` | Gauge flow, stage, NWS level, NWS forecast peak and time | glance.json, NWPS control points |
+| `travel_time` | When a release change reaches each downstream gauge, and how much arrives | `js/routing.js` delta (fitted routing) |
+| `get_schedule` | Today's suggested release schedule (planning aid, not USACE's) | data/schedule/latest.json |
+| `get_inflow_forecast` | NWRFC reservoir inflow forecast: 24 / 72 h means, peak | data/inflow-fcst.json |
+| `get_alerts` | Active alert count, latest alerts, NWS river warnings | glance.json |
+| `get_tdg` | Total dissolved gas below Dexter and Cougar (live CWMS) | `js/tdg.js` |
+| `list_projects` | The 13 projects and their codes | `js/data.js` |
+
+Projects can be given by code (`DET`) or name (`Detroit`, `Detroit Lake`). Times come back as UTC ISO plus
+Pacific text.
+
+## Example prompts
+
+- "What's the net cfs and rate of change at Detroit right now?"
+- "At the current flows, when will Lookout Point reach its rule curve?"
+- "What outflow does Green Peter need to reach 900 ft by Friday at noon?"
+- "What flow gets Hills Creek to the rule curve by tomorrow, using the NWRFC inflow forecast?"
+- "How much rain is expected in the North Santiam over the next 3 days, and do the models agree?"
+- "If Detroit raises its release by 2,000 cfs now, when does it reach Salem, and by how much?"
+- "Which dams are furthest below their governing target, and why is that the target?"
+- "Is anything near flood stage? Show the NWS forecast peaks."
+
+## Limits (MVP)
+- `required_outflow` gives a constant outflow and does not apply ramp-rate limits. For a ramp-limited plan, use the
+  site's Tools › Calculator planner.
+- Inflow and outflow are the latest reported values. USACE's computed inflow is a 6-hour average and is flagged stale
+  after 8 h; pool and outflow are flagged after 3 h.
+- Water temperature is not exposed yet.
+
+## Code layout (for a later Worker)
+- `tools.js`: transport-agnostic tool list (plain input specs; no npm dependencies).
+- `lib/hydro.js`: wires the repo modules.
+- `lib/source.js`: data access; the reader is injectable.
+- `server.js`: the only file that uses the MCP SDK (stdio).
+
+A Cloudflare Worker would import `tools.js`, give `createSource` a fetch-only reader, and register the same tools
+over streamable HTTP.
