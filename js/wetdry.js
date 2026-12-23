@@ -2,7 +2,7 @@
  * Wet or dry year (not the conservation-season designation, which is js/wateryear.js): water-year-to-date (from Oct 1) vs normal, per sub-basin and basin-wide.
  *   precip  basin precipitation (Open-Meteo ERA5 archive at js/weather.js basin points) vs its WY1991–2020 mean to date
  *   runoff  inflow volume to date at unregulated gauges above the reservoirs (USGS daily means; NRCS reservoir-inflow
- *           records for Fall Creek, Cottage Grove, Dorena, Fern Ridge) vs the WY1991–2020 mean to date
+ *           records for Fall Creek, Cottage Grove, Dorena) vs the WY1991–2020 mean to date
  *   swe     SNOTEL snow water equivalent today vs the NRCS 1991–2020 median for the day (only once the median is ≥ 2 in)
  *   wsf     NRCS water supply forecast, Apr–Sep volume at 50 % exceedance vs its normal (issued Jan–Jun)
  * The verdict averages the parts that are available. Built by scripts/wetdry.js -> data/wetdry/latest.json.
@@ -34,7 +34,7 @@
       snotel: ['719:OR:SNTL', '619:OR:SNTL', '1166:OR:SNTL', '733:OR:SNTL', '526:OR:SNTL'],
       wsf: ['14162500:OR:USGS', '14159500:OR:USGS', '14158850:OR:USGS', '14162200:OR:USGS'] },
     { code: 'LT', name: 'Long Tom', area: 252, projects: ['FRN'],
-      runoff: [{ id: '14169000', src: 'awdb', name: 'Fern Ridge Lake inflow' }], snotel: [], wsf: [] },
+      runoff: [{ id: '14166500', src: 'usgs', name: 'Long Tom near Noti' }], snotel: [], wsf: [] },
     { code: 'SAN', name: 'Santiam', area: 945, projects: ['DET', 'BCL', 'GPR', 'FOS'],
       runoff: [{ id: '14178000', src: 'usgs', name: 'North Santiam below Boulder Creek' }, { id: '14179000', src: 'usgs', name: 'Breitenbush River' },
         { id: '14185900', src: 'usgs', name: 'Quartzville Creek' }, { id: '14185000', src: 'usgs', name: 'South Santiam below Cascadia' }],

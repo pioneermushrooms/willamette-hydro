@@ -57,13 +57,19 @@ async function flow(g, from, to) {
   return m;
 }
 
-async function buildNormals() {
-  const from = WD.wyStart(WD.NORMAL_WYS[0]), to = WD.NORMAL_WYS[1] + '-09-30', out = { period: 'WY' + WD.NORMAL_WYS[0] + '–' + WD.NORMAL_WYS[1], built: new Date().toISOString(), precip: {}, runoff: {} };
+// Normals: everything (missing file or --normals), else only what the file lacks (a gauge or sub-basin added later).
+async function buildNormals(old) {
+  const from = WD.wyStart(WD.NORMAL_WYS[0]), to = WD.NORMAL_WYS[1] + '-09-30';
+  const out = old || { period: 'WY' + WD.NORMAL_WYS[0] + '–' + WD.NORMAL_WYS[1], built: new Date().toISOString(), precip: {}, runoff: {} };
+  let changed = !old;
   for (const s of WD.SUBS) {
-    const maps = await precip(points(s), from, to);
-    out.precip[s.code] = WD.normalCurve(WD.meanByDay(maps), 'zero');
-    console.log('normals precip', s.code, 'Oct–Sep mean', out.precip[s.code][364], 'in');
-    for (const g of s.runoff) {
+    if (!out.precip[s.code]) {
+      const maps = await precip(points(s), from, to);
+      out.precip[s.code] = WD.normalCurve(WD.meanByDay(maps), 'zero'); changed = true;
+      console.log('normals precip', s.code, 'Oct–Sep mean', out.precip[s.code][364], 'in');
+    }
+    for (const g of s.runoff.filter((x) => !(x.id in out.runoff))) {
+      changed = true;
       try {
         const c = WD.normalCurve(await flow(g, from, to), 'prev');
         out.runoff[g.id] = c[364] != null ? c : null;
@@ -71,8 +77,10 @@ async function buildNormals() {
       } catch (e) { out.runoff[g.id] = null; console.log('normals runoff', g.id, 'failed', e.message); }
     }
   }
-  fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(NORMALS, JSON.stringify(out) + '\n');
+  // Gauges no longer used are dropped.
+  const ids = [].concat.apply([], WD.SUBS.map((s) => s.runoff.map((g) => g.id)));
+  Object.keys(out.runoff).forEach((id) => { if (ids.indexOf(id) < 0) { delete out.runoff[id]; changed = true; } });
+  if (changed) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(NORMALS, JSON.stringify(out) + '\n'); }
   return out;
 }
 
@@ -84,7 +92,7 @@ async function snow(triplets, today) {
     return v ? { triplet: st.stationTriplet, swe: v.value, median: v.median != null ? v.median : null, date: v.date.slice(0, 10) } : { triplet: st.stationTriplet, swe: null, median: null };
   });
 }
-// Latest NRCS forecast this water year: SRVO, Apr–Sep, 50 % exceedance (falls back to the longest period issued).
+// Latest NRCS forecast this water year: SRVO to Sep 30 at 50 % exceedance, from the newest issue (Apr–Sep when it has it).
 async function forecasts(triplets, wy) {
   if (!triplets.length) return [];
   const j = await getJson(AWDB + 'forecasts?stationTriplets=' + triplets.join(',') + '&elementCodes=SRVO&beginPublicationDate=' + WD.wyStart(wy) + '&endPublicationDate=' + wy + '-09-30');
@@ -99,7 +107,7 @@ async function forecasts(triplets, wy) {
 async function main() {
   let normals = null;
   try { normals = JSON.parse(fs.readFileSync(NORMALS, 'utf8')); } catch (e) { /* build below */ }
-  if (!normals || process.argv.includes('--normals')) normals = await buildNormals();
+  normals = await buildNormals(process.argv.includes('--normals') ? null : normals);
   const now = Date.now(), today = pacToday(now), yesterday = addDays(today, -1), wy = WD.wyOf(yesterday), from = WD.wyStart(wy);
   const subs = [], allGauges = [], allSnow = [];
   for (const s of WD.SUBS) {
