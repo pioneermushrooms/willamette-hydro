@@ -1710,6 +1710,22 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'control-point forecasts: NWS flow steps by point id (null steps dropped; a point without flow skipped)');
 }
 
+// ---- Operable mode (js/schedule-engine.js operableProfile, js/operability.js) ----
+{
+  const EN = require('./js/schedule-engine.js'), OP = require('./js/operability.js'), t0 = Date.UTC(2026, 6, 10, 7);
+  const rat = { xs: [700, 1100], ys: [0, 800000] };
+  const mk = (op) => EN.build({ t0, hours: 168, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {}, operable: op,
+    projects: { GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 1005, t: t0 }, Q0: 1234, inflowMean: 2600, fc: null, ruleNow: 1000, ruleEnd: 995, pubEnd: null, hist: null } } }).projects[0];
+  const a = mk(true), b = mk(false);
+  const starts = []; for (let h = 1; h < a.profile.length; h++) if (Math.abs(a.profile[h] - a.profile[h - 1]) > 1 && Math.abs(a.profile[h - 1] - a.profile[h - 2 < 0 ? 0 : h - 2]) <= 1) starts.push(OP.localHour(t0 + h * 3600e3));
+  const sc = OP.score('GPR', a.profile.map((q, h) => t0 + h * 3600e3), a.profile, { raw: true });
+  check(starts.length && starts.every((h) => OP.DECIDE_H.indexOf(h) >= 0) && sc.reversals === 0 && sc.shortHolds === 0 && sc.offStep === 0 && a.profile.every((q) => q <= OP.CAPACITY.GPR) && b.profile.length === a.profile.length,
+    'operable mode: changes start only at 08:00 / 16:00, levels on the step grid, held ≥ 8 h, no reversals, within capacity (' + starts.length + ' changes in a week)');
+  const IN = require('./js/schedule-inputs.js');
+  check(typeof IN.gather === 'function' && /operable: env\.operable === undefined/.test(fs.readFileSync(path.join(__dirname, 'js', 'schedule-inputs.js'), 'utf8')) && /operable: true/.test(fs.readFileSync(path.join(__dirname, 'scripts', 'schedule.js'), 'utf8')),
+    'operable mode is the default for the live schedule (scripts/schedule.js, the Schedule tab; Unconstrained kept for research)');
+}
+
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----
 {
   const RA = require('./js/ramps.js'), pr = RA.profile('FAL', 1700, 696, Date.UTC(2024, 10, 23, 8), 24, null, 100);
@@ -3604,7 +3620,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Schedule tab: Salem / Albany routed means, supplying dams, explore (basin-wide schedule) ----
 {
   const sv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'schedule.js'), 'utf8'), IN = require('./js/schedule-inputs.js');
-  check(/routed: true, mainstemPriority: 'standard', protectMode: 'strict' \};/.test(sv) && IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' &&
+  check(/routed: true, mainstemPriority: 'standard', protectMode: 'strict'(, operable: 'on')? \};/.test(sv) && IN.MAINSTEM.DEFAULTS.mainstemPriority === 'standard' && IN.MAINSTEM.DEFAULTS.protectMode === 'strict' &&
     /h \+= mainstemHTML\(b, key\);/.test(sv) && /x\.routed\.slice\(0, 4\)/.test(sv) && />For the ' \+ esc\(g\.k\) \+ ':</.test(sv) && /data-cfg="mainstemPriority"/.test(sv) && /data-cfg="protectMode"/.test(sv) && /data-sc2="explore"/.test(sv) &&
     /Exploration: /.test(sv) && /Not the issued schedule\./.test(sv) && /sup\.slice\(\)\.sort\(function \(a, c\) \{ return \(c\.cfs \|\| 0\) - \(a\.cfs \|\| 0\); \}\)/.test(sv) && /class="sc3-exl">Explore</.test(sv) && /\.sc3-explore select \{[^}]*height: 28px; min-height: 0/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')) && /set\.priority === D\.mainstemPriority && set\.protect === D\.protectMode/.test(sv),
     'schedule tab: Salem / Albany routed daily means vs the minimum (low days amber), the dams supplying a shortfall grouped by what it is for, largest cfs first, with each one\'s reason, an Explore control (priority + Lookout Point mode, default standard + strict) that re-runs live, results with other settings labelled an exploration');

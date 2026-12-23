@@ -35,6 +35,21 @@
   // up to ~7 h old at the top of a 6-h block.
   var STALE_H = 3, STALE_IN_H = 8, AF = 3600 / 43560;
   function meanOver(s, a, b) { if (!s || !s.t) return null; var sum = 0, k = 0; for (var i = 0; i < s.t.length; i++) if (s.t[i] >= a && s.t[i] < b && s.v[i] != null) { sum += s.v[i]; k++; } return k ? sum / k : null; }
+  // Each project's last release change before t0 (operable mode: the hold / no-reversal rules carry across issues):
+  // the latest hour whose release differs from the hour before by ≥ max(50 cfs, 5 %), from the release record.
+  function lastChanges(projects, t0) {
+    var o = {};
+    Object.keys(projects).forEach(function (c) {
+      var s = projects[c].outHist; if (!s || !s.t || s.t.length < 2) return;
+      for (var i = s.t.length - 1; i > 0; i--) {
+        if (s.t[i] > t0 || s.v[i] == null || s.v[i - 1] == null) continue;
+        if (t0 - s.t[i] > 3 * 24 * 3600e3) break;
+        var a = s.v[i - 1], b = s.v[i];
+        if (Math.abs(b - a) >= Math.max(50, 0.05 * Math.max(a, b))) { o[c] = { t: s.t[i], dir: b > a ? 1 : -1 }; break; }
+      }
+    });
+    return o;
+  }
   // data/forecast/controlpoints.json -> { pointId: { t, q (cfs), issued } } (flow steps with a value only).
   function cpForecasts(doc) {
     var out = {};
@@ -204,7 +219,7 @@
       });
       // Routed mainstem: load js/routing.js parameters first where they are not yet (browser).
       var routeP = env.routed && H.routing && H.routing.getParams && !H.routing.getParams() && H.routing.load ? H.routing.load().then(null, function () { return null; }) : Promise.resolve();
-      return Promise.all([rainInflow(projects), routeP]).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, protectMode: env.protectMode || null, projects: projects, gauges: res[1] }; });
+      return Promise.all([rainInflow(projects), routeP]).then(function () { return { t0: t0, hours: env.hours, mode: env.mode || 'limit', ramp: env.ramp || 100, ramps: env.ramps || 'rules', tier: env.tier && env.tier !== 'auto' ? env.tier : res.wy ? res.wy.tier : 'mid', waterYear: res.wy || null, bounds: env.bounds || 'flag', prev: env.prev || null, deadband: env.deadband, routed: !!env.routed, mainstemPriority: env.mainstemPriority || null, protectMode: env.protectMode || null, operable: env.operable === undefined || env.operable === true || env.operable === 'on', lastChange: lastChanges(projects, t0), projects: projects, gauges: res[1] }; });
     });
     // Inflow forecast for the storage projects from the pool-forecast model (js/poolfc.js inflowSeries: NWRFC where its
     // case is switched on, else recession + forecast rain + melt), from 10 days of basin rain plus the forecast
