@@ -3155,6 +3155,43 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   }
 }
 
+// ---- Forecast vs reality log (js/fcstlog.js, scripts/fcst-log.js -> data/fcst-log/) ----
+{
+  const F = require('./js/fcstlog.js'), L = require('./scripts/fcst-log.js'), HR = 3600e3, B6 = 6 * HR, s0 = Date.UTC(2026, 11, 20, 0);
+  const bl = F.blocks(new Array(30).fill(0.1), s0 - 2 * HR, 4, 'sum');
+  check(bl.start === s0 && bl.v.join() === '0.6,0.6,0.6,0.6' && F.medianBlocks({ a: [1, 0], b: [3, 0], c: [2, 5] }).join() === '2,0' &&
+    F.cumBlocks([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2], s0, s0, 2).join() === '0.6,0.6' && F.blockStart(s0 + 7 * HR) === s0 + B6,
+    'forecast log: 6-h blocks on UTC 00/06/12/18 (whole blocks only), the models\' median block by block, ensemble percentile curves differenced on the same blocks');
+  const run = { cycle: s0 - HR, start: s0, v: new Array(12).fill(0.3) }, obs = { start: s0 - B6, v: [0].concat(new Array(12).fill(0.05)) };
+  const vr = F.verifyRain([run], obs), wet = F.verifyRain([{ cycle: 1, start: s0, v: new Array(12).fill(0) }], { start: s0, v: new Array(12).fill(0.3) });
+  check(vr.leads[24].n === 1 && vr.leads[24].fcst === 1.2 && vr.leads[24].obs === 0.2 && vr.leads[24].bias === 6 && vr.leads[72].mae === 1 && vr.busts.length === 1 && vr.busts[0].fcst === 1.2 &&
+    wet.misses.length === 1 && wet.busts.length === 0 && F.verifyRain([run], { start: s0, v: [0.1] }).leads[24].n === 0,
+    'forecast log: rain verified on lead windows (24 h = blocks 0–3, 48 h, 72 h) against the observed blocks: totals, bias (forecast / observed), mean abs. error; busts (≥ 1 in forecast, ≤ 0.4 in observed) and misses; windows with a missing block skipped');
+  const iss = [{ issued: s0, t: [s0 + 24 * HR, s0 + 48 * HR, s0 + 72 * HR], v: [1100, 1000, 900] }], fo = { start: s0, v: new Array(16).fill(1000) };
+  const vf = F.verifyFlow(iss, fo), bm = L.blockMeans([s0 + HR, s0 + 2 * HR, s0 + 3 * HR, s0 + 7 * HR], [100, 200, 300, 400], s0, s0 + 12 * HR);
+  check(vf[24].bias === 1.1 && vf[24].mape === 0.1 && vf[48].bias === 1 && vf[72].mape === 0.1 && vf[72].n === 1 && bm.v.join() === '200,' && bm.start === s0,
+    'forecast log: inflow / river flow forecasts verified at the step nearest issue + lead against the observed 6-h mean (bias, mean abs. % error); readings → 6-h means (≥ 3 hours covered)');
+  const recs = L.rainRecords('willamette', { latestRun: 5, generated: '2026-12-20T00:00:00Z', basins: { HCR: { blocks: { start: s0, models: { a: [1, 2], b: [3, 4] } } } } }, null);
+  const pr = L.poolRecords({ issuedAt: '2026-12-20T08:00:00Z', schedule: { t0: s0, projects: [{ code: 'HCR', expect: { E: [1, 2], O: [3, 4] }, inflowMean: 1234.5, inflowSrc: 'NWRFC forecast' }, { code: 'DEX' }] } });
+  check(recs.length === 1 && recs[0].med.join() === '2,3' && recs[0].cycle === 5 && recs[0].ens === null && pr.length === 1 && pr[0].c === 'HCR' && pr[0].inflowMean === 1235 && pr[0].issued === Date.parse('2026-12-20T08:00:00Z') &&
+    pr[0].target === null && pr[0].inflow72 === null && L.poolRecords({ issuedAt: '2026-12-20T08:00:00Z', schedule: { t0: s0, projects: [{ code: 'X', expect: { E: [1] }, target: 1500, targetWhy: 'rule', release24: 900, inflow72: 1200, release72: 950 }] } })[0].release72 === 950 &&
+    F.cycleAt([{ cycle: 10, at: 100 }, { cycle: 20, at: 200 }, { cycle: 30, at: 300 }], 250) === 20 && F.cycleAt([{ cycle: 10, at: 100 }], 50) === null,
+    'forecast log: a rain record per area and model cycle (models\' median blocks, ensemble percentiles when there are any); our schedule\'s pool / outflow forecast, target and the inflow / release it assumed per dam and issue (newer engine fields optional); a rain fetch time maps to the model cycle logged then');
+  const wx = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8'), al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), fl = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'fcst-log.yml'), 'utf8');
+  check(/fcst-log\.js rain/.test(wx) && /git add [^\n]*data\/fcst-log/.test(wx) && /fcst-log\.js nwps/.test(al) && /git add data\/alerts\/state\.json [^\n]*data\/fcst-log/.test(al) && /cron:/.test(fl) && /fcst-log\.js daily/.test(fl) && !/push:/.test(fl),
+    'forecast log: rain logged after every weather run, NWPS after every alerts run, observations and verification daily; all committed under data/fcst-log');
+  const rl = L.readLines('rain', '2026-12'), nl = L.readLines('nwps', '2026-12'), pl = L.readLines('pool', '2026-12');
+  const key = (r) => r.b + '|' + r.c + '|' + r.cycle;
+  check(rl.length >= 13 && new Set(rl.map(key)).size === rl.length && rl.every((r) => r.med.length === 28 && r.start % B6 === 0) && rl.some((r) => r.b === 'rogue') && rl.some((r) => r.ens && r.ens.p90) &&
+    nl.length >= 15 && nl.some((r) => r.b === 'rogue') && new Set(nl.map((r) => r.b + r.site + r.issued)).size === nl.length && pl.length >= 13 && pl.every((r) => r.E.length >= 24),
+    'forecast log data: rain runs per area (both basins, 28 six-hour blocks, ensemble percentiles for the Willamette), NWPS issuances per control point, schedule forecasts per dam; no duplicates');
+  const vj = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'fcst-log', 'verify.json'), 'utf8'));
+  check(Object.keys(vj).join() === 'generated,window,leads,bust,miss,rain,inflow,flow' && Object.keys(vj.rain).join() === 'willamette,rogue' && Object.keys(vj.rain.willamette).length === 13 &&
+    Object.values(vj.rain.willamette).every((x) => x.leads[24] && Array.isArray(x.busts)) && Object.keys(vj.inflow).length === 11 && Object.keys(vj.flow.willamette).length === 8 &&
+    !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'fcst-bootstrap.yml')),
+    'forecast log: verify.json per basin — rain per area by lead, NWRFC inflow for the 11 storage dams, NWPS flow per control point');
+}
+
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
 {
   const WD = require('./js/wetdry.js'), W = require('./js/weather.js'), H = require('./js/data.js'), G = require('./scripts/glance.js');
