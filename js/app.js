@@ -601,10 +601,9 @@
         '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono' + (stNew != null && isStale(stNew) ? ' is-stale' : '') + '">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (stNew != null ? ageChip(stNew, true) : '') + '</div>' +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
-      wyCell() +
       rainCol() +
         '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
-          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' + tdgCell() + '</div>' +
+          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' + wyCell() + '</div>' +
       (movers ? '<div class="bal-movers">' + movers + '</div>' : '') +
       '</div>');
   }
@@ -629,21 +628,6 @@
       '<div class="bal-s">precip <b class="mono">' + pctTxt(b.precipPct) + '</b> · snow <b class="mono">' + pctTxt(b.swePct) + '</b></div>' +
       '<div class="bal-s">inflow <b class="mono">' + pctTxt(b.inflowPct) + '</b> of avg</div></div>';
   }
-  // ---- Total dissolved gas below the dams (js/tdg.js: Dexter, Cougar tailwaters): the highest latest reading vs the
-  // 110 % standard (a reference line, not a compliance statement). ----
-  function tdgCell() {
-    var T = H.tdg, rows = [];
-    if (T && state.tdg) Object.keys(state.tdg).forEach(function (k) { var s = state.tdg[k].series, l = s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1] } : null; if (l) rows.push({ code: k, label: (T.SERIES[k] || {}).label || k, t: l.t, v: l.v }); });
-    var head = '<span class="bal-l">TDG below dams</span>';
-    if (!rows.length) return '<div class="bal-k bal-tdg">' + head + '<div class="bal-v"><b class="mono">' + (state.tdg ? NA : '…') + '</b></div></div>';
-    rows.sort(function (a, b) { return b.v - a.v; });
-    var top = rows[0], over = top.v > T.STANDARD, old = isStale(top.t);
-    var tip = 'Total dissolved gas, % saturation, latest hourly reading (USACE, provisional): ' + rows.map(function (r) { return r.label + ' ' + fmt(r.v, 1) + '% at ' + fmtClock.format(r.t).replace(/^24/, '00').slice(0, 5); }).join(' · ') + '. 110% is the Oregon / EPA standard (a reference line).';
-    return '<div class="bal-k bal-tdg' + (over ? ' tdg-over' : '') + '" title="' + esc(tip) + '">' + head +
-      '<div class="bal-v"><b class="mono' + (old ? ' is-stale' : '') + '">' + fmt(top.v, 1) + '</b><i>%</i></div>' +
-      '<div class="bal-s">' + esc(top.code) + ' · ' + (over ? '<b class="tdg-w">over 110%</b>' : 'standard 110%') + '</div></div>';
-  }
-
   // Basin rain next 24 h vs the forecast of 24 h ago (all basins, area-weighted): a short tag, or ''.
   function rainVintage() {
     var G = H.fcstGhost, W = H.weather;
@@ -1096,10 +1080,32 @@
   // a tip on anything else is not replaced by the drainage under it until it times out.
   var GEO_TIP_HOLD = 1000, GEO_TIP_JIT = 8, gt = { key: null, timer: null, lx: 0, ly: 0, px: 0, py: 0 };
   function geoTitle(n) { return String(n || '').toLowerCase().replace(/(^|[\s./-])([a-z])/g, function (m, a, c) { return a + c.toUpperCase(); }).replace(/^Mck/, 'McK').replace(/ Mck/, ' McK'); }
+  // ---- Total dissolved gas below a dam (js/tdg.js; published for Dexter and Cougar tailwaters only) ----
+  // tdgNow('DEX') -> { v, t, over, label } for the latest reading, or null; tdgAtSite(site) -> the dam whose
+  // below-dam gauge it is, so the gauge's tooltip shows it too.
+  function tdgNow(code) {
+    var T = H.tdg, e = T && T.SERIES[code] && state.tdg && state.tdg[code], s = e && e.series;
+    if (!s || !s.t.length) return null;
+    var v = s.v[s.v.length - 1];
+    return { v: v, t: s.t[s.t.length - 1], over: v > T.STANDARD, label: T.SERIES[code].label };
+  }
+  function tdgAtSite(site) {
+    var p = H.projects.filter(function (x) { return x.gage && x.gage.site === site && H.tdg && H.tdg.SERIES[x.code]; })[0];
+    return p ? p.code : null;
+  }
+  function tdgLine(code) { var x = tdgNow(code); return x ? 'TDG ' + fmt(x.v, 1) + '%' + (x.over ? ' · over 110%' : '') + ' · ' + fmtClock.format(x.t).replace(/^24/, '00').slice(0, 5) : null; }
+  // Board column: the latest TDG %, amber above the 110% standard, the time on hover; "—" where not measured.
+  function tdgCell(p) {
+    var none = '<span class="na">—</span>';
+    if (!H.tdg || !H.tdg.SERIES[p.code]) return cell(none, '', 'TDG not measured below this dam');
+    var x = tdgNow(p.code);
+    if (!x) return cell(state.tdg ? none : '…', '', 'TDG below dam: no recent reading');
+    return cell(fmt(x.v, 1), (x.over ? 'tdg-hi' : '') + (isStale(x.t) ? ' is-stale' : ''), x.label + ' TDG ' + fmt(x.v, 1) + '% at ' + stamp(x.t) + (x.over ? ' · above the 110% standard' : ''));
+  }
   function geoDamTip(code) {
     var p = H.projects.filter(function (x) { return x.code === code; })[0], d = p && projData(p), el = d && H.latest(poolOf(d)), i = d && H.latest(d.inflow), o = d && H.latest(outOf(d));
     var L = geoLevel(code);
-    return { title: p ? p.name + ' Dam' : code, lines: [el ? 'Pool ' + fmt(el.v, 1) + ' ft' : 'Pool —', 'In ' + (i ? fmt(i.v, 0) : '—') + ' · out ' + (o ? fmt(o.v, 0) : '—') + ' cfs'].concat(L.lv ? ['Release ' + L.line] : []) };
+    return { title: p ? p.name + ' Dam' : code, lines: [el ? 'Pool ' + fmt(el.v, 1) + ' ft' : 'Pool —', 'In ' + (i ? fmt(i.v, 0) : '—') + ' · out ' + (o ? fmt(o.v, 0) : '—') + ' cfs'].concat(L.lv ? ['Release ' + L.line] : []).concat(tdgLine(code) ? [tdgLine(code)] : []) };
   }
   function geoTipContent(key) {
     var k = key.slice(2), t = key.charAt(0);
@@ -1206,6 +1212,8 @@
         else if (t.flow != null) lines.push(lab[c] + ' ' + fmt(t.flow, 0) + ' cfs' + (q != null ? ' · ' + (q < t.flow ? fmt(t.flow - q, 0) + ' cfs below' : fmt(q - t.flow, 0) + ' cfs above') : ''));
       });
     }
+    var tc = tdgAtSite(k);
+    if (tc && tdgLine(tc)) lines.push(tdgLine(tc));
     var pk = cpPeak(cpFor(k), 5);
     if (pk) lines.push('Peak 5 d: ' + cpK(pk.q) + ' cfs ' + cpWhen(pk.t) + (pk.lv ? ' · ' + LV_NAME[pk.lv] : ''));
     return { title: e ? e.name : gg ? gg[2] : g ? g[0] : 'USGS ' + k, lines: lines, extra: cpSpark(cpFor(k), pk) };
@@ -2035,7 +2043,7 @@
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))), oi) +
         flowOldCell((oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')), oo) +
-        netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
+        netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + tdgCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);

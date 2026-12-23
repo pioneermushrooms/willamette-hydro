@@ -964,10 +964,16 @@ ratings, so judge the look, not the numbers.
   - `fcst-inflow-trend-{desktop,phone}-after.png` (`-desktop-before.png` for comparison): in the Trend Recorder's Inflow / outflow strip, the NWRFC line now starts at the last observed inflow (a dashed continuation). Its key reads "NWRFC forecast issued hh:mm", and the summary row adds "NWRFC 7 d mean … cfs".
   - `fcst-inflow-compare-{desktop,phone}.png`: Compare gains an "NWRFC inflow" option (URL `fi=1`). Each dam panel then draws the forecast dashed after the observed inflow, labelled "NWRFC · mean … · issued hh:mm" (mean over the window shown).
 
-## Wet / dry year + TDG (claude/ui-wetdry-tdg)
-The basin balance card is now 5 × 2 (2 columns on a phone), with two new cells:
-- **Water year**: the verdict for the year to date (dry · below · near · above · wet), tinted, with basin precipitation %, snowpack % and inflow volume % of normal. The hover lists each sub-basin. It reads `data/water-year/status.json` (`{wy, through, basin:{verdict, precipPct, swePct, inflowPct, note}, subbasins:[{name, verdict, precipPct, swePct, inflowPct}]}`), which is **mocked** in the previews until the data session publishes it. It shows "not published yet" when the file is missing.
-- **TDG below dams**: the highest latest TDG % (Dexter / Cougar tailwaters), which dam, and an amber "over 110%" above the standard. The hover lists every dam.
+## Wet / dry year + TDG per site (claude/ui-wetdry-tdg)
+- **Basin balance** keeps its 4 × 2 grid. **Water year** runs down a 5th column over both rows; on a phone it sits full width at the end. It shows the verdict for the year to date (dry · below · near · above · wet), tinted, with basin precipitation %, snowpack % and inflow volume % of normal; the hover lists each sub-basin. It reads `data/water-year/status.json` (`{wy, through, basin:{verdict, precipPct, swePct, inflowPct, note}, subbasins:[{name, verdict, precipPct, swePct, inflowPct}]}`), which is **mocked** in the previews until the data session publishes it. It shows "not published yet" when the file is missing.
+- **TDG per site** (it is no longer a card cell):
+  - a "TDG %" column on the reservoir board after Temp: the latest reading, amber above the 110% standard, the time on hover, "—" where not measured;
+  - a "TDG" line in the map tooltip of Cougar and Dexter dams.
+  - The Trend Recorder already has a "TDG below dam" layer.
+  - USACE publishes TDG only at the Dexter and Cougar tailwaters. No River gauges row reports it, so that table gets no column (it would be all "—").
 
-![desktop](wetdry-tdg-totals-desktop.png)
-![phone](wetdry-tdg-totals-phone.png)
+![totals desktop](wetdry-totals-desktop.png)
+![totals phone](wetdry-totals-phone.png)
+![board](tdg-board-desktop.png)
+![map tip desktop](tdg-tip-dam-desktop.png)
+![map tip phone](tdg-tip-dam-phone.png)

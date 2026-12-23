@@ -2160,8 +2160,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'board temp: "Temp °F" header in both groups (after Gage ft); text colour only (amber / --cold gradient, no bold or background); temptargets.js loaded before app.js');
   const lastRule = (sel) => { const m = css.match(new RegExp('\\n' + sel.replace(/\./g, '\\.') + '[^{]*\\{ grid-template-columns: ([^;]+);', 'g')); return m ? m[m.length - 1].replace(/^[^:]+: /, '').replace(/;$/, '') : ''; };
   const cols = (t) => t.replace(/minmax\([^)]*\)/g, 'M').trim().split(/\s+/).length;
-  check(cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) === 12 && cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')) === 10,
-    'board temp: grids have one more column (reservoir 12, river 10 with the forecast peak) — ' + cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) + '/' + cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')));
+  check(cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) === 13 && cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')) === 10,
+    'board temp: grids have one more column (reservoir 13 with TDG %, river 10 with the forecast peak) — ' + cols(lastRule('.ws-row-res, .ws-hrow.ws-row-res')) + '/' + cols(lastRule('.ws-row-riv, .ws-hrow.ws-row-riv')));
   // One fact, not two: no separate ODEQ line in the river details; the trend draws the band instead of the ODEQ line.
   check(!/ODEQ 2006 TMDL temperature target for DEX\/LOP today/.test(appSrc) && /L\.tempBand\(e\.id, start, end\)/.test(appSrc) && /st-tband/.test(appSrc) && /\.st-tband \{/.test(css),
     'temp target: DEX/LOP ODEQ text line removed; main chart and strips draw the target band');
@@ -3659,39 +3659,44 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   const bal = app.slice(app.indexOf('  function renderBalance()'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
   const order = ['>Inflow<', '>Release<', '>Net<', '>Storage<'].map((k) => bal.indexOf(k)).concat([app.indexOf('>Rain · next 24 h<'), app.indexOf('>Rain · past 24 h<'), app.indexOf('>Runoff · 72 h<'), bal.indexOf('>BPA hydro<') + app.indexOf('  function renderBalance()')]);
-  const wyAt = bal.indexOf('wyCell() +'), tdgAt = bal.indexOf('tdgCell() + \'</div>\'');
+  const wyAt = bal.indexOf('wyCell() + \'</div>\'');
   check(/class="bal-row bal-grid"/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
-    order.every((v) => v > 0) && wyAt > bal.indexOf('>Storage<') && wyAt < bal.indexOf('rainCol()') && tdgAt > bal.indexOf('>BPA hydro<') && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(css) && /\.bal-k:nth-child\(5n \+ 1\) \{ border-left: 0/.test(css) && /\.bal-k:nth-last-child\(-n \+ 5\) \{ border-bottom: 0/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
-    'basin balance: header (state, n reporting), a 5 × 2 grid of equal cells (inflow, release, net, storage, water year; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro, TDG below dams; 2 columns on a phone), filling / drafting most in their own row');
+    order.every((v) => v > 0) && wyAt > bal.indexOf('>BPA hydro<') && !/tdgCell\(\)/.test(bal) && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(css) && /\.bal-k:nth-child\(4n \+ 1\) \{ border-left: 0/.test(css) && /\.bal-k:nth-last-child\(-n \+ 5\) \{ border-bottom: 0/.test(css) && /@media \(min-width: 641px\) \{ \.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 5; grid-row: 1 \/ span 2;/.test(css) && /\.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 1 \/ -1;/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
+    'basin balance: header (state, n reporting), a 4 × 2 grid of equal cells (inflow, release, net, storage; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro) with the water year down the 5th column (2 columns on a phone, water year full width last), filling / drafting most in their own row');
   check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
     !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\[data-gm-tip\]'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
     /\.basin-top, \.top-row \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
     'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider with the top row on the same columns');
 }
 
-// ---- Basin balance: water-year verdict cell and TDG-below-dams cell ----
+// ---- Basin balance water-year cell; TDG per site (board column, map tooltips) ----
 {
-  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  const src = app.slice(app.indexOf('  var WY = { doc: null, at: 0 }'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const wysrc = app.slice(app.indexOf('  var WY = { doc: null, at: 0 }'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
+  const tdsrc = app.slice(app.indexOf('  // ---- Total dissolved gas below a dam'), app.indexOf('  function geoDamTip(code)'));
+  const PROJ = [{ code: 'DEX', gage: { site: '14150000' } }, { code: 'CGR', gage: { site: '14159500' } }, { code: 'FAL', gage: { site: '14151000' } }];
   const mk = (wy, tdg) => new Function('H', 'state', 'WYDOC', [
     "var NA = '<span class=\"na\">no data</span>';",
     "function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;'); }",
     "function fmt(v, d) { return Number(v).toFixed(d || 0); }",
-    "function isStale() { return false; }",
-    "var fmtClock = { format: function () { return '10:15'; } };",
-    "function get() { return { then: function () { return { catch: function () {} }; } }; }",
-    src.replace(/function wyLoad\(\) \{/, 'function wyLoad() { return; '),
-    'WY.doc = WYDOC; return { wy: wyCell(), tdg: tdgCell() };'].join('\n'))({ tdg: { STANDARD: 110, SERIES: { CGRO: { label: 'Cougar' }, DEXO: { label: 'Dexter' } } } }, { tdg: tdg }, wy);
+    "function isStale() { return false; } function stamp() { return 'Wed 10:15'; } var fmtClock = { format: function () { return '03:57'; } };",
+    "function cell(v, cls, title) { return '<span class=\"ws-v mono' + (cls ? ' ' + cls : '') + '\"' + (title ? ' title=\"' + esc(title) + '\"' : '') + '>' + v + '</span>'; }",
+    wysrc, tdsrc,
+    'WY.doc = WYDOC; return { wy: wyCell(), cell: tdgCell, line: tdgLine, site: tdgAtSite };'].join('\n'))({ projects: PROJ, tdg: { STANDARD: 110, SERIES: { CGR: { label: 'Cougar tailwater' }, DEX: { label: 'Dexter tailwater' } } } }, { tdg: tdg }, wy);
   const doc = { wy: 2027, through: '2026-12-22', basin: { verdict: 'dry', precipPct: 72, swePct: 58, inflowPct: 65 }, subbasins: [{ name: 'McKenzie', verdict: 'below', precipPct: 81, swePct: 66, inflowPct: 74 }, { name: 'Santiam', verdict: 'dry', precipPct: 68, swePct: 50, inflowPct: 60 }] };
   const ser = (v) => ({ series: { t: [1, 2], v: [100, v] } });
-  const a = mk(doc, { CGRO: ser(112.4), DEXO: ser(104.8) }), b = mk(Object.assign({}, doc, { basin: { verdict: 'wet', precipPct: 130, swePct: 140, inflowPct: 125 } }), { CGRO: ser(103), DEXO: ser(106) }), c = mk(null, null), m = mk({ missing: true }, {});
+  const a = mk(doc, { CGR: ser(112.4), DEX: ser(104.8) }), b = mk(Object.assign({}, doc, { basin: { verdict: 'wet', precipPct: 130, swePct: 140, inflowPct: 125 } }), null), m = mk({ missing: true }, { CGR: { series: null }, DEX: ser(99) });
   check(/wy-dry/.test(a.wy) && />DRY</.test(a.wy) && /precip <b class="mono">72%/.test(a.wy) && /snow <b class="mono">58%/.test(a.wy) && /inflow <b class="mono">65%/.test(a.wy) &&
-    /Water year 2027/.test(a.wy) && /McKenzie: Below normal · precip 81%/.test(a.wy) && /Santiam: Dry/.test(a.wy) && /wy-wet/.test(b.wy) && />WET</.test(b.wy) &&
-    /…/.test(c.wy) && /not published yet/.test(m.wy) && /fetchJson\('data\/water-year\/status\.json'/.test(app) &&
-    /tdg-over/.test(a.tdg) && />112\.4</.test(a.tdg) && /CGRO · <b class="tdg-w">over 110%/.test(a.tdg) && /Cougar 112\.4% at 10:15 · Dexter 104\.8%/.test(a.tdg) &&
-    !/tdg-over/.test(b.tdg) && />106\.0</.test(b.tdg) && /DEXO · standard 110%/.test(b.tdg) && /…/.test(c.tdg) && /no data/.test(m.tdg) &&
-    /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css) && /\.bal-tdg\.tdg-over \.bal-v b \{ color: var\(--warn\)/.test(css),
-    'basin balance: a water-year cell (verdict tinted dry → wet, precip / snow / inflow % of normal, each sub-basin in the hover; "…" while loading, "not published yet" without the file) and a TDG cell (highest latest reading below the dams, which dam, warning tint above the 110% standard, every dam in the hover)');
+    /Water year 2027/.test(a.wy) && /McKenzie: Below normal · precip 81%/.test(a.wy) && /Santiam: Dry/.test(a.wy) && /wy-wet/.test(b.wy) && />WET</.test(b.wy) && /not published yet/.test(m.wy) &&
+    /fetchJson\('data\/water-year\/status\.json'/.test(app) && /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css),
+    'basin balance: a water-year cell (verdict tinted dry → wet, precip / snow / inflow % of normal, each sub-basin in the hover; "not published yet" without the file)');
+  check(/tdg-hi[^>]*title="Cougar tailwater TDG 112\.4% at Wed 10:15 · above the 110% standard">112\.4</.test(a.cell({ code: 'CGR' })) && !/tdg-hi/.test(a.cell({ code: 'DEX' })) && />104\.8</.test(a.cell({ code: 'DEX' })) &&
+    /TDG not measured below this dam">.*—/.test(a.cell({ code: 'FAL' })) && />…</.test(b.cell({ code: 'DEX' })) && /no recent reading">.*—/.test(m.cell({ code: 'CGR' })) &&
+    a.line('CGR') === 'TDG 112.4% · over 110% · 03:57' && a.line('DEX') === 'TDG 104.8% · 03:57' && a.line('FAL') === null &&
+    a.site('14159500') === 'CGR' && a.site('14150000') === 'DEX' && a.site('14151000') === null &&
+    /tempVia\(p\)\) \+ tdgCell\(p\) \+ wxCells/.test(app) && /Temp °F<\/span><span class="ws-hc"[^>]*>TDG %<\/span>/.test(idx) && /\.ws-v\.tdg-hi \{ color: var\(--warn\)/.test(css) &&
+    /concat\(tdgLine\(code\) \? \[tdgLine\(code\)\] : \[\]\)/.test(app) && /var tc = tdgAtSite\(k\);\n    if \(tc && tdgLine\(tc\)\) lines\.push\(tdgLine\(tc\)\);/.test(app) && /key: 'tdg', label: 'TDG below dam'/.test(fs.readFileSync(path.join(__dirname, 'js', 'layers.js'), 'utf8')),
+    'TDG per site: a "TDG %" column on the reservoir board after Temp (latest %, amber above 110 %, time on hover, "—" where not measured, "…" while loading); a TDG line in the map tooltip of Dexter / Cougar dams and of their below-dam gauges; the Trend Recorder keeps its TDG layer');
 }
 
 // ---- Geographic map v7: basin areas on a shared border network (no overlaps), markers spaced apart ----
