@@ -807,7 +807,7 @@
       out.projects.push({
         code: code, name: r.name, pool: r.pool, poolT: r.poolT, target: r.target, targetBand: r.targetBand || null, targetWhy: r.targetWhy, targetAssumed: !!r.targetAssumed, rule: r.rule, pub: r.pub, pubLabel: r.pubLabel,
         Q0: r.Q0, release24: C.roundFlow(day1(r)), floor: r.floor, minimum: r.minimum, floorSrc: r.floorSrc, floorNote: r.floorNote || null,
-        inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
+        inflowMean: r.inflowMean, inflowSrc: r.inflowSrc, inflow72: r.inflow ? Math.round(C.mean(r.inflow.slice(0, 73))) : null, release72: r.out ? Math.round(C.mean(r.out.slice(0, 73))) : null, Efinal: r.Efinal, reached: reached, status: r.status, hist: r.hist,
         basinShift: r.basin || 0, flood: r.flood || null, surcharge: r.surcharge || null, lookAhead: !!r.lookAhead, full: r.full != null ? r.full : null, reasons: r.reasons, ramp: r.ramp ? { text: r.ramp.text, src: r.ramp.src || null, srcLinks: r.ramp.srcLinks || null } : null, cap: r.cap || null,
         steps: table(r, inp.t0, Math.min(r.out.length - 1, inp.expectHours || 24)),
         profile: r.out.map(function (x) { return Math.round(x * 10) / 10; }), held: r.held || null,

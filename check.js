@@ -1734,6 +1734,30 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'operable mode is the default for the live schedule (scripts/schedule.js, the Schedule tab; Unconstrained kept for research)');
 }
 
+// ---- Decision log (scripts/schedule-decisions.js -> data/schedule/decisions.json) ----
+{
+  const DEC = require('./scripts/schedule-decisions.js'), EN = require('./js/schedule-engine.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 20, 8);
+  const e = { inflow: { mean72: 6000 }, decision: { Q0: 2000, release72: 4000 } };
+  const over = DEC.scoreEntry(e, 3000, 50), ok = DEC.scoreEntry(e, 5800, 50), under = DEC.scoreEntry({ inflow: { mean72: 2000 }, decision: { Q0: 2000, release72: 2000 } }, 4000, 50);
+  const ser = { t: [], v: [] }; for (let h = 0; h < 80; h++) { ser.t.push(t0 + h * HR); ser.v.push(h < 72 ? 1000 : 9999); }
+  const rat = { xs: [700, 1100], ys: [0, 800000] };
+  const p = EN.build({ t0, hours: 168, mode: 'limit', ramp: 100, ramps: 'flat', tier: 'mid', bounds: 'none', gauges: {},
+    projects: { GPR: { name: 'Green Peter', rating: rat, consBottom: 0, pool: { v: 950, t: t0 }, Q0: 1500, inflowMean: 2400, fc: null, ruleNow: 922, ruleEnd: 922, pubEnd: null, hist: null } } }).projects[0];
+  check(over.overForecast && over.releasedForRainThatDidNotCome && over.error72 === 3000 && over.hindsightRelease72 === 1000 && over.releaseDelta72 === -3000 &&
+    !ok.overForecast && !ok.releasedForRainThatDidNotCome && under.underForecast && under.hindsightRelease72 === 4000 && DEC.meanOver(ser, t0, t0 + 72 * HR) === 1000 &&
+    p.inflow72 === 2400 && p.release72 > 1500,
+    'decision log: assumed vs actual 72-h inflow, the release that would have ended at the planned pool with it, "released for rain that did not come" (forecast high by > max(15 %, 200 cfs) while the plan raised releases); the engine reports its 72-h inflow and release');
+  // Join keys with data/fcst-log: rain.cycle = data/weather/models.json latestRun, inflow.cycle = the NWRFC issue time (ms).
+  const tmp = require('path').join(require('os').tmpdir(), 'dec-check-' + process.pid + '.json'), now = Date.now();
+  let models = null; try { models = JSON.parse(require('fs').readFileSync('data/weather/models.json', 'utf8')); } catch (err) { /* none */ }
+  const doc = DEC.record('issue', { t0: now, projects: [{ code: 'GPR', name: 'Green Peter', t0: now, Q0: 1500, release24: 1600, release72: 1700, inflow72: 2400 }] },
+    { projects: { GPR: { fc: { issued: Date.UTC(2026, 11, 22, 23, 30) }, rainInfo: { src: 'x', fetchedAt: now, next72in: 1.2 } } } }, now, null, tmp);
+  try { require('fs').unlinkSync(tmp); } catch (err) { /* gone */ }
+  const de = doc.entries[0];
+  check(de && de.inflow.cycle === Date.parse('2026-12-22T23:30:00Z') && de.rain.cycle === (models && models.latestRun != null ? models.latestRun : null) && de.rain.next72in === 1.2,
+    'decision log: each entry carries the forecast join keys (inflow.cycle = NWRFC issue time in ms, rain.cycle = weather models.json latestRun)');
+}
+
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----
 {
   const RA = require('./js/ramps.js'), pr = RA.profile('FAL', 1700, 696, Date.UTC(2024, 10, 23, 8), 24, null, 100);
