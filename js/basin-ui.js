@@ -36,11 +36,12 @@
   //   rname: river names [label, lat, lon, angle°]; river: stem ids -> name.
   var GEO = {
     rogue: {
-      ll: { LOS: [42.672, -122.675], APP: [42.072, -123.118] },
+      // dams: the dam itself (approximate; it snaps to the river line); gauges come with their USGS coordinates
+      ll: { LOS: [42.672, -122.676], APP: [42.056, -123.116] },
       lbl: {},
       ds: {}, lid: {}, hw: {},
-      rname: [['ROGUE', 42.43, -123.05, -20], ['APPLEGATE', 42.25, -123.13, -60]],
-      river: { main: 'ROGUE', app: 'APPLEGATE' }
+      rname: [['ROGUE', 42.50, -123.80, 12], ['APPLEGATE', 42.22, -123.215, -62], ['ELK CR.', 42.80, -122.625, -72]],
+      river: { rogue: 'ROGUE', applegate: 'APPLEGATE', elk: 'ELK CREEK' }
     }
   };
   function geo() { return GEO[id()] || null; }
@@ -56,6 +57,10 @@
     if (c.stations && H.stations) refill(H.stations, c.stations);
     if (c.basinMap && H.basinMap) reobj(H.basinMap, c.basinMap);
     if (c.rain && W && W.BASINS) { reobj(W.BASINS, c.rain); if (W.CODES) refill(W.CODES, Object.keys(c.rain)); }
+    if (H.nwps && H.nwps.LIDS) {   // NWS gauges: the stations' own ids
+      var L = {}; (c.stations || []).forEach(function (st) { if (st.nwps) L[st.id] = st.nwps; });
+      reobj(H.nwps.LIDS, L);
+    }
     H.basinCfg = c;
     return true;
   }
@@ -89,5 +94,5 @@
     else header(root.document, root.location);
   }
 
-  return { id: id, cfg: cfg, apply: apply, name: name, has: has, routeOn: routeOn, ROUTE_NEEDS: ROUTE_NEEDS, geo: geo, GEO: GEO, header: header };
+  return { id: id, cfg: cfg, apply: apply, defaults: defaults, name: name, has: has, routeOn: routeOn, ROUTE_NEEDS: ROUTE_NEEDS, geo: geo, GEO: GEO, header: header };
 });

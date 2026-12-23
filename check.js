@@ -4394,6 +4394,27 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'basin switch: Willamette by default; ?basin= wins and is remembered (localStorage), unknown ids ignored; the link keeps the page, its hash and other parameters; Willamette has every page; Schedule / Scorecard / Fish need the basin to have them (else Overview)');
 }
 
+// ---- Rogue on the basin switch: feature defaults, river lines cut at the dams and gauges, per-basin files ----
+{
+  const BU = require('./js/basin-ui.js'), RG = require('./js/basins/rogue.js');
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), wx = fs.readFileSync(path.join(__dirname, 'js', 'weather.js'), 'utf8'), bu = fs.readFileSync(path.join(__dirname, 'js', 'basin-ui.js'), 'utf8');
+  const d = BU.defaults(RG);
+  const src = app.slice(app.indexOf('  function geoNodeLL(e)'), app.indexOf('  // Rain for another basin'));
+  const all = RG.projects.concat(RG.stations).map((e) => Object.assign({}, e, { kind: e.code ? 'reservoir' : 'river' }));
+  const LL = { LOS: [42.672, -122.676], '14335072': [42.6636, -122.6864], '14339000': [42.5266, -122.842], '14361500': [42.4304, -123.3176] };
+  const split = new Function('all', 'GEO_LL', 'raw', 'function geoKey(e) { return e.kind === "reservoir" ? e.code : e.site; }\n' + src + '\nreturn geoSplitBasin(raw);');
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'rogue', 'geo', 'rivers.json'), 'utf8'));
+  const r = split(all, LL, raw), F = r.rivers.features, hw = r.hw.features, rogue = F.filter((f) => f.properties.river === 'rogue');
+  check(!d.schedule && !d.fish && !d.tdg && !d.bpa && !d.biop && !d.snotel && !d.nwsAlerts && !d.outages && d.levels && d.controlPoints && d.wetdry && !d.ramps &&
+    r.placed === 4 && hw.length === 1 && hw[0].properties.inflowOf === 'LOS' && hw[0].properties.to === 'LOS' &&
+    rogue.map((f) => f.properties.from + '>' + f.properties.to).join(' ') === 'LOS>14335072 14335072>14339000 14339000>14361500 14361500>c:rogue' &&
+    rogue.every((f, i) => i === 0 || f.geometry.coordinates[0].join() === rogue[i - 1].geometry.coordinates.slice(-1)[0].join()) &&
+    F.some((f) => f.properties.river === 'applegate' && f.properties.from === 'hw:applegate') &&
+    /geo\.raw = r\[0\]/.test(app) && /var GD = H\.basinDir\(\) \+ 'geo\/'/.test(app) && /H\.liveModels = function \(\)/.test(app) && /D \+ 'weather\/' \+ name/.test(wx) &&
+    /reobj\(H\.nwps\.LIDS, L\)/.test(bu) && /refill\(H\.projects, c\.projects\)/.test(bu),
+    'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; plain river lines cut where the dams and gauges snap on (above Lost Creek its inflow, then dam → gauge → gauge, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
