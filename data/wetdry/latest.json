@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T12:03:22.781Z",
+ "generated": "2026-12-23T12:04:52.481Z",
  "wy": 2027,
  "today": "2026-12-23",
  "normals": "WY1991–2020",
@@ -11,13 +11,13 @@
  "basin": {
   "code": "ALL",
   "name": "Willamette above Salem",
-  "pct": 67,
+  "pct": 68,
   "verdict": "dry",
   "precip": {
-   "in": 17.66,
-   "normalIn": 22.07,
-   "pct": 80,
-   "through": "2026-12-23"
+   "in": 17.61,
+   "normalIn": 21.79,
+   "pct": 81,
+   "through": "2026-12-22"
   },
   "runoff": {
    "kaf": 505.5,
@@ -54,10 +54,10 @@
    "pct": 64,
    "verdict": "dry",
    "precip": {
-    "in": 15.69,
-    "normalIn": 20.24,
+    "in": 15.67,
+    "normalIn": 19.99,
     "pct": 78,
-    "through": "2026-12-23"
+    "through": "2026-12-22"
    },
    "runoff": {
     "kaf": 67.9,
@@ -82,13 +82,13 @@
    "code": "CF",
    "name": "Coast Fork",
    "area": 369,
-   "pct": 59,
+   "pct": 60,
    "verdict": "dry",
    "precip": {
-    "in": 14.99,
-    "normalIn": 18.86,
-    "pct": 79,
-    "through": "2026-12-23"
+    "in": 14.98,
+    "normalIn": 18.65,
+    "pct": 80,
+    "through": "2026-12-22"
    },
    "runoff": {
     "kaf": 95.2,
@@ -117,10 +117,10 @@
    "pct": 74,
    "verdict": "dry",
    "precip": {
-    "in": 19.57,
-    "normalIn": 23.87,
-    "pct": 82,
-    "through": "2026-12-23"
+    "in": 19.53,
+    "normalIn": 23.56,
+    "pct": 83,
+    "through": "2026-12-22"
    },
    "runoff": {
     "kaf": 67.1,
@@ -146,13 +146,13 @@
    "code": "LT",
    "name": "Long Tom",
    "area": 252,
-   "pct": 76,
+   "pct": 77,
    "verdict": "below normal",
    "precip": {
     "in": 13.62,
-    "normalIn": 17.93,
-    "pct": 76,
-    "through": "2026-12-23"
+    "normalIn": 17.73,
+    "pct": 77,
+    "through": "2026-12-22"
    },
    "runoff": null,
    "swe": null,
@@ -165,10 +165,10 @@
    "pct": 68,
    "verdict": "dry",
    "precip": {
-    "in": 21.64,
-    "normalIn": 26.15,
+    "in": 21.51,
+    "normalIn": 25.79,
     "pct": 83,
-    "through": "2026-12-23"
+    "through": "2026-12-22"
    },
    "runoff": {
     "kaf": 288.7,
