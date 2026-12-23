@@ -963,3 +963,17 @@ ratings, so judge the look, not the numbers.
 - **NWRFC reservoir inflow:**
   - `fcst-inflow-trend-{desktop,phone}-after.png` (`-desktop-before.png` for comparison): in the Trend Recorder's Inflow / outflow strip, the NWRFC line now starts at the last observed inflow (a dashed continuation). Its key reads "NWRFC forecast issued hh:mm", and the summary row adds "NWRFC 7 d mean … cfs".
   - `fcst-inflow-compare-{desktop,phone}.png`: Compare gains an "NWRFC inflow" option (URL `fi=1`). Each dam panel then draws the forecast dashed after the observed inflow, labelled "NWRFC · mean … · issued hh:mm" (mean over the window shown).
+
+## Wet / dry year + TDG per site (claude/ui-wetdry-tdg)
+- **Basin balance** keeps its 4 × 2 grid. **Water year** runs down a 5th column over both rows; on a phone it sits full width at the end. It shows the verdict for the year to date (dry · below normal · normal · wet) tinted, with its % of normal, then precipitation and runoff %, then snow % once it counts (or the NRCS Apr–Sep forecast % once issued). The hover lists each sub-basin. It reads `data/wetdry/latest.json` from the data branch `claude/data-water-year`; the previews use that file's first real run (dry, 67 %). It shows "not published yet" when the file is missing.
+- **TDG per site** (it is no longer a card cell):
+  - a "TDG %" column on the reservoir board after Temp: the latest reading, amber above the 110% standard, the time on hover, "—" where not measured;
+  - a "TDG" line in the map tooltip of Cougar and Dexter dams.
+  - The Trend Recorder already has a "TDG below dam" layer.
+  - USACE publishes TDG only at the Dexter and Cougar tailwaters. No River gauges row reports it, so that table gets no column (it would be all "—").
+
+![totals desktop](wetdry-totals-desktop.png)
+![totals phone](wetdry-totals-phone.png)
+![board](tdg-board-desktop.png)
+![map tip desktop](tdg-tip-dam-desktop.png)
+![map tip phone](tdg-tip-dam-phone.png)
