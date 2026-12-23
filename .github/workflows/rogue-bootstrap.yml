@@ -1,5 +1,5 @@
 name: rogue bootstrap
-# TEMPORARY (delete after): first Rogue data on the branch (run 2: wet / dry normals, glance).
+# TEMPORARY (delete after): first Rogue data on the branch (run 3: wet / dry normals, glance).
 on:
   push:
     branches: [claude/rogue-data]

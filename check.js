@@ -3132,8 +3132,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'wet/dry: precipitation to date vs the normal curve on the same day; runoff volume (kaf) to the last day every gauge reports, a gauge without data left out, a missing day filled with the day before');
   const gap = {}; for (let i = 0; i <= 82; i++) if (i % 3) gap[new Date(t0 + i * 864e5).toISOString().slice(0, 10)] = 1;
   const nc = WD.normalCurve(byDay, 'zero');
-  check(WD.cumulate(gap, 2027, 82, 'zero') === null && nc.every((v) => v === null),
-    'wet/dry: a year missing more than 5 % of its days is not used; a normal needs at least 20 complete years');
+  check(WD.cumulate(gap, 2027, 82, 'zero') === null && WD.cumulate(gap, 2027, 82, 'dry')[82] === 55 && nc.every((v) => v === null),
+    'wet/dry: a year missing more than 5 % of its days is not used (an intermittent creek: missing days count as dry); a normal needs at least 20 complete years');
   const sw = WD.swePart([{ triplet: 'x', swe: 8, median: 14.4, date: '2026-12-22' }, { triplet: 'y', swe: 4, median: 10, date: '2026-12-22' }, { triplet: 'z', swe: 3, median: null }]);
   const early = WD.swePart([{ triplet: 'x', swe: 0.5, median: 1, date: '2026-11-10' }]);
   const wf = WD.wsfPart([{ triplet: 'a', issued: '2026-03-01', value: 176, normal: 235 }, { triplet: 'b', issued: '2026-04-01', value: 100, normal: 0 }]);

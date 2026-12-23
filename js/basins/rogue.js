@@ -86,7 +86,7 @@
 
   // Wet or dry year (js/wetdry.js parts). runoff: unregulated gauges (USGS daily means); snotel: Rogue-HUC stations;
   // wsf: NRCS forecast points. The upper Rogue has no SNOTEL station of its own: Fish Lake (Little Butte Creek) stands in.
-  // fill 'zero': an intermittent creek (Star Gulch reports nothing while dry in early autumn): a missing day counts as 0.
+  // fill 'dry': an intermittent creek (Star Gulch reports nothing while dry in early autumn): a missing day counts as 0.
   var wetdry = {
     name: 'Rogue above Grants Pass',
     subs: [
@@ -94,7 +94,7 @@
         runoff: [{ id: '14338000', src: 'usgs', name: 'Elk Creek near Trail' }, { id: '14337500', src: 'usgs', name: 'Big Butte Creek near McLeod' }],
         snotel: ['479:OR:SNTL'], wsf: ['14335001:OR:USGS'] },
       { code: 'APP', name: 'Applegate', area: 223, pts: rain.APP.pts,
-        runoff: [{ id: '14362250', src: 'usgs', name: 'Star Gulch near Ruch', fill: 'zero' }], snotel: ['341:OR:SNTL', '343:OR:SNTL'], wsf: ['14362000:OR:USGS'] },
+        runoff: [{ id: '14362250', src: 'usgs', name: 'Star Gulch near Ruch', fill: 'dry' }], snotel: ['341:OR:SNTL', '343:OR:SNTL'], wsf: ['14362000:OR:USGS'] },
       { code: 'MID', name: 'Rogue valley', area: 1550, pts: rain.MID.pts, runoff: [], snotel: [], wsf: [] }
     ],
     allWsf: ['14361500:OR:USGS']
