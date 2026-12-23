@@ -1,8 +1,8 @@
 /*
  * Picks up new deploys of this site in pages that are already open.
  *
- * GitHub Pages has no build stamp, so the page fingerprints its own code: index.html plus every
- * same-origin script and stylesheet it loads (fetched with cache: 'no-store', FNV-1a hash).
+ * The page fingerprints the deployed index.html (its ?v= build stamp plus an FNV-1a hash of the page), fetched
+ * fresh, and reacts only when the same new build is seen twice in a row (CDN edges can disagree after a deploy).
  * It checks every 10 minutes and whenever the tab becomes visible again. When the fingerprint
  * changes while the tab is hidden it reloads quietly (keeping the route), so the page is already
  * current when you come back. While you are looking at the page it never reloads by itself: it
@@ -13,7 +13,7 @@
   'use strict';
   var H = root.HYDRO || (root.HYDRO = {});
   var EVERY_MS = 10 * 60 * 1000;
-  var base = null, busy = false, lastCheck = 0;
+  var base = null, seen = null, busy = false, lastCheck = 0;
 
   function fnv(s) {
     var h = 0x811c9dc5;
@@ -21,20 +21,13 @@
     return h.toString(16);
   }
 
-  function assets() {
-    var out = [location.pathname || './'];
-    document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach(function (el) {
-      var u = new URL(el.getAttribute('src') || el.getAttribute('href'), location.href);
-      if (u.origin === location.origin) out.push(u.pathname);
-    });
-    return out;
-  }
-
-  // Fingerprint of the deployed code, or null if any file could not be read (offline, etc.).
+  // The deployed build, read from a fresh copy of index.html: its ?v= stamp (a hash of js/ and css/, see
+  // scripts/stamp-version.js) plus a hash of the page itself. A unique query skips the browser, the CDN and the
+  // service worker (which never caches index.html fetches), so a stale copy of a script can't look like a new build.
   function fingerprint() {
-    return Promise.all(assets().map(function (p) {
-      return fetch(p, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
-    })).then(function (texts) { return fnv(texts.join('\u0000')); }, function () { return null; });
+    var u = (location.pathname || './') + '?u=' + Date.now();
+    return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { var m = /\?v=([0-9a-f]+)/.exec(t); return (m ? m[1] : '') + ':' + fnv(t.replace(/\?v=[0-9a-f]+/g, '')); }, function () { return null; });
   }
 
   function banner() {
@@ -53,7 +46,10 @@
     busy = true; lastCheck = Date.now();
     fingerprint().then(function (fp) {
       busy = false;
-      if (!fp || fp === base) return;
+      if (!fp || fp === base) { seen = null; return; }
+      // GitHub Pages' CDN can hand out the old and the new build for a few minutes after a deploy: act only when
+      // the same new build is seen on two checks in a row.
+      if (seen !== fp) { seen = fp; setTimeout(check, 90 * 1000); return; }
       if (document.hidden && !/^#\/(tools|calc|tables)/.test(location.hash)) { saveScroll(); location.reload(); }   // saveScroll marks this reload as ours
       else banner();
     });
