@@ -109,14 +109,15 @@
     if (!c || normal[n] == null) return null;
     return { in: Math.round(c[n] * 100) / 100, normalIn: normal[n], pct: pct(c[n], normal[n]), through: through };
   }
-  // Runoff part: gauges [{ id, byDay, normal }] -> volumes to the last day every gauge reports (kaf).
+  // Runoff part: gauges [{ id, byDay, normal, fill? }] -> volumes to the last day every gauge reports (kaf). fill 'zero'
+  // (an intermittent creek): missing days count as no flow; else a missing day repeats the day before.
   function runoffPart(gauges, today) {
     var ok = gauges.filter(function (g) { return g.byDay && g.normal; });
     var through = lastCommon(ok.map(function (g) { return g.byDay; }), today);
     if (!through || wyOf(through) !== wyOf(today)) return null;
     var n = dayIndex(through), vol = 0, nor = 0, used = [];
     ok.forEach(function (g) {
-      var c = cumulate(g.byDay, wyOf(through), n, 'prev');
+      var c = cumulate(g.byDay, wyOf(through), n, g.fill || 'prev');
       if (!c || g.normal[n] == null) return;
       vol += c[n]; nor += g.normal[n]; used.push(g.id);
     });

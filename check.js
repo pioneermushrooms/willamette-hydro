@@ -1125,6 +1125,14 @@ check(isNum(bj.latest.hydroMW) && /[+-]\d{2}:\d{2}$/.test(bj.latest.time) && Arr
 // ---- 4. Live ---------------------------------------------------------------
 async function live() {
   console.log('\nlive (real APIs)');
+  {
+    // Rogue: every listed CWMS series and the USGS gauges return current data.
+    const RB = require('./js/basins/rogue.js'), rs = await H.loadAll({ basin: 'rogue', now: Date.now() }), fresh = (x) => { const l = H.latest(x); return l && Date.now() - l.t < 12 * 3600e3; };
+    const bad = [];
+    RB.projects.forEach((p) => ['elev', 'stor', 'out', 'inflow'].forEach((k) => { if (!fresh(rs.projects[p.id][k])) bad.push(p.code + '.' + k); }));
+    RB.stations.forEach((st) => { if (!fresh((rs.stations[st.id] || {}).flow)) bad.push(st.site + ' flow'); });
+    check(!bad.length, 'live Rogue: pool, storage, outflow and inflow of Lost Creek and Applegate, and flow at the 10 gauges, current (≤ 12 h)' + (bad.length ? ' — ' + bad.join(', ') : ''));
+  }
   const t0 = Date.now();
   const snap = await H.loadAll();
   const ms = Date.now() - t0;
@@ -3047,6 +3055,57 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'ntfy layout: every message type has a "<site> · <what>" title and one short fact per line (≤ ' + NF.WIDTH + ' characters), the time last; no method notes' + (wide.length ? ' — too wide: ' + wide.join(', ') : ''));
   check(NF.dur(45 * 60e3) === '45 min' && NF.dur(90 * 60e3) === '1.5 h' && NF.dur(26 * 3600e3) === '26 h' && NF.wrap('No inflow: ', ['Hills Creek', 'Lookout Point', 'Cougar', 'Dorena']).every((l) => l.length <= 40) &&
     NF.signed(-862) === '−862' && NF.minus(-100) === '−100' && NF.time(Date.UTC(2026, 11, 10, 15, 15)) === '07:15 PT', 'ntfy layout: helpers (durations, wrapped lists, signs, Pacific time)');
+}
+
+// ---- Basins: the Willamette default and the Rogue (js/data.js basins, js/basins/rogue.js) ----
+{
+  const D = require('./js/data.js'), RB = require('./js/basins/rogue.js');
+  const W0 = D.basins.willamette;
+  check(D.projects.length === 13 && D.stations.length === 7 && W0.projects === D.projects && W0.stations === D.stations && W0.basinMap === D.basinMap && D.basin() === W0 && D.basin('rogue') === RB &&
+    D.usgsSites().join() === D.usgsSites(W0).join() && D.usgsUrl(7) === D.usgsUrl(7, null, W0) && D.projects.every((p) => p.office === 'NWDP' && /office=NWDP&name=/.test(p.apiUrl)) &&
+    D.projects.find((p) => p.code === 'DET').series.inflow.name === 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV' && D.projects.find((p) => p.code === 'LOP').series.out.name === 'LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV' &&
+    D.usgsSites().indexOf(RB.stations[0].site) < 0 && D.projects.every((p) => ['LOS', 'APP'].indexOf(p.code) < 0),
+    'basins: the Willamette stays the default and unchanged (13 projects, 7 gauges, its series, USGS sites and map); loading the Rogue adds nothing to it');
+  let dup = false; try { D.registerBasin({ id: 'rogue', stations: [], projects: [] }); } catch (e) { dup = true; }
+  check(dup && Object.keys(D.basins).join() === 'willamette,rogue', 'basins: a basin id can be registered once');
+  const vb = RB.basinMap.viewBox, inMap = (m) => m && m.x >= 0 && m.x <= vb[2] && m.y >= 0 && m.y <= vb[3];
+  const sites = RB.stations.map((s) => s.site), los = RB.projects[0], app = RB.projects[1];
+  check(RB.id === 'rogue' && RB.office === 'NWDP' && RB.dataDir === 'data/rogue/' && RB.BOARD_ORDER.join() === 'LOS,APP' && RB.projects.map((p) => p.code).join() === 'LOS,APP' &&
+    RB.projects.every((p) => p.kind === 'reservoir' && p.series.elev.name === p.code + '.Elev-Forebay.Inst.0.0.MIXED-REV' && p.series.inflow.name === p.code + '.Flow-In.Ave.15Minutes.6Hours.MIXED-COMPUTED-REV' &&
+      p.series.out.name === p.code + '.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV' && p.series.stor.name === p.code + '.Stor.Inst.0.0.MIXED-COMPUTED-REV' && p.series.rule.name === p.code + '.Elev-RuleCurve.Inst.~1Day.0.CENWP-CALC' &&
+      p.cons.elevBottom < p.cons.elevTop && p.cons.storBottom < p.cons.storTop && /^\d{8}$/.test(p.lake) && inMap(p.map) && p.minRelease && p.minRelease.approx) &&
+    los.lake === '14335040' && app.lake === '14361900' && los.gage === null && los.tempGage.site === '14335072' && app.gage.site === '14362000' && RB.ramping === null && RB.routing === null &&
+    sites.length === 10 && new Set(sites).size === 10 && sites.every((x) => /^14\d{6}$/.test(x)) && RB.stations.every((s) => s.kind === 'river' && inMap(s.map) && s.params.indexOf('tempC') >= 0) &&
+    RB.controlPoints.length === 9 && RB.controlPoints.every((c) => sites.indexOf(c[0]) >= 0 || RB.projects.some((p) => p.lake === c[0])) && RB.stations.filter((s) => s.nws).every((s) => RB.controlPoints.some((c) => c[2] === s.nws && c[0] === s.site)) &&
+    Object.keys(RB.rain).every((k) => RB.rain[k].area > 0 && RB.rain[k].pts.every((q) => q[0] > 41.9 && q[0] < 43 && q[1] > -124.2 && q[1] < -122.2)) &&
+    RB.wetdry.subs.map((x) => x.code).join() === 'UPR,APP,MID' && RB.basinMap.rivers.some((r) => r.main) && D.usgsSites(RB).length === 12,
+    'Rogue: Lost Creek and Applegate with the publicly readable CWMS series (pool, inflow, outflow, storage, rule curve), conservation limits, lake gauges, approximate minimum releases; 10 gauges with flow, stage and temperature on the schematic map; 9 NWPS points; rain points in the basin; no published ramping or travel times');
+  const rt = (c) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'ref', 'ratings', c + '.Elev-Forebay_Stor.Standard.CENWP.json'), 'utf8')).data;
+  const at = (r, x) => { for (let i = 1; i < r.xs.length; i++) if (r.xs[i] >= x) { const a = (x - r.xs[i - 1]) / (r.xs[i] - r.xs[i - 1]); return r.ys[i - 1] + a * (r.ys[i] - r.ys[i - 1]); } return null; };
+  check(RB.projects.every((p) => Math.abs(at(rt(p.code), p.cons.elevBottom) - p.cons.storBottom) < 2 && Math.abs(at(rt(p.code), p.cons.elevTop) - p.cons.storTop) < 2) &&
+    ['LOS', 'APP'].every((c) => fs.existsSync(path.join(__dirname, 'data', 'ref', 'rule', c + '.json')) && fs.existsSync(path.join(__dirname, 'data', 'ref', 'levels', c + '.json'))),
+    'Rogue: conservation storage limits match the saved CWMS elevation–storage ratings; rule curves and location levels saved in data/ref');
+  const CP = require('./scripts/controlpoints.js'), BG = require('./scripts/basin-glance.js'), BGeo = require('./scripts/basin-geo.js');
+  const tg = CP.target('rogue'), tw = CP.target();
+  const om = [{ hourly: { time: ['2026-12-23T12:00', '2026-12-23T13:00', '2026-12-25T13:00'], precipitation: [0.1, 0.2, 0.5] } }, { hourly: { time: ['2026-12-23T12:00'], precipitation: [0.3] } }];
+  const rn = BG.rainNext({ X: { pts: [[1, 1], [2, 2]], area: 5 } }, om, Date.UTC(2026, 11, 23, 12));
+  check(tg.points === RB.controlPoints && /data\/rogue\/forecast\/controlpoints\.json$/.test(tg.out) && /data\/forecast\/controlpoints\.json$/.test(tw.out) && tw.points === CP.POINTS &&
+    rn.X.next24 === 0.3 && rn.X.next72 === 0.6 && BG.AREAS.rogue.test('Josephine County') && !BG.AREAS.rogue.test('Curry County Coast') && BGeo.GEO.rogue.outlet === '14372300',
+    'Rogue feeds: forecast points to data/rogue/forecast/ (Willamette file unchanged), rain next 24 / 72 h averaged over the points, NWS alerts for the inland basin only, outline above Agness');
+  const al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8');
+  check(/controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /git add [^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
+    !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'rogue-bootstrap.yml')),
+    'Rogue feeds: forecast points and glance every alerts run, wet / dry daily, committed under data/rogue');
+  const RD = path.join(__dirname, 'data', 'rogue');
+  if (fs.existsSync(path.join(RD, 'glance.json'))) {
+    const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
+    const wd = JSON.parse(fs.readFileSync(path.join(RD, 'wetdry', 'latest.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'rivers.json'), 'utf8')), bs = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'basin.json'), 'utf8'));
+    check(Object.keys(g).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
+      Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
+      Object.keys(c.points).length === 9 && c.points['14361500'].thresholds && c.points['14361500'].thresholds.minor.stage === 20 && wd.subs.map((x) => x.code).join() === 'UPR,APP,MID' && wd.basin.name === 'Rogue above Grants Pass' &&
+      rv.features.map((f) => f.properties.river).join() === 'rogue,applegate,elk' && rv.features.every((f) => f.geometry.coordinates.length > 10) && bs.features[0].geometry.coordinates[0].length > 50,
+      'Rogue data: glance.json in the Willamette shape (2 dams with rule-curve targets, 10 gauges), NWPS points with flood categories (Grants Pass minor 20 ft), wet / dry for 3 sub-basins, river lines and outline');
+  }
 }
 
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----

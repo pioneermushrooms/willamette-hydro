@@ -1,5 +1,5 @@
 name: rogue bootstrap
-# TEMPORARY (delete after): first Rogue data on the branch.
+# TEMPORARY (delete after): first Rogue data on the branch (run 2: wet / dry normals, glance).
 on:
   push:
     branches: [claude/rogue-data]
@@ -14,9 +14,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/snapshot-ref.js || true
-      - run: node scripts/basin-geo.js --basin rogue || true
-      - run: node scripts/controlpoints.js --basin rogue || true
       - run: node scripts/wetdry.js --basin rogue || true
       - run: node scripts/basin-glance.js --basin rogue || true
       - run: |

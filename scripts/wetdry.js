@@ -76,7 +76,7 @@ async function buildNormals(old) {
     for (const g of s.runoff.filter((x) => !(x.id in out.runoff))) {
       changed = true;
       try {
-        const c = WD.normalCurve(await flow(g, from, to), 'prev');
+        const c = WD.normalCurve(await flow(g, from, to), g.fill || 'prev');
         out.runoff[g.id] = c[364] != null ? c : null;
         console.log('normals runoff', g.id, g.name, c[364] != null ? Math.round(c[364] * WD.CFSDAY_KAF) + ' kaf/yr' : 'too few years');
       } catch (e) { out.runoff[g.id] = null; console.log('normals runoff', g.id, 'failed', e.message); }
@@ -123,7 +123,7 @@ async function main() {
       try { m = await flow(g, from, today); } catch (e) { console.log('runoff', g.id, 'failed', e.message); }
       const ds = m ? Object.keys(m).sort() : [];
       console.log('runoff', g.id, ds.length + ' days', ds[0] || '-', '→', ds[ds.length - 1] || '-', 'missing', ds.length ? WD.dayIndex(ds[ds.length - 1]) + 1 - ds.length : '-');
-      gauges.push({ id: g.id, byDay: m, normal: normals.runoff[g.id] });
+      gauges.push({ id: g.id, byDay: m, normal: normals.runoff[g.id], fill: g.fill });
     }
     allGauges.push.apply(allGauges, gauges);
     let st = [];
