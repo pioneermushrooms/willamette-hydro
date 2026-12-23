@@ -260,7 +260,7 @@
     var head = '<div class="wx-sh"><b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs" data-wx-chart><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, share of the basin getting rain, atmospheric-river proxy">' + s + '</svg><div class="wx-ro" data-wx-ro hidden></div></div>' +
-      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (lite ? '' : '<span><i class="k-band"></i>ensemble 10–90 %</span>') + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
+      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (eb && eb.cum ? '<span><i class="k-band"></i>ensemble 10–90 %</span>' : '') + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
       (lite ? '' : '<span><i class="k-rsh"></i>rain</span><span><i class="k-ssh"></i>snow</span><span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span>') + '</div>';
   }
   // Readout at hour j of the drawn chart (st.cur). -> html
