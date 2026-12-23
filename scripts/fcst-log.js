@@ -10,7 +10,9 @@
  *                           block, ms), med: [28 × 6-h median of the six models, in], ens: { p10, p50, p90 } (ensemble
  *                           percentile curves differenced on the same blocks; Willamette only) | null }
  *   nwps/YYYY-MM.jsonl.gz   { b, site, lid, issued, t: [ms], flow: [cfs], stage: [ft] }
- *   pool/YYYY-MM.jsonl.gz   { c, issued, t0, E: [ft hourly], O: [cfs hourly], inflowMean (cfs), inflowSrc }
+ *   pool/YYYY-MM.jsonl.gz   { c, issued, t0, E: [ft hourly], O: [cfs hourly], inflowMean (cfs), inflowSrc, target, targetWhy,
+ *                           release24, inflow72, release72 (null when the schedule file lacks them) }; joins
+ *                           data/schedule/decisions.json on (c, t0)
  *   (NWRFC reservoir inflow per issuance is already kept in data/inflowfc-archive/YYYY-MM.jsonl.gz.)
  *   obs/YYYY-MM.json        { b: { rain: { c: { start, v } }, inflow: { c: { start, v } }, flow: { site: { start, v } } } }:
  *                           6-h blocks of the month (rain totals in from the Open-Meteo archive at the basin points, ERA5 /
@@ -110,7 +112,9 @@ function poolRecords(latest) {
   const s = latest && latest.schedule;
   if (!s || !s.projects) return [];
   const issued = Date.parse(latest.issuedAt) || s.t0;
-  return s.projects.filter((p) => p.expect && p.expect.E).map((p) => ({ c: p.code, issued, t0: s.t0, E: p.expect.E, O: p.expect.O || null, inflowMean: p.inflowMean != null ? Math.round(p.inflowMean) : null, inflowSrc: p.inflowSrc || null }));
+  const opt = (v) => (v === undefined ? null : v);
+  return s.projects.filter((p) => p.expect && p.expect.E).map((p) => ({ c: p.code, issued, t0: s.t0, E: p.expect.E, O: p.expect.O || null, inflowMean: p.inflowMean != null ? Math.round(p.inflowMean) : null, inflowSrc: p.inflowSrc || null,
+    target: opt(p.target), targetWhy: opt(p.targetWhy), release24: opt(p.release24), inflow72: opt(p.inflow72), release72: opt(p.release72) }));   // inflow72 / release72: newer engines only
 }
 
 // ---- observed ---------------------------------------------------------------------------------------------------------
@@ -224,4 +228,9 @@ async function main(what) {
   throw new Error('usage: fcst-log.js rain | nwps | daily | backfill');
 }
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.log('fcst-log failed: ' + e.message); process.exitCode = 1; });
-module.exports = { rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };
+// The model cycle a rain fetch at `fetchedAt` (ms or ISO) used: the newest logged cycle fetched at or before it.
+function cycleAt(fetchedAt, basin) {
+  const t = typeof fetchedAt === 'number' ? fetchedAt : Date.parse(fetchedAt), ms = [F.monthOf(t - 32 * DAY), F.monthOf(t)];
+  return F.cycleAt([].concat.apply([], ms.map((m) => readLines('rain', m))).filter((r) => r.b === (basin || 'willamette')), t);
+}
+module.exports = { cycleAt, rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };

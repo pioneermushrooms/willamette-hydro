@@ -93,7 +93,14 @@
     return out;
   }
   function monthOf(t) { return new Date(t).toISOString().slice(0, 7); }
+  // The model cycle a weather fetch at time t served: the newest record's cycle with at ≤ t (records: rain log lines
+  // { cycle, at }); null when none. Open-Meteo has no run id, so the fetch time maps to the cycle logged then.
+  function cycleAt(records, t) {
+    var best = null;
+    (records || []).forEach(function (r) { if (r.at <= t && (!best || r.at > best.at || (r.at === best.at && r.cycle > best.cycle))) best = r; });
+    return best ? best.cycle : null;
+  }
 
   return { HOUR: HOUR, BLOCK: BLOCK, LEADS: LEADS, BUST: BUST, MISS: MISS, blockStart: blockStart, blocks: blocks, cumBlocks: cumBlocks,
-    medianBlocks: medianBlocks, obsAt: obsAt, windowPair: windowPair, verifyRain: verifyRain, verifyFlow: verifyFlow, monthOf: monthOf };
+    medianBlocks: medianBlocks, cycleAt: cycleAt, obsAt: obsAt, windowPair: windowPair, verifyRain: verifyRain, verifyFlow: verifyFlow, monthOf: monthOf };
 });
