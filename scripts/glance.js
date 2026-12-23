@@ -13,6 +13,9 @@
  *   schedule   today's (Pacific) issued release changes [{ code, from, to (cfs), at (ISO) }]
  *   nws        active NWS alerts for the basin (js/hazards.js): every wind product and every warning, most severe then
  *              newest first, ≤ 6: [{ event, severity, areas (zone / county names in the basin), until (ISO), url }]
+ *   wetdry     wet or dry year so far (data/wetdry/latest.json, js/wetdry.js), basin-wide: { verdict (dry | below normal |
+ *              normal | wet), pct (% of normal), precipPct, runoffPct, swePct (null early in the season), wsfPct (Jan–Jun),
+ *              through (YYYY-MM-DD), subs: { MF | CF | MCK | LT | SAN: { verdict, pct } } }; null when the file is missing
  * Order: dams as js/data.js lists the projects; gauges upstream → downstream (GAUGE_ORDER).
  * build() is pure (check.js).
  */
@@ -62,7 +65,8 @@ function activeCount(state) {
  * o = { now, projects: [{ code, name }], stations: [{ id, site, name }], inputs (alerts.js: release / inflow / elev / rain),
  *   usgs: { site: { flow: {t, v}, stage: {t, v} } }, thresholds: { site: { action|minor|moderate|major: { stage } } },
  *   flowrange (data/geo/flowrange.json), targets: { CODE: ft }, muted: { CODE: bool }, basins: { name: [CODE] },
- *   basinRain(codes) -> { next24, next72 }, state, sent: [{ title }], prev (the last glance.json), sched (issued schedule) }
+ *   basinRain(codes) -> { next24, next72 }, state, sent: [{ title }], prev (the last glance.json), sched (issued schedule),
+ *   wetdry (data/wetdry/latest.json) }
  */
 function build(o) {
   const R = (o.flowrange && o.flowrange.ranges) || {}, inp = o.inputs || {}, times = [];
@@ -101,7 +105,15 @@ function build(o) {
   const today = pacDay(o.now), schedule = [];
   ((o.sched && o.sched.projects) || []).forEach((p) => (p.changes || []).forEach((c) => { if (pacDay(c.from) === today) schedule.push({ code: p.code, from: r0(c.q0), to: r0(c.q1), at: iso(c.from) }); }));
   schedule.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws) };
+  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws), wetdry: wetdryBrief(o.wetdry) };
+}
+// data/wetdry/latest.json -> the compact basin-wide verdict for the widget. Pure.
+function wetdryBrief(w) {
+  if (!w || !w.basin) return null;
+  const b = w.basin, p = (x) => (x && x.pct != null ? x.pct : null), subs = {};
+  (w.subs || []).forEach((s) => { subs[s.code] = { verdict: s.verdict, pct: s.pct }; });
+  const through = [b.precip && b.precip.through, b.runoff && b.runoff.through].filter(Boolean).sort()[0] || null;
+  return { verdict: b.verdict, pct: b.pct, precipPct: p(b.precip), runoffPct: p(b.runoff), swePct: b.swe && b.swe.counted ? p(b.swe) : null, wsfPct: p(b.wsf), through, subs };
 }
 // Same content apart from the run time (the workflow commits only a real change). Pure.
 function same(a, b) {
@@ -110,4 +122,4 @@ function same(a, b) {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList };
+module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList, wetdryBrief };

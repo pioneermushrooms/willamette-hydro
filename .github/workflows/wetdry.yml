@@ -12,7 +12,7 @@ on:
         default: false
   push:   # TEMPORARY: first run from the branch
     branches: [claude/data-water-year]
-    paths: [.github/workflows/wetdry.yml]
+    paths: [.github/workflows/wetdry.yml, scripts/wetdry.js]
 permissions:
   contents: write
 concurrency:

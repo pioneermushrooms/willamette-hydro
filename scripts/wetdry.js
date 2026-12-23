@@ -100,14 +100,16 @@ async function main() {
   let normals = null;
   try { normals = JSON.parse(fs.readFileSync(NORMALS, 'utf8')); } catch (e) { /* build below */ }
   if (!normals || process.argv.includes('--normals')) normals = await buildNormals();
-  const now = Date.now(), today = pacToday(now), wy = WD.wyOf(today), from = WD.wyStart(wy);
+  const now = Date.now(), today = pacToday(now), yesterday = addDays(today, -1), wy = WD.wyOf(yesterday), from = WD.wyStart(wy);
   const subs = [], allGauges = [], allSnow = [];
   for (const s of WD.SUBS) {
-    const pm = WD.meanByDay(await precip(points(s), from, today));
+    const pm = WD.meanByDay(await precip(points(s), from, yesterday));   // today's archive value is partial
     const gauges = [];
     for (const g of s.runoff) {
       let m = null;
       try { m = await flow(g, from, today); } catch (e) { console.log('runoff', g.id, 'failed', e.message); }
+      const ds = m ? Object.keys(m).sort() : [];
+      console.log('runoff', g.id, ds.length + ' days', ds[0] || '-', '→', ds[ds.length - 1] || '-', 'missing', ds.length ? WD.dayIndex(ds[ds.length - 1]) + 1 - ds.length : '-');
       gauges.push({ id: g.id, byDay: m, normal: normals.runoff[g.id] });
     }
     allGauges.push.apply(allGauges, gauges);
@@ -116,12 +118,12 @@ async function main() {
     allSnow.push.apply(allSnow, st);
     let fc = [];
     try { fc = await forecasts(s.wsf, wy); } catch (e) { console.log('forecast', s.code, 'failed', e.message); }
-    const parts = { precip: WD.precipPart(pm, normals.precip[s.code], today), runoff: WD.runoffPart(gauges, today), swe: WD.swePart(st), wsf: WD.wsfPart(fc) };
+    const parts = { precip: WD.precipPart(pm, normals.precip[s.code], yesterday), runoff: WD.runoffPart(gauges, yesterday), swe: WD.swePart(st), wsf: WD.wsfPart(fc) };
     subs.push(Object.assign({ code: s.code, name: s.name, area: s.area }, WD.compose(parts), parts));
   }
   let fcAll = [];
   try { fcAll = await forecasts(WD.ALL_WSF, wy); } catch (e) { console.log('forecast Salem failed', e.message); }
-  const all = { precip: WD.weightedPrecip(subs), runoff: WD.runoffPart(allGauges, today), swe: WD.swePart(allSnow), wsf: WD.wsfPart(fcAll) };
+  const all = { precip: WD.weightedPrecip(subs), runoff: WD.runoffPart(allGauges, yesterday), swe: WD.swePart(allSnow), wsf: WD.wsfPart(fcAll) };
   const out = { generated: new Date(now).toISOString(), wy, today, normals: normals.period, thresholds: WD.THRESH,
     basin: Object.assign({ code: 'ALL', name: 'Willamette above Salem' }, WD.compose(all), all), subs };
   fs.mkdirSync(DIR, { recursive: true });
