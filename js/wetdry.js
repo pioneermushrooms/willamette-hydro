@@ -54,17 +54,17 @@
   function verdict(p) { return p == null ? null : p < THRESH.dry ? 'dry' : p < THRESH.below ? 'below normal' : p > THRESH.wet ? 'wet' : 'normal'; }
 
   // Cumulative daily values of one water year to day index n (inclusive) from { 'YYYY-MM-DD': v }.
-  // fill 'zero' (precipitation) or 'prev' (flow: a missing day repeats the day before). Null when more than 5 % of the
-  // days (and more than 2) are missing.
+  // fill 'zero' (precipitation) or 'prev' (flow: a missing day repeats the day before): null when more than 5 % of the
+  // days (and more than 2) are missing. fill 'dry' (an intermittent creek that reports nothing while dry): missing = 0, no limit.
   function cumulate(byDay, wy, n, fill) {
     var t0 = dayMs(wyStart(wy)), out = new Array(n + 1), s = 0, prev = null, miss = 0;
     for (var i = 0; i <= n; i++) {
       var v = byDay[ymd(t0 + i * DAY)];
-      if (v == null || !isFinite(v)) { miss++; v = fill === 'prev' ? prev : 0; }
+      if (v == null || !isFinite(v)) { miss++; v = fill === 'prev' ? prev : 0; }   // 'zero' and 'dry': 0
       if (v != null) { s += v; prev = v; }
       out[i] = s;
     }
-    return miss > 2 && miss > 0.05 * (n + 1) ? null : out;
+    return fill !== 'dry' && miss > 2 && miss > 0.05 * (n + 1) ? null : out;
   }
   // Mean cumulative curve (366 days) over the normal water years; a year counts where it is complete to that day.
   function normalCurve(byDay, fill) {
@@ -109,14 +109,15 @@
     if (!c || normal[n] == null) return null;
     return { in: Math.round(c[n] * 100) / 100, normalIn: normal[n], pct: pct(c[n], normal[n]), through: through };
   }
-  // Runoff part: gauges [{ id, byDay, normal }] -> volumes to the last day every gauge reports (kaf).
+  // Runoff part: gauges [{ id, byDay, normal, fill? }] -> volumes to the last day every gauge reports (kaf). fill 'dry'
+  // (an intermittent creek): missing days count as no flow; else a missing day repeats the day before.
   function runoffPart(gauges, today) {
     var ok = gauges.filter(function (g) { return g.byDay && g.normal; });
     var through = lastCommon(ok.map(function (g) { return g.byDay; }), today);
     if (!through || wyOf(through) !== wyOf(today)) return null;
     var n = dayIndex(through), vol = 0, nor = 0, used = [];
     ok.forEach(function (g) {
-      var c = cumulate(g.byDay, wyOf(through), n, 'prev');
+      var c = cumulate(g.byDay, wyOf(through), n, g.fill || 'prev');
       if (!c || g.normal[n] == null) return;
       vol += c[n]; nor += g.normal[n]; used.push(g.id);
     });

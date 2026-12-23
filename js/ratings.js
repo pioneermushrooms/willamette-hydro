@@ -190,6 +190,7 @@
     if (rp && !Array.isArray(rp) && Array.isArray(rp.point)) {
       var p = pointsOf(rp.point);
       if (!p.xs.length) throw new Error('rating has no points');
+      p = trimLeading(p.xs, p.ys);
       return Object.assign(base, { kind: '1d', xs: p.xs, ys: p.ys });
     }
     if (Array.isArray(rp) || (rp && rp['other-ind'])) {
@@ -252,6 +253,15 @@
 
   // ---- Interpolation ---------------------------------------------------------------
 
+  // Leading points that break the rise (CWMS LOS elevation–storage starts with 0.000128 ac-ft at 1546.5 ft, then
+  // 1.3e-8): dropped, so the table is monotonic. Only a leading point above its successor goes; a later dip stays (and
+  // inverse() still refuses it). Returns { xs, ys } (the same arrays when nothing is dropped).
+  function trimLeading(xs, ys) {
+    var k = 0;
+    while (ys.length - k > 10 && ys[k] > ys[k + 1]) k++;   // real tables only (a short hand-made table is left alone)
+    return k ? { xs: xs.slice(k), ys: ys.slice(k), dropped: k } : { xs: xs, ys: ys, dropped: 0 };
+  }
+
   function isMonotonic(a) {
     for (var i = 1; i < a.length; i++) if (a[i] < a[i - 1]) return false;
     return a.length > 1;
@@ -271,6 +281,8 @@
 
   // Reverse lookup (dependent -> independent) when the dependent column is monotonic.
   function inverse(xs, ys, y) {
+    var t = trimLeading(xs, ys);   // tables saved before the trim
+    xs = t.xs; ys = t.ys;
     if (!isMonotonic(ys)) return { x: null, out: null, notMonotonic: true };
     // skip leading flat runs so a value on a plateau maps to its first occurrence
     var r = interp(ys, xs, y);
@@ -430,7 +442,7 @@
   return {
     GROUPS: GROUPS, CODES: CODES, SITES: SITES, STRUCTURES: STRUCTURES, UNAVAILABLE: UNAVAILABLE, TTL_MS: TTL_MS,
     cwmsDefs: cwmsDefs, usgsDef: usgsDef, allDefs: allDefs, cwmsUrl: cwmsUrl, usgsUrl: usgsUrl,
-    pickVersion: pickVersion, parseCwms: parseCwms, parseUsgsRdb: parseUsgsRdb,
+    pickVersion: pickVersion, parseCwms: parseCwms, trimLeading: trimLeading, parseUsgsRdb: parseUsgsRdb,
     GATES: GATES, gateInfo: gateInfo, openingCurve: openingCurve, gateFlow: gateFlow, gateOpening: gateOpening, gateCalc: gateCalc,
     isMonotonic: isMonotonic, interp: interp, inverse: inverse, interp2d: interp2d, nearestIndex: nearestIndex, toCSV: toCSV,
     load: load, _clearMemory: function () { memory = {}; }

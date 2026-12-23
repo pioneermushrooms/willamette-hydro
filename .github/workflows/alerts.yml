@@ -45,6 +45,12 @@ jobs:
       - name: Control-point forecasts
         run: node scripts/controlpoints.js || echo "::warning::controlpoints failed"
 
+      # Other basins (js/basins/*.js): NWPS forecast points, then the glance snapshot -> data/<basin>/.
+      - name: Rogue forecasts and glance
+        run: |
+          node scripts/controlpoints.js --basin rogue || echo "::warning::rogue controlpoints failed"
+          node scripts/basin-glance.js --basin rogue || echo "::warning::rogue glance failed"
+
       # GitHub's cron runs schedule.yml late or not at all for hours: start it from here (this workflow is run every
       # 15 min by an external timer) when today's schedule file or its noon check is missing, unless one started in
       # the last 45 min.
@@ -59,14 +65,14 @@ jobs:
 
       - name: Commit alert state if changed
         run: |
-          git add -N data/forecast-archive data/glance.json data/forecast 2>/dev/null || true
-          if git diff --quiet -- data/alerts/state.json data/forecast-archive data/glance.json data/forecast; then
+          git add -N data/forecast-archive data/glance.json data/forecast data/rogue 2>/dev/null || true
+          if git diff --quiet -- data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue; then
             echo "alert state unchanged"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/alerts/state.json data/forecast-archive data/glance.json data/forecast 2>/dev/null || git add data/alerts/state.json
+          git add data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue 2>/dev/null || git add data/alerts/state.json
           git commit -m "Update alert state"
           for i in 1 2 3; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0

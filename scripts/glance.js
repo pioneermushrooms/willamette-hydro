@@ -29,7 +29,8 @@ const GAUGE_ORDER = ['14152000', '14157500', '14158050', '14162500', '14163150',
 // NWS alerts for the widget: every wind product, and every warning (js/hazards.js keeps those naming the basin's areas).
 const NWS_KEEP = /wind|warning/i, SEV = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 }, AREA_RE = /\b(Lane|Linn|Douglas|Marion)\b|Willamette|Cascade|Eugene|Springfield|Oakridge|McKenzie|Cottage Grove|Santiam|Coast Range/i;
 // Active NWS alerts -> [{ event, severity, areas, until, url }], most severe then newest first, ≤ 6. Pure.
-function nwsList(alerts) {
+function nwsList(alerts, areaRe) {
+  const AREA = areaRe || AREA_RE;
   const rank = (a) => (SEV[a.severity] || 0) * 10 + (/warning/i.test(a.event) ? 3 : /watch/i.test(a.event) ? 2 : 1);
   const seen = {};
   return (alerts || []).filter((a) => a && NWS_KEEP.test(a.event || '') && !/cancel/i.test(a.event || ''))
@@ -37,7 +38,7 @@ function nwsList(alerts) {
     .filter((a) => { const k = a.event + '|' + a.area; if (seen[k]) return false; seen[k] = 1; return true; })
     .slice(0, 6)
     .map((a) => {
-      const parts = String(a.area || '').split(/;\s*/).map((x) => x.trim()).filter(Boolean), near = parts.filter((x) => AREA_RE.test(x));
+      const parts = String(a.area || '').split(/;\s*/).map((x) => x.trim()).filter(Boolean), near = parts.filter((x) => AREA.test(x));
       return { event: a.event, severity: a.severity || null, areas: (near.length ? near : parts).slice(0, 4), until: a.ends ? new Date(a.ends).toISOString() : null, url: a.url || null };
     });
 }
@@ -66,7 +67,8 @@ function activeCount(state) {
  *   usgs: { site: { flow: {t, v}, stage: {t, v} } }, thresholds: { site: { action|minor|moderate|major: { stage } } },
  *   flowrange (data/geo/flowrange.json), targets: { CODE: ft }, muted: { CODE: bool }, basins: { name: [CODE] },
  *   basinRain(codes) -> { next24, next72 }, state, sent: [{ title }], prev (the last glance.json), sched (issued schedule),
- *   wetdry (data/wetdry/latest.json) }
+ *   wetdry (data/wetdry/latest.json); other basins also: extra ([[site, name]], default the Willamette mainstem gauges),
+ *   gaugeOrder ([site], default GAUGE_ORDER), areaRe (NWS area names to show) }
  */
 function build(o) {
   const R = (o.flowrange && o.flowrange.ranges) || {}, inp = o.inputs || {}, times = [];
@@ -87,8 +89,10 @@ function build(o) {
   });
   const seen = {}, list = [];
   (o.stations || []).forEach((s) => { if (!seen[s.site]) { seen[s.site] = 1; list.push([s.site, s.name, s.id]); } });
-  EXTRA.forEach((x) => { if (!seen[x[0]]) { seen[x[0]] = 1; list.push([x[0], x[1], null]); } });
-  list.sort((a, b) => { const i = GAUGE_ORDER.indexOf(a[0]), j = GAUGE_ORDER.indexOf(b[0]); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+  // Other basins (scripts/basin-glance.js) pass their own extra gauges and order (o.extra, o.gaugeOrder).
+  const extra = o.extra || EXTRA, order = o.gaugeOrder || GAUGE_ORDER;
+  extra.forEach((x) => { if (!seen[x[0]]) { seen[x[0]] = 1; list.push([x[0], x[1], null]); } });
+  list.sort((a, b) => { const i = order.indexOf(a[0]), j = order.indexOf(b[0]); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
   const gauges = list.map(([site, name]) => {
     const u = (o.usgs && o.usgs[site]) || {}, q = last(u.flow), h = last(u.stage), th = o.thresholds && o.thresholds[site], rg = R[site];
     let level = 'none';
@@ -105,7 +109,7 @@ function build(o) {
   const today = pacDay(o.now), schedule = [];
   ((o.sched && o.sched.projects) || []).forEach((p) => (p.changes || []).forEach((c) => { if (pacDay(c.from) === today) schedule.push({ code: p.code, from: r0(c.q0), to: r0(c.q1), at: iso(c.from) }); }));
   schedule.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws), wetdry: wetdryBrief(o.wetdry) };
+  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws, o.areaRe), wetdry: wetdryBrief(o.wetdry) };
 }
 // data/wetdry/latest.json -> the compact basin-wide verdict for the widget. Pure.
 function wetdryBrief(w) {

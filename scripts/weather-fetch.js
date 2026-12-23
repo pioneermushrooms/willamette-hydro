@@ -19,7 +19,11 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const W = require('../js/weather.js');
-const DIR = path.join(__dirname, '..', 'data', 'weather'), HOUR = 3600e3;
+let DIR = path.join(__dirname, '..', 'data', 'weather');
+const HOUR = 3600e3;
+// The basin whose rain areas are fetched: the Willamette's (js/weather.js) or, with --basin <id>, js/basins/<id>.js rain
+// (models only) -> data/<id>/weather/.
+let BAS = { id: null, CODES: W.CODES, BASINS: W.BASINS };
 const FC = 'https://api.open-meteo.com/v1/forecast', ENS = 'https://ensemble-api.open-meteo.com/v1/ensemble';
 const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'gem_seamless', 'ncep_nbm_conus', 'ncep_hrrr_conus'];
 const MODEL_LABEL = { ecmwf_ifs025: 'ECMWF', gfs_seamless: 'GFS', icon_seamless: 'ICON', gem_seamless: 'GEM', ncep_nbm_conus: 'NBM', ncep_hrrr_conus: 'HRRR' };
@@ -116,10 +120,10 @@ async function get(url) {
 // the free daily quota, which GitHub's shared runner IPs can exhaust (HTTP 429 seen 2026-12-11).
 const pts = () => {
   const lat = [], lon = [], who = [], seen = {};
-  W.CODES.forEach((c) => W.BASINS[c].pts.forEach((p) => { const k = p.join(','); if (seen[k] == null) { seen[k] = lat.length; lat.push(p[0]); lon.push(p[1]); who.push([c]); } else who[seen[k]].push(c); }));
+  BAS.CODES.forEach((c) => BAS.BASINS[c].pts.forEach((p) => { const k = p.join(','); if (seen[k] == null) { seen[k] = lat.length; lat.push(p[0]); lon.push(p[1]); who.push([c]); } else who[seen[k]].push(c); }));
   return { q: 'latitude=' + lat.join(',') + '&longitude=' + lon.join(','), who, of: (c) => who.map((w, i) => (w.indexOf(c) >= 0 ? i : -1)).filter((i) => i >= 0) };
 };
-const write = (f, o) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, f), JSON.stringify(Object.assign({ src: SRC }, o)) + '\n'); console.log('wrote data/weather/' + f + ' (' + Math.round(fs.statSync(path.join(DIR, f)).size / 1024) + ' KB)'); };
+const write = (f, o) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, f), JSON.stringify(Object.assign({ src: SRC }, o)) + '\n'); console.log('wrote ' + path.relative(path.join(__dirname, '..'), path.join(DIR, f)) + ' (' + Math.round(fs.statSync(path.join(DIR, f)).size / 1024) + ' KB)'); };
 const t0Now = () => Math.floor(Date.now() / HOUR) * HOUR;
 
 async function runTimes(map) {
@@ -139,7 +143,7 @@ async function models() {
   const P = pts(), t0 = t0Now(), runs = await runTimes(META_DOMAIN);
   const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&timezone=GMT');
   const locs = Array.isArray(j) ? j : [j], basins = {};
-  W.CODES.forEach((c) => {
+  BAS.CODES.forEach((c) => {
     const idx = P.of(c), per = {};
     MODELS.forEach((m) => {
       const ser = idx.map((i) => fromNowIn(locs[i].hourly, 'precipitation_' + m, t0, 'in', locs[i].hourly_units)).filter(Boolean);
@@ -166,7 +170,7 @@ async function models() {
   });
   const latestRun = latestOf(runs);
   write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168: median of the models\' totals (in); freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
-  archiveModels(basins, t0, latestRun);
+  if (!BAS.id) archiveModels(basins, t0, latestRun);   // the forecast archive is the Willamette's only
 }
 
 /*
@@ -290,6 +294,13 @@ async function snotel() {
 }
 
 async function main(what) {
+  const bi = process.argv.indexOf('--basin');
+  if (bi > 0 && process.argv[bi + 1] !== 'willamette') {
+    const id = process.argv[bi + 1], B = require('../js/basins/' + id + '.js');
+    BAS = { id, CODES: Object.keys(B.rain), BASINS: B.rain };
+    DIR = path.join(__dirname, '..', 'data', id, 'weather');
+    if (what !== 'models') { console.log('weather: only models for ' + id); what = 'models'; }
+  }
   const jobs = { models, ensemble, ar, verify: async () => verify(), snotel };
   for (const k of (what === 'all' || !what ? Object.keys(jobs) : [what])) {
     try { await jobs[k](); } catch (e) { console.log('::warning::weather ' + k + ' failed: ' + e.message); }
