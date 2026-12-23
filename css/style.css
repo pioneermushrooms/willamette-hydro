@@ -2910,3 +2910,10 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(44px, 0.5fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(44px, 0.45fr) minmax(40px, 0.42fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
 @media (max-width: 420px) { .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 42px 124px 100px; } }
 .ws-v.tdg-hi { color: var(--warn); font-weight: 700; }
+
+/* Basin switch in the header: two small text tabs, the current one underlined */
+.basin-sw { display: inline-flex; gap: 2px; margin-left: 14px; align-self: center; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: #0b0d0f; }
+.basin-sw a { padding: 3px 9px; border-radius: 3px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); text-decoration: none; }
+.basin-sw a:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.basin-sw a[aria-current] { color: #0b0d0f; background: var(--cyan); }
+@media (max-width: 640px) { .basin-sw { margin-left: 8px; } .basin-sw a { padding: 3px 6px; font-size: 10px; } }

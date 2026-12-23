@@ -1,0 +1,71 @@
+/*
+ * The basin this page shows (js/basin-pick.js chose it; js/data.js built its tables as H.basin): what applies there
+ * (H.basinHas), the header switch, and the geographic map's hand-placed labels per basin (H.basinGeo).
+ * The Willamette has everything; another basin lists what it has in H.basin.has (absent or false = hidden).
+ * Browser: window.HYDRO.basinHas / basinGeo / basinId. Node: module.exports.
+ */
+(function (root, factory) {
+  var H = typeof module === 'object' && module.exports ? require('./data.js') : root.HYDRO;
+  var api = factory(H, typeof module === 'object' && module.exports ? null : root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { H.basinHas = api.has; H.basinId = api.id; H.basinGeo = api.geo; H.basinName = api.name; H.basinRouteOn = api.routeOn; }
+})(typeof self !== 'undefined' ? self : this, function (H, root) {
+  'use strict';
+
+  function id() { return (H && H.basin && H.basin.id) || (root && root.HYDRO_BASIN) || 'willamette'; }
+  function name() { return (H && H.basin && H.basin.name) || (id() === 'willamette' ? 'Willamette' : id().charAt(0).toUpperCase() + id().slice(1)); }
+  // Features: schedule (Schedule + Scorecard pages, schedule lines), fish, biop (minimum flows), tdg, bpa, cbt, ramps,
+  // tempTargets, levels (published targets), inflowFcst (NWRFC), oest (outflow estimates).
+  function has(f) {
+    if (id() === 'willamette') return true;
+    var h = H && H.basin && H.basin.has;
+    return !!(h && h[f]);
+  }
+  // Pages that need a feature.
+  var ROUTE_NEEDS = { schedule: 'schedule', scorecard: 'schedule', fish: 'fish' };
+  function routeOn(r) { return !ROUTE_NEEDS[r] || has(ROUTE_NEEDS[r]); }
+
+  // Geographic map labels and the gauges it draws beyond the board, per basin (the Willamette's stay in js/app.js).
+  //   ll: dam / gauge [lat, lon]; lbl: [dx, dy, anchor]; ds: extra gauges { site: [name, lat, lon, tributary?] };
+  //   lid: NWS location ids of gauges with flood stages; hw: headwater river names by rivers.json id;
+  //   rname: river names [label, lat, lon, angle°]; river: stem ids -> name.
+  var GEO = {
+    rogue: {
+      ll: { LOS: [42.672, -122.675], APP: [42.072, -123.118] },
+      lbl: {},
+      ds: {}, lid: {}, hw: {},
+      rname: [['ROGUE', 42.43, -123.05, -20], ['APPLEGATE', 42.25, -123.13, -60]],
+      river: { main: 'ROGUE', app: 'APPLEGATE' }
+    }
+  };
+  function geo() { return GEO[id()] || null; }
+
+  // Header: the basin switch (keeps the page and its hash), the subtitle.
+  function header(doc, loc) {
+    var sw = doc.querySelector('.basin-sw'), B = root && root.HydroBasin;
+    if (sw) Array.prototype.forEach.call(sw.querySelectorAll('a[data-basin]'), function (a) {
+      var b = a.getAttribute('data-basin');
+      if (B) a.setAttribute('href', B.href(b));
+      if (b === id()) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      a.onclick = function (ev) { if (B && b !== id()) { ev.preventDefault(); B.go(b); } else if (b === id()) ev.preventDefault(); };
+    });
+    if (id() !== 'willamette') {
+      var h1 = doc.querySelector('.brand h1'), sub = doc.querySelector('.brand .sub');
+      if (h1) h1.textContent = name() + ' Hydro Dispatch';
+      if (sub) sub.textContent = name() + ' Basin · Reservoir & River Operations Console';
+      doc.title = doc.title.replace(/Willamette( Valley)?/, name());
+    }
+    doc.body.setAttribute('data-basin', id());
+    Array.prototype.forEach.call(doc.querySelectorAll('.routes a[data-route]'), function (a) { a.hidden = !routeOn(a.getAttribute('data-route')); });
+    if (loc) {
+      var keep = function () { Array.prototype.forEach.call(doc.querySelectorAll('.basin-sw a[data-basin]'), function (a) { if (B) a.setAttribute('href', B.href(a.getAttribute('data-basin'))); }); };
+      root.addEventListener('hashchange', keep);
+    }
+  }
+  if (root && root.document) {
+    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', function () { header(root.document, root.location); });
+    else header(root.document, root.location);
+  }
+
+  return { id: id, name: name, has: has, routeOn: routeOn, ROUTE_NEEDS: ROUTE_NEEDS, geo: geo, GEO: GEO, header: header };
+});
