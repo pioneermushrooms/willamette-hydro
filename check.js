@@ -3108,6 +3108,15 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(RB.projects.every((p) => Math.abs(at(rt(p.code), p.cons.elevBottom) - p.cons.storBottom) < 2 && Math.abs(at(rt(p.code), p.cons.elevTop) - p.cons.storTop) < 2) &&
     ['LOS', 'APP'].every((c) => fs.existsSync(path.join(__dirname, 'data', 'ref', 'rule', c + '.json')) && fs.existsSync(path.join(__dirname, 'data', 'ref', 'levels', c + '.json'))),
     'Rogue: conservation storage limits match the saved CWMS elevation–storage ratings; rule curves and location levels saved in data/ref');
+  {
+    const RT = require('./js/ratings.js'), raw = { 'simple-rating': { 'rating-spec-id': 'X', 'units-id': 'ft;ac-ft', 'effective-date': '2020-01-01T00:00:00Z',
+      'rating-points': { point: [{ ind: 1546.5, dep: 0.000128 }].concat(Array.from({ length: 12 }, (_, i) => ({ ind: 1546.6 + i, dep: 1.3e-8 + i * 100 }))) } } };
+    const xs = Array.from({ length: 13 }, (_, i) => i + 1), up = Array.from({ length: 12 }, (_, i) => i + 1);
+    const pr = RT.parseCwms(raw), dip = RT.trimLeading(xs, [0, 5, 3].concat(up.slice(0, 10).map((v) => v + 10))), los = rt('LOS');
+    check(pr.xs[0] === 1546.6 && pr.ys.length === 12 && dip.dropped === 0 && RT.inverse(xs, [99].concat(up), 2.5).x === 3.5 && RT.inverse(xs, [0, 5, 3].concat(up.slice(0, 10).map((v) => v + 10)), 4).notMonotonic &&
+      los.ys.every((v, i) => !i || v >= los.ys[i - 1]) && Math.abs(RT.inverse(los.xs, los.ys, 197030.58).x - 1778.88) < 0.01,
+      'ratings: leading points that break the rise are dropped (CWMS Lost Creek storage starts with a stray 0.000128 ac-ft at 1546.5 ft), on parse and in inverse(); a later dip is still refused; the saved Lost Creek table is monotonic (197,031 ac-ft → 1778.88 ft)');
+  }
   const CP = require('./scripts/controlpoints.js'), BG = require('./scripts/basin-glance.js'), BGeo = require('./scripts/basin-geo.js');
   const tg = CP.target('rogue'), tw = CP.target();
   const om = [{ hourly: { time: ['2026-12-23T12:00', '2026-12-23T13:00', '2026-12-25T13:00'], precipitation: [0.1, 0.2, 0.5] } }, { hourly: { time: ['2026-12-23T12:00'], precipitation: [0.3] } }];
