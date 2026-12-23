@@ -3183,6 +3183,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(rl.length >= 13 && new Set(rl.map(key)).size === rl.length && rl.every((r) => r.med.length === 28 && r.start % B6 === 0) && rl.some((r) => r.b === 'rogue') && rl.some((r) => r.ens && r.ens.p90) &&
     nl.length >= 15 && nl.some((r) => r.b === 'rogue') && new Set(nl.map((r) => r.b + r.site + r.issued)).size === nl.length && pl.length >= 13 && pl.every((r) => r.E.length >= 24),
     'forecast log data: rain runs per area (both basins, 28 six-hour blocks, ensemble percentiles for the Willamette), NWPS issuances per control point, schedule forecasts per dam; no duplicates');
+  const vj = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'fcst-log', 'verify.json'), 'utf8'));
+  check(Object.keys(vj).join() === 'generated,window,leads,bust,miss,rain,inflow,flow' && Object.keys(vj.rain).join() === 'willamette,rogue' && Object.keys(vj.rain.willamette).length === 13 &&
+    Object.values(vj.rain.willamette).every((x) => x.leads[24] && Array.isArray(x.busts)) && Object.keys(vj.inflow).length === 11 && Object.keys(vj.flow.willamette).length === 8 &&
+    !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'fcst-bootstrap.yml')),
+    'forecast log: verify.json per basin — rain per area by lead, NWRFC inflow for the 11 storage dams, NWPS flow per control point');
 }
 
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
