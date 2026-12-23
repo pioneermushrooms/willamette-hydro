@@ -26,8 +26,10 @@
   'use strict';
   if (H.basins.rogue) return H.basins.rogue;   // loaded twice (Node require cache across paths)
 
+  // ll: [lat, lon] (USGS site coordinates; dams at the dam), for the geomap.
+  var LL = {'14335072': [42.6658, -122.6864], '14337600': [42.6554, -122.715], '14338000': [42.6787, -122.742], '14339000': [42.5248, -122.8428], '14359000': [42.4373, -122.9873], '14361500': [42.4304, -123.3178], '14362000': [42.0637, -123.1114], '14366000': [42.2415, -123.14], '14369500': [42.354, -123.4067], '14372300': [42.5928, -124.062]};
   var st = function (id, site, name, short, river, params, map, lid) {
-    return { id: id, site: site, name: name, short: short, river: river, params: params, primary: params[0] === 'stage' ? 'stage' : 'flow', map: map, nwps: lid || null };
+    return { id: id, site: site, name: name, short: short, river: river, params: params, primary: params[0] === 'stage' ? 'stage' : 'flow', map: map, nwps: lid || null, ll: LL[site] };
   };
   var ALL = ['flow', 'stage', 'tempC'];
   // Listed upstream → downstream. map: schematic position (viewBox 0 0 440 290, from lat / lon, north up).
@@ -51,14 +53,14 @@
       lake: '14335040', nwps: 'LOSO3', gage: null,
       tempGage: { site: '14335072', short: 'HATCHERY', name: 'Rogue at Cole M. Rivers Hatchery' },
       minRelease: { cfs: 900, approx: true, src: 'USACE Portland District news release 2008 ("usual" minimum)' },
-      map: { x: 375, y: 69, lx: 12, ly: -4, anchor: 'start' } },
+      ll: [42.6710, -122.6748], map: { x: 375, y: 69, lx: 12, ly: -4, anchor: 'start' } },
     { id: 'applegate', code: 'APP', name: 'Applegate', longName: 'Applegate Lake', river: 'Applegate',
       purpose: 'Flood control · Irrigation · Fish', hydro: false,
       cons: { elevBottom: 1854.0, elevTop: 1987.0, storBottom: 5147, storTop: 75862 },
       lake: '14361900', nwps: 'APLO3',
       gage: { site: '14362000', short: 'COPPER', name: 'Applegate River near Copper' },
       minRelease: { cfs: 170, approx: true, src: 'USACE Portland District news release 2008 ("usual" minimum)' },
-      map: { x: 288, y: 240, lx: 12, ly: 4, anchor: 'start' } }
+      ll: [42.0568, -123.1095], map: { x: 288, y: 240, lx: 12, ly: 4, anchor: 'start' } }
   ];
 
   var basinMap = {

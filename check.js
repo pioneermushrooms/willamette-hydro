@@ -3113,10 +3113,16 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const om = [{ hourly: { time: ['2026-12-23T12:00', '2026-12-23T13:00', '2026-12-25T13:00'], precipitation: [0.1, 0.2, 0.5] } }, { hourly: { time: ['2026-12-23T12:00'], precipitation: [0.3] } }];
   const rn = BG.rainNext({ X: { pts: [[1, 1], [2, 2]], area: 5 } }, om, Date.UTC(2026, 11, 23, 12));
   check(tg.points === RB.controlPoints && /data\/rogue\/forecast\/controlpoints\.json$/.test(tg.out) && /data\/forecast\/controlpoints\.json$/.test(tw.out) && tw.points === CP.POINTS &&
-    rn.X.next24 === 0.3 && rn.X.next72 === 0.6 && BG.AREAS.rogue.test('Josephine County') && !BG.AREAS.rogue.test('Curry County Coast') && BGeo.GEO.rogue.outlet === '14372300',
-    'Rogue feeds: forecast points to data/rogue/forecast/ (Willamette file unchanged), rain next 24 / 72 h averaged over the points, NWS alerts for the inland basin only, outline above Agness');
+    rn.X.next24 === 0.3 && rn.X.next72 === 0.6 && BG.AREAS.rogue.test('Josephine County') && !BG.AREAS.rogue.test('Curry County Coast') && BGeo.GEO.rogue.outlet === '14372300' &&
+    RB.stations.concat(RB.projects).every((x) => x.ll && x.ll[0] > 41.9 && x.ll[0] < 42.9 && x.ll[1] > -124.2 && x.ll[1] < -122.5) && (() => {
+      const mn = [], tb = []; for (let i = 0; i <= 100; i++) mn.push([-123 + i * 0.01, 42.5]); for (let i = 0; i <= 20; i++) tb.push([-122.6, 42.7 - i * 0.01]);
+      const r = BGeo.reaches({ m: mn, t: tb }, [['m', 'M', '', 0, 0, ['D', 'g1', 'c:t-m', 'mouth:m']], ['t', 'T', '', 0, 0, ['20000000', 'c:t-m']]], { D: [-122.95, 42.5], g1: [-122.7, 42.5], 20000000: [-122.6, 42.65] }, {});
+      return r.feats.map((f) => f.properties.from + '>' + f.properties.to).join() === 'hw:m>D,D>g1,g1>c:t-m,c:t-m>mouth:m,hw:t>20000000,20000000>c:t-m' && r.feats[0].properties.inflowOf === 'D' && !r.feats[4].properties.inflowOf &&
+        r.confluences[0].lon === -122.6 && Math.abs(r.feats[1].properties.km - 20.5) < 0.2;
+    })(),
+    'Rogue feeds: forecast points to data/rogue/forecast/ (Willamette file unchanged), rain next 24 / 72 h averaged over the points, NWS alerts for the inland basin only, outline above Agness; lat / lon on every gauge and dam; reaches split at dams, gauges and confluences');
   const al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8');
-  check(/controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /git add [^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
+  check(/weather-fetch\.js models --basin rogue/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8')) && /controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /git add [^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
     !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'rogue-bootstrap.yml')),
     'Rogue feeds: forecast points and glance every alerts run, wet / dry daily, committed under data/rogue');
   const RD = path.join(__dirname, 'data', 'rogue');
@@ -3126,8 +3132,17 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     check(Object.keys(g).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
       Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
       Object.keys(c.points).length === 9 && c.points['14361500'].thresholds && c.points['14361500'].thresholds.minor.stage === 20 && wd.subs.map((x) => x.code).join() === 'UPR,APP,MID' && wd.basin.name === 'Rogue above Grants Pass' &&
-      rv.features.map((f) => f.properties.river).join() === 'rogue,applegate,elk' && rv.features.every((f) => f.geometry.coordinates.length > 10) && bs.features[0].geometry.coordinates[0].length > 50,
-      'Rogue data: glance.json in the Willamette shape (2 dams with rule-curve targets, 10 gauges), NWPS points with flood categories (Grants Pass minor 20 ft), wet / dry for 3 sub-basins, river lines and outline');
+      bs.features[0].geometry.coordinates[0].length > 50,
+      'Rogue data: glance.json in the Willamette shape (2 dams with rule-curve targets, 10 gauges), NWPS points with flood categories (Grants Pass minor 20 ft), wet / dry for 3 sub-basins, basin outline');
+    const pb = fs.existsSync(path.join(RD, 'geo', 'project-basins.json')) ? JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'project-basins.json'), 'utf8')) : null;
+    const md = fs.existsSync(path.join(RD, 'weather', 'models.json')) ? JSON.parse(fs.readFileSync(path.join(RD, 'weather', 'models.json'), 'utf8')) : null;
+    const reach = rv.features.filter((f) => !/^hw:/.test(f.properties.from)), hw = rv.features.filter((f) => /^hw:/.test(f.properties.from));
+    const nodes = new Set(reach.map((f) => f.properties.from).concat(reach.map((f) => f.properties.to)));
+    check(['LOS', 'APP', '14335072', '14337600', '14338000', '14339000', '14359000', '14361500', '14362000', '14366000', '14369500', '14372300', 'c:elk-rogue', 'c:applegate-rogue', 'mouth:rogue'].every((n) => nodes.has(n)) &&
+      reach.every((f) => f.properties.km > 0 && f.geometry.coordinates.length >= 2) && hw.some((f) => f.properties.inflowOf === 'LOS') && hw.some((f) => f.properties.inflowOf === 'APP') &&
+      rv.confluences.length === 2 && rv.labels.length === 3 && pb && pb.features.map((f) => f.properties.code).join() === 'LOS,APP,MID' && pb.features[2].geometry.coordinates.length === 3 &&
+      md && Object.keys(md.basins).join() === 'LOS,APP,MID' && md.basins.LOS.precip.length === md.hours,
+      'Rogue geo / weather: river reaches split at both dams, the 10 gauges and 2 confluences (from / to / km, headwaters as dam inflow), labels; drainages LOS / APP / MID (MID with the dams\' drainages as holes); models.json keyed LOS / APP / MID');
   }
 }
 
