@@ -386,7 +386,9 @@
   // 'project-basins'.
   var pageCache = {};
   function pageData(name) {
-    var file = name === 'huc8' ? 'data/geo/willamette-huc8.json' : name === 'project-basins' ? 'data/geo/project-basins.json' : name === 'models-archive' ? 'data/forecast-archive/models.json' : 'data/weather/' + name + '.json';
+    // another basin (js/basin-ui.js) reads the same files from its own data directory
+    var D = H && H.basinDir ? H.basinDir() : 'data/';
+    var file = name === 'huc8' ? (D === 'data/' ? 'data/geo/willamette-huc8.json' : D + 'geo/huc8.json') : name === 'project-basins' ? D + 'geo/project-basins.json' : name === 'models-archive' ? D + 'forecast-archive/models.json' : D + 'weather/' + name + '.json';
     if (pageCache[file]) return pageCache[file];
     var p;
     if (typeof module === 'object' && module.exports && typeof require === 'function') {

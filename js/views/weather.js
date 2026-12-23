@@ -167,10 +167,14 @@
   // basin's elevations, the AR proxy — one time axis ----
   function niceStep(max, n) { var r = max / (n || 3), p = Math.pow(10, Math.floor(Math.log(r) / Math.LN10)), k = r / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; }
   function chart() {
-    var c = st.sel, m = st.d.models, e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
+    // another basin without a models file: the page's own weather-model fetch (js/app.js H.liveModels)
+    var c = st.sel, m = st.d.models || (H.liveModels && H.liveModels()), e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
     var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
     var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
+    // another basin (live rain from js/app.js H.liveModels, or no snow-share hypsometry for it): the rain panel only
+    var lite = !!m.live || !(H.snowmelt && H.snowmelt.HYPSO && H.snowmelt.HYPSO[c]);
+    if (lite) { AT = RT + RH; AH = 0; Hh = RT + RH + 22; }
     var x = function (i) { return ML + i / n * PW; }, f = function (v) { return v.toFixed(1); }, s = '';
     // time axis: midnight grid across the panels, day names at noon
     for (var d = Math.ceil((t0 + 8 * HOUR) / DAY) * DAY - 16 * HOUR; d < t0 + n * HOUR; d += DAY) {
@@ -204,8 +208,10 @@
     s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (RT + RH) + '" y2="' + (RT + RH) + '"/>' +
       '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (RT - 9) + '" text-anchor="end">in/hr</text><text class="wx-unit" x="' + (W - MR + 6) + '" y="' + (RT - 9) + '">in total</text>';
     // Share of the basin getting rain (not snow), 0–100 %: blue = rain, grey = snow
-    var SM = H.snowmelt, el = SM && SM.HYPSO[c], fz = b.freezingFt || [], below = SM ? SM.SNOW_BELOW_FZ : 1000, rs = el ? rainShareOver(b.precip, fz, el, 72, below) : null;
-    var share = []; for (i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
+    var fz = b.freezingFt || [], below = 1000, rs = null, share = [], arv = [];
+    if (!lite) {
+    var SM = H.snowmelt, el = SM && SM.HYPSO[c]; below = SM ? SM.SNOW_BELOW_FZ : 1000; rs = el ? rainShareOver(b.precip, fz, el, 72, below) : null;
+    for (i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
     var ysh = function (v) { return ST + SH - v * SH; };
     [0, 0.5, 1].forEach(function (v) { s += '<line class="wx-hg" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ysh(v)) + '" y2="' + f(ysh(v)) + '"/><text class="wx-ax" x="' + (ML - 6) + '" y="' + f(ysh(v) + 3) + '" text-anchor="end">' + Math.round(v * 100) + '</text>'; });
     if (share.some(function (v) { return v != null; })) {
@@ -224,7 +230,7 @@
     s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (ST - 9) + '" text-anchor="end">% rain</text>' +
       (rs != null ? '<text class="wx-dl wx-rs" x="' + (W - MR - 6) + '" y="' + (ST - 8) + '" text-anchor="end">72 h: rain on ' + Math.round(rs * 100) + ' % of basin</text>' : '');
     // AR proxy (Newport): hourly value (larger of ECMWF / GFS), filled by level, with the 250 / 500 / 750 lines
-    var a = st.d.ar, arv = [];
+    var a = st.d.ar;
     if (a && a.hourly) {
       var off = Math.round(((a.t0 || t0) - t0) / HOUR);
       for (i = 0; i < n; i++) { var k2 = i - off, e1 = a.hourly.ecmwf && a.hourly.ecmwf[k2], g1 = a.hourly.gfs && a.hourly.gfs[k2]; arv.push(e1 == null && g1 == null ? null : Math.max(e1 || 0, g1 || 0)); }
@@ -236,6 +242,7 @@
       s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (AT + AH) + '" y2="' + (AT + AH) + '"/>';
     }
     s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)</text>';
+    }
     // crosshair: hit area and the line (the readout is an HTML box over the chart)
     s += '<line class="wx-xh" x1="0" x2="0" y1="' + RT + '" y2="' + (AT + AH) + '" style="display:none"/><rect class="wx-hit" x="' + ML + '" y="' + RT + '" width="' + PW + '" height="' + (AT + AH - RT) + '"/>';
     var ghAt = function (j) {
@@ -253,8 +260,8 @@
     var head = '<div class="wx-sh"><b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs" data-wx-chart><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, share of the basin getting rain, atmospheric-river proxy">' + s + '</svg><div class="wx-ro" data-wx-ro hidden></div></div>' +
-      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span><span><i class="k-band"></i>ensemble 10–90 %</span>' + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
-      '<span><i class="k-rsh"></i>rain</span><span><i class="k-ssh"></i>snow</span><span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span></div>';
+      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (eb && eb.cum ? '<span><i class="k-band"></i>ensemble 10–90 %</span>' : '') + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
+      (lite ? '' : '<span><i class="k-rsh"></i>rain</span><span><i class="k-ssh"></i>snow</span><span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span>') + '</div>';
   }
   // Readout at hour j of the drawn chart (st.cur). -> html
   function readout(j) {
@@ -351,7 +358,7 @@
       ['models', 'ensemble', 'ar', 'models-archive'].forEach(function (k) { if (st.d[k] === undefined) H.weather.pageData(k).then(function (d) { st.d[k] = d; embedChart(st.embedEl); }); });
     }
     st.inEmbed = true;
-    try { el.innerHTML = st.d.models ? chart() : '<p class="na">Loading forecast…</p>'; } finally { st.inEmbed = false; }
+    try { el.innerHTML = st.d.models || (H.liveModels && H.liveModels()) ? chart() : '<p class="na">Loading forecast…</p>'; } finally { st.inEmbed = false; }
   }
 
   H.views.weather = {

@@ -3792,7 +3792,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const sites = Object.keys(eval('(' + RT.slice(RT.indexOf('var SITES = ') + 12, RT.indexOf('};', RT.indexOf('var SITES = ')) + 1) + ')'));
   const placed = sites.filter((k) => new RegExp("'" + k + "': \\[").test(app.slice(app.indexOf('var GEO_LL'), app.indexOf('var GEO_HWNAME'))) || /^1415|14159500|14162200|14181500|14187200/.test(k));
   const hit = new Function(app.slice(app.indexOf('  function geoHit(boxes, r)'), app.indexOf('  function geoPlace(')) + '\nreturn geoHit;')();
-  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\('data\/geo\/headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\('data\/geo\/tributaries\.json'\), get\('data\/geo\/gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
+  check(hwj.features.length >= 11 && hwj.features.every((f) => f.properties.from.indexOf('hw:') === 0) && /get\(GD \+ 'headwaters\.json'\)/.test(app) && /gm-hw ' \+ \(q == null \? 'gm-hwx'/.test(app) && /H\.latest\(d0\.inflow\)/.test(app) && /get\(GD \+ 'tributaries\.json'\), get\(GD \+ 'gauges\.json'\)/.test(app) && /q = pr\.gauge \? \(geo\.ds && geo\.ds\[pr\.gauge\]/.test(app) &&
     placed.length === sites.length && /var NP = geoNodePos\(P\), PL = geoPlace\(NP, all, names\)/.test(app) && /PL\.at\[k\]/.test(app) && /lb = PL\.at\[geoKey\(e\)\] \|\| GEO_LBL/.test(app) &&
     hit([[0, 0, 10, 10]], [5, 5, 15, 15]) && !hit([[0, 0, 10, 10]], [11, 0, 20, 10]) && /function geoGaugeTip\(k\)/.test(app) && !/gm-q-lab/.test(app),
     'geographic map: the rivers above each dam (data/geo/headwaters.json) styled by that dam\'s inflow, neutral where none; the tributary stems (data/geo/tributaries.json) by their gauge\'s flow; every gauge (positions from data/geo/gauges.json) the routing reads on the map (names on the map, flow / stage / NWS flood thresholds in the tooltip; downstream and tributary gauges small), labels set on the first side clear of markers, labels and river names');
@@ -3807,7 +3807,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     A.ant('M0 0', null, [1, 2], 3) === '' && durOf(100, [100, 10000]) === 8 && durOf(10000, [100, 10000]) === 0.6 && durOf(1000, [100, 10000]) < durOf(500, [100, 10000]) &&
     A.tolR >= 3 && A.tolB >= 4 && /GEO_TOL_RIVER\), false\)/.test(app) && /GEO_TOL_BASIN\), true\)/.test(app) &&
     /\.gm-ant \{[^}]*animation: gm-ants linear infinite/.test(css) && /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important/.test(css) &&
-    /get\('data\/geo\/flowrange\.json'\)/.test(app) && (() => { const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')).ranges, P = require('./js/data.js').projects || (global.HYDRO && global.HYDRO.projects) || []; return ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'BCL', 'GPR', 'FOS'].every((c) => R[c] && R['in:' + c] && R[c][0] > 0 && R[c][1] > R[c][0]) && ['14191000', '14166000', '14165000'].every((k) => R[k] && R[k][1] > R[k][0]); })() && /s \+= geoHazards\(P, b\);/.test(app) && /it\.lon < b\[0\] \|\| it\.lon > b\[2\] \|\| it\.lat < b\[1\] \|\| it\.lat > b\[3\]\) return;/.test(app) &&
+    /get\(GD \+ 'flowrange\.json'\)/.test(app) && (() => { const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'geo', 'flowrange.json'), 'utf8')).ranges, P = require('./js/data.js').projects || (global.HYDRO && global.HYDRO.projects) || []; return ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'BCL', 'GPR', 'FOS'].every((c) => R[c] && R['in:' + c] && R[c][0] > 0 && R[c][1] > R[c][0]) && ['14191000', '14166000', '14165000'].every((k) => R[k] && R[k][1] > R[k][0]); })() && /s \+= geoHazards\(P, b\);/.test(app) && /it\.lon < b\[0\] \|\| it\.lon > b\[2\] \|\| it\.lat < b\[1\] \|\| it\.lat > b\[3\]\) return;/.test(app) &&
     /if \(geoOn\(\)\) geoDraw\(\);\n/.test(app.slice(app.indexOf('function renderMapHazards'))) && /function geoTipShow\(key\)/.test(app),
     'geographic map: ants along every river in its flow direction, 8 s per cycle at the historical low to 0.6 s at the high (log scale; p1–p99 per gauge, dam release and dam inflow from data/geo/flowrange.json), none where the flow is unknown, still under reduced motion; heavier simplification; fires and outages at their real positions with the tooltip, any outside the map left off');
 }
@@ -3818,7 +3818,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const bal = app.slice(app.indexOf('  function renderBalance()'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
   const order = ['>Inflow<', '>Release<', '>Net<', '>Storage<'].map((k) => bal.indexOf(k)).concat([app.indexOf('>Rain · next 24 h<'), app.indexOf('>Rain · past 24 h<'), app.indexOf('>Runoff · 72 h<'), bal.indexOf('>BPA hydro<') + app.indexOf('  function renderBalance()')]);
   const wyAt = bal.indexOf('wyCell() + \'</div>\'');
-  check(/class="bal-row bal-grid"/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
+  check(/class="bal-row bal-grid' \+ \(H\.basinHas\('bpa'\) \? '' : ' no-bpa'\) \+ '">/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
     order.every((v) => v > 0) && wyAt > bal.indexOf('>BPA hydro<') && !/tdgCell\(\)/.test(bal) && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(css) && /\.bal-k:nth-child\(4n \+ 1\) \{ border-left: 0/.test(css) && /\.bal-k:nth-last-child\(-n \+ 5\) \{ border-bottom: 0/.test(css) && /@media \(min-width: 641px\) \{ \.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 5; grid-row: 1 \/ span 2;/.test(css) && /\.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 1 \/ -1;/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
     'basin balance: header (state, n reporting), a 4 × 2 grid of equal cells (inflow, release, net, storage; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro) with the water year down the 5th column (2 columns on a phone, water year full width last), filling / drafting most in their own row');
   check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
@@ -3849,13 +3849,13 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(/wy-dry/.test(a.wy) && />DRY<\/b><i class="mono">67%</.test(a.wy) && /precip <b class="mono">80%<\/b> · runoff <b class="mono">56%/.test(a.wy) && /snow <b class="mono">66%<\/b> of normal/.test(a.wy) &&
     /Water year 2027/.test(a.wy) && /McKenzie: Dry 74% · precip 82% · runoff 66% · snow 73%/.test(a.wy) && /Long Tom: Below normal 76% · precip 76% · runoff 77%(\n|")/.test(a.wy) &&
     /wy-wet/.test(b.wy) && />WET</.test(b.wy) && /Apr–Sep fcst <b class="mono">115%<\/b> of normal/.test(b.wy) && !/snow <b/.test(b.wy) && /not published yet/.test(m.wy) &&
-    /fetchJson\('data\/wetdry\/latest\.json'/.test(app) && /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css),
+    /fetchJson\(H\.basinDir\(\) \+ 'wetdry\/latest\.json'/.test(app) && /\.wy-dry \.wy-v \{ color/.test(css) && /\.wy-wet \.wy-v \{ color/.test(css),
     'basin balance: a water-year cell from data/wetdry/latest.json (verdict tinted dry → wet with its % of normal; precip, runoff, snow once counted, the Apr–Sep forecast once issued; each sub-basin in the hover; "not published yet" without the file)');
   check(/tdg-hi[^>]*title="Cougar tailwater TDG 112\.4% at Wed 10:15 · above the 110% standard">112\.4</.test(a.cell({ code: 'CGR' })) && !/tdg-hi/.test(a.cell({ code: 'DEX' })) && />104\.8</.test(a.cell({ code: 'DEX' })) &&
     /TDG not measured below this dam">.*—/.test(a.cell({ code: 'FAL' })) && />…</.test(b.cell({ code: 'DEX' })) && /no recent reading">.*—/.test(m.cell({ code: 'CGR' })) &&
     a.line('CGR') === 'TDG 112.4% · over 110% · 03:57' && a.line('DEX') === 'TDG 104.8% · 03:57' && a.line('FAL') === null &&
     a.site('14159500') === 'CGR' && a.site('14150000') === 'DEX' && a.site('14151000') === null &&
-    /tempVia\(p\)\) \+ tdgCell\(p\) \+ wxCells/.test(app) && /Temp °F<\/span><span class="ws-hc"[^>]*>TDG %<\/span>/.test(idx) && /\.ws-v\.tdg-hi \{ color: var\(--warn\)/.test(css) &&
+    /tempVia\(p\)\) \+ \(H\.basinHas\('tdg'\) \? tdgCell\(p\) : ''\) \+ wxCells/.test(app) && /Temp °F<\/span><span class="ws-hc ws-hc-tdg"[^>]*>TDG %<\/span>/.test(idx) && /\.ws-v\.tdg-hi \{ color: var\(--warn\)/.test(css) &&
     /concat\(tdgLine\(code\) \? \[tdgLine\(code\)\] : \[\]\)/.test(app) && /var tc = tdgAtSite\(k\);\n    if \(tc && tdgLine\(tc\)\) lines\.push\(tdgLine\(tc\)\);/.test(app) && /key: 'tdg', label: 'TDG below dam'/.test(fs.readFileSync(path.join(__dirname, 'js', 'layers.js'), 'utf8')),
     'TDG per site: a "TDG %" column on the reservoir board after Temp (latest %, amber above 110 %, time on hover, "—" where not measured, "…" while loading); a TDG line in the map tooltip of Dexter / Cougar dams and of their below-dam gauges; the Trend Recorder keeps its TDG layer');
 }
@@ -3874,7 +3874,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const pos = fn((lon, lat) => [lon * 10, lat * 10]);
   check(codes.length === 11 && ['DEX', 'BCL'].every((c) => codes.indexOf(c) < 0 && BA.outlines[c]) && Object.keys(BA.outlines).length === 13 && clash === 0 &&
     Math.hypot(pos.A[0] - pos.B[0], pos.A[1] - pos.B[1]) >= 15.9 && pos.C[0] === 50 && pos.C[1] === 50 && pos.A[2] === 0 && pos.B[2] === 5 && pos.B[3] === 0 &&
-    /get\('data\/geo\/basin-areas\.json'\)/.test(app) && /class="gm-basin-sel"/.test(app) && /class="gm-lead"/.test(app) && /var NP = geoNodePos\(P\)/.test(app) && fs.existsSync(path.join(__dirname, 'scripts', 'basin-areas.py')),
+    /get\(GD \+ 'basin-areas\.json'\)/.test(app) && /class="gm-basin-sel"/.test(app) && /class="gm-lead"/.test(app) && /var NP = geoNodePos\(P\)/.test(app) && fs.existsSync(path.join(__dirname, 'scripts', 'basin-areas.py')),
     'geographic map: basin areas from data/geo/basin-areas.json (each dam\'s own area, no overlaps; DEX and BCL outline-only; shared borders drawn once; the selected drainage outlined), dam / gauge markers pushed apart where they would overlap with a leader to the true spot');
 }
 
@@ -4400,6 +4400,46 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
       /'Match inflow ' \+ fmt\(q\) \+ ' cfs'/.test(src) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/gate-context.js') > fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/ramps.js'),
       'gate calc: now line (as the board; "no live data" offline), Match inflow / Use current out at the current pool; the outlet-only caveat (no published powerhouse flow) in the card\'s "i" tooltip');
   }
+}
+
+// ---- Basin switch (js/basin-pick.js, js/basin-ui.js): Willamette default, ?basin= remembered, pages per basin ----
+{
+  const BP = require('./js/basin-pick.js'), BU = require('./js/basin-ui.js');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8');
+  const mem = (v) => ({ v: v, getItem() { return this.v; }, setItem(k, x) { this.v = x; } });
+  const st = mem(null), loc = { pathname: '/willamette-hydro/', search: '?x=1&basin=willamette', hash: '#/compare?a=LOP', href: '' };
+  BP.go('rogue', loc, st);
+  check(BP.pick('', null) === 'willamette' && BP.pick('?basin=rogue', null) === 'rogue' && BP.pick('?basin=nile', mem('rogue')) === 'rogue' && BP.pick('', mem('rogue')) === 'rogue' && BP.pick('', mem('xyz')) === 'willamette' &&
+    BP.href('rogue', loc) === '/willamette-hydro/?x=1&basin=rogue#/compare?a=LOP' && st.v === 'rogue' && loc.href === '/willamette-hydro/?x=1&basin=rogue#/compare?a=LOP' &&
+    BU.id() === 'willamette' && BU.has('schedule') && BU.has('fish') && BU.routeOn('schedule') &&
+    idx.indexOf('js/basin-pick.js') > 0 && idx.indexOf('js/basin-pick.js') < idx.indexOf('js/data.js') && idx.indexOf('js/basin-ui.js') > idx.indexOf('js/data.js') && idx.indexOf('js/basin-ui.js') < idx.indexOf('js/router.js') &&
+    /<nav class="basin-sw" aria-label="Basin"><a href="\?basin=willamette" data-basin="willamette">Willamette<\/a><a href="\?basin=rogue" data-basin="rogue">Rogue<\/a><\/nav>/.test(idx) &&
+    /\(!H\.basinRouteOn \|\| H\.basinRouteOn\(m\[1\]\)\)/.test(rt),
+    'basin switch: Willamette by default; ?basin= wins and is remembered (localStorage), unknown ids ignored; the link keeps the page, its hash and other parameters; Willamette has every page; Schedule / Scorecard / Fish need the basin to have them (else Overview)');
+}
+
+// ---- Rogue on the basin switch: feature defaults, river lines cut at the dams and gauges, per-basin files ----
+{
+  const BU = require('./js/basin-ui.js'), RG = require('./js/basins/rogue.js');
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), wx = fs.readFileSync(path.join(__dirname, 'js', 'weather.js'), 'utf8'), bu = fs.readFileSync(path.join(__dirname, 'js', 'basin-ui.js'), 'utf8');
+  const d = BU.defaults(RG);
+  const src = app.slice(app.indexOf('  function geoNodeLL(e)'), app.indexOf('  // Rain for another basin'));
+  const all = RG.projects.concat(RG.stations).map((e) => Object.assign({}, e, { kind: e.code ? 'reservoir' : 'river' }));
+  // plain lines (one per river, as a basin might ship them) built from data's reaches, cut again by the browser
+  const reaches = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'rogue', 'geo', 'rivers.json'), 'utf8')).features, plain = { features: [] };
+  ['rogue', 'applegate', 'elk'].forEach((rv) => { const cs = []; reaches.filter((f) => f.properties.river === rv).forEach((f) => f.geometry.coordinates.forEach((c) => { const l = cs[cs.length - 1]; if (!l || l[0] !== c[0] || l[1] !== c[1]) cs.push(c); })); plain.features.push({ properties: { river: rv, name: rv === 'elk' ? 'Elk Creek' : rv.charAt(0).toUpperCase() + rv.slice(1) }, geometry: { type: 'LineString', coordinates: cs } }); });
+  const split = new Function('all', 'GEO_LL', 'raw', 'function geoKey(e) { return e.kind === "reservoir" ? e.code : e.site; }\n' + src + '\nreturn geoSplitBasin(raw);');
+  const r = split(all, {}, plain), F = r.rivers.features, hw = r.hw.features, rogue = F.filter((f) => f.properties.river === 'rogue');
+  const ord = (rv) => reaches.filter((f) => f.properties.river === rv && /^(LOS|APP|\d{8})$/.test(f.properties.from)).map((f) => f.properties.from);
+  check(!d.schedule && !d.fish && !d.tdg && !d.bpa && !d.biop && !d.snotel && !d.nwsAlerts && !d.outages && d.levels && d.controlPoints && d.wetdry && !d.ramps &&
+    r.placed === 12 && hw.length === 2 && hw.map((f) => f.properties.inflowOf).join() === 'LOS,APP' &&
+    rogue.map((f) => f.properties.from).join() === ord('rogue').join() && F.filter((f) => f.properties.river === 'applegate').map((f) => f.properties.from).join() === ord('applegate').join() &&
+    rogue.every((f, i) => i === 0 || f.geometry.coordinates[0].join() === rogue[i - 1].geometry.coordinates.slice(-1)[0].join()) && rogue[rogue.length - 1].properties.to === 'c:rogue' &&
+    RG.projects.concat(RG.stations).every((e) => e.ll && e.ll.length === 2) && reaches.some((f) => f.properties.from === 'hw:rogue' && f.properties.inflowOf === 'LOS') &&
+    /var hwIn = r\[0\]\.features\.filter/.test(app) && /!GEO_RNAME\.length && r\[0\]\.labels && r\[0\]\.labels\.length\) GEO_RNAME = r\[0\]\.labels\.map/.test(app) && /fill-rule="evenodd"/.test(app) &&
+    /geo\.raw = r\[0\]/.test(app) && /var GD = H\.basinDir\(\) \+ 'geo\/'/.test(app) && /H\.liveModels = function \(\)/.test(app) && /D \+ 'weather\/' \+ name/.test(wx) &&
+    /reobj\(H\.nwps\.LIDS, L\)/.test(bu) && /refill\(H\.projects, c\.projects\)/.test(bu),
+    'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; the map reads its reach file (headwater stems by dam inflow or their gauge, river names from its labels, drainages even-odd); plain river lines (another basin) are cut where the dams and gauges snap on into the same reaches (above a dam its inflow, then node → node, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

@@ -23,7 +23,8 @@
     if (HIDDEN.hasOwnProperty(location.hash)) return HIDDEN[location.hash];
     var m = /^#\/([a-z]+)/.exec(location.hash);
     if (m && ALIAS[m[1]]) { if (history.replaceState) history.replaceState(null, '', '#/' + ALIAS[m[1]]); return ALIAS[m[1]]; }
-    return m && ROUTES.indexOf(m[1]) >= 0 ? m[1] : 'overview';
+    // a page that does not apply to this basin (js/basin-ui.js) lands on Overview
+    return m && ROUTES.indexOf(m[1]) >= 0 && (!H.basinRouteOn || H.basinRouteOn(m[1])) ? m[1] : 'overview';
   }
 
   function apply() {

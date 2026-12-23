@@ -34,8 +34,8 @@
     fetching: false,
     nextPollAt: null,
     pollTimer: 0,
-    selectedId: 'lookout-point',
-    chartId: 'lookout-point',
+    selectedId: H.projects[0].id,   // Lookout Point (the Willamette); another basin's first dam
+    chartId: H.projects[0].id,
     range: '24h',         // '24h' | '7d' live series; '30d' | '6m' | '1y' long history (js/history.js)
     tzoom: [0, 1],        // Trend Recorder zoom window as fractions of the selected range (js/zoom.js)
     lv: {},               // project code -> { loading } | { data: CWMS levels } (level lines, 30-yr bands, target)
@@ -362,8 +362,8 @@
     renderFeed();
     tickClock();
     var nwpsP = H.nwps ? H.nwps.loadAll().catch(function () { return null; }) : Promise.resolve(null);
-    var tdgP = H.tdg ? H.tdg.loadAll().catch(function () { return null; }) : Promise.resolve(null);
-    var snowP = H.snotel ? H.snotel.load().catch(function () { return null; }) : Promise.resolve(null);
+    var tdgP = H.tdg && H.basinHas('tdg') ? H.tdg.loadAll().catch(function () { return null; }) : Promise.resolve(null);
+    var snowP = H.snotel && H.basinHas('snotel') ? H.snotel.load().catch(function () { return null; }) : Promise.resolve(null);
     // Weather loads on its own so a slow forecast service never holds up the agency data.
     if (H.weather) {
       H.weather.load().then(function (r) {
@@ -388,7 +388,7 @@
     // 3 hours, spliced onto what is already loaded, so frequent polls stay light.
     var full = !state.snap || !state.fullAt || Date.now() - state.fullAt > FULL_MS;
     var started = Date.now();
-    Promise.all([H.loadAll({ bpaUrl: BPA_URL, since: full ? null : started - 3 * HOUR,
+    Promise.all([H.loadAll({ bpaUrl: H.basinHas('bpa') ? BPA_URL : null, basin: H.basinId() === 'willamette' ? null : H.basinId(), since: full ? null : started - 3 * HOUR,
       cwmsSince: full ? null : function (p, key) { var l = H.latest((projData(p) || {})[key]); return l ? l.t - 2 * HOUR : null; } }), nwpsP, tdgP, snowP]).then(function (res) {
       if (full && res[0].sources.cwms.ok) state.fullAt = started;
       if (res[2]) state.tdg = mergeTdg(state.tdg, res[2]);
@@ -591,7 +591,7 @@
       '<div class="bal-head"><span class="bal-t">Basin balance</span>' + (n ? '<span class="bal-st ' + state0.cls + '">' + state0.lab + '</span>' : '<span class="age-chip" title="Needs current USACE computed inflow and outflow">USACE data delayed</span>') +
         '<span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + ' reporting</span></div>' +
       // two rows of four equal cells: the reservoirs (inflow, release, net, storage), then rain, runoff and BPA
-      '<div class="bal-row bal-grid">' +
+      '<div class="bal-row bal-grid' + (H.basinHas('bpa') ? '' : ' no-bpa') + '">' +
         '<div class="bal-k"><span class="bal-l">Inflow</span><div class="bal-v"><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
           (fN ? '<div class="bal-s" title="NWRFC inflow forecast, mean of the next 24 h, summed over ' + fN + ' forecast projects; the other ' + (n - fN) + ' held at their current inflow">next 24 h <b class="mono ' + (fIn > inSum * 1.05 ? 'up' : fIn < inSum * 0.95 ? 'dn' : '') + '">' + fmt(Math.round(fIn / 10) * 10) + '</b></div>' : '') + '</div>' +
         '<div class="bal-k" title="Total release of the ' + n + ' reservoirs reporting"><span class="bal-l">Release</span><div class="bal-v"><b class="mono">' + (n ? fmt(outSum) : NA) + '</b><i>cfs</i></div></div>' +
@@ -602,8 +602,8 @@
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
       rainCol() +
-        '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
-          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' + wyCell() + '</div>' +
+        (H.basinHas('bpa') ? '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
+          (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' : '') + wyCell() + '</div>' +
       (movers ? '<div class="bal-movers">' + movers + '</div>' : '') +
       '</div>');
   }
@@ -614,7 +614,7 @@
   function wyLoad() {
     if (!H.http || Date.now() - WY.at < 60 * 60000) return;
     WY.at = Date.now();
-    H.http.fetchJson('data/wetdry/latest.json', {}, 15000, 1).then(function (j) { WY.doc = j; renderBalance(); }, function () { WY.doc = { missing: true }; renderBalance(); });
+    H.http.fetchJson(H.basinDir() + 'wetdry/latest.json', {}, 15000, 1).then(function (j) { WY.doc = j; renderBalance(); }, function () { WY.doc = { missing: true }; renderBalance(); });
   }
   function pctTxt(v) { return v == null ? '—' : fmt(v, 0) + '%'; }
   function wyPart(x, k) { var o = x && x[k]; return o && (k !== 'swe' || o.counted !== false) ? o.pct : null; }
@@ -865,6 +865,8 @@
   var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.80, -122.56, 37], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
     ['N. SANTIAM', 44.825, -122.50, -4], ['S. SANTIAM', 44.50, -122.87, 52], ['SANTIAM', 44.735, -123.10, -30], ['ROW R.', 43.745, -122.99, -20], ['FALL CR.', 43.985, -122.72, -15], ['S.F. McK.', 44.00, -122.27, -80], ['M. SANTIAM', 44.475, -122.40, -15]];
   var GEO_RIVER = { mf: 'MIDDLE FORK', cf: 'COAST FORK', mck: 'McKENZIE', lt: 'LONG TOM', nsan: 'N. SANTIAM', ssan: 'S. SANTIAM', main: 'WILLAMETTE', san: 'SANTIAM', row: 'ROW R.', fall: 'FALL CR.', sfmck: 'S.F. McKENZIE', blue: 'BLUE R.', msan: 'M. SANTIAM' };
+  // Another basin's labels and extra gauges (js/basin-ui.js); positions fall back to each gauge's lat / lon.
+  (function () { var g = H.basinGeo && H.basinGeo(); if (!g) return; GEO_LL = g.ll || {}; GEO_LBL = g.lbl || {}; GEO_DS = g.ds || {}; GEO_LID = g.lid || {}; GEO_HWNAME = g.hw || {}; GEO_RNAME = g.rname || []; GEO_RIVER = g.river || {}; })();
   function geoDsLoad() {
     if (!H.usgsFetch || (geo.dsAt && Date.now() - geo.dsAt < 30 * 60000)) return;
     geo.dsAt = Date.now();
@@ -930,9 +932,61 @@
     }
     return (memo[node] = v);
   }
+  // ---- Another basin's map from plain river lines (js/basin-ui.js; e.g. data/rogue/geo/rivers.json, one LineString per
+  // river, upstream → downstream): each dam and gauge snaps to the nearest point of its river (within ~8 km), and the
+  // line is cut there into reaches { river, from, to } as the Willamette's file has them. Above a river's first dam: the
+  // dam's inflow (a headwater stem); above a first gauge: that gauge's flow; below the last node: into the next river.
+  function geoNodeLL(e) { var k = geoKey(e), ll = GEO_LL[k] || e.ll || (e.lat != null ? [e.lat, e.lon] : null); return ll; }
+  function geoSplitBasin(raw) {
+    var feats = [], hw = [], placed = 0, kx = Math.cos(43 * Math.PI / 180);
+    raw.features.forEach(function (f) {
+      var pr = f.properties || {}, cs = f.geometry.coordinates, nm = (pr.name || pr.river || '').toLowerCase(), hits = [];
+      all.forEach(function (e) {
+        if (String(e.river || '').toLowerCase() !== nm) return;
+        var ll = geoNodeLL(e); if (!ll) return;
+        var bi = -1, bd = Infinity;
+        cs.forEach(function (c, i) { var dx = (c[0] - ll[1]) * kx, dy = c[1] - ll[0], d = dx * dx + dy * dy; if (d < bd) { bd = d; bi = i; } });
+        if (Math.sqrt(bd) * 111 > 8) return;
+        hits.push({ i: bi, k: geoKey(e), dam: e.kind === 'reservoir' }); placed++;
+      });
+      hits.sort(function (a, b) { return a.i - b.i; });
+      var river = pr.river || nm, prev = null, from = 0;
+      hits.forEach(function (h) {
+        if (h.i > from) {
+          var seg = cs.slice(from, h.i + 1);
+          if (!prev && h.dam) hw.push({ type: 'Feature', properties: { river: river, name: pr.name, to: h.k, inflowOf: h.k }, geometry: { type: 'LineString', coordinates: seg } });
+          else feats.push({ type: 'Feature', properties: { river: river, from: prev ? prev.k : h.k, to: h.k }, geometry: { type: 'LineString', coordinates: seg } });
+        }
+        prev = h; from = h.i;
+      });
+      if (from < cs.length - 1) feats.push({ type: 'Feature', properties: { river: river, from: prev ? prev.k : 'hw:' + river, to: 'c:' + river }, geometry: { type: 'LineString', coordinates: cs.slice(from) } });
+    });
+    return { rivers: { type: 'FeatureCollection', features: feats, labels: [], confluences: [] }, hw: { features: hw }, placed: placed };
+  }
+  // Rain for another basin's map shading and chart, from the page's own weather-model fetch at its rain points
+  // (state.wx, js/weather.js load) in the shape of data/weather/models.json: hourly precipitation from this hour on,
+  // the next 24 / 72 h totals, and ALL (the basin, area-weighted) for the outline.
+  H.liveModels = function () {
+    if (H.basinId() === 'willamette' || !state.wx || !state.wx.basins) return null;
+    var W = H.weather, t0 = Math.floor(Date.now() / HOUR) * HOUR, basins = {}, wsum = 0, a24 = 0, a72 = 0;
+    Object.keys(state.wx.basins).forEach(function (c) {
+      var x = state.wx.basins[c], i0 = 0;
+      while (i0 < x.t.length && x.t[i0] < t0) i0++;
+      var p = x.p.slice(i0), sum = function (n) { var t = 0; for (var i = 0; i < Math.min(n, p.length); i++) t += p[i] || 0; return t; };
+      basins[c] = { precip: p, freezingFt: x.fz.slice(i0), t24: sum(24), t72: sum(72) };
+      var ar = W && W.BASINS[c] ? W.BASINS[c].area : 1; wsum += ar; a24 += ar * basins[c].t24; a72 += ar * basins[c].t72;
+    });
+    if (wsum) basins.ALL = { precip: [], t24: a24 / wsum, t72: a72 / wsum };
+    return { t0: t0, basins: basins, live: true };
+  };
   function geoDraw() {
     var box = document.getElementById('geo-map');
     if (!box || box.hidden || !geo.rivers) return;
+    if (geo.raw) {   // another basin: cut its river lines at the dams and gauges placed so far
+      var sp0 = geoSplitBasin(geo.raw);
+      if (sp0.placed !== geo.rawPlaced) { geo.rawPlaced = sp0.placed; geo.rivers = sp0.rivers; geo.hw = sp0.hw; }
+    }
+    if (!geo.models && H.liveModels) { var lm = H.liveModels(); if (lm) geo.liveModels = lm; }
     var feats = geo.rivers.features, hw = (geo.hw && geo.hw.features ? geo.hw.features : []).concat(geo.trib && geo.trib.features ? geo.trib.features : []), pts = [];
     feats.concat(hw).forEach(function (f) { f.geometry.coordinates.forEach(function (c) { pts.push(c); }); });
     if (geo.basins) geo.basins.features.forEach(function (f) { (f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates)).forEach(function (r) { r.forEach(function (c) { pts.push(c); }); }); });
@@ -942,7 +996,7 @@
     var kx = Math.cos((b[1] + b[3]) / 2 * Math.PI / 180), W = 440, sc = W / ((b[2] - b[0]) * kx), Hh = Math.round((b[3] - b[1]) * sc);
     var P = function (lon, lat) { return [(lon - b[0]) * kx * sc, (b[3] - lat) * sc]; }, f1 = function (v) { return v.toFixed(1); }, s = '';
     // drainages above the dams, shaded by 72 h rain (subtle)
-    var t72 = geo.models && geo.models.basins ? geo.models.basins : {}, selP = byId[state.selectedId];
+    var t72 = geo.models && geo.models.basins ? geo.models.basins : geo.liveModels ? geo.liveModels.basins : {}, selP = byId[state.selectedId];
     // data/geo/basin-areas.json: each dam's own area on a shared border network (no overlaps; nested basins meet on one
     // line), the selected dam's whole drainage outlined on top. Falls back to the raw drainages if it is missing.
     var tips = geo.tips = {}, alabs = '', alab = [], rhit = '', ri = 0;
@@ -959,7 +1013,7 @@
     } else if (geo.basins) geo.basins.features.slice().sort(function (x, y) { return geoArea(y) - geoArea(x); }).forEach(function (f) {
       var c = f.properties.code, v = t72[c] ? t72[c].t72 : null, on = selP && selP.code === c;
       var rings = f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates);
-      s += '<path class="gm-basin' + (on ? ' on' : '') + '" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_BASIN), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
+      s += '<path class="gm-basin' + (on ? ' on' : '') + '" fill-rule="evenodd" style="fill:' + geoShade(v) + '" d="' + rings.map(function (r) { return geoSmooth(geoSimplifyRing(r.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_BASIN), true); }).join('') + '"><title>' + esc(c) + ': ' + (v == null ? '—' : fmt(v, 2) + ' in') + ' of rain in the next 72 h</title></path>';
     });
     // above the dams: the rivers into each reservoir, styled by that dam's inflow (neutral where there is none)
     var qw = function (q) { return q == null ? 1 : Math.max(1.2, Math.min(7, 1.2 + 1.9 * Math.log10(Math.max(1, q / 150)))); };
@@ -967,7 +1021,7 @@
     var lmemo = {};
     hw.forEach(function (f) {
       // tributaries (data/geo/tributaries.json) carry their gauge's flow along the whole stem
-      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : null) : l ? l.v : null;
+      var pr = f.properties, p = pr.inflowOf && H.projects.filter(function (x) { return x.code === pr.inflowOf; })[0], d0 = p && projData(p), l = d0 && H.latest(d0.inflow), q = pr.gauge ? (geo.ds && geo.ds[pr.gauge] != null ? geo.ds[pr.gauge] : geoFlow(pr.gauge, {})) : l ? l.v : null;
       var d = geoSmooth(geoSimplify(f.geometry.coordinates.map(function (c2) { return P(c2[0], c2[1]); }), GEO_TOL_RIVER), false);
       var rk = 'r:' + (ri++), rw = q == null ? 1 : qw(q) * 0.8, HL = geoLevel(pr.gauge || 'in:' + pr.inflowOf, lmemo);
       tips[rk] = { title: pr.name || geoTitle(GEO_RIVER[pr.river] || GEO_HWNAME[pr.river] || pr.river), lines: [pr.gauge ? 'Through the ' + geoName(pr.gauge) + ' gauge to ' + geoName(pr.to) : 'Into ' + (p ? p.name : geoName(pr.to)), q != null ? fmt(q, 0) + ' cfs' + (pr.gauge ? '' : ' (inflow to ' + (p ? p.name : pr.to) + ')') : 'Flow not measured'].concat(HL.lv ? [HL.line] : []) };
@@ -1035,7 +1089,7 @@
     var mapEl = box.querySelector('[data-gm-map]');
     if (mapEl) mapEl.innerHTML = svg + key;
     geoTipRefresh();
-    var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || 'CGR';
+    var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || (H.basinId() === 'willamette' ? 'CGR' : H.projects[0].code);
     geo.lastCode = code;
     if (H.views && H.views.weather && H.views.weather.embedChart) H.views.weather.embedChart(box.querySelector('[data-gm-chart]'), code);
   }
@@ -1173,7 +1227,7 @@
   function cpLoad() {
     if (!H.http || Date.now() - CP.at < 30 * 60000) return;
     CP.at = Date.now();
-    H.http.fetchJson('data/forecast/controlpoints.json', {}, 15000, 1).then(function (j) { CP.doc = j; renderList(); if (geoOn()) geoDraw(); }, function () { /* no forecast column */ });
+    H.http.fetchJson(H.basinDir() + 'forecast/controlpoints.json', {}, 15000, 1).then(function (j) { CP.doc = j; renderList(); if (geoOn()) geoDraw(); }, function () { /* no forecast column */ });
   }
   function cpFor(site) {
     cpLoad();
@@ -1264,7 +1318,7 @@
   // a marker's width are pushed apart symmetrically (a few relaxation passes); far ones stay put.
   function geoNodePos(P) {
     var out = {}, ks = [];
-    all.forEach(function (e) { var k = geoKey(e), ll = GEO_LL[k]; if (!ll) return; var a = P(ll[1], ll[0]); out[k] = [a[0], a[1], a[0], a[1], e.kind === 'reservoir']; ks.push(k); });
+    all.forEach(function (e) { var k = geoKey(e), ll = GEO_LL[k] || e.ll || (e.lat != null ? [e.lat, e.lon] : null); if (!ll) return; var a = P(ll[1], ll[0]); out[k] = [a[0], a[1], a[0], a[1], e.kind === 'reservoir']; ks.push(k); });
     out.__P = P;
     for (var it = 0; it < 60; it++) {
       var moved = false;
@@ -1319,7 +1373,8 @@
   function geoArea(f) { var r = (f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat.apply([], f.geometry.coordinates))[0] || [], a = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a / 2); }
   function geoName(k) {
     var p = H.projects.filter(function (x) { return x.code === k; })[0], sn = H.stations.filter(function (x) { return x.site === k; })[0], cf = (geo.rivers.confluences || []).filter(function (x) { return x.id === k; })[0];
-    return p ? p.name : sn ? sn.name : cf ? cf.name : 'USGS ' + k;
+    var rv = /^(c|hw):(.+)$/.exec(k);   // another basin's river ends (geoSplitBasin): 'c:<river>' into the next river, 'hw:<river>' its source
+    return p ? p.name : sn ? sn.name : cf ? cf.name : rv ? (rv[1] === 'c' ? 'the next river' : 'the headwaters') : /^mouth:/.test(k) ? 'the ocean' : 'USGS ' + k;
   }
   function geoMap() {
     var wrap = document.querySelector('#ws-map .map-wrap'), head = document.querySelector('#ws-map .ws-group-head'), on = geoOn();
@@ -1363,8 +1418,24 @@
     if (!geo.loading && H.weather && H.weather.pageData) {
       geo.loading = true;
       var get = function (u) { return H.http.fetchJson(u, {}, 15000, 1).then(null, function () { return null; }); };
-      Promise.all([get('data/geo/rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get('data/geo/headwaters.json'), get('data/geo/tributaries.json'), get('data/geo/gauges.json'), get('data/geo/flowrange.json'), get('data/geo/basin-areas.json')]).then(function (r) {
-        geo.rivers = r[0]; geo.basins = r[1]; geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4]; geo.range = r[6]; geo.areas = r[7];
+      var GD = H.basinDir() + 'geo/';   // this basin's files (js/basin-ui.js); another basin may add its outline (basin.json)
+      Promise.all([get(GD + 'rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get(GD + 'headwaters.json'), get(GD + 'tributaries.json'), get(GD + 'gauges.json'), get(GD + 'flowrange.json'), get(GD + 'basin-areas.json'), H.basinId() === 'willamette' ? null : get(GD + 'basin.json')]).then(function (r) {
+        geo.rivers = r[0]; geo.basins = r[1] || r[8];
+        // another basin's plain river lines (no from / to): cut at the dams and gauges in geoDraw; its outline shaded by
+        // the basin-wide rain
+        if (r[0] && r[0].features && r[0].features.length && !r[0].features[0].properties.from) { geo.raw = r[0]; geo.rawPlaced = -1; }
+        // headwater stems inside the rivers file (another basin): drawn as the Willamette's headwaters are, by the dam's
+        // inflow, or by the gauge they end at (pr.gauge)
+        if (r[0] && r[0].features) {
+          var hwIn = r[0].features.filter(function (f) { return /^hw:/.test(f.properties.from || ''); });
+          if (hwIn.length) {
+            r[0].features = r[0].features.filter(function (f) { return hwIn.indexOf(f) < 0; });
+            hwIn.forEach(function (f) { if (!f.properties.inflowOf && /^\d{8}$/.test(f.properties.to)) f.properties.gauge = f.properties.to; });
+            geo.hw = { features: ((r[3] && r[3].features) || []).concat(hwIn) };
+          }
+          if (H.basinId() !== 'willamette' && !GEO_RNAME.length && r[0].labels && r[0].labels.length) GEO_RNAME = r[0].labels.map(function (l) { return [String(l.name).toUpperCase(), l.lat, l.lon, l.angle]; });
+        }
+        if (!r[1] && r[8] && r[8].features) r[8].features.forEach(function (f) { f.properties = f.properties || {}; if (!f.properties.code) f.properties.code = 'ALL'; }); geo.models = r[2]; geo.hw = r[3]; geo.trib = r[4]; geo.range = r[6]; geo.areas = r[7];
         var gg = r[5] && r[5].gauges; geo.gauges = gg || null; if (gg) Object.keys(GEO_DS).forEach(function (k) { if (gg[k]) { GEO_DS[k][1] = gg[k][0]; GEO_DS[k][2] = gg[k][1]; } });
         geoDraw();
       });
@@ -2047,7 +2118,7 @@
           cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))), oi) +
         flowOldCell((oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
           cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')), oo) +
-        netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + tdgCell(p) + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
+        netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + (H.basinHas('tdg') ? tdgCell(p) : '') + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {
       var d = stData(s), prim = d && H.stationPrimary(s, d), l = prim && H.latest(prim), w = window24(prim);
@@ -2178,7 +2249,7 @@
   // scale, so a small dam's big swing reads as strongly as a large dam's. Old readings stay plain.
   var NET_FR = { r: null, busy: false };
   function netScale(code) {
-    if (!NET_FR.r && !NET_FR.busy && H.http) { NET_FR.busy = true; H.http.fetchJson('data/geo/flowrange.json', {}, 15000, 1).then(function (j) { NET_FR.r = (j && j.ranges) || {}; renderList(); }, function () { NET_FR.r = {}; }); }
+    if (!NET_FR.r && !NET_FR.busy && H.http) { NET_FR.busy = true; H.http.fetchJson(H.basinDir() + 'geo/flowrange.json', {}, 15000, 1).then(function (j) { NET_FR.r = (j && j.ranges) || {}; renderList(); }, function () { NET_FR.r = {}; }); }
     var r = NET_FR.r && NET_FR.r['in:' + code];
     return r && r[0] > 0 && r[1] > r[0] ? Math.sqrt(r[0] * r[1]) : 1000;
   }
@@ -2461,7 +2532,8 @@
       h += card('fire', level, 'fire', 'Wildfire', status, body);
     }
     // NWS alerts (non-fire; fire alerts are on the wildfire card)
-    if (!hz) h += card('alerts', 'pending', 'bell', 'NWS alerts', '<span class="na loading">checking…</span>', '');
+    // NWS alerts and power outages are filtered to the Willamette's counties and utilities (js/hazards.js, js/outages.js)
+    if (!H.basinHas('nwsAlerts')) { /* not set up for this basin */ } else if (!hz) h += card('alerts', 'pending', 'bell', 'NWS alerts', '<span class="na loading">checking…</span>', '');
     else {
       var al = (hz.alerts || []).filter(function (a) { return !a.fire; });
       var ev = al.map(function (a) { return a.event; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -2472,7 +2544,7 @@
         }).join('') + '</ul>' : '<p class="sc-none">No active NWS alerts name Lane, Linn or the Willamette/Cascade zones.</p>') +
         '<p class="hint">National Weather Service active alerts for Oregon, filtered to the basin’s counties and zones, checked ' + hzT(hz.fetchedAt) + '. <a href="https://www.weather.gov/pqr/" target="_blank" rel="noopener">NWS Portland ↗</a></p>');
     }
-    h += powerCard();
+    if (H.basinHas('outages')) h += powerCard();
     setHTML(box, h);
     var open = box.querySelector('.sc[open]');
     if (open) placeCard(open);
@@ -2573,7 +2645,8 @@
   }
   function renderSnow() {
     var box = $('#snow-grid');
-    if (!box || !H.snotel) return;
+    if ($('#snow')) $('#snow').hidden = !H.basinHas('snotel');
+    if (!box || !H.snotel || !H.basinHas('snotel')) return;
     var sn = state.snow;
     if (!sn) { box.innerHTML = '<p class="na loading">Loading SNOTEL…</p>'; return; }
     if (sn.error && !Object.keys(sn.stations).length) { box.innerHTML = '<p class="warntext">SNOTEL data unavailable (' + esc(sn.error) + ').</p>'; return; }
@@ -4175,7 +4248,7 @@
   function glanceModel() {
     var s = state.snap; if (!s) return null;
     geoDsLoad();
-    if (!geo.range && !geo.rangeBusy && H.http) { geo.rangeBusy = true; H.http.fetchJson('data/geo/flowrange.json', {}, 15000, 1).then(function (j) { geo.range = j; document.dispatchEvent(new CustomEvent('hydro:data')); }, function () { /* no p99 stand-ins */ }); }
+    if (!geo.range && !geo.rangeBusy && H.http) { geo.rangeBusy = true; H.http.fetchJson(H.basinDir() + 'geo/flowrange.json', {}, 15000, 1).then(function (j) { geo.range = j; document.dispatchEvent(new CustomEvent('hydro:data')); }, function () { /* no p99 stand-ins */ }); }
     var newest = 0, seen = function (l) { if (l && l.t > newest) newest = l.t; return l; }, lmemo = {};
     var dams = (H.boardProjects ? H.boardProjects() : H.projects).map(function (p) {
       var d = projData(p), el = seen(d && H.latest(poolOf(d))), gv = d && govTarget(p), out = seen(d && H.latest(outOf(d))), sm = d && smoothInflow(p, d), inn = sm || (d && H.latest(d.inflow));

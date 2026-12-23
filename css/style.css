@@ -2910,3 +2910,27 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(44px, 0.5fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(44px, 0.45fr) minmax(40px, 0.42fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
 @media (max-width: 420px) { .ws-row-res, .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 42px 124px 100px; } }
 .ws-v.tdg-hi { color: var(--warn); font-weight: 700; }
+
+/* Basin switch in the header: two small text tabs, the current one underlined */
+.basin-sw { display: inline-flex; gap: 2px; margin-left: 14px; align-self: center; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: #0b0d0f; }
+.basin-sw a { padding: 3px 9px; border-radius: 3px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); text-decoration: none; }
+.basin-sw a:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.basin-sw a[aria-current] { color: #0b0d0f; background: var(--cyan); }
+@media (max-width: 640px) { .basin-sw { margin-left: 8px; } .basin-sw a { padding: 3px 6px; font-size: 10px; } }
+
+/* Another basin without TDG (js/basin-ui.js body.no-tdg): the reservoir board drops that column */
+body.no-tdg .ws-hc-tdg { display: none; }
+body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(44px, 0.5fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(44px, 0.45fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
+@media (max-width: 420px) { body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 124px 100px; } }
+/* Basin balance without the BPA cell: 4 × 2, the water year in its place */
+@media (min-width: 641px) {
+  .bal .bal-grid.no-bpa { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bal .bal-grid.no-bpa > .bal-k:nth-last-child(5) { border-bottom: 1px solid #1e2226; }
+  .bal .bal-grid.no-bpa > .bal-k.bal-wy { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 640px) {
+  .bal .bal-grid.no-bpa > .bal-k.bal-wy { grid-column: auto; border-left: 1px solid #1e2226; padding-left: 12px; }
+  .bal .bal-grid.no-bpa > .bal-k:nth-last-child(2) { border-bottom: 0; }
+}
+/* A basin with only the wildfire card (no NWS-alert or power card): it keeps its natural height at the top */
+body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start; }
