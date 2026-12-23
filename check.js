@@ -1747,6 +1747,15 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     !ok.overForecast && !ok.releasedForRainThatDidNotCome && under.underForecast && under.hindsightRelease72 === 4000 && DEC.meanOver(ser, t0, t0 + 72 * HR) === 1000 &&
     p.inflow72 === 2400 && p.release72 > 1500,
     'decision log: assumed vs actual 72-h inflow, the release that would have ended at the planned pool with it, "released for rain that did not come" (forecast high by > max(15 %, 200 cfs) while the plan raised releases); the engine reports its 72-h inflow and release');
+  // Join keys with data/fcst-log: rain.cycle = data/weather/models.json latestRun, inflow.cycle = the NWRFC issue time (ms).
+  const tmp = require('path').join(require('os').tmpdir(), 'dec-check-' + process.pid + '.json'), now = Date.now();
+  let models = null; try { models = JSON.parse(require('fs').readFileSync('data/weather/models.json', 'utf8')); } catch (err) { /* none */ }
+  const doc = DEC.record('issue', { t0: now, projects: [{ code: 'GPR', name: 'Green Peter', t0: now, Q0: 1500, release24: 1600, release72: 1700, inflow72: 2400 }] },
+    { projects: { GPR: { fc: { issued: Date.UTC(2026, 11, 22, 23, 30) }, rainInfo: { src: 'x', fetchedAt: now, next72in: 1.2 } } } }, now, null, tmp);
+  try { require('fs').unlinkSync(tmp); } catch (err) { /* gone */ }
+  const de = doc.entries[0];
+  check(de && de.inflow.cycle === Date.parse('2026-12-22T23:30:00Z') && de.rain.cycle === (models && models.latestRun != null ? models.latestRun : null) && de.rain.next72in === 1.2,
+    'decision log: each entry carries the forecast join keys (inflow.cycle = NWRFC issue time in ms, rain.cycle = weather models.json latestRun)');
 }
 
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----

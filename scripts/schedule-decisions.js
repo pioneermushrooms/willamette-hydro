@@ -8,8 +8,8 @@
  * An entry (one project, one issue / revision):
  *   { id, kind, date, at (ISO), t0, code, name,
  *     decision: { Q0, release24, change24, release72 (mean planned release, first 72 h), target, targetWhy, pool, reasons[≤3] },
- *     inflow:   { src (what the plan assumed), nwrfcIssued (ISO | null), mean72 (cfs), vol72af },
- *     rain:     { src, fetchedAt (ISO), next72in (basin rain forecast, in) } | null,
+ *     inflow:   { src (what the plan assumed), nwrfcIssued (ISO | null), cycle (nwrfcIssued in ms = Date.parse of the archive issue time i; join key with data/fcst-log), mean72 (cfs), vol72af },
+ *     rain:     { src, fetchedAt (ISO), cycle (data/weather/models.json latestRun, ms), next72in (basin rain forecast, in) } | null,
  *     score:    null | { at, actual72 (cfs), error72 (assumed − actual, cfs), errorPct, hindsightRelease72, releaseDelta72,
  *                        overForecast, releasedForRainThatDidNotCome, underForecast } }
  * hindsightRelease72: the mean release over the same 72 h that would have ended at the planned pool with the inflow that
@@ -25,19 +25,24 @@ const path = require('path');
 const FILE = path.join(__dirname, '..', 'data', 'schedule', 'decisions.json');
 const HOUR = 3600e3, DAY = 24 * HOUR, KEEP_DAYS = 120, AF = 3600 / 43560;
 
-function load() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { return { note: NOTE, entries: [] }; } }
-function save(doc) {
+function load(file) { try { return JSON.parse(fs.readFileSync(file || FILE, 'utf8')); } catch (e) { return { note: NOTE, entries: [] }; } }
+function save(doc, file) {
   const cut = Date.now() - KEEP_DAYS * DAY;
   doc.entries = doc.entries.filter((e) => e.t0 >= cut);
   doc.note = NOTE; doc.updated = new Date().toISOString();
-  fs.writeFileSync(FILE, JSON.stringify(doc, null, 1) + '\n');
+  fs.writeFileSync(file || FILE, JSON.stringify(doc, null, 1) + '\n');
 }
 const NOTE = 'Decision log of the live schedule (scripts/schedule-decisions.js): per issue / revision and project, what drove the release decision (inflow assumed and its source, rain forecast) and, once 72 h have passed, how the assumed inflow compared with what came and the release that would have ended at the planned pool with it (mass balance, not a re-plan). Rolling ' + KEEP_DAYS + ' days.';
+
+// Join key with data/fcst-log/rain (claude/data-fcst-log): the newest weather-model init in data/weather/models.json
+// (`latestRun`, ms) when the decision was recorded.
+const MODELS = path.join(__dirname, '..', 'data', 'weather', 'models.json');
+function rainCycle() { try { const m = JSON.parse(fs.readFileSync(MODELS, 'utf8')); return m.latestRun != null ? m.latestRun : null; } catch (e) { return null; } }
 
 const iso = (t) => (t == null || !isFinite(t) ? null : new Date(t).toISOString());
 
 function record(kind, sched, inp, now, codes, file) {
-  const doc = load(), date = new Date(now - 8 * HOUR).toISOString().slice(0, 10);
+  const doc = load(file), date = new Date(now - 8 * HOUR).toISOString().slice(0, 10), cycle = rainCycle();
   (sched.projects || []).forEach((p) => {
     if (p.error || (codes && codes.indexOf(p.code) < 0)) return;
     const ip = (inp && inp.projects && inp.projects[p.code]) || {}, t0 = p.t0 != null ? p.t0 : sched.t0;
@@ -47,12 +52,12 @@ function record(kind, sched, inp, now, codes, file) {
       id, kind, date, at: iso(now), t0, code: p.code, name: p.name,
       decision: { Q0: p.Q0 != null ? Math.round(p.Q0) : null, release24: p.release24, change24: p.Q0 != null && p.release24 != null ? Math.round(p.release24 - p.Q0) : null, release72: p.release72 != null ? p.release72 : null,
         target: p.target != null ? Math.round(p.target * 10) / 10 : null, targetWhy: p.targetWhy || null, pool: p.pool != null ? Math.round(p.pool * 10) / 10 : null, reasons: (p.reasons || []).slice(0, 3) },
-      inflow: { src: p.inflowSrc || null, nwrfcIssued: ip.fc && ip.fc.issued ? iso(ip.fc.issued) : null, mean72: p.inflow72 != null ? p.inflow72 : null, vol72af: p.inflow72 != null ? Math.round(p.inflow72 * 72 * AF) : null },
-      rain: ip.rainInfo ? { src: ip.rainInfo.src, fetchedAt: iso(ip.rainInfo.fetchedAt), next72in: ip.rainInfo.next72in } : null,
+      inflow: { src: p.inflowSrc || null, nwrfcIssued: ip.fc && ip.fc.issued ? iso(ip.fc.issued) : null, cycle: ip.fc && ip.fc.issued ? +new Date(ip.fc.issued) : null, mean72: p.inflow72 != null ? p.inflow72 : null, vol72af: p.inflow72 != null ? Math.round(p.inflow72 * 72 * AF) : null },
+      rain: ip.rainInfo ? { src: ip.rainInfo.src, fetchedAt: iso(ip.rainInfo.fetchedAt), cycle: cycle, next72in: ip.rainInfo.next72in } : null,
       score: null
     });
   });
-  save(doc);
+  save(doc, file);
   return doc;
 }
 
