@@ -80,7 +80,7 @@
   stations.forEach(function (s) {
     s.kind = 'river';
     s.sourceUrl = 'https://waterdata.usgs.gov/monitoring-location/' + s.site + '/';
-  });
+  });   // (decorateStation below does the same for other basins)
 
   // ---- USACE reservoirs ----------------------------------------------------
   // Conservation-pool limits are hardcoded from CWMS location levels effective
@@ -196,13 +196,16 @@
     '14153500', '14154500', '14155500', '14159200', '14159500', '14161100', '14161500', '14162200', '14166500', '14169000', '14178000',
     '14179000', '14180520', '14181500', '14185000', '14185800', '14185900', '14186200', '14187200'];
 
-  projects.forEach(function (p) {
-    var c = p.code;
+  // Fills a project's derived fields (gauges, CWMS series names, links). o: { gage, tempGage, tail, lake, office } — the
+  // basin's tables for this project (js/basins/*.js pass their own; the Willamette uses the tables above).
+  function decorateProject(p, o) {
+    var c = p.code, office = o.office || 'NWDP';
     p.kind = 'reservoir';
-    p.gage = BELOW_GAGE[c] || null;
-    p.tempGage = TEMP_GAGE[c] || p.gage;
-    p.tail = TAILWATER[c] || null;
-    p.lake = LAKE_GAGE[c] || null;
+    p.office = office;
+    p.gage = o.gage || null;
+    p.tempGage = o.tempGage || p.gage;
+    p.tail = o.tail || null;
+    p.lake = o.lake || null;
     // Only series verified to return public data are listed.
     p.series = {
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
@@ -214,8 +217,18 @@
     };
     p.sourceUrl = USACE_PORTAL;
     // Without begin/end CWMS returns the last 24 h; browsers receive XML, other clients JSON.
-    p.apiUrl = CWMS_TS + '?office=NWDP&name=' + encodeURIComponent(p.series.elev.name) + '&unit=ft';
+    p.apiUrl = CWMS_TS + '?office=' + office + '&name=' + encodeURIComponent(p.series.elev.name) + '&unit=ft';
+    return p;
+  }
+  projects.forEach(function (p) {
+    var c = p.code;
+    decorateProject(p, { gage: BELOW_GAGE[c], tempGage: TEMP_GAGE[c], tail: TAILWATER[c], lake: LAKE_GAGE[c] });
   });
+  function decorateStation(s) {
+    s.kind = 'river';
+    s.sourceUrl = 'https://waterdata.usgs.gov/monitoring-location/' + s.site + '/';
+    return s;
+  }
 
   // ---- Schematic map geometry (viewBox 0 0 440 500, north up, not to scale) -
 
@@ -262,6 +275,27 @@
       { label: 'TO ALBANY / SALEM ↑', x: 196, y: 22, anchor: 'start' }
     ]
   };
+
+  // ---- Basins ----------------------------------------------------------------
+  // The Willamette is the default everywhere (H.projects, H.stations, H.basinMap are its tables, unchanged). Other
+  // basins register a config of the same shape from js/basins/<id>.js: { id, name, office, stations, projects,
+  // basinMap, BOARD_ORDER, tempSites, meta, … }. loadAll({ basin: id }) loads one.
+  var WILL_STATIONS = stations, WILL_PROJECTS = projects, WILL_TEMP = TEMP_SITES;
+  var basins = {
+    willamette: { id: 'willamette', name: 'Willamette', office: 'NWDP', stations: stations, projects: projects, basinMap: basinMap,
+      BOARD_ORDER: BOARD_ORDER, tempSites: TEMP_SITES, dataDir: 'data/', isDefault: true }
+  };
+  function basin(id) { return basins[id || 'willamette'] || null; }
+  // Registers a basin config: decorates its stations and projects (projects carry their gauges as gage / tempGage /
+  // lake / tail, like the Willamette tables). Returns the config.
+  function registerBasin(cfg) {
+    if (!cfg || !cfg.id || basins[cfg.id]) throw new Error('registerBasin: missing or duplicate id');
+    cfg.stations.forEach(decorateStation);
+    cfg.projects.forEach(function (p) { decorateProject(p, { gage: p.gage, tempGage: p.tempGage, tail: p.tail, lake: p.lake, office: cfg.office }); });
+    cfg.dataDir = cfg.dataDir || 'data/' + cfg.id + '/';
+    basins[cfg.id] = cfg;
+    return cfg;
+  }
 
   // ---- Fetch helpers -------------------------------------------------------
 
@@ -449,16 +483,18 @@
   // ---- USGS ----------------------------------------------------------------
 
   // hours (optional): only the last N hours (incremental refresh).
-  function usgsSites() {
-    return stations.map(function (s) { return s.site; }).concat(projects.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
-      .concat(projects.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
-      .concat(projects.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }))
+  function usgsSites(b) {
+    var sts = b ? b.stations : stations, prj = b ? b.projects : projects;
+    var TEMP_SITES = b ? b.tempSites || [] : WILL_TEMP;   // the basin's temperature gauges (Willamette: the TMDL list)
+    return sts.map(function (s) { return s.site; }).concat(prj.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
+      .concat(prj.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
+      .concat(prj.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }))
       .reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, [])
       .concat(TEMP_SITES).reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, []);
   }
   // Legacy WaterServices URL for the live request (kept for the toggle, the tests and the Sources page).
-  function usgsUrl(days, hours) {
-    var sites = usgsSites().join(',');
+  function usgsUrl(days, hours, b) {
+    var sites = usgsSites(b).join(',');
     return USGS_IV + '?format=json&sites=' + sites + '&parameterCd=00060,00065,00010,62614&period=' + (hours ? 'PT' + Math.ceil(hours) + 'H' : 'P' + (days || SETTINGS.historyDays) + 'D');
   }
 
@@ -609,8 +645,12 @@
    * Loads everything. Never throws; failures are reported per source/series.
    * opts.bpaUrl: URL of data/bpa.json (browser) or null to skip.
    */
+  // opts.basin: a basin id ('willamette' default, 'rogue', … see basins); its stations / projects / temperature gauges.
   function loadAll(opts) {
     opts = opts || {};
+    var B = opts.basin ? basin(opts.basin) : null;
+    if (opts.basin && !B) return Promise.reject(new Error('unknown basin ' + opts.basin));
+    var stations = B ? B.stations : WILL_STATIONS, projects = B ? B.projects : WILL_PROJECTS, TEMP_SITES = B ? B.tempSites || [] : WILL_TEMP;
     var now = opts.now || Date.now();
     var begin = now - SETTINGS.historyDays * DAY;
     // opts.since: only fetch from this time on (the caller splices onto what it already has).
@@ -625,7 +665,7 @@
       }
     };
 
-    var usgsP = usgsFetch({ sites: usgsSites(), codes: ['00060', '00065', '00010', '62614'], withLocations: true,
+    var usgsP = usgsFetch({ sites: usgsSites(B), codes: ['00060', '00065', '00010', '62614'], withLocations: true,
       period: opts.since ? 'PT' + Math.ceil((now - begin) / HOUR) + 'H' : 'P' + SETTINGS.historyDays + 'D' }, 45000).then(function (j) {
       snap.sources.usgs.via = j && j.source;
       var parsed = parseUsgs(j);
@@ -812,9 +852,9 @@
 
   // Sum of (storage - bottom of conservation) clamped >= 0 over projects with storage,
   // divided by the sum of conservation capacities of those projects.
-  function basinStorage(snap, now) {
+  function basinStorage(snap, now, b) {
     var num = 0, den = 0, n = 0, total = 0;
-    projects.forEach(function (p) {
+    (b ? b.projects : projects).forEach(function (p) {
       if (!p.cons || p.cons.storBottom == null || p.cons.storTop == null) return;
       total++;
       var d = snap && snap.projects[p.id];
@@ -828,16 +868,16 @@
   }
 
   // Sum of latest outflows from projects whose outflow reading is fresh (<= staleHours).
-  function totalRelease(snap, now) {
-    var sum = 0, n = 0;
-    projects.forEach(function (p) {
+  function totalRelease(snap, now, b) {
+    var sum = 0, n = 0, prj = b ? b.projects : projects;
+    prj.forEach(function (p) {
       var d = snap && snap.projects[p.id];
       var o = d && latest(d.out);
       if (!o || freshness(o.t, now) !== 'fresh') return;
       n++;
       sum += o.v;
     });
-    return { cfs: n ? sum : null, reporting: n, total: projects.length };
+    return { cfs: n ? sum : null, reporting: n, total: prj.length };
   }
 
   function cToF(c) { return c == null ? null : (c * 9) / 5 + 32; }
@@ -858,6 +898,7 @@
     BOARD_ORDER: BOARD_ORDER,
     boardProjects: boardProjects,
     basinMap: basinMap,
+    basins: basins, basin: basin, registerBasin: registerBasin, decorateProject: decorateProject, usgsSites: usgsSites,
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
     spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,

@@ -1,5 +1,5 @@
 name: Wet or dry year
-# Daily: water-year-to-date precipitation, runoff, snowpack and the NRCS water supply forecast vs normal, per sub-basin
+# Daily, Willamette and Rogue (js/basins/rogue.js wetdry): water-year-to-date precipitation, runoff, snowpack and the NRCS water supply forecast vs normal, per sub-basin
 # (scripts/wetdry.js -> data/wetdry/latest.json; data/wetdry/normals.json is built on the first run or with normals=true).
 on:
   schedule:
@@ -24,10 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/wetdry.js ${{ inputs.normals && '--normals' || '' }}
+      - run: node scripts/wetdry.js --basin rogue ${{ inputs.normals && '--normals' || '' }}
       - name: Commit
         run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data/wetdry
+          git add data/wetdry data/rogue/wetdry
           git diff --cached --quiet && { echo "no changes"; exit 0; }
           git commit -m "Update wet or dry year"
           for i in 1 2 3; do git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done; exit 1

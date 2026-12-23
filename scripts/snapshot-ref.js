@@ -42,6 +42,13 @@ function inventory() {
   Object.keys(TT.DAMS).forEach((c) => TT.locations(c).forEach((l) => { if (locs.indexOf(l) < 0) locs.push(l); }));
   locs.forEach((l) => items.push({ key: 'levels:' + l, kind: 'levels', id: l, file: REF.levelsFile(l) }));
   H.projects.forEach((p) => items.push({ key: 'rule:' + p.code, kind: 'rule', id: p.series.rule.name, code: p.code, file: REF.ruleFile(p.code) }));
+  // Other basins (js/basins/*.js): each project's elevation–storage rating, location levels and rule curve.
+  require('../js/basins/rogue.js').projects.forEach((p) => {
+    const rid = p.code + '.Elev-Forebay;Stor.Standard.CENWP';
+    items.push({ key: 'rating:' + rid, kind: 'rating', id: rid, file: REF.ratingFile(rid), def: { source: 'cwms', id: rid, group: 'storage', code: p.code } });
+    items.push({ key: 'levels:' + p.code, kind: 'levels', id: p.code, file: REF.levelsFile(p.code) });
+    items.push({ key: 'rule:' + p.code, kind: 'rule', id: p.series.rule.name, code: p.code, file: REF.ruleFile(p.code) });
+  });
   return items;
 }
 

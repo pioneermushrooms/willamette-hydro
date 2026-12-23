@@ -9,7 +9,11 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const WD = require('../js/wetdry.js'), W = require('../js/weather.js');
-const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'data', 'wetdry'), NORMALS = path.join(DIR, 'normals.json'), OUT = path.join(DIR, 'latest.json');
+const ROOT = path.join(__dirname, '..');
+// --basin <id>: another basin's sub-basins (js/basins/<id>.js wetdry) -> data/<id>/wetdry/. Default: the Willamette.
+const BI = process.argv.indexOf('--basin'), BASIN = BI > 0 ? process.argv[BI + 1] : null;
+const CFG = BASIN && BASIN !== 'willamette' ? require('../js/basins/' + BASIN + '.js').wetdry : { name: 'Willamette above Salem', subs: WD.SUBS, allWsf: WD.ALL_WSF };
+const DIR = BASIN && BASIN !== 'willamette' ? path.join(ROOT, 'data', BASIN, 'wetdry') : path.join(ROOT, 'data', 'wetdry'), NORMALS = path.join(DIR, 'normals.json'), OUT = path.join(DIR, 'latest.json');
 const AWDB = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,6 +32,7 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toI
 
 // Precipitation points of a sub-basin: the unique js/weather.js basin points of its projects.
 function points(sub) {
+  if (sub.pts) return sub.pts;   // other basins list their points
   const seen = {}, out = [];
   sub.projects.forEach((c) => W.BASINS[c].pts.forEach((p) => { const k = p.join(','); if (!seen[k]) { seen[k] = 1; out.push(p); } }));
   return out;
@@ -62,7 +67,7 @@ async function buildNormals(old) {
   const from = WD.wyStart(WD.NORMAL_WYS[0]), to = WD.NORMAL_WYS[1] + '-09-30';
   const out = old || { period: 'WY' + WD.NORMAL_WYS[0] + '–' + WD.NORMAL_WYS[1], built: new Date().toISOString(), precip: {}, runoff: {} };
   let changed = !old;
-  for (const s of WD.SUBS) {
+  for (const s of CFG.subs) {
     if (!out.precip[s.code]) {
       const maps = await precip(points(s), from, to);
       out.precip[s.code] = WD.normalCurve(WD.meanByDay(maps), 'zero'); changed = true;
@@ -78,7 +83,7 @@ async function buildNormals(old) {
     }
   }
   // Gauges no longer used are dropped.
-  const ids = [].concat.apply([], WD.SUBS.map((s) => s.runoff.map((g) => g.id)));
+  const ids = [].concat.apply([], CFG.subs.map((s) => s.runoff.map((g) => g.id)));
   Object.keys(out.runoff).forEach((id) => { if (ids.indexOf(id) < 0) { delete out.runoff[id]; changed = true; } });
   if (changed) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(NORMALS, JSON.stringify(out) + '\n'); }
   return out;
@@ -110,7 +115,7 @@ async function main() {
   normals = await buildNormals(process.argv.includes('--normals') ? null : normals);
   const now = Date.now(), today = pacToday(now), yesterday = addDays(today, -1), wy = WD.wyOf(yesterday), from = WD.wyStart(wy);
   const subs = [], allGauges = [], allSnow = [];
-  for (const s of WD.SUBS) {
+  for (const s of CFG.subs) {
     const pm = WD.meanByDay(await precip(points(s), from, yesterday));   // today's archive value is partial
     const gauges = [];
     for (const g of s.runoff) {
@@ -130,10 +135,10 @@ async function main() {
     subs.push(Object.assign({ code: s.code, name: s.name, area: s.area }, WD.compose(parts), parts));
   }
   let fcAll = [];
-  try { fcAll = await forecasts(WD.ALL_WSF, wy); } catch (e) { console.log('forecast Salem failed', e.message); }
+  try { fcAll = await forecasts(CFG.allWsf, wy); } catch (e) { console.log('forecast (basin) failed', e.message); }
   const all = { precip: WD.weightedPrecip(subs), runoff: WD.runoffPart(allGauges, yesterday), swe: WD.swePart(allSnow), wsf: WD.wsfPart(fcAll) };
   const out = { generated: new Date(now).toISOString(), wy, today, normals: normals.period, thresholds: WD.THRESH,
-    basin: Object.assign({ code: 'ALL', name: 'Willamette above Salem' }, WD.compose(all), all), subs };
+    basin: Object.assign({ code: 'ALL', name: CFG.name }, WD.compose(all), all), subs };
   fs.mkdirSync(DIR, { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
   [out.basin].concat(subs).forEach((b) => console.log(b.code.padEnd(4), String(b.verdict).padEnd(13), b.pct, '| precip', b.precip && b.precip.pct, '| runoff', b.runoff && b.runoff.pct, '| swe', b.swe && b.swe.pct + (b.swe && !b.swe.counted ? ' (early)' : ''), '| wsf', b.wsf && b.wsf.pct));
