@@ -38,10 +38,10 @@
   var node = typeof module === 'object' && module.exports;
   var api = factory(node ? require('./drawdown.js') : root.HYDRO.drawdown, node ? require('./minflows.js') : root.HYDRO.minflows, node ? require('./schedule-core.js') : root.HYDRO.scheduleCore,
     node ? require('./ramps.js') : root.HYDRO.ramps || null, node ? require('./schedule-score.js') : root.HYDRO.scheduleScores || null,
-    node ? require('./routing.js') : root.HYDRO.routing || null);
+    node ? require('./routing.js') : root.HYDRO.routing || null, node ? require('./operability.js') : root.HYDRO.operability || null);
   if (node) module.exports = api;
   else root.HYDRO.scheduleEngine = api;
-})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA, SS, RO) {
+})(typeof self !== 'undefined' ? self : this, function (D, MF, C, RA, SS, RO, OP) {
   'use strict';
 
   var HOUR = 3600 * 1000, AF = 3600 / 43560;   // ac-ft per cfs-hour
@@ -396,7 +396,47 @@
       row.out = row.out.map(function (q, h) { return h === 0 ? q : Math.max(row.floor, inflow[Math.min(h, inflow.length - 1)] + (h <= 24 ? corr : 0)); });
       row.reasons.push(up.flood ? 'Passes ' + up.name + '’s flood-control release through.' : 'Passes ' + up.name + '’s release through (its changes would otherwise drain the pool below its power pool).');
     }
+    if (inp.operable && row.out && OP) operableProfile(row, inp, code);
     return row;
+  }
+
+  /*
+   * Operable mode (inp.operable): the plan made into one dam operators could carry out (js/operability.js constants):
+   * a new release level is chosen only at a decision hour (08:00, 16:00 Pacific) from the plan's mean over the next
+   * MIN_HOLD_H hours, rounded to the step for its flow (gate / unit settings), changed only when it differs by
+   * ≥ max(50 cfs, 5 %), held at least MIN_HOLD_H, never reversed within REVERSAL_H, never under the minimum release nor
+   * above the dam's demonstrated capacity, and reached at the published ramp rates. Dam-safety and flood-control actions
+   * keep their timing (capacity still applies).
+   */
+  function operableProfile(row, inp, code) {
+    // Dam-safety / flood actions keep their timing, but no release above the dam's capacity in any case.
+    var cap = OP.CAPACITY[code];
+    if (row.surcharge || row.flood || row.lookAhead) { if (cap) row.out = row.out.map(function (q) { return Math.min(q, cap); }); return; }
+    var des = row.out, n = des.length - 1, t0 = inp.t0, level = row.Q0, lastH = -Infinity, lastDir = 0, T = [level];
+    // The last change before now (inp.lastChange[code] { t, dir }): the hold and no-reversal rules carry across issues.
+    var lc = inp.lastChange && inp.lastChange[code];
+    if (lc && lc.t != null) { lastH = (lc.t - t0) / HOUR; lastDir = lc.dir || 0; }
+    for (var h = 1; h <= n; h++) {
+      if (OP.DECIDE_H.indexOf(OP.localHour(t0 + h * HOUR)) >= 0 && h - lastH >= OP.MIN_HOLD_H) {
+        var w = des.slice(h, Math.min(n + 1, h + OP.MIN_HOLD_H)), m = w.reduce(function (a, b) { return a + b; }, 0) / w.length;
+        var cand = Math.max(row.floor || 0, OP.quantize(m)), d = cand - level;
+        if (cand < (row.floor || 0)) cand = row.floor;
+        // REVERSAL_H counted from the end of the ramp (as graded): a margin of 6 h for the ramp itself.
+        var flip = lastDir && Math.sign(d) !== lastDir && h - lastH < OP.REVERSAL_H + 6 && Math.abs(d) < OP.FLIP_BIG * Math.max(level, 1);
+        if (OP.CAPACITY[code]) cand = Math.min(cand, OP.CAPACITY[code]);
+        if (Math.abs(d) >= Math.max(50, 0.05 * Math.max(cand, level)) && !flip) { level = cand; lastH = h; lastDir = Math.sign(d); }
+      }
+      // Never below the minimum release (a floor above the held level is met at once).
+      if (level < (row.floor || 0)) level = row.floor;
+      T.push(level);
+    }
+    var out = [des[0]], prof = null, k = 0;
+    for (var j = 1; j <= n; j++) {
+      if (j === 1 || T[j] !== T[j - 1]) { prof = row.rampFn(out[j - 1], T[j], n - j + 1); k = 1; }
+      out.push(Math.min(cap || Infinity, Math.max(row.floor || 0, prof[Math.min(k, prof.length - 1)]))); k++;
+    }
+    row.out = out;
+    row.operable = true;
   }
 
   /*
@@ -608,13 +648,18 @@
         var share = shares[i];
         if (Math.abs(share) < 1) return;
         var before = r.out, target = day1(r) + share, n1 = r.out.length - 1;
+        // Operable mode: the change is rounded to a gate / unit step and starts at the next decision hour.
+        var h0 = 0;
+        if (inp.operable && OP) { target = Math.max(r.floor || 0, OP.quantize(target)); for (var hd = 1; hd <= n1; hd++) if (OP.DECIDE_H.indexOf(OP.localHour(inp.t0 + hd * HOUR)) >= 0) { h0 = hd; break; } }
+        var delayed = function (fn, a, b) { if (!h0) return fn(a, b, n1); var tail = fn(before[h0] != null ? before[h0] : a, b, n1 - h0); return before.slice(0, h0).concat(tail); };
         var d = FEEDS_INTO[r.code] && rows[FEEDS_INTO[r.code]];
         if (d && d.out && r.rampRule && r.rampRule.unrestricted) {
           // A peaking dam above a re-regulating one: the change reaches the river through the re-regulating dam,
           // so it follows that dam's limits (its new release ramps there; the upstream release moves with it).
-          var dNew = d.rampFn(d.Q0, day1(d) + share, n1).map(function (q) { return Math.max(d.floor, q); });
+          var dTarget = inp.operable && OP ? Math.max(d.floor, OP.quantize(day1(d) + share)) : day1(d) + share;
+          var dNew = (h0 ? d.out.slice(0, h0).concat(d.rampFn(d.out[h0], dTarget, n1 - h0)) : d.rampFn(d.Q0, dTarget, n1)).map(function (q) { return Math.max(d.floor, q); });
           r.out = before.map(function (q, h) { return Math.max(r.floor || 0, q + dNew[h] - d.out[h]); });
-        } else r.out = r.rampFn(r.Q0, target, n1);
+        } else r.out = delayed(r.rampFn, r.Q0, target);
         // The re-regulating dam below passes the change hour for hour; where that would take it under its own minimum,
         // the upstream release keeps that much more (else the re-regulating pool releases its minimum on less inflow
         // and drains: Big Cliff, Dexter).
@@ -746,6 +791,9 @@
       rows = rows2;
     }
     var b = basin(rows, inp), n = inp.hours, eh = Math.min(n, inp.expectHours || 24);
+    // Operable mode: the basin step's supply / cut shifts are filtered again at the dams releasing to the river (not at
+    // Lookout Point / Detroit / Green Peter, whose releases a re-regulating or downstream dam passes on hour by hour).
+    if (inp.operable && OP) ORDER.forEach(function (code) { var r = rows[code]; if (r && !r.error && r.out && r.basin && !FEEDS_INTO[code]) { operableProfile(r, inp, code); } });
     var out = { t0: inp.t0, t1: inp.t0 + n * HOUR, hours: n, mode: inp.mode, ramp: inp.ramp, waterYear: inp.waterYear || null, ramps: inp.ramps === 'flat' || !RA ? 'flat' : 'rules', tier: inp.tier, basin: b, projects: [] };
     ORDER.forEach(function (code) {
       var r = rows[code];

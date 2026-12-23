@@ -20,11 +20,13 @@ const BT = require('./schedule-backtest.js');
 const FX = require('./schedule-fixture.js');
 const SC = require('./scorecards.js');
 const EN = require('../js/schedule-engine.js');
+const OP = require('../js/operability.js');
+const zlib = require('zlib');
 
 const DAY = 864e5, HOUR = 36e5;
 const OUT = path.join(__dirname, '..', 'data', 'schedule', 'scorecard-asissued.json');
 const BASE = { cadence: { days: [1, 4] }, routed: true, mainstemPriority: 'standard', protectMode: 'strict' };
-const VARIANTS = { gefs: { fcHist: 'gefs' }, perf: { perfectInflow: true } };
+const VARIANTS = { gefs: { fcHist: 'gefs' }, perf: { perfectInflow: true }, gefsop: { fcHist: 'gefs', operable: true }, perfop: { perfectInflow: true, operable: true } };
 const STORMS = [
   { id: 'dec2015', name: 'December 2015', year: 2015, from: '2015-12-01', to: '2015-12-31' },
   { id: 'feb-apr2019', name: 'February–April 2019', year: 2019, from: '2019-02-01', to: '2019-04-30' },
@@ -42,7 +44,9 @@ function runYears(variant, y0, y1) {
     const fx = FX.load(path.join(__dirname, '..', 'data', 'scorecards', 'inputs', y + '.json.gz')), inp = BT.fromDoc(fx);
     const a = SC.yearStart(y), end = Math.min((fx.packed.end || fx.today) - 8 * DAY, SC.yearStart(y + 1) - DAY);
     const t0 = Date.now();
-    const r = BT.replay(inp, Object.assign({ windows: [[a, end]], trace: true }, BASE, VARIANTS[variant]));
+    const r = BT.replay(inp, Object.assign({ windows: [[a, end]], trace: true, keepHourly: true }, BASE, VARIANTS[variant]));
+    // Operability of the releases followed (js/operability.js), per dam.
+    const ops = {}; Object.keys(r.hourlyOut || {}).forEach((c) => { const h = r.hourlyOut[c]; ops[c] = OP.score(c, h.t, h.q, { raw: true }); });
     const storms = STORMS.filter((s) => s.year === y), trace = {};
     storms.forEach((s) => {
       const A = Date.parse(s.from + 'T08:00:00Z'), B = Date.parse(s.to + 'T08:00:00Z') + DAY;
@@ -51,7 +55,7 @@ function runYears(variant, y0, y1) {
     });
     res[y] = {
       from: new Date(a).toISOString().slice(0, 10), to: new Date(end).toISOString().slice(0, 10),
-      outcomes: r.outcomes, basin: r.basin, reissues: r.reissues, inflowSkill: r.inflowSkill,
+      outcomes: r.outcomes, basin: r.basin, reissues: r.reissues, inflowSkill: r.inflowSkill, operability: ops,
       projects: r.projects.map((p) => ({ code: p.code, days: p.days, minMet: p.minMet, actMinMet: p.actMinMet, may15: p.may15, simTargetErr: p.simTargetErr, actTargetErr: p.actTargetErr,
         changes6PerDay: p.changes6PerDay, actChanges6PerDay: p.actChanges6PerDay, eventsPerDay: p.eventsPerDay, releaseMAE: p.releaseMAE })),
       trace
@@ -163,6 +167,49 @@ const METHOD = {
   ]
 };
 
+// ---- Operability report: engine (plain / operable mode) vs USACE's hourly record, and outcomes with the constraints ----
+// USACE hourly releases at the gauges below the dams (data/routing/hourly.json.gz, Oct 2022 →): the dams whose release
+// reaches the river there. Lookout Point, Detroit and Green Peter peak for power into Dexter, Big Cliff and Foster.
+const OUTLET = { DEX: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200', BCL: '14181500', FOS: '14187200' };
+function usaceHourly(y0, y1) {
+  let R; try { R = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'data', 'routing', 'hourly.json.gz')))); } catch (e) { return null; }
+  const out = {};
+  Object.keys(OUTLET).forEach((c) => {
+    const s = R.sites[OUTLET[c]]; if (!s) return;
+    const list = [];
+    for (let y = y0; y <= y1; y++) {
+      const a = SC.yearStart(y), b = SC.yearStart(y + 1), t = [], q = [];
+      for (let k = 0; k < R.hours; k++) { const tt = R.from + k * HOUR; if (tt >= a && tt < b) { t.push(tt); q.push(s.q[k]); } }
+      if (t.length > 24 * 30) list.push(OP.score(c, t, q, { measured: true }));
+    }
+    out[c] = OP.combine(list);
+  });
+  return out;
+}
+function operability(parts) {
+  const V = {}; parts.forEach((p) => { V[p.variant] = Object.assign(V[p.variant] || {}, p.years); });
+  const years = Object.keys(V.gefs || V.gefsop).map(Number).sort((a, b) => a - b), recent = years.filter((y) => y >= 2023);
+  const opOf = (v, ys, c) => V[v] ? OP.combine(ys.map((y) => V[v][y] && V[v][y].operability && V[v][y].operability[c]).filter(Boolean)) : null;
+  const R = (x) => { if (!x) return null; const o = {}; Object.keys(x).forEach((k) => { o[k] = typeof x[k] === 'number' ? Math.round(x[k] * 1000) / 1000 : x[k]; }); return o; };
+  const usace = usaceHourly(2023, 2026);
+  const doc = { generated: new Date().toISOString(), constants: { decisionHoursPacific: OP.DECIDE_H, practicalHours: OP.PRACTICAL_H, minHoldH: OP.MIN_HOLD_H, noReversalH: OP.REVERSAL_H, steps: 'q < 1,000 cfs: 50; < 5,000: 100; else 250', capacityCfs: OP.CAPACITY },
+    operability: { note: 'Per dam: release changes per day, reversals (flip-flops) per 30 days, share of changes starting outside 06–20, share of holds shorter than ' + OP.MIN_HOLD_H + ' h, share of ramping hours above 1.1 × the published hourly limit + 10 cfs, share of held levels off the step grid (plans only), hours above capacity. USACE: hourly gaged release below the dam, 2023–2026 (3-h running median removes gage noise). Engine: the hourly releases the backtest followed.',
+      '2023-2026': {}, '2015-2026': {} }, outcomes: {} };
+  DAMS.forEach((c) => {
+    doc.operability['2023-2026'][c] = { usace: usace && usace[c] ? R(usace[c]) : null, engine: R(opOf('gefs', recent, c)), engineOperable: R(opOf('gefsop', recent, c)) };
+    doc.operability['2015-2026'][c] = { engine: R(opOf('gefs', years, c)), engineOperable: R(opOf('gefsop', years, c)) };
+  });
+  // Outcomes with and without the constraints (as-issued GEFS): the same summary as the scorecard, engine columns only.
+  [['WY2015-2026', years], ['NWM-era 2019-2026', years.filter((y) => y >= 2019)]].forEach(([wk, ys]) => {
+    // summarize() reads its third column from .perf: here the operable run; the key is renamed 'operable'.
+    doc.outcomes[wk] = renameKey(summarize({ gefs: V.gefs, perf: V.gefsop }, ys), 'hindsight', 'operable');
+  });
+  doc.outcomes.columns = { usace: 'USACE actual', gefs: 'engine, forecasts as issued, no operability constraints', operable: 'engine, forecasts as issued, operable mode (constraints enforced)' };
+  return doc;
+}
+
+function renameKey(o, a, b) { if (Array.isArray(o)) return o.map((x) => renameKey(x, a, b)); if (!o || typeof o !== 'object') return o; const r = {}; Object.keys(o).forEach((k) => { r[k === a ? b : k] = renameKey(o[k], a, b); }); return r; }
+
 function main() {
   const a = process.argv.slice(2);
   if (a[0] === 'run') {
@@ -172,7 +219,12 @@ function main() {
     const doc = merge(a.slice(1).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))));
     fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
     console.log('wrote ' + OUT);
-  } else console.log('usage: run --variant gefs|perf --years 2015-2026 --out FILE | merge FILE...');
+  } else if (a[0] === 'operability') {
+    const doc = operability(a.slice(1).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))));
+    const f = path.join(__dirname, '..', 'data', 'schedule', 'operability.json');
+    fs.writeFileSync(f, JSON.stringify(doc, null, 1));
+    console.log('wrote ' + f);
+  } else console.log('usage: run --variant gefs|perf|gefsop|perfop --years 2015-2026 --out FILE | merge FILE... | operability FILE...');
 }
 if (require.main === module) main();
 module.exports = { STORMS, merge, summarize };

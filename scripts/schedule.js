@@ -48,7 +48,7 @@ const poolSkill = (() => { try { return JSON.parse(fs.readFileSync(path.join(__d
 // mainstem priority (default standard: cost cap 0.03; Lookout Point never below its target May–Sep — owner, 2026-12-11).
 H.routing = require('../js/routing.js');
 try { H.routing.setParams(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'routing', 'params.json'), 'utf8'))); } catch (e) { /* fixed lags */ }
-const CFG = { hours: 7 * 24, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10, poolSkill, routed: true, mainstemPriority: 'standard', protectMode: 'strict' };
+const CFG = { hours: 7 * 24, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10, poolSkill, routed: true, mainstemPriority: 'standard', protectMode: 'strict', operable: true };
 
 const fPart = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
 function pacific(t) { const o = {}; fPart.formatToParts(new Date(t)).forEach((p) => { o[p.type] = p.value; }); return { date: o.year + '-' + o.month + '-' + o.day, hour: +o.hour % 24 }; }

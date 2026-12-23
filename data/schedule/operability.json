@@ -1,0 +1,2392 @@
+{
+ "generated": "2026-12-23T12:26:01.462Z",
+ "constants": {
+  "decisionHoursPacific": [
+   8,
+   16
+  ],
+  "practicalHours": [
+   6,
+   20
+  ],
+  "minHoldH": 8,
+  "noReversalH": 24,
+  "steps": "q < 1,000 cfs: 50; < 5,000: 100; else 250",
+  "capacityCfs": {
+   "HCR": 10127,
+   "LOP": 14117,
+   "DEX": 14908,
+   "FAL": 5729,
+   "COT": 2925,
+   "DOR": 8098,
+   "CGR": 5109,
+   "BLU": 3786,
+   "FRN": 4465,
+   "GPR": 12990,
+   "FOS": 21745,
+   "DET": 9880,
+   "BCL": 11190
+  }
+ },
+ "operability": {
+  "note": "Per dam: release changes per day, reversals (flip-flops) per 30 days, share of changes starting outside 06–20, share of holds shorter than 8 h, share of ramping hours above 1.1 × the published hourly limit + 10 cfs, share of held levels off the step grid (plans only), hours above capacity. USACE: hourly gaged release below the dam, 2023–2026 (3-h running median removes gage noise). Engine: the hourly releases the backtest followed.",
+  "2023-2026": {
+   "HCR": {
+    "usace": null,
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.151,
+     "reversalsPer30d": 0.107,
+     "offHoursShare": 1,
+     "shortHoldShare": 0,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.041,
+     "rampBreaches": 7,
+     "offStepShare": 0.9,
+     "maxQ": 10534.9,
+     "overCapHours": 90
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.168,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0,
+     "shortHoldShare": 0,
+     "medianHoldH": 72,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.082,
+     "maxQ": 10127,
+     "overCapHours": 0
+    }
+   },
+   "LOP": {
+    "usace": null,
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.36,
+     "reversalsPer30d": 1.79,
+     "offHoursShare": 0.815,
+     "shortHoldShare": 0.072,
+     "medianHoldH": 36,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.974,
+     "maxQ": 20358.9,
+     "overCapHours": 152
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.404,
+     "reversalsPer30d": 0.98,
+     "offHoursShare": 0.03,
+     "shortHoldShare": 0.08,
+     "medianHoldH": 36,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.327,
+     "maxQ": 14117,
+     "overCapHours": 0
+    }
+   },
+   "DEX": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.209,
+     "reversalsPer30d": 0.965,
+     "offHoursShare": 0.217,
+     "shortHoldShare": 0.207,
+     "medianHoldH": 34,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": null,
+     "maxQ": 11433,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.237,
+     "reversalsPer30d": 0.597,
+     "offHoursShare": 1,
+     "shortHoldShare": 0,
+     "medianHoldH": 71,
+     "rampBreachShare": 0.038,
+     "rampBreaches": 8,
+     "offStepShare": 0.967,
+     "maxQ": 15592.5,
+     "overCapHours": 89
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.293,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.002,
+     "shortHoldShare": 0.007,
+     "medianHoldH": 70,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.024,
+     "maxQ": 14000,
+     "overCapHours": 0
+    }
+   },
+   "FAL": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.163,
+     "reversalsPer30d": 0.483,
+     "offHoursShare": 0.262,
+     "shortHoldShare": 0.236,
+     "medianHoldH": 24,
+     "rampBreachShare": 0.014,
+     "rampBreaches": 26,
+     "offStepShare": null,
+     "maxQ": 3962,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.17,
+     "reversalsPer30d": 0.661,
+     "offHoursShare": 0.975,
+     "shortHoldShare": 0.064,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.05,
+     "rampBreaches": 46,
+     "offStepShare": 0.889,
+     "maxQ": 19905.4,
+     "overCapHours": 119
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.204,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.01,
+     "shortHoldShare": 0.035,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.001,
+     "rampBreaches": 1,
+     "offStepShare": 0.099,
+     "maxQ": 5729,
+     "overCapHours": 0
+    }
+   },
+   "COT": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.097,
+     "reversalsPer30d": 0.168,
+     "offHoursShare": 0.309,
+     "shortHoldShare": 0.2,
+     "medianHoldH": 78,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": null,
+     "maxQ": 2423,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.04,
+     "reversalsPer30d": 0,
+     "offHoursShare": 1,
+     "shortHoldShare": 0,
+     "medianHoldH": 168,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.904,
+     "maxQ": 3547.7,
+     "overCapHours": 21
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.05,
+     "reversalsPer30d": 0.043,
+     "offHoursShare": 0.056,
+     "shortHoldShare": 0.015,
+     "medianHoldH": 168,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.075,
+     "maxQ": 2925,
+     "overCapHours": 0
+    }
+   },
+   "DOR": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.112,
+     "reversalsPer30d": 0.168,
+     "offHoursShare": 0.288,
+     "shortHoldShare": 0.231,
+     "medianHoldH": 39,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": null,
+     "maxQ": 4008,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.128,
+     "reversalsPer30d": 0.213,
+     "offHoursShare": 0.961,
+     "shortHoldShare": 0.006,
+     "medianHoldH": 94,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.915,
+     "maxQ": 7321.7,
+     "overCapHours": 0
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.145,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.044,
+     "shortHoldShare": 0.01,
+     "medianHoldH": 72,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.125,
+     "maxQ": 7750,
+     "overCapHours": 0
+    }
+   },
+   "CGR": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.276,
+     "reversalsPer30d": 3.042,
+     "offHoursShare": 0.17,
+     "shortHoldShare": 0.238,
+     "medianHoldH": 16,
+     "rampBreachShare": 0.008,
+     "rampBreaches": 24,
+     "offStepShare": null,
+     "maxQ": 4538,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.207,
+     "reversalsPer30d": 0.724,
+     "offHoursShare": 0.979,
+     "shortHoldShare": 0.063,
+     "medianHoldH": 71,
+     "rampBreachShare": 0.031,
+     "rampBreaches": 24,
+     "offStepShare": 0.868,
+     "maxQ": 6506.8,
+     "overCapHours": 191
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.23,
+     "reversalsPer30d": 0.021,
+     "offHoursShare": 0.006,
+     "shortHoldShare": 0.013,
+     "medianHoldH": 72,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.069,
+     "maxQ": 5109,
+     "overCapHours": 0
+    }
+   },
+   "BLU": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.197,
+     "reversalsPer30d": 0.566,
+     "offHoursShare": 0.33,
+     "shortHoldShare": 0.191,
+     "medianHoldH": 26,
+     "rampBreachShare": 0.017,
+     "rampBreaches": 27,
+     "offStepShare": null,
+     "maxQ": 3007,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.179,
+     "reversalsPer30d": 0.32,
+     "offHoursShare": 0.992,
+     "shortHoldShare": 0.004,
+     "medianHoldH": 93,
+     "rampBreachShare": 0.027,
+     "rampBreaches": 17,
+     "offStepShare": 0.855,
+     "maxQ": 4723.9,
+     "overCapHours": 46
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.214,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.003,
+     "shortHoldShare": 0.003,
+     "medianHoldH": 72,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.061,
+     "maxQ": 3786,
+     "overCapHours": 0
+    }
+   },
+   "FRN": {
+    "usace": null,
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.066,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.989,
+     "shortHoldShare": 0,
+     "medianHoldH": 167,
+     "rampBreachShare": 0.001,
+     "rampBreaches": 1,
+     "offStepShare": 0.854,
+     "maxQ": 5298.2,
+     "overCapHours": 105
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.082,
+     "reversalsPer30d": 0.021,
+     "offHoursShare": 0.043,
+     "shortHoldShare": 0.125,
+     "medianHoldH": 110,
+     "rampBreachShare": 0.007,
+     "rampBreaches": 8,
+     "offStepShare": 0.08,
+     "maxQ": 4465,
+     "overCapHours": 0
+    }
+   },
+   "GPR": {
+    "usace": null,
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.337,
+     "reversalsPer30d": 1.79,
+     "offHoursShare": 0.907,
+     "shortHoldShare": 0.087,
+     "medianHoldH": 47,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.949,
+     "maxQ": 17140,
+     "overCapHours": 18
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.346,
+     "reversalsPer30d": 0.447,
+     "offHoursShare": 0.14,
+     "shortHoldShare": 0.054,
+     "medianHoldH": 47,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.337,
+     "maxQ": 12990,
+     "overCapHours": 0
+    }
+   },
+   "FOS": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.338,
+     "reversalsPer30d": 5.476,
+     "offHoursShare": 0.101,
+     "shortHoldShare": 0.219,
+     "medianHoldH": 16,
+     "rampBreachShare": 0,
+     "rampBreaches": 2,
+     "offStepShare": null,
+     "maxQ": 12692,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.323,
+     "reversalsPer30d": 1.96,
+     "offHoursShare": 0.947,
+     "shortHoldShare": 0.093,
+     "medianHoldH": 48,
+     "rampBreachShare": 0.105,
+     "rampBreaches": 91,
+     "offStepShare": 0.984,
+     "maxQ": 24265.5,
+     "overCapHours": 39
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.35,
+     "reversalsPer30d": 0.639,
+     "offHoursShare": 0.152,
+     "shortHoldShare": 0.067,
+     "medianHoldH": 46,
+     "rampBreachShare": 0.048,
+     "rampBreaches": 39,
+     "offStepShare": 0.239,
+     "maxQ": 21479.9,
+     "overCapHours": 0
+    }
+   },
+   "DET": {
+    "usace": null,
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.3,
+     "reversalsPer30d": 1.577,
+     "offHoursShare": 0.998,
+     "shortHoldShare": 0.007,
+     "medianHoldH": 47,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.971,
+     "maxQ": 14519.4,
+     "overCapHours": 186
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.308,
+     "reversalsPer30d": 0.384,
+     "offHoursShare": 0.132,
+     "shortHoldShare": 0.035,
+     "medianHoldH": 44,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.415,
+     "maxQ": 9880,
+     "overCapHours": 0
+    }
+   },
+   "BCL": {
+    "usace": {
+     "days": 1430,
+     "eventsPerDay": 0.134,
+     "reversalsPer30d": 0.273,
+     "offHoursShare": 0.178,
+     "shortHoldShare": 0.086,
+     "medianHoldH": 64,
+     "rampBreachShare": 0,
+     "rampBreaches": 1,
+     "offStepShare": null,
+     "maxQ": 10000,
+     "overCapHours": 0
+    },
+    "engine": {
+     "days": 1408,
+     "eventsPerDay": 0.268,
+     "reversalsPer30d": 1.172,
+     "offHoursShare": 1,
+     "shortHoldShare": 0,
+     "medianHoldH": 47,
+     "rampBreachShare": 0.032,
+     "rampBreaches": 15,
+     "offStepShare": 0.949,
+     "maxQ": 14501.8,
+     "overCapHours": 43
+    },
+    "engineOperable": {
+     "days": 1408,
+     "eventsPerDay": 0.272,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.023,
+     "shortHoldShare": 0.037,
+     "medianHoldH": 46,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.058,
+     "maxQ": 10750,
+     "overCapHours": 0
+    }
+   }
+  },
+  "2015-2026": {
+   "HCR": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.151,
+     "reversalsPer30d": 0.162,
+     "offHoursShare": 1,
+     "shortHoldShare": 0.005,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.03,
+     "rampBreaches": 18,
+     "offStepShare": 0.908,
+     "maxQ": 31635.5,
+     "overCapHours": 223
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.169,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.001,
+     "shortHoldShare": 0.008,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.002,
+     "rampBreaches": 1,
+     "offStepShare": 0.117,
+     "maxQ": 10127,
+     "overCapHours": 0
+    }
+   },
+   "LOP": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.242,
+     "reversalsPer30d": 0.9,
+     "offHoursShare": 0.908,
+     "shortHoldShare": 0.037,
+     "medianHoldH": 71,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.971,
+     "maxQ": 20358.9,
+     "overCapHours": 282
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.272,
+     "reversalsPer30d": 0.745,
+     "offHoursShare": 0.068,
+     "shortHoldShare": 0.076,
+     "medianHoldH": 44,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.323,
+     "maxQ": 14117,
+     "overCapHours": 0
+    }
+   },
+   "DEX": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.21,
+     "reversalsPer30d": 0.373,
+     "offHoursShare": 1,
+     "shortHoldShare": 0,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.039,
+     "rampBreaches": 23,
+     "offStepShare": 0.967,
+     "maxQ": 15696,
+     "overCapHours": 264
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.254,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.006,
+     "shortHoldShare": 0.03,
+     "medianHoldH": 71,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.045,
+     "maxQ": 14908,
+     "overCapHours": 0
+    }
+   },
+   "FAL": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.178,
+     "reversalsPer30d": 0.45,
+     "offHoursShare": 0.986,
+     "shortHoldShare": 0.024,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.043,
+     "rampBreaches": 98,
+     "offStepShare": 0.914,
+     "maxQ": 19905.4,
+     "overCapHours": 142
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.209,
+     "reversalsPer30d": 0.028,
+     "offHoursShare": 0.021,
+     "shortHoldShare": 0.036,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.004,
+     "rampBreaches": 7,
+     "offStepShare": 0.099,
+     "maxQ": 5729,
+     "overCapHours": 0
+    }
+   },
+   "COT": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.049,
+     "reversalsPer30d": 0.028,
+     "offHoursShare": 0.991,
+     "shortHoldShare": 0.005,
+     "medianHoldH": 168,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.92,
+     "maxQ": 5630.9,
+     "overCapHours": 98
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.058,
+     "reversalsPer30d": 0.042,
+     "offHoursShare": 0.077,
+     "shortHoldShare": 0.004,
+     "medianHoldH": 167,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.09,
+     "maxQ": 2925,
+     "overCapHours": 0
+    }
+   },
+   "DOR": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.138,
+     "reversalsPer30d": 0.19,
+     "offHoursShare": 0.947,
+     "shortHoldShare": 0.007,
+     "medianHoldH": 92,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.927,
+     "maxQ": 12360.8,
+     "overCapHours": 83
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.152,
+     "reversalsPer30d": 0.014,
+     "offHoursShare": 0.045,
+     "shortHoldShare": 0.022,
+     "medianHoldH": 72,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.139,
+     "maxQ": 8098,
+     "overCapHours": 0
+    }
+   },
+   "CGR": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.192,
+     "reversalsPer30d": 0.387,
+     "offHoursShare": 0.987,
+     "shortHoldShare": 0.028,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.028,
+     "rampBreaches": 54,
+     "offStepShare": 0.884,
+     "maxQ": 6506.8,
+     "overCapHours": 282
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.218,
+     "reversalsPer30d": 0.014,
+     "offHoursShare": 0.01,
+     "shortHoldShare": 0.027,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.001,
+     "rampBreaches": 1,
+     "offStepShare": 0.056,
+     "maxQ": 5109,
+     "overCapHours": 0
+    }
+   },
+   "BLU": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.18,
+     "reversalsPer30d": 0.359,
+     "offHoursShare": 0.995,
+     "shortHoldShare": 0.004,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.031,
+     "rampBreaches": 59,
+     "offStepShare": 0.896,
+     "maxQ": 7318,
+     "overCapHours": 159
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.213,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.004,
+     "shortHoldShare": 0.003,
+     "medianHoldH": 72,
+     "rampBreachShare": 0.001,
+     "rampBreaches": 2,
+     "offStepShare": 0.07,
+     "maxQ": 3786,
+     "overCapHours": 0
+    }
+   },
+   "FRN": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.069,
+     "reversalsPer30d": 0,
+     "offHoursShare": 0.993,
+     "shortHoldShare": 0,
+     "medianHoldH": 167,
+     "rampBreachShare": 0.001,
+     "rampBreaches": 2,
+     "offStepShare": 0.87,
+     "maxQ": 8547.3,
+     "overCapHours": 392
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.093,
+     "reversalsPer30d": 0.021,
+     "offHoursShare": 0.033,
+     "shortHoldShare": 0.114,
+     "medianHoldH": 96,
+     "rampBreachShare": 0.008,
+     "rampBreaches": 26,
+     "offStepShare": 0.078,
+     "maxQ": 4465,
+     "overCapHours": 0
+    }
+   },
+   "GPR": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.308,
+     "reversalsPer30d": 1.371,
+     "offHoursShare": 0.954,
+     "shortHoldShare": 0.046,
+     "medianHoldH": 48,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.945,
+     "maxQ": 17140,
+     "overCapHours": 125
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.312,
+     "reversalsPer30d": 0.464,
+     "offHoursShare": 0.195,
+     "shortHoldShare": 0.046,
+     "medianHoldH": 48,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.387,
+     "maxQ": 12990,
+     "overCapHours": 0
+    }
+   },
+   "FOS": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.292,
+     "reversalsPer30d": 1.414,
+     "offHoursShare": 0.938,
+     "shortHoldShare": 0.071,
+     "medianHoldH": 47,
+     "rampBreachShare": 0.094,
+     "rampBreaches": 220,
+     "offStepShare": 0.97,
+     "maxQ": 30395.3,
+     "overCapHours": 138
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.326,
+     "reversalsPer30d": 0.795,
+     "offHoursShare": 0.122,
+     "shortHoldShare": 0.101,
+     "medianHoldH": 47,
+     "rampBreachShare": 0.061,
+     "rampBreaches": 143,
+     "offStepShare": 0.229,
+     "maxQ": 21745,
+     "overCapHours": 0
+    }
+   },
+   "DET": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.327,
+     "reversalsPer30d": 1.786,
+     "offHoursShare": 0.998,
+     "shortHoldShare": 0.005,
+     "medianHoldH": 44,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.975,
+     "maxQ": 40106.7,
+     "overCapHours": 232
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.34,
+     "reversalsPer30d": 0.541,
+     "offHoursShare": 0.124,
+     "shortHoldShare": 0.043,
+     "medianHoldH": 42,
+     "rampBreachShare": null,
+     "rampBreaches": 0,
+     "offStepShare": 0.389,
+     "maxQ": 9880,
+     "overCapHours": 0
+    }
+   },
+   "BCL": {
+    "engine": {
+     "days": 4266,
+     "eventsPerDay": 0.295,
+     "reversalsPer30d": 1.294,
+     "offHoursShare": 1,
+     "shortHoldShare": 0.001,
+     "medianHoldH": 46,
+     "rampBreachShare": 0.039,
+     "rampBreaches": 61,
+     "offStepShare": 0.962,
+     "maxQ": 16843.8,
+     "overCapHours": 84
+    },
+    "engineOperable": {
+     "days": 4266,
+     "eventsPerDay": 0.317,
+     "reversalsPer30d": 0.042,
+     "offHoursShare": 0.024,
+     "shortHoldShare": 0.043,
+     "medianHoldH": 39,
+     "rampBreachShare": 0,
+     "rampBreaches": 0,
+     "offStepShare": 0.058,
+     "maxQ": 11190,
+     "overCapHours": 0
+    }
+   }
+  }
+ },
+ "outcomes": {
+  "WY2015-2026": {
+   "years": "2015–2026",
+   "points": {
+    "jasper": {
+     "actionCfs": 19500,
+     "minorCfs": 22100,
+     "days": 4278,
+     "actionDays": {
+      "usace": 7,
+      "gefs": 23,
+      "operable": 18
+     },
+     "minorDays": {
+      "usace": 4,
+      "gefs": 13,
+      "operable": 15
+     },
+     "peakCfs": {
+      "usace": 24400,
+      "gefs": 28635,
+      "operable": 27973
+     }
+    },
+    "goshen": {
+     "actionCfs": 12000,
+     "minorCfs": 15000,
+     "days": 4278,
+     "actionDays": {
+      "usace": 8,
+      "gefs": 19,
+      "operable": 17
+     },
+     "minorDays": {
+      "usace": 6,
+      "gefs": 11,
+      "operable": 9
+     },
+     "peakCfs": {
+      "usace": 25000,
+      "gefs": 24487,
+      "operable": 23019
+     }
+    },
+    "vida": {
+     "actionCfs": 22200,
+     "minorCfs": 35000,
+     "days": 4278,
+     "actionDays": {
+      "usace": 3,
+      "gefs": 7,
+      "operable": 4
+     },
+     "minorDays": {
+      "usace": 0,
+      "gefs": 0,
+      "operable": 0
+     },
+     "peakCfs": {
+      "usace": 25600,
+      "gefs": 33394,
+      "operable": 29063
+     }
+    },
+    "harrisburg": {
+     "actionCfs": 37000,
+     "minorCfs": 65000,
+     "days": 4278,
+     "actionDays": {
+      "usace": 65,
+      "gefs": 82,
+      "operable": 82
+     },
+     "minorDays": {
+      "usace": 4,
+      "gefs": 8,
+      "operable": 5
+     },
+     "peakCfs": {
+      "usace": 78500,
+      "gefs": 89467,
+      "operable": 74182
+     }
+    },
+    "albany": {
+     "actionCfs": 69600,
+     "minorCfs": 84000,
+     "days": 4276,
+     "actionDays": {
+      "usace": 9,
+      "gefs": 22,
+      "operable": 19
+     },
+     "minorDays": {
+      "usace": 3,
+      "gefs": 7,
+      "operable": 5
+     },
+     "peakCfs": {
+      "usace": 99200,
+      "gefs": 113541,
+      "operable": 106052
+     }
+    },
+    "mehama": {
+     "actionCfs": 16500,
+     "minorCfs": 31800,
+     "days": 4278,
+     "actionDays": {
+      "usace": 25,
+      "gefs": 57,
+      "operable": 50
+     },
+     "minorDays": {
+      "usace": 2,
+      "gefs": 2,
+      "operable": 2
+     },
+     "peakCfs": {
+      "usace": 40000,
+      "gefs": 47486,
+      "operable": 47942
+     }
+    },
+    "jefferson": {
+     "actionCfs": 42000,
+     "minorCfs": 56000,
+     "days": 4278,
+     "actionDays": {
+      "usace": 16,
+      "gefs": 34,
+      "operable": 31
+     },
+     "minorDays": {
+      "usace": 5,
+      "gefs": 9,
+      "operable": 6
+     },
+     "peakCfs": {
+      "usace": 81400,
+      "gefs": 85311,
+      "operable": 85767
+     }
+    },
+    "salem": {
+     "actionCfs": 91000,
+     "minorCfs": 155000,
+     "days": 4278,
+     "actionDays": {
+      "usace": 44,
+      "gefs": 68,
+      "operable": 68
+     },
+     "minorDays": {
+      "usace": 0,
+      "gefs": 3,
+      "operable": 0
+     },
+     "peakCfs": {
+      "usace": 147000,
+      "gefs": 168192,
+      "operable": 152324
+     }
+    }
+   },
+   "dams": {
+    "HCR": {
+     "minimumMet": {
+      "usace": 0.966,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 25.2,
+      "gefs": 15.6,
+      "operable": 15.7,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 40.8,
+      "gefs": 13.9,
+      "operable": 13.4
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 1,
+       "operable": 4
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 2,
+       "operable": 2
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.3,
+      "gefs": 0.24,
+      "operable": 0.3
+     },
+     "revisionDays": {
+      "gefs": 79,
+      "operable": 73
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 4,
+      "usace": 4,
+      "gefs": 4,
+      "operable": 4
+     }
+    },
+    "LOP": {
+     "minimumMet": {
+      "usace": 0.826,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 24.2,
+      "gefs": 20.2,
+      "operable": 21.2,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 52.5,
+      "gefs": 27.6,
+      "operable": 28.5
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 7,
+       "operable": 10
+      },
+      "maxFt": {
+       "usace": 1.7,
+       "gefs": 2.6,
+       "operable": 2.7
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 2.94,
+      "gefs": 0.39,
+      "operable": 0.42
+     },
+     "revisionDays": {
+      "gefs": 320,
+      "operable": 307
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 302,
+      "usace": 251,
+      "gefs": 240,
+      "operable": 242
+     }
+    },
+    "DEX": {
+     "minimumMet": {
+      "usace": 0.784,
+      "gefs": 0.867,
+      "operable": 0.873
+     },
+     "may15BelowRuleFt": {
+      "usace": 0,
+      "gefs": 0.1,
+      "operable": 0,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 0,
+      "gefs": 0,
+      "operable": 0
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.31,
+      "gefs": 0.27,
+      "operable": 0.33
+     },
+     "revisionDays": {
+      "gefs": 320,
+      "operable": 307
+     },
+     "powerPoolDeviationFt": {
+      "usace": 0,
+      "gefs": 1.2,
+      "operable": 1.11
+     }
+    },
+    "FAL": {
+     "minimumMet": {
+      "usace": 0.942,
+      "gefs": 0.998,
+      "operable": 0.998
+     },
+     "may15BelowRuleFt": {
+      "usace": 17.9,
+      "gefs": 9.3,
+      "operable": 10.4,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 25.9,
+      "gefs": 17.5,
+      "operable": 20.6
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 6,
+       "gefs": 6,
+       "operable": 7
+      },
+      "maxFt": {
+       "usace": 4.1,
+       "gefs": 1.9,
+       "operable": 2.4
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.31,
+      "gefs": 0.28,
+      "operable": 0.32
+     },
+     "revisionDays": {
+      "gefs": 148,
+      "operable": 127
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 345,
+      "usace": 168,
+      "gefs": 175,
+      "operable": 179
+     }
+    },
+    "COT": {
+     "minimumMet": {
+      "usace": 0.874,
+      "gefs": 1,
+      "operable": 0.999
+     },
+     "may15BelowRuleFt": {
+      "usace": 3.5,
+      "gefs": 2.9,
+      "operable": 3.8,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 8.5,
+      "gefs": 7.7,
+      "operable": 9.3
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 1,
+       "gefs": 6,
+       "operable": 8
+      },
+      "maxFt": {
+       "usace": 1.2,
+       "gefs": 4.5,
+       "operable": 5
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.15,
+      "gefs": 0.15,
+      "operable": 0.14
+     },
+     "revisionDays": {
+      "gefs": 54,
+      "operable": 52
+     }
+    },
+    "DOR": {
+     "minimumMet": {
+      "usace": 0.929,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 4,
+      "gefs": 3.2,
+      "operable": 3.6,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 10.7,
+      "gefs": 12.4,
+      "operable": 14.1
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 20,
+       "gefs": 28,
+       "operable": 28
+      },
+      "maxFt": {
+       "usace": 4.2,
+       "gefs": 14.8,
+       "operable": 15.7
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.38,
+      "gefs": 0.39,
+      "operable": 0.38
+     },
+     "revisionDays": {
+      "gefs": 177,
+      "operable": 163
+     }
+    },
+    "CGR": {
+     "minimumMet": {
+      "usace": 0.67,
+      "gefs": 0.677,
+      "operable": 0.667
+     },
+     "may15BelowRuleFt": {
+      "usace": 79.7,
+      "gefs": 66.7,
+      "operable": 66.8,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 86.1,
+      "gefs": 87.3,
+      "operable": 90
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 1.5,
+       "gefs": 0,
+       "operable": 1
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.27,
+      "gefs": 0.26,
+      "operable": 0.32
+     },
+     "revisionDays": {
+      "gefs": 114,
+      "operable": 103
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 402,
+      "usace": 340,
+      "gefs": 357,
+      "operable": 363
+     }
+    },
+    "BLU": {
+     "minimumMet": {
+      "usace": 0.991,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 8.8,
+      "gefs": 9.1,
+      "operable": 9.6,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 36.7,
+      "gefs": 9.1,
+      "operable": 9
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 2,
+       "operable": 5
+      },
+      "maxFt": {
+       "usace": 1.7,
+       "gefs": 2.3,
+       "operable": 6.1
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.29,
+      "gefs": 0.25,
+      "operable": 0.3
+     },
+     "revisionDays": {
+      "gefs": 139,
+      "operable": 104
+     }
+    },
+    "FRN": {
+     "minimumMet": {
+      "usace": 0.883,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 1,
+      "gefs": 1.3,
+      "operable": 1.4,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 2.2,
+      "gefs": 5.1,
+      "operable": 5.8
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 2,
+       "operable": 3
+      },
+      "maxFt": {
+       "usace": 0.5,
+       "gefs": 1.5,
+       "operable": 1.6
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.24,
+      "gefs": 0.29,
+      "operable": 0.3
+     },
+     "revisionDays": {
+      "gefs": 72,
+      "operable": 65
+     }
+    },
+    "GPR": {
+     "minimumMet": {
+      "usace": 1,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 12.7,
+      "gefs": 9,
+      "operable": 10,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 40.3,
+      "gefs": 43.7,
+      "operable": 44.9
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 22,
+       "gefs": 9,
+       "operable": 10
+      },
+      "maxFt": {
+       "usace": 4.2,
+       "gefs": 3.5,
+       "operable": 3
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 2.37,
+      "gefs": 0.47,
+      "operable": 0.5
+     },
+     "revisionDays": {
+      "gefs": 569,
+      "operable": 546
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 293,
+      "usace": 170,
+      "gefs": 234,
+      "operable": 240
+     }
+    },
+    "FOS": {
+     "minimumMet": {
+      "usace": 0.606,
+      "gefs": 0.847,
+      "operable": 0.838
+     },
+     "may15BelowRuleFt": {
+      "usace": 10.2,
+      "gefs": 3.7,
+      "operable": 3.8,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 1.5,
+      "gefs": 1.4,
+      "operable": 1.3
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 3,
+       "gefs": 10,
+       "operable": 16
+      },
+      "maxFt": {
+       "usace": 2.9,
+       "gefs": 12,
+       "operable": 12
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.6,
+      "gefs": 0.41,
+      "operable": 0.48
+     },
+     "revisionDays": {
+      "gefs": 569,
+      "operable": 546
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 110,
+      "usace": 110,
+      "gefs": 96,
+      "operable": 96
+     }
+    },
+    "DET": {
+     "minimumMet": {
+      "usace": 1,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 10.3,
+      "gefs": 8.6,
+      "operable": 8.6,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 20.1,
+      "gefs": 22.1,
+      "operable": 22.3
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 9,
+       "gefs": 9,
+       "operable": 9
+      },
+      "maxFt": {
+       "usace": 3.1,
+       "gefs": 10.6,
+       "operable": 10.2
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 3.33,
+      "gefs": 0.53,
+      "operable": 0.58
+     },
+     "revisionDays": {
+      "gefs": 694,
+      "operable": 603
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 19,
+      "usace": 0,
+      "gefs": 19,
+      "operable": 19
+     }
+    },
+    "BCL": {
+     "minimumMet": {
+      "usace": 0.705,
+      "gefs": 0.778,
+      "operable": 0.776
+     },
+     "may15BelowRuleFt": {
+      "usace": 0.1,
+      "gefs": 1.1,
+      "operable": 4.8,
+      "years": 12
+     },
+     "summerShortfallFt": {
+      "usace": 0.2,
+      "gefs": 2.1,
+      "operable": 6.7
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.34,
+      "gefs": 0.45,
+      "operable": 0.5
+     },
+     "revisionDays": {
+      "gefs": 694,
+      "operable": 603
+     },
+     "powerPoolDeviationFt": {
+      "usace": 0.06,
+      "gefs": 0.88,
+      "operable": 1.81
+     }
+    }
+   },
+   "basin": {
+    "salemMinimumMet": {
+     "usace": 0.981,
+     "gefs": 0.989,
+     "operable": 0.989
+    },
+    "albanyMinimumMet": {
+     "usace": 0.854,
+     "gefs": 0.923,
+     "operable": 0.925
+    }
+   },
+   "revisionDays": {
+    "gefs": 1298,
+    "operable": 1227,
+    "issues": 1231
+   },
+   "totals": {
+    "actionDays": {
+     "usace": 177,
+     "gefs": 312,
+     "operable": 289
+    },
+    "minorDays": {
+     "usace": 24,
+     "gefs": 53,
+     "operable": 42
+    }
+   }
+  },
+  "NWM-era 2019-2026": {
+   "years": "2019–2026",
+   "points": {
+    "jasper": {
+     "actionCfs": 19500,
+     "minorCfs": 22100,
+     "days": 2845,
+     "actionDays": {
+      "usace": 7,
+      "gefs": 18,
+      "operable": 13
+     },
+     "minorDays": {
+      "usace": 4,
+      "gefs": 9,
+      "operable": 10
+     },
+     "peakCfs": {
+      "usace": 24400,
+      "gefs": 28537,
+      "operable": 26916
+     }
+    },
+    "goshen": {
+     "actionCfs": 12000,
+     "minorCfs": 15000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 8,
+      "gefs": 15,
+      "operable": 15
+     },
+     "minorDays": {
+      "usace": 6,
+      "gefs": 11,
+      "operable": 8
+     },
+     "peakCfs": {
+      "usace": 25000,
+      "gefs": 24487,
+      "operable": 23019
+     }
+    },
+    "vida": {
+     "actionCfs": 22200,
+     "minorCfs": 35000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 3,
+      "gefs": 7,
+      "operable": 4
+     },
+     "minorDays": {
+      "usace": 0,
+      "gefs": 0,
+      "operable": 0
+     },
+     "peakCfs": {
+      "usace": 25600,
+      "gefs": 33394,
+      "operable": 29063
+     }
+    },
+    "harrisburg": {
+     "actionCfs": 37000,
+     "minorCfs": 65000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 50,
+      "gefs": 63,
+      "operable": 63
+     },
+     "minorDays": {
+      "usace": 4,
+      "gefs": 7,
+      "operable": 5
+     },
+     "peakCfs": {
+      "usace": 78500,
+      "gefs": 89467,
+      "operable": 74182
+     }
+    },
+    "albany": {
+     "actionCfs": 69600,
+     "minorCfs": 84000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 6,
+      "gefs": 17,
+      "operable": 14
+     },
+     "minorDays": {
+      "usace": 3,
+      "gefs": 4,
+      "operable": 3
+     },
+     "peakCfs": {
+      "usace": 99200,
+      "gefs": 113541,
+      "operable": 106052
+     }
+    },
+    "mehama": {
+     "actionCfs": 16500,
+     "minorCfs": 31800,
+     "days": 2845,
+     "actionDays": {
+      "usace": 19,
+      "gefs": 42,
+      "operable": 35
+     },
+     "minorDays": {
+      "usace": 2,
+      "gefs": 2,
+      "operable": 2
+     },
+     "peakCfs": {
+      "usace": 40000,
+      "gefs": 47486,
+      "operable": 47942
+     }
+    },
+    "jefferson": {
+     "actionCfs": 42000,
+     "minorCfs": 56000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 10,
+      "gefs": 25,
+      "operable": 22
+     },
+     "minorDays": {
+      "usace": 5,
+      "gefs": 7,
+      "operable": 6
+     },
+     "peakCfs": {
+      "usace": 81400,
+      "gefs": 85311,
+      "operable": 85767
+     }
+    },
+    "salem": {
+     "actionCfs": 91000,
+     "minorCfs": 155000,
+     "days": 2845,
+     "actionDays": {
+      "usace": 32,
+      "gefs": 53,
+      "operable": 55
+     },
+     "minorDays": {
+      "usace": 0,
+      "gefs": 1,
+      "operable": 0
+     },
+     "peakCfs": {
+      "usace": 147000,
+      "gefs": 168192,
+      "operable": 152324
+     }
+    }
+   },
+   "dams": {
+    "HCR": {
+     "minimumMet": {
+      "usace": 0.982,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 29.9,
+      "gefs": 14.9,
+      "operable": 15.2,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 37.2,
+      "gefs": 13.6,
+      "operable": 13.2
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 1
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 2
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.34,
+      "gefs": 0.23,
+      "operable": 0.29
+     },
+     "revisionDays": {
+      "gefs": 40,
+      "operable": 36
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 4,
+      "usace": 4,
+      "gefs": 4,
+      "operable": 4
+     }
+    },
+    "LOP": {
+     "minimumMet": {
+      "usace": 0.876,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 21.4,
+      "gefs": 20.3,
+      "operable": 21.5,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 51.3,
+      "gefs": 29.5,
+      "operable": 30.4
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 6,
+       "operable": 9
+      },
+      "maxFt": {
+       "usace": 1.7,
+       "gefs": 2.6,
+       "operable": 2.7
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 2.76,
+      "gefs": 0.45,
+      "operable": 0.48
+     },
+     "revisionDays": {
+      "gefs": 232,
+      "operable": 231
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 302,
+      "usace": 251,
+      "gefs": 240,
+      "operable": 242
+     }
+    },
+    "DEX": {
+     "minimumMet": {
+      "usace": 0.85,
+      "gefs": 0.931,
+      "operable": 0.937
+     },
+     "may15BelowRuleFt": {
+      "usace": 0,
+      "gefs": 0,
+      "operable": 0,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 0,
+      "gefs": 0,
+      "operable": 0
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.33,
+      "gefs": 0.27,
+      "operable": 0.33
+     },
+     "revisionDays": {
+      "gefs": 232,
+      "operable": 231
+     },
+     "powerPoolDeviationFt": {
+      "usace": 0,
+      "gefs": 1.7,
+      "operable": 1.49
+     }
+    },
+    "FAL": {
+     "minimumMet": {
+      "usace": 0.953,
+      "gefs": 0.998,
+      "operable": 0.998
+     },
+     "may15BelowRuleFt": {
+      "usace": 21.7,
+      "gefs": 10.2,
+      "operable": 10.9,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 26.5,
+      "gefs": 17.1,
+      "operable": 20.2
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 5,
+       "gefs": 5,
+       "operable": 5
+      },
+      "maxFt": {
+       "usace": 4.1,
+       "gefs": 1.9,
+       "operable": 2.4
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.31,
+      "gefs": 0.3,
+      "operable": 0.33
+     },
+     "revisionDays": {
+      "gefs": 99,
+      "operable": 85
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 345,
+      "usace": 168,
+      "gefs": 175,
+      "operable": 179
+     }
+    },
+    "COT": {
+     "minimumMet": {
+      "usace": 0.86,
+      "gefs": 1,
+      "operable": 0.999
+     },
+     "may15BelowRuleFt": {
+      "usace": 4,
+      "gefs": 3.2,
+      "operable": 4,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 8.6,
+      "gefs": 8.2,
+      "operable": 9.7
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 1,
+       "gefs": 6,
+       "operable": 8
+      },
+      "maxFt": {
+       "usace": 1.2,
+       "gefs": 4.5,
+       "operable": 5
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.15,
+      "gefs": 0.14,
+      "operable": 0.13
+     },
+     "revisionDays": {
+      "gefs": 36,
+      "operable": 33
+     }
+    },
+    "DOR": {
+     "minimumMet": {
+      "usace": 0.919,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 4.1,
+      "gefs": 3.6,
+      "operable": 4.1,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 10,
+      "gefs": 12.9,
+      "operable": 14.8
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 17,
+       "gefs": 27,
+       "operable": 26
+      },
+      "maxFt": {
+       "usace": 4.2,
+       "gefs": 14.8,
+       "operable": 15.7
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.38,
+      "gefs": 0.39,
+      "operable": 0.37
+     },
+     "revisionDays": {
+      "gefs": 120,
+      "operable": 112
+     }
+    },
+    "CGR": {
+     "minimumMet": {
+      "usace": 0.724,
+      "gefs": 0.681,
+      "operable": 0.676
+     },
+     "may15BelowRuleFt": {
+      "usace": 91.4,
+      "gefs": 79.4,
+      "operable": 80,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 88.3,
+      "gefs": 95.9,
+      "operable": 98.9
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 1.5,
+       "gefs": 0,
+       "operable": 0
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.29,
+      "gefs": 0.28,
+      "operable": 0.35
+     },
+     "revisionDays": {
+      "gefs": 81,
+      "operable": 73
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 402,
+      "usace": 340,
+      "gefs": 357,
+      "operable": 363
+     }
+    },
+    "BLU": {
+     "minimumMet": {
+      "usace": 0.987,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 6.6,
+      "gefs": 6.8,
+      "operable": 7.4,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 30.4,
+      "gefs": 7.2,
+      "operable": 7.1
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 2,
+       "gefs": 2,
+       "operable": 5
+      },
+      "maxFt": {
+       "usace": 1.7,
+       "gefs": 2.3,
+       "operable": 6.1
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.3,
+      "gefs": 0.25,
+      "operable": 0.3
+     },
+     "revisionDays": {
+      "gefs": 88,
+      "operable": 69
+     }
+    },
+    "FRN": {
+     "minimumMet": {
+      "usace": 0.881,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 1.3,
+      "gefs": 1.4,
+      "operable": 1.6,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 2.5,
+      "gefs": 4.9,
+      "operable": 5.4
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 2,
+       "operable": 3
+      },
+      "maxFt": {
+       "usace": 0.5,
+       "gefs": 1.5,
+       "operable": 1.6
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.22,
+      "gefs": 0.28,
+      "operable": 0.29
+     },
+     "revisionDays": {
+      "gefs": 45,
+      "operable": 41
+     }
+    },
+    "GPR": {
+     "minimumMet": {
+      "usace": 1,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 12.1,
+      "gefs": 7.8,
+      "operable": 8.7,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 41,
+      "gefs": 41.8,
+      "operable": 42.7
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 18,
+       "gefs": 7,
+       "operable": 8
+      },
+      "maxFt": {
+       "usace": 4.2,
+       "gefs": 3.5,
+       "operable": 3
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 2.23,
+      "gefs": 0.49,
+      "operable": 0.52
+     },
+     "revisionDays": {
+      "gefs": 381,
+      "operable": 371
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 293,
+      "usace": 170,
+      "gefs": 234,
+      "operable": 240
+     }
+    },
+    "FOS": {
+     "minimumMet": {
+      "usace": 0.653,
+      "gefs": 0.883,
+      "operable": 0.871
+     },
+     "may15BelowRuleFt": {
+      "usace": 14.4,
+      "gefs": 4.9,
+      "operable": 5.2,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 1.3,
+      "gefs": 1.7,
+      "operable": 1.7
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 3,
+       "gefs": 6,
+       "operable": 10
+      },
+      "maxFt": {
+       "usace": 2.9,
+       "gefs": 12,
+       "operable": 12
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.65,
+      "gefs": 0.42,
+      "operable": 0.5
+     },
+     "revisionDays": {
+      "gefs": 381,
+      "operable": 371
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 110,
+      "usace": 110,
+      "gefs": 96,
+      "operable": 96
+     }
+    },
+    "DET": {
+     "minimumMet": {
+      "usace": 1,
+      "gefs": 1,
+      "operable": 1
+     },
+     "may15BelowRuleFt": {
+      "usace": 7.5,
+      "gefs": 6.1,
+      "operable": 5.9,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 15.9,
+      "gefs": 18.1,
+      "operable": 17.9
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 3,
+       "gefs": 7,
+       "operable": 6
+      },
+      "maxFt": {
+       "usace": 3.1,
+       "gefs": 10.6,
+       "operable": 10.2
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 3.35,
+      "gefs": 0.49,
+      "operable": 0.54
+     },
+     "revisionDays": {
+      "gefs": 431,
+      "operable": 374
+     },
+     "deepDrawdownDaysHeld": {
+      "eligible": 19,
+      "usace": 0,
+      "gefs": 19,
+      "operable": 19
+     }
+    },
+    "BCL": {
+     "minimumMet": {
+      "usace": 0.726,
+      "gefs": 0.81,
+      "operable": 0.814
+     },
+     "may15BelowRuleFt": {
+      "usace": 0.1,
+      "gefs": 1.6,
+      "operable": 3.6,
+      "years": 8
+     },
+     "summerShortfallFt": {
+      "usace": 0.2,
+      "gefs": 2.5,
+      "operable": 6.2
+     },
+     "overFullPool": {
+      "daysOver1ft": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      },
+      "maxFt": {
+       "usace": 0,
+       "gefs": 0,
+       "operable": 0
+      }
+     },
+     "releaseChangesPerDay6h": {
+      "usace": 0.35,
+      "gefs": 0.42,
+      "operable": 0.46
+     },
+     "revisionDays": {
+      "gefs": 431,
+      "operable": 374
+     },
+     "powerPoolDeviationFt": {
+      "usace": 0.05,
+      "gefs": 0.91,
+      "operable": 1.3
+     }
+    }
+   },
+   "basin": {
+    "salemMinimumMet": {
+     "usace": 0.99,
+     "gefs": 0.987,
+     "operable": 0.988
+    },
+    "albanyMinimumMet": {
+     "usace": 0.878,
+     "gefs": 0.926,
+     "operable": 0.931
+    }
+   },
+   "revisionDays": {
+    "gefs": 863,
+    "operable": 820,
+    "issues": 819
+   },
+   "totals": {
+    "actionDays": {
+     "usace": 135,
+     "gefs": 240,
+     "operable": 221
+    },
+    "minorDays": {
+     "usace": 24,
+     "gefs": 41,
+     "operable": 34
+    }
+   }
+  },
+  "columns": {
+   "usace": "USACE actual",
+   "gefs": "engine, forecasts as issued, no operability constraints",
+   "operable": "engine, forecasts as issued, operable mode (constraints enforced)"
+  }
+ }
+}

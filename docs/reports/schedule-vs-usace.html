@@ -1,5 +1,5 @@
 <title>Willamette schedule vs USACE</title>
-<meta name="claude:search" content="A recommendation report comparing a forecast-driven release schedule for the 13 Willamette Valley dams with the Corps of Engineers' recorded operations over water years 2015 to 2026. It reads like an audit memo: the conclusion and recommendation first, then side-by-side bars of wins and losses, storm case studies, caveats and next steps.">
+<meta name="claude:search" content="A findings report on a prototype, forecast-driven release schedule for the 13 Willamette Valley dams, simulated against the Corps of Engineers' recorded operations over water years 2015 to 2026. It reads like an audit memo: status and next step first, then side-by-side bars of where each scored higher, an operability check, storm case studies, candidate practices and caveats.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -40,18 +40,18 @@ ol li,ul li{margin:6px 0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 
 <section class="band"><div class="wrap">
-<p class="note">Willamette Hydro · backtest of water years 2015–2026 · prepared December 2026 · simulation results, not official USACE data</p>
-<h1>A forecast-driven schedule meets fish flows, refill and drawdowns better than recorded operations — but not yet floods</h1>
-<div class="slab"><span>Recommendation</span><b>Adopt five operating practices now; trial flood control as a shadow season</b><span>The practices below improved minimum flows, spring refill and drawdowns using only forecasts available at the time. Flood control needs the NWS river forecast that USACE has, which this project began archiving in December 2026.</span></div>
-<p>Each day of 12 years, the engine planned the next 7 days for all 13 dams using only what was known at 00:00 that day: recorded flows, published targets and rule curves, and that morning's GEFS rain forecast run through our inflow model. Its releases were applied to the inflow that actually came, and the outcomes were scored against what USACE actually did. A third column, the same engine given perfect hindsight, shows the ceiling that better forecasts could reach.</p>
+<p class="note"><b>Prototype — not validated.</b> Willamette Hydro · simulated backtest of water years 2015–2026 · prepared December 2026 · not official USACE data, and not an assessment of USACE operations</p>
+<h1>Findings to check: in simulation, a prototype schedule met minimum flows, refill and drawdown targets more often than the record, and did worse on floods</h1>
+<div class="slab"><span>Status and next step</span><b>Prototype, not validated: review five candidate practices with dam operators; test flood control as a shadow season</b><span>In the simulation these practices scored better on minimum flows, spring refill and drawdowns using only forecasts available at the time. They are findings to check, not failures of USACE operations: the record reflects information, constraints and priorities (outages, dam-safety work, power and coordination) that this model does not have. Flood control needs the NWS river forecast that USACE has, which this project began archiving in December 2026.</span></div>
+<p>Each day of 12 years, the engine planned the next 7 days for all 13 dams using only what was known at 00:00 that day: recorded flows, published targets and rule curves, and that morning's GEFS rain forecast run through our inflow model. Its releases were applied to the inflow that actually came, and the outcomes were scored against what USACE actually did. A third column, the same engine given perfect hindsight, shows the ceiling that better forecasts could reach. The schedule columns are the operable version, now the default (release changes at 08:00 and 16:00 in gate steps, held at least 8 hours; see Operability); the perfect-forecast column is unconstrained.</p>
 </div></section>
 
-<nav class="scroll band" style="padding-block:10px"><a href="#wins">Where it wins</a><a href="#losses">Where it loses</a><a href="#storms">Storms</a><a href="#practices">Practices</a><a href="#path">Path to flood control</a><a href="#caveats">Caveats</a></nav>
+<nav class="scroll band" style="padding-block:10px"><a href="#wins">Simulation higher</a><a href="#losses">Record higher</a><a href="#operability">Operability</a><a href="#storms">Storms</a><a href="#practices">Practices</a><a href="#path">Path to flood control</a><a href="#caveats">Caveats</a></nav>
 
 <section class="band" id="wins"><div class="wrap">
-<h2>Where the schedule beats recorded operations</h2>
+<h2>Where the simulation scored higher than the record</h2>
 <p class="soft">With forecasts as issued, WY2015–2026. Shorter is better for "ft below"; longer is better for "met" and "days held".</p>
-<div class="key"><span style="--c:var(--us)">USACE recorded</span><span style="--c:var(--eng)">Schedule, forecasts as issued</span><span style="--c:var(--bad)">Schedule worse</span></div>
+<div class="key"><span style="--c:var(--us)">USACE recorded</span><span style="--c:var(--eng)">Schedule, forecasts as issued</span><span style="--c:var(--bad)">Schedule scored lower</span></div>
 <div class="grid2">
 <div><h3>BiOp minimum flow met (share of days)</h3><div id="minb"></div></div>
 <div><h3>Feet below the rule curve on 15 May</h3><div id="refb"></div></div>
@@ -60,57 +60,75 @@ ol li,ul li{margin:6px 0}
 </div>
 <h3>Basin minimums</h3>
 <div class="scroll"><table class="stack"><thead><tr><th>Measure</th><th>USACE</th><th>Schedule</th></tr></thead><tbody>
-<tr><td>Albany minimum flow met</td><td>85.4 %</td><td class="good">92.3 %</td></tr>
+<tr><td>Albany minimum flow met</td><td>85.4 %</td><td class="good">92.5 %</td></tr>
 <tr><td>Salem minimum flow met</td><td>98.1 %</td><td class="good">98.9 %</td></tr>
-<tr><td>Release changes per day, Lookout Point / Green Peter / Detroit</td><td>2.9 / 2.4 / 3.3</td><td class="good">0.4 / 0.5 / 0.5</td></tr>
+<tr><td>Release changes per day, Lookout Point / Green Peter / Detroit</td><td>2.9 / 2.4 / 3.3</td><td class="good">0.4 / 0.5 / 0.6</td></tr>
 </tbody></table></div>
 <p class="note">Release changes: USACE's record includes hydropower peaking, which the schedule does not model, so steadier releases partly reflect giving up peaking value (see losses).</p>
 </div></section>
 
 <section class="band" id="losses" style="background:light-dark(#f6f7f9,#151a20)"><div class="wrap">
-<h2>Where recorded operations still win</h2>
-<div class="slab"><span>Downstream flood days, 8 control points, 12 years</span><b>USACE 177 · schedule 312 · schedule with perfect forecast 96</b><span>Minor-flood days: 24 · 53 · 20. The schedule was not better than USACE on floods in any year with forecasts as issued.</span></div>
+<h2>Where the recorded operation scored higher</h2>
+<div class="slab"><span>Downstream flood days, 8 control points, 12 years</span><b>USACE 177 · schedule 289 · schedule with perfect forecast 96</b><span>Minor-flood days: 24 · 42 · 20. (The perfect-forecast run is unconstrained.) With forecasts as issued, the schedule did not score better than the record on floods in any year.</span></div>
 <div class="scroll"><table class="stack"><thead><tr><th>Control point</th><th>Action flow</th><th>USACE days</th><th>Schedule days</th><th>Perfect-forecast days</th><th>Peak, USACE / schedule</th></tr></thead><tbody id="cpt"></tbody></table></div>
 <h3>Other costs</h3>
 <ul>
-<li><b>Pools over full by more than 1 ft:</b> Dorena 20 → <span class="bad">28 days</span> (worst 4.2 → 14.8 ft), Foster 3 → <span class="bad">10</span> (2.9 → 12.0 ft), Lookout Point 2 → 7, Cottage Grove 1 → 6, Detroit 9 → 9 but worst 3.1 → 10.6 ft. Better at Green Peter, 22 → 9.</li>
-<li><b>Summer pools slightly lower</b> at Green Peter (40.3 → 43.7 ft short), Detroit (20.1 → 22.1), Dorena (10.7 → 12.4) and Fern Ridge (2.2 → 5.1).</li>
-<li><b>Drawdown held slightly less</b> at Lookout Point (251 → 240 days) and Foster (110 → 96).</li>
-<li><b>Re-regulating pools</b> stray further from their power pools: Dexter 0.0 → 1.2 ft, Big Cliff 0.1 → 0.9 ft on average.</li>
+<li><b>Pools over full by more than 1 ft:</b> Dorena 20 → <span class="bad">28 days</span> (worst 4.2 → 15.7 ft), Foster 3 → <span class="bad">16</span> (2.9 → 12.0 ft), Lookout Point 2 → 10, Cottage Grove 1 → 8, Blue River 2 → 5 (worst 1.7 → 6.1 ft), Hills Creek 0 → 4, Detroit 9 → 9 but worst 3.1 → 10.2 ft. Better at Green Peter, 22 → 10.</li>
+<li><b>Summer pools slightly lower</b> at Green Peter (40.3 → 44.9 ft short), Detroit (20.1 → 22.3), Dorena (10.7 → 14.1), Cottage Grove (8.5 → 9.3) and Fern Ridge (2.2 → 5.8).</li>
+<li><b>Drawdown held slightly less</b> at Lookout Point (251 → 242 days) and Foster (110 → 96).</li>
+<li><b>Re-regulating pools</b> stray further from their power pools: Dexter 0.0 → 1.1 ft, Big Cliff 0.1 → 1.8 ft on average (stepped releases no longer follow Detroit hour by hour).</li>
 <li><b>No hydropower peaking:</b> the schedule plans steady daily releases and does not value power.</li>
 </ul>
 <p>The cause is the same in each storm: without a river forecast at the control points, the schedule cannot see the downstream peak coming, so it keeps drafting toward the rule curve into the storm, or it is full when the storm arrives and must release.</p>
 </div></section>
 
+<section class="band" id="operability"><div class="wrap">
+<h2>Could operators carry out the schedule?</h2>
+<p>The schedule was re-run in an operable mode: release changes only at 08:00 and 16:00, in gate / unit steps (50 cfs under 1,000 cfs, 100 under 5,000, 250 above), each level held at least 8 hours, no reversal within 24 hours, published ramp rates, and never above the dam's highest release on record. Dam-safety and flood actions keep their timing. Both the record and the schedule were graded the same way.</p>
+<div class="scroll"><table>
+<caption>Dams releasing to the river, 2023–2026 (USACE: hourly gaged release below the dam)</caption>
+<tr><th>Measure</th><th>USACE recorded</th><th>Schedule, operable mode</th><th>Schedule, unconstrained</th></tr>
+<tr><td>Release changes per day</td><td>0.10–0.34</td><td>0.05–0.35</td><td>0.04–0.32</td></tr>
+<tr><td>Reversals within 24 h, per 30 days</td><td>0.2–5.5</td><td>0.0–0.6</td><td>0.0–2.0</td></tr>
+<tr><td>Changes starting outside 06:00–20:00</td><td>10–33 %</td><td>0–15 %</td><td>95–100 %</td></tr>
+<tr><td>Levels held under 8 hours</td><td>9–24 %</td><td>0–7 %</td><td>0–9 %</td></tr>
+<tr><td>Ramping hours above the published limit</td><td>0–2 %</td><td>0–5 %</td><td>3–11 %</td></tr>
+<tr><td>Hours above the highest recorded release</td><td>0</td><td>0</td><td>up to 191 per dam</td></tr>
+</table></div>
+<p>With the constraints enforced, WY2015–2026: minimum flows met as before (Lookout Point 100 %, Foster 84 %, Albany 92.5 %); deep-drawdown days held 1,006 → 1,024 at Lookout Point, Fall Creek, Cougar and Green Peter (USACE 929); downstream flood days 312 → 289 and minor-flood days 53 → 42 (USACE 177 and 24). Spring refill slips slightly (15 May: Lookout Point 20.2 → 21.2 ft below the rule curve, Fall Creek 9.3 → 10.4; USACE 24.2 and 17.9). Big Cliff strays further from its power pool (0.9 → 1.8 ft) and Foster is over full more often (10 → 16 days; USACE 3).</p>
+<p class="soft">Not modelled: individual turbine units and minimum generation, each dam's actual gate increments, outlet outages and maintenance. Lookout Point, Detroit and Green Peter are peaking plants whose hourly pattern USACE sets for power; their river releases are graded at Dexter, Big Cliff and Foster.</p>
+</div></section>
+
 <section class="band" id="storms"><div class="wrap">
-<h2>What happened in the storms</h2>
+<h2>What the simulation did in the storms</h2>
 <div class="scroll"><table class="stack"><thead><tr><th>Storm</th><th>Salem days above action, USACE / schedule / perfect</th><th>Salem peak (cfs)</th><th>What the schedule did</th></tr></thead><tbody>
-<tr><td>Dec 2015</td><td>10 / 11 / 4</td><td>125k / 158k / 107k</td><td>Held Green Peter low and Foster high before the storm, then released 16,000 cfs from Foster on Dec 14 (USACE 10,600).</td></tr>
-<tr><td>Apr 2019</td><td>9 / 8 / 7</td><td>147k / 168k / 138k</td><td>Kept spring refill water in Foster; Foster reached full and had to release 17,000–28,000 cfs. USACE had drafted it ahead of the storm.</td></tr>
-<tr><td>Jan 2021</td><td>0 / 3 / 0</td><td>89k / 103k / 83k</td><td>Released Detroit 4,900–6,800 cfs, Green Peter 7,100 and Foster 12,600 into the storm (USACE 700–2,100, 3,600 and 7,200).</td></tr>
-<tr><td>Nov 2024</td><td>0 / 0 / 0</td><td>58k / 57k / 59k</td><td>No meaningful difference.</td></tr>
-<tr><td>Dec 2025</td><td>3 / 4 / 2</td><td>101k / 120k / 93k</td><td>Drafted Detroit toward its rule curve in early December, then released 8,300–13,000 cfs from Green Peter on Dec 20–21 while USACE stored to 934 ft.</td></tr>
+<tr><td>Dec 2015</td><td>10 / 11 / 4</td><td>125k / 150k / 107k</td><td>Held Green Peter low (about 880–890 ft against 940) and Foster high before the storm, then released 13,500–16,500 cfs from Foster on Dec 14–15 (USACE 10,500–10,600).</td></tr>
+<tr><td>Apr 2019</td><td>9 / 9 / 7</td><td>147k / 152k / 138k</td><td>Kept spring refill water in Foster; Foster reached full and released 15,000–21,300 cfs on Apr 8–10 (USACE 15,700–19,900). USACE had drafted it ahead of the storm.</td></tr>
+<tr><td>Jan 2021</td><td>0 / 3 / 0</td><td>89k / 99k / 83k</td><td>Released Detroit 4,700–6,300 cfs, Green Peter 3,300–6,100 and Foster 5,400–10,200 on Jan 13–14 (USACE 700–2,100, 1,500–3,600 and 7,200–7,300).</td></tr>
+<tr><td>Nov 2024</td><td>0 / 0 / 0</td><td>58k / 62k / 59k</td><td>No meaningful difference.</td></tr>
+<tr><td>Dec 2025</td><td>3 / 4 / 2</td><td>101k / 111k / 93k</td><td>Drafted Detroit toward its rule curve in early December (4,900–7,600 cfs against 1,300–1,600), then released 3,700–12,750 cfs from Green Peter on Dec 20–21 while USACE stored to 934 ft.</td></tr>
 </tbody></table></div>
 </div></section>
 
 <section class="band" id="practices"><div class="wrap">
-<h2>The five practices to adopt</h2>
+<h2>Five candidate practices to review with operators</h2>
+<p>Each would need a review by the people who run the dams, and a shadow test, before any use.</p>
 <ol>
-<li><b>Meet BiOp minimum flows every day.</b> Plan minimums as a hard floor. Met on 100 % of days at nine dams versus 61–97 % recorded; Albany 85 → 92 %.</li>
-<li><b>Refill ahead.</b> When the rule curve will rise within three weeks, keep water above the current curve instead of evacuating it. Fuller on 15 May at Hills Creek (9.6 ft), Fall Creek (8.6 ft), Foster (6.5 ft), Lookout Point (4.0 ft), Green Peter (3.7 ft) and Cougar (13.0 ft).</li>
-<li><b>Return to deep drawdown within 48 hours after a storm,</b> once the dam's inflow has peaked and the rivers below are under 60 % of action flow. Green Peter 170 → 234 drawdown days, Cougar 340 → 357, Fall Creek 168 → 175.</li>
+<li><b>Meet BiOp minimum flows every day.</b> Plan minimums as a hard floor. Met on 99.8–100 % of days at nine dams versus 61–97 % recorded; Albany 85 → 92.5 %.</li>
+<li><b>Refill ahead.</b> When the rule curve will rise within three weeks, keep water above the current curve instead of evacuating it. Fuller on 15 May at Hills Creek (9.5 ft), Fall Creek (7.5 ft), Foster (6.4 ft), Lookout Point (3.0 ft), Green Peter (2.7 ft) and Cougar (12.9 ft).</li>
+<li><b>Return to deep drawdown within 48 hours after a storm,</b> once the dam's inflow has peaked and the rivers below are under 60 % of action flow. Green Peter 170 → 240 drawdown days, Cougar 340 → 363, Fall Creek 168 → 179.</li>
 <li><b>Hold ended drawdown targets through January.</b> When a published deep-drawdown target ends mid-season, keep its last value until refill instead of jumping to the winter rule curve.</li>
-<li><b>Keep a storm margin at Foster.</b> Aim 5 ft below full when a storm is forecast. This cut simulated overtopping days at Foster from 33 to 10, but still trails USACE (3).</li>
+<li><b>Keep a storm margin at Foster.</b> Aim 5 ft below full when a storm is forecast. With operable releases Foster was still more than 1 ft over full on 16 days against 3 recorded, so the margin needs tuning before any use.</li>
 </ol>
 </div></section>
 
 <section class="band" id="path" style="background:light-dark(#f6f7f9,#151a20)"><div class="wrap">
-<h2>Path to beating USACE on floods</h2>
+<h2>Path to testing flood control</h2>
 <p>With a perfect river forecast, the same logic would have had 96 flood days against USACE's 177: Salem 16 vs 44, Harrisburg 23 vs 65, Albany 5 vs 9. It works by capping releases at what each river can carry, holding back while the downstream peak passes, and releasing on the recession. The open question is how close a real forecast gets.</p>
 <ol>
 <li><b>Run a shadow season, winter 2026–27.</b> The NWS forecasts for the eight control points have been archived every 15 minutes since 17 December 2026, along with NWRFC reservoir-inflow forecasts. Score the schedule's live plans against what happens, with no hindsight.</li>
 <li><b>Request NWRFC's archived forecasts for 2015–2026.</b> USACE stores them but they are not public. With them, the backtest can use exactly what USACE saw.</li>
-<li><b>Adopt the flood logic only if it beats USACE on that evidence.</b></li>
+<li><b>Consider the flood logic only if a forecast-honest shadow season shows fewer flood days.</b></li>
 </ol>
 </div></section>
 
@@ -123,19 +141,21 @@ ol li,ul li{margin:6px 0}
 <li>The schedule's inflow forecast is our model on GEFS rain; USACE used NWRFC forecasts, which have no public history.</li>
 <li>Today's rules are applied to all twelve years; USACE operated under the rules of each year.</li>
 <li>Constraints the schedule does not know: maintenance and outlet outages, dam-safety work, BPA power coordination and contracts.</li>
+<li>Operability is approximated (see Operability): no unit-by-unit turbine model, minimum generation, per-dam gate increments or outlet outages; capacity is the highest release on record, not the outlets' rated capacity.</li>
+<li>Differences from the record are findings to check with operators. They may reflect information or constraints the model lacks rather than better or worse decisions.</li>
 </ul>
-<p class="note">Source: data/schedule/scorecard-asissued.json in the willamette-hydro repository (generated by scripts/schedule-scorecard.js, WY2015–2026, GEFS variant).</p>
+<p class="note">Source: data/schedule/scorecard-operable.json (schedule in operable mode, forecasts as issued; perfect-forecast column unconstrained), data/schedule/operability.json and data/schedule/scorecard-asissued.json (unconstrained) in the willamette-hydro repository, generated by scripts/schedule-scorecard.js, WY2015–2026, GEFS variant.</p>
 </div></section>
 
 <script>{
 const D=[["HCR","Hills Creek"],["LOP","Lookout Point"],["DEX","Dexter"],["FAL","Fall Creek"],["COT","Cottage Grove"],["DOR","Dorena"],["CGR","Cougar"],["BLU","Blue River"],["FRN","Fern Ridge"],["GPR","Green Peter"],["FOS","Foster"],["DET","Detroit"],["BCL","Big Cliff"]];
 const N=Object.fromEntries(D);
-const min={HCR:[96.6,100],LOP:[82.6,100],DEX:[78.4,86.7],FAL:[94.2,99.8],COT:[87.4,100],DOR:[92.9,100],CGR:[67,67.7],FRN:[88.3,100],FOS:[60.6,84.7],BCL:[70.5,77.8]};
-const ref={HCR:[25.2,15.6],LOP:[24.2,20.2],FAL:[17.9,9.3],FOS:[10.2,3.7],GPR:[12.7,9],DET:[10.3,8.6],CGR:[79.7,66.7]};
-const sum={HCR:[40.8,13.9],LOP:[52.5,27.6],BLU:[36.7,9.1],FAL:[25.9,17.5],GPR:[40.3,43.7],DET:[20.1,22.1],DOR:[10.7,12.4],FRN:[2.2,5.1]};
-const dd={GPR:[170,234,293],CGR:[340,357,402],FAL:[168,175,345],DET:[0,19,19],LOP:[251,240,302],FOS:[110,96,110]};
+const min={HCR:[96.6,100],LOP:[82.6,100],DEX:[78.4,87.3],FAL:[94.2,99.8],COT:[87.4,99.9],DOR:[92.9,100],CGR:[67,66.7],FRN:[88.3,100],FOS:[60.6,83.8],BCL:[70.5,77.6]};
+const ref={HCR:[25.2,15.7],LOP:[24.2,21.2],FAL:[17.9,10.4],FOS:[10.2,3.8],GPR:[12.7,10],DET:[10.3,8.6],CGR:[79.7,66.8]};
+const sum={HCR:[40.8,13.4],LOP:[52.5,28.5],BLU:[36.7,9],FAL:[25.9,20.6],GPR:[40.3,44.9],DET:[20.1,22.3],DOR:[10.7,14.1],FRN:[2.2,5.8]};
+const dd={GPR:[170,240,293],CGR:[340,363,402],FAL:[168,179,345],DET:[0,19,19],LOP:[251,242,302],FOS:[110,96,110]};
 const bars=(o,max,unit,higherBetter,el)=>{document.getElementById(el).innerHTML=Object.entries(o).map(([k,[u,e,of]])=>{const m=of||max,worse=higherBetter?e<u:e>u;return `<div class="row"><span class="lbl">${N[k]}</span><div class="bars"><div class="bar u"><i style="width:${u/m*80}%"></i>${u}${unit}</div><div class="bar e${worse?' worse':''}"><i style="width:${e/m*80}%"></i>${e}${unit}${of?' of '+of:''}</div></div></div>`}).join('')};
 bars(min,100," %",true,"minb");bars(ref,80," ft",false,"refb");bars(sum,53," ft",false,"sumb");bars(dd,402,"",true,"ddb");
-const cp=[["Salem",91000,44,68,16,147,168],["Harrisburg",37000,65,82,23,79,89],["Albany",69600,9,22,5,99,114],["Jefferson",42000,16,34,11,81,85],["Mehama",16500,25,57,25,40,47],["Jasper",19500,7,23,5,24,29],["Goshen",12000,8,19,8,25,24],["Vida",22200,3,7,3,26,33]];
+const cp=[["Salem",91000,44,68,16,147,152],["Harrisburg",37000,65,82,23,79,74],["Albany",69600,9,19,5,99,106],["Jefferson",42000,16,31,11,81,86],["Mehama",16500,25,50,25,40,48],["Jasper",19500,7,18,5,24,28],["Goshen",12000,8,17,8,25,23],["Vida",22200,3,4,3,26,29]];
 document.getElementById("cpt").innerHTML=cp.map(r=>`<tr><td>${r[0]}</td><td>${r[1].toLocaleString("en-US")} cfs</td><td>${r[2]}</td><td class="${r[3]>r[2]?'bad':''}">${r[3]}</td><td>${r[4]}</td><td>${r[5]}k / ${r[6]}k</td></tr>`).join('');
 }</script>
