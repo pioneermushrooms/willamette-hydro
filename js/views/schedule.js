@@ -15,7 +15,7 @@
   H.views = H.views || {};
   var TZ = 'America/Los_Angeles', HOUR = 3600 * 1000;
 
-  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10, routed: true, mainstemPriority: 'standard', protectMode: 'strict' };
+  var cfg = { hours: 168, mode: 'limit', ramps: 'rules', ramp: 100, tier: 'auto', bounds: 'flag', years: 10, routed: true, mainstemPriority: 'standard', protectMode: 'strict', operable: 'on' };
   try { var sv = JSON.parse(localStorage.getItem('wvhd:schedule3') || 'null'); if (sv) Object.keys(cfg).forEach(function (k) { if (sv[k] != null) cfg[k] = sv[k]; }); } catch (e) { /* defaults */ }
   function saveCfg() { try { localStorage.setItem('wvhd:schedule3', JSON.stringify(cfg)); } catch (e) { /* blocked */ } }
   var st = { el: null, issued: null, issuedErr: null, live: null, liveBusy: false, back: null, open: {}, scores: null };
@@ -285,6 +285,7 @@
       '<label>Window <select data-cfg="hours">' + opt(72, '3 days', cfg.hours) + opt(168, '7 days', cfg.hours) + opt(336, '14 days', cfg.hours) + '</select></label>' +
       '<label>Target <select data-cfg="mode">' + opt('limit', 'Lower of rule curve and IRRM / injunction', cfg.mode) + opt('rule', 'Rule curve only', cfg.mode) + '</select></label>' +
       '<label>Water-supply forecast <select data-cfg="tier">' + opt('auto', 'From the season designation', cfg.tier) + opt('low', '< 80% of average', cfg.tier) + opt('mid', '80–100%', cfg.tier) + opt('high', '> 100%', cfg.tier) + '</select></label>' +
+      '<label title="Operable: changes at 08:00 / 16:00 in gate steps, held at least 8 h, no reversal within 24 h, never above the highest recorded release. Unconstrained: the raw plan (research)">Plan <select data-cfg="operable">' + opt('on', 'Operable', cfg.operable || 'on') + opt('off', 'Unconstrained (research)', cfg.operable || 'on') + '</select></label>' +
       '<label>Ramping <select data-cfg="ramps">' + opt('rules', 'Published limits per dam', cfg.ramps) + opt('flat', 'One rate for all', cfg.ramps) + '</select></label>' +
       '<label title="The rate for all projects with “One rate for all”; otherwise only where no limit is published">Ramp <input type="number" min="10" step="10" data-cfg="ramp" value="' + cfg.ramp + '"> cfs/hr</label>' +
       '<button type="button" class="btn" data-sc2="live">Recompute now</button></div>';

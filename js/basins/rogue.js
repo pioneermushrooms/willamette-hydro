@@ -47,14 +47,14 @@
   var projects = [
     { id: 'lost-creek', code: 'LOS', name: 'Lost Creek', longName: 'Lost Creek Lake (William L. Jess Dam)', river: 'Rogue',
       purpose: 'Flood control · Hydropower · Irrigation · Fish', hydro: true,
-      cons: { elevBottom: 1751.0, elevTop: 1872.0, storBottom: null, storTop: null },   // storage limits from the rating (data/ref)
+      cons: { elevBottom: 1751.0, elevTop: 1872.0, storBottom: 144234, storTop: 450837 },   // storage: the CWMS elevation–storage rating at the limits
       lake: '14335040', nwps: 'LOSO3', gage: null,
       tempGage: { site: '14335072', short: 'HATCHERY', name: 'Rogue at Cole M. Rivers Hatchery' },
       minRelease: { cfs: 900, approx: true, src: 'USACE Portland District news release 2008 ("usual" minimum)' },
       map: { x: 375, y: 69, lx: 12, ly: -4, anchor: 'start' } },
     { id: 'applegate', code: 'APP', name: 'Applegate', longName: 'Applegate Lake', river: 'Applegate',
       purpose: 'Flood control · Irrigation · Fish', hydro: false,
-      cons: { elevBottom: 1854.0, elevTop: 1987.0, storBottom: null, storTop: null },
+      cons: { elevBottom: 1854.0, elevTop: 1987.0, storBottom: 5147, storTop: 75862 },
       lake: '14361900', nwps: 'APLO3',
       gage: { site: '14362000', short: 'COPPER', name: 'Applegate River near Copper' },
       minRelease: { cfs: 170, approx: true, src: 'USACE Portland District news release 2008 ("usual" minimum)' },
@@ -86,6 +86,7 @@
 
   // Wet or dry year (js/wetdry.js parts). runoff: unregulated gauges (USGS daily means); snotel: Rogue-HUC stations;
   // wsf: NRCS forecast points. The upper Rogue has no SNOTEL station of its own: Fish Lake (Little Butte Creek) stands in.
+  // fill 'dry': an intermittent creek (Star Gulch reports nothing while dry in early autumn): a missing day counts as 0.
   var wetdry = {
     name: 'Rogue above Grants Pass',
     subs: [
@@ -93,7 +94,7 @@
         runoff: [{ id: '14338000', src: 'usgs', name: 'Elk Creek near Trail' }, { id: '14337500', src: 'usgs', name: 'Big Butte Creek near McLeod' }],
         snotel: ['479:OR:SNTL'], wsf: ['14335001:OR:USGS'] },
       { code: 'APP', name: 'Applegate', area: 223, pts: rain.APP.pts,
-        runoff: [{ id: '14362250', src: 'usgs', name: 'Star Gulch near Ruch' }], snotel: ['341:OR:SNTL', '343:OR:SNTL'], wsf: ['14362000:OR:USGS'] },
+        runoff: [{ id: '14362250', src: 'usgs', name: 'Star Gulch near Ruch', fill: 'dry' }], snotel: ['341:OR:SNTL', '343:OR:SNTL'], wsf: ['14362000:OR:USGS'] },
       { code: 'MID', name: 'Rogue valley', area: 1550, pts: rain.MID.pts, runoff: [], snotel: [], wsf: [] }
     ],
     allWsf: ['14361500:OR:USGS']

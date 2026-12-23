@@ -12,7 +12,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), HOUR = 3600e3;
 // NWS area names shown per basin (counties, zones and places).
-const AREAS = { rogue: /\b(Jackson|Josephine|Curry|Siskiyou|Douglas)\b|Rogue|Medford|Grants Pass|Ashland|Applegate|Illinois Valley|Cascades/i };
+const AREAS = { rogue: /\b(Jackson|Josephine|Siskiyou)\b|Curry County Inland|Rogue|Medford|Grants Pass|Ashland|Applegate|Illinois Valley|South Central Oregon Cascades/i };
 
 // Next 24 / 72 h of rain (in), area-weighted over the basin's rain points, from an Open-Meteo hourly answer. Pure.
 function rainNext(rain, om, now) {

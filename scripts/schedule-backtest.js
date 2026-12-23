@@ -223,7 +223,7 @@ function replay(inputs, opts) {
   for (let d = dStart; d <= dEnd; d += DAY) {
     const t0 = pacificMidnight(d + 12 * HOUR), month = new Date(t0 + 12 * HOUR).toISOString().slice(0, 7);
     const wy = opts.tier ? null : waterYear(t0);
-    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, floodCaps: opts.floodCaps === undefined ? true : opts.floodCaps, drawdownFlood: opts.drawdownFlood || 0, fosterMargin: opts.fosterMargin !== false, ddUrgent: opts.ddUrgent !== false, lookAhead: opts.lookAhead };
+    const inp = { t0, hours: 168, mode: 'limit', ramps: opts.ramps || 'rules', ramp: 100, tier: opts.tier || wy.tier, waterYear: wy, bounds: 'none', projects: {}, gauges: {}, prev: prevPlan, deadband: opts.deadband || 100, basinExp: opts.basinExp || null, routed: !!opts.routed, basinBudget: opts.basinBudget || null, basinAlloc: opts.basinAlloc || null, mainstemPriority: opts.mainstemPriority || null, protectMode: opts.protectMode || null, operable: !!opts.operable, floodCaps: opts.floodCaps === undefined ? true : opts.floodCaps, drawdownFlood: opts.drawdownFlood || 0, fosterMargin: opts.fosterMargin !== false, ddUrgent: opts.ddUrgent !== false, lookAhead: opts.lookAhead };
     EN.ORDER.forEach((c) => {
       const x = data[c], rt = rts[c];
       if (!rt) return;
@@ -282,6 +282,8 @@ function replay(inputs, opts) {
       inp.prev = {}; inp.holdProfile = {};
       Object.keys(issued).forEach((c) => { const f = fromNow(c); if (f) { inp.prev[c] = f[Math.min(24, f.length - 1)]; if (!isIssue) inp.holdProfile[c] = f; } });
     }
+    // Operable mode: each project's last release change before now (time, direction), from the releases followed.
+    if (opts.operable) { inp.lastChange = {}; Object.keys(simH).forEach((c) => { const ks = Object.keys(simH[c]).map(Number).filter((k) => k < t0).sort((a, b) => b - a).slice(0, 3); let found = null; for (const k of ks) { const d = simH[c][k]; for (let h = d.length - 1; h > 0 && !found; h--) { const dq = d[h] - d[h - 1]; if (Math.abs(dq) >= Math.max(50, 0.05 * Math.max(d[h], d[h - 1]))) found = { t: k + h * HOUR, dir: Math.sign(dq) }; } if (found) break; } if (found) inp.lastChange[c] = found; }); }
     let s;
     try { s = EN.build(inp); } catch (e) { log('day ' + new Date(t0).toISOString().slice(0, 10) + ' failed: ' + e.message); continue; }
     prevPlan = {};
@@ -382,8 +384,11 @@ function replay(inputs, opts) {
       simTargetErr: st.missN ? st.simMiss / st.missN : null, actTargetErr: st.missN ? st.actMiss / st.missN : null, minMet: st.minN ? st.minOk / st.minN : null, actMinMet: st.minN ? st.actMinOk / st.minN : null,
       monthly: Object.keys(st.monthly).sort().map((k) => { const m = st.monthly[k]; return { month: k, n: m.n, releaseMAE: m.n ? m.absErr / m.n : null, simTargetErr: m.n ? m.simMiss / m.n : null, actTargetErr: m.n ? m.actMiss / m.n : null }; }) };
   });
+  // opts.keepHourly: the engine's hourly releases as followed, per project { t: [], q: [] } (operability scoring).
+  let hourlyOut = null;
+  if (opts.keepHourly) { hourlyOut = {}; Object.keys(simH).forEach((c) => { const ks = Object.keys(simH[c]).map(Number).sort((a, b) => a - b), t = [], q = []; ks.forEach((k) => simH[c][k].forEach((v, h) => { t.push(k + h * HOUR); q.push(v); })); hourlyOut[c] = { t, q }; }); }
   const inflowSkill = {}; Object.keys(skill).forEach((c) => { const k = skill[c]; inflowSkill[c] = { n: k.n, mae: k.n ? k.ae / k.n : null, bias: k.n ? k.e / k.n : null, stormN: k.sn, stormMae: k.sn ? k.sae / k.sn : null, stormBias: k.sn ? k.se / k.sn : null }; });
-  return { projects, diag, trace, outcomes, inflowSkill, reissues: cad ? reissues : null,
+  return { projects, diag, trace, outcomes, inflowSkill, hourlyOut, reissues: cad ? reissues : null,
     basin: { salem: { days: basin.salem.n, actual: basin.salem.n ? basin.salem.act / basin.salem.n : null, suggested: basin.salem.n ? basin.salem.sug / basin.salem.n : null, shortAct: basin.salem.shortAct || 0, shortSug: basin.salem.shortSug || 0 },
       albany: { days: basin.albany.n, actual: basin.albany.n ? basin.albany.act / basin.albany.n : null, suggested: basin.albany.n ? basin.albany.sug / basin.albany.n : null, shortAct: basin.albany.shortAct || 0, shortSug: basin.albany.shortSug || 0 } } };
 }
