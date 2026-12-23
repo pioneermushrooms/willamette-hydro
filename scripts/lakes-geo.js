@@ -4,7 +4,7 @@
  * hydro.nationalmap.gov NHD map service): data/geo/lakes.json (the 13 Willamette dams) and data/rogue/geo/lakes.json
  * (Lost Creek, Applegate).
  *   GeoJSON FeatureCollection of Polygons / MultiPolygons, one per dam:
- *     properties { code, name (the lake's NHD / GNIS name), project (dam name), fullPoolFt (top of conservation, or the
+ *     properties { code, name (the lake's NHD / GNIS name; '<dam> Lake' when NHD has none: Green Peter), project (dam name), fullPoolFt (top of conservation, or the
  *       top of the power pool at Dexter / Big Cliff), areaSqMi (NHD), nhdId }
  *   The waterbody picked is the NHD reservoir / lake near the dam whose name matches the project, else the largest one
  *   within ~3 km of the dam. NHD draws the lake at its mapped (usually full) pool, not today's level.
@@ -68,7 +68,7 @@ async function main() {
       const cand = (j.features || []).filter((f) => f.geometry && f.geometry.rings);
       const f = pick(p.code, p.name, cand);
       if (!f) { console.log(p.code, 'no waterbody (' + cand.length + ' candidates)'); continue; }
-      const a = f.attributes, nm = a.gnis_name || a.GNIS_NAME || null, km2 = +(a.areasqkm || a.AREASQKM || 0);
+      const a = f.attributes, nm = a.gnis_name || a.GNIS_NAME || p.name + ' Lake', km2 = +(a.areasqkm || a.AREASQKM || 0);
       feats.push({ type: 'Feature', properties: { code: p.code, name: nm, project: p.name, fullPoolFt: fullPool(p), areaSqMi: Math.round(km2 / 2.58999 * 100) / 100, nhdId: String(a.permanent_identifier || a.PERMANENT_IDENTIFIER || a.objectid || '') },
         geometry: geometry(f.geometry.rings) });
       console.log(p.code, nm, km2.toFixed(2) + ' km²', 'of ' + cand.length + ' candidates', 'full pool', fullPool(p));
