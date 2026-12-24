@@ -33,9 +33,9 @@ const ENS_LABEL = { ecmwf_ifs025: 'ECMWF ENS', icon_seamless: 'ICON-EPS', gem_gl
 // are read from their global component.
 const META_DOMAIN = { ecmwf_ifs025: 'ecmwf_ifs025', gfs_seamless: 'ncep_gfs013', icon_seamless: 'dwd_icon', gem_seamless: 'cmc_gem_gdps', ncep_nbm_conus: 'ncep_nbm_conus', ncep_hrrr_conus: 'ncep_hrrr_conus' };
 const ENS_META = { ecmwf_ifs025: 'ecmwf_ifs025_ensemble', icon_seamless: 'dwd_icon_eps', gem_global: 'cmc_gem_geps', ncep_gefs025: 'ncep_gefs025' };
-const BLOCK = 6 * HOUR, NBLOCK = 28;
+const BLOCK = 6 * HOUR, NBLOCK = 64;   // 16 days of 6-h blocks
 const COAST = [44.62, -124.06];   // Newport: where storms come ashore for the Willamette
-const HOURS = 168, SRC = 'Weather data by Open-Meteo.com (CC BY 4.0)';
+const HOURS = 384, SRC = 'Weather data by Open-Meteo.com (CC BY 4.0)';
 const r2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100), r0 = (v) => (v == null || !isFinite(v) ? null : Math.round(v));
 
 // ---- pure helpers ------------------------------------------------------------------------------------------------------
@@ -92,6 +92,8 @@ function ivtProxy(iwv, speed, dir) {
 function arLevel(v) { return v == null ? null : v >= 750 ? 'strong' : v >= 500 ? 'moderate' : v >= 250 ? 'weak' : 'none'; }
 
 // 6-h block totals (UTC 00/06/12/18) of an hourly array starting at t0: { start, v: [NBLOCK] } — only whole blocks.
+// Last index with a value (the model's horizon in hours from t0, exclusive end = +1), or null. Pure.
+function lastHour(a) { for (let k = (a || []).length - 1; k >= 0; k--) if (a[k] != null) return k + 1; return null; }
 function blocksOf(p, t0) {
   const start = Math.ceil(t0 / BLOCK) * BLOCK, off = Math.round((start - t0) / HOUR), v = [];
   for (let b = 0; b < NBLOCK; b++) { let t = 0, n = 0; for (let h = 0; h < 6; h++) { const x = p[off + b * 6 + h]; if (x != null) { t += x; n++; } } v.push(n === 6 ? r2(t) : null); }
@@ -141,7 +143,7 @@ const latestOf = (runs) => { const v = Object.values(runs).map((r) => r.init).fi
 
 async function models() {
   const P = pts(), t0 = t0Now(), runs = await runTimes(META_DOMAIN);
-  const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=8&timezone=GMT');
+  const j = await get(FC + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + MODELS.join(',') + '&forecast_days=16&timezone=GMT');
   const locs = Array.isArray(j) ? j : [j], basins = {};
   BAS.CODES.forEach((c) => {
     const idx = P.of(c), per = {};
@@ -158,18 +160,19 @@ async function models() {
       precip: new Array(HOURS).fill(null).map((_, k) => r2(mean(ms.map((m) => per[m].p[k])))),
       // freezing level, ft (median of the models that give it)
       freezingFt: new Array(HOURS).fill(null).map((_, k) => r0(median(ms.map((m) => per[m].fz && per[m].fz[k] != null ? per[m].fz[k] : null)))),
-      models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), hours: per[m].hours }; return o; }, {}),
+      models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), t240: tot(m, 240), t384: tot(m, HOURS), hours: per[m].hours, endHour: lastHour(per[m].p) }; return o; }, {}),
       agree72: agreement(ms.map((m) => tot(m, 72))), agree24: agreement(ms.map((m) => tot(m, 24)))
     };
     // headline totals: the median of the models' own totals
-    basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168))));
+    basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168)))); basins[c].t240 = r2(median(ms.map((m) => tot(m, 240)))); basins[c].t384 = r2(median(ms.map((m) => tot(m, HOURS))));
     // per-model 6-h blocks (UTC-aligned) for like-for-like comparisons with earlier runs (forecast-archive/models.json)
     const bk = {}; let bstart = null;
     ms.forEach((m) => { const b = blocksOf(per[m].p, t0); bstart = b.start; bk[m] = b.v; });
     basins[c].blocks = { start: bstart, models: bk };
   });
   const latestRun = latestOf(runs);
-  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168: median of the models\' totals (in); freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
+  const modelEnds = {}; MODELS.forEach((m) => { const e = Object.values(basins).map((b) => b.models[m] && b.models[m].endHour).filter((x) => x != null); modelEnds[m] = e.length ? Math.max.apply(null, e) : null; });
+  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, modelEnds, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168 / t240 / t384: median of the models\' totals (in; a model counts only for windows it covers); modelEnds / models[m].endHour: the last hour (from t0) a model has rain for — each model runs to its own horizon and its later hours are null, so precip beyond ~10 days is the mean of the long-range models only; freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
   if (!BAS.id) archiveModels(basins, t0, latestRun);   // the forecast archive is the Willamette's only
 }
 
@@ -198,12 +201,12 @@ function archiveModels(basins, t0, latestRun) {
 }
 
 async function ensemble() {
-  const P = pts(), t0 = t0Now(), members = {}, fz = {}, runs = await runTimes(ENS_META);
+  const P = pts(), t0 = t0Now(), members = {}, fz = {}, runs = await runTimes(ENS_META), ensEnd = {};
   W.CODES.forEach((c) => { members[c] = []; fz[c] = []; });
   const used = {};
   for (const m of ENSEMBLES) {
     let j;
-    try { j = await get(ENS + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + m + '&forecast_days=8&timezone=GMT'); }
+    try { j = await get(ENS + '?' + P.q + '&hourly=precipitation,freezing_level_height&models=' + m + '&forecast_days=16&timezone=GMT'); }
     catch (e) { console.log('ensemble', m, 'failed', e.message); continue; }
     const locs = Array.isArray(j) ? j : [j], keys = Object.keys(locs[0].hourly).filter((k) => /^precipitation(_member\d+)?($|_)/.test(k));
     used[m] = keys.length;
@@ -211,7 +214,7 @@ async function ensemble() {
       const idx = P.of(c);
       keys.forEach((k) => {
         const ser = idx.map((i) => fromNowIn(locs[i].hourly, k, t0, 'in', locs[i].hourly_units)).filter(Boolean);
-        if (ser.length) members[c].push(new Array(HOURS).fill(null).map((_, h) => mean(ser.map((s) => s[h]))));
+        if (ser.length) { const mem = new Array(HOURS).fill(null).map((_, h) => mean(ser.map((s) => s[h]))); members[c].push(mem); ensEnd[m] = Math.max(ensEnd[m] || 0, lastHour(mem) || 0); }
         const fk = k.replace('precipitation', 'freezing_level_height'), fs2 = idx.map((i) => fromNowIn(locs[i].hourly, fk, t0, 'ft', locs[i].hourly_units)).filter(Boolean);
         if (fs2.length) fz[c].push(new Array(HOURS).fill(null).map((_, h) => mean(fs2.map((s) => s[h]))));
       });
@@ -221,19 +224,19 @@ async function ensemble() {
   W.CODES.forEach((c) => {
     const M = members[c], cum = M.map((s) => { let t = 0; return s.map((v) => (v == null ? null : (t += v))); });
     const qAt = (arr, k, q) => { const v = arr.map((s) => s[k]).filter((x) => x != null).sort((a, b) => a - b); return v.length >= 5 ? quantile(v, q) : null; };
-    const tot = (n) => { const v = M.map((s) => sum(s, n)).filter((x) => x != null).sort((a, b) => a - b); return v.length >= 5 ? { p10: r2(quantile(v, 0.1)), p50: r2(quantile(v, 0.5)), p90: r2(quantile(v, 0.9)), pOver1in: r2(v.filter((x) => x >= 1).length / v.length) } : null; };
+    const tot = (n) => { const v = M.filter((s) => (lastHour(s) || 0) >= n).map((s) => sum(s, n)).filter((x) => x != null).sort((a, b) => a - b); return v.length >= 5 ? { p10: r2(quantile(v, 0.1)), p50: r2(quantile(v, 0.5)), p90: r2(quantile(v, 0.9)), pOver1in: r2(v.filter((x) => x >= 1).length / v.length) } : null; };
     basins[c] = {
       members: M.length,
       cum: { p10: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.1))) : null, p50: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.5))) : null, p90: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.9))) : null },
-      t24: tot(24), t72: tot(72), t168: tot(HOURS),
+      t24: tot(24), t72: tot(72), t168: tot(168), t240: tot(240), t384: tot(HOURS),
       freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1))), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5))), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9))) } : null
     };
   });
-  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun: latestOf(runs), ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m] }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168: percentiles of the totals and the share of members ≥ 1 in; freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
+  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun: latestOf(runs), ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m], endHour: ensEnd[m] || null }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168/t240/t384: percentiles of the totals over the members that cover the window, and the share ≥ 1 in; ensembles[m].endHour: where that ensemble ends (members past it drop out of later hours); freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
 }
 
 async function ar() {
-  const t0 = t0Now(), q = 'latitude=' + COAST[0] + '&longitude=' + COAST[1] + '&hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&wind_speed_unit=ms&forecast_days=8&timezone=GMT';
+  const t0 = t0Now(), q = 'latitude=' + COAST[0] + '&longitude=' + COAST[1] + '&hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&wind_speed_unit=ms&forecast_days=16&timezone=GMT';
   const det = await get(FC + '?' + q + '&models=ecmwf_ifs025,gfs_seamless'), h = det.hourly;
   const U = det.hourly_units, series = (m) => { const iwv = fromNowIn(h, 'total_column_integrated_water_vapour_' + m, t0, 'kg/m²', U), sp = fromNowIn(h, 'wind_speed_850hPa_' + m, t0, 'm/s', U), dr = fromNow(h, 'wind_direction_850hPa_' + m, t0); return iwv && sp && dr ? iwv.map((v, k) => ivtProxy(v, sp[k], dr[k])) : null; };
   const ivt = { ecmwf: series('ecmwf_ifs025'), gfs: series('gfs_seamless') };
@@ -307,4 +310,4 @@ async function main(what) {
   }
 }
 if (require.main === module) main(process.argv[2]);
-module.exports = { pts, blocksOf, medianWindow, quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };
+module.exports = { lastHour, NBLOCK, pts, blocksOf, medianWindow, quantile, median, agreement, ivtProxy, arLevel, fromNow, fromNowIn, unitFactor, verifyFrom, MODELS, ENSEMBLES, HOURS };

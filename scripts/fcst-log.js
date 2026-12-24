@@ -26,6 +26,8 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const F = require('../js/fcstlog.js');
 const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'data', 'fcst-log'), DAY = 864e5, HOUR = 3600e3;
+// The rain log keeps 7 days (28 six-hour blocks) per run, though the forecast now runs 16 days: verification goes to 72 h.
+const LOG_BLOCKS = 28;
 const rd = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 
 // ---- month files --------------------------------------------------------------------------------------------------------
@@ -84,7 +86,7 @@ function rainRecords(b, models, ens) {
   return Object.keys(models.basins).map((c) => {
     const x = models.basins[c], bl = x.blocks;
     if (!bl || !bl.models) return null;
-    const med = F.medianBlocks(bl.models), e = ens && ens.basins && ens.basins[c] && ens.basins[c].cum;
+    const med = F.medianBlocks(bl.models).slice(0, LOG_BLOCKS), e = ens && ens.basins && ens.basins[c] && ens.basins[c].cum;
     const pc = e && e.p50 ? { p10: F.cumBlocks(e.p10, ens.t0, bl.start, med.length), p50: F.cumBlocks(e.p50, ens.t0, bl.start, med.length), p90: F.cumBlocks(e.p90, ens.t0, bl.start, med.length) } : null;
     return { b, c, cycle, at: Date.parse(models.generated) || Date.now(), start: bl.start, med, ens: pc };
   }).filter(Boolean);

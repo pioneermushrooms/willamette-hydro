@@ -2814,8 +2814,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   // December basin freezing levels sit roughly 2,000–10,000 ft (a unit slip makes them 3.3 × too high)
   const fzAll = [].concat.apply([], WX.CODES.map((c) => m.basins[c].freezingFt.filter((v) => v != null))).sort((x, y) => x - y), fzMax = fzAll[fzAll.length - 1], fzMed = fzAll[fzAll.length >> 1];
   const unitsOk = WF.unitFactor({ p: 'mm' }, 'p', 'in') === 1 / 25.4 && WF.unitFactor({ p: 'inch' }, 'p', 'in') === 1 && WF.unitFactor({ z: 'ft' }, 'z', 'ft') === 1 && WF.unitFactor({ z: 'm' }, 'z', 'ft') === 3.281 && WF.unitFactor({ z: 'furlong' }, 'z', 'ft') === null && WF.unitFactor({ w: 'km/h' }, 'w', 'm/s') === 1 / 3.6;
-  const okM = unitsOk && fzMax < 15000 && fzMed > 1000 && fzMed < 10000 && WX.CODES.every((c) => { const b = m.basins[c]; return b && b.precip.length === 168 && b.freezingFt.length === 168 && Object.keys(b.models).length >= 5 && b.t72 === (b.agree72 ? b.agree72.median : b.t72); });
-  const okE = WX.CODES.every((c) => { const b = e.basins[c]; return b && b.members >= 100 && b.cum.p10.length === 168 && b.t72 && b.t72.p10 <= b.t72.p50 && b.t72.p50 <= b.t72.p90; });
+  const okM = unitsOk && fzMax < 15000 && fzMed > 1000 && fzMed < 10000 && WX.CODES.every((c) => { const b = m.basins[c]; return b && b.precip.length === m.hours && b.freezingFt.length === m.hours && [168, 384].indexOf(m.hours) >= 0 && Object.keys(b.models).length >= 5 && b.t72 === (b.agree72 ? b.agree72.median : b.t72); });
+  const okE = WX.CODES.every((c) => { const b = e.basins[c]; return b && b.members >= 100 && b.cum.p10.length === e.hours && b.t72 && b.t72.p10 <= b.t72.p50 && b.t72.p50 <= b.t72.p90; });
   check(okM && okE && Object.keys(e.ensembles).length >= 3 && a.blocks.length === 28 && a.blocks.every((x) => ['none', 'weak', 'moderate', 'strong', null].indexOf(x.level) >= 0) && /Open-Meteo/.test(m.src),
     'weather: models.json (6 models, hourly mean, totals = median of the models; freezing level median ' + fzMed + ' ft, max ' + fzMax + ' ft; units read from each response), ensemble.json (' + e.basins.CGR.members + ' members pooled, p10 ≤ p50 ≤ p90) and ar.json (28 six-hour blocks) for all 13 basins');
   const pts = (g) => (g.type === 'Polygon' ? g.coordinates : [].concat.apply([], g.coordinates)).reduce((t, r) => t + r.length, 0);
@@ -2913,7 +2913,8 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const WF = require('./scripts/weather-fetch.js'), WX = require('./js/weather.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 11, 20);
   // hourly 0.1 in/h from t0: the first whole UTC 6-h block starts at 00Z (4 h later)
   const p = new Array(168).fill(0.1), b = WF.blocksOf(p, t0);
-  check(b.start === Date.UTC(2026, 11, 12, 0) && b.v.length === 28 && b.v[0] === 0.6 && b.v[27] === null, 'weather: per-model rain in whole UTC 6-h blocks (00/06/12/18); a block past the forecast end is empty');
+  check(b.start === Date.UTC(2026, 11, 12, 0) && b.v.length === 64 && WF.NBLOCK === 64 && WF.HOURS === 384 && b.v[0] === 0.6 && b.v[27] === null && b.v[63] === null &&
+    WF.lastHour([1, null, 2, null, null]) === 3 && WF.lastHour([null]) === null, 'weather: 16-day horizon (384 h, 64 six-hour blocks on UTC 00/06/12/18); a block past a model\'s end is empty (null, not 0); each model\'s end hour is recorded');
   const bl = { start: b.start, models: { a: [0.6, 0.6, 0.6, 0.6], b: [1.2, 1.2, 1.2, 1.2], c: [0, 0, 0, 0], d: [0.6, null, 0.6, 0.6] } }, a0 = b.start, a1 = b.start + 24 * HR;
   check(WF.medianWindow(bl, a0, a1) === 2.4 && WX.medianWindow(bl, a0, a1) === 2.4 && WX.medianWindow(bl, a0, a0 + 12 * HR) === 1.2 && WF.medianWindow(bl, a0 + 3 * HR, a0 + 9 * HR) === null,
     'weather: "now" and "was" = the median of the models’ totals over the same whole blocks (a model missing a block is left out); page and script agree');
@@ -3218,6 +3219,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'forecast log: inflow / river flow forecasts verified at the step nearest issue + lead against the observed 6-h mean (bias, mean abs. % error); readings → 6-h means (≥ 3 hours covered)');
   const recs = L.rainRecords('willamette', { latestRun: 5, generated: '2026-12-20T00:00:00Z', basins: { HCR: { blocks: { start: s0, models: { a: [1, 2], b: [3, 4] } } } } }, null);
   const pr = L.poolRecords({ issuedAt: '2026-12-20T08:00:00Z', schedule: { t0: s0, projects: [{ code: 'HCR', expect: { E: [1, 2], O: [3, 4] }, inflowMean: 1234.5, inflowSrc: 'NWRFC forecast' }, { code: 'DEX' }] } });
+  const long = L.rainRecords('willamette', { latestRun: 6, generated: '2026-12-20T00:00:00Z', basins: { HCR: { blocks: { start: s0, models: { a: new Array(64).fill(0.1) } } } } }, null);
+  check(long[0].med.length === 28, 'forecast log: the rain log keeps 7 days (28 blocks) per run though the forecast runs 16 days');
   check(recs.length === 1 && recs[0].med.join() === '2,3' && recs[0].cycle === 5 && recs[0].ens === null && pr.length === 1 && pr[0].c === 'HCR' && pr[0].inflowMean === 1235 && pr[0].issued === Date.parse('2026-12-20T08:00:00Z') &&
     pr[0].target === null && pr[0].inflow72 === null && L.poolRecords({ issuedAt: '2026-12-20T08:00:00Z', schedule: { t0: s0, projects: [{ code: 'X', expect: { E: [1] }, target: 1500, targetWhy: 'rule', release24: 900, inflow72: 1200, release72: 950 }] } })[0].release72 === 950 &&
     F.cycleAt([{ cycle: 10, at: 100 }, { cycle: 20, at: 200 }, { cycle: 30, at: 300 }], 250) === 20 && F.cycleAt([{ cycle: 10, at: 100 }], 50) === null,
