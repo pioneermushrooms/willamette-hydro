@@ -49,8 +49,13 @@ verdict averages the parts that are available. Snow counts only once its median 
 
 ## models
 
-`{ src, generated, t0 (ms), hours, runs, latestRun (ms), basins: { <area>: { precip[] (in/h), t24, t72, t168, models,
-agree24, agree72, freezingFt[], blocks { start (ms), models { <model>: [6-h totals] } } } } }`.
+`{ src, generated, t0 (ms), hours (384 = 16 days), modelEnds { <model>: last hour }, runs, latestRun (ms), basins:
+{ <area>: { precip[] (in/h), t24, t72, t168, t240, t336, models { <model>: { t24 … t336, hours, endHour } }, agree24,
+agree72, freezingFt[], blocks { start (ms), models { <model>: [64 × 6-h totals] } } } } }`.
+Each model runs to its own horizon. After `endHour`, its hours are `null`, never 0. Roughly: HRRR 2 days, ICON 7, GEM
+10, NBM 11, ECMWF 14, GFS 16. Beyond ~10 days, `precip` is the mean of the long-range models only. A total (t240,
+t336) counts only the models that cover its whole window. The same holds for `data/weather/ensemble.json`
+(`ensembles[m].endHour`; GEFS 0.25° ends at 10 days, ECMWF-ens at ~14, GEM at ~16).
 
 ## schedule
 
