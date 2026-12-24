@@ -1,7 +1,7 @@
 /*
  * The chat assistant's tools ARE the MCP server's tools: mcp/tools.js is the shared, transport-agnostic module
  * (mcp/server.js registers it over stdio; this file turns it into OpenAI function tools). Read-only: the tools only
- * read Willamette Hydro's published JSON (raw.githubusercontent.com, main) and, for get_tdg, one fixed USACE CWMS
+ * read Willamette Hydro's published JSON (raw.githubusercontent.com, branch data) and, for get_tdg, one fixed USACE CWMS
  * series. The model cannot pass URLs or reach anything else.
  */
 import shared from '../../mcp/tools.js';

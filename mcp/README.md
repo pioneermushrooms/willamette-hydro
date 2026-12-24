@@ -47,7 +47,7 @@ Restart Claude Desktop after editing. To try it without a client, run
   - schedule, weather, NWS and NWRFC forecasts;
   - ratings, rule curves and levels.
 
-  They are read through `raw.githubusercontent.com`, so they are as fresh as the site.
+  They are read through `raw.githubusercontent.com` from the branch `data` (where the site's workflows commit them), so they are as fresh as the site.
 - If GitHub can't be reached, the server falls back to this checkout's copy and the answer says so.
 - `HYDRO_DATA=local` reads only the checkout (offline use, tests).
 - `HYDRO_DATA_BASE=<url>/` reads from another mirror, e.g. the Pages site.

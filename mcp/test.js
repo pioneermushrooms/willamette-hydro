@@ -130,6 +130,15 @@ async function run(check) {
 
   check(typeof T.asText(lp) === 'string' && T.asText(lp).indexOf('```json') > 0 && T.asText(lp).indexOf('not official') > 0, 'mcp: text content = summary, provisional note, then the JSON');
   check(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf('claude mcp add') >= 0, 'mcp: README has the claude mcp add setup');
+
+  // Remote reads go to the branch `data` (main holds no data/ since the data-branch cutover): 'data/x' -> <data branch>/x
+  const seen = [], fake = (u) => { seen.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: 1 }) }); };
+  const rs = createSource({ mode: 'remote', fetch: fake, readLocal: () => { throw new Error('no local'); } });
+  const got = await rs.get('data/weather/models.json');
+  const ps = createSource({ mode: 'remote', base: 'https://example.org/site/', fetch: fake, readLocal: () => { throw new Error('no local'); } });
+  await ps.get('data/glance.json');
+  check(got.from === 'remote' && seen[0] === 'https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/data/weather/models.json' && seen[1] === 'https://example.org/site/data/glance.json' &&
+    !/\/main\//.test(seen[0]), 'mcp source: remote reads come from the branch data (data/ prefix dropped), a custom base keeps data/ paths');
 }
 
 module.exports = { run };
