@@ -251,7 +251,7 @@ export async function run(check) {
     const w = world([toolCall('get_reservoir_status', { project: 'DOR' }), say('Dorena reaches the rule curve in about 4 h (data from 11:15 PM PST); provisional, not official.')]);
     const realFetch = w.deps.fetch, seen = [];
     w.deps.fetch = async (url, o) => {
-      if (/chat\/completions/.test(url)) { const b = JSON.parse(o.body); seen.push(b.reasoning_effort); if (b.reasoning_effort) return new Response('{"error":{"message":"Unsupported parameter: echo","type":"invalid_request_error","param":"reasoning_effort","code":"unsupported_parameter"}}', { status: 400 }); }
+      if (/chat\/completions/.test(url)) { const b = JSON.parse(o.body); seen.push(b.reasoning_effort); if (b.reasoning_effort) return new Response('{"error":{"message":"Function tools with reasoning_effort are not supported for this model in /v1/chat/completions. echo","type":"invalid_request_error","param":null,"code":null}}', { status: 400 }); }
       return realFetch(url, o);
     };
     const r = await (await post(w, { message: 'at this rate when will DOR reach the rule curve', turnstileToken: 't' })).json();
