@@ -1095,3 +1095,12 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Book refreshes:** with the tables showing, the book refreshes them (dots, then the lines). The label comes back only when the numbers are cleared.
 
 ![CGR before / after](calc-fixes-cgr-before-after.png) ![site change](calc-fixes-site-change.png) ![book refresh](calc-fixes-book-refresh.png) ![phone](calc-fixes-phone.png)
+
+## Rain card, 16 days (claude/ui-rain-16d)
+- **16-day window** (needs data's 16-day models.json; with the current 7-day file the chart is unchanged).
+- **Readable near term:** past 7 days the time axis is split. The next 72 h keep a third of the width (the 24 h / 72 h markers stay) and days 4–16 are compressed. Day labels thin out where they would crowd.
+- **Lower confidence:** after day 7 (or where ECMWF ends, if sooner) the chart is hatched, its bars lighter, with a small "lower confidence" tag at the boundary. The ensemble band stops where the ensembles end.
+- **Past runs** stay at their 7-day horizon.
+- Previews use mock days 8–16 (two storms) and ECMWF ending at 360 h.
+
+![16 days](rain-16d-desktop.png) ![with a past run](rain-16d-run-desktop.png) ![phone](rain-16d-phone.png)

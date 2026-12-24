@@ -3180,3 +3180,9 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 @keyframes as-line { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 .as-top select { width: 0; flex: 1 1 auto; }
 .as-calc .as-rt[hidden] { display: none; }
+/* Rain chart, 16 days: the tail past day 7 (or ECMWF's end) hatched and its bars lighter, a small tag at the boundary */
+.wx-lo { fill: url(#wx-hatch); }
+.wx-hatch { stroke: rgba(255, 255, 255, 0.05); stroke-width: 3; }
+.wx-lol { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; stroke-dasharray: 2 3; }
+.wx-lotag { font: 500 9px var(--mono); fill: var(--muted); letter-spacing: 0.04em; }
+.wx-bar-lo { opacity: 0.45; }
