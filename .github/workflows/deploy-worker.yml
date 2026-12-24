@@ -1,0 +1,123 @@
+# Deploy the front-page chat Worker (worker/) to Cloudflare from GitHub: no local checkout needed.
+# Run it from Actions › "Deploy chat worker" › Run workflow. Setup: worker/README.md "Deploy from GitHub".
+#
+# GitHub secrets (Settings › Secrets and variables › Actions › Secrets):
+#   CLOUDFLARE_API_TOKEN   required: API token from the "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  required
+#   OPENAI_API_KEY         the OpenAI key; an existing secret under another name works too: set the repository
+#                          variable OPENAI_SECRET_NAME to that name (OPENAI_KEY / OPENAI_TOKEN are also tried)
+#   TURNSTILE_SECRET       Turnstile secret key (recommended: without it the Worker skips the bot check)
+#   SESSION_SECRET         optional: generated once in the Worker when neither GitHub nor the Worker has one
+#   CHAT_PASSCODE          optional: closed-beta passcode
+# GitHub variables (… › Variables): TURNSTILE_SITE_KEY (public), optional OPENAI_MODEL, optional AUTO_DEPLOY_WORKER=true
+# to also deploy on pushes to main that touch worker/ or mcp/ (default: manual only).
+#
+# Wrangler comes from worker/package-lock.json (npm ci), so the version is pinned by the lockfile and no third-party
+# action handles the Cloudflare token. Secret values are passed through environment variables and stdin only; they are
+# never echoed (GitHub masks them in logs).
+name: Deploy chat worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: 'Skip the worker tests before deploying'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['worker/**', 'mcp/**', 'js/**', '.github/workflows/deploy-worker.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Pushes deploy only when the repository variable AUTO_DEPLOY_WORKER is "true".
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_WORKER == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check required settings
+        run: |
+          missing=0
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Add the GitHub secret CLOUDFLARE_API_TOKEN (Cloudflare › My Profile › API Tokens › template 'Edit Cloudflare Workers')."; missing=1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Add the GitHub secret CLOUDFLARE_ACCOUNT_ID (Cloudflare dashboard › Workers & Pages, right-hand side)."; missing=1; }
+          exit $missing
+
+      # The tools the Worker bundles (mcp/tools.js, js/*.js) need no npm packages; only wrangler is installed.
+      - name: Install wrangler (pinned by worker/package-lock.json)
+        run: npm ci --no-audit --no-fund
+
+      - name: Worker tests
+        if: ${{ !inputs.skip_tests }}
+        run: node test.mjs
+
+      - name: Deploy
+        id: deploy
+        env:
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          args=""
+          [ -n "$TURNSTILE_SITE_KEY" ] && args="$args --var TURNSTILE_SITE_KEY:$TURNSTILE_SITE_KEY"
+          [ -n "$OPENAI_MODEL" ] && args="$args --var OPENAI_MODEL:$OPENAI_MODEL"
+          npx wrangler deploy $args 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Set Worker secrets (only those present; values never printed)
+        env:
+          OPENAI_API_KEY: ${{ secrets[vars.OPENAI_SECRET_NAME || 'OPENAI_API_KEY'] || secrets.OPENAI_API_KEY || secrets.OPENAI_KEY || secrets.OPENAI_TOKEN }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          CHAT_PASSCODE: ${{ secrets.CHAT_PASSCODE }}
+        run: |
+          put() { printf '%s' "$2" | npx wrangler secret put "$1" >/dev/null && echo "set $1"; }
+          existing=$(npx wrangler secret list 2>/dev/null || echo '[]')
+          for name in OPENAI_API_KEY TURNSTILE_SECRET CHAT_PASSCODE; do
+            val="${!name}"
+            if [ -n "$val" ]; then put "$name" "$val"; else echo "skip $name (no GitHub secret)"; fi
+          done
+          if [ -n "$SESSION_SECRET" ]; then put SESSION_SECRET "$SESSION_SECRET"
+          elif echo "$existing" | grep -qw SESSION_SECRET; then echo "keep SESSION_SECRET (already in the Worker)"
+          else gen=$(openssl rand -base64 32); echo "::add-mask::$gen"; put SESSION_SECRET "$gen"; echo "(generated once)"; fi
+          if [ -z "$OPENAI_API_KEY" ] && ! echo "$existing" | grep -qw OPENAI_API_KEY; then
+            echo "::warning::No OpenAI key: add the GitHub secret OPENAI_API_KEY (or set the variable OPENAI_SECRET_NAME to your secret's name) and run again. The Worker answers 'not configured' until then."
+          fi
+          if [ -z "$TURNSTILE_SECRET" ] && ! echo "$existing" | grep -qw TURNSTILE_SECRET; then
+            echo "::warning::No TURNSTILE_SECRET: the bot check is off. Add it (and the variable TURNSTILE_SITE_KEY) for production."
+          fi
+
+      - name: Health check and URL
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          if [ -z "$URL" ]; then echo "::warning::Could not read the workers.dev URL from the deploy output; see the Deploy step."; exit 0; fi
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$URL/health" | grep -q ok; then break; fi
+            sleep 5
+          done
+          curl -fsS "$URL/health" | grep -q ok || { echo "::error::$URL/health did not answer ok"; exit 1; }
+          curl -s -H "Origin: https://pioneermushrooms.github.io" "$URL/config" | head -c 400; echo
+          echo "### Chat worker deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Endpoint for js/assistant-config.js: \`$URL/chat\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Chat endpoint: $URL/chat (put it in js/assistant-config.js)"

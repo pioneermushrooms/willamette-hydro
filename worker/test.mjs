@@ -188,6 +188,15 @@ export async function run(check) {
     const ss = await issueSession(env.SESSION_SECRET, NOW, 120);
     check(ss.token.split('.').length === 2 && (await readSession(ss.token, env.SESSION_SECRET, NOW + 119 * 60e3)).sid === ss.sid, 'chat security: session tokens are HMAC-signed and expire after 2 h');
   }
+  {
+    const wf = fs.readFileSync(path.join(DIR, '..', '.github', 'workflows', 'deploy-worker.yml'), 'utf8');
+    const literals = wf.replace(/\$\{\{[^}]*\}\}/g, '');   // everything outside ${{ … }} expressions
+    check(/workflow_dispatch/.test(wf) && /vars\.AUTO_DEPLOY_WORKER == 'true'/.test(wf) && /permissions:\s*\n\s*contents: read/.test(wf) && /npm ci/.test(wf) && /npx wrangler deploy/.test(wf) && /\/health/.test(wf) &&
+      ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'TURNSTILE_SECRET', 'SESSION_SECRET', 'CHAT_PASSCODE'].every((n) => wf.indexOf('secrets.' + n) >= 0) && /secrets\[vars\.OPENAI_SECRET_NAME/.test(wf),
+      'deploy workflow: manual (auto only with AUTO_DEPLOY_WORKER), read-only token, pinned wrangler via npm ci, Worker secrets from GitHub secrets, health check');
+    check(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{10,}|0x4AAAA[A-Za-z0-9_-]{10,}|[A-Za-z0-9+\/]{40,}={0,2}/.test(literals) && !/set -x|echo "\$(OPENAI_API_KEY|TURNSTILE_SECRET|SESSION_SECRET|CHAT_PASSCODE|CLOUDFLARE_API_TOKEN)/.test(wf) && /::add-mask::/.test(wf) && !/pull_request_target/.test(wf),
+      'deploy workflow: no hard-coded keys or tokens, secret values never echoed (generated secret masked), not triggered by pull requests');
+  }
   check(fs.readFileSync(path.join(DIR, '..', 'SECURITY.md'), 'utf8').indexOf('Chat assistant') >= 0 && fs.readFileSync(path.join(DIR, 'README.md'), 'utf8').indexOf('wrangler secret put OPENAI_API_KEY') >= 0 && fs.readFileSync(path.join(DIR, 'wrangler.toml'), 'utf8').indexOf('sk-') < 0,
     'chat docs: SECURITY.md section, deploy guide with the secret steps; no key in wrangler.toml');
 }

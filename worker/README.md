@@ -4,21 +4,61 @@ This Cloudflare Worker backs the front-page chat panel. It calls OpenAI with too
 server's read-only tools (`../mcp/tools.js`, shared with `mcp/server.js`). The security design is in
 [../SECURITY.md](../SECURITY.md#chat-assistant-worker).
 
-## What you need
+## Deploy from GitHub (no local setup)
+
+Everything happens in the browser. The workflow `.github/workflows/deploy-worker.yml` builds, tests and deploys the
+Worker, then sets its secrets from the repository's GitHub secrets.
+
+1. **Cloudflare account:** sign up (free) at dash.cloudflare.com. Open **Workers & Pages** once and choose your
+   `workers.dev` subdomain.
+2. **API token and account ID:**
+   - Go to My Profile › API Tokens › Create Token › template **Edit Cloudflare Workers** › Continue › Create. Copy the
+     token.
+   - The **Account ID** is on the Workers & Pages overview (right-hand side).
+3. **Turnstile widget:** in the dashboard, open Turnstile › Add widget.
+   - Hostname: `pioneermushrooms.github.io`.
+   - Mode: Managed.
+   - Copy the site key and the secret key.
+4. **GitHub settings:** in this repository, open Settings › Secrets and variables › Actions.
+
+   | Kind | Name | Value |
+   |---|---|---|
+   | Secret | `CLOUDFLARE_API_TOKEN` | the token from step 2 |
+   | Secret | `CLOUDFLARE_ACCOUNT_ID` | the account ID |
+   | Secret | `OPENAI_API_KEY` | your OpenAI key (see the note below) |
+   | Secret | `TURNSTILE_SECRET` | the Turnstile secret key |
+   | Variable | `TURNSTILE_SITE_KEY` | the Turnstile site key (public) |
+   | Secret (optional) | `SESSION_SECRET` | a long random string; if absent, the workflow generates one in the Worker once |
+   | Secret (optional) | `CHAT_PASSCODE` | a passcode for a closed beta |
+   | Variable (optional) | `OPENAI_MODEL` | another model ID (default `gpt-5.4-mini`) |
+   | Variable (optional) | `AUTO_DEPLOY_WORKER` | `true` to redeploy on every push to main that touches worker/, mcp/ or js/ |
+
+   **Already added your OpenAI key?** Check its name under Secrets. If it isn't `OPENAI_API_KEY` (or `OPENAI_KEY` /
+   `OPENAI_TOKEN`), add a **variable** `OPENAI_SECRET_NAME` holding that secret's name. GitHub never shows secret
+   values, and the workflow never prints them.
+5. **Run it:** Actions › **Deploy chat worker** › Run workflow. It takes about 2 minutes. At the end, the run summary
+   shows the endpoint, `https://willamette-hydro-chat.<subdomain>.workers.dev/chat`, and confirms `/health` answers.
+6. **Send the endpoint** to the ui session, or put it into `js/assistant-config.js`. Then set a **hard monthly budget**
+   in the OpenAI dashboard (Settings › Limits).
+
+Run the workflow again whenever you change a secret or the Worker code. Secrets are replaced, never printed.
+
+## Deploy from your computer (alternative)
+
+### What you need
 - A Cloudflare account. The free plan is enough: Workers, a Durable Object (SQLite) and Turnstile are all free at this
   scale.
 - Your OpenAI API key.
 - Node 18 or newer.
 
-> **The key must be set in Cloudflare.** A GitHub Actions secret can't be read by a Worker, and the key must never go
-> into the repository or the web page. Set it with `wrangler secret put` (below), which stores it encrypted in
-> Cloudflare.
+> **The key ends up as a Cloudflare secret of the Worker.** A Worker can't read GitHub secrets directly. The GitHub
+> workflow above copies them into the Worker. Locally, `wrangler secret put` does the same. Never put the key in the
+> repository or the web page.
 
-## Deploy (about 15 minutes, once)
+### Steps (about 15 minutes, once)
 
 ```sh
-cd willamette-hydro/mcp && npm install          # the shared tools (no runtime deps the Worker needs, but keeps paths valid)
-cd ../worker && npm install                     # wrangler
+cd willamette-hydro/worker && npm install       # wrangler (the shared tools in mcp/ and js/ need no packages)
 npx wrangler login                              # opens the browser
 ```
 
