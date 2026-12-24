@@ -3311,7 +3311,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- AR proxy ensemble share (scripts/weather-fetch.js ar) ----
 {
   const wf = fs.readFileSync(path.join(__dirname, 'scripts', 'weather-fetch.js'), 'utf8');
-  check(/const AR_ENS = 'ecmwf_ifs025'/.test(wf) && /'&models=' \+ AR_ENS/.test(wf) && /ensShare: share \?/.test(wf) && !/gefsShare/.test(wf) && !/models=ncep_gefs025'\), eh = e\.hourly/.test(wf) && /usable members/.test(wf),
+  check(/const jobs = \{ models, ar, ensemble,/.test(wf) && /e\.cause\.code \|\| e\.cause\.message/.test(wf) && /const AR_ENS = 'ecmwf_ifs025'/.test(wf) && /'&models=' \+ AR_ENS/.test(wf) && /ensShare: share \?/.test(wf) && !/gefsShare/.test(wf) && !/models=ncep_gefs025'\), eh = e\.hourly/.test(wf) && /usable members/.test(wf),
     'AR proxy: the member share comes from the ECMWF ensemble (Open-Meteo\'s GEFS has no water vapour / 850 hPa wind), recorded as ensShare with the model; an empty answer logs a warning instead of failing silently');
 }
 

@@ -116,7 +116,7 @@ function medianWindow(bl, a, b) {
 async function get(url) {
   for (let k = 0; ; k++) {
     try { const r = await fetch(url, { headers: { 'User-Agent': 'willamette-hydro (non-commercial)' } }); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 160)); return await r.json(); }
-    catch (e) { if (k >= 3) throw e; await new Promise((s) => setTimeout(s, 4000 * (k + 1))); }
+    catch (e) { if (k >= 3) { if (e.cause) e.message += ' (' + (e.cause.code || e.cause.message || e.cause) + ')'; throw e; } await new Promise((s) => setTimeout(s, 4000 * (k + 1))); }
   }
 }
 // Query points, each location once (LOP and DEX share theirs): Open-Meteo counts every location of a request against
@@ -307,7 +307,9 @@ async function main(what) {
     DIR = path.join(__dirname, '..', 'data', id, 'weather');
     if (what !== 'models') { console.log('weather: only models for ' + id); what = 'models'; }
   }
-  const jobs = { models, ensemble, ar, verify: async () => verify(), snotel };
+  // ar before ensemble: after the four large ensemble answers, the AR proxy's ensemble request failed in the same
+  // process ("fetch failed", 2026-12-24) while it worked on its own.
+  const jobs = { models, ar, ensemble, verify: async () => verify(), snotel };
   for (const k of (what === 'all' || !what ? Object.keys(jobs) : [what])) {
     try { await jobs[k](); } catch (e) { console.log('::warning::weather ' + k + ' failed: ' + e.message); }
   }
