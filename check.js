@@ -4445,3 +4445,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
+
+// ---- Chat Worker (worker/; mocks only: no network, no Cloudflare, no OpenAI) ----
+console.log('chat worker');
+OFFLINE_ASYNC.push(import('./worker/test.mjs').then((m) => m.run(check)));

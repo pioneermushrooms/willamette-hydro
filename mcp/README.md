@@ -109,5 +109,5 @@ Pacific text.
 - `lib/source.js`: data access; the reader is injectable.
 - `server.js`: the only file that uses the MCP SDK (stdio).
 
-A Cloudflare Worker would import `tools.js`, give `createSource` a fetch-only reader, and register the same tools
+The front-page chat Worker (`../worker/`) already does: it imports `tools.js` and `lib/source.js` and exposes the same tools to an OpenAI model. Keep `tools.js` and `lib/` free of Node-only globals at load time (no top-level `__dirname`, `process` or `fs`). A remote MCP Worker would import `tools.js`, give `createSource` a fetch-only reader, and register the same tools
 over streamable HTTP.

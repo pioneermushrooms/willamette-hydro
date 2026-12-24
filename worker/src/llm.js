@@ -1,0 +1,91 @@
+/*
+ * One chat turn with the OpenAI Chat Completions API and tool calling, limited to the shared Willamette Hydro tools.
+ * At most cfg.MAX_TOOL_CALLS tool calls per turn; when the budget is spent the model must answer (tool_choice none).
+ * Tool internals never reach the client: only the final text, the tool names and the sources.
+ */
+import { openaiTools, checkArgs, compact, dataTime, runTool } from './tools.js';
+import { systemPrompt, OFF_TOPIC, REFUSAL } from './prompt.js';
+import { sanitizeReply } from './security.js';
+
+export class UpstreamError extends Error {}
+
+function todayPT(now) { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(now)); }
+
+async function complete(deps, cfg, apiKey, body) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), cfg.UPSTREAM_TIMEOUT_MS);
+  try {
+    const r = await deps.fetch(cfg.OPENAI_BASE + '/chat/completions', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new UpstreamError('model HTTP ' + r.status);   // the body (it may echo the request) is not passed on
+    return await r.json();
+  } catch (e) {
+    if (e instanceof UpstreamError) throw e;
+    throw new UpstreamError(e && e.name === 'AbortError' ? 'model timeout' : 'model unreachable');
+  } finally { clearTimeout(timer); }
+}
+
+export async function moderate(deps, cfg, apiKey, text) {
+  try {
+    const r = await deps.fetch(cfg.OPENAI_BASE + '/moderations', { method: 'POST', headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'omni-moderation-latest', input: text }) });
+    if (!r.ok) return false;   // moderation is a bonus layer: failing open keeps the tool-only answer path
+    const j = await r.json();
+    return !!(j && j.results && j.results[0] && j.results[0].flagged);
+  } catch (e) { return false; }
+}
+
+/*
+ * -> { reply, refused, tools: [names], sources: [{ what, url }], asOf, tokens }
+ */
+export async function chatTurn(deps, cfg, apiKey, message, history) {
+  const messages = [{ role: 'system', content: systemPrompt(todayPT(deps.now())) }]
+    .concat(history.map((h) => ({ role: h.role, content: h.content })))
+    .concat([{ role: 'user', content: message }]);
+  const tools = openaiTools(), used = [], sources = [], times = [];
+  let calls = 0, tokens = 0, final = null;
+  const ctx = deps.toolContext();
+
+  for (let round = 0; round <= cfg.MAX_TOOL_CALLS && final == null; round++) {
+    const budgetLeft = cfg.MAX_TOOL_CALLS - calls;
+    const body = { model: cfg.OPENAI_MODEL, messages: messages, tools: tools, tool_choice: budgetLeft > 0 ? 'auto' : 'none', max_completion_tokens: cfg.MAX_OUTPUT_TOKENS, user: deps.userTag || undefined };
+    if (budgetLeft > 0) body.parallel_tool_calls = true;
+    if (cfg.OPENAI_REASONING_EFFORT) body.reasoning_effort = cfg.OPENAI_REASONING_EFFORT;
+    const j = await complete(deps, cfg, apiKey, body);
+    tokens += (j.usage && j.usage.total_tokens) || 0;
+    const m = j.choices && j.choices[0] && j.choices[0].message;
+    if (!m) throw new UpstreamError('empty model reply');
+    const tc = (m.tool_calls || []).filter((c) => c && c.type === 'function' && c.function);
+    if (!tc.length || budgetLeft <= 0) { final = m.content || ''; break; }
+    messages.push({ role: 'assistant', content: m.content || null, tool_calls: tc });
+    for (const c of tc) {
+      let content;
+      if (calls >= cfg.MAX_TOOL_CALLS) content = JSON.stringify({ error: 'Tool budget for this question is used up; answer with what you have.' });
+      else {
+        calls++;
+        const chk = checkArgs(c.function.name, c.function.arguments);
+        if (!chk.ok) content = JSON.stringify({ error: chk.error });
+        else {
+          try {
+            const r = await runTool(c.function.name, chk.args, ctx);
+            if (used.indexOf(c.function.name) < 0) used.push(c.function.name);
+            (r.sources || []).forEach((s) => { if (s.url && !sources.some((x) => x.url === s.url)) sources.push({ what: s.what, url: s.url }); });
+            const t = dataTime(r); if (t) times.push(t);
+            content = compact(r, 6000);
+          } catch (e) { content = JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }); }
+        }
+      }
+      messages.push({ role: 'tool', tool_call_id: c.id, content: content });
+    }
+  }
+
+  let reply = String(final || '').trim(), refused = false;
+  if (!reply && used.length) reply = 'I could not finish that answer within the tool limit for one question; please ask something narrower (one dam or one gauge).';
+  else if (!reply || reply.indexOf(OFF_TOPIC) >= 0) { reply = REFUSAL; refused = true; }
+  else if (!used.length && reply.length > cfg.NO_TOOL_REPLY_CHARS) { reply = REFUSAL; refused = true; }   // long answers must rest on tool data
+  return {
+    reply: sanitizeReply(reply, cfg.MAX_REPLY_CHARS), refused: refused, tools: used, sources: sources.slice(0, 8),
+    asOf: times.length ? times.sort().slice(-1)[0] : null, tokens: tokens, calls: calls
+  };
+}

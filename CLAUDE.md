@@ -35,6 +35,8 @@ CI (.github/workflows/check.yml) runs check.js on every push and pull request.
 | Weather / basin rain outlook | js/weather.js (Open-Meteo) |
 | Forecasts | js/inflowfc.js, scripts/fetch-inflow-fcst.js (NWRFC), js/nwps.js |
 | Alerts | js/notify.js, js/hazards.js, js/events.js |
+| MCP server (stdio) and its shared tools | mcp/tools.js (shared), mcp/lib/, mcp/server.js |
+| Front-page chat backend (Cloudflare Worker, OpenAI tool calling over the MCP tools) | worker/src/, worker/README.md, SECURITY.md |
 
 ### The 13 projects
 Middle Fork: HCR → LOP → DEX (re-regulating). FAL. Coast Fork / Row: COT, DOR. McKenzie: CGR, BLU. Long Tom: FRN.

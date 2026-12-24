@@ -1,0 +1,27 @@
+# Willamette Hydro chat Worker. Deploy: see worker/README.md.
+# Secrets are NOT here: wrangler secret put OPENAI_API_KEY / SESSION_SECRET / TURNSTILE_SECRET (/ CHAT_PASSCODE).
+name = "willamette-hydro-chat"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]   # the shared tools (mcp/tools.js, js/*.js) are CommonJS modules
+
+# One Durable Object instance holds the rate-limit and daily-cap counters (exact, atomic).
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+[vars]
+CHAT_ENABLED = "true"
+ALLOWED_ORIGINS = "https://pioneermushrooms.github.io,http://localhost:8765,http://127.0.0.1:8765"
+OPENAI_MODEL = "gpt-5.4-mini"
+TURNSTILE_SITE_KEY = ""          # public site key from the Turnstile dashboard
+MODERATION = "off"
+GLOBAL_DAILY_REQUESTS = "400"
+GLOBAL_DAILY_TOKENS = "800000"
+
+[observability]
+enabled = true                   # request logs: the Worker logs counts only, never message text

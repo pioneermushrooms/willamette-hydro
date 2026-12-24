@@ -1,0 +1,16 @@
+{
+  "name": "willamette-hydro-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker behind the Willamette Hydro chat panel: OpenAI tool calling limited to the shared MCP tools.",
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check-bundle": "wrangler deploy --dry-run --outdir dist"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
