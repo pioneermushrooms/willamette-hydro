@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -35,16 +37,6 @@ jobs:
         run: node scripts/schedule.js "${{ github.event.inputs.mode || 'auto' }}"
       - name: Grade finished schedules (data/schedule/scores.json)
         run: node scripts/schedule-score.js grade || echo "scoring failed (schedules still committed)"
-      - name: Commit and push if changed
+      - name: Commit and push if changed (data branch)
         run: |
-          if [ -z "$(git status --porcelain -- data/schedule)" ]; then echo "no change"; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/schedule
-          git commit -m "Automatic schedule: $(TZ=America/Los_Angeles date +'%Y-%m-%d %H:%M %Z')"
-          for i in 1 2 3; do
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
-            sleep 5
-          done
-          echo "push failed" >&2
-          exit 1
+          bash scripts/commit-data.sh "Automatic schedule: $(TZ=America/Los_Angeles date +'%Y-%m-%d %H:%M %Z')" data/schedule

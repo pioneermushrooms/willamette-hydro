@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Fixture (4 years to the start of this month)
@@ -30,10 +32,6 @@ jobs:
         run: node scripts/routing-rain.js
       - name: Checks
         run: node check.js
-      - name: Commit
+      - name: Commit (data branch)
         run: |
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data/routing
-          git diff --cached --quiet && { echo "no changes"; exit 0; }
-          git commit -m "Routing refit"
-          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done; exit 1
+          bash scripts/commit-data.sh "Routing refit" data/routing
