@@ -5,5 +5,5 @@
  */
 (function (root) {
   var H = root.HYDRO = root.HYDRO || {};
-  H.ASSIST = { endpoint: null, turnstileSiteKey: null, avatar: 2 };
+  H.ASSIST = { endpoint: 'https://willamette-hydro-chat.willamette-hydro.workers.dev/chat', turnstileSiteKey: null, avatar: 2 };
 })(typeof self !== 'undefined' ? self : this);
