@@ -3155,9 +3155,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     })(),
     'Rogue feeds: forecast points to data/rogue/forecast/ (Willamette file unchanged), rain next 24 / 72 h averaged over the points, NWS alerts for the inland basin only, outline above Agness; lat / lon on every gauge and dam; reaches split at dams, gauges and confluences');
   const al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8');
-  check(/weather-fetch\.js models --basin rogue/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8')) && /controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /commit-data\.sh[^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
+  check(/- name: Rogue forecasts and glance\n\s+timeout-minutes: 4\n\s+continue-on-error: true/.test(al) && /^    timeout-minutes: 15$/m.test(al) && /weather-fetch\.js models --basin rogue/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8')) && /controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /commit-data\.sh[^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
     !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'rogue-bootstrap.yml')),
-    'Rogue feeds: forecast points and glance every alerts run, wet / dry daily, committed under data/rogue');
+    'Rogue feeds: forecast points and glance every alerts run (own 4-min limit, a failure never blocks the Willamette commit), wet / dry daily, committed under data/rogue');
   const RD = path.join(__dirname, 'data', 'rogue');
   if (fs.existsSync(path.join(RD, 'glance.json'))) {
     const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));

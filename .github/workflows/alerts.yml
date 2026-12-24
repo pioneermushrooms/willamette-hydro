@@ -19,7 +19,7 @@ concurrency:
 jobs:
   alerts:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -48,7 +48,11 @@ jobs:
         run: node scripts/controlpoints.js || echo "::warning::controlpoints failed"
 
       # Other basins (js/basins/*.js): NWPS forecast points, then the glance snapshot -> data/<basin>/.
+      # Its own limit, and a failure does not stop the job: a slow CWMS day must not cost the Willamette commit below
+      # (2026-12-24 05:30 UTC: alerts.js took 8 min, the Rogue step ran the job out of time, nothing was committed).
       - name: Rogue forecasts and glance
+        timeout-minutes: 4
+        continue-on-error: true
         run: |
           node scripts/controlpoints.js --basin rogue || echo "::warning::rogue controlpoints failed"
           node scripts/basin-glance.js --basin rogue || echo "::warning::rogue glance failed"
