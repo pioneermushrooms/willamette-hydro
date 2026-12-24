@@ -25,15 +25,11 @@ node check.js                   # needs data/
 `data/` and push to the branch `data`: `git -C data add … && git -C data commit … && git -C data push origin HEAD:data`.
 Code branches no longer carry data, so merges no longer conflict on generated files.
 
-## Cutover (one time)
-1. Owner: Settings → Pages → Source: **GitHub Actions**. The live site keeps its last build until the first deploy.
-2. Coordinator: merge this branch into main. On that push:
-   - `pages.yml` deploys main + `data`;
-   - `data-sync.yml` copies main's newest generated files into `data`, for every file the data branch has not changed
-     since it was created, so nothing written to main in between is lost.
-3. After it has run once, delete `.github/workflows/data-sync.yml` and `scripts/data-cutover-sync.sh`.
-4. Other open branches: merge main into them. Their `data/` changes then show as conflicts with the deletion: drop
-   them (git rm -r --cached data), since generated data now comes from `data`.
+## Cutover (done 2026-12-24)
+- The owner switched Pages to GitHub Actions. The coordinator merged the change into main (0657660).
+- A one-time sync copied main's newest generated files into `data` (f6dc413); its workflow was then removed.
+- Open branches: merge main in and drop their `data/` changes (git rm -r --cached data). Commit any new data file to
+  the branch `data` instead.
 
 Main's past history (about 155 MB of old data commits) is not rewritten. Rewriting it would need a force-push to main
 and a re-clone by every session.
