@@ -4442,6 +4442,24 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Rogue: no schedule / fish / TDG / BPA / BiOp / SNOTEL / NWS-alert / outage parts, its own levels, forecasts and wet/dry year; the map reads its reach file (headwater stems by dam inflow or their gauge, river names from its labels, drainages even-odd); plain river lines (another basin) are cut where the dams and gauges snap on into the same reaches (above a dam its inflow, then node → node, the last reach into the next river; the cuts join); files from the basin directory; rain from the page\'s own weather fetch; NWS gauge ids swapped in');
 }
 
+// ---- Assistant dock (js/assistant.js): chat fish + gate-height calculator ----
+{
+  const A = require('./js/assistant.js'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const m = A.md('Net **−400 cfs** at `DET`\n- pool 1,450 ft\n- steady\n<img src=x onerror=alert(1)>\n[link](javascript:alert(1))');
+  const hist = Array.from({ length: 14 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x'.repeat(i === 13 ? 10 : 600) }));
+  const b = A.body(hist, 'rogue', '#/overview', 'tok');
+  check(/<b>−400 cfs<\/b>/.test(m) && /<code>DET<\/code>/.test(m) && /<ul><li>pool 1,450 ft<\/li><li>steady<\/li><\/ul>/.test(m) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(m) && !/<img|<a /.test(m) &&
+    A.gate(2.4, 1300, 1650) === 2.4 / 1300 * 1650 && A.gate('2', '0', '5') === null && A.gate('', 1, 1) === null && A.gate('1.5', '1000', '2000') === 3 &&
+    b.messages.length === 10 && b.messages.every((x) => x.role !== 'user' || x.content.length <= 500) && b.basin === 'rogue' && b.turnstile === 'tok' &&
+    A.outcome(200, { reply: 'hi' }).kind === 'reply' && A.outcome(429, {}).kind === 'rate' && A.outcome(0, null).kind === 'offline' && A.outcome(503, null).kind === 'offline' && /verify/.test(A.outcome(403, { error: 'turnstile' }).text) &&
+    [1, 2, 3].every((k) => /class="af-bob"/.test(A.AVATARS[k]) && /class="af-tail"/.test(A.AVATARS[k]) && /class="af-lid"/.test(A.AVATARS[k])) &&
+    /Current gate height<input/.test(src) && /Current flow<input/.test(src) && /Desired flow<input/.test(src) && /<span>Required gate height<\/span>/.test(src) && /Assistant not connected yet/.test(src) &&
+    /sessionStorage', HIST/.test(src) && /localStorage', CALC/.test(src) && /e\.key === 'Escape'/.test(src) && A.CHIPS.length === 3 &&
+    /@media \(prefers-reduced-motion: reduce\) \{ \.af-bob, \.af-tail, \.af-lid, \.af-ring \{ animation: none !important; \} \}/.test(css) && /\.as-pop\[hidden\] \{ display: none !important; \}/.test(css) &&
+    /body\.glance-mode \.as-dock, body\.glance-mode \.as-pop \{ display: none; \}/.test(css) && idx.indexOf('js/assistant-config.js') > 0 && idx.indexOf('js/assistant-config.js') < idx.indexOf('js/assistant.js?'),
+    'assistant: replies are escaped text with bold / code / bullets only (no HTML, no links from the model); history sent as the last 10 turns, user turns cut to 500 characters, with the basin and a Turnstile token; 429 = try later, network / 5xx = offline; "not connected yet" without an endpoint; three fish with bob, tail flick and blink (still under reduced motion); calculator: current gate height ÷ current flow × desired flow, live, kept in localStorage, Esc / ✕ closes; hidden on #/glance');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

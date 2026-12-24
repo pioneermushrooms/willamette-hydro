@@ -992,3 +992,20 @@ Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and 
 ![overview phone](rogue-overview-phone.png)
 ![map desktop](rogue-map-desktop.png)
 ![map phone](rogue-map-phone.png)
+
+## Assistant fish + gate-height calculator (claude/ui-assistant)
+A dock bottom-right on every page (not on #/glance): a small calculator button above the chat fish.
+- **Avatar options** (flat, muted, slight anime eye; a slow bob, a tail flick and a blink every few seconds, still under reduced motion): 1 salmon in a concrete porthole · 2 bull trout over a ripple · 3 salmon below a spillway gate. Chosen in js/assistant-config.js (`avatar`); preview any with `?fish=2`.
+- **Chat:** "Ask about flows, pools, rain", suggested chips, a 500-character input, replies as escaped text with bold / code / bullets only, a provisional-data footer, history in sessionStorage. States: "Assistant not connected yet" (no endpoint configured), thinking, "Busy right now: try again in a few minutes" (429), offline. It posts to `HYDRO.ASSIST.endpoint` (the explore session's Worker; Turnstile when a site key is set).
+- **Calculator:** Current gate height / Current flow / Desired flow → Required gate height (= height ÷ flow × desired), live; last inputs remembered; ✕ or Esc closes.
+The previews use a mock endpoint for the conversation and the rate-limit state.
+
+![avatar options](assistant-avatars.png)
+![closed desktop](assistant-closed-desktop.png)
+![calculator desktop](assistant-calc-desktop.png)
+![chat desktop](assistant-chat-chat-desktop.png)
+![not connected desktop](assistant-chat-offline-desktop.png)
+![closed phone](assistant-closed-phone.png)
+![calculator phone](assistant-calc-phone.png)
+![chat phone](assistant-chat-chat-phone.png)
+![rate limited phone](assistant-chat-rate-phone.png)
