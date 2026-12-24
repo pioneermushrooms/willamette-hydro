@@ -39,6 +39,7 @@ H.weather = require('../js/weather.js');
 H.poolFc = require('../js/poolfc.js');
 const IN = require('../js/schedule-inputs.js');
 const FC = require('../js/inflowfc.js');
+const DEC = require('./schedule-decisions.js');
 
 // ramps 'rules': each project's published ramping limits (js/ramps.js); ramp: cfs/hr where none is published.
 // tier 'auto': the mainstem tier follows the conservation-season designation (js/wateryear.js).
@@ -178,6 +179,8 @@ async function issue(stdout) {
   const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
     changesByDay: changesByDay(s), sources: sources(snap, inp) };
   writeIssue(doc, stdout);
+  // Decision log (data/schedule/decisions.json): what drove each release; earlier entries scored once 72 h have passed.
+  if (!stdout) { try { DEC.record('issue', s, inp, now, null); DEC.score(snap, H, now); } catch (e) { console.log('decision log: ' + e.message); } }
   // Today's file: the issue's first day.
   write({ date, issuedAt: doc.issuedAt, cfg: CFG, schedule: Object.assign({}, s, { issue: { date, revised: null, next } }), check: null, sources: doc.sources }, stdout);
   console.log('issued ' + date + ' (next ' + next + '): ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR ' + p.error : p.release24 + ' (' + (p.changes || []).length + ' changes)')).join(' · '));
@@ -250,8 +253,10 @@ async function check(stdout) {
     iss.revisions = (iss.revisions || []).concat([iss.revised]);
     iss.changesByDay = changesByDay(iss.schedule);
     writeIssue(iss, stdout);
+    if (!stdout) { try { DEC.record('revision', re, inp, now, codes); } catch (e) { console.log('decision log: ' + e.message); } }
     c.reissue = { date, day: dayName, codes, why: flag };
   }
+  if (!stdout) { try { DEC.score(snap, H, now); } catch (e) { console.log('decision log: ' + e.message); } }
   doc.check = c;
   write(doc, stdout);
   console.log('checked ' + date + ': ' + c.projects.map((p) => p.code + ' ' + p.action).join(' · ') + (codes.length ? ' — issue revised for ' + codes.join(', ') : ''));
