@@ -3852,7 +3852,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const nodes = {}; RV.features.forEach((f) => { nodes[f.properties.from] = 1; nodes[f.properties.to] = 1; });
   const ends = Object.keys(nodes).every((k) => /^c:/.test(k) ? RV.confluences.some((c) => c.id === k) : /^\d{8}$/.test(k) || D.projects.some((p) => p.code === k));
   check(placed && ends && D.projects.every((p) => nodes[p.code]) && /function geoFlow\(node, memo\)/.test(app) && /class="gm-river gm-q/.test(app) && /class="node gm-node /.test(app) && /statusOf\(e\)/.test(app) &&
-    /var GEO_KEY = 'wvhd:map2'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /embedChart\(box\.querySelector\('\[data-gm-chart\]'\), code\)/.test(ws.indexOf('function embedChart') >= 0 ? app : '') && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
+    /var GEO_KEY = 'wvhd:map2'/.test(app) && /\[\?&\]map=\(geo\|schematic\)/.test(app) && /function rainCard\(\) \{\n    var el = document\.querySelector\('\#ov-rain \[data-gm-chart\]'\)/.test(app) && /H\.views\.weather\.embedChart\(el, code\)/.test(app) && /function embedChart\(el, code\)/.test(ws) && /if \(geoOn\(\)\) geoDraw\(\);/.test(app),
     'overview geographic map (mockup, ?map=geo): every dam and gauge placed and drawn with its status like the schematic, rivers from data/geo/rivers.json (every end a dam, gauge or listed confluence; every dam on the network) sized and coloured by flow, drainages shaded by 72 h rain, the selected basin\'s rain chart below');
 }
 
@@ -3902,10 +3902,10 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const wyAt = bal.indexOf('wyCell() + \'</div>\'');
   check(/class="bal-row bal-grid' \+ \(H\.basinHas\('bpa'\) \? '' : ' no-bpa'\) \+ '">/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
     order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])) && wyAt > bal.indexOf('>BPA hydro<') && !/tdgCell\(\)/.test(bal) && !/Rain · next 24 h|Rain · past 24 h|function rainCol/.test(app) && />Runoff · 72 h<\/span>/.test(app) &&
-    /\.bal \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto;/.test(css) && /\.bal \.bal-grid \{ display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/.test(css) &&
-    /@media \(max-width: 1280px\) \{\n  \.bal \{ grid-template-columns: auto minmax\(0, 1fr\); \}/.test(css) && /\.bal \.bal-grid \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(css) &&
-    /\.bal \.bal-grid > \.bal-k:last-child \{ grid-column: 1 \/ -1;/.test(css) && !/\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5/.test(css),
-    'basin balance: one dense strip — header (state, n reporting), then equal cells in a row (inflow, release, net, storage, runoff 72 h, BPA hydro, water year), filling / drafting most at the end (below it under 1280 px); no rain cells (rain is on the rain chart and the board); 3 columns on a phone with the water year full width last');
+    /@media \(min-width: 1101px\), \(max-width: 760px\) \{\n  \.bal \.bal-grid \{ flex: 1 1 auto; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); grid-auto-rows: 1fr; \}/.test(css) &&
+    /\.bal \.bal-grid:not\(\.no-bpa\) > \.bal-k:last-child \{ grid-column: 1 \/ -1;/.test(css) && /@media \(min-width: 761px\) and \(max-width: 1100px\) \{[^@]*\.bal \.bal-grid \{ grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\); \}/.test(css) &&
+    !/\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5/.test(css),
+    'basin balance: header (state, n reporting), then the cells inflow, release, net, storage, runoff 72 h, BPA hydro, water year in a 3-column grid (beside the rain chart, and on a phone; water year full width last) or one strip between phone and desktop; filling / drafting most beneath; no rain cells (rain is on the rain chart and the board)');
   check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
     !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\[data-gm-tip\]'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
     /\.basin-top \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
@@ -4600,10 +4600,14 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(/sw\.className = 'map-seg'/.test(app) && /<button type="button" data-map="geo">Map<\/button><button type="button" data-map="schematic">Schematic<\/button>/.test(app) && /b\.setAttribute\('aria-pressed', String\(\(b\.getAttribute\('data-map'\) === 'geo'\) === on\)\)/.test(app) &&
     !/\.map-switch/.test(css) && /#ws-map \.ws-group-head h2 \{ margin-right: auto; \}/.test(css) && /\.map-seg button\[aria-pressed="true"\] \{ color: #000; background: var\(--amber\); \}/.test(css),
     'basin map: one compact Map | Schematic toggle at the right of the card header, the active side lit');
-  check(/\.top-row \{ display: flex; flex-direction: column; gap: 6px; \}/.test(css) && /\.top-row \.status-cards \{ display: flex; flex-wrap: wrap; gap: 6px; \}/.test(css) &&
-    /\.top-row \.sc \{ flex: 1 1 0; min-width: 220px; max-width: calc\(\(100% - 12px\) \/ 3\);/.test(css) && /\.top-row \.sc summary \{ grid-template-columns: 16px auto minmax\(0, 1fr\) 10px; gap: 7px; padding: 4px 10px;/.test(css) &&
-    /\.top-row \.sc \{ min-width: 0; max-width: none; flex-basis: 100%; \}/.test(css),
-    'overview top: wildfire / NWS / power as one row of slim chips (a third of the width at most; stacked full width on a phone), a click opens the card over the page');
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const og = idx.slice(idx.indexOf('<div class="ov-grid" id="ov-grid">'), idx.indexOf('<section class="basin-top" id="basin-top">'));
+  check(og.indexOf('<div class="top-row">') > 0 && og.indexOf('id="status-cards"') < og.indexOf('id="totals"') && og.indexOf('id="totals"') < og.indexOf('id="ov-rain"') && /<section class="panel ov-rain" id="ov-rain"[^>]*><div class="gm-chart" data-gm-chart>/.test(og) &&
+    !/data-gm-chart><\/div>/.test(app) && /if \(!on\) \{ if \(gm\) gm\.hidden = true; rainCard\(\); return; \}/.test(app) && /if \(geoOn\(\)\) geoDraw\(\); else rainCard\(\);/.test(app) &&
+    /@media \(min-width: 1101px\) \{\n  \.ov-grid \{ display: grid; grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\);[^}]*align-items: stretch; \}\n  \.ov-grid > \.basin-top \{ grid-column: 1 \/ -1; \}/.test(css) &&
+    /\.ov-grid > \.top-row, \.ov-grid > \.basin-top \{ display: contents; \}/.test(css) && /\.ov-grid \.status-cards \{ order: 1; \} \.ov-grid > \.ov-rain \{ order: 2; \} \.ov-grid \.totals \{ order: 3; \} \.ov-grid \.ws-board \{ order: 4; \} \.ov-grid \.ws-map-panel \{ order: 5; \}/.test(css) &&
+    /\.top-row \.status-cards \{ display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 19; \}/.test(css) && /\.top-row \.sc summary \{ grid-template-columns: 16px auto minmax\(0, 1fr\) 10px; gap: 7px; padding: 4px 10px;/.test(css),
+    'overview top: alerts as one-line chips stacked over the basin balance (left) beside the selected basin\'s rain chart (right, above the board, drawn with either map), then the map and the board; narrow: alerts, rain, balance, board, map');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

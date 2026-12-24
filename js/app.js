@@ -824,7 +824,7 @@
 
   // ---- Basin map, geographic (mockup, #/overview?map=geo): the schematic's dams and gauges and the rivers styled by
   // flow on real geography (data/geo/rivers.json, NHDPlus), the drainages above the dams shaded by 72 h rain underneath,
-  // and the selected basin's rain chart below (js/views/weather.js embedChart). Remembered; the heading button switches.
+  // (the selected basin's rain chart is its own card above the board: rainCard()). Remembered; the heading button switches.
   // The geographic map is the default; 'wvhd:map2' holds only a choice made with the switch (the old key held the default).
   var GEO_KEY = 'wvhd:map2', geo = { rivers: null, basins: null, models: null, loading: false };
   // Dam and gauge positions (lat, lon); labels: [dx, dy, anchor] where the default (right) would collide.
@@ -1112,9 +1112,16 @@
     // only when something changed: the minute refresh redraws the same map, and swapping it blinked and dropped hover
     if (mapEl && mapEl.__html !== svg + key) { mapEl.innerHTML = svg + key; mapEl.__html = svg + key; }
     geoTipRefresh();
-    var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || (H.basinId() === 'willamette' ? 'CGR' : H.projects[0].code);
+    rainCard();
+  }
+  // The selected basin's rain chart, top of the right column above the board (js/views/weather.js embedChart):
+  // the selected dam, else the last one shown. Drawn with either map; unchanged charts are left alone.
+  function rainCard() {
+    var el = document.querySelector('#ov-rain [data-gm-chart]'), p = byId[state.selectedId];
+    if (!el || !H.views || !H.views.weather || !H.views.weather.embedChart) return;
+    var code = p && p.kind === 'reservoir' ? p.code : geo.lastCode || (H.basinId() === 'willamette' ? 'CGR' : H.projects[0].code);
     geo.lastCode = code;
-    if (H.views && H.views.weather && H.views.weather.embedChart) H.views.weather.embedChart(box.querySelector('[data-gm-chart]'), code);
+    H.views.weather.embedChart(el, code);
   }
   // Marching ants along a river in its flow direction. Speed: where the flow sits between the segment's historical
   // low and high (log scale; data/geo/flowrange.json, else a generic 100–100,000 cfs): a crawl at the low, fast at the
@@ -1423,9 +1430,9 @@
     wrap.classList.toggle('geo', on);
     if (wrap.__scan == null) wrap.__scan = wrap.classList.contains('scan');
     wrap.classList.toggle('scan', !on && wrap.__scan);
-    if (!on) { if (gm) gm.hidden = true; return; }
+    if (!on) { if (gm) gm.hidden = true; rainCard(); return; }
     if (!gm) {
-      gm = document.createElement('div'); gm.id = 'geo-map'; gm.className = 'geo-map'; gm.innerHTML = '<div data-gm-map><p class="na">Loading map…</p></div><div class="gm-chart" data-gm-chart></div>'; wrap.appendChild(gm);
+      gm = document.createElement('div'); gm.id = 'geo-map'; gm.className = 'geo-map'; gm.innerHTML = '<div data-gm-map><p class="na">Loading map…</p></div>'; wrap.appendChild(gm);
       // tips: tap / click shows (or closes, on empty map); hover is sticky (geoTipMove); Esc or a click elsewhere closes
       gm.addEventListener('click', function (ev) {
         gt.px = ev.clientX; gt.py = ev.clientY; gt.lx = gt.px; gt.ly = gt.py;
@@ -1548,7 +1555,7 @@
       s += '</g>';
     });
     setHTML($('#map-nodes'), s);
-    if (geoOn()) geoDraw();
+    if (geoOn()) geoDraw(); else rainCard();
     if (focusId) { var n = document.querySelector('.node[data-id="' + focusId + '"]'); if (n) n.focus({ preventScroll: true }); }
   }
 
@@ -2718,7 +2725,7 @@
   function select(id, withChart, fromList) {
     if (!byId[id]) return;
     state.selectedId = id;
-    if (geoOn()) geoDraw();
+    if (geoOn()) geoDraw(); else rainCard();
     document.querySelectorAll('.node, .ws-row').forEach(function (n) {
       var on = n.getAttribute('data-id') === id;
       n.classList.toggle('selected', on);

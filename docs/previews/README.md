@@ -1048,11 +1048,17 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 ![before](dock2-before-desktop.png) ![after](dock2-after-desktop.png) ![before phone](dock2-before-phone.png) ![after phone](dock2-after-phone.png) ![trout](assistant-trout.png)
 
 ## Overview top (claude/ui-overview-top)
-- **Alerts as chips:** wildfire, NWS and power sit in one slim row (a third of the width each at most; stacked on a phone). A click opens the full card over the page, as before.
-- **Basin balance in one strip:** inflow, release, net, storage, runoff 72 h, BPA hydro and water year in one row, with filling / drafting most at the end (below the strip under 1280 px; 3 columns on a phone). The two rain cells are gone: rain is on the rain chart and in the board.
-- **Map and rain chart higher:** the top of the page shrank from about 370 px to 180 px on a desktop.
-- **Map | Schematic:** one small toggle at the right of the map header replaces the old button.
-- **% rain folded in:** the separate "% rain" panel showed how much of the basin lies below the snow level. It is now the grey top of each rain bar ("falls as snow"), with "next 72 h: X % falls as rain" in the rain panel.
-- **No flicker:** the map and the rain chart are rewritten only when their content changed. Over three 60 s refreshes: 11 → 0 DOM rewrites each, so a hover or pinned tooltip stays put.
+- **One top row on the page's two columns:**
+  - **Left:** the area alerts (wildfire, NWS, power) as one-line chips, and the basin balance as a compact 3-column grid: inflow, release, net / storage, runoff 72 h, BPA / water year, then filling / drafting most.
+  - **Right:** the selected basin's rain and atmospheric-river chart, at the board's width.
+  - The two cards end on the same line.
+- **Below:** the map (left) and the board (right) as before. The map card keeps its legend; the selected dam's rain line went with the chart.
+- **Rain chart with either map:** it follows the selected dam with the geographic map and with the schematic.
+- **Narrow screens and phones:** alerts, rain chart, basin balance, board, map. Between phone and desktop the balance is one strip of cells and the chips sit in a row.
+- **Chips:** a click opens the full card over the page.
+- **Rain cells gone:** the basin balance no longer has "Rain · next 24 h / past 24 h"; the rain chart and the board carry rain.
+- **Map | Schematic:** one small toggle at the right of the map header.
+- **% rain folded in:** the old "% rain" panel showed how much of the basin lies below the snow level. It is now the grey top of each rain bar ("falls as snow"), with "next 72 h: X % falls as rain" in the rain panel.
+- **No flicker:** the map and the rain chart are rewritten only when their content changed. Over three 60 s refreshes: 11 → 0 rewrites each, so a hover or pinned tooltip stays put.
 
-![before](overview-top-before-desktop.png) ![after](overview-top-after-desktop.png) ![1100 px](overview-top-after-1100.png) ![chip open](overview-top-chip-open-desktop.png) ![before phone](overview-top-before-phone.png) ![after phone](overview-top-after-phone.png)
+![before](overview-top-before-desktop.png) ![after](overview-top-after-desktop.png) ![before 1100 px](overview-top-before-1100.png) ![after 1100 px](overview-top-after-1100.png) ![chip open](overview-top-chip-open-desktop.png) ![before phone](overview-top-before-phone.png) ![after phone](overview-top-after-phone.png)

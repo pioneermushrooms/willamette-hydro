@@ -3047,46 +3047,67 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 /* rain chart: the part of each hour's bar that falls as snow (above the snow level), in place of the old % rain panel */
 .wx-bar-snow { fill: #c3ccd1; opacity: 0.85; } .k-snowbar { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; background: #c3ccd1; }
 
-/* Overview top, compact: the area alerts as one row of chips (click opens the card over the page), then the basin
-   balance as one dense strip of equal cells, so the map, rain chart and board start high on the page */
+/* Overview top: one row of two cards on the page's two columns. Left: the area alerts as a short list of one-line
+   chips (a click opens the card over the page) and the basin balance as a compact grid; right: the selected basin's
+   rain chart, above the board. Below: the map and the board. Narrow screens: alerts, rain, balance, board, map. */
+.ov-grid { display: flex; flex-direction: column; gap: var(--gap); }
 .top-row { display: flex; flex-direction: column; gap: 6px; }
-.top-row .status-cards { display: flex; flex-wrap: wrap; gap: 6px; }
-.top-row .sc { flex: 1 1 0; min-width: 220px; max-width: calc((100% - 12px) / 3); display: block; border-left-width: 3px; }
+.top-row .status-cards { display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 19; }
+.top-row .sc { flex: none; min-width: 0; max-width: none; display: block; border-left-width: 3px; }
 .top-row .sc summary { grid-template-columns: 16px auto minmax(0, 1fr) 10px; gap: 7px; padding: 4px 10px; min-height: 0; }
 .top-row .sc-ic { width: 16px; height: 16px; }
 .top-row .sc-t { font-size: 9.5px; }
 .top-row .sc-s { font-size: 12px; }
 .top-row .sc-chev { width: 6px; height: 6px; border-width: 1.5px; }
-.bal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; column-gap: 0; row-gap: 0; padding: 0 0 0 12px; height: auto; }
-.bal-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px 14px 6px 0; border-right: 1px solid #1e2226; }
-.bal-head .bal-n { margin-left: 0; }
-.bal .bal-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0; border: 0; }
-.bal .bal-grid > .bal-k { padding: 6px 12px; border-left: 1px solid #1e2226; gap: 1px; justify-content: center; }
-.bal .bal-grid > .bal-k:first-child { border-left: 0; }
+.ov-rain { min-width: 0; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; }
+.ov-rain .gm-chart { margin-top: 0; }
+.bal { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; padding: 0 12px; height: auto; }
+.bal-head { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #1e2226; }
+.bal-head .bal-n { margin-left: auto; }
+.bal .bal-grid { display: grid; gap: 0; border: 0; }
+.bal .bal-grid > .bal-k { padding: 6px 10px; border-left: 1px solid #1e2226; gap: 1px; justify-content: center; }
 .bal .bal-grid .bal-v b, .bal-wy .wy-v { font-size: 18px; }
 .bal .bal-grid .bal-s { font-size: 11px; }
 .bal-runoff .bal-s.bal-ro { font-size: 12.5px; padding-top: 0; } .bal-runoff .bal-s.bal-ro b { font-size: 15px; }
-.bal .bal-movers { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 4px; padding: 6px 12px; border-top: 0; border-left: 1px solid #1e2226; }
+.bal .bal-movers { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; padding: 5px 0; border-top: 1px solid #1e2226; border-left: 0; }
 .bal .bal-movers .bal-chip { height: 20px; }
-@media (max-width: 1280px) {
-  .bal { grid-template-columns: auto minmax(0, 1fr); }
-  .bal .bal-movers { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; border-left: 0; border-top: 1px solid #1e2226; padding: 5px 0; }
-}
-@media (max-width: 760px) {
-  .top-row .sc { min-width: 0; max-width: none; flex-basis: 100%; }
-  .bal { grid-template-columns: minmax(0, 1fr); padding: 0 10px; }
-  .bal-head { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid #1e2226; padding: 6px 0; }
-  .bal-head .bal-n { margin-left: auto; }
-  .bal .bal-grid { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bal .bal-grid > .bal-k { padding: 5px 8px; border-bottom: 1px solid #1e2226; }
+/* basin balance as a 3-column grid (beside the rain chart, and on a phone); the last cell (water year) full width */
+@media (min-width: 1101px), (max-width: 760px) {
+  .bal .bal-grid { flex: 1 1 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .bal .bal-grid > .bal-k { border-bottom: 1px solid #1e2226; }
   .bal .bal-grid > .bal-k:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
-  .bal .bal-grid > .bal-k:last-child { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-bottom: 0; }
-  .bal .bal-movers { grid-column: auto; }
-  .bal .bal-grid > .bal-wy:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; }
+  .bal .bal-grid:not(.no-bpa) > .bal-k:last-child { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-bottom: 0; }
+  .bal .bal-grid:not(.no-bpa) > .bal-wy:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-content: center; align-items: center; }
   .bal .bal-grid > .bal-wy:last-child > .bal-l { grid-column: 1; grid-row: 1; }
   .bal .bal-grid > .bal-wy:last-child > .bal-v { grid-column: 1; grid-row: 2; }
   .bal .bal-grid > .bal-wy:last-child > .bal-s { grid-column: 2; grid-row: 1; }
   .bal .bal-grid > .bal-wy:last-child > .bal-s + .bal-s { grid-row: 2; }
+  .bal .bal-grid.no-bpa > .bal-k:nth-last-child(-n + 3) { border-bottom: 0; }
+}
+@media (min-width: 1101px) {
+  .ov-grid { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.6fr); column-gap: var(--gap); row-gap: var(--gap); align-items: stretch; }
+  .ov-grid > .basin-top { grid-column: 1 / -1; }
+  .top-row .totals { flex: 1 1 auto; display: flex; }
+  .top-row .totals > .bal { flex: 1 1 auto; }
+}
+/* narrow: one column in reading order; between phone and desktop the balance is one strip of cells */
+@media (max-width: 1100px) {
+  .ov-grid > .top-row, .ov-grid > .basin-top { display: contents; }
+  .ov-grid .status-cards { order: 1; } .ov-grid > .ov-rain { order: 2; } .ov-grid .totals { order: 3; } .ov-grid .ws-board { order: 4; } .ov-grid .ws-map-panel { order: 5; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .top-row .status-cards { flex-direction: row; }
+  .top-row .sc { flex: 1 1 0; max-width: calc((100% - 12px) / 3); }
+  .bal { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 0 0 0 12px; }
+  .bal-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px 14px 6px 0; border-bottom: 0; border-right: 1px solid #1e2226; }
+  .bal-head .bal-n { margin-left: 0; }
+  .bal .bal-grid { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .bal .bal-grid > .bal-k:first-child { border-left: 0; }
+  .bal .bal-movers { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .bal .bal-grid > .bal-k { padding: 5px 8px; }
   .bal .bal-grid .bal-v b, .bal-wy .wy-v { font-size: 16px; }
   .bal-runoff .bal-s.bal-ro { font-size: 11.5px; } .bal-runoff .bal-s.bal-ro b { font-size: 13px; }
+  .ov-rain { padding: 6px 6px; }
 }
