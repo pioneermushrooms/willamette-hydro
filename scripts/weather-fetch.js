@@ -160,11 +160,11 @@ async function models() {
       precip: new Array(HOURS).fill(null).map((_, k) => r2(mean(ms.map((m) => per[m].p[k])))),
       // freezing level, ft (median of the models that give it)
       freezingFt: new Array(HOURS).fill(null).map((_, k) => r0(median(ms.map((m) => per[m].fz && per[m].fz[k] != null ? per[m].fz[k] : null)))),
-      models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), t240: tot(m, 240), t384: tot(m, HOURS), hours: per[m].hours, endHour: lastHour(per[m].p) }; return o; }, {}),
+      models: ms.reduce((o, m) => { o[m] = { label: MODEL_LABEL[m], t24: tot(m, 24), t72: tot(m, 72), t168: tot(m, 168), t240: tot(m, 240), t336: tot(m, 336), hours: per[m].hours, endHour: lastHour(per[m].p) }; return o; }, {}),
       agree72: agreement(ms.map((m) => tot(m, 72))), agree24: agreement(ms.map((m) => tot(m, 24)))
     };
     // headline totals: the median of the models' own totals
-    basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168)))); basins[c].t240 = r2(median(ms.map((m) => tot(m, 240)))); basins[c].t384 = r2(median(ms.map((m) => tot(m, HOURS))));
+    basins[c].t24 = r2(median(ms.map((m) => tot(m, 24)))); basins[c].t72 = r2(median(ms.map((m) => tot(m, 72)))); basins[c].t168 = r2(median(ms.map((m) => tot(m, 168)))); basins[c].t240 = r2(median(ms.map((m) => tot(m, 240)))); basins[c].t336 = r2(median(ms.map((m) => tot(m, 336))));
     // per-model 6-h blocks (UTC-aligned) for like-for-like comparisons with earlier runs (forecast-archive/models.json)
     const bk = {}; let bstart = null;
     ms.forEach((m) => { const b = blocksOf(per[m].p, t0); bstart = b.start; bk[m] = b.v; });
@@ -172,7 +172,7 @@ async function models() {
   });
   const latestRun = latestOf(runs);
   const modelEnds = {}; MODELS.forEach((m) => { const e = Object.values(basins).map((b) => b.models[m] && b.models[m].endHour).filter((x) => x != null); modelEnds[m] = e.length ? Math.max.apply(null, e) : null; });
-  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, modelEnds, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168 / t240 / t384: median of the models\' totals (in; a model counts only for windows it covers); modelEnds / models[m].endHour: the last hour (from t0) a model has rain for — each model runs to its own horizon and its later hours are null, so precip beyond ~10 days is the mean of the long-range models only; freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
+  write('models.json', { generated: new Date().toISOString(), t0, hours: HOURS, modelEnds, runs, latestRun, note: 'runs: each model\'s run (init / available, ms) from Open-Meteo model metadata; latestRun: the newest init; blocks: per-model 6-h totals (UTC 00/06/12/18) for like-for-like comparisons; precip: in per hour (mean of the models, basin mean); t24 / t72 / t168 / t240 / t336: median of the models\' totals (in; a model counts only for windows it covers); modelEnds / models[m].endHour: the last hour (from t0) a model has rain for — each model runs to its own horizon and its later hours are null, so precip beyond ~10 days is the mean of the long-range models only; freezingFt: ft (median of the models that give it); models: each model\'s totals (in); agree: spread of the models\' totals relative to their median (agree ≤ 0.5, differ ≤ 1, split > 1; dry below 0.1 in).', modelLabels: MODEL_LABEL, basins });
   if (!BAS.id) archiveModels(basins, t0, latestRun);   // the forecast archive is the Willamette's only
 }
 
@@ -228,11 +228,11 @@ async function ensemble() {
     basins[c] = {
       members: M.length,
       cum: { p10: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.1))) : null, p50: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.5))) : null, p90: cum.length ? new Array(HOURS).fill(null).map((_, k) => r2(qAt(cum, k, 0.9))) : null },
-      t24: tot(24), t72: tot(72), t168: tot(168), t240: tot(240), t384: tot(HOURS),
+      t24: tot(24), t72: tot(72), t168: tot(168), t240: tot(240), t336: tot(336),
       freezingFt: fz[c].length >= 5 ? { p10: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.1))), p50: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.5))), p90: new Array(HOURS).fill(null).map((_, k) => r0(qAt(fz[c], k, 0.9))) } : null
     };
   });
-  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun: latestOf(runs), ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m], endHour: ensEnd[m] || null }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168/t240/t384: percentiles of the totals over the members that cover the window, and the share ≥ 1 in; ensembles[m].endHour: where that ensemble ends (members past it drop out of later hours); freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
+  write('ensemble.json', { generated: new Date().toISOString(), t0, hours: HOURS, runs, latestRun: latestOf(runs), ensembles: Object.keys(used).reduce((o, m) => { o[m] = { label: ENS_LABEL[m], members: used[m], endHour: ensEnd[m] || null }; return o; }, {}), note: 'All members pooled. cum: cumulative basin precipitation (in) from t0, percentiles hour by hour; t24/t72/t168/t240/t336: percentiles of the totals over the members that cover the window, and the share ≥ 1 in; ensembles[m].endHour: where that ensemble ends (members past it drop out of later hours); freezingFt: ft (null: the ensembles return no freezing level; use models.json).', basins });
 }
 
 async function ar() {
@@ -243,7 +243,7 @@ async function ar() {
   // GEFS members: the share at or above 250 per 6 h
   let share = null;
   try {
-    const e = await get(ENS + '?' + q + '&models=ncep_gefs025'), eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
+    const e = await get(ENS + '?' + q.replace('forecast_days=16', 'forecast_days=10') + '&models=ncep_gefs025'),   // GEFS 0.25° runs 10 days eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
     const EU = e.hourly_units, mem = ks.map((k) => { const sfx = k.replace('total_column_integrated_water_vapour', ''), iwv = fromNowIn(eh, k, t0, 'kg/m²', EU), sp = fromNowIn(eh, 'wind_speed_850hPa' + sfx, t0, 'm/s', EU), dr = fromNow(eh, 'wind_direction_850hPa' + sfx, t0); return iwv && sp && dr ? iwv.map((v, i) => ivtProxy(v, sp[i], dr[i])) : null; }).filter(Boolean);
     if (mem.length >= 5) share = { members: mem.length, byHour: new Array(HOURS).fill(null).map((_, k) => r2(mem.filter((s) => s[k] != null && s[k] >= 250).length / mem.length)) };
   } catch (err) { console.log('GEFS AR proxy failed', err.message); }
