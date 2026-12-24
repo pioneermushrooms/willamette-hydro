@@ -862,7 +862,7 @@
   // Names for the headwater-only rivers (positions from data/geo/rivers.json labels).
   var GEO_HWNAME = { blue: 'BLUE R.', breit: 'BREITENBUSH', quartz: 'QUARTZVILLE CR.' };
   // River names: [label, lat, lon, angle°]
-  var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.80, -122.56, 37], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
+  var GEO_RNAME = [['WILLAMETTE', 44.43, -123.29, -78], ['MIDDLE FORK', 43.79, -122.535, 38], ['COAST FORK', 43.86, -123.06, -76], ['McKENZIE', 44.165, -122.86, -4], ['LONG TOM', 44.20, -123.35, -70],
     ['N. SANTIAM', 44.825, -122.50, -4], ['S. SANTIAM', 44.50, -122.87, 52], ['SANTIAM', 44.735, -123.10, -30], ['ROW R.', 43.745, -122.99, -20], ['FALL CR.', 43.985, -122.72, -15], ['S.F. McK.', 44.00, -122.27, -80], ['M. SANTIAM', 44.475, -122.40, -15]];
   var GEO_RIVER = { mf: 'MIDDLE FORK', cf: 'COAST FORK', mck: 'McKENZIE', lt: 'LONG TOM', nsan: 'N. SANTIAM', ssan: 'S. SANTIAM', main: 'WILLAMETTE', san: 'SANTIAM', row: 'ROW R.', fall: 'FALL CR.', sfmck: 'S.F. McKENZIE', blue: 'BLUE R.', msan: 'M. SANTIAM' };
   // Another basin's labels and extra gauges (js/basin-ui.js); positions fall back to each gauge's lat / lon.
@@ -979,6 +979,45 @@
     if (wsum) basins.ALL = { precip: [], t24: a24 / wsum, t72: a72 / wsum };
     return { t0: t0, basins: basins, live: true };
   };
+  // ---- Reservoirs on the geographic map (data/geo/lakes.json, data/<basin>/geo/lakes.json: one water polygon per
+  // project, properties.code): water over the drainage shading, deeper blue the fuller the conservation pool, a halo
+  // in the dam's status colour, % full beside the dam's code; hover: pool, target, % full.
+  var GEO_LAKE = [[0, '#1d3c55'], [25, '#1f5378'], [50, '#2470a0'], [75, '#2f8fc6'], [100, '#4fb6ea']];
+  function geoLakeFill(pct) {
+    if (pct == null) return '#2a4559';
+    for (var i = GEO_LAKE.length - 1; i >= 0; i--) if (pct >= GEO_LAKE[i][0]) return GEO_LAKE[i][1];
+    return GEO_LAKE[0][1];
+  }
+  function geoLakeNow(p) {
+    var d = projData(p), el = d && H.latest(poolOf(d)), st = d && H.latest(d.stor), pf = p.cons && st ? H.percentFull(p, st.v) : null, gv = d && govTarget(p);
+    return { el: el, pf: pf, gv: gv, dev: el && gv ? el.v - gv.v : null };
+  }
+  // % of conservation storage for a dam that has a lake on the map (its label carries it), else null
+  function geoLakePct(p) {
+    if (!geo.lakes || !geo.lakes.features || !geo.lakes.features.some(function (f) { return f.properties && f.properties.code === p.code; })) return null;
+    var L = geoLakeNow(p);
+    return L.pf ? (L.pf.below ? 0 : L.pf.clamped) : null;
+  }
+  function geoLakes(P, f1, tips) {
+    if (!geo.lakes || !geo.lakes.features) return '';
+    var out = '';
+    geo.lakes.features.forEach(function (f) {
+      var c = f.properties && f.properties.code, p = H.projects.filter(function (x) { return x.code === c; })[0];
+      if (!p) return;
+      var polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates, d = '';
+      polys.forEach(function (rings) { rings.forEach(function (r) {
+        d += 'M' + r.map(function (c2) { var a = P(c2[0], c2[1]); return f1(a[0]) + ' ' + f1(a[1]); }).join('L') + 'Z';
+      }); });
+      var L = geoLakeNow(p), pct = L.pf ? (L.pf.below ? 0 : L.pf.clamped) : null, st = statusOf(p), k = 'l:' + c;
+      tips[k] = { title: (f.properties.name || p.name + ' Lake'), lines: [
+        L.el ? 'Pool ' + fmt(L.el.v, 1) + ' ft' : 'Pool —'].concat(L.gv ? [(L.gv.kind === 'rule' ? 'Rule curve' : L.gv.label.charAt(0).toUpperCase() + L.gv.label.slice(1)) + ' ' + fmt(L.gv.v, 1) + ' ft' + (L.dev != null ? ' · ' + signed(L.dev, 1) + ' ft' : '')] : []).concat([
+        L.pf ? (L.pf.below ? 'Below the conservation pool' : fmt(L.pf.clamped, 0) + ' % of conservation storage') : p.noStorage ? 'Re-regulating pool (no conservation storage)' : '% full —']) };
+      // a reservoir is only a few px wide here: a halo in the dam's status colour, then the water drawn fat in its own colour
+      var col = geoLakeFill(pct);
+      out += '<path class="gm-lake-halo lk-' + st.level + '" d="' + d + '"/><path class="gm-lake" fill-rule="evenodd" data-gm-tip="' + k + '" data-gm-hot="' + k + '" style="fill:' + col + ';stroke:' + col + '" d="' + d + '"/>';
+    });
+    return out;
+  }
   function geoDraw() {
     var box = document.getElementById('geo-map');
     if (!box || box.hidden || !geo.rivers) return;
@@ -1058,7 +1097,7 @@
       rhit += '<path class="gm-rhit" data-gm-tip="' + rk + '" d="' + d + '" stroke-width="' + Math.max(7, w + 5).toFixed(1) + '"/>';
     });
     // river names at fixed spots beside the lines (as on the schematic)
-    s += rhit + alabs;
+    s += rhit + geoLakes(P, f1, tips) + alabs;
     GEO_RNAME.forEach(function (r) { var a = P(r[2], r[1]); s += '<text class="gm-rname" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ') rotate(' + r[3] + ')" text-anchor="middle">' + r[0] + '</text>'; });
     Object.keys(GEO_DS).forEach(function (k) {
       var g = GEO_DS[k], a = P(g[2], g[1]), q = geo.ds && geo.ds[k], o = PL.at[k] || [6, 3, 'start'];
@@ -1080,11 +1119,12 @@
         '" aria-label="' + esc((dam ? 'Dam: ' : 'USGS gauge: ') + e.name + ', ' + st.label.toLowerCase()) + '" transform="translate(' + f1(a[0]) + ' ' + f1(a[1]) + ')">' +
         '<circle class="hit" r="11"/>' + (NL.lv ? '<circle class="gm-lvring lv' + NL.lv + '" r="' + (dam ? 9 : 7.5) + '"/>' : '') + '<circle class="halo ' + st.level + '" r="' + (dam ? 6 : 5) + '"/>' + (dam ? '<rect class="body" x="-5" y="-3.5" width="10" height="7" rx="1.2"/>' : '<circle class="body" r="4.2"/>') +
         '<circle class="core ' + st.level + '" r="' + (dam ? 2.6 : 2.1) + '"/><circle class="ring" r="' + (dam ? 10 : 8) + '"/>' +
-        '<text class="node-label ' + (dam ? 'gm-label' : 'gm-gname') + '" x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="' + lb[2] + '">' + esc(dam ? e.code : geoGName(e)) + '</text></g>';
+        '<text class="node-label ' + (dam ? 'gm-label' : 'gm-gname') + '" x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="' + lb[2] + '">' + esc(dam ? e.code : geoGName(e)) + (dam && geoLakePct(e) != null ? '<tspan class="gm-lakep" dx="2.5">' + fmt(geoLakePct(e), 0) + '%</tspan>' : '') + '</text></g>';
     });
     var key = '<div class="gm-key"><span>72 h rain</span>' + GEO_SCALE.map(function (g, i) { return '<i style="background:' + g[1] + '"></i>' + (i === 0 ? '&lt;0.1' : i === GEO_SCALE.length - 1 ? '3+' : GEO_SCALE[i - 1][0] + '–' + g[0]) ; }).join('') +
       '<span class="gm-ksep">rivers by flow, cfs</span><b class="gm-kq gm-q1"></b>&lt;1k <b class="gm-kq gm-q2"></b>1–3k <b class="gm-kq gm-q3"></b>3–8k <b class="gm-kq gm-q4"></b>8k+' +
-      '<span class="gm-ksep">warning</span><b class="gm-kl lv1"></b>action <b class="gm-kl lv2"></b>minor <b class="gm-kl lv3"></b>moderate <b class="gm-kl lv4"></b>major</div>';
+      '<span class="gm-ksep">warning</span><b class="gm-kl lv1"></b>action <b class="gm-kl lv2"></b>minor <b class="gm-kl lv3"></b>moderate <b class="gm-kl lv4"></b>major' +
+      (geo.lakes ? '<span class="gm-ksep">lakes, % of conservation storage</span>' + GEO_LAKE.map(function (g, i) { return '<i style="background:' + g[1] + '"></i>' + (i === GEO_LAKE.length - 1 ? '100' : i ? g[0] : '0'); }).join(' ') : '') + '</div>';
     var svg = '<svg class="gm-svg" viewBox="0 0 ' + W + ' ' + Hh + '" role="group" aria-label="Basin map on real geography. Select a dam or gauge.">' + s + '</svg>';
     var mapEl = box.querySelector('[data-gm-map]');
     if (mapEl) mapEl.innerHTML = svg + key;
@@ -1345,7 +1385,7 @@
     all.forEach(function (e) {
       var k = geoKey(e), n = NP[k]; if (!n) return;
       var a = [n[0], n[1]], r = e.kind === 'reservoir' ? 7 : 6; boxes.push([a[0] - r, a[1] - r, a[0] + r, a[1] + r]);
-      if (e.kind === 'reservoir') dams.push({ k: k, a: a, w: e.code.length * 5.9, r: 8, pref: GEO_LBL[k] });
+      if (e.kind === 'reservoir') dams.push({ k: k, a: a, w: e.code.length * 5.9 + (geoLakePct(e) != null ? 20 : 0), r: 8, pref: GEO_LBL[k] });
       else items.push({ k: k, a: a, w: geoGName(e).length * 4.6, r: 7 });
     });
     items = dams.concat(items);
@@ -1419,8 +1459,8 @@
       geo.loading = true;
       var get = function (u) { return H.http.fetchJson(u, {}, 15000, 1).then(null, function () { return null; }); };
       var GD = H.basinDir() + 'geo/';   // this basin's files (js/basin-ui.js); another basin may add its outline (basin.json)
-      Promise.all([get(GD + 'rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get(GD + 'headwaters.json'), get(GD + 'tributaries.json'), get(GD + 'gauges.json'), get(GD + 'flowrange.json'), get(GD + 'basin-areas.json'), H.basinId() === 'willamette' ? null : get(GD + 'basin.json')]).then(function (r) {
-        geo.rivers = r[0]; geo.basins = r[1] || r[8];
+      Promise.all([get(GD + 'rivers.json'), H.weather.pageData('project-basins'), H.weather.pageData('models'), get(GD + 'headwaters.json'), get(GD + 'tributaries.json'), get(GD + 'gauges.json'), get(GD + 'flowrange.json'), get(GD + 'basin-areas.json'), H.basinId() === 'willamette' ? null : get(GD + 'basin.json'), get(GD + 'lakes.json')]).then(function (r) {
+        geo.rivers = r[0]; geo.basins = r[1] || r[8]; geo.lakes = r[9];
         // another basin's plain river lines (no from / to): cut at the dams and gauges in geoDraw; its outline shaded by
         // the basin-wide rain
         if (r[0] && r[0].features && r[0].features.length && !r[0].features[0].properties.from) { geo.raw = r[0]; geo.rawPlaced = -1; }

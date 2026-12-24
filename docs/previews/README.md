@@ -992,3 +992,17 @@ Hidden for the Rogue: Schedule, Scorecard and Fish; TDG; BPA; the NWS-alert and 
 ![overview phone](rogue-overview-phone.png)
 ![map desktop](rogue-map-desktop.png)
 ![map phone](rogue-map-phone.png)
+
+## Reservoirs on the geographic map (claude/ui-geomap-lakes)
+Each reservoir is drawn as water over the drainage shading, in both basins.
+- **Colour:** deeper blue the fuller its conservation pool (key: lakes, % of conservation storage).
+- **Halo:** the dam's status colour (amber when off its rule curve or governing target).
+- **Label:** % full beside the dam's code ("HCR 77%").
+- **Hover:** pool, governing target and the difference, % of conservation storage (or "below the conservation pool").
+
+The outlines are real: `data/geo/lakes.json` / `data/rogue/geo/lakes.json` (USGS NHD waterbodies at their mapped pool, from claude/data-lakes). Pool readings are mocked, with a few raised to show the colour range.
+
+![Willamette desktop](lakes-willamette-desktop.png)
+![Willamette phone](lakes-willamette-phone.png)
+![lake tooltip](lakes-tip-desktop.png)
+![Rogue desktop](lakes-rogue-desktop.png)
