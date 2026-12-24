@@ -56,13 +56,15 @@ async function main() {
   try { usgs = H.parseUsgs(await H.usgsFetch({ sites: B.stations.map((s) => s.site), codes: ['00060', '00065'], period: 'PT6H' }, 45000)); } catch (e) { console.log('warning: usgs', e.message); }
   const cp = rd(path.join(dir, 'forecast', 'controlpoints.json')), thresholds = {};
   Object.keys((cp && cp.points) || {}).forEach((site) => { const t = cp.points[site].thresholds; if (t) thresholds[site] = t; });
+  // Rain: Open-Meteo (3 tries), once more after 20 s; still nothing -> the previous file's block is kept (G.keepRain).
   let rain = {};
-  try {
-    const pts = [].concat.apply([], Object.keys(B.rain).map((c) => B.rain[c].pts));
-    const om = await H.http.fetchJson('https://api.open-meteo.com/v1/forecast?latitude=' + pts.map((p) => p[0]).join(',') + '&longitude=' + pts.map((p) => p[1]).join(',') +
-      '&hourly=precipitation&precipitation_unit=inch&forecast_days=4&timezone=GMT', {}, 30000, 3);
-    rain = rainNext(B.rain, om, Math.floor(now / HOUR) * HOUR);
-  } catch (e) { console.log('warning: rain', e.message); }
+  const pts = [].concat.apply([], Object.keys(B.rain).map((c) => B.rain[c].pts));
+  const rainUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + pts.map((p) => p[0]).join(',') + '&longitude=' + pts.map((p) => p[1]).join(',') +
+    '&hourly=precipitation&precipitation_unit=inch&forecast_days=4&timezone=GMT';
+  for (let k = 0; k < 2 && !Object.keys(rain).length; k++) {
+    if (k) await new Promise((r) => setTimeout(r, 20000));
+    try { rain = rainNext(B.rain, await H.http.fetchJson(rainUrl, {}, 30000, 3), Math.floor(now / HOUR) * HOUR); } catch (e) { console.log('warning: rain' + (k ? ' (retry)' : ''), e.message); }
+  }
   let nws = [];
   try {
     const j = await H.http.fetchJson('https://api.weather.gov/alerts/active?area=OR', { headers: { Accept: 'application/geo+json' } }, 30000, 2);
@@ -73,9 +75,12 @@ async function main() {
   const g = G.build({ ratings, now, projects: B.projects, stations: B.stations, inputs, usgs, thresholds, flowrange: null, targets, muted: {},
     basins: {}, basinRain: () => null, state: {}, sent: [], prev: null, sched: null, wetdry: rd(path.join(dir, 'wetdry', 'latest.json')),
     extra: [], gaugeOrder: order, nws, areaRe: AREAS[id] });
-  g.rain = {}; Object.keys(rain).forEach((c) => { g.rain[B.rain[c].name] = { next24: rain[c].next24, next72: rain[c].next72 }; });
+  const fresh = {}; Object.keys(rain).forEach((c) => { fresh[B.rain[c].name] = { next24: rain[c].next24, next72: rain[c].next72 }; });
+  const prev = rd(file), kr = G.keepRain(fresh, prev, now);
+  if (!Object.keys(fresh).length) console.log('warning: rain missing; ' + (Object.keys(kr.rain).length ? 'kept the previous block from ' + kr.rainAt : 'no previous block'));
+  g.rain = kr.rain; g.rainAt = kr.rainAt;
   g.basin = id;
-  const prev = rd(file), out = JSON.stringify(g);
+  const out = JSON.stringify(g);
   console.log(id + ' glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));
   if (!G.same(g, prev)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, out + '\n'); }
 }

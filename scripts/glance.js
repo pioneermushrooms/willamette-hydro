@@ -8,7 +8,9 @@
  *              inflow 2015–, data/geo/flowrange.json p50), t (ISO reading time), muted (every alert off) }] × 13
  *   gauges     [{ id, name, cfs, stageFt, level (none | action | minor | moderate | major: NWS stage thresholds;
  *              p99: flow above its 1-in-100-days level), t }]: the board gauges + Salem, Albany, Jefferson, Mehama
- *   rain       { basin: { next24, next72 } } in inches (Open-Meteo, area-weighted)
+ *   rain       { basin: { next24, next72 } } in inches (Open-Meteo, area-weighted); when this run's rain fetch failed, the
+ *              previous file's rain block is kept (never an empty one)
+ *   rainAt     ISO hour the rain block is from (this run's hour, or the kept block's own time); null when there is none
  *   alerts     { active (alerts now in effect), latest: [{ title, at }] up to 5, newest first }
  *   schedule   today's (Pacific) issued release changes [{ code, from, to (cfs), at (ISO) }]
  *   nws        active NWS alerts for the basin (js/hazards.js): every wind product and every warning, most severe then
@@ -102,14 +104,22 @@ function build(o) {
     if (t) times.push(t);
     return { id: site, name, cfs: q ? r0(q.v) : null, stageFt: h ? r2(h.v) : null, level: q || h ? level : null, t: t ? iso(t) : null };
   });
-  const rain = {};
-  Object.keys(o.basins || {}).forEach((b) => { const x = o.basinRain(o.basins[b]); if (x) rain[b] = { next24: r1(x.next24), next72: r1(x.next72) }; });
+  const fresh = {};
+  Object.keys(o.basins || {}).forEach((b) => { const x = o.basinRain(o.basins[b]); if (x) fresh[b] = { next24: r1(x.next24), next72: r1(x.next72) }; });
+  const kr = keepRain(fresh, o.prev, o.now), rain = kr.rain;
   const now = iso(o.now), prev = (o.prev && o.prev.alerts && o.prev.alerts.latest) || [];
   const latest = (o.sent || []).filter((m) => m.key !== 'brief').map((m) => ({ title: m.title, at: now })).concat(prev).slice(0, 5);
   const today = pacDay(o.now), schedule = [];
   ((o.sched && o.sched.projects) || []).forEach((p) => (p.changes || []).forEach((c) => { if (pacDay(c.from) === today) schedule.push({ code: p.code, from: r0(c.q0), to: r0(c.q1), at: iso(c.from) }); }));
   schedule.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws, o.areaRe), wetdry: wetdryBrief(o.wetdry) };
+  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, rainAt: kr.rainAt, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws, o.areaRe), wetdry: wetdryBrief(o.wetdry) };
+}
+// This run's rain block, or (when it is empty: the weather fetch failed) the previous file's, with the time it is from:
+// { rain, rainAt }. A fresh block is stamped with the run's hour, so the file does not change every run for it. Pure.
+function keepRain(fresh, prev, now) {
+  if (fresh && Object.keys(fresh).length) return { rain: fresh, rainAt: new Date(Math.floor(now / 3600e3) * 3600e3).toISOString() };
+  if (prev && prev.rain && Object.keys(prev.rain).length) return { rain: prev.rain, rainAt: prev.rainAt || prev.generated || null };
+  return { rain: {}, rainAt: null };
 }
 // data/wetdry/latest.json -> the compact basin-wide verdict for the widget. Pure.
 function wetdryBrief(w) {
@@ -126,4 +136,4 @@ function same(a, b) {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList, wetdryBrief };
+module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList, wetdryBrief, keepRain };

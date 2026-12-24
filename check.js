@@ -3162,7 +3162,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   if (fs.existsSync(path.join(RD, 'glance.json'))) {
     const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
     const wd = JSON.parse(fs.readFileSync(path.join(RD, 'wetdry', 'latest.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'rivers.json'), 'utf8')), bs = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'basin.json'), 'utf8'));
-    check(Object.keys(g).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
+    check(Object.keys(g).filter((k) => k !== 'rainAt').join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && Object.keys(g.rain).length === 3 && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
       Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
       Object.keys(c.points).length === 9 && c.points['14361500'].thresholds && c.points['14361500'].thresholds.minor.stage === 20 && wd.subs.map((x) => x.code).join() === 'UPR,APP,MID' && wd.basin.name === 'Rogue above Grants Pass' &&
       bs.features[0].geometry.coordinates[0].length > 50,
@@ -3237,6 +3237,16 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'forecast log: verify.json per basin — rain per area by lead, NWRFC inflow for the 11 storage dams, NWPS flow per control point');
 }
 
+// ---- Glance rain kept when a weather fetch fails (scripts/glance.js keepRain, scripts/basin-glance.js) ----
+{
+  const G = require('./scripts/glance.js'), t = Date.UTC(2026, 11, 24, 4, 5), bg = fs.readFileSync(path.join(__dirname, 'scripts', 'basin-glance.js'), 'utf8');
+  const fresh = G.keepRain({ McKenzie: { next24: 0.4, next72: 1.2 } }, null, t), prev = { generated: '2026-12-24T03:50:00.000Z', rain: { McKenzie: { next24: 0.5, next72: 1.1 } }, rainAt: '2026-12-24T03:00:00.000Z' };
+  const kept = G.keepRain({}, prev, t), old = G.keepRain({}, { generated: '2026-12-24T03:50:00.000Z', rain: { X: { next24: 0, next72: 0 } } }, t), none = G.keepRain({}, { rain: {} }, t);
+  check(fresh.rainAt === '2026-12-24T04:00:00.000Z' && fresh.rain.McKenzie.next24 === 0.4 && kept.rain === prev.rain && kept.rainAt === '2026-12-24T03:00:00.000Z' && old.rainAt === '2026-12-24T03:50:00.000Z' &&
+    none.rainAt === null && Object.keys(none.rain).length === 0 && /G\.keepRain\(fresh, prev, now\)/.test(bg) && /k < 2 && !Object\.keys\(rain\)\.length/.test(bg) && /setTimeout\(r, 20000\)/.test(bg),
+    'glance rain: a failed weather fetch keeps the previous file\'s rain block with its own time (rainAt), never an empty one; a fresh block is stamped with the run\'s hour; the Rogue glance retries once after 20 s first');
+}
+
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
 {
   const WD = require('./js/wetdry.js'), W = require('./js/weather.js'), H = require('./js/data.js'), G = require('./scripts/glance.js');
@@ -3305,7 +3315,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
   const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
   const keys = (o) => Object.keys(o).join();
-  check(keys(g) === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry' && g.wetdry === null && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
+  check(keys(g) === 'generated,newest,dams,gauges,rain,rainAt,alerts,schedule,nws,wetdry' && g.rainAt === new Date(Math.floor(now / 3600e3) * 3600e3).toISOString() && g.wetdry === null && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
     g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
     g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
     Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&
