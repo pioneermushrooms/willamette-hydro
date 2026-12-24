@@ -113,8 +113,18 @@ async function run(check) {
   const rto = await call('required_outflow', { project: 'LOS', target: String(Math.round(rl.dams[0].pool) - 3), hours: 72, inflow_cfs: 1000 });
   check(envelope(rto) && isNum(rto.requiredOutflowCfs) && rto.requiredOutflowCfs > 1000 && rto.minimumOutflowCfs === 900 && isNum((await call('time_to_target', { project: 'LOS', target: String(Math.round(rl.dams[0].pool) + 1), inflow_cfs: 2000, outflow_cfs: 900 })).crossing.hours),
     'mcp basins: Lost Creek drawdown / fill arithmetic works (its rating\'s stray bottom point dropped); approximate 900 cfs minimum');
-  const rr = await call('get_rain_outlook', { basin: 'rogue' }), rv2 = await call('get_river_conditions', { basin: 'rogue', gauge: 'Grants Pass' });
-  check(envelope(rr) && rr.basins.length === 3 && envelope(rv2) && rv2.gauges[0].id === '14361500', 'mcp basins: Rogue rain (3 areas) and river gauges (Grants Pass)');
+  // The bot rewrites data/rogue/glance.json every ~15 min: a run can miss the rain or a gauge, and gauge order is not a
+  // contract. Expectations follow the snapshot in this checkout.
+  const rogueSnap = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'rogue', 'glance.json'), 'utf8'));
+  const rainAreas = Object.keys(rogueSnap.rain || {}).length, rr = await call('get_rain_outlook', { basin: 'rogue' });
+  check(rainAreas ? envelope(rr) && rr.basins.length === rainAreas && rr.basins.every((b) => isNum(b.models.next24) && isNum(b.models.next72)) : /No rain outlook in the latest Rogue snapshot/.test(rr.error || ''),
+    'mcp basins: Rogue rain, one row per area in the snapshot (' + rainAreas + '), or a plain "no rain outlook" answer when the snapshot has none');
+  const gp = (rogueSnap.gauges || []).find((g) => g.id === '14361500') || (rogueSnap.gauges || [])[0];
+  const rv2 = gp ? await call('get_river_conditions', { basin: 'rogue', gauge: gp.id }) : null;
+  check(!gp || (envelope(rv2) && rv2.gauges.length === 1 && rv2.gauges[0].id === gp.id && rv2.basin === 'rogue'),
+    'mcp basins: a Rogue river gauge by its USGS id (' + (gp ? gp.name : 'none in the snapshot') + '), whatever the order in the snapshot');
+  const named = gp && gp.id === '14361500' ? await call('get_river_conditions', { basin: 'rogue', gauge: 'Grants Pass' }) : null;
+  check(!named || (named.gauges.length === 1 && named.gauges[0].id === '14361500'), 'mcp basins: a gauge by name returns only the matches (Grants Pass)');
   const na = await Promise.all(['get_schedule', 'get_tdg', 'travel_time', 'get_inflow_forecast'].map((n) => call(n, { basin: 'rogue', project: 'LOS' })));
   check(na.every((r) => r.error && /not available for the Rogue basin/.test(r.error)), 'mcp basins: schedule, TDG, travel time and NWRFC inflow answer "not available for the Rogue basin"');
 
