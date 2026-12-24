@@ -77,22 +77,22 @@
     // 2. bull trout swimming at the surface (the default): a round water vignette, the waterline across its back, the
     //    lower body seen through darker water, ripples where it breaks the surface
     2: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c2"><circle cx="28" cy="28" r="25"/></clipPath><g clip-path="url(#af-c2)">' +
-      '<rect width="56" height="56" fill="#2e3d45"/><path d="M3 10 Q18 6 30 9 T54 8" fill="none" stroke="#3b4f58" stroke-width="1.2"/>' +
-      '<rect y="29.5" width="56" height="27" fill="#25525f"/>' +
+      '<rect width="56" height="56" fill="#36505a"/><path d="M3 10 Q18 6 30 9 T54 8" fill="none" stroke="#4a6670" stroke-width="1.2"/>' +
+      '<rect y="29.5" width="56" height="27" fill="#2b7681"/>' +
       '<g class="af-bob"><g transform="translate(28.5 29) scale(0.8) translate(-28 -30)">' +
-      '<g class="af-tail" style="transform-origin:13px 30px"><path d="M14 30 L4.5 23 Q7 30 4.5 37 Z" fill="#7a8164"/></g>' +
-      '<path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#a0a683"/><path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q37 26.5 13 30 Z" fill="#6d745c"/>' +
-      '<path d="M13 30 Q24 35 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#d8c49e" opacity="0.55"/>' +
-      [[20, 27], [25, 25], [29, 28], [33, 24.5], [23, 31], [18, 30]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="0.9" fill="#e8d9b0" opacity="0.85"/>'; }).join('') +
-      '<path d="M30 21 Q32 15.5 36 18 L35 21.3 Z" fill="#6d745c"/><path d="M27 35 Q29 40 33 37" fill="none" stroke="#6d745c" stroke-width="1.2"/>' + EYE(42.5, 27.2, '#8d9372') +
+      '<g class="af-tail" style="transform-origin:13px 30px"><path d="M14 30 L4.5 23 Q7 30 4.5 37 Z" fill="#93976a"/></g>' +
+      '<path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#bdb77c"/><path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q37 26.5 13 30 Z" fill="#858d5f"/>' +
+      '<path d="M13 30 Q24 35 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#ecd9a6" opacity="0.55"/>' +
+      [[20, 27], [25, 25], [29, 28], [33, 24.5], [23, 31], [18, 30]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.1" fill="#f6e8bd" opacity="0.85"/>'; }).join('') +
+      '<path d="M30 21 Q32 15.5 36 18 L35 21.3 Z" fill="#858d5f"/><path d="M27 35 Q29 40 33 37" fill="none" stroke="#858d5f" stroke-width="1.2"/>' + EYE(42.5, 27.2, '#a9a876') +
       '<path d="M47.5 30.6 Q45.5 31.6 43.6 31" fill="none" stroke="#3c4033" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
       // the water over the lower body (muted, a little see-through) and the surface line
-      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4 V56 H0 Z" fill="#215d6b" opacity="0.55"/>' +
-      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4" fill="none" stroke="#94c6c2" stroke-width="0.9" opacity="0.8"/>' +
-      '<ellipse class="af-ring" cx="13" cy="30.6" rx="5.5" ry="1.3" fill="none" stroke="#a3d2ce" stroke-width="0.8" opacity="0.7"/>' +
-      '<ellipse class="af-ring af-ring2" cx="44" cy="30.6" rx="4.5" ry="1.1" fill="none" stroke="#a3d2ce" stroke-width="0.8" opacity="0.7"/>' +
-      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#35707e" stroke-width="0.8" opacity="0.8"/></g>' +
-      '<circle cx="28" cy="28" r="25" fill="none" stroke="#5a656b" stroke-width="2.2"/><path d="M12 14 Q17 8 25 7" fill="none" stroke="#c9d3d8" stroke-width="1.2" stroke-linecap="round" opacity="0.25"/></svg>',
+      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4 V56 H0 Z" fill="#2a7f8c" opacity="0.5"/>' +
+      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4" fill="none" stroke="#b4e2de" stroke-width="0.9" opacity="0.8"/>' +
+      '<ellipse class="af-ring" cx="13" cy="30.6" rx="5.5" ry="1.3" fill="none" stroke="#c2ebe7" stroke-width="0.8" opacity="0.7"/>' +
+      '<ellipse class="af-ring af-ring2" cx="44" cy="30.6" rx="4.5" ry="1.1" fill="none" stroke="#c2ebe7" stroke-width="0.8" opacity="0.7"/>' +
+      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#4b8f9c" stroke-width="0.8" opacity="0.8"/></g>' +
+      '<circle cx="28" cy="28" r="25" fill="none" stroke="#8f9ca2" stroke-width="2.2"/><path d="M12 14 Q17 8 25 7" fill="none" stroke="#c9d3d8" stroke-width="1.2" stroke-linecap="round" opacity="0.25"/></svg>',
     // 3. salmon in the stilling basin below a concrete spillway gate (hazard stripe on the pier)
     3: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c3"><rect x="3" y="3" width="50" height="50" rx="9"/></clipPath><g clip-path="url(#af-c3)"><rect x="3" y="3" width="50" height="50" rx="9" fill="#2a3237"/><rect x="3" y="8" width="13" height="30" fill="#7d858a"/><rect x="40" y="8" width="13" height="30" fill="#7d858a"/>' +
       '<rect x="16" y="8" width="24" height="15" fill="#5d656a"/><path d="M16 12 H40 M16 16 H40 M16 20 H40" stroke="#4b5357" stroke-width="0.8"/>' +
@@ -204,7 +204,18 @@
     if (!key || st.tsP) return st.tsP || Promise.resolve(null);
     st.tsP = new Promise(function (res) {
       var s = doc.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
-      s.onload = function () { try { st.wid = root.turnstile.render(doc.querySelector('#as-chat .as-ts'), { sitekey: key, size: 'flexible', appearance: 'interaction-only', execution: 'execute', callback: function (t) { st.ts = t; if (st.tsWait) { st.tsWait(t); st.tsWait = null; } } }); } catch (e) { /* no widget */ } res(true); };
+      // the widget's box stays hidden unless Turnstile needs the person (before-interactive-callback), and goes away
+      // again as soon as it has a token or gives up (its "Success!" would otherwise stay in the panel)
+      var box = doc.querySelector('#as-chat .as-ts'), show = function (on) { if (box) box.classList.toggle('as-ts-on', !!on); };
+      s.onload = function () {
+        try {
+          st.wid = root.turnstile.render(box, { sitekey: key, size: 'flexible', appearance: 'interaction-only', execution: 'execute',
+            'before-interactive-callback': function () { show(true); },
+            callback: function (t) { st.ts = t; show(false); if (st.tsWait) { st.tsWait(t); st.tsWait = null; } },
+            'error-callback': function () { show(false); }, 'expired-callback': function () { show(false); } });
+        } catch (e) { /* no widget */ }
+        res(true);
+      };
       s.onerror = function () { res(false); };
       doc.head.appendChild(s);
     });

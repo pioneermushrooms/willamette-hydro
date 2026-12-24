@@ -2991,14 +2991,14 @@ body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start;
 .fl-iskill { margin: 0 0 6px; font-size: 12px; color: var(--text-2); } .fl-iskill b { color: var(--text); }
 .fl-dec.fl-norain .fl-tri { fill: #ff3b30; } .fl-dec.fl-norain line { stroke: #ff3b30; stroke-dasharray: none; opacity: 0.7; }
 /* Assistant dock (js/assistant.js): gate-height calculator above the chat fish, bottom-right on every page */
-.as-dock { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.as-dock { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
-.as-fish { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; outline: none; -webkit-tap-highlight-color: transparent; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)); transition: transform 0.15s; }
-.as-fish svg { width: 56px; height: 56px; display: block; }
+.as-fish { width: 72px; height: 72px; padding: 0; border: 0; border-radius: 50%; background: none; outline: none; -webkit-tap-highlight-color: transparent; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)); transition: transform 0.15s; }
+.as-fish svg { width: 72px; height: 72px; display: block; }
 .as-fish:hover, .as-fish[aria-expanded="true"] { transform: translateY(-2px); }
 .as-fish:focus-visible, .as-calc-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
-.as-calc-btn { outline: none; -webkit-tap-highlight-color: transparent; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #c3ced4; cursor: pointer; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
-.as-calc-btn svg { width: 22px; height: 22px; }
+.as-calc-btn { outline: none; -webkit-tap-highlight-color: transparent; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: none; color: #e2ebef; cursor: pointer; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.as-calc-btn svg { width: 29px; height: 29px; }
 .as-calc-btn:hover, .as-calc-btn[aria-expanded="true"] { color: var(--cyan); }
 /* the fish: a gentle bob, a tail flick and a blink every few seconds */
 .af-bob { animation: af-bob 3.6s ease-in-out infinite; }
@@ -3011,10 +3011,10 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 @keyframes af-ring { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.08); opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .af-bob, .af-tail, .af-lid, .af-ring { animation: none !important; } }
 /* popups */
-.as-pop { position: fixed; right: 16px; bottom: 128px; z-index: 71; background: #14191c; border: 1px solid #343d42; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); color: var(--text); }
+.as-pop { position: fixed; right: 16px; bottom: 160px; z-index: 71; background: #14191c; border: 1px solid #343d42; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); color: var(--text); }
 .as-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
 .as-x:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
-.as-calc { width: 236px; padding: 12px 12px 12px; display: grid; gap: 8px; bottom: 120px; right: 64px; }
+.as-calc { width: 236px; padding: 12px 12px 12px; display: grid; gap: 8px; bottom: 104px; right: 84px; }
 .as-calc label { display: grid; gap: 3px; font: 600 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
 .as-calc label:first-of-type { padding-right: 26px; }
 .as-calc input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #343d42; border-radius: 6px; background: #0b0e10; color: var(--text); font: 15px var(--mono); }
@@ -3040,23 +3040,24 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 10px 8px; } .as-chips:empty { display: none; }
 .as-chip { padding: 4px 9px; border: 1px solid #343d42; border-radius: 12px; background: #1b2125; color: #b9c4ca; font-size: 12px; cursor: pointer; }
 .as-chip:hover:not([disabled]) { border-color: #4f8f8b; color: var(--text); } .as-chip[disabled] { opacity: 0.45; cursor: default; }
-.as-ts:empty { display: none; } .as-ts { padding: 0 10px; }
+/* Turnstile: collapsed (its frame still loads and runs) unless it needs the person */
+.as-ts { height: 0; overflow: hidden; padding: 0 10px; } .as-ts.as-ts-on { height: auto; overflow: visible; padding: 0 10px 6px; }
 .as-form { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid #262e33; }
 .as-form textarea { flex: 1; resize: none; min-height: 34px; max-height: 96px; padding: 7px 9px; border: 1px solid #343d42; border-radius: 8px; background: #0b0e10; color: var(--text); font: 13.5px var(--sans); }
 .as-form textarea:disabled { opacity: 0.5; }
 .as-form button { width: 36px; border: 0; border-radius: 8px; background: #2f6f6b; color: #e9f4f3; cursor: pointer; } .as-form button:disabled { background: #2a3237; color: #66727a; cursor: default; }
 .as-foot { margin: 0; padding: 0 10px 7px; font-size: 10.5px; color: var(--muted); }
 @media (max-width: 640px) {
-  .as-dock { right: 10px; bottom: 10px; gap: 7px; }
-  .as-pop.as-chat { right: 8px; left: 8px; bottom: 82px; width: auto; height: min(70vh, calc(100vh - 110px)); }
-  .as-pop.as-calc { right: 8px; left: auto; bottom: 120px; width: min(250px, calc(100vw - 16px)); }
+  .as-dock { right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); gap: 8px; }
+  .as-pop.as-chat { right: 8px; left: 8px; bottom: calc(96px + env(safe-area-inset-bottom)); width: auto; height: min(70vh, calc(100vh - 110px)); }
+  .as-pop.as-calc { right: 8px; left: auto; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(250px, calc(100vw - 16px)); }
 }
 .as-pop[hidden] { display: none !important; }
 /* the phone's "Add to home screen" hint at the bottom: the dock and its popups sit above it while it shows */
 @media (max-width: 640px) {
-  body:has(#add-hint:not([hidden])) .as-dock { bottom: 62px; }
-  body:has(#add-hint:not([hidden])) .as-pop.as-chat { bottom: 134px; height: min(64vh, calc(100vh - 160px)); }
-  body:has(#add-hint:not([hidden])) .as-pop.as-calc { bottom: 172px; }
+  body:has(#add-hint:not([hidden])) .as-dock { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  body:has(#add-hint:not([hidden])) .as-pop.as-chat { bottom: calc(148px + env(safe-area-inset-bottom)); height: min(64vh, calc(100vh - 160px)); }
+  body:has(#add-hint:not([hidden])) .as-pop.as-calc { bottom: calc(202px + env(safe-area-inset-bottom)); }
 }
 .as-refused { opacity: 0.7; font-style: italic; }
 .as-meta { margin-top: 4px; font: 10.5px var(--mono); color: var(--muted); }

@@ -1039,3 +1039,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Calculator:** a bare, brighter icon with no box. The keyboard focus ring stays (:focus-visible only).
 
 ![before](dock-before-desktop.png) ![after](dock-after-desktop.png) ![before phone](dock-before-phone.png) ![after phone](dock-after-phone.png)
+
+## Dock polish 2 (claude/ui-dock-polish-2)
+- **About 30 % larger:** the fish is 72 px (was 56), the calculator 46 px with a 29 px icon. Both stay inside the phone's safe area, and the popups moved up to clear them.
+- **Brighter:** clear teal water, a gold-olive trout with bigger, lighter spots, a light rim; the calculator icon is near white.
+- **Turnstile:** its box stays collapsed unless Cloudflare needs the person (before-interactive), and closes again as soon as there is a token or an error, so its "Success!" no longer stays in the panel. It comes back only if the Worker asks again.
+
+![before](dock2-before-desktop.png) ![after](dock2-after-desktop.png) ![before phone](dock2-before-phone.png) ![after phone](dock2-after-phone.png) ![trout](assistant-trout.png)
