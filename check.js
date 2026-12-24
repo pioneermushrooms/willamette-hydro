@@ -4101,6 +4101,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Add to phone (#/install), install prompt, Scriptable widget ----
 {
   const IN = require('./js/views/install.js'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), pwa = fs.readFileSync(path.join(__dirname, 'js', 'pwa.js'), 'utf8');
+  check(/raw\.githubusercontent\.com\/pioneermushrooms\/willamette-hydro\/data\//.test(fs.readFileSync(path.join(__dirname, 'docs', 'widget', 'willamette-scriptable.js'), 'utf8')) && !/willamette-hydro\/main\/data\//.test(fs.readFileSync(path.join(__dirname, 'docs', 'widget', 'willamette-scriptable.js'), 'utf8')),
+    'iPhone widget script reads the branch data (main has no data/)');
   const iv = fs.readFileSync(path.join(__dirname, 'js', 'views', 'install.js'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'docs', 'widget', 'willamette-scriptable.js'), 'utf8');
   check(IN._platform('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 5) === 'ios' && IN._platform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5) === 'ios' && IN._platform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0) === 'desktop' &&
     IN._platform('Mozilla/5.0 (Linux; Android 14; Pixel 7)', 5) === 'android' && /<a href="#\/install" data-route="install" class="tab-add"/.test(html) && !/class="add-phone"/.test(html) && /data-view="install"/.test(html) && html.indexOf('js/views/install.js') < html.indexOf('js/router.js') &&

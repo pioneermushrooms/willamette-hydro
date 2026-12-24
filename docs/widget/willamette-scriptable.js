@@ -6,7 +6,7 @@
 // drafting most (net = inflow − outflow, cfs). Data: the site's live snapshot (data/glance.json, refreshed by the
 // site's workflows) and its weather-model file (data/weather/models.json). Provisional data, not official.
 
-const BASE = 'https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/data/';
+const BASE = 'https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/data/';
 const SITE = 'https://pioneermushrooms.github.io/willamette-hydro/#/glance';
 const LEVELS = ['none', 'action', 'minor', 'moderate', 'major'];
 const LEVEL_NAME = { action: 'Action stage', minor: 'Minor flood', moderate: 'Moderate flood', major: 'Major flood' };
