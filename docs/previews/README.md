@@ -1015,3 +1015,18 @@ A new **Forecasts** tab (`#/forecasts?d=DET`), linked from the Trend Recorder ("
 The forecast runs, observed record, skill and schedule files are real. In the previews, only the release line and the latest hours of inflow and rain are mock readings.
 ![desktop](fcst-reality-DET-desktop.png)
 ![phone](fcst-reality-DET-phone.png)
+## Assistant fish + gate-height calculator (claude/ui-assistant)
+A dock bottom-right on every page (not on #/glance): a small calculator button above the chat fish.
+- **Avatar options** (flat, muted, slight anime eye; a slow bob, a tail flick and a blink every few seconds, still under reduced motion): 1 salmon in a concrete porthole · 2 bull trout over a ripple · 3 salmon below a spillway gate. Chosen in js/assistant-config.js (`avatar`); preview any with `?fish=2`.
+- **Chat:** "Ask about flows, pools, rain", suggested chips, a 500-character input, replies as escaped text with bold / code / bullets only, a provisional-data footer, history in sessionStorage. States: "Assistant not connected yet" (no endpoint configured), thinking, "Busy right now: try again in a few minutes" (429), offline. It talks to the explore session's Worker (claude/chat-worker, worker/README.md "API"): GET /config (enabled, Turnstile site key, passcode), then POST /chat with the last turns, basin, page, the session token from the previous reply and a Turnstile token when there is no session. Refused answers show muted; each reply notes the tools used and the data time. Error codes map to: verify again (once), passcode, busy, resting until tomorrow, switched off, offline.
+- **Calculator:** Current gate height / Current flow / Desired flow → Required gate height (= height ÷ flow × desired), live; last inputs remembered; ✕ or Esc closes.
+The previews use a mock endpoint for the conversation and the rate-limit state.
+![avatar options](assistant-avatars.png)
+![closed desktop](assistant-closed-desktop.png)
+![calculator desktop](assistant-calc-desktop.png)
+![chat desktop](assistant-chat-chat-desktop.png)
+![not connected desktop](assistant-chat-offline-desktop.png)
+![closed phone](assistant-closed-phone.png)
+![calculator phone](assistant-calc-phone.png)
+![chat phone](assistant-chat-chat-phone.png)
+![rate limited phone](assistant-chat-rate-phone.png)

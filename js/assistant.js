@@ -1,0 +1,242 @@
+/*
+ * Bottom-right dock on every page: the gate-height calculator (small button) above the chat assistant (a fish).
+ *   Chat: a compact panel that posts to HYDRO.ASSIST.endpoint (js/assistant-config.js) and shows the reply as escaped
+ *     text with a tiny markdown pass (bold, code, bullets, line breaks; never the model's HTML). History in
+ *     sessionStorage only. States: not connected, thinking, rate-limited, offline.
+ *   Calculator: required gate height = current gate height ÷ current flow × desired flow, live; last inputs kept.
+ * Pure helpers (md, gate, request body) are exported for check.js. Browser: window.HYDRO.assistant.
+ */
+(function (root, factory) {
+  var api = factory(typeof module === 'object' && module.exports ? null : root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.HYDRO = root.HYDRO || {}).assistant = api;
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  var MAX = 500, KEEP = 10, HIST = 'hydro:chat', CALC = 'hydro:gatecalc';
+  var CHIPS = ['Net cfs at Detroit?', 'When will Lookout Point reach the rule curve?', 'Rain next 72 h McKenzie?'];
+
+  // ---- pure helpers --------------------------------------------------------------------------------------------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Escaped text with a tiny markdown pass: **bold**, `code`, "- " / "• " bullets, line breaks. Nothing else gets through.
+  function md(text) {
+    var lines = esc(String(text || '').slice(0, 8000)).split(/\r?\n/), out = '', inList = false;
+    var inline = function (s) { return s.replace(/`([^`]{1,200})`/g, '<code>$1</code>').replace(/\*\*([^*]{1,300})\*\*/g, '<b>$1</b>'); };
+    lines.forEach(function (l) {
+      var m = /^\s*(?:[-•*])\s+(.*)$/.exec(l);
+      if (m) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + inline(m[1]) + '</li>'; return; }
+      if (inList) { out += '</ul>'; inList = false; }
+      out += l.trim() ? '<p>' + inline(l) + '</p>' : '';
+    });
+    return out + (inList ? '</ul>' : '');
+  }
+  // Required gate height = current gate height ÷ current flow × desired flow; null unless all three are numbers and the
+  // current flow is not zero.
+  function gate(h, q, qd) {
+    var a = parseFloat(h), b = parseFloat(q), c = parseFloat(qd);
+    if (!isFinite(a) || !isFinite(b) || !isFinite(c) || b === 0) return null;
+    return a / b * c;
+  }
+  // The request body: the last KEEP turns, each user turn cut to MAX characters.
+  // The request body (the explore session's Worker, worker/README.md "API"): the last KEEP turns (user turns cut to MAX
+  // characters, the last one the user's), the basin, the page, the Turnstile token and the session from the last reply.
+  function body(history, basin, page, token, session) {
+    return { messages: history.slice(-KEEP).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, m.role === 'assistant' ? 4000 : MAX) }; }),
+      basin: basin || 'willamette', page: /^#\/[\w\-\/.]{0,60}$/.test(page || '') ? page : '', turnstile: token || null, session: session || null };
+  }
+  // The Worker's config URL from the chat endpoint ('<URL>/chat' -> '<URL>/config').
+  function configUrl(ep) { return ep ? String(ep).replace(/\/chat\/?$/, '') + '/config' : null; }
+  // A response or failure -> { kind: 'reply' | 'verify' | 'passcode' | 'rate' | 'resting' | 'off' | 'offline' | 'error', … }
+  // Errors are { error: { code, message, retryAfter? } }; error.message is plain text.
+  function outcome(status, j) {
+    if (status === 200 && j && typeof j.reply === 'string') return { kind: 'reply', text: j.reply, refused: !!j.refused, sources: Array.isArray(j.sources) ? j.sources : [], tools: Array.isArray(j.tools) ? j.tools : [], asOf: j.asOf || null, session: j.session || null };
+    var e = j && j.error && typeof j.error === 'object' ? j.error : { code: j && j.error, message: j && j.message }, code = e.code || '';
+    if (/^(turnstile_required|turnstile_failed|session_expired)$/.test(code)) return { kind: 'verify' };
+    if (/^passcode_(required|wrong)$/.test(code)) return { kind: 'passcode', text: code === 'passcode_wrong' ? 'That passcode did not work.' : 'This assistant needs a passcode.' };
+    if (status === 429 || code === 'rate_limited') return { kind: 'rate', retry: e.retryAfter };
+    if (code === 'daily_cap') return { kind: 'resting' };
+    if (code === 'disabled') return { kind: 'off' };
+    if (!status || status >= 500) return { kind: 'offline' };
+    return { kind: 'error', text: e.message ? String(e.message).slice(0, 300) : 'Something went wrong.' };
+  }
+  var NOTE = { rate: 'Busy right now: try again in a few minutes.', resting: 'The assistant is resting until tomorrow.', off: 'The assistant is switched off right now.', offline: 'The assistant is offline. Try again later.', verify: 'Could not verify this browser. Reload the page and try again.' };
+
+  // ---- avatars (flat, muted: concrete / slate, teal water, dull salmon or olive) -------------------------------------
+  // Each fish: <g class="af-bob"> body … <g class="af-tail"> tail </g> … eye with <ellipse class="af-lid"> (the blink).
+  var EYE = function (x, y, lid) { return '<circle cx="' + x + '" cy="' + y + '" r="3.1" fill="#1a1f23"/><circle cx="' + (x + 1) + '" cy="' + (y - 1.1) + '" r="1" fill="#e9eef1"/><ellipse class="af-lid" cx="' + x + '" cy="' + y + '" rx="3.4" ry="3.4" fill="' + (lid || '#c47c66') + '"/>'; };
+  var AVATARS = {
+    // 1. salmon in a concrete porthole
+    1: '<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#7d858a"/><circle cx="28" cy="28" r="26" fill="none" stroke="#5d656a" stroke-width="1.5"/>' +
+      [0, 60, 120, 180, 240, 300].map(function (a) { var r = a * Math.PI / 180; return '<circle cx="' + (28 + 22.5 * Math.cos(r)).toFixed(1) + '" cy="' + (28 + 22.5 * Math.sin(r)).toFixed(1) + '" r="1.2" fill="#5a6266"/>'; }).join('') +
+      '<clipPath id="af-c1"><circle cx="28" cy="28" r="19"/></clipPath><g clip-path="url(#af-c1)"><circle cx="28" cy="28" r="19" fill="#25414c"/><path d="M9 33 Q18 30 28 33 T47 33 V47 H9 Z" fill="#2c5361" opacity="0.9"/>' +
+      '<g class="af-bob"><g class="af-tail" style="transform-origin:16px 28px"><path d="M17 28 L8.5 22 Q10.5 28 8.5 34 Z" fill="#a8604f"/></g>' +
+      '<path d="M16 28 Q24 18.5 36 21.5 Q44 24 45 28 Q44 32 36 34.5 Q24 37.5 16 28 Z" fill="#c47c66"/><path d="M16 28 Q24 18.5 36 21.5 Q44 24 45 28 Q35 25 16 28 Z" fill="#8c5446"/>' +
+      '<path d="M27 32.5 Q29 37 32 34.5" fill="none" stroke="#8c5446" stroke-width="1.2"/><path d="M36.5 23 Q34.5 28 36.5 33" fill="none" stroke="#7b4a3e" stroke-width="0.9"/>' + EYE(39.5, 26.6) +
+      '<path d="M43.5 29.6 Q42 30.6 40.5 30" fill="none" stroke="#5c3329" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
+      '<circle cx="28" cy="28" r="19" fill="none" stroke="#3e474c" stroke-width="2.2"/><path d="M15 17 Q20 12 27 11" fill="none" stroke="#c9d3d8" stroke-width="1.4" stroke-linecap="round" opacity="0.35"/></svg>',
+    // 2. bull trout over a water ripple, no frame
+    2: '<svg viewBox="0 0 56 56" aria-hidden="true"><ellipse cx="28" cy="44" rx="22" ry="5.5" fill="#2c5361" opacity="0.85"/><ellipse class="af-ring" cx="28" cy="44" rx="15" ry="3.4" fill="none" stroke="#6fa3a0" stroke-width="1.1" opacity="0.7"/>' +
+      '<g class="af-bob"><g class="af-tail" style="transform-origin:13px 30px"><path d="M14 30 L4.5 23 Q7 30 4.5 37 Z" fill="#6e7458"/></g>' +
+      '<path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#8f9471"/><path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q37 26.5 13 30 Z" fill="#5f6550"/>' +
+      '<path d="M13 30 Q24 35 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#c9b38f" opacity="0.55"/>' +
+      [[20, 27], [25, 25], [29, 28], [33, 24.5], [23, 31], [18, 30]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="0.9" fill="#d9c79c" opacity="0.85"/>'; }).join('') +
+      '<path d="M30 21 Q32 15.5 36 18 L35 21.3 Z" fill="#5f6550"/><path d="M27 35 Q29 40 33 37" fill="none" stroke="#5f6550" stroke-width="1.2"/>' + EYE(42.5, 27.6, '#7f8463') +
+      '<path d="M47.5 31.2 Q45.5 32.2 43.6 31.6" fill="none" stroke="#3c4033" stroke-width="0.9" stroke-linecap="round"/></g></svg>',
+    // 3. salmon in the stilling basin below a concrete spillway gate (hazard stripe on the pier)
+    3: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c3"><rect x="3" y="3" width="50" height="50" rx="9"/></clipPath><g clip-path="url(#af-c3)"><rect x="3" y="3" width="50" height="50" rx="9" fill="#2a3237"/><rect x="3" y="8" width="13" height="30" fill="#7d858a"/><rect x="40" y="8" width="13" height="30" fill="#7d858a"/>' +
+      '<rect x="16" y="8" width="24" height="15" fill="#5d656a"/><path d="M16 12 H40 M16 16 H40 M16 20 H40" stroke="#4b5357" stroke-width="0.8"/>' +
+      '<path d="M3 38 h13 M40 38 h13" stroke="#5a6266" stroke-width="1.2"/><path d="M41 31 l3 -3 M44 31 l3 -3 M47 31 l3 -3 M50 31 l3 -3" stroke="#b99a45" stroke-width="1.6"/>' +
+      '<path d="M16 23 Q28 30 40 23 V38 H16 Z" fill="#3b6c78" opacity="0.65"/><path d="M3 38 Q12 35.5 20 38 T37 38 T53 38 V53 H3 Z" fill="#2c5361"/>' +
+      '<g class="af-bob"><g class="af-tail" style="transform-origin:15px 41px"><path d="M16 41 L8 35.5 Q10 41 8 46.5 Z" fill="#a8604f"/></g>' +
+      '<path d="M15 41 Q23 32 34 34.5 Q42 37 43 41 Q42 45 34 47.5 Q23 50 15 41 Z" fill="#c47c66"/><path d="M15 41 Q23 32 34 34.5 Q42 37 43 41 Q33 38 15 41 Z" fill="#8c5446"/>' + EYE(37.5, 39.6) +
+      '<path d="M41.6 42.6 Q40.2 43.6 38.7 43" fill="none" stroke="#5c3329" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
+      '<rect x="3" y="3" width="50" height="50" rx="9" fill="none" stroke="#3e474c" stroke-width="2"/></svg>'
+  };
+  var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
+    '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+  var api = { MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  if (!root || !root.document) return api;
+
+  // ---- browser ----------------------------------------------------------------------------------------------------
+  var doc = root.document, H = root.HYDRO, cfg = function () { return (H && H.ASSIST) || {}; };
+  var st = { open: null, busy: false, hist: [], ts: null, tsP: null, wid: null, conf: null, confP: null, note: null };
+  var SESS = 'hydro:chat-session', PASS = 'hydro:chat-pass';
+  function load(store, key, def) { try { var v = JSON.parse(root[store].getItem(key) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
+  function save(store, key, v) { try { root[store].setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+  function avatar() { var m = /[?&]fish=([123])/.exec(root.location.search + root.location.hash); return AVATARS[m ? m[1] : cfg().avatar || 1] || AVATARS[1]; }
+
+  function el(html) { var d = doc.createElement('div'); d.innerHTML = html; return d.firstChild; }
+  function build() {
+    if (doc.getElementById('as-dock')) return;
+    var dock = el('<div class="as-dock" id="as-dock"><button type="button" class="as-calc-btn" data-as="calc" aria-label="Gate height calculator" title="Gate height calculator">' + CALC_ICON + '</button>' +
+      '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '</button></div>');
+    var calc = el('<div class="as-pop as-calc" id="as-calc" role="dialog" aria-label="Gate height calculator" hidden><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button>' +
+      '<label>Current gate height<input type="number" inputmode="decimal" step="any" data-c="h"></label>' +
+      '<label>Current flow<input type="number" inputmode="decimal" step="any" data-c="q"></label>' +
+      '<label>Desired flow<input type="number" inputmode="decimal" step="any" data-c="qd"></label>' +
+      '<div class="as-out"><span>Required gate height</span><b class="mono" data-c="out">—</b></div></div>');
+    var chat = el('<div class="as-pop as-chat" id="as-chat" role="dialog" aria-label="Assistant" hidden><div class="as-head"><span class="as-mini">' + avatar() + '</span><b>Ask about flows, pools, rain</b><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button></div>' +
+      '<div class="as-msgs" aria-live="polite"></div><div class="as-chips"></div><div class="as-ts"></div>' +
+      '<form class="as-form"><textarea rows="1" maxlength="' + MAX + '" placeholder="Ask a question…" aria-label="Your question"></textarea><button type="submit" aria-label="Send">➤</button></form>' +
+      '<p class="as-foot">Provisional data · not official</p></div>');
+    doc.body.appendChild(calc); doc.body.appendChild(chat); doc.body.appendChild(dock);
+    dock.addEventListener('click', function (e) { var b = e.target.closest('[data-as]'); if (b) toggle(b.getAttribute('data-as')); });
+    [calc, chat].forEach(function (p) { p.addEventListener('click', function (e) { if (e.target.closest('[data-as="close"]')) toggle(null); }); });
+    doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) { toggle(null); } });
+    // calculator: live, remembered
+    var v = load('localStorage', CALC, {});
+    Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { var k = i.getAttribute('data-c'); if (v[k] != null) i.value = v[k]; i.addEventListener('input', calcNow); });
+    calcNow();
+    // chat
+    st.hist = load('sessionStorage', HIST, []);
+    var form = chat.querySelector('form'), ta = form.querySelector('textarea');
+    form.addEventListener('submit', function (e) { e.preventDefault(); send(ta.value); });
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(ta.value); } });
+    ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(96, ta.scrollHeight) + 'px'; });
+    chat.querySelector('.as-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-chip]'); if (c) send(c.getAttribute('data-chip')); });
+    paint();
+  }
+  function calcNow() {
+    var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; };
+    var r = gate(get('h'), get('q'), get('qd'));
+    p.querySelector('[data-c="out"]').textContent = r == null ? '—' : (Math.round(r * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    save('localStorage', CALC, { h: get('h'), q: get('q'), qd: get('qd') });
+  }
+  function toggle(which) {
+    var next = which && which !== 'close' && st.open !== which ? which : null;
+    st.open = next;
+    doc.getElementById('as-calc').hidden = next !== 'calc';
+    doc.getElementById('as-chat').hidden = next !== 'chat';
+    Array.prototype.forEach.call(doc.querySelectorAll('#as-dock [data-as]'), function (b) { b.setAttribute('aria-expanded', String(b.getAttribute('data-as') === next)); });
+    if (next === 'calc') doc.querySelector('#as-calc input').focus();
+    if (next === 'chat') { paint(); conf(); var ta = doc.querySelector('#as-chat textarea'); if (ta && !ta.disabled) ta.focus(); }
+  }
+  function paint(note) {
+    var c = doc.getElementById('as-chat'); if (!c) return;
+    var on = !!cfg().endpoint && !(st.conf && st.conf.enabled === false), box = c.querySelector('.as-msgs');
+    var h = st.hist.map(function (m) {
+      var meta = [];
+      if (m.tools && m.tools.length) meta.push('used: ' + m.tools.slice(0, 4).map(function (t) { return String(t).replace(/^get_/, '').replace(/_/g, ' '); }).join(', '));
+      if (m.asOf && isFinite(Date.parse(m.asOf))) meta.push('data as of ' + new Date(Date.parse(m.asOf)).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }));
+      return '<div class="as-m as-' + (m.role === 'assistant' ? 'a' : 'u') + (m.refused ? ' as-refused' : '') + '">' + (m.role === 'assistant' ? md(m.content) : '<p>' + esc(m.content) + '</p>') +
+        (m.sources && m.sources.length ? '<div class="as-src">' + m.sources.filter(function (s) { return s && /^https:\/\//.test(s.url || ''); }).slice(0, 4).map(function (s) { return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label || s.what || 'source') + ' ↗</a>'; }).join(' · ') + '</div>' : '') +
+        (meta.length ? '<div class="as-meta">' + esc(meta.join(' · ')) + '</div>' : '') + '</div>';
+    }).join('');
+    if (!cfg().endpoint) h += '<div class="as-note">Assistant not connected yet</div>';
+    else if (!on) h += '<div class="as-note">' + esc(NOTE.off) + '</div>';
+    if (on && st.conf && st.conf.passcodeRequired && !load('sessionStorage', PASS, '')) h += '<form class="as-pass"><input type="password" maxlength="64" placeholder="Passcode" aria-label="Passcode"><button type="submit">OK</button></form>';
+    else if (st.busy) h += '<div class="as-m as-a as-think"><i></i><i></i><i></i></div>';
+    if (note) h += '<div class="as-note' + (note.warn ? ' as-warn' : '') + '">' + esc(note.text) + '</div>';
+    if (!st.hist.length && on && !st.busy && !note) h = '<div class="as-hello">Ask about pools, releases, river gauges or rain. Answers use the same live data as this site.</div>' + h;
+    box.innerHTML = h; box.scrollTop = box.scrollHeight;
+    var pf = box.querySelector('.as-pass');
+    if (pf) pf.addEventListener('submit', function (e) { e.preventDefault(); save('sessionStorage', PASS, pf.querySelector('input').value); paint(); });
+    c.querySelector('.as-chips').innerHTML = st.hist.length ? '' : CHIPS.map(function (t) { return '<button type="button" class="as-chip" data-chip="' + esc(t) + '"' + (on ? '' : ' disabled') + '>' + esc(t) + '</button>'; }).join('');
+    var ta = c.querySelector('textarea'), sb = c.querySelector('form button');
+    ta.disabled = sb.disabled = !on || st.busy;
+  }
+  // The Worker's GET /config (once): { enabled, turnstileSiteKey, passcodeRequired, limits, disclaimer }.
+  function conf() {
+    if (st.confP) return st.confP;
+    var u = configUrl(cfg().endpoint);
+    st.confP = !u ? Promise.resolve(null) : fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { st.conf = j; paint(); return j; }, function () { return null; });
+    return st.confP;
+  }
+  function siteKey() { return (st.conf && st.conf.turnstileSiteKey) || cfg().turnstileSiteKey || null; }
+  // Cloudflare Turnstile (only with a site key): one widget in the panel, run when the Worker asks for it.
+  function turnstile() {
+    var key = siteKey();
+    if (!key || st.tsP) return st.tsP || Promise.resolve(null);
+    st.tsP = new Promise(function (res) {
+      var s = doc.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+      s.onload = function () { try { st.wid = root.turnstile.render(doc.querySelector('#as-chat .as-ts'), { sitekey: key, size: 'flexible', appearance: 'interaction-only', execution: 'execute', callback: function (t) { st.ts = t; if (st.tsWait) { st.tsWait(t); st.tsWait = null; } } }); } catch (e) { /* no widget */ } res(true); };
+      s.onerror = function () { res(false); };
+      doc.head.appendChild(s);
+    });
+    return st.tsP;
+  }
+  function token() {
+    if (!siteKey()) return Promise.resolve(null);
+    return turnstile().then(function () {
+      return new Promise(function (res) {
+        if (!root.turnstile || st.wid == null) return res(null);
+        st.tsWait = res; try { root.turnstile.reset(st.wid); root.turnstile.execute(st.wid); } catch (e) { res(null); }
+        setTimeout(function () { if (st.tsWait) { st.tsWait = null; res(null); } }, 15000);
+      });
+    });
+  }
+  function post(t) {
+    var b = body(st.hist, H && H.basinId ? H.basinId() : 'willamette', root.location.hash, t, load('sessionStorage', SESS, null)), hd = { 'Content-Type': 'application/json' }, pc = load('sessionStorage', PASS, '');
+    if (pc) hd['X-Chat-Passcode'] = pc;
+    return fetch(cfg().endpoint, { method: 'POST', headers: hd, body: JSON.stringify(b) }).then(function (r) {
+      return r.json().then(function (j) { return outcome(r.status, j); }, function () { return outcome(r.status, null); });
+    }).then(null, function () { return outcome(0, null); });
+  }
+  function send(text) {
+    text = String(text || '').trim().slice(0, MAX);
+    if (!text || st.busy || !cfg().endpoint) return;
+    var ta = doc.querySelector('#as-chat textarea'); ta.value = ''; ta.style.height = 'auto';
+    st.hist.push({ role: 'user', content: text }); save('sessionStorage', HIST, st.hist.slice(-40));
+    st.busy = true; paint();
+    // no session yet: a Turnstile token first (when the Worker has a site key); asked again: one more token, once
+    conf().then(function () { return load('sessionStorage', SESS, null) ? null : token(); }).then(post).then(function (o) {
+      return o.kind === 'verify' ? token().then(post) : o;
+    }).then(function (o) {
+      st.busy = false;
+      if (o.kind === 'reply') {
+        if (o.session) save('sessionStorage', SESS, o.session);
+        st.hist.push({ role: 'assistant', content: o.text, sources: o.sources, tools: o.tools, asOf: o.asOf, refused: o.refused }); save('sessionStorage', HIST, st.hist.slice(-40)); paint();
+      } else {
+        if (o.kind === 'verify') save('sessionStorage', SESS, null);
+        if (o.kind === 'passcode') save('sessionStorage', PASS, '');
+        paint({ warn: true, text: NOTE[o.kind] || o.text });
+      }
+    });
+  }
+
+  function start() { if (doc.body) build(); }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
+  api.open = toggle; api.state = st;
+  return api;
+});
