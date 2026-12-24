@@ -4695,13 +4695,34 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'calculator openings: the fewest gates that pass the flow at the pool (LOP ROs: ' + op + ' ft for ' + q1 + ' cfs on 1 gate, the same opening ×2 for twice that when 2 are picked; 1.5 × a fully open gate needs 2), a picked count kept when possible (×4) and dropped when not (×1 for too much); the menu lists only counts within the rating (none above fully open, none below the smallest opening); "> max" uses every gate; a rating for all gates is one choice');
   check(/'<div class="as-top"><select data-c="site" aria-label="Site"><\/select><\/div>'/.test(src) && /<span class="as-rv"><b class="mono" data-c="out">—<\/b><i class="as-u">ft<\/i><\/span>/.test(src) &&
     /'<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' \+ BOOK_ICON \+ '<\/span><span class="as-bk-t">Check the rating tables<\/span><\/button>'/.test(src) &&
-    /if \(st\.book && !REDUCED\(\)\) setTimeout\(calcNow, DOTS_MS \+ 10\);/.test(src) && /var DOTS_MS = 120;/.test(src) && /box\.classList\.toggle\('as-cascade', !!st\.cascade\); st\.cascade = false;/.test(src) &&
+    /p\.querySelector\('\[data-c="rt"\]'\)\.innerHTML = '';\n    if \(on && !REDUCED\(\)\) setTimeout\(calcNow, DOTS_MS \+ 10\);/.test(src) && /\.as-calc \.as-rt\[hidden\] \{ display: none; \}/.test(css) && /var DOTS_MS = 120;/.test(src) && /box\.classList\.toggle\('as-cascade', !!st\.cascade\); st\.cascade = false;/.test(src) &&
     /\.as-rtw\.open \.as-bk-t \{ opacity: 0; transform: translateX\(-10px\); max-width: 0; \}/.test(css) && /\.as-rt\.as-cascade > div \{ animation: as-line 0\.18s ease-out both; \}/.test(css) && /@keyframes as-grow/.test(css) &&
     /\.as-calc \.as-book:hover, \.as-calc \.as-book:focus-visible \{ background: none; color: var\(--cyan\);/.test(css) && /<div class="as-frac"><i class="as-ml">now<\/i>' \+ inBox\('h', 'ft', 'Current gate height'\) \+ '<span class="as-bar"><\/span>' \+ inBox\('q', 'cfs', 'Current flow'\)/.test(src) &&
     /'<span class="as-op">×<\/span>/.test(src) && /'<span class="as-op">=<\/span>/.test(src) && /<b class="as-dots" role="img" aria-label="loading"><i><\/i><i><\/i><i><\/i><\/b>/.test(src) && /' <select data-open="' \+ esc\(l\.key\) \+ '" aria-label="' \+ esc\(l\.label\) \+ ' openings">'/.test(src) &&
-    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && /fillFlow\(\); calcNow\(\);/.test(src) &&
+    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && !/fillFlow/.test(src) &&
     /\.as-bar \{ height: 2px;/.test(css) && /@keyframes as-dot/.test(css),
     'calculator layout: Site on top, then [gate ft / flow cfs] × [target cfs] = "9.23 ft" inline; below the line the bare book + "Check the rating tables" as one button: open, the label fades and slides left, dots grow in (a short minimum, none with reduced motion), then the lines cascade in; the book lines "RO 2.10 ft ×2" with the ×n a menu of the possible counts (remembered per site), moving dots while a rating loads');
+}
+
+// ---- Dock calculator fixes: one row per physical structure; a new site starts blank; the book refreshes, never closes ----
+{
+  const A = require('./js/assistant.js'), Rt = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const G = (c) => A.gateGroups(Rt, c).map((g) => g.label + ':' + g.defs.map((d) => d.key).join('/')).join(' ');
+  const rd = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'ref', 'ratings', f), 'utf8')).data;
+  const cg1 = rd('CGR-RegOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json'), cg2 = rd('CGR-RegulatingOutlets-2Gates.Opening_Elev-Forebay_Flow.Standard.CENWP.json');
+  const defs = A.gateDefs(Rt, 'CGR'), id = (k) => defs.filter((d) => d.key === k)[0].id, E = cg1.curves[5].xs[3], q = cg1.curves[5].ys[3];
+  const per = {}; per[id('roCgr')] = cg1; per[id('ro1')] = cg1; per[id('ro2')] = cg2; per[id('spillwayGated')] = null;
+  const fb = {}; fb[id('roCgr')] = null; fb[id('ro1')] = null; fb[id('ro2')] = cg2; fb[id('spillwayGated')] = null;
+  const wait = {}; wait[id('spillwayGated')] = null;
+  const Lp = A.gateLines(Rt, per, 'CGR', E, q * 2, { ro: 2 }).filter((l) => l.key === 'ro'), Lf = A.gateLines(Rt, fb, 'CGR', E, q * 2).filter((l) => l.key === 'ro'), Lw = A.gateLines(Rt, wait, 'CGR', E, q).filter((l) => l.key === 'ro');
+  const all = ['LOP', 'HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'DET', 'BCL', 'GPR', 'FOS'].map((c) => A.gateGroups(Rt, c)), labs = all.map((gs) => gs.map((g) => g.label));
+  check(G('CGR') === 'Spillway:spillwayGated RO:roCgr/ro1/ro2' && G('BLU') === 'Spillway:spillwayGated RO:roBlu1/roBlu2' && G('DET') === 'Spillway:spillwayGated Upper RO:roUpper' && G('FRN') === 'Spillway:spillwayGated RO:ro Sluice:sluice' &&
+    labs.every((l) => new Set(l).size === l.length) && all.every((gs) => gs.every((g) => !Rt.gateInfo(g.defs[0].key, '').total || g.defs.length === 1)) &&
+    Lp.length === 1 && Lp[0].id === id('roCgr') && Lp[0].n === 2 && Lp[0].opts.length >= 1 && / ×2$/.test(Lp[0].text) && Lf.length === 1 && Lf[0].id === id('ro2') && Lf[0].opts.join() === '1' && Lw.length === 1 && Lw[0].text === '…',
+    'calculator: one row per physical structure at every dam (CGR\'s three regulating-outlet ratings and BLU\'s two are one "RO" row: the per-gate rating with the openings menu, the all-gates rating only when no per-gate one loads; DET\'s upper ROs and FRN\'s sluice stay their own rows)');
+  check(/i\.value = ''; \}\);\n      bookOpen\(false\); calcNow\(\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
+    /if \(allEmpty\(\)\) bookOpen\(false\);/.test(src) && /'Refresh the rating tables' : 'Check the rating tables'/.test(src),
+    'calculator: a new site clears every number and closes the tables (no auto-fill, no auto-run); the book opens the tables and, with them showing, refreshes them (dots, then lines); the label returns only when the numbers are cleared');
 }
 
 // ---- Rain card: past forecast runs (data/fcst-log/rain) as an overlay, one at a time, off by default ----

@@ -3179,3 +3179,4 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-rt.as-cascade > div:nth-child(2) { animation-delay: 0.05s; } .as-rt.as-cascade > div:nth-child(3) { animation-delay: 0.1s; } .as-rt.as-cascade > div:nth-child(4) { animation-delay: 0.15s; }
 @keyframes as-line { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 .as-top select { width: 0; flex: 1 1 auto; }
+.as-calc .as-rt[hidden] { display: none; }

@@ -1087,3 +1087,11 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
   - The pick is remembered per site.
 
 ![before](calc-table-before-desktop.png) ![after](calc-table-after-desktop.png) ![book: closed, hover, loading, results](calc-table-book-desktop.png) ![transition frames](calc-table-transition-strip.png) ![transition](calc-table-transition.gif) ![before phone](calc-table-before-phone.png) ![after phone](calc-table-after-phone.png) ![book phone](calc-table-book-phone.png)
+
+## Dock calculator fixes (claude/ui-calc-fixes)
+- **One row per structure:** Cougar's three regulating-outlet ratings (per gate ×2, and both gates) are one "RO" row: the per-gate rating with the ×1 / ×2 menu. The both-gates rating is used only if no per-gate one loads. Blue River's two are one row too.
+  - Every other dam already had one rating per structure. Detroit's upper ROs keep their own row; CWMS publishes no lower-RO rating for Detroit.
+- **New site, blank numbers:** changing the site clears gate height, both flows and the result, and closes the tables. Nothing is filled in or run for the new site.
+- **Book refreshes:** with the tables showing, the book refreshes them (dots, then the lines). The label comes back only when the numbers are cleared.
+
+![CGR before / after](calc-fixes-cgr-before-after.png) ![site change](calc-fixes-site-change.png) ![book refresh](calc-fixes-book-refresh.png) ![phone](calc-fixes-phone.png)

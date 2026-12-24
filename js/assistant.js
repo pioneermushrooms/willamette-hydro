@@ -43,6 +43,24 @@
   // one line per gated structure of the dam -> [{ key, label, text, n }]. rts: { ratingId: rating data | null }.
   var SHORT = { spillwayGated: 'Spillway', ro: 'RO', roUpper: 'Upper RO', roBlu1: 'RO, 1 gate', roBlu2: 'ROs, both', roCgr: 'RO', ro1: 'RO, 1 gate', ro2: 'ROs, both', sluice: 'Sluice' };
   function gateDefs(Rt, code) { return Rt ? Rt.cwmsDefs('outlet', code).filter(function (d) { return d.key !== 'spillway'; }) : []; }
+  // One row per physical structure. CWMS publishes the same regulating outlets more than once at some dams (CGR:
+  // RegOutlets and RegulatingOutlets-1Gate per gate, -2Gates for both; BLU: RegOutlet per gate, RegulatingOutlets for
+  // both): the per-gate rating with the openings menu, an all-gates rating only when no per-gate one loads. DET's upper
+  // ROs are a structure of their own. -> [{ key, label, defs (in order of preference) }]
+  var PHYS = { ro: 'ro', roCgr: 'ro', ro1: 'ro', roBlu1: 'ro', ro2: 'ro', roBlu2: 'ro', roUpper: 'roUpper', spillwayGated: 'spillwayGated', sluice: 'sluice' };
+  var PREF = ['spillwayGated', 'ro', 'roCgr', 'ro1', 'roBlu1', 'ro2', 'roBlu2', 'roUpper', 'sluice'];
+  var GLABEL = { spillwayGated: 'Spillway', ro: 'RO', roUpper: 'Upper RO', sluice: 'Sluice' };
+  function gateGroups(Rt, code) {
+    var out = [], at = {};
+    gateDefs(Rt, code).slice().sort(function (a, b) { return PREF.indexOf(a.key) - PREF.indexOf(b.key); }).forEach(function (d) {
+      var k = PHYS[d.key] || d.key;
+      if (at[k] == null) { at[k] = out.length; out.push({ key: k, label: GLABEL[k] || SHORT[d.key] || d.label, defs: [] }); }
+      out[at[k]].defs.push(d);
+    });
+    return out;
+  }
+  // The rating to use for a structure: the first that has not failed (undefined while it loads).
+  function groupDef(g, rts) { for (var i = 0; i < g.defs.length; i++) if (rts[g.defs[i].id] !== null) return g.defs[i]; return null; }
   // The opening counts that can pass q cfs at pool E through a structure of N gates opened equally: k in 1…N with q / k
   // no more than one gate fully open and not below the smallest published opening. A rating that already covers every
   // gate (total) is one "gate". -> { opts: [k…], qMax (one gate, fully open), qMin } (opts [] when no count fits)
@@ -61,14 +79,14 @@
   // One line per gated structure for flow q at pool E -> [{ key, label, text, n, opts }]. The fewest openings that pass
   // q, unless pick[key] (a remembered count) is one of the possible ones. rts: { ratingId: rating data | null }.
   function gateLines(Rt, rts, code, E, q, pick) {
-    return gateDefs(Rt, code).map(function (d) {
-      var rt = rts[d.id], gi = Rt.gateInfo(d.key, code), N = gi.total ? 1 : Math.max(1, gi.n || 1), lab = SHORT[d.key] || d.label, text, n = N, opts = [];
+    return gateGroups(Rt, code).map(function (g) {
+      var d = groupDef(g, rts) || g.defs[0], rt = groupDef(g, rts) ? rts[d.id] : null, gi = Rt.gateInfo(d.key, code), N = gi.total ? 1 : Math.max(1, gi.n || 1), lab = g.label, text, n = N, opts = [];
       if (rt === undefined) text = '…';
       else if (!rt || rt.kind !== '2d') text = 'no rating';
       else if (E == null || !isFinite(E)) text = 'no pool';
       else if (q == null || !isFinite(q) || q < 0) text = q < 0 ? '< min' : '—';
       else {
-        var o = gateOpts(Rt, rt, E, q, N, gi.total), want = pick && pick[d.key];
+        var o = gateOpts(Rt, rt, E, q, N, gi.total), want = pick && pick[g.key];
         opts = o.opts;
         // no count within the table: one gate when it is below the smallest opening, all of them when too much
         n = opts.indexOf(want) >= 0 ? want : opts.length ? opts[0] : o.qMax != null && q <= o.qMax ? 1 : N;
@@ -76,7 +94,7 @@
         var lo = Math.min.apply(null, rt.curves.map(function (c) { return c.xs[0]; }));   // the pool below every curve: below the table
         text = r.out === 'above' ? '> max' : r.out === 'no-curve' ? (E < lo ? '< min' : '> max') : r.opening == null ? '—' : (Math.round(r.opening * 100) / 100).toFixed(2) + ' ' + (d.ou || 'ft') + (n > 1 ? ' ×' + n : '');
       }
-      return { key: d.key, id: d.id, label: lab, text: text, n: n, opts: opts };
+      return { key: g.key, id: d.id, label: lab, text: text, n: n, opts: opts };
     });
   }
 
@@ -149,7 +167,7 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { gateLines: gateLines, gateDefs: gateDefs, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -187,20 +205,18 @@
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) { toggle(null); } });
     // calculator: live, remembered
     var v = load('localStorage', CALC, {});
-    Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { var k = i.getAttribute('data-c'); if (v[k] != null) i.value = v[k]; i.addEventListener('input', calcNow); });
-    // Site: the board's dams (this basin); choosing one fills Current flow with its latest outflow (still editable)
+    Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { var k = i.getAttribute('data-c'); if (v[k] != null) i.value = v[k]; i.addEventListener('input', function () { if (allEmpty()) bookOpen(false); calcNow(); }); });
+    // Site: the board's dams (this basin); a new site clears the numbers (they belonged to the old one)
     var sel = calc.querySelector('[data-c="site"]'), prj = H && H.boardProjects ? H.boardProjects() : (H && H.projects) || [];
     sel.innerHTML = '<option value="">—</option>' + prj.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
     if (v.site && prj.some(function (p) { return p.code === v.site; })) sel.value = v.site;
-    sel.addEventListener('change', function () { fillFlow(); calcNow(); });
-    calc.querySelector('[data-c="book"]').addEventListener('click', function () {
-      st.book = !st.book; st.bookAt = st.book ? Date.now() : 0; st.cascade = st.book;
-      this.setAttribute('aria-expanded', String(st.book)); this.setAttribute('aria-label', st.book ? 'Hide the rating tables' : 'Check the rating tables');
-      calc.querySelector('.as-rtw').classList.toggle('open', st.book);
-      // a short moment of dots even when the tables are cached (none with reduced motion), then the lines
-      if (st.book && !REDUCED()) setTimeout(calcNow, DOTS_MS + 10);
-      calcNow();
+    // a new site starts blank: the numbers belonged to the old one (only the site is kept); the tables close
+    sel.addEventListener('change', function () {
+      Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { i.value = ''; });
+      bookOpen(false); calcNow();
     });
+    // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
+    calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
     st.pick = v.open && typeof v.open === 'object' ? v.open : {};
     calc.querySelector('[data-c="rt"]').addEventListener('change', function (e) {
@@ -224,16 +240,24 @@
     var pool = d && H.latest ? H.latest(d.elev || d.lake) : null, out = d && H.latest ? H.latest(d.out) : null;
     return { p: p, pool: pool ? pool.v : null, out: out ? out.v : null };
   }
-  function fillFlow() {
-    var p = doc.getElementById('as-calc'), code = p.querySelector('[data-c="site"]').value, L = code ? liveOf(code) : null;
-    if (L && L.out != null) p.querySelector('[data-c="q"]').value = Math.round(L.out);
+  function allEmpty() { return !Array.prototype.some.call(doc.querySelectorAll('#as-calc input'), function (i) { return i.value !== ''; }); }
+  // Open (or refresh) the rating-table lines, or put the label back. Open: a short moment of dots even when the tables
+  // are cached (none with reduced motion), then the lines cascade in.
+  function bookOpen(on) {
+    var p = doc.getElementById('as-calc'), b = p.querySelector('[data-c="book"]');
+    st.book = on; st.bookAt = on ? Date.now() : 0; st.cascade = on;
+    b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', on ? 'Refresh the rating tables' : 'Check the rating tables');
+    p.querySelector('.as-rtw').classList.toggle('open', on);
+    p.querySelector('[data-c="rt"]').innerHTML = '';
+    if (on && !REDUCED()) setTimeout(calcNow, DOTS_MS + 10);
   }
   // the rating tables for the chosen dam, loaded once each (js/ratings.js: CWMS, else the copy in data/ref)
   var rts = {};
   function loadRatings(code) {
     var Rt = H && H.ratings; if (!Rt) return;
-    gateDefs(Rt, code).forEach(function (d) {
-      if (rts[d.id] !== undefined || rts[d.id + ':busy']) return;
+    gateGroups(Rt, code).forEach(function (g) {
+      var d = groupDef(g, rts);   // the structure's next rating to try (a failed one falls through to the next)
+      if (!d || rts[d.id] !== undefined || rts[d.id + ':busy']) return;
       rts[d.id + ':busy'] = true;
       Rt.load(Object.assign({ source: 'cwms' }, d)).then(function (e) { rts[d.id] = e && e.data ? e.data : null; calcNow(); }, function () { rts[d.id] = null; calcNow(); });
     });

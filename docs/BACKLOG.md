@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Dock calculator fixes (`claude/ui-calc-fixes`): one row per physical structure (CGR / BLU duplicate RO ratings collapsed, per-gate first); a new site clears all numbers and closes the tables; the book refreshes instead of collapsing.
 - Dock calculator as the math (`claude/ui-calc-table`): [gate/flow] × target = gate layout; book uses the fewest openings that pass the target, ×n menu of the possible counts (remembered per site); loading dots.
 - Rain card past runs (`claude/ui-rain-runs`): "‹ past runs ›" in the top rain card steps through data/fcst-log/rain runs (≤ 7 days); the picked run drawn as an amber running total + outline 6-h blocks instead of the earlier-forecast line, "was X in −29 h" in the header; off by default; follows the selected dam.
 - v0 data contracts (`claude/data-contracts`): docs/api.md + api/v0/index.json list 6 public files (glance, controlpoints, wetdry, models, schedule core, routing; both basins where they exist), each with a JSON Schema in api/v0/schemas/ and validated in check.js (js/schema.js, no dependencies); glance.json gains provenance + disclaimer. The CWMS offices probe saved in docs/reports/cwms-offices-2026-12.md. **mcp:** can validate tool outputs with js/schema.js; **next contracts:** fcst-log verify.json, lakes / geo layers once merged.
