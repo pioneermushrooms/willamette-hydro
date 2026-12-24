@@ -119,7 +119,14 @@
     if (!status || status >= 500) return { kind: 'offline' };
     return { kind: 'error', text: e.message ? String(e.message).slice(0, 300) : 'Something went wrong.' };
   }
-  var NOTE = { rate: 'Busy right now: try again in a few minutes.', resting: 'The assistant is resting until tomorrow.', off: 'The assistant is switched off right now.', offline: 'The assistant is offline. Try again later.', verify: 'Could not verify this browser. Reload the page and try again.' };
+  // A failed browser check -> a short note. v: token()'s answer, or none when the Worker refused the token itself.
+  function verifyNote(v) {
+    if (v && v.why === 'blocked') return 'Verification blocked by this browser or network';
+    if (v && v.why === 'timeout') return 'Verification didn\'t finish';
+    if (v && v.why === 'error') return 'Verification failed (' + String(v.code || 'error').slice(0, 24) + ')';
+    return 'Verification failed';
+  }
+  var NOTE = { rate: 'Busy right now: try again in a few minutes.', resting: 'The assistant is resting until tomorrow.', off: 'The assistant is switched off right now.', offline: 'The assistant is offline. Try again later.' };
 
   // ---- avatars (flat, muted: concrete / slate, teal water, dull salmon or olive) -------------------------------------
   // Each fish: <g class="af-bob"> body … <g class="af-tail"> tail </g> … eye with <ellipse class="af-lid"> (the blink).
@@ -167,7 +174,7 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -318,9 +325,10 @@
     else if (!on) h += '<div class="as-note">' + esc(NOTE.off) + '</div>';
     if (on && st.conf && st.conf.passcodeRequired && !load('sessionStorage', PASS, '')) h += '<form class="as-pass"><input type="password" maxlength="64" placeholder="Passcode" aria-label="Passcode"><button type="submit">OK</button></form>';
     else if (st.busy) h += '<div class="as-m as-a as-think"><i></i><i></i><i></i></div>';
-    if (note) h += '<div class="as-note' + (note.warn ? ' as-warn' : '') + '">' + esc(note.text) + '</div>';
+    if (note) h += '<div class="as-note' + (note.warn ? ' as-warn' : '') + '">' + esc(note.text) + (note.retry ? ' · <button type="button" class="as-retry" data-retry>Try again</button>' : '') + '</div>';
     if (!st.hist.length && on && !st.busy && !note) h = '<div class="as-hello">Ask about pools, releases, river gauges or rain. Answers use the same live data as this site.</div>' + h;
     box.innerHTML = h; box.scrollTop = box.scrollHeight;
+    var rb = box.querySelector('[data-retry]'); if (rb) rb.addEventListener('click', retry);
     var pf = box.querySelector('.as-pass');
     if (pf) pf.addEventListener('submit', function (e) { e.preventDefault(); save('sessionStorage', PASS, pf.querySelector('input').value); paint(); });
     c.querySelector('.as-chips').innerHTML = st.hist.length ? '' : CHIPS.map(function (t) { return '<button type="button" class="as-chip" data-chip="' + esc(t) + '"' + (on ? '' : ' disabled') + '>' + esc(t) + '</button>'; }).join('');
@@ -335,38 +343,54 @@
     return st.confP;
   }
   function siteKey() { return (st.conf && st.conf.turnstileSiteKey) || cfg().turnstileSiteKey || null; }
-  // Cloudflare Turnstile (only with a site key): one widget in the panel, run when the Worker asks for it.
+  // ---- Cloudflare Turnstile (only with a site key): one widget in the panel, one check at a time ----------------------
+  // token() -> { ok: true, t } | { ok: false, why: 'blocked' (the script did not load) | 'timeout' (it never asked or
+  // answered) | 'error' (a Turnstile error or an expired challenge; code) }. A check the person is in the middle of is
+  // never cut short or reset: the wait has no limit while the challenge shows.
+  var TS_WAIT = 20000, TS_FRESH = 240000;
+  function tsBox() { return doc.querySelector('#as-chat .as-ts'); }
+  function tsShow(on) { var b = tsBox(); if (b) b.classList.toggle('as-ts-on', !!on); st.tsAsk = !!on; }
   function turnstile() {
-    var key = siteKey();
-    if (!key || st.tsP) return st.tsP || Promise.resolve(null);
+    if (st.tsP) return st.tsP;
     st.tsP = new Promise(function (res) {
+      if (root.turnstile) return res(true);
       var s = doc.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
-      // the widget's box stays hidden unless Turnstile needs the person (before-interactive-callback), and goes away
-      // again as soon as it has a token or gives up (its "Success!" would otherwise stay in the panel)
-      var box = doc.querySelector('#as-chat .as-ts'), show = function (on) { if (box) box.classList.toggle('as-ts-on', !!on); };
-      s.onload = function () {
-        try {
-          st.wid = root.turnstile.render(box, { sitekey: key, size: 'flexible', appearance: 'interaction-only', execution: 'execute',
-            'before-interactive-callback': function () { show(true); },
-            callback: function (t) { st.ts = t; show(false); if (st.tsWait) { st.tsWait(t); st.tsWait = null; } },
-            'error-callback': function () { show(false); }, 'expired-callback': function () { show(false); } });
-        } catch (e) { /* no widget */ }
-        res(true);
-      };
-      s.onerror = function () { res(false); };
+      s.onload = function () { res(!!root.turnstile); };
+      s.onerror = function () { st.tsP = null; if (s.parentNode) s.parentNode.removeChild(s); res(false); };   // a later try loads it again
       doc.head.appendChild(s);
     });
     return st.tsP;
   }
+  // The answer to the check in flight (from Turnstile's callbacks or the timer), once.
+  function tsDone(v) { var f = st.tsDone; st.tsDone = null; clearTimeout(st.tsTimer); tsShow(false); if (f) f(v); else if (v.ok && v.t) { st.ts = v.t; st.tsAt = Date.now(); } }
+  function tsTimer() {
+    clearTimeout(st.tsTimer);
+    st.tsTimer = setTimeout(function () { if (st.tsAsk) tsTimer(); else tsDone({ ok: false, why: 'timeout' }); }, TS_WAIT);
+  }
   function token() {
-    if (!siteKey()) return Promise.resolve(null);
-    return turnstile().then(function () {
+    var key = siteKey();
+    if (!key) return Promise.resolve({ ok: true, t: null });
+    if (st.tsFlight) return st.tsFlight;
+    if (st.ts && Date.now() - st.tsAt < TS_FRESH) { var t0 = st.ts; st.ts = null; return Promise.resolve({ ok: true, t: t0 }); }   // fresh and unused
+    st.tsFlight = turnstile().then(function (ok) {
+      if (!ok) return { ok: false, why: 'blocked' };
       return new Promise(function (res) {
-        if (!root.turnstile || st.wid == null) return res(null);
-        st.tsWait = res; try { root.turnstile.reset(st.wid); root.turnstile.execute(st.wid); } catch (e) { res(null); }
-        setTimeout(function () { if (st.tsWait) { st.tsWait = null; res(null); } }, 15000);
+        st.tsDone = res; tsTimer();
+        try {
+          if (st.wid == null) {
+            st.wid = root.turnstile.render(tsBox(), { sitekey: key, size: 'flexible', appearance: 'interaction-only', execution: 'execute',
+              'before-interactive-callback': function () { tsShow(true); },
+              'after-interactive-callback': function () { tsShow(false); tsTimer(); },
+              callback: function (t) { tsDone({ ok: true, t: t }); },
+              'error-callback': function (code) { tsDone({ ok: false, why: 'error', code: String(code || 'error') }); return true; },
+              'expired-callback': function () { tsDone({ ok: false, why: 'error', code: 'expired' }); },
+              'timeout-callback': function () { tsDone({ ok: false, why: 'error', code: 'timeout' }); } });
+          } else root.turnstile.reset(st.wid);   // no check is in flight here
+          root.turnstile.execute(st.wid);
+        } catch (e) { tsDone({ ok: false, why: 'error', code: 'widget' }); }
       });
-    });
+    }).then(function (v) { st.tsFlight = null; return v; });
+    return st.tsFlight;
   }
   function post(t) {
     var b = body(st.hist, H && H.basinId ? H.basinId() : 'willamette', root.location.hash, t, load('sessionStorage', SESS, null)), hd = { 'Content-Type': 'application/json' }, pc = load('sessionStorage', PASS, '');
@@ -380,10 +404,15 @@
     if (!text || st.busy || !cfg().endpoint) return;
     var ta = doc.querySelector('#as-chat textarea'); ta.value = ''; ta.style.height = 'auto';
     st.hist.push({ role: 'user', content: text }); save('sessionStorage', HIST, st.hist.slice(-40));
+    run();
+  }
+  // Ask for the last question in the history. No session yet: a Turnstile token first (when the Worker has a site key);
+  // asked again by the Worker: one more token, once. A failed check says why, with "Try again".
+  function run() {
     st.busy = true; paint();
-    // no session yet: a Turnstile token first (when the Worker has a site key); asked again: one more token, once
-    conf().then(function () { return load('sessionStorage', SESS, null) ? null : token(); }).then(post).then(function (o) {
-      return o.kind === 'verify' ? token().then(post) : o;
+    var ask = function () { return token().then(function (v) { return v.ok ? post(v.t) : { kind: 'verify', v: v }; }); };
+    conf().then(function () { return load('sessionStorage', SESS, null) ? post(null) : ask(); }).then(function (o) {
+      return o.kind === 'verify' && !o.v ? ask() : o;
     }).then(function (o) {
       st.busy = false;
       if (o.kind === 'reply') {
@@ -392,10 +421,11 @@
       } else {
         if (o.kind === 'verify') save('sessionStorage', SESS, null);
         if (o.kind === 'passcode') save('sessionStorage', PASS, '');
-        paint({ warn: true, text: NOTE[o.kind] || o.text });
+        paint({ warn: true, text: o.kind === 'verify' ? verifyNote(o.v) : NOTE[o.kind] || o.text, retry: o.kind === 'verify' || o.kind === 'offline' });
       }
     });
   }
+  function retry() { var last = st.hist[st.hist.length - 1]; if (!st.busy && last && last.role === 'user') run(); }
 
   function start() { if (doc.body) build(); }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();

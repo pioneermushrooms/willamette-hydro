@@ -1107,3 +1107,14 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 ## Calculator: current flow on a site change (claude/ui-calc-flow)
 - Changing the site still clears gate height, desired flow, the result and the rating tables, but fills Current flow with the new site's latest outflow. The tables do not run on their own.
 ![site change](calc-flow-site-change.png)
+
+## Chat: browser check in a fresh profile (claude/ui-chat-verify)
+- **Slow challenge:** when Cloudflare asks the person, the check waits as long as the challenge shows, in a clearly marked box ("Quick check: confirm below"). It is never reset mid-way. The 20 s limit applies only when Turnstile never asks or answers.
+- **Errors at once:** a Turnstile error or expiry answers immediately with its code. One check runs at a time, and a fresh unused token is reused.
+- **Short notes, each with "Try again":**
+  - "Verification blocked by this browser or network": the script did not load (ad blocker, school or work network). Try again loads it again.
+  - "Verification didn't finish": timed out.
+  - "Verification failed (code)": a Turnstile error.
+- **Test:** `scripts/chat-verify-test.js` runs each case in a fresh profile with a mocked Turnstile and a fake clock, in CI after smoke. On main's code it reproduces the demo failure: the 25 s challenge was reset and posted without a token.
+
+![challenge, passed, error, blocked, timeout](chat-verify-states.png)

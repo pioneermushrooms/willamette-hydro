@@ -4663,7 +4663,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     A.outcome(429, { error: { code: 'rate_limited', retryAfter: 60 } }).retry === 60 && A.outcome(401, { error: { code: 'session_expired' } }).kind === 'verify' && A.outcome(401, { error: { code: 'turnstile_required' } }).kind === 'verify' &&
     A.outcome(401, { error: { code: 'passcode_wrong' } }).kind === 'passcode' && A.outcome(503, { error: { code: 'daily_cap' } }).kind === 'resting' && A.outcome(503, { error: { code: 'disabled' } }).kind === 'off' &&
     A.outcome(502, { error: { code: 'upstream_error' } }).kind === 'offline' && A.outcome(0, null).kind === 'offline' && A.outcome(400, { error: { code: 'bad_request', message: 'Too long' } }).text === 'Too long' &&
-    /replace\(\/af-c\(\\d\)\/g, 'af-c\$1-' \+ n\)/.test(src) && /'before-interactive-callback': function \(\) \{ show\(true\); \}/.test(src) && /callback: function \(t\) \{ st\.ts = t; show\(false\);/.test(src) && /\.as-ts \{ height: 0; overflow: hidden;/.test(css) && /\.as-fish \{ width: 72px; height: 72px;/.test(css) && /\.as-calc-btn \{ outline: none;[^}]*border: 0;[^}]*background: none;/.test(css) && /\.as-fish:focus-visible, \.as-calc-btn:focus-visible \{ outline: 2px solid/.test(css) &&
+    /replace\(\/af-c\(\\d\)\/g, 'af-c\$1-' \+ n\)/.test(src) && /'before-interactive-callback': function \(\) \{ tsShow\(true\); \}/.test(src) && /callback: function \(t\) \{ tsDone\(\{ ok: true, t: t \}\); \}/.test(src) && /\.as-ts \{ height: 0; overflow: hidden;/.test(css) && /\.as-fish \{ width: 72px; height: 72px;/.test(css) && /\.as-calc-btn \{ outline: none;[^}]*border: 0;[^}]*background: none;/.test(css) && /\.as-fish:focus-visible, \.as-calc-btn:focus-visible \{ outline: 2px solid/.test(css) &&
     [1, 2, 3].every((k) => /class="af-bob"/.test(A.AVATARS[k]) && /class="af-tail"/.test(A.AVATARS[k]) && /class="af-lid"/.test(A.AVATARS[k])) &&
     /inBox\('h', 'ft', 'Current gate height'\)/.test(src) && /inBox\('q', 'cfs', 'Current flow'\)/.test(src) && /inBox\('qd', 'cfs', 'Desired flow'\)/.test(src) && /title="Required gate height"/.test(src) && /Assistant not connected yet/.test(src) &&
     /sessionStorage', HIST/.test(src) && /localStorage', CALC/.test(src) && /e\.key === 'Escape'/.test(src) && A.CHIPS.length === 3 &&
@@ -4769,6 +4769,18 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /ghLab: ov \? 'run ' \+ rk\.age : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
     /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
     'rain card: "‹ past runs ›" in the header (off by default); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in −29 h" in the header and in the readout; "now" clears it; it follows the selected dam');
+}
+
+// ---- Chat: the Turnstile check in a fresh browser (scripts/chat-verify-test.js runs it in a browser in CI) ----
+{
+  const A = require('./js/assistant.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'check.yml'), 'utf8');
+  check(A.verifyNote({ ok: false, why: 'blocked' }) === 'Verification blocked by this browser or network' && A.verifyNote({ ok: false, why: 'timeout' }) === 'Verification didn\'t finish' &&
+    A.verifyNote({ ok: false, why: 'error', code: '300030' }) === 'Verification failed (300030)' && A.verifyNote(undefined) === 'Verification failed' &&
+    /st\.tsTimer = setTimeout\(function \(\) \{ if \(st\.tsAsk\) tsTimer\(\); else tsDone\(\{ ok: false, why: 'timeout' \}\); \}, TS_WAIT\);/.test(src) && /var TS_WAIT = 20000/.test(src) &&
+    /'error-callback': function \(code\) \{ tsDone\(\{ ok: false, why: 'error', code: String\(code \|\| 'error'\) \}\); return true; \}/.test(src) && /'expired-callback': function \(\) \{ tsDone\(\{ ok: false, why: 'error', code: 'expired' \}\); \}/.test(src) &&
+    /if \(st\.tsFlight\) return st\.tsFlight;/.test(src) && /if \(st\.ts && Date\.now\(\) - st\.tsAt < TS_FRESH\)/.test(src) && !/tsWait/.test(src) &&
+    /s\.onerror = function \(\) \{ st\.tsP = null;/.test(src) && /data-retry>Try again<\/button>/.test(src) && /function retry\(\)/.test(src) && /run: node scripts\/chat-verify-test\.js/.test(wf) && fs.existsSync(path.join(__dirname, 'scripts', 'chat-verify-test.js')),
+    'chat verification: no time limit while the challenge shows (20 s only if Turnstile never asks or answers); errors and expiry answer at once with their code; one check at a time, a fresh unused token reused, never a reset mid-challenge; a blocked script loads again on retry; short notes ("Verification blocked by this browser or network", "Verification didn\'t finish", "Verification failed (code)") with Try again; the browser test runs in CI');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
