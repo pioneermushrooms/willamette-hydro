@@ -262,6 +262,7 @@ tool({
     if (a._basin !== 'willamette') {
       const g = await ctx.glance(a._basin), rain = g.data.rain || {}, cfg = X.basinCfg(a._basin);
       let names = Object.keys(rain);
+      if (!names.length) throw new Error('No rain outlook in the latest ' + cfg.name + ' snapshot (' + fmtPT(ms(g.data.generated)) + '): the weather fetch missed this update. Try again after the next one (~15 min).');
       if (a.area && !a.basin) { const pr = X.project(a.area, a._basin), r = cfg.rain && cfg.rain[pr.code]; if (r) names = names.filter((n) => n === r.name); }
       const rows = names.map((n) => ({ basin: n, models: { next24: rain[n].next24, next72: rain[n].next72 } }));
       return { summary: cfg.name + ' basin rain forecast (snapshot ' + fmtPT(ms(g.data.generated)) + '; model median, no spread or 7-day total for this basin yet):\n' + rows.map((r) => r.basin + ': next 24 h ' + num(r.models.next24, 2) + ' in, 72 h ' + num(r.models.next72, 2) + ' in').join('\n'), generated: g.data.generated, basins: rows };
