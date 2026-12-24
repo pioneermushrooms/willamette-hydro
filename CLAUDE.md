@@ -6,6 +6,7 @@ Valley reservoirs and the USGS gauges below them. No build step and no framework
 **Start every session by reading docs/BACKLOG.md** — it is the shared memory of ideas and open items between sessions.
 
 ## Before every commit
+0. Generated data lives on the branch `data` (docs/data-branch.md): run `scripts/data-checkout.sh` once per session, so `data/` exists for the tests and scripts.
 1. `node scripts/stamp-version.js` — rewrites the `?v=` cache-busting stamps in index.html (hash of js/ and css/). Run it after **any** change to js/ or css/.
 2. `node check.js` — offline test suite (~820 checks, must end `N passed, 0 failed`; it also fails on stale stamps). `node check.js --live` hits the real APIs.
 3. Add or update checks in check.js for what you change. Many tests assert counts (13 projects, tabs, map nodes…) — update them deliberately.
@@ -58,13 +59,15 @@ APIs; read the output with `gh api repos/pioneermushrooms/willamette-hydro/actio
 For UI checks, serve the repo (`python3 -m http.server 8765`) and drive it with Playwright, routing the APIs to mocks
 (CWMS timeseries/ratings/levels, USGS JSON/CSV, Open-Meteo). Screenshot and inspect before claiming a UI change works.
 
-## Automated workflows (they commit to main)
+## Automated workflows (they commit to the branch `data`, via scripts/commit-data.sh)
 - schedule.yml — issues the day's schedule at 00:00 Pacific and checks it at 12:00.
 - schedule-backtest.yml — monthly backtest; also re-scores NWRFC inflow forecasts for the pool forecast (data/poolfc/skill.json).
 - update-bpa.yml — BPA data every ~30 min.
 - check.yml — tests on push / PR.
+- pages.yml — publishes the site: main's code + the branch `data` at data/ (Pages source: GitHub Actions).
+- data-squash.yml — weekly, squashes the data branch's history.
 
-Bot commits land on main often: `git fetch origin main && git merge` before merging; on conflicts in generated data/ files, take the newer version.
+Main holds code only; `data/` is ignored there. Generated files never conflict in code merges.
 
 ## Branches, merging and sessions
 - One branch + pull request per feature where practical. Merge to `main` only when the owner says so.

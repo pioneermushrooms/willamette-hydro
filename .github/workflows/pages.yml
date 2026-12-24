@@ -1,0 +1,52 @@
+name: Pages
+# Publishes the site: the code from main plus the generated data from the branch `data` at data/ (docs/data-branch.md).
+# Runs on every push to main and after every workflow that writes data. Needs Settings → Pages → Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows:
+      - 'Phone alerts (ntfy)'
+      - 'Forecast vs reality log'
+      - 'Fish counts'
+      - 'Refresh saved reference data'
+      - 'Routing refit'
+      - 'Automatic Schedule (00:00 issue, 12:00 check, Pacific)'
+      - 'Automatic Schedule backtest (past year)'
+      - 'Update BPA hydro data'
+      - 'Weather page data'
+      - 'Wet or dry year'
+      - 'Forecast history (rain as issued)'
+      - 'Forecast history (NWM as issued)'
+      - 'USGS hourly history (control points)'
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
+      - name: Assemble the site
+        run: |
+          rm -rf .git data/.git
+          test -f index.html && test -f data/glance.json
+          du -sh . data
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - id: deploy
+        uses: actions/deploy-pages@v4
