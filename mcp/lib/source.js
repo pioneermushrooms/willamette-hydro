@@ -14,21 +14,21 @@
  * The reader is injectable (createSource({ readLocal })) so a Cloudflare Worker can swap the file system for
  * fetches or KV later.
  */
-const path = require('path');
-
 const DEFAULT_BASE = 'https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/';
-const REPO = path.join(__dirname, '..', '..');
 const CACHE_MS = 5 * 60 * 1000;
+// Node-only globals are touched lazily so the module also loads in a Cloudflare Worker (no __dirname / process there).
+const ENV = typeof process !== 'undefined' && process.env ? process.env : {};
 
 function readLocalFs(rel) {
-  const fs = require('fs');
-  return JSON.parse(fs.readFileSync(path.join(REPO, rel), 'utf8'));
+  if (typeof __dirname === 'undefined') throw new Error('no local copy here');
+  const fs = require('fs'), path = require('path');
+  return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8'));
 }
 
 function createSource(opts) {
   opts = opts || {};
-  const mode = opts.mode || process.env.HYDRO_DATA || 'remote';
-  const base = opts.base || process.env.HYDRO_DATA_BASE || DEFAULT_BASE;
+  const mode = opts.mode || ENV.HYDRO_DATA || 'remote';
+  const base = opts.base || ENV.HYDRO_DATA_BASE || DEFAULT_BASE;
   const readLocal = opts.readLocal || readLocalFs;
   const fetchFn = opts.fetch || (typeof fetch === 'function' ? fetch : null);
   const cache = new Map();
