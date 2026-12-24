@@ -3158,3 +3158,24 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 @keyframes as-dot { 0%, 80%, 100% { opacity: 0.2; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 @media (max-width: 760px) { .as-pop.as-calc { width: auto; max-width: calc(100vw - 16px); } }
 @media (max-width: 340px) { .as-eq { flex-wrap: wrap; } .as-res { flex-direction: row; gap: 4px; } }
+/* Calculator: the result inline ("9.23 ft"); below the line, the book + "Check the rating tables" as one button. Open,
+   the label fades and slides left, dots grow in from the book, then the lines cascade in; the book stays to collapse. */
+.as-top { padding-right: 24px; }
+.as-rv { display: inline-flex; align-items: baseline; gap: 3px; }
+.as-rv .as-u { font: normal 10px var(--mono); color: #7f9aa0; }
+.as-rtw { position: relative; display: flex; align-items: flex-start; gap: 6px; padding-top: 7px; border-top: 1px solid #262e33; min-height: 26px; }
+.as-calc .as-book { width: auto; height: 24px; flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; color: #b9c6cc; cursor: pointer; font: 600 11.5px var(--sans); letter-spacing: 0.01em; white-space: nowrap; }
+.as-calc .as-book:hover, .as-calc .as-book:focus-visible { background: none; color: var(--cyan); outline: none; }
+.as-calc .as-book:focus-visible .as-bk-ic { outline: 1px solid var(--cyan); outline-offset: 2px; border-radius: 3px; }
+.as-bk-ic { display: inline-grid; place-items: center; flex: none; } .as-bk-ic svg { width: 20px; height: 20px; }
+.as-bk-t { display: inline-block; transition: opacity 0.14s ease, transform 0.18s ease, max-width 0.18s ease; max-width: 200px; overflow: hidden; }
+.as-rtw.open .as-bk-t { opacity: 0; transform: translateX(-10px); max-width: 0; }
+.as-rtw.open .as-book { color: #8fc9c5; }
+.as-calc .as-rtw .as-rt { flex: 1 1 auto; min-width: 0; padding-top: 2px; border-top: 0; }
+.as-dots-big { padding-top: 6px; transform-origin: left center; animation: as-grow 0.14s ease-out both; }
+.as-dots-big i { width: 5px; height: 5px; }
+@keyframes as-grow { from { opacity: 0; transform: translateX(-14px) scale(0.3); } to { opacity: 1; transform: none; } }
+.as-rt.as-cascade > div { animation: as-line 0.18s ease-out both; }
+.as-rt.as-cascade > div:nth-child(2) { animation-delay: 0.05s; } .as-rt.as-cascade > div:nth-child(3) { animation-delay: 0.1s; } .as-rt.as-cascade > div:nth-child(4) { animation-delay: 0.15s; }
+@keyframes as-line { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+.as-top select { width: 0; flex: 1 1 auto; }

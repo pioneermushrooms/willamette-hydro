@@ -170,11 +170,13 @@
       '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '</button></div>');
     var calc = el('<div class="as-pop as-calc" id="as-calc" role="dialog" aria-label="Gate height calculator" hidden><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button>' +
       // laid out as the math: gate ÷ flow (now) × target flow = gate
-      '<div class="as-top"><select data-c="site" aria-label="Site"></select><button type="button" class="as-book" data-c="book" aria-label="Rating table" title="Rating table" aria-pressed="false">' + BOOK_ICON + '</button></div>' +
+      '<div class="as-top"><select data-c="site" aria-label="Site"></select></div>' +
       '<div class="as-eq"><div class="as-frac"><i class="as-ml">now</i>' + inBox('h', 'ft', 'Current gate height') + '<span class="as-bar"></span>' + inBox('q', 'cfs', 'Current flow') + '</div>' +
         '<span class="as-op">×</span><div class="as-col"><i class="as-ml">target</i>' + inBox('qd', 'cfs', 'Desired flow') + '</div>' +
-        '<span class="as-op">=</span><div class="as-col as-res" title="Required gate height"><i class="as-ml">gate</i><b class="mono" data-c="out">—</b><i class="as-u">ft</i></div></div>' +
-      '<div class="as-rt mono" data-c="rt" hidden></div></div>');
+        '<span class="as-op">=</span><div class="as-col as-res" title="Required gate height"><i class="as-ml">gate</i><span class="as-rv"><b class="mono" data-c="out">—</b><i class="as-u">ft</i></span></div></div>' +
+      // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
+      '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
+      '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
     var chat = el('<div class="as-pop as-chat" id="as-chat" role="dialog" aria-label="Assistant" hidden><div class="as-head"><span class="as-mini">' + avatar() + '</span><b>Ask about flows, pools, rain</b><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button></div>' +
       '<div class="as-msgs" aria-live="polite"></div><div class="as-chips"></div><div class="as-ts"></div>' +
       '<form class="as-form"><textarea rows="1" maxlength="' + MAX + '" placeholder="Ask a question…" aria-label="Your question"></textarea><button type="submit" aria-label="Send">➤</button></form>' +
@@ -191,7 +193,14 @@
     sel.innerHTML = '<option value="">—</option>' + prj.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
     if (v.site && prj.some(function (p) { return p.code === v.site; })) sel.value = v.site;
     sel.addEventListener('change', function () { fillFlow(); calcNow(); });
-    calc.querySelector('[data-c="book"]').addEventListener('click', function () { st.book = !st.book; this.setAttribute('aria-pressed', String(st.book)); calcNow(); });
+    calc.querySelector('[data-c="book"]').addEventListener('click', function () {
+      st.book = !st.book; st.bookAt = st.book ? Date.now() : 0; st.cascade = st.book;
+      this.setAttribute('aria-expanded', String(st.book)); this.setAttribute('aria-label', st.book ? 'Hide the rating tables' : 'Check the rating tables');
+      calc.querySelector('.as-rtw').classList.toggle('open', st.book);
+      // a short moment of dots even when the tables are cached (none with reduced motion), then the lines
+      if (st.book && !REDUCED()) setTimeout(calcNow, DOTS_MS + 10);
+      calcNow();
+    });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
     st.pick = v.open && typeof v.open === 'object' ? v.open : {};
     calc.querySelector('[data-c="rt"]').addEventListener('change', function (e) {
@@ -229,6 +238,8 @@
       Rt.load(Object.assign({ source: 'cwms' }, d)).then(function (e) { rts[d.id] = e && e.data ? e.data : null; calcNow(); }, function () { rts[d.id] = null; calcNow(); });
     });
   }
+  var DOTS_MS = 120;
+  function REDUCED() { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function calcNow() {
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; };
     var r = gate(get('h'), get('q'), get('qd'));
@@ -236,11 +247,14 @@
     var box = p.querySelector('[data-c="rt"]'), code = get('site');
     box.hidden = !st.book;
     if (st.book) {
-      if (!code) box.textContent = 'pick a site';
+      if (code) loadRatings(code);
+      var L = code ? liveOf(code) : null, qd = parseFloat(get('qd')), lines = code ? gateLines(H.ratings, rts, code, L.pool, isFinite(qd) ? qd : null, st.pick[code]) : [];
+      var wait = code && (Date.now() - st.bookAt < DOTS_MS && !REDUCED() || lines.length && lines.every(function (l) { return l.text === '…'; }));
+      if (wait) { if (!box.querySelector('.as-dots-big')) box.innerHTML = '<span class="as-dots as-dots-big" role="img" aria-label="loading"><i></i><i></i><i></i></span>'; }
       else {
-        loadRatings(code);
-        var L = liveOf(code), qd = parseFloat(get('qd')), lines = gateLines(H.ratings, rts, code, L.pool, isFinite(qd) ? qd : null, st.pick[code]);
-        box.innerHTML = lines.length ? lines.map(rtLine).join('') : '<div>no rating</div>';
+        // the first lines after the dots cascade in; later updates (typing) just replace them
+        box.classList.toggle('as-cascade', !!st.cascade); st.cascade = false;
+        box.innerHTML = !code ? '<div>pick a site</div>' : lines.length ? lines.map(rtLine).join('') : '<div>no rating</div>';
       }
     }
     save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), open: st.pick });
