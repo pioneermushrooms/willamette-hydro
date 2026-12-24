@@ -1099,8 +1099,8 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 ## Rain card, 16 days (claude/ui-rain-16d)
 - **16-day window** (needs data's 16-day models.json; with the current 7-day file the chart is unchanged).
 - **Readable near term:** past 7 days the time axis is split. The next 72 h keep a third of the width (the 24 h / 72 h markers stay) and days 4–16 are compressed. Day labels thin out where they would crowd.
-- **Lower confidence:** after day 7 (or where ECMWF ends, if sooner) the chart is hatched, its bars lighter, with a small "lower confidence" tag at the boundary. The ensemble band stops where the ensembles end.
+- **Lower confidence:** after day 7 (or where ECMWF ends, if sooner) the chart is hatched, its bars lighter, with a small "lower confidence" tag at the boundary. Where ECMWF ends (~343 h) only GFS is left: darker still, bars fainter, "GFS only". The window ends at the last hour with a value; the ensemble band stops where the ensembles end.
 - **Past runs** stay at their 7-day horizon.
-- Previews use mock days 8–16 (two storms) and ECMWF ending at 360 h.
+- Previews use mock days 8–16 (two storms) with data's measured end hours (ECMWF 343 h, GFS 378 h).
 
 ![16 days](rain-16d-desktop.png) ![with a past run](rain-16d-run-desktop.png) ![phone](rain-16d-phone.png)

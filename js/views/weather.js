@@ -196,12 +196,14 @@
     else if (dir === 'older') st.runSel = rk.run ? rk.runs[Math.max(0, rk.i - 1)].cycle : rk.runs[rk.runs.length - 1].cycle;
     else if (dir === 'newer') st.runSel = rk.run && rk.i < rk.runs.length - 1 ? rk.runs[rk.i + 1].cycle : null;
   }
+  // hours up to the last one with a value (after a model's end its hours are null)
+  function lastVal(a) { for (var k = (a || []).length - 1; k >= 0; k--) if (a[k] != null) return k + 1; return 0; }
   function niceStep(max, n) { var r = max / (n || 3), p = Math.pow(10, Math.floor(Math.log(r) / Math.LN10)), k = r / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; }
   function chart() {
     // another basin without a models file: the page's own weather-model fetch (js/app.js H.liveModels)
     var c = st.sel, m = st.d.models || (H.liveModels && H.liveModels()), e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
-    var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 384), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
+    var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(lastVal(b.precip), 384), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
     // the rain / snow split is drawn inside the rain bars (no separate panel): the AR row sits right under the rain panel
     var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH, SH = 0, AT = RT + RH + 30, AH = 58, Hh = AT + AH + 22;
     // another basin (live rain from js/app.js H.liveModels, or no snow-share hypsometry for it): the rain panel only
@@ -213,8 +215,9 @@
     var x = function (i) { return !NEAR ? ML + i / n * PW : i <= NEAR ? ML + i / NEAR * NW : ML + NW + (i - NEAR) / (n - NEAR) * (PW - NW); };
     var xinv = function (px) { var u = px - ML; return !NEAR ? u / PW * n : u <= NW ? u / NW * NEAR : NEAR + (u - NW) / (PW - NW) * (n - NEAR); };
     var hw = function (i, pad) { return f(Math.max(0.6, x(i + 1) - x(i) + pad)); }, f = function (v) { return v.toFixed(1); }, s = '';
-    // the low-confidence tail: after day 7, or where ECMWF ends if sooner
-    var ec = m.modelEnds && m.modelEnds.ecmwf_ifs025, lo = NEAR ? Math.min(168, ec || 168) : null;
+    // the low-confidence tail: lighter after day 7 (or where ECMWF ends, if sooner), fainter where one model is left
+    // (after ECMWF ends: GFS alone; modelEnds from data/weather/models.json)
+    var ec = m.modelEnds && m.modelEnds.ecmwf_ifs025, lo = NEAR ? Math.min(168, ec || 168) : null, lo2 = NEAR && ec && ec > lo && ec < n ? ec : null;
     // time axis: midnight grid across the panels, day names at noon (thinned where the axis is compressed)
     for (var d = Math.ceil((t0 + 8 * HOUR) / DAY) * DAY - 16 * HOUR, lastX = -1e9; d < t0 + n * HOUR; d += DAY) {
       var xi = x((d - t0) / HOUR), xm = x((d + 12 * HOUR - t0) / HOUR);
@@ -223,7 +226,8 @@
     }
     if (lo != null && lo < n) s += '<defs><pattern id="wx-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="wx-hatch"/></pattern></defs><rect class="wx-lo" x="' + f(x(lo)) + '" y="' + RT + '" width="' + f(x(n) - x(lo)) + '" height="' + (AT + AH - RT) + '"/>' +
       '<line class="wx-lol" x1="' + f(x(lo)) + '" x2="' + f(x(lo)) + '" y1="' + RT + '" y2="' + (AT + AH) + '"/>' +
-      '<text class="wx-lotag" x="' + f(x(lo) + 4) + '" y="' + (RT + RH + 13) + '">lower confidence</text>';
+      '<text class="wx-lotag" x="' + f(x(lo) + 4) + '" y="' + (RT + RH + 13) + '">lower confidence</text>' +
+      (lo2 != null ? '<rect class="wx-lo2" x="' + f(x(lo2)) + '" y="' + RT + '" width="' + f(x(n) - x(lo2)) + '" height="' + (AT + AH - RT) + '"/><text class="wx-lotag" x="' + f(x(lo2) + 4) + '" y="' + (RT + RH + 13) + '">GFS only</text>' : '');
     // Rain: bars on the left axis (in/hr)
     // a past forecast run picked in the overview card (data/fcst-log/rain): drawn instead of the earlier-forecast line
     var rk = runPick(c, m, now), ov = rk.run && H.fcstview ? H.fcstview.runOverlay(rk.run, b.blocks && b.blocks.start >= t0 ? b.blocks.start : Math.ceil(t0 / (6 * HOUR)) * 6 * HOUR, t0 + n * HOUR) : null;
@@ -234,15 +238,16 @@
     var fz = b.freezingFt || [], below = 1000, rs = null, share = [], arv = [], SM = H.snowmelt, el = !lite && SM && SM.HYPSO[c];
     if (el) { below = SM.SNOW_BELOW_FZ; rs = rainShareOver(b.precip, fz, el, 72, below); }
     for (var i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
-    var bars = '', snowb = '', barsL = '', snowL = '';
+    var bars = '', snowb = '', barsL = '', snowL = '', bars2 = '';
     for (i = 0; i < n; i++) {
       var pv = b.precip[i] || 0; if (pv <= 0) continue;
-      var bw = hw(i, -0.5), r = share[i] == null ? 1 : share[i], yr = yb(pv * r), tail = lo != null && i >= lo;
+      var bw = hw(i, -0.5), r = share[i] == null ? 1 : share[i], yr = yb(pv * r), tail = lo != null && i >= lo, tail2 = lo2 != null && i >= lo2;
+      if (tail2) { bars2 += 'M' + f(x(i)) + ' ' + (RT + RH) + 'V' + f(yb(pv)) + 'h' + bw + 'V' + (RT + RH) + 'Z'; continue; }
       if (r > 0) { var pb = 'M' + f(x(i)) + ' ' + (RT + RH) + 'V' + f(yr) + 'h' + bw + 'V' + (RT + RH) + 'Z'; if (tail) barsL += pb; else bars += pb; }
       if (r < 1) { var ps2 = 'M' + f(x(i)) + ' ' + f(yr) + 'V' + f(yb(pv)) + 'h' + bw + 'V' + f(yr) + 'Z'; if (tail) snowL += ps2; else snowb += ps2; }
     }
     s += '<path class="wx-bar" d="' + bars + '"/>' + (snowb ? '<path class="wx-bar wx-bar-snow" d="' + snowb + '"/>' : '') +
-      (barsL ? '<path class="wx-bar wx-bar-lo" d="' + barsL + '"/>' : '') + (snowL ? '<path class="wx-bar wx-bar-snow wx-bar-lo" d="' + snowL + '"/>' : '');
+      (barsL ? '<path class="wx-bar wx-bar-lo" d="' + barsL + '"/>' : '') + (snowL ? '<path class="wx-bar wx-bar-snow wx-bar-lo" d="' + snowL + '"/>' : '') + (bars2 ? '<path class="wx-bar wx-bar-lo2" d="' + bars2 + '"/>' : '');
     if (ov && ov.bars.length) s += '<path class="wx-runbar" d="' + ov.bars.map(function (q) { var xa = (q.s - t0) / HOUR, xb = xa + 6; return xb > n ? '' : 'M' + f(x(Math.max(0, xa))) + ' ' + (RT + RH) + 'V' + f(yb(q.v / 6)) + 'H' + f(x(xb)) + 'V' + (RT + RH); }).join('') + '"/>';
     // Cumulative on the right axis (in total): model-mean line, ensemble 10–90 % band, the earlier forecast dashed
     var cum = [], acc = 0; for (i = 0; i < n; i++) { acc += b.precip[i] || 0; cum.push(acc); }

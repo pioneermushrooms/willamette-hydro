@@ -4731,11 +4731,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   // the axis functions as written, on a 760-wide chart (ML 52, PW 656) for 384 h and for 168 h
   const ax = (n) => new Function('n', 'ML', 'PW', wx.slice(wx.indexOf('    var NEAR = n > 168'), wx.indexOf('    var hw = function')) + 'return { x: x, xinv: xinv, NEAR: NEAR };')(n, 52, 656);
   const A = ax(384), B = ax(168);
-  check(/n = Math\.min\(b\.precip\.length, 384\)/.test(wx) && A.NEAR === 72 && Math.abs(A.x(72) - (52 + 0.34 * 656)) < 1e-9 && Math.abs(A.x(384) - 708) < 1e-9 && [0, 30, 72, 100, 250, 384].every((h) => Math.abs(A.xinv(A.x(h)) - h) < 1e-9) &&
+  check(/n = Math\.min\(lastVal\(b\.precip\), 384\)/.test(wx) && /lo2 = NEAR && ec && ec > lo && ec < n \? ec : null/.test(wx) && />GFS only<\/text>/.test(wx) && /\.wx-bar-lo2 \{ opacity: 0\.25; \}/.test(css) && A.NEAR === 72 && Math.abs(A.x(72) - (52 + 0.34 * 656)) < 1e-9 && Math.abs(A.x(384) - 708) < 1e-9 && [0, 30, 72, 100, 250, 384].every((h) => Math.abs(A.xinv(A.x(h)) - h) < 1e-9) &&
     B.NEAR === 0 && Math.abs(B.x(84) - (52 + 328)) < 1e-9 &&
     /lo = NEAR \? Math\.min\(168, ec \|\| 168\) : null/.test(wx) && /m\.modelEnds && m\.modelEnds\.ecmwf_ifs025/.test(wx) && />lower confidence<\/text>/.test(wx) && /xm - lastX >= 46/.test(wx) && /class="wx-bar wx-bar-lo"/.test(wx) &&
     /while \(ne < n && eb\.cum\.p90\[ne\] != null && eb\.cum\.p10\[ne\] != null\) ne\+\+;/.test(wx) && /C\.xinv \? C\.xinv\(sx\)/.test(wx) && /\.wx-lo \{ fill: url\(#wx-hatch\); \}/.test(css) && /\.wx-bar-lo \{ opacity: 0\.45; \}/.test(css),
-    'rain chart, 16 days: up to 384 h; past 7 days the axis gives the next 72 h a third of the width and compresses the rest (x / xinv round-trip; a 7-day forecast keeps the linear axis); day labels thinned; after day 7 (or where ECMWF ends) hatched, lighter bars, "lower confidence"; the ensemble band stops where the ensembles end');
+    'rain chart, 16 days: up to 384 h; past 7 days the axis gives the next 72 h a third of the width and compresses the rest (x / xinv round-trip; a 7-day forecast keeps the linear axis); day labels thinned; after day 7 (or where ECMWF ends) hatched, lighter bars, "lower confidence", fainter still with "GFS only" after ECMWF ends; the window ends at the last hour with a value; the ensemble band stops where the ensembles end');
 }
 
 // ---- Rain card: past forecast runs (data/fcst-log/rain) as an overlay, one at a time, off by default ----
