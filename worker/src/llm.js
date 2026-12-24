@@ -12,20 +12,33 @@ export class UpstreamError extends Error {}
 
 function todayPT(now) { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(now)); }
 
+// Optional request fields a model may reject (HTTP 400 naming the param). A rejected one is dropped and the call
+// retried once; the drop is remembered for this Worker instance so later calls skip it.
+const OPTIONAL = ['reasoning_effort', 'parallel_tool_calls', 'user'];
+const DROPPED = new Set();
+export function _resetDropped() { DROPPED.clear(); }
+
 async function complete(deps, cfg, apiKey, body) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), cfg.UPSTREAM_TIMEOUT_MS);
-  try {
-    const r = await deps.fetch(cfg.OPENAI_BASE + '/chat/completions', {
-      method: 'POST', signal: ctl.signal,
-      headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new UpstreamError('model HTTP ' + r.status);   // the body (it may echo the request) is not passed on
-    return await r.json();
-  } catch (e) {
-    if (e instanceof UpstreamError) throw e;
-    throw new UpstreamError(e && e.name === 'AbortError' ? 'model timeout' : 'model unreachable');
-  } finally { clearTimeout(timer); }
+  DROPPED.forEach((k) => { delete body[k]; });
+  for (let attempt = 0; ; attempt++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), cfg.UPSTREAM_TIMEOUT_MS);
+    let r;
+    try {
+      r = await deps.fetch(cfg.OPENAI_BASE + '/chat/completions', {
+        method: 'POST', signal: ctl.signal,
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (r.ok) return await r.json();
+    } catch (e) {
+      throw new UpstreamError(e && e.name === 'AbortError' ? 'model timeout' : 'model unreachable');
+    } finally { clearTimeout(timer); }
+    // Only OpenAI's error code / param are kept (the message may echo the request).
+    let code = '', param = '';
+    try { const j = await r.json(); code = String((j && j.error && (j.error.code || j.error.type)) || '').slice(0, 60); param = String((j && j.error && j.error.param) || '').slice(0, 60); } catch (e) { /* not JSON */ }
+    if (r.status === 400 && attempt === 0 && OPTIONAL.indexOf(param) >= 0 && param in body) { DROPPED.add(param); delete body[param]; continue; }
+    throw new UpstreamError('model HTTP ' + r.status + (code ? ' ' + code : '') + (param ? ' param=' + param : ''));
+  }
 }
 
 export async function moderate(deps, cfg, apiKey, text) {

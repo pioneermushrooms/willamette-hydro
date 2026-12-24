@@ -14,6 +14,7 @@ import { sanitizeReply, issueSession, readSession, parseChat } from './src/secur
 import { prefilter, REFUSAL, systemPrompt } from './src/prompt.js';
 import { openaiTools, checkArgs, compact, toolContext } from './src/tools.js';
 import { config } from './src/config.js';
+import { _resetDropped } from './src/llm.js';
 import srcMod from '../mcp/lib/source.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -243,6 +244,23 @@ export async function run(check) {
       'deploy workflow: manual (auto only with AUTO_DEPLOY_WORKER), read-only token, pinned wrangler via npm ci, Worker secrets from GitHub secrets, health check');
     check(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{10,}|0x4AAAA[A-Za-z0-9_-]{10,}|[A-Za-z0-9+\/]{40,}={0,2}/.test(literals) && !/set -x|echo "\$(OPENAI_API_KEY|TURNSTILE_SECRET|SESSION_SECRET|CHAT_PASSCODE|CLOUDFLARE_API_TOKEN)/.test(wf) && /::add-mask::/.test(wf) && !/pull_request_target/.test(wf),
       'deploy workflow: no hard-coded keys or tokens, secret values never echoed (generated secret masked), not triggered by pull requests');
+  }
+  // A model that rejects an optional field (HTTP 400 naming the param): dropped, retried once, remembered; other 400s fail cleanly.
+  {
+    _resetDropped();
+    const w = world([toolCall('get_reservoir_status', { project: 'DOR' }), say('Dorena reaches the rule curve in about 4 h (data from 11:15 PM PST); provisional, not official.')]);
+    const realFetch = w.deps.fetch, seen = [];
+    w.deps.fetch = async (url, o) => {
+      if (/chat\/completions/.test(url)) { const b = JSON.parse(o.body); seen.push(b.reasoning_effort); if (b.reasoning_effort) return new Response('{"error":{"message":"Unsupported parameter: echo","type":"invalid_request_error","param":"reasoning_effort","code":"unsupported_parameter"}}', { status: 400 }); }
+      return realFetch(url, o);
+    };
+    const r = await (await post(w, { message: 'at this rate when will DOR reach the rule curve', turnstileToken: 't' })).json();
+    const w2 = world([], { status: 400 });
+    const r2 = await post(w2, { message: 'Detroit pool?', turnstileToken: 't' }), j2 = await r2.json();
+    check(r.refused === false && /Dorena/.test(r.reply) && seen[0] === 'low' && seen.slice(1).every((v) => v === undefined) && seen.length === 3 &&
+      r2.status === 502 && j2.error.code === 'upstream_error' && JSON.stringify(j2).indexOf('echo') < 0 && w2.logs.some((l) => /model HTTP 400/.test(JSON.stringify(l))),
+      'chat worker: a model that rejects reasoning_effort gets it dropped and the call retried (remembered for later calls); other 400s answer upstream_error without echoing the body');
+    _resetDropped();
   }
   check(fs.readFileSync(path.join(DIR, '..', 'SECURITY.md'), 'utf8').indexOf('Chat assistant') >= 0 && fs.readFileSync(path.join(DIR, 'README.md'), 'utf8').indexOf('wrangler secret put OPENAI_API_KEY') >= 0 && fs.readFileSync(path.join(DIR, 'wrangler.toml'), 'utf8').indexOf('sk-') < 0,
     'chat docs: SECURITY.md section, deploy guide with the secret steps; no key in wrangler.toml');
