@@ -4653,7 +4653,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     A.outcome(502, { error: { code: 'upstream_error' } }).kind === 'offline' && A.outcome(0, null).kind === 'offline' && A.outcome(400, { error: { code: 'bad_request', message: 'Too long' } }).text === 'Too long' &&
     /replace\(\/af-c\(\\d\)\/g, 'af-c\$1-' \+ n\)/.test(src) && /'before-interactive-callback': function \(\) \{ show\(true\); \}/.test(src) && /callback: function \(t\) \{ st\.ts = t; show\(false\);/.test(src) && /\.as-ts \{ height: 0; overflow: hidden;/.test(css) && /\.as-fish \{ width: 72px; height: 72px;/.test(css) && /\.as-calc-btn \{ outline: none;[^}]*border: 0;[^}]*background: none;/.test(css) && /\.as-fish:focus-visible, \.as-calc-btn:focus-visible \{ outline: 2px solid/.test(css) &&
     [1, 2, 3].every((k) => /class="af-bob"/.test(A.AVATARS[k]) && /class="af-tail"/.test(A.AVATARS[k]) && /class="af-lid"/.test(A.AVATARS[k])) &&
-    /Current gate height<input/.test(src) && /Current flow<input/.test(src) && /Desired flow<input/.test(src) && /<span>Required gate height<\/span>/.test(src) && /Assistant not connected yet/.test(src) &&
+    /inBox\('h', 'ft', 'Current gate height'\)/.test(src) && /inBox\('q', 'cfs', 'Current flow'\)/.test(src) && /inBox\('qd', 'cfs', 'Desired flow'\)/.test(src) && /title="Required gate height"/.test(src) && /Assistant not connected yet/.test(src) &&
     /sessionStorage', HIST/.test(src) && /localStorage', CALC/.test(src) && /e\.key === 'Escape'/.test(src) && A.CHIPS.length === 3 &&
     /@media \(prefers-reduced-motion: reduce\) \{ \.af-bob, \.af-tail, \.af-lid, \.af-ring \{ animation: none !important; \} \}/.test(css) && /\.as-pop\[hidden\] \{ display: none !important; \}/.test(css) &&
     /body\.glance-mode \.as-dock, body\.glance-mode \.as-pop \{ display: none; \}/.test(css) && idx.indexOf('js/assistant-config.js') > 0 && idx.indexOf('js/assistant-config.js') < idx.indexOf('js/assistant.js?'),
@@ -4678,18 +4678,30 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'overview top: alerts as one-line chips stacked over the basin balance (left) beside the selected basin\'s rain chart (right, above the board, drawn with either map), then the map and the board; narrow: alerts, rain, balance, board, map');
 }
 
-// ---- Dock calculator: Site (fills Current flow) and the rating-table gate openings for Desired flow ----
+// ---- Dock calculator: Site, the math layout, rating-table openings with the fewest gates (or a picked count) ----
 {
-  const A = require('./js/assistant.js'), Rt = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const A = require('./js/assistant.js'), Rt = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   const rt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'ref', 'ratings', 'LOP-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json'), 'utf8')).data;
-  const j = 9, i = 2, op = rt.others[j], E = rt.curves[j].xs[i], q1 = rt.curves[j].ys[i], gi = Rt.gateInfo('ro', 'LOP'), n = gi.total ? 1 : Math.max(1, gi.n || 1);
+  const j = 9, i = 2, op = rt.others[j], E = rt.curves[j].xs[i], q1 = rt.curves[j].ys[i], gi = Rt.gateInfo('ro', 'LOP'), N = gi.n;
   const defs = A.gateDefs(Rt, 'LOP'), rts = {}; defs.forEach((d) => { rts[d.id] = d.key === 'ro' ? rt : null; });
-  const L = A.gateLines(Rt, rts, 'LOP', E, q1 * n), ro = L.filter((x) => x.key === 'ro')[0], sp = L.filter((x) => x.key === 'spillwayGated')[0];
-  const big = A.gateLines(Rt, rts, 'LOP', E, 1e7).filter((x) => x.key === 'ro')[0], nop = A.gateLines(Rt, rts, 'LOP', null, 500).filter((x) => x.key === 'ro')[0];
-  check(defs.length === 2 && defs.every((d) => d.key !== 'spillway') && ro && ro.text === op.toFixed(2) + ' ft' + (n > 1 ? ' ×' + n : '') && ro.label === 'RO' && sp && sp.text === 'no rating' &&
-    big.text === '> max' && nop.text === 'no pool' && A.gateLines(Rt, rts, 'LOP', rt.curves[0].xs[0] - 50, 100).filter((x) => x.key === 'ro')[0].text === '< min' && A.gateLines(Rt, {}, 'LOP', E, 100)[0].text === '…' && A.gateDefs(Rt, 'LOS').length === 0 &&
-    /'<label>Site<select data-c="site"><\/select><\/label>'/.test(src) && /aria-label="Rating table" title="Rating table"/.test(src) && /save\('localStorage', CALC, \{ site: code,/.test(src) && /fillFlow\(\); calcNow\(\);/.test(src),
-    'calculator: Site lists the board\'s dams and fills Current flow with the latest outflow (kept); the book shows each gated structure\'s rating-table opening for Desired flow at the current pool (a published table value round-trips: LOP ROs ' + op + ' ft at ' + E + ' ft = ' + q1 + ' cfs a gate), "> max" past the table, "< min" with the pool below it, "no rating" without one, "no pool" without a pool reading');
+  const roAt = (e, q, pick) => A.gateLines(Rt, rts, 'LOP', e, q, pick).filter((x) => x.key === 'ro')[0];
+  const qMax = Rt.gateCalc(rt, E, 1, 'flow', null).qMaxAll, qMin = Rt.gateCalc(rt, E, 1, 'open', rt.others.filter((o) => o > 0).sort((x, y) => x - y)[0]).flow;
+  const one = roAt(E, q1), two = roAt(E, q1 * 2, { ro: 2 }), need2 = roAt(E, qMax * 1.5), twoAs = roAt(E, qMax * 1.5, { ro: 4 }), bad = roAt(E, qMax * 1.5, { ro: 1 }), sp = A.gateLines(Rt, rts, 'LOP', E, q1).filter((x) => x.key === 'spillwayGated')[0];
+  const oNeed3 = A.gateOpts(Rt, rt, E, qMax * 2.5, N, false), oTiny = A.gateOpts(Rt, rt, E, qMin * 1.5, N, false), oTotal = A.gateOpts(Rt, rt, E, q1, 2, true);
+  check(N === 4 && defs.length === 2 && one.text === op.toFixed(2) + ' ft' && one.n === 1 && two.n === 2 && two.text === op.toFixed(2) + ' ft ×2' && need2.n === 2 && need2.opts.join() === '2,3,4' && twoAs.n === 4 && / ×4$/.test(twoAs.text) && bad.n === 2 &&
+    one.opts[0] === 1 && oNeed3.opts.join() === '3,4' && oTiny.opts.join() === '1' && oTotal.opts.join() === '1' &&
+    A.gateOpts(Rt, rt, E, qMax * 5, N, false).opts.length === 0 && roAt(E, qMax * 5).text === '> max' && roAt(E, qMax * 5).n === N && A.gateOpts(Rt, null, E, 100, N, false).opts.length === 0 &&
+    sp.text === 'no rating' && roAt(null, 500).text === 'no pool' && roAt(rt.curves[0].xs[0] - 50, 100).text === '< min' && A.gateLines(Rt, {}, 'LOP', E, 100)[0].text === '…' && A.gateDefs(Rt, 'LOS').length === 0,
+    'calculator openings: the fewest gates that pass the flow at the pool (LOP ROs: ' + op + ' ft for ' + q1 + ' cfs on 1 gate, the same opening ×2 for twice that when 2 are picked; 1.5 × a fully open gate needs 2), a picked count kept when possible (×4) and dropped when not (×1 for too much); the menu lists only counts within the rating (none above fully open, none below the smallest opening); "> max" uses every gate; a rating for all gates is one choice');
+  check(/'<div class="as-top"><select data-c="site" aria-label="Site"><\/select><\/div>'/.test(src) && /<span class="as-rv"><b class="mono" data-c="out">—<\/b><i class="as-u">ft<\/i><\/span>/.test(src) &&
+    /'<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' \+ BOOK_ICON \+ '<\/span><span class="as-bk-t">Check the rating tables<\/span><\/button>'/.test(src) &&
+    /if \(st\.book && !REDUCED\(\)\) setTimeout\(calcNow, DOTS_MS \+ 10\);/.test(src) && /var DOTS_MS = 120;/.test(src) && /box\.classList\.toggle\('as-cascade', !!st\.cascade\); st\.cascade = false;/.test(src) &&
+    /\.as-rtw\.open \.as-bk-t \{ opacity: 0; transform: translateX\(-10px\); max-width: 0; \}/.test(css) && /\.as-rt\.as-cascade > div \{ animation: as-line 0\.18s ease-out both; \}/.test(css) && /@keyframes as-grow/.test(css) &&
+    /\.as-calc \.as-book:hover, \.as-calc \.as-book:focus-visible \{ background: none; color: var\(--cyan\);/.test(css) && /<div class="as-frac"><i class="as-ml">now<\/i>' \+ inBox\('h', 'ft', 'Current gate height'\) \+ '<span class="as-bar"><\/span>' \+ inBox\('q', 'cfs', 'Current flow'\)/.test(src) &&
+    /'<span class="as-op">×<\/span>/.test(src) && /'<span class="as-op">=<\/span>/.test(src) && /<b class="as-dots" role="img" aria-label="loading"><i><\/i><i><\/i><i><\/i><\/b>/.test(src) && /' <select data-open="' \+ esc\(l\.key\) \+ '" aria-label="' \+ esc\(l\.label\) \+ ' openings">'/.test(src) &&
+    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && /fillFlow\(\); calcNow\(\);/.test(src) &&
+    /\.as-bar \{ height: 2px;/.test(css) && /@keyframes as-dot/.test(css),
+    'calculator layout: Site on top, then [gate ft / flow cfs] × [target cfs] = "9.23 ft" inline; below the line the bare book + "Check the rating tables" as one button: open, the label fades and slides left, dots grow in (a short minimum, none with reduced motion), then the lines cascade in; the book lines "RO 2.10 ft ×2" with the ×n a menu of the possible counts (remembered per site), moving dots while a rating loads');
 }
 
 // ---- Rain card: past forecast runs (data/fcst-log/rain) as an overlay, one at a time, off by default ----

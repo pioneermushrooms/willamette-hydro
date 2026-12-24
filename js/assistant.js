@@ -3,7 +3,8 @@
  *   Chat: a compact panel that posts to HYDRO.ASSIST.endpoint (js/assistant-config.js) and shows the reply as escaped
  *     text with a tiny markdown pass (bold, code, bullets, line breaks; never the model's HTML). History in
  *     sessionStorage only. States: not connected, thinking, rate-limited, offline.
- *   Calculator: required gate height = current gate height ÷ current flow × desired flow, live; last inputs kept.
+ *   Calculator, laid out as the math: [gate ÷ flow now] × target flow = gate; the book gives the rating-table opening per
+ *   structure with the fewest gates that pass the target (or a picked count, remembered per site).
  * Pure helpers (md, gate, request body) are exported for check.js. Browser: window.HYDRO.assistant.
  */
 (function (root, factory) {
@@ -42,19 +43,40 @@
   // one line per gated structure of the dam -> [{ key, label, text, n }]. rts: { ratingId: rating data | null }.
   var SHORT = { spillwayGated: 'Spillway', ro: 'RO', roUpper: 'Upper RO', roBlu1: 'RO, 1 gate', roBlu2: 'ROs, both', roCgr: 'RO', ro1: 'RO, 1 gate', ro2: 'ROs, both', sluice: 'Sluice' };
   function gateDefs(Rt, code) { return Rt ? Rt.cwmsDefs('outlet', code).filter(function (d) { return d.key !== 'spillway'; }) : []; }
-  function gateLines(Rt, rts, code, E, q) {
+  // The opening counts that can pass q cfs at pool E through a structure of N gates opened equally: k in 1…N with q / k
+  // no more than one gate fully open and not below the smallest published opening. A rating that already covers every
+  // gate (total) is one "gate". -> { opts: [k…], qMax (one gate, fully open), qMin } (opts [] when no count fits)
+  function gateOpts(Rt, rt, E, q, N, total) {
+    var out = { opts: [], qMax: null, qMin: null };
+    if (!rt || rt.kind !== '2d' || E == null || !isFinite(E) || q == null || !isFinite(q) || q < 0) return out;
+    var c = Rt.gateCalc(rt, E, 1, 'flow', null), ops = rt.others.filter(function (o) { return o > 0; }).sort(function (x, y) { return x - y; });
+    out.qMax = c.qMaxAll; out.qMin = ops.length ? Rt.gateCalc(rt, E, 1, 'open', ops[0]).flow : 0;
+    if (out.qMax == null) return out;
+    for (var k = 1, top = total ? 1 : Math.max(1, N || 1); k <= top; k++) {
+      var per = q / k;
+      if (per <= out.qMax + 1e-9 && (q === 0 || out.qMin == null || per >= out.qMin - 1e-9)) out.opts.push(k);
+    }
+    return out;
+  }
+  // One line per gated structure for flow q at pool E -> [{ key, label, text, n, opts }]. The fewest openings that pass
+  // q, unless pick[key] (a remembered count) is one of the possible ones. rts: { ratingId: rating data | null }.
+  function gateLines(Rt, rts, code, E, q, pick) {
     return gateDefs(Rt, code).map(function (d) {
-      var rt = rts[d.id], gi = Rt.gateInfo(d.key, code), n = gi.total ? 1 : Math.max(1, gi.n || 1), lab = SHORT[d.key] || d.label, text;
+      var rt = rts[d.id], gi = Rt.gateInfo(d.key, code), N = gi.total ? 1 : Math.max(1, gi.n || 1), lab = SHORT[d.key] || d.label, text, n = N, opts = [];
       if (rt === undefined) text = '…';
       else if (!rt || rt.kind !== '2d') text = 'no rating';
       else if (E == null || !isFinite(E)) text = 'no pool';
       else if (q == null || !isFinite(q) || q < 0) text = q < 0 ? '< min' : '—';
       else {
+        var o = gateOpts(Rt, rt, E, q, N, gi.total), want = pick && pick[d.key];
+        opts = o.opts;
+        // no count within the table: one gate when it is below the smallest opening, all of them when too much
+        n = opts.indexOf(want) >= 0 ? want : opts.length ? opts[0] : o.qMax != null && q <= o.qMax ? 1 : N;
         var r = Rt.gateCalc(rt, E, n, 'flow', q, gi.total);
         var lo = Math.min.apply(null, rt.curves.map(function (c) { return c.xs[0]; }));   // the pool below every curve: below the table
         text = r.out === 'above' ? '> max' : r.out === 'no-curve' ? (E < lo ? '< min' : '> max') : r.opening == null ? '—' : (Math.round(r.opening * 100) / 100).toFixed(2) + ' ' + (d.ou || 'ft') + (n > 1 ? ' ×' + n : '');
       }
-      return { key: d.key, id: d.id, label: lab, text: text, n: n };
+      return { key: d.key, id: d.id, label: lab, text: text, n: n, opts: opts };
     });
   }
 
@@ -127,7 +149,7 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { gateLines: gateLines, gateDefs: gateDefs, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { gateLines: gateLines, gateDefs: gateDefs, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -147,11 +169,14 @@
     var dock = el('<div class="as-dock" id="as-dock"><button type="button" class="as-calc-btn" data-as="calc" aria-label="Gate height calculator" title="Gate height calculator">' + CALC_ICON + '</button>' +
       '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '</button></div>');
     var calc = el('<div class="as-pop as-calc" id="as-calc" role="dialog" aria-label="Gate height calculator" hidden><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button>' +
-      '<label>Site<select data-c="site"></select></label>' +
-      '<label>Current gate height<input type="number" inputmode="decimal" step="any" data-c="h"></label>' +
-      '<label>Current flow<input type="number" inputmode="decimal" step="any" data-c="q"></label>' +
-      '<label>Desired flow<input type="number" inputmode="decimal" step="any" data-c="qd"></label>' +
-      '<div class="as-out"><span>Required gate height</span><div class="as-outv"><b class="mono" data-c="out">—</b><button type="button" class="as-book" data-c="book" aria-label="Rating table" title="Rating table" aria-pressed="false">' + BOOK_ICON + '</button></div><div class="as-rt mono" data-c="rt" hidden></div></div></div>');
+      // laid out as the math: gate ÷ flow (now) × target flow = gate
+      '<div class="as-top"><select data-c="site" aria-label="Site"></select></div>' +
+      '<div class="as-eq"><div class="as-frac"><i class="as-ml">now</i>' + inBox('h', 'ft', 'Current gate height') + '<span class="as-bar"></span>' + inBox('q', 'cfs', 'Current flow') + '</div>' +
+        '<span class="as-op">×</span><div class="as-col"><i class="as-ml">target</i>' + inBox('qd', 'cfs', 'Desired flow') + '</div>' +
+        '<span class="as-op">=</span><div class="as-col as-res" title="Required gate height"><i class="as-ml">gate</i><span class="as-rv"><b class="mono" data-c="out">—</b><i class="as-u">ft</i></span></div></div>' +
+      // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
+      '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
+      '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
     var chat = el('<div class="as-pop as-chat" id="as-chat" role="dialog" aria-label="Assistant" hidden><div class="as-head"><span class="as-mini">' + avatar() + '</span><b>Ask about flows, pools, rain</b><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button></div>' +
       '<div class="as-msgs" aria-live="polite"></div><div class="as-chips"></div><div class="as-ts"></div>' +
       '<form class="as-form"><textarea rows="1" maxlength="' + MAX + '" placeholder="Ask a question…" aria-label="Your question"></textarea><button type="submit" aria-label="Send">➤</button></form>' +
@@ -168,7 +193,20 @@
     sel.innerHTML = '<option value="">—</option>' + prj.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
     if (v.site && prj.some(function (p) { return p.code === v.site; })) sel.value = v.site;
     sel.addEventListener('change', function () { fillFlow(); calcNow(); });
-    calc.querySelector('[data-c="book"]').addEventListener('click', function () { st.book = !st.book; this.setAttribute('aria-pressed', String(st.book)); calcNow(); });
+    calc.querySelector('[data-c="book"]').addEventListener('click', function () {
+      st.book = !st.book; st.bookAt = st.book ? Date.now() : 0; st.cascade = st.book;
+      this.setAttribute('aria-expanded', String(st.book)); this.setAttribute('aria-label', st.book ? 'Hide the rating tables' : 'Check the rating tables');
+      calc.querySelector('.as-rtw').classList.toggle('open', st.book);
+      // a short moment of dots even when the tables are cached (none with reduced motion), then the lines
+      if (st.book && !REDUCED()) setTimeout(calcNow, DOTS_MS + 10);
+      calcNow();
+    });
+    // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
+    st.pick = v.open && typeof v.open === 'object' ? v.open : {};
+    calc.querySelector('[data-c="rt"]').addEventListener('change', function (e) {
+      var o = e.target.closest('[data-open]'), code = sel.value; if (!o || !code) return;
+      (st.pick[code] = st.pick[code] || {})[o.getAttribute('data-open')] = +o.value; calcNow();
+    });
     doc.addEventListener('hydro:data', function () { if (st.open === 'calc' && st.book) calcNow(); });
     calcNow();
     // chat
@@ -180,6 +218,7 @@
     chat.querySelector('.as-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-chip]'); if (c) send(c.getAttribute('data-chip')); });
     paint();
   }
+  function inBox(k, unit, name) { return '<span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="' + k + '" aria-label="' + name + '" title="' + name + '"><i>' + unit + '</i></span>'; }
   function liveOf(code) {
     var p = (H.projects || []).filter(function (x) { return x.code === code; })[0], d = p && H.live && H.live.snap && H.live.snap.projects[p.id];
     var pool = d && H.latest ? H.latest(d.elev || d.lake) : null, out = d && H.latest ? H.latest(d.out) : null;
@@ -199,6 +238,8 @@
       Rt.load(Object.assign({ source: 'cwms' }, d)).then(function (e) { rts[d.id] = e && e.data ? e.data : null; calcNow(); }, function () { rts[d.id] = null; calcNow(); });
     });
   }
+  var DOTS_MS = 120;
+  function REDUCED() { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function calcNow() {
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; };
     var r = gate(get('h'), get('q'), get('qd'));
@@ -206,14 +247,24 @@
     var box = p.querySelector('[data-c="rt"]'), code = get('site');
     box.hidden = !st.book;
     if (st.book) {
-      if (!code) box.textContent = 'pick a site';
+      if (code) loadRatings(code);
+      var L = code ? liveOf(code) : null, qd = parseFloat(get('qd')), lines = code ? gateLines(H.ratings, rts, code, L.pool, isFinite(qd) ? qd : null, st.pick[code]) : [];
+      var wait = code && (Date.now() - st.bookAt < DOTS_MS && !REDUCED() || lines.length && lines.every(function (l) { return l.text === '…'; }));
+      if (wait) { if (!box.querySelector('.as-dots-big')) box.innerHTML = '<span class="as-dots as-dots-big" role="img" aria-label="loading"><i></i><i></i><i></i></span>'; }
       else {
-        loadRatings(code);
-        var L = liveOf(code), qd = parseFloat(get('qd')), lines = gateLines(H.ratings, rts, code, L.pool, isFinite(qd) ? qd : null);
-        box.innerHTML = lines.length ? lines.map(function (l) { return '<div title="' + esc(l.n > 1 ? 'each of ' + l.n + ' gates' : '') + '"><span>' + esc(l.label) + '</span> <b>' + esc(l.text) + '</b></div>'; }).join('') : '<div>no rating</div>';
+        // the first lines after the dots cascade in; later updates (typing) just replace them
+        box.classList.toggle('as-cascade', !!st.cascade); st.cascade = false;
+        box.innerHTML = !code ? '<div>pick a site</div>' : lines.length ? lines.map(rtLine).join('') : '<div>no rating</div>';
       }
     }
-    save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd') });
+    save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), open: st.pick });
+  }
+  // "RO 2.10 ft ×2": the ×n is a menu of the possible counts when there is a choice; loading shows moving dots
+  function rtLine(l) {
+    if (l.text === '…') return '<div><span>' + esc(l.label) + '</span> <b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b></div>';
+    var m = /^(.*?)( ×\d+)?$/.exec(l.text), tail = l.opts.length > 1 ? ' <select data-open="' + esc(l.key) + '" aria-label="' + esc(l.label) + ' openings">' +
+      l.opts.map(function (k) { return '<option value="' + k + '"' + (k === l.n ? ' selected' : '') + '>×' + k + '</option>'; }).join('') + '</select>' : esc(m[2] || '');
+    return '<div><span>' + esc(l.label) + '</span> <b>' + esc(m[1]) + '</b>' + tail + '</div>';
   }
   function toggle(which) {
     var next = which && which !== 'close' && st.open !== which ? which : null;

@@ -1075,3 +1075,15 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - Previews use mock past runs that are drier and later the older they are.
 
 ![off](rain-runs-off-desktop.png) ![on](rain-runs-on-desktop.png) ![off phone](rain-runs-off-phone.png) ![on phone](rain-runs-on-phone.png)
+
+## Dock calculator as the math (claude/ui-calc-table)
+- **Layout:** Site on top, then `[gate ft / flow cfs] × [target cfs] = 9.23 ft`, with micro-labels "now", "target" and "gate". About 40 % shorter than before.
+- **Rating tables:** below the line, a bare book icon and "Check the rating tables" form one button; both light up cyan on hover.
+  - On click (~320 ms), the label fades and slides left, dots grow in beside the book, then the lines cascade in.
+  - A cached table still shows the dots for 120 ms.
+  - The book then stays as a small icon to collapse. With reduced motion the swap is instant.
+- **Openings:** the fewest gates that pass the target at the current pool (Lookout Point ROs, 6,000 cfs at 768 ft: 3 gates, 9.99 ft; it used all 4).
+  - When more than one count works, the "×3" is a small menu of only the possible counts (within the rating).
+  - The pick is remembered per site.
+
+![before](calc-table-before-desktop.png) ![after](calc-table-after-desktop.png) ![book: closed, hover, loading, results](calc-table-book-desktop.png) ![transition frames](calc-table-transition-strip.png) ![transition](calc-table-transition.gif) ![before phone](calc-table-before-phone.png) ![after phone](calc-table-after-phone.png) ![book phone](calc-table-book-phone.png)
