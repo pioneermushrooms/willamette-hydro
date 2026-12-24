@@ -2993,13 +2993,13 @@ body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start;
 /* Assistant dock (js/assistant.js): gate-height calculator above the chat fish, bottom-right on every page */
 .as-dock { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 9px; }
 body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
-.as-fish { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)); transition: transform 0.15s; }
+.as-fish { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; outline: none; -webkit-tap-highlight-color: transparent; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)); transition: transform 0.15s; }
 .as-fish svg { width: 56px; height: 56px; display: block; }
 .as-fish:hover, .as-fish[aria-expanded="true"] { transform: translateY(-2px); }
 .as-fish:focus-visible, .as-calc-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
-.as-calc-btn { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid #3e474c; border-radius: 10px; background: #1b2125; color: #9aa6ad; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
-.as-calc-btn svg { width: 19px; height: 19px; }
-.as-calc-btn:hover, .as-calc-btn[aria-expanded="true"] { color: var(--cyan); border-color: #4f8f8b; }
+.as-calc-btn { outline: none; -webkit-tap-highlight-color: transparent; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #c3ced4; cursor: pointer; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.as-calc-btn svg { width: 22px; height: 22px; }
+.as-calc-btn:hover, .as-calc-btn[aria-expanded="true"] { color: var(--cyan); }
 /* the fish: a gentle bob, a tail flick and a blink every few seconds */
 .af-bob { animation: af-bob 3.6s ease-in-out infinite; }
 .af-tail { animation: af-tail 5.2s ease-in-out infinite; }

@@ -1032,3 +1032,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 ![calculator phone](assistant-calc-phone.png)
 ![chat phone](assistant-chat-chat-phone.png)
 ![rate limited phone](assistant-chat-rate-phone.png)
+
+## Dock polish (claude/ui-dock-polish)
+- **Square gone:** the fish showed as a square until the chat was opened. Each avatar copy clipped itself through the same id, and the dock's copy pointed at the one inside the hidden panel, which does not clip. Each copy now has its own id.
+- **Brighter trout:** water, body, spots, ripples and rim lifted a notch.
+- **Calculator:** a bare, brighter icon with no box. The keyboard focus ring stays (:focus-visible only).
+
+![before](dock-before-desktop.png) ![after](dock-after-desktop.png) ![before phone](dock-before-phone.png) ![after phone](dock-after-phone.png)

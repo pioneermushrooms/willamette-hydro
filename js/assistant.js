@@ -77,22 +77,22 @@
     // 2. bull trout swimming at the surface (the default): a round water vignette, the waterline across its back, the
     //    lower body seen through darker water, ripples where it breaks the surface
     2: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c2"><circle cx="28" cy="28" r="25"/></clipPath><g clip-path="url(#af-c2)">' +
-      '<rect width="56" height="56" fill="#26333a"/><path d="M3 10 Q18 6 30 9 T54 8" fill="none" stroke="#33444c" stroke-width="1.2"/>' +
-      '<rect y="29.5" width="56" height="27" fill="#1f4450"/>' +
+      '<rect width="56" height="56" fill="#2e3d45"/><path d="M3 10 Q18 6 30 9 T54 8" fill="none" stroke="#3b4f58" stroke-width="1.2"/>' +
+      '<rect y="29.5" width="56" height="27" fill="#25525f"/>' +
       '<g class="af-bob"><g transform="translate(28.5 29) scale(0.8) translate(-28 -30)">' +
-      '<g class="af-tail" style="transform-origin:13px 30px"><path d="M14 30 L4.5 23 Q7 30 4.5 37 Z" fill="#6e7458"/></g>' +
-      '<path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#8f9471"/><path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q37 26.5 13 30 Z" fill="#5f6550"/>' +
-      '<path d="M13 30 Q24 35 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#c9b38f" opacity="0.55"/>' +
-      [[20, 27], [25, 25], [29, 28], [33, 24.5], [23, 31], [18, 30]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="0.9" fill="#d9c79c" opacity="0.85"/>'; }).join('') +
-      '<path d="M30 21 Q32 15.5 36 18 L35 21.3 Z" fill="#5f6550"/><path d="M27 35 Q29 40 33 37" fill="none" stroke="#5f6550" stroke-width="1.2"/>' + EYE(42.5, 27.2, '#7f8463') +
+      '<g class="af-tail" style="transform-origin:13px 30px"><path d="M14 30 L4.5 23 Q7 30 4.5 37 Z" fill="#7a8164"/></g>' +
+      '<path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#a0a683"/><path d="M13 30 Q22 18 36 21 Q47 24 49 30 Q37 26.5 13 30 Z" fill="#6d745c"/>' +
+      '<path d="M13 30 Q24 35 49 30 Q47 36 36 38.5 Q22 41 13 30 Z" fill="#d8c49e" opacity="0.55"/>' +
+      [[20, 27], [25, 25], [29, 28], [33, 24.5], [23, 31], [18, 30]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="0.9" fill="#e8d9b0" opacity="0.85"/>'; }).join('') +
+      '<path d="M30 21 Q32 15.5 36 18 L35 21.3 Z" fill="#6d745c"/><path d="M27 35 Q29 40 33 37" fill="none" stroke="#6d745c" stroke-width="1.2"/>' + EYE(42.5, 27.2, '#8d9372') +
       '<path d="M47.5 30.6 Q45.5 31.6 43.6 31" fill="none" stroke="#3c4033" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
       // the water over the lower body (muted, a little see-through) and the surface line
-      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4 V56 H0 Z" fill="#1d4f5c" opacity="0.62"/>' +
-      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4" fill="none" stroke="#7fb5b1" stroke-width="0.9" opacity="0.8"/>' +
-      '<ellipse class="af-ring" cx="13" cy="30.6" rx="5.5" ry="1.3" fill="none" stroke="#8fc3bf" stroke-width="0.8" opacity="0.7"/>' +
-      '<ellipse class="af-ring af-ring2" cx="44" cy="30.6" rx="4.5" ry="1.1" fill="none" stroke="#8fc3bf" stroke-width="0.8" opacity="0.7"/>' +
-      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#2c6371" stroke-width="0.8" opacity="0.8"/></g>' +
-      '<circle cx="28" cy="28" r="25" fill="none" stroke="#4a5358" stroke-width="2.2"/><path d="M12 14 Q17 8 25 7" fill="none" stroke="#c9d3d8" stroke-width="1.2" stroke-linecap="round" opacity="0.25"/></svg>',
+      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4 V56 H0 Z" fill="#215d6b" opacity="0.55"/>' +
+      '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4" fill="none" stroke="#94c6c2" stroke-width="0.9" opacity="0.8"/>' +
+      '<ellipse class="af-ring" cx="13" cy="30.6" rx="5.5" ry="1.3" fill="none" stroke="#a3d2ce" stroke-width="0.8" opacity="0.7"/>' +
+      '<ellipse class="af-ring af-ring2" cx="44" cy="30.6" rx="4.5" ry="1.1" fill="none" stroke="#a3d2ce" stroke-width="0.8" opacity="0.7"/>' +
+      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#35707e" stroke-width="0.8" opacity="0.8"/></g>' +
+      '<circle cx="28" cy="28" r="25" fill="none" stroke="#5a656b" stroke-width="2.2"/><path d="M12 14 Q17 8 25 7" fill="none" stroke="#c9d3d8" stroke-width="1.2" stroke-linecap="round" opacity="0.25"/></svg>',
     // 3. salmon in the stilling basin below a concrete spillway gate (hazard stripe on the pier)
     3: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c3"><rect x="3" y="3" width="50" height="50" rx="9"/></clipPath><g clip-path="url(#af-c3)"><rect x="3" y="3" width="50" height="50" rx="9" fill="#2a3237"/><rect x="3" y="8" width="13" height="30" fill="#7d858a"/><rect x="40" y="8" width="13" height="30" fill="#7d858a"/>' +
       '<rect x="16" y="8" width="24" height="15" fill="#5d656a"/><path d="M16 12 H40 M16 16 H40 M16 20 H40" stroke="#4b5357" stroke-width="0.8"/>' +
@@ -115,7 +115,10 @@
   var SESS = 'hydro:chat-session', PASS = 'hydro:chat-pass';
   function load(store, key, def) { try { var v = JSON.parse(root[store].getItem(key) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
   function save(store, key, v) { try { root[store].setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } }
-  function avatar() { var m = /[?&]fish=([123])/.exec(root.location.search + root.location.hash); return AVATARS[m ? m[1] : cfg().avatar || 1] || AVATARS[1]; }
+  // Each copy gets its own clipPath id: the panel's copy sits in a hidden subtree, and a clip-path that points there
+  // does not clip (the round window then showed as a square until the panel was opened).
+  var uid = 0;
+  function avatar() { var m = /[?&]fish=([123])/.exec(root.location.search + root.location.hash), n = ++uid; return (AVATARS[m ? m[1] : cfg().avatar || 1] || AVATARS[1]).replace(/af-c(\d)/g, 'af-c$1-' + n); }
 
   function el(html) { var d = doc.createElement('div'); d.innerHTML = html; return d.firstChild; }
   function build() {
