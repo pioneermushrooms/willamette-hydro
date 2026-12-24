@@ -74,9 +74,9 @@
       '<path d="M27 32.5 Q29 37 32 34.5" fill="none" stroke="#8c5446" stroke-width="1.2"/><path d="M36.5 23 Q34.5 28 36.5 33" fill="none" stroke="#7b4a3e" stroke-width="0.9"/>' + EYE(39.5, 26.6) +
       '<path d="M43.5 29.6 Q42 30.6 40.5 30" fill="none" stroke="#5c3329" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
       '<circle cx="28" cy="28" r="19" fill="none" stroke="#3e474c" stroke-width="2.2"/><path d="M15 17 Q20 12 27 11" fill="none" stroke="#c9d3d8" stroke-width="1.4" stroke-linecap="round" opacity="0.35"/></svg>',
-    // 2. bull trout swimming at the surface (the default): a round water vignette, the waterline across its back, the
+    // 2. bull trout swimming at the surface, facing left (the default; drawn facing right, mirrored inside the clip): a round water vignette, the waterline across its back, the
     //    lower body seen through darker water, ripples where it breaks the surface
-    2: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c2"><circle cx="28" cy="28" r="25"/></clipPath><g clip-path="url(#af-c2)">' +
+    2: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c2"><circle cx="28" cy="28" r="25"/></clipPath><g clip-path="url(#af-c2)"><g transform="translate(56 0) scale(-1 1)">' +
       '<rect width="56" height="56" fill="#36505a"/><path d="M3 10 Q18 6 30 9 T54 8" fill="none" stroke="#4a6670" stroke-width="1.2"/>' +
       '<rect y="29.5" width="56" height="27" fill="#2b7681"/>' +
       '<g class="af-bob"><g transform="translate(28.5 29) scale(0.8) translate(-28 -30)">' +
@@ -91,7 +91,7 @@
       '<path d="M0 30.4 Q7 29.6 14 30.4 T28 30.4 T42 30.4 T56 30.4" fill="none" stroke="#b4e2de" stroke-width="0.9" opacity="0.8"/>' +
       '<ellipse class="af-ring" cx="13" cy="30.6" rx="5.5" ry="1.3" fill="none" stroke="#c2ebe7" stroke-width="0.8" opacity="0.7"/>' +
       '<ellipse class="af-ring af-ring2" cx="44" cy="30.6" rx="4.5" ry="1.1" fill="none" stroke="#c2ebe7" stroke-width="0.8" opacity="0.7"/>' +
-      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#4b8f9c" stroke-width="0.8" opacity="0.8"/></g>' +
+      '<path d="M8 40 Q14 39 20 40 M30 45 Q37 44 44 45" fill="none" stroke="#4b8f9c" stroke-width="0.8" opacity="0.8"/></g></g>' +
       '<circle cx="28" cy="28" r="25" fill="none" stroke="#8f9ca2" stroke-width="2.2"/><path d="M12 14 Q17 8 25 7" fill="none" stroke="#c9d3d8" stroke-width="1.2" stroke-linecap="round" opacity="0.25"/></svg>',
     // 3. salmon in the stilling basin below a concrete spillway gate (hazard stripe on the pier)
     3: '<svg viewBox="0 0 56 56" aria-hidden="true"><clipPath id="af-c3"><rect x="3" y="3" width="50" height="50" rx="9"/></clipPath><g clip-path="url(#af-c3)"><rect x="3" y="3" width="50" height="50" rx="9" fill="#2a3237"/><rect x="3" y="8" width="13" height="30" fill="#7d858a"/><rect x="40" y="8" width="13" height="30" fill="#7d858a"/>' +
