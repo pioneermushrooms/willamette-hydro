@@ -88,7 +88,7 @@ export async function handle(request, env, deps) {
     }
     const out = await chatTurn(Object.assign({ userTag: 's-' + sess.sid.slice(0, 12) }, deps), cfg, env.OPENAI_API_KEY, req.message, req.history, { basin: req.basin, page: req.page });
     if (out.tokens) await deps.limiter.add(now, 'g:tok', 86400, out.tokens);
-    log(deps, { ok: true, refused: out.refused, reason: out.reason, finish: out.finish, retried: out.retried, toolErrors: out.toolErrors, tools: out.tools.length, calls: out.calls, tokens: out.tokens, ms: deps.now() - t0 });
+    log(deps, { ok: true, refused: out.refused, reason: out.reason, finish: out.finish, retried: out.retried, forcedTool: out.forcedTool, toolErrors: out.toolErrors, tools: out.tools.length, calls: out.calls, tokens: out.tokens, ms: deps.now() - t0 });
     return json(200, Object.assign({ reply: out.reply, refused: out.refused, tools: out.tools, sources: out.sources, asOf: out.asOf }, base), cors);
   } catch (e) {
     log(deps, { ok: false, why: e instanceof UpstreamError ? e.message : 'error', ms: deps.now() - t0 });

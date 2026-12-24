@@ -47,7 +47,7 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
     .concat(history.map((h) => ({ role: h.role, content: h.content })))
     .concat([{ role: 'user', content: message }]);
   const tools = openaiTools(), used = [], sources = [], times = [];
-  let calls = 0, tokens = 0, final = null, lastFinish = null, retried = false, toolErrors = 0;
+  let calls = 0, tokens = 0, final = null, lastFinish = null, retried = false, forced = false, toolErrors = 0;
   const ctx = deps.toolContext();
 
   for (let round = 0; round <= cfg.MAX_TOOL_CALLS && final == null; round++) {
@@ -64,6 +64,16 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
     if (ch.finish_reason === 'length' && !tc.length && !(m.content || '').trim()) {
       retried = true;
       j = await complete(deps, cfg, apiKey, Object.assign({}, body, { max_completion_tokens: Math.max(cfg.RETRY_OUTPUT_TOKENS, cfg.MAX_OUTPUT_TOKENS) }));
+      tokens += (j.usage && j.usage.total_tokens) || 0;
+      ch = j.choices && j.choices[0]; m = ch && ch.message;
+      if (!m) throw new UpstreamError('empty model reply');
+      tc = (m.tool_calls || []).filter((c) => c && c.type === 'function' && c.function);
+    }
+    // Answered a long text without looking anything up (a question about the reservoirs needs the tools): one retry
+    // that must call a tool, instead of refusing it later under the no-tool length rule.
+    if (!tc.length && !used.length && !forced && budgetLeft > 0 && (m.content || '').indexOf(OFF_TOPIC) < 0 && (m.content || '').trim().length > cfg.NO_TOOL_REPLY_CHARS) {
+      forced = true;
+      j = await complete(deps, cfg, apiKey, Object.assign({}, body, { tool_choice: 'required' }));
       tokens += (j.usage && j.usage.total_tokens) || 0;
       ch = j.choices && j.choices[0]; m = ch && ch.message;
       if (!m) throw new UpstreamError('empty model reply');
@@ -105,6 +115,6 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
   else if (!used.length && reply.length > cfg.NO_TOOL_REPLY_CHARS) { reply = REFUSAL; refused = true; reason = 'no_tool_long'; }   // long answers must rest on tool data
   return {
     reply: sanitizeReply(reply, cfg.MAX_REPLY_CHARS), refused: refused, tools: used, sources: sources.slice(0, 8),
-    asOf: times.length ? times.sort().slice(-1)[0] : null, tokens: tokens, calls: calls, reason: reason, finish: lastFinish, retried: retried, toolErrors: toolErrors
+    asOf: times.length ? times.sort().slice(-1)[0] : null, tokens: tokens, calls: calls, reason: reason, finish: lastFinish, retried: retried, forcedTool: forced, toolErrors: toolErrors
   };
 }
