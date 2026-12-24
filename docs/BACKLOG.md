@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Rain card past runs (`claude/ui-rain-runs`): "‹ past runs ›" in the top rain card steps through data/fcst-log/rain runs (≤ 7 days); the picked run drawn as an amber running total + outline 6-h blocks instead of the earlier-forecast line, "was X in −29 h" in the header; off by default; follows the selected dam.
 - Overview top (`claude/ui-overview-top`): top row = alert chips + basin balance grid (left) beside the selected basin's rain / AR chart (right, above the board, with either map); map and board below; narrow order alerts, rain, balance, board, map. Rain cells dropped from the balance, Map | Schematic toggle, % rain folded into the rain bars, no 60 s flicker.
 - Reservoirs on the geomap (`claude/ui-geomap-lakes`): each lake as water, tinted by % of conservation storage, halo in the dam's status colour, % beside the dam code, hover pool / target / % full. Lake outlines from claude/data-lakes (NHD), merged in (ui + data).
 - Forecast vs reality (`claude/ui-fcst-reality`): Forecasts tab per dam: rain runs vs what fell, skill at 24 / 48 / 72 h with busts, NWRFC inflow runs vs actual, each schedule day's assumed inflow / release / actual. Runs on claude/data-fcst-log (rain runs, obs, verify, NWRFC archive) and claude/schedule-decision-log (decisions.json; the daily issues until it fills), both merged into the branch (ui + data + schedule).

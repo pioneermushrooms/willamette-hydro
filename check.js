@@ -4634,6 +4634,27 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'calculator: Site lists the board\'s dams and fills Current flow with the latest outflow (kept); the book shows each gated structure\'s rating-table opening for Desired flow at the current pool (a published table value round-trips: LOP ROs ' + op + ' ft at ' + E + ' ft = ' + q1 + ' cfs a gate), "> max" past the table, "< min" with the pool below it, "no rating" without one, "no pool" without a pool reading');
 }
 
+// ---- Rain card: past forecast runs (data/fcst-log/rain) as an overlay, one at a time, off by default ----
+{
+  const F = require('./js/views/forecasts.js'), H6 = 6 * 3600e3, now = Date.UTC(2026, 11, 24, 5), latest = Date.UTC(2026, 11, 24, 0);
+  const row = (c, cyc, at, med, b) => ({ b: b || 'willamette', c, cycle: cyc, at, start: cyc + H6, med });
+  const rows = [row('LOP', latest - H6, 1, [0.1, 0.2, 0.3]), row('LOP', latest - H6, 5, [0.4, 0.4, 0.4]), row('LOP', latest - 2 * H6, 1, [0.1]), row('LOP', latest, 1, [9]),
+    row('LOP', now - 8 * 864e5, 1, [1]), row('DET', latest - H6, 1, [1]), row('LOP', latest - 3 * H6, 1, [1], 'rogue'), null];
+  const pr = F.pastRuns(rows, 'willamette', 'LOP', now, latest, 7);
+  const run = { start: 0, med: [0.5, 0.2, null, 0.3] }, ovA = F.runOverlay(run, H6, 4 * H6), long = F.runOverlay({ start: 0, med: new Array(14).fill(0.1) }, 0, 100 * H6);
+  check(pr.length === 2 && pr[0].cycle === latest - 2 * H6 && pr[1].cycle === latest - H6 && pr[1].at === 5 && pr[1].med[0] === 0.4 &&
+    ovA.cum.length === 2 && ovA.cum[1].v === 0.2 && ovA.bars.length === 1 && ovA.bars[0].s === H6 && ovA.was72 === null &&
+    Math.abs(long.was72 - 1.2) < 1e-9 && long.cum.length === 15 && F.runAge(now - 18 * 3600e3, now) === '−18 h' && F.runAge(now - 50 * 3600e3, now) === '−2 d' && F.runAge(now - 96 * 3600e3, now) === '−4 d' && typeof F.getGz === 'function',
+    'past rain runs: one per model cycle (the latest write), older than the current forecast and at most 7 days, this dam and basin only; overlay = running total and 6-h blocks over the chart window from its first block (stops at a gap), 72 h total only when covered; age "−18 h", then "−2 d"');
+  const wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), fc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/runRows: undefined, runSel: null/.test(wx) && /if \(!st\.inEmbed \|\| !F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
+    /var wv = rk\.run \? null : was72\(c, now\)/.test(wx) && /'<path class="wx-run" d="'/.test(wx) && /'<path class="wx-runbar" d="'/.test(wx) && /'<span><i class="k-run"><\/i>run of ' \+ esc\(rk\.name\)/.test(wx) &&
+    /data-run="older" aria-label="Older forecast run"/.test(wx) && /data-run="newer" aria-label="Newer forecast run"/.test(wx) && /class="wx-run-now" data-run="now">now</.test(wx) && /'past runs'/.test(wx) &&
+    /ghLab: ov \? 'run ' \+ rk\.age : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
+    /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
+    'rain card: "‹ past runs ›" in the header (off by default); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in −29 h" in the header and in the readout; "now" clears it; it follows the selected dam');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

@@ -45,6 +45,39 @@
     (run.med || []).forEach(function (v, i) { var t = run.start + (i + 1) * BLOCK; if (t > t1 || v == null) return; c += v; pts.push([t, c]); });
     return pts;
   }
+  // A gzipped JSON-lines file -> rows ([] when missing or the browser cannot unzip).
+  function getGz(u) {
+    if (typeof DecompressionStream !== 'function' || typeof fetch !== 'function') return Promise.resolve([]);
+    return fetch(u + '?t=' + Math.floor(Date.now() / 600000)).then(function (r) {
+      if (!r.ok) return '';
+      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    }).then(parseJsonl, function () { return []; });
+  }
+  // Past rain runs for one dam (data/fcst-log/rain rows), oldest first: one per model cycle (the latest write),
+  // cycles older than the current forecast and at most `days` old.
+  function pastRuns(rows, basin, code, now, latest, days) {
+    var by = {};
+    (rows || []).forEach(function (r) {
+      if (!r || r.c !== code || (r.b || 'willamette') !== basin || !r.med || r.cycle == null) return;
+      if (r.cycle < now - (days || 7) * DAY || (latest != null && r.cycle >= latest)) return;
+      if (!by[r.cycle] || r.at > by[r.cycle].at) by[r.cycle] = r;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.cycle - b.cycle; });
+  }
+  // A past run over the same window as the current chart, from `from` (a block start) to t1: running total at each
+  // block end, the 6-h blocks (in), and its total over the first 72 h (null when the run does not cover them).
+  function runOverlay(run, from, t1) {
+    var cum = [{ t: from, v: 0 }], bars = [], acc = 0, w72 = 0, cov = from;
+    (run.med || []).forEach(function (v, i) {
+      var s0 = run.start + i * BLOCK; if (s0 < from || s0 + BLOCK > t1 || v == null) return;
+      if (s0 !== cov) return;   // a gap: stop the line there
+      acc += v; cov = s0 + BLOCK; cum.push({ t: cov, v: acc }); bars.push({ s: s0, v: v });
+      if (cov <= from + 72 * HOUR) w72 += v;
+    });
+    return { cum: cum, bars: bars, was72: cov >= from + 72 * HOUR ? w72 : null };
+  }
+  // "−18 h" up to two days, then "−3 d".
+  function runAge(cycle, now) { var h = Math.max(0, Math.round((now - cycle) / HOUR)); return h < 48 ? '−' + h + ' h' : '−' + Math.round(h / 24) + ' d'; }
   // NWRFC issuance { i (ISO), f: [[hours ahead, cfs]] } -> [[t, cfs]].
   function inflowRun(r) { var t0 = Date.parse(r.i); return (r.f || []).map(function (q) { return [t0 + q[0] * HOUR, q[1]]; }); }
   function flowErr(assumed, actual) { return assumed == null || actual == null || !actual ? null : (assumed - actual) / actual; }
@@ -84,7 +117,7 @@
     }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
   }
 
-  var api = { LEADS: LEADS, parseJsonl: parseJsonl, months: months, obsCum: obsCum, cumAt: cumAt, runCum: runCum, inflowRun: inflowRun, flowErr: flowErr, flowLevel: flowLevel,
+  var api = { LEADS: LEADS, parseJsonl: parseJsonl, months: months, getGz: getGz, pastRuns: pastRuns, runOverlay: runOverlay, runAge: runAge, obsCum: obsCum, cumAt: cumAt, runCum: runCum, inflowRun: inflowRun, flowErr: flowErr, flowLevel: flowLevel,
     meanOver: meanOver, inflowSeries: inflowSeries, decisionsLog: decisionsLog, decisionsDaily: decisionsDaily };
   if (!H) return api;
 
@@ -99,14 +132,6 @@
   function pct(e) { return e == null ? '—' : sgn(e * 100, 0) + ' %'; }
   var tb = function () { return Math.floor(Date.now() / 600000); };
   function get(u) { return H.http.fetchJson(u + '?t=' + tb(), {}, 20000, 1).then(null, function () { return null; }); }
-  // A gzipped JSON-lines file -> rows ([] when missing or the browser cannot unzip).
-  function getGz(u) {
-    if (typeof DecompressionStream !== 'function' || typeof fetch !== 'function') return Promise.resolve([]);
-    return fetch(u + '?t=' + tb()).then(function (r) {
-      if (!r.ok) return '';
-      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
-    }).then(parseJsonl, function () { return []; });
-  }
   function basinKey() { return H.basinId ? H.basinId() : 'willamette'; }
   function codeFromHash() { var m = /[?&]d=([A-Z]{3})/.exec(location.hash); return m ? m[1] : null; }
   function proj() { return H.projects.filter(function (p) { return p.code === st.code; })[0] || H.projects[0]; }
