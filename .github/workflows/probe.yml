@@ -1,0 +1,24 @@
+name: probe
+# TEMPORARY (delete after): why the GEFS AR-proxy request fails.
+on:
+  push:
+    branches: [claude/data-gefs-ar]
+    paths: [.github/workflows/probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          E=https://ensemble-api.open-meteo.com/v1/ensemble
+          P="latitude=44.64&longitude=-124.05&wind_speed_unit=ms&timezone=GMT"
+          try() { echo "== $1"; curl -s -m 120 -o /tmp/o -w 'HTTP %{http_code} %{size_download} bytes %{time_total}s\n' "$E?$P&$2"; head -c 300 /tmp/o; echo; }
+          try "gefs025 iwv+850 16d" "hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&forecast_days=16&models=ncep_gefs025"
+          try "gefs025 iwv+850 10d" "hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&forecast_days=10&models=ncep_gefs025"
+          try "gefs025 iwv only" "hourly=total_column_integrated_water_vapour&forecast_days=10&models=ncep_gefs025"
+          try "gefs025 850 only" "hourly=wind_speed_850hPa,wind_direction_850hPa&forecast_days=10&models=ncep_gefs025"
+          try "gefs05 iwv+850" "hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&forecast_days=16&models=ncep_gefs05"
+          try "ecmwf ens iwv+850" "hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&forecast_days=15&models=ecmwf_ifs025"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node -e "fetch('https://ensemble-api.open-meteo.com/v1/ensemble?latitude=44.64&longitude=-124.05&wind_speed_unit=ms&timezone=GMT&hourly=total_column_integrated_water_vapour,wind_speed_850hPa,wind_direction_850hPa&forecast_days=10&models=ncep_gefs025').then(r=>console.log('node fetch',r.status),e=>console.log('node fetch error',e.message,e.cause&&(e.cause.code||e.cause.message)))"
