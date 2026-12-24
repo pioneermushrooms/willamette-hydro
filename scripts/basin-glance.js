@@ -74,7 +74,7 @@ async function main() {
   const order = B.stations.map((s) => s.site);
   const g = G.build({ ratings, now, projects: B.projects, stations: B.stations, inputs, usgs, thresholds, flowrange: null, targets, muted: {},
     basins: {}, basinRain: () => null, state: {}, sent: [], prev: null, sched: null, wetdry: rd(path.join(dir, 'wetdry', 'latest.json')),
-    extra: [], gaugeOrder: order, nws, areaRe: AREAS[id] });
+    extra: [], gaugeOrder: order, nws, areaRe: AREAS[id], generator: 'scripts/basin-glance.js --basin ' + id });
   const fresh = {}; Object.keys(rain).forEach((c) => { fresh[B.rain[c].name] = { next24: rain[c].next24, next72: rain[c].next72 }; });
   const prev = rd(file), kr = G.keepRain(fresh, prev, now);
   if (!Object.keys(fresh).length) console.log('warning: rain missing; ' + (Object.keys(kr.rain).length ? 'kept the previous block from ' + kr.rainAt : 'no previous block'));

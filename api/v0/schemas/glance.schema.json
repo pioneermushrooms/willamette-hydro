@@ -1,0 +1,473 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://pioneermushrooms.github.io/willamette-hydro/api/v0/schemas/glance.schema.json",
+ "title": "Live snapshot (glance)",
+ "description": "data/glance.json and data/<basin>/glance.json: dams, river gauges, rain next 24/72 h, alerts, today's release changes, NWS alerts, wet or dry year. Rewritten every ~15 min when something changed.",
+ "type": "object",
+ "required": [
+  "generated",
+  "newest",
+  "dams",
+  "gauges",
+  "rain",
+  "alerts",
+  "schedule",
+  "nws"
+ ],
+ "properties": {
+  "generated": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+  },
+  "newest": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+  },
+  "dams": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/dam"
+   }
+  },
+  "gauges": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/gauge"
+   }
+  },
+  "rain": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "next24",
+     "next72"
+    ],
+    "properties": {
+     "next24": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "next72": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "rainAt": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+  },
+  "alerts": {
+   "type": "object",
+   "required": [
+    "active",
+    "latest"
+   ],
+   "properties": {
+    "active": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "latest": {
+     "type": "array",
+     "maxItems": 5,
+     "items": {
+      "type": "object",
+      "required": [
+       "title",
+       "at"
+      ],
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "at": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+       }
+      }
+     }
+    }
+   }
+  },
+  "schedule": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "code",
+     "from",
+     "to",
+     "at"
+    ],
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "from": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "to": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+     }
+    }
+   }
+  },
+  "nws": {
+   "type": "array",
+   "maxItems": 6,
+   "items": {
+    "type": "object",
+    "required": [
+     "event",
+     "severity",
+     "areas",
+     "until",
+     "url"
+    ],
+    "properties": {
+     "event": {
+      "type": "string"
+     },
+     "severity": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "areas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+     },
+     "url": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "wetdry": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/$defs/wetdryBrief"
+    }
+   ]
+  },
+  "basin": {
+   "type": "string"
+  },
+  "provenance": {
+   "$ref": "#/$defs/provenance"
+  },
+  "disclaimer": {
+   "type": "string",
+   "minLength": 20
+  }
+ },
+ "$defs": {
+  "dam": {
+   "type": "object",
+   "required": [
+    "code",
+    "name",
+    "pool",
+    "ftHr",
+    "target",
+    "vsTarget",
+    "inflow",
+    "inflowSrc",
+    "inflowT",
+    "outflow",
+    "outflowT",
+    "net",
+    "netTypical",
+    "t",
+    "muted"
+   ],
+   "properties": {
+    "code": {
+     "type": "string",
+     "pattern": "^[A-Z]{3}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "pool": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ftHr": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "target": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "vsTarget": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "inflow": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "inflowSrc": {
+     "enum": [
+      "usace",
+      "est",
+      null
+     ]
+    },
+    "inflowT": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+    },
+    "outflow": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "outflowT": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+    },
+    "net": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "netTypical": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "t": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+    },
+    "muted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "gauge": {
+   "type": "object",
+   "required": [
+    "id",
+    "name",
+    "cfs",
+    "stageFt",
+    "level",
+    "t"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^\\d{8,15}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cfs": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "stageFt": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "level": {
+     "enum": [
+      "none",
+      "action",
+      "minor",
+      "moderate",
+      "major",
+      "p99",
+      null
+     ]
+    },
+    "t": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+    }
+   }
+  },
+  "wetdryBrief": {
+   "type": "object",
+   "required": [
+    "verdict",
+    "pct",
+    "through",
+    "subs"
+   ],
+   "properties": {
+    "verdict": {
+     "enum": [
+      "dry",
+      "below normal",
+      "normal",
+      "wet",
+      null
+     ]
+    },
+    "pct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "precipPct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "runoffPct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "swePct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "wsfPct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "through": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "subs": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "verdict",
+       "pct"
+      ],
+      "properties": {
+       "verdict": {
+        "enum": [
+         "dry",
+         "below normal",
+         "normal",
+         "wet",
+         null
+        ]
+       },
+       "pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "provenance": {
+   "type": "object",
+   "required": [
+    "version",
+    "schema",
+    "generator",
+    "sources"
+   ],
+   "properties": {
+    "version": {
+     "const": "v0"
+    },
+    "schema": {
+     "type": "string"
+    },
+    "generator": {
+     "type": "string"
+    },
+    "sources": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://pioneermushrooms.github.io/willamette-hydro/api/v0/schemas/routing.schema.json",
+ "title": "Travel-time parameters",
+ "description": "data/routing/params.json: fitted routing per reach (from>to USGS sites): lag h, n reservoirs of k h, gain g, mean travel time. Refitted by routing-refit.yml.",
+ "type": "object",
+ "required": [
+  "generated",
+  "reaches"
+ ],
+ "properties": {
+  "generated": {
+   "type": "string"
+  },
+  "reaches": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object"
+   }
+  }
+ }
+}
