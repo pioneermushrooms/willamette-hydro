@@ -590,7 +590,7 @@
     setHTML(box, '<div class="bal">' +
       '<div class="bal-head"><span class="bal-t">Basin balance</span>' + (n ? '<span class="bal-st ' + state0.cls + '">' + state0.lab + '</span>' : '<span class="age-chip" title="Needs current USACE computed inflow and outflow">USACE data delayed</span>') +
         '<span class="bal-n" title="' + esc(tip) + '">' + n + '/' + H.projects.length + ' reporting</span></div>' +
-      // two rows of four equal cells: the reservoirs (inflow, release, net, storage), then rain, runoff and BPA
+      // one dense strip: inflow, release, net, storage, runoff, BPA, water year (filling / drafting most beside it)
       '<div class="bal-row bal-grid' + (H.basinHas('bpa') ? '' : ' no-bpa') + '">' +
         '<div class="bal-k"><span class="bal-l">Inflow</span><div class="bal-v"><b class="mono">' + (n ? fmt(inSum) : NA) + '</b><i>cfs</i></div>' +
           (fN ? '<div class="bal-s" title="NWRFC inflow forecast, mean of the next 24 h, summed over ' + fN + ' forecast projects; the other ' + (n - fN) + ' held at their current inflow">next 24 h <b class="mono ' + (fIn > inSum * 1.05 ? 'up' : fIn < inSum * 0.95 ? 'dn' : '') + '">' + fmt(Math.round(fIn / 10) * 10) + '</b></div>' : '') + '</div>' +
@@ -601,7 +601,7 @@
         '<div class="bal-k bal-stor" title="Basin conservation storage, USACE definition: ' + sn + ' of ' + stotal + ' projects with storage"><span class="bal-l">Storage</span><div class="bal-v"><b class="mono' + (stNew != null && isStale(stNew) ? ' is-stale' : '') + '">' + (pct != null ? fmt(pct, 1) : NA) + '</b><i>%</i>' + (stNew != null ? ageChip(stNew, true) : '') + '</div>' +
           (pct != null ? '<div class="bal-bar"><span style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></span></div>' : '') +
           (dPct != null ? '<div class="bal-s"><b class="mono">' + signed(dPct, 1) + '</b> pts / 24 h</div>' : '') + '</div>' +
-      rainCol() +
+      runoffCell() +
         (H.basinHas('bpa') ? '<div class="bal-k bal-bpa" title="All hydro in BPA\'s balancing authority (Columbia basin, federal + other), not Willamette-specific. Source: BPA, copied every 30 min"><span class="bal-l">BPA hydro</span><div class="bal-v"><b class="mono">' + (bl && bfr !== 'very-stale' ? fmt(bl.hydroMW) : NA) + '</b><i>MW</i></div>' +
           (bl ? '<div class="bal-s">BPA-wide · ' + esc(fmtClock.format(bl.epochMs).replace(/^24/, '00').slice(0, 5)) + (bfr !== 'fresh' ? ' <span class="tag watch">STALE</span>' : '') + '</div>' : '') + '</div>' : '') + wyCell() + '</div>' +
       (movers ? '<div class="bal-movers">' + movers + '</div>' : '') +
@@ -632,27 +632,9 @@
       '<div class="bal-s">precip <b class="mono">' + pctTxt(wyPart(b, 'precip')) + '</b> · runoff <b class="mono">' + pctTxt(wyPart(b, 'runoff')) + '</b></div>' +
       '<div class="bal-s">' + (wsf != null ? 'Apr–Sep fcst <b class="mono">' + pctTxt(wsf) + '</b>' + (sw != null ? ' · ' : '') : '') + (sw != null ? 'snow <b class="mono">' + pctTxt(sw) + '</b>' : wsf == null ? 'snow <b class="mono">—</b>' : '') + ' of normal</div></div>';
   }
-  // Basin rain next 24 h vs the forecast of 24 h ago (all basins, area-weighted): a short tag, or ''.
-  function rainVintage() {
-    var G = H.fcstGhost, W = H.weather;
-    if (!G || !W || !state.wx || !state.wx.basins) return '';
-    var codes = Object.keys(state.wx.basins), rd = G.rainDelta(codes, state.wx.basins, 24, W.localArea), tag = G.rainTag(rd, 'move');
-    return tag ? '<div class="bal-s vt-line" title="' + esc('Rain forecast for the next 24 h over the basin, revised since the forecast issued ' + stamp(rd.at) + ': ' + inch(rd.was) + ' → ' + inch(rd.now) + ' in') + '">next 24 h ' + esc(tag) + '</div>' : '';
-  }
-  // Basin rain (a column of the basin balance card): rain expected over the whole basin, next 24 h, with the
-  // 72 h / 96 h totals and the past 24 h beneath, and one weather icon for the next 24 h (js/weather.js basinOutlook).
-  function rainCol() {
-    var W = H.weather, o = W && state.wx && state.wx.basins ? W.basinOutlook(state.wx.basins, Date.now()) : null;
-    var head = '<span class="bal-l">Rain · next 24 h</span>';
-    if (!o) { var na = '<div class="bal-v"><b class="mono">' + (W && !state.wx ? '…' : NA) + '</b></div>'; return '<div class="bal-k bal-rain">' + head + na + '</div><div class="bal-k bal-rain-past"><span class="bal-l">Rain · past 24 h</span>' + na + '</div><div class="bal-k bal-runoff"><span class="bal-l">Runoff · 72 h</span>' + na + '</div>'; }
-    var tip = 'Expected rain over the whole basin (weather model; ' + o.n + ' reservoir basins, averaged by drainage area, each counted once). Next 24 h ' + inch(o.next24) + ' in · 72 h ' + inch(o.next72) + ' in · 96 h ' + inch(o.next96) + ' in' + (o.horizon < 95 ? ' (forecast reaches ' + Math.round(o.horizon) + ' h)' : '') + ' · past 24 h ' + inch(o.past24) + ' in' + (o.raining ? ' · raining now at ' + o.raining + ' of ' + o.n + ' basins' : '') + '.';
-    var big = rainJump(o.past24, o.next24);
-    return '<div class="bal-k bal-rain' + (big ? ' rj-' + big : '') + '" title="' + esc(tip) + '">' + head +
-      '<div class="bal-v">' + (o.cond ? '<span class="bal-wx" title="' + esc(o.cond.label + ', next 24 h') + '">' + wxIcon(o.cond) + '</span>' : '') + '<b class="mono">' + rainAmt(o.next24) + '</b><i>in</i></div>' +
-      '<div class="bal-s">72 h ' + rainAmt(o.next72) + ' · 96 h ' + rainAmt(o.horizon >= 90 ? o.next96 : null) + '</div>' + rainVintage() + '</div>' +
-      '<div class="bal-k bal-rain-past" title="' + esc(tip) + '"><span class="bal-l">Rain · past 24 h</span><div class="bal-v"><b class="mono">' + rainAmt(o.past24) + '</b><i>in</i></div>' +
-        (o.raining ? '<div class="bal-s"><span class="rain-on">raining at ' + o.raining + ' of ' + o.n + '</span></div>' : '') + '</div>' +
-      '<div class="bal-k bal-runoff"><span class="bal-l">Runoff · 72 h</span>' + (runoffLine() || '<div class="bal-v"><b class="mono">—</b></div><div class="bal-s">dry</div>') + '</div>';
+  // Expected runoff, next 72 h (a cell of the basin balance strip). Rain itself is on the rain chart and the board.
+  function runoffCell() {
+    return '<div class="bal-k bal-runoff"><span class="bal-l">Runoff · 72 h</span>' + (runoffLine() || '<div class="bal-v"><b class="mono">—</b></div><div class="bal-s">dry</div>') + '</div>';
   }
 
   // ---- Expected runoff, next 72 h (js/snowmelt.js): rain vs snow by freezing level, rain-on-snow melt ------------
@@ -1127,7 +1109,8 @@
       (geo.lakes ? '<span class="gm-ksep">lakes, % of conservation storage</span>' + GEO_LAKE.map(function (g, i) { return '<i style="background:' + g[1] + '"></i>' + (i === GEO_LAKE.length - 1 ? '100' : i ? g[0] : '0'); }).join(' ') : '') + '</div>';
     var svg = '<svg class="gm-svg" viewBox="0 0 ' + W + ' ' + Hh + '" role="group" aria-label="Basin map on real geography. Select a dam or gauge.">' + s + '</svg>';
     var mapEl = box.querySelector('[data-gm-map]');
-    if (mapEl) mapEl.innerHTML = svg + key;
+    // only when something changed: the minute refresh redraws the same map, and swapping it blinked and dropped hover
+    if (mapEl && mapEl.__html !== svg + key) { mapEl.innerHTML = svg + key; mapEl.__html = svg + key; }
     geoTipRefresh();
     var code = selP && selP.kind === 'reservoir' ? selP.code : geo.lastCode || (H.basinId() === 'willamette' ? 'CGR' : H.projects[0].code);
     geo.lastCode = code;
@@ -1420,16 +1403,20 @@
     var wrap = document.querySelector('#ws-map .map-wrap'), head = document.querySelector('#ws-map .ws-group-head'), on = geoOn();
     if (!wrap || !head) return;
     var tag = head.querySelector('.panel-tag'), sw = head.querySelector('[data-map-switch]');
+    // one compact segmented toggle, right-aligned in the card header: Map (geographic) | Schematic
     if (!sw) {
-      sw = document.createElement('button'); sw.type = 'button'; sw.className = 'map-switch'; sw.setAttribute('data-map-switch', ''); head.appendChild(sw);
-      sw.addEventListener('click', function () {
-        try { localStorage.setItem(GEO_KEY, geoOn() ? 'schematic' : 'geo'); } catch (e) { /* not remembered */ }
+      sw = document.createElement('div'); sw.className = 'map-seg'; sw.setAttribute('data-map-switch', ''); sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Map view');
+      sw.innerHTML = '<button type="button" data-map="geo">Map</button><button type="button" data-map="schematic">Schematic</button>';
+      head.appendChild(sw);
+      sw.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-map]'); if (!b) return;
+        try { localStorage.setItem(GEO_KEY, b.getAttribute('data-map')); } catch (e) { /* not remembered */ }
         if (/[?&]map=/.test(location.hash) && history.replaceState) history.replaceState(null, '', location.hash.replace(/[?&]map=(geo|schematic)/, ''));
         geoMap();
       });
     }
-    sw.textContent = on ? 'Schematic' : 'Geographic';
-    if (tag) tag.textContent = on ? 'GEOGRAPHIC · 72 H RAIN' : 'SCHEMATIC · NOT TO SCALE';
+    Array.prototype.forEach.call(sw.querySelectorAll('[data-map]'), function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-map') === 'geo') === on)); });
+    if (tag) tag.textContent = on ? '72 H RAIN' : 'NOT TO SCALE';
     var svg = $('#basin-map'), lg = document.querySelector('#ws-map .map-legend'), gm = document.getElementById('geo-map');
     if (svg) svg.style.display = on ? 'none' : '';
     if (lg) lg.style.display = on ? 'none' : '';

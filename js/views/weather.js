@@ -171,7 +171,8 @@
     var c = st.sel, m = st.d.models || (H.liveModels && H.liveModels()), e = st.d.ensemble, b = m && m.basins[c], eb = e && e.basins[c], now = Date.now();
     if (!b) return '<p class="na">No forecast for this basin.</p>';
     var tgt = st.inEmbed ? st.embedEl : st.el, narrow = tgt && tgt.clientWidth && tgt.clientWidth < (st.inEmbed ? 1000 : 700), n = Math.min(b.precip.length, 168), t0 = m.t0, W = narrow ? 760 : 1300, ML = narrow ? 52 : 64, MR = narrow ? 52 : 64, PW = W - ML - MR;
-    var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH + 30, SH = 64, AT = ST + SH + 30, AH = 58, Hh = AT + AH + 22;
+    // the rain / snow split is drawn inside the rain bars (no separate panel): the AR row sits right under the rain panel
+    var RT = 20, RH = narrow ? 130 : 150, ST = RT + RH, SH = 0, AT = RT + RH + 30, AH = 58, Hh = AT + AH + 22;
     // another basin (live rain from js/app.js H.liveModels, or no snow-share hypsometry for it): the rain panel only
     var lite = !!m.live || !(H.snowmelt && H.snowmelt.HYPSO && H.snowmelt.HYPSO[c]);
     if (lite) { AT = RT + RH; AH = 0; Hh = RT + RH + 22; }
@@ -185,8 +186,18 @@
     // Rain: bars on the left axis (in/hr)
     var pmax = Math.max(0.02, Math.max.apply(null, b.precip.slice(0, n))), ps = niceStep(pmax, 3), ptop = Math.ceil(pmax / ps) * ps, yb = function (v) { return RT + RH - v / ptop * RH; };
     for (var tk = 0; tk <= ptop + 1e-9; tk += ps) s += '<line class="wx-hg" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(yb(tk)) + '" y2="' + f(yb(tk)) + '"/><text class="wx-ax" x="' + (ML - 6) + '" y="' + f(yb(tk) + 3) + '" text-anchor="end">' + fmt(tk, ps < 0.01 ? 3 : 2) + '</text>';
-    var bars = ''; for (var i = 0; i < n; i++) if (b.precip[i] > 0) bars += 'M' + f(x(i)) + ' ' + (RT + RH) + 'V' + f(yb(b.precip[i])) + 'h' + f(Math.max(0.8, PW / n - 0.5)) + 'V' + (RT + RH) + 'Z';
-    s += '<path class="wx-bar" d="' + bars + '"/>';
+    // each hour's bar split by the share of the basin below the snow level: rain (blue) under snow (grey)
+    var fz = b.freezingFt || [], below = 1000, rs = null, share = [], arv = [], SM = H.snowmelt, el = !lite && SM && SM.HYPSO[c];
+    if (el) { below = SM.SNOW_BELOW_FZ; rs = rainShareOver(b.precip, fz, el, 72, below); }
+    for (var i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
+    var bars = '', snowb = '';
+    for (i = 0; i < n; i++) {
+      var pv = b.precip[i] || 0; if (pv <= 0) continue;
+      var bw = f(Math.max(0.8, PW / n - 0.5)), r = share[i] == null ? 1 : share[i], yr = yb(pv * r);
+      if (r > 0) bars += 'M' + f(x(i)) + ' ' + (RT + RH) + 'V' + f(yr) + 'h' + bw + 'V' + (RT + RH) + 'Z';
+      if (r < 1) snowb += 'M' + f(x(i)) + ' ' + f(yr) + 'V' + f(yb(pv)) + 'h' + bw + 'V' + f(yr) + 'Z';
+    }
+    s += '<path class="wx-bar" d="' + bars + '"/>' + (snowb ? '<path class="wx-bar wx-bar-snow" d="' + snowb + '"/>' : '');
     // Cumulative on the right axis (in total): model-mean line, ensemble 10–90 % band, the earlier forecast dashed
     var cum = [], acc = 0; for (i = 0; i < n; i++) { acc += b.precip[i] || 0; cum.push(acc); }
     var wv = was72(c, now), gh = null;
@@ -207,28 +218,13 @@
     [24, 72].forEach(function (hh) { if (hh <= n) s += '<circle class="wx-cd" cx="' + f(x(hh)) + '" cy="' + f(yc(cum[hh - 1])) + '" r="3"/><text class="wx-pt" x="' + f(x(hh)) + '" y="' + f(yc(cum[hh - 1]) - 7) + '" text-anchor="middle">' + hh + ' h</text>'; });
     s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (RT + RH) + '" y2="' + (RT + RH) + '"/>' +
       '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (RT - 9) + '" text-anchor="end">in/hr</text><text class="wx-unit" x="' + (W - MR + 6) + '" y="' + (RT - 9) + '">in total</text>';
-    // Share of the basin getting rain (not snow), 0–100 %: blue = rain, grey = snow
-    var fz = b.freezingFt || [], below = 1000, rs = null, share = [], arv = [];
-    if (!lite) {
-    var SM = H.snowmelt, el = SM && SM.HYPSO[c]; below = SM ? SM.SNOW_BELOW_FZ : 1000; rs = el ? rainShareOver(b.precip, fz, el, 72, below) : null;
-    for (i = 0; i < n; i++) share.push(el ? rainShare(fz[i], el, below) : null);
-    var ysh = function (v) { return ST + SH - v * SH; };
-    [0, 0.5, 1].forEach(function (v) { s += '<line class="wx-hg" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ysh(v)) + '" y2="' + f(ysh(v)) + '"/><text class="wx-ax" x="' + (ML - 6) + '" y="' + f(ysh(v) + 3) + '" text-anchor="end">' + Math.round(v * 100) + '</text>'; });
-    if (share.some(function (v) { return v != null; })) {
-      var rp = '', sp = '';
-      for (i = 0; i < n; i++) {
-        if (share[i] == null) continue;
-        var xa = f(x(i)), w = f(Math.max(0.6, PW / n + 0.3)), yv = ysh(share[i]);
-        rp += 'M' + xa + ' ' + (ST + SH) + 'V' + f(yv) + 'h' + w + 'V' + (ST + SH) + 'Z';
-        sp += 'M' + xa + ' ' + ST + 'V' + f(yv) + 'h' + w + 'V' + ST + 'Z';
-      }
-      s += '<path class="wx-rainsh" d="' + rp + '"/><path class="wx-snowsh" d="' + sp + '"/>';
-      // one snow-level label: at the heaviest rain hour of the next 72 h
+    // the snow level once, at the heaviest hour of the next 72 h, and the 72-h share as rain, in the rain panel
+    if (el) {
       var hi = -1, hv = 0; for (i = 0; i < Math.min(n, 72); i++) if ((b.precip[i] || 0) > hv && fz[i] != null) { hv = b.precip[i]; hi = i; }
-      if (hi >= 0) s += '<text class="wx-dl" x="' + f(Math.min(W - MR - 140, x(hi) + 6)) + '" y="' + (ST + 13) + '">snow level ' + fmt(Math.round((fz[hi] - below) / 100) * 100) + ' ft</text>';
+      if (hi >= 0) s += '<text class="wx-dl" x="' + f(Math.min(W - MR - 300, x(hi) + 6)) + '" y="' + (RT + 12) + '">snow level ' + fmt(Math.round((fz[hi] - below) / 100) * 100) + ' ft</text>';
+      if (rs != null) s += '<text class="wx-dl wx-rs" x="' + (W - MR - 6) + '" y="' + (RT + 12) + '" text-anchor="end">next 72 h: ' + Math.round(rs * 100) + ' % falls as rain</text>';
     }
-    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (ST - 9) + '" text-anchor="end">% rain</text>' +
-      (rs != null ? '<text class="wx-dl wx-rs" x="' + (W - MR - 6) + '" y="' + (ST - 8) + '" text-anchor="end">72 h: rain on ' + Math.round(rs * 100) + ' % of basin</text>' : '');
+    if (!lite) {
     // AR proxy (Newport): hourly value (larger of ECMWF / GFS), filled by level, with the 250 / 500 / 750 lines
     var a = st.d.ar;
     if (a && a.hourly) {
@@ -261,7 +257,7 @@
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs" data-wx-chart><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, share of the basin getting rain, atmospheric-river proxy">' + s + '</svg><div class="wx-ro" data-wx-ro hidden></div></div>' +
       '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (eb && eb.cum ? '<span><i class="k-band"></i>ensemble 10–90 %</span>' : '') + (gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
-      (lite ? '' : '<span><i class="k-rsh"></i>rain</span><span><i class="k-ssh"></i>snow</span><span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span>') + '</div>';
+      (el ? '<span><i class="k-snowbar"></i>falls as snow</span>' : '') + (lite ? '' : '<span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span>') + '</div>';
   }
   // Readout at hour j of the drawn chart (st.cur). -> html
   function readout(j) {
@@ -358,7 +354,8 @@
       ['models', 'ensemble', 'ar', 'models-archive'].forEach(function (k) { if (st.d[k] === undefined) H.weather.pageData(k).then(function (d) { st.d[k] = d; embedChart(st.embedEl); }); });
     }
     st.inEmbed = true;
-    try { el.innerHTML = st.d.models || (H.liveModels && H.liveModels()) ? chart() : '<p class="na">Loading forecast…</p>'; } finally { st.inEmbed = false; }
+    // unchanged (the overview's minute refresh): keep the chart as it is, with its crosshair
+    try { var html = st.d.models || (H.liveModels && H.liveModels()) ? chart() : '<p class="na">Loading forecast…</p>'; if (el.__html !== html) { el.innerHTML = html; el.__html = html; } } finally { st.inEmbed = false; }
   }
 
   H.views.weather = {

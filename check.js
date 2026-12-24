@@ -3767,9 +3767,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'vintage: worded as a forecast revision — "forecast was 0.48 in yesterday", "fcst was 0.48", "forecast raised 0.48 → 1.20 in" (hidden under 0.1 in), "NWRFC forecast raised +2,479 cfs vs previous run" (≥ 100 cfs), "(forecast was 13.2 ft)" when the crest moved ≥ 0.1 ft');
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   check(/sd = withVintage\(def, sd, M\);/.test(app) && /cls: 'st-a st-ghost', bars: true, fc: true, ghost: true/.test(app) && /cls: 'st-in st-fcl st-ghostl', fc: true, ghost: true/.test(app) && /return !l\.ghost && \(ahead \? l\.fc : !l\.fc\)/.test(app) &&
-    /rainVintage\(\) \+ '<\/div>'/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
+    !/rainVintage\(\)/.test(app) && /crestWasHTML\(s\) \+ '<\/p>'/.test(app) && /addEventListener\('hydro:vintage', function \(\) \{ renderStrips\(\); renderBalance\(\); renderDetails\(\); \}\)/.test(app) &&
     /class=\\"cp-rain-gh\\"|class="cp-rain-gh"/.test(cmp) && /document\.addEventListener\('hydro:vintage', update\)/.test(cmp) && idx.indexOf('js/fcstvintage.js') > 0 && idx.indexOf('js/fcstghost.js') > idx.indexOf('js/fcstvintage.js') && idx.indexOf('js/fcstghost.js') < idx.indexOf('js/app.js'),
-    'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips, the basin-balance rain column and the NWS crest line; redrawn when the archives arrive');
+    'vintage: ghost bars on the trend-card rain strip and the Compare rain strips, previous NWRFC run dashed on the inflow strip (not read out at the cursor), tags on the strips and the NWS crest line (the basin balance no longer has a rain column); redrawn when the archives arrive');
 }
 
 // ---- Alert settings: site events to the phone (events: { on, alert, watch, kinds }) ----
@@ -3794,9 +3794,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     WV._cycleName({ slot: Date.UTC(2026, 11, 10, 12) }, t) === '12Z yesterday' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 6) }, t) === '06Z today' &&
     nx === Date.UTC(2026, 11, 11, 16, 17) && WV._nextRun(Date.UTC(2026, 11, 11, 23, 0)) === Date.UTC(2026, 11, 12, 4, 17) && WV._niceStep(0.07, 3) === 0.05 && WV._niceStep(3.4, 3) === 2,
     'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named "12Z yesterday"; next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
-  check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-rainsh"/.test(ws) && /class="wx-snowsh"/.test(ws) && />snow level ' \+ fmt\(/.test(ws) && /72 h: rain on ' \+ Math\.round\(rs \* 100\) \+ ' % of basin/.test(ws) &&
+  check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-bar wx-bar-snow"/.test(ws) && /r = share\[i\] == null \? 1 : share\[i\]/.test(ws) && />snow level ' \+ fmt\(/.test(ws) && /next 72 h: ' \+ Math\.round\(rs \* 100\) \+ ' % falls as rain/.test(ws) &&
     /class="wx-arf wx-arf-' \+ k3/.test(ws) && /' vs ' \+ esc\(wv\.name\)/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
-    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations with the snow part shaded and "rain on X % of basin", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
+    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations, each hour\'s bar split into the rain and the snow part, "next 72 h: X % falls as rain", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
 }
 
 // ---- Weather: real run times and the like-for-like six-model "was" (data/forecast-archive/models.json) ----
@@ -3821,8 +3821,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(/^Sat 12 · 5 PM/.test(WV._roTime(Date.UTC(2026, 11, 13, 1))) && /rain 0\.10 in\/hr · total 0\.15 in/.test(r1) && /ensemble 0\.10–0\.40 · earlier 0\.07 in/.test(r1) && !/snow level/.test(r1) && !/AR/.test(r1) &&
     /snow level 5,000 ft · rain on 80 %/.test(r2) && /AR 800 \(strong\)/.test(r2) &&
     /el\.addEventListener\('pointermove', scrub\)/.test(ws) && /class="wx-hit"/.test(ws) && /touch-action: pan-y/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')) &&
-    /\[\[250, 'weak'\], \[500, 'mod'\], \[750, 'strong'\]\]/.test(ws) && /a\.hourly\.ecmwf/.test(ws) && /% rain</.test(ws) && !/class="wx-elev"/.test(ws),
-    'weather v3: one scrub line across rain, rain share and AR with a readout (time, rain/hr, total, ensemble, earlier, snow level + % rain, AR level); AR drawn from the hourly proxy with weak / mod / strong lines; the elevation panel replaced by % of the basin getting rain');
+    /\[\[250, 'weak'\], \[500, 'mod'\], \[750, 'strong'\]\]/.test(ws) && /a\.hourly\.ecmwf/.test(ws) && !/% rain</.test(ws) && !/class="wx-elev"/.test(ws) && /SH = 0, AT = RT \+ RH \+ 30/.test(ws),
+    'weather v3: one scrub line across rain, rain share and AR with a readout (time, rain/hr, total, ensemble, earlier, snow level + % rain, AR level); AR drawn from the hourly proxy with weak / mod / strong lines; the rain / snow split drawn inside the rain bars (no separate % rain panel)');
 }
 
 // ---- Alerts page: inflow surge / gage check columns; net-flow columns on request ----
@@ -3897,22 +3897,25 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Geographic map v6 + basin balance grid: calm markers, names only on the map, gauge tooltips, wider map column ----
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  const bal = app.slice(app.indexOf('  function renderBalance()'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
-  const order = ['>Inflow<', '>Release<', '>Net<', '>Storage<'].map((k) => bal.indexOf(k)).concat([app.indexOf('>Rain · next 24 h<'), app.indexOf('>Rain · past 24 h<'), app.indexOf('>Runoff · 72 h<'), bal.indexOf('>BPA hydro<') + app.indexOf('  function renderBalance()')]);
+  const bal = app.slice(app.indexOf('  function renderBalance()'), app.indexOf('  // Expected runoff, next 72 h (a cell of the basin balance strip)'));
+  const order = ['>Inflow<', '>Release<', '>Net<', '>Storage<'].map((k) => bal.indexOf(k)).concat([bal.indexOf('runoffCell()'), bal.indexOf('>BPA hydro<')]);
   const wyAt = bal.indexOf('wyCell() + \'</div>\'');
   check(/class="bal-row bal-grid' \+ \(H\.basinHas\('bpa'\) \? '' : ' no-bpa'\) \+ '">/.test(bal) && /\(movers \? '<div class="bal-movers">'/.test(bal) && !/'<span class="bal-movers">'/.test(bal) && /Filling most/.test(bal) && /Drafting most/.test(bal) &&
-    order.every((v) => v > 0) && wyAt > bal.indexOf('>BPA hydro<') && !/tdgCell\(\)/.test(bal) && /\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(css) && /\.bal-k:nth-child\(4n \+ 1\) \{ border-left: 0/.test(css) && /\.bal-k:nth-last-child\(-n \+ 5\) \{ border-bottom: 0/.test(css) && /@media \(min-width: 641px\) \{ \.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 5; grid-row: 1 \/ span 2;/.test(css) && /\.bal \.bal-grid > \.bal-k\.bal-wy \{ grid-column: 1 \/ -1;/.test(css) && /\.bal \.bal-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css),
-    'basin balance: header (state, n reporting), a 4 × 2 grid of equal cells (inflow, release, net, storage; rain next 24 h, rain past 24 h, runoff 72 h, BPA hydro) with the water year down the 5th column (2 columns on a phone, water year full width last), filling / drafting most in their own row');
+    order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])) && wyAt > bal.indexOf('>BPA hydro<') && !/tdgCell\(\)/.test(bal) && !/Rain · next 24 h|Rain · past 24 h|function rainCol/.test(app) && />Runoff · 72 h<\/span>/.test(app) &&
+    /\.bal \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto;/.test(css) && /\.bal \.bal-grid \{ display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/.test(css) &&
+    /@media \(max-width: 1280px\) \{\n  \.bal \{ grid-template-columns: auto minmax\(0, 1fr\); \}/.test(css) && /\.bal \.bal-grid \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(css) &&
+    /\.bal \.bal-grid > \.bal-k:last-child \{ grid-column: 1 \/ -1;/.test(css) && !/\.bal \.bal-grid \{ display: grid; grid-template-columns: repeat\(5/.test(css),
+    'basin balance: one dense strip — header (state, n reporting), then equal cells in a row (inflow, release, net, storage, runoff 72 h, BPA hydro, water year), filling / drafting most at the end (below it under 1280 px); no rain cells (rain is on the rain chart and the board); 3 columns on a phone with the water year full width last');
   check(/\.gm-node \.halo \{ animation: none; opacity: 0; \}/.test(css) && /\.gm-node \.halo\.low \{ animation: gm-calm/.test(css) && /\.gm-rname \{ font: italic/.test(css) && /\.gm-gname, \.gm-ds text\.gm-gname, \.node text\.node-label\.gm-gname \{ font: 400 8px var\(--sans\)/.test(css) &&
     !/gm-q-lab|gm-dsq/.test(app) && /function geoGaugeTip\(k\)/.test(app) && /'14191000': 'SLMO3'/.test(app) && /closest\('\[data-gm-tip\]'\)/.test(app) && /codes: \['00060', '00065'\]/.test(app) &&
-    /\.basin-top, \.top-row \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
-    'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider with the top row on the same columns');
+    /\.basin-top \{ grid-template-columns: minmax\(340px, 1fr\) minmax\(0, 1\.6fr\); column-gap: var\(--gap\); \}/.test(css),
+    'geographic map: static status dots (a faint slow pulse only for no data), river names italic and gauge names upright plain-case grey, no numbers on the map; hover / tap / focus on a gauge shows flow, stage and the NWS action / flood / moderate / major stages with the distance to each; the map column ~15 % wider');
 }
 
 // ---- Basin balance water-year cell; TDG per site (board column, map tooltips) ----
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  const wysrc = app.slice(app.indexOf('  var WY = { doc: null, at: 0 }'), app.indexOf('  // Basin rain next 24 h vs the forecast'));
+  const wysrc = app.slice(app.indexOf('  var WY = { doc: null, at: 0 }'), app.indexOf('  // Expected runoff, next 72 h (a cell of the basin balance strip)'));
   const tdsrc = app.slice(app.indexOf('  // ---- Total dissolved gas below a dam'), app.indexOf('  function geoDamTip(code)'));
   const PROJ = [{ code: 'DEX', gage: { site: '14150000' } }, { code: 'CGR', gage: { site: '14159500' } }, { code: 'FAL', gage: { site: '14151000' } }];
   const mk = (wy, tdg) => new Function('H', 'state', 'WYDOC', [
@@ -4587,6 +4590,20 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /@media \(prefers-reduced-motion: reduce\) \{ \.af-bob, \.af-tail, \.af-lid, \.af-ring \{ animation: none !important; \} \}/.test(css) && /\.as-pop\[hidden\] \{ display: none !important; \}/.test(css) &&
     /body\.glance-mode \.as-dock, body\.glance-mode \.as-pop \{ display: none; \}/.test(css) && idx.indexOf('js/assistant-config.js') > 0 && idx.indexOf('js/assistant-config.js') < idx.indexOf('js/assistant.js?'),
     'assistant: replies are escaped text with bold / code / bullets only (no HTML, no links from the model); refused answers muted, tools used and data time noted; history sent as the last 10 turns, user turns cut to 500 characters, with the basin, the page, the session from the last reply and a Turnstile token; the Worker\'s error codes: verify again (once), passcode, try later, resting until tomorrow, switched off, offline; "not connected yet" without an endpoint; three fish with bob, tail flick and blink (still under reduced motion), each copy with its own clip id (a clip in the hidden panel left the round window square); no box around the dock buttons (fish 72 px), the focus ring for keyboard focus only; the Turnstile box only while it needs the person (gone after its "Success!"); calculator: current gate height ÷ current flow × desired flow, live, kept in localStorage, Esc / ✕ closes; hidden on #/glance');
+}
+
+// ---- Overview top: alert chips, map view toggle, no rebuild when nothing changed (no flicker) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  check(/if \(mapEl && mapEl\.__html !== svg \+ key\) \{ mapEl\.innerHTML = svg \+ key; mapEl\.__html = svg \+ key; \}/.test(app) && /if \(el\.__html !== html\) \{ el\.innerHTML = html; el\.__html = html; \}/.test(wx),
+    'overview refresh: the geographic map and the rain chart are rewritten only when their markup changed, so the 60 s refresh does not flicker or drop a hover');
+  check(/sw\.className = 'map-seg'/.test(app) && /<button type="button" data-map="geo">Map<\/button><button type="button" data-map="schematic">Schematic<\/button>/.test(app) && /b\.setAttribute\('aria-pressed', String\(\(b\.getAttribute\('data-map'\) === 'geo'\) === on\)\)/.test(app) &&
+    !/\.map-switch/.test(css) && /#ws-map \.ws-group-head h2 \{ margin-right: auto; \}/.test(css) && /\.map-seg button\[aria-pressed="true"\] \{ color: #000; background: var\(--amber\); \}/.test(css),
+    'basin map: one compact Map | Schematic toggle at the right of the card header, the active side lit');
+  check(/\.top-row \{ display: flex; flex-direction: column; gap: 6px; \}/.test(css) && /\.top-row \.status-cards \{ display: flex; flex-wrap: wrap; gap: 6px; \}/.test(css) &&
+    /\.top-row \.sc \{ flex: 1 1 0; min-width: 220px; max-width: calc\(\(100% - 12px\) \/ 3\);/.test(css) && /\.top-row \.sc summary \{ grid-template-columns: 16px auto minmax\(0, 1fr\) 10px; gap: 7px; padding: 4px 10px;/.test(css) &&
+    /\.top-row \.sc \{ min-width: 0; max-width: none; flex-basis: 100%; \}/.test(css),
+    'overview top: wildfire / NWS / power as one row of slim chips (a third of the width at most; stacked full width on a phone), a click opens the card over the page');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

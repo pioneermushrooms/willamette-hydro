@@ -1046,3 +1046,13 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Turnstile:** its box stays collapsed unless Cloudflare needs the person (before-interactive), and closes again as soon as there is a token or an error, so its "Success!" no longer stays in the panel. It comes back only if the Worker asks again.
 
 ![before](dock2-before-desktop.png) ![after](dock2-after-desktop.png) ![before phone](dock2-before-phone.png) ![after phone](dock2-after-phone.png) ![trout](assistant-trout.png)
+
+## Overview top (claude/ui-overview-top)
+- **Alerts as chips:** wildfire, NWS and power sit in one slim row (a third of the width each at most; stacked on a phone). A click opens the full card over the page, as before.
+- **Basin balance in one strip:** inflow, release, net, storage, runoff 72 h, BPA hydro and water year in one row, with filling / drafting most at the end (below the strip under 1280 px; 3 columns on a phone). The two rain cells are gone: rain is on the rain chart and in the board.
+- **Map and rain chart higher:** the top of the page shrank from about 370 px to 180 px on a desktop.
+- **Map | Schematic:** one small toggle at the right of the map header replaces the old button.
+- **% rain folded in:** the separate "% rain" panel showed how much of the basin lies below the snow level. It is now the grey top of each rain bar ("falls as snow"), with "next 72 h: X % falls as rain" in the rain panel.
+- **No flicker:** the map and the rain chart are rewritten only when their content changed. Over three 60 s refreshes: 11 → 0 DOM rewrites each, so a hover or pinned tooltip stays put.
+
+![before](overview-top-before-desktop.png) ![after](overview-top-after-desktop.png) ![1100 px](overview-top-after-1100.png) ![chip open](overview-top-chip-open-desktop.png) ![before phone](overview-top-before-phone.png) ![after phone](overview-top-after-phone.png)

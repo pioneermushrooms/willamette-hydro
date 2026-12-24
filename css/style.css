@@ -2706,7 +2706,13 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .sc3-for { margin: 5px 0 0; color: var(--text-2); }
 
 /* Overview basin map, geographic (mockup, #/overview?map=geo) */
-.map-switch { margin-left: auto; font: 600 10.5px var(--mono); letter-spacing: 0.06em; color: var(--cyan); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; cursor: pointer; }
+#ws-map .ws-group-head { display: flex; align-items: center; gap: 8px; }
+#ws-map .ws-group-head h2 { margin-right: auto; }
+.map-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.map-seg button { font: 600 10px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: none; border: 0; padding: 3px 9px; min-height: 0; cursor: pointer; }
+.map-seg button + button { border-left: 1px solid var(--line); }
+.map-seg button[aria-pressed="true"] { color: #000; background: var(--amber); }
+.map-seg button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .map-wrap.geo { padding: 4px; }
 .gm-svg { display: block; width: 100%; height: auto; max-height: 72vh; }
 .gm-basin { stroke: rgba(255,255,255,0.10); stroke-width: 0.8; opacity: 0.75; }
@@ -2733,12 +2739,6 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .gm-chart .wx-sh { font-size: 12px; }
 .gm-chart .wx-key2 { font-size: 10.5px; }
 
-/* Basin balance on a grid: 4 equal cells × 2 rows (reservoirs, then rain / runoff / BPA), movers in their own row */
-.bal .bal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid #1e2226; }
-.bal .bal-grid > .bal-k { padding: 6px 12px 7px; border-left: 1px solid #1e2226; border-bottom: 1px solid #1e2226; gap: 2px; justify-content: flex-start; }
-.bal .bal-grid > .bal-k:nth-child(4n + 1) { border-left: 0; padding-left: 0; }
-.bal .bal-grid > .bal-k:nth-last-child(-n + 5) { border-bottom: 0; }
-.bal .bal-grid .bal-v b { font-size: 20px; }
 .bal-runoff .bal-s.bal-ro { font-size: 14px; color: var(--text); white-space: normal; padding-top: 3px; }
 .bal-runoff .bal-s.bal-ro b { font-size: 16px; }
 .bal .bal-movers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; padding: 6px 0 0; border-top: 1px solid #1e2226; font-size: 11.5px; white-space: normal; }
@@ -2747,14 +2747,6 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .bal .bal-movers .bal-ml { white-space: nowrap; }
 .bal .bal-movers .bal-ml { margin: 0 2px 0 0; color: var(--muted); font: 600 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .bal-head { padding-bottom: 1px; }
-@media (max-width: 640px) {
-  .bal .bal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bal .bal-grid > .bal-k:nth-child(4n + 1) { border-left: 1px solid #1e2226; padding-left: 12px; }
-  .bal .bal-grid > .bal-k:nth-child(2n + 1) { border-left: 0; padding-left: 0; }
-  .bal .bal-grid > .bal-k:nth-last-child(-n + 5) { border-bottom: 1px solid #1e2226; }
-  .bal .bal-grid > .bal-k:last-child { border-bottom: 0; }
-  .bal .bal-grid > .bal-k.bal-wy { grid-column: 1 / -1; grid-row: auto; border-left: 0; padding-left: 0; }
-}
 
 /* Geographic map, calmer: river names italic blue-grey along the line; gauge names upright, small, neutral grey;
    status dots static (a slow, faint pulse only for "no data"); numbers in the tooltips */
@@ -2768,11 +2760,10 @@ button.rc-tag[aria-expanded="true"] { color: #111315; background: var(--amber); 
 .gm-node .halo.low { animation: gm-calm 3.2s ease-in-out infinite; }
 @keyframes gm-calm { 0%, 100% { opacity: 0; } 50% { opacity: 0.35; } }
 .gm-node .core { animation: none; }
-/* Wider map column (~15 %): narrower page gutters and map-panel padding; the top row uses the same columns, so the
-   area cards line up with the map and the basin balance with the board */
+/* Wider map column (~15 %): narrower page gutters and map-panel padding */
 @media (min-width: 1101px) {
   main { padding-left: 12px; padding-right: 12px; }
-  .basin-top, .top-row { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.6fr); column-gap: var(--gap); }
+  .basin-top { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.6fr); column-gap: var(--gap); }
   .ws-map-panel { padding: 10px 8px; }
 }
 /* basin areas: opaque fills on a shared border network (one line between neighbours), the selected drainage outlined */
@@ -2901,7 +2892,6 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 .cp-fcin { fill: none; stroke: #d95926; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.9; } .cp-fcl { fill: #e98a5e; font: calc(8.5px * var(--k, 1)) var(--mono); paint-order: stroke; stroke: #0a0c0e; stroke-width: 3px; }
 
 /* Basin balance: the water-year verdict fills the 5th column over both rows (full width last on a phone) */
-@media (min-width: 641px) { .bal .bal-grid > .bal-k.bal-wy { grid-column: 5; grid-row: 1 / span 2; border-left: 1px solid #1e2226; padding-left: 12px; } }
 .bal-wy { cursor: help; } .bal-wy .wy-v { font: 700 17px var(--sans); letter-spacing: 0.04em; }
 .wy-dry .wy-v { color: #ff8a5c; } .wy-below .wy-v { color: #ffc24a; } .wy-near .wy-v { color: var(--text); } .wy-wet .wy-v { color: #4fb3ff; }
 
@@ -2922,16 +2912,6 @@ body.glance-mode main { max-width: 560px; padding: calc(env(safe-area-inset-top,
 body.no-tdg .ws-hc-tdg { display: none; }
 body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(108px, 1.2fr) minmax(56px, 0.65fr) minmax(40px, 0.45fr) minmax(44px, 0.5fr) minmax(46px, 0.55fr) minmax(44px, 0.55fr) minmax(52px, 0.6fr) minmax(58px, 0.6fr) minmax(44px, 0.45fr) minmax(112px, 1fr) minmax(94px, 0.8fr); }
 @media (max-width: 420px) { body.no-tdg .ws-row-res, body.no-tdg .ws-hrow.ws-row-res { grid-template-columns: 22px minmax(110px, 1.2fr) 58px 44px 46px 50px 50px 54px 56px 44px 124px 100px; } }
-/* Basin balance without the BPA cell: 4 × 2, the water year in its place */
-@media (min-width: 641px) {
-  .bal .bal-grid.no-bpa { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .bal .bal-grid.no-bpa > .bal-k:nth-last-child(5) { border-bottom: 1px solid #1e2226; }
-  .bal .bal-grid.no-bpa > .bal-k.bal-wy { grid-column: auto; grid-row: auto; }
-}
-@media (max-width: 640px) {
-  .bal .bal-grid.no-bpa > .bal-k.bal-wy { grid-column: auto; border-left: 1px solid #1e2226; padding-left: 12px; }
-  .bal .bal-grid.no-bpa > .bal-k:nth-last-child(2) { border-bottom: 0; }
-}
 /* A basin with only the wildfire card (no NWS-alert or power card): it keeps its natural height at the top */
 body.no-tdg .top-row .status-cards { grid-auto-rows: auto; align-content: start; }
 
@@ -3064,3 +3044,49 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-meta { margin-top: 4px; font: 10.5px var(--mono); color: var(--muted); }
 .as-pass { align-self: center; display: flex; gap: 6px; } .as-pass input { padding: 5px 8px; border: 1px solid #343d42; border-radius: 6px; background: #0b0e10; color: var(--text); } .as-pass button { border: 0; border-radius: 6px; background: #2f6f6b; color: #e9f4f3; padding: 0 10px; cursor: pointer; }
 .af-ring2 { animation-delay: -1.8s; }
+/* rain chart: the part of each hour's bar that falls as snow (above the snow level), in place of the old % rain panel */
+.wx-bar-snow { fill: #c3ccd1; opacity: 0.85; } .k-snowbar { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; background: #c3ccd1; }
+
+/* Overview top, compact: the area alerts as one row of chips (click opens the card over the page), then the basin
+   balance as one dense strip of equal cells, so the map, rain chart and board start high on the page */
+.top-row { display: flex; flex-direction: column; gap: 6px; }
+.top-row .status-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.top-row .sc { flex: 1 1 0; min-width: 220px; max-width: calc((100% - 12px) / 3); display: block; border-left-width: 3px; }
+.top-row .sc summary { grid-template-columns: 16px auto minmax(0, 1fr) 10px; gap: 7px; padding: 4px 10px; min-height: 0; }
+.top-row .sc-ic { width: 16px; height: 16px; }
+.top-row .sc-t { font-size: 9.5px; }
+.top-row .sc-s { font-size: 12px; }
+.top-row .sc-chev { width: 6px; height: 6px; border-width: 1.5px; }
+.bal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; column-gap: 0; row-gap: 0; padding: 0 0 0 12px; height: auto; }
+.bal-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px 14px 6px 0; border-right: 1px solid #1e2226; }
+.bal-head .bal-n { margin-left: 0; }
+.bal .bal-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0; border: 0; }
+.bal .bal-grid > .bal-k { padding: 6px 12px; border-left: 1px solid #1e2226; gap: 1px; justify-content: center; }
+.bal .bal-grid > .bal-k:first-child { border-left: 0; }
+.bal .bal-grid .bal-v b, .bal-wy .wy-v { font-size: 18px; }
+.bal .bal-grid .bal-s { font-size: 11px; }
+.bal-runoff .bal-s.bal-ro { font-size: 12.5px; padding-top: 0; } .bal-runoff .bal-s.bal-ro b { font-size: 15px; }
+.bal .bal-movers { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 4px; padding: 6px 12px; border-top: 0; border-left: 1px solid #1e2226; }
+.bal .bal-movers .bal-chip { height: 20px; }
+@media (max-width: 1280px) {
+  .bal { grid-template-columns: auto minmax(0, 1fr); }
+  .bal .bal-movers { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; border-left: 0; border-top: 1px solid #1e2226; padding: 5px 0; }
+}
+@media (max-width: 760px) {
+  .top-row .sc { min-width: 0; max-width: none; flex-basis: 100%; }
+  .bal { grid-template-columns: minmax(0, 1fr); padding: 0 10px; }
+  .bal-head { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid #1e2226; padding: 6px 0; }
+  .bal-head .bal-n { margin-left: auto; }
+  .bal .bal-grid { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bal .bal-grid > .bal-k { padding: 5px 8px; border-bottom: 1px solid #1e2226; }
+  .bal .bal-grid > .bal-k:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
+  .bal .bal-grid > .bal-k:last-child { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-bottom: 0; }
+  .bal .bal-movers { grid-column: auto; }
+  .bal .bal-grid > .bal-wy:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; }
+  .bal .bal-grid > .bal-wy:last-child > .bal-l { grid-column: 1; grid-row: 1; }
+  .bal .bal-grid > .bal-wy:last-child > .bal-v { grid-column: 1; grid-row: 2; }
+  .bal .bal-grid > .bal-wy:last-child > .bal-s { grid-column: 2; grid-row: 1; }
+  .bal .bal-grid > .bal-wy:last-child > .bal-s + .bal-s { grid-row: 2; }
+  .bal .bal-grid .bal-v b, .bal-wy .wy-v { font-size: 16px; }
+  .bal-runoff .bal-s.bal-ro { font-size: 11.5px; } .bal-runoff .bal-s.bal-ro b { font-size: 13px; }
+}
