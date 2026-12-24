@@ -53,7 +53,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Check required settings
         run: |
@@ -79,6 +79,7 @@ jobs:
           args=""
           [ -n "$TURNSTILE_SITE_KEY" ] && args="$args --var TURNSTILE_SITE_KEY:$TURNSTILE_SITE_KEY"
           [ -n "$OPENAI_MODEL" ] && args="$args --var OPENAI_MODEL:$OPENAI_MODEL"
+          set -o pipefail
           npx wrangler deploy $args 2>&1 | tee deploy.log
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
