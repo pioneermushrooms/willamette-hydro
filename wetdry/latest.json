@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-23T20:48:34.669Z",
+ "generated": "2026-12-24T20:44:34.455Z",
  "wy": 2027,
- "today": "2026-12-23",
+ "today": "2026-12-24",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -14,16 +14,16 @@
   "pct": 68,
   "verdict": "dry",
   "precip": {
-   "in": 17.61,
-   "normalIn": 21.79,
-   "pct": 81,
-   "through": "2026-12-22"
+   "in": 17.69,
+   "normalIn": 22.07,
+   "pct": 80,
+   "through": "2026-12-23"
   },
   "runoff": {
-   "kaf": 542.7,
-   "normalKaf": 951.8,
-   "pct": 57,
-   "through": "2026-12-22",
+   "kaf": 561.7,
+   "normalKaf": 968.5,
+   "pct": 58,
+   "through": "2026-12-23",
    "gauges": [
     "14151000",
     "14153500",
@@ -38,10 +38,10 @@
    ]
   },
   "swe": {
-   "in": 4.3,
-   "medianIn": 6.5,
+   "in": 4.4,
+   "medianIn": 6.6,
    "pct": 66,
-   "date": "2026-12-22",
+   "date": "2026-12-23",
    "stations": 12,
    "counted": true
   },
@@ -55,25 +55,25 @@
    "pct": 64,
    "verdict": "dry",
    "precip": {
-    "in": 15.67,
-    "normalIn": 19.99,
+    "in": 15.74,
+    "normalIn": 20.24,
     "pct": 78,
-    "through": "2026-12-22"
+    "through": "2026-12-23"
    },
    "runoff": {
-    "kaf": 71.5,
-    "normalKaf": 136,
+    "kaf": 73.6,
+    "normalKaf": 138,
     "pct": 53,
-    "through": "2026-12-22",
+    "through": "2026-12-23",
     "gauges": [
      "14151000"
     ]
    },
    "swe": {
     "in": 3.4,
-    "medianIn": 5.5,
+    "medianIn": 5.6,
     "pct": 62,
-    "date": "2026-12-22",
+    "date": "2026-12-23",
     "stations": 3,
     "counted": true
    },
@@ -86,16 +86,16 @@
    "pct": 61,
    "verdict": "dry",
    "precip": {
-    "in": 14.98,
-    "normalIn": 18.65,
+    "in": 15.04,
+    "normalIn": 18.86,
     "pct": 80,
-    "through": "2026-12-22"
+    "through": "2026-12-23"
    },
    "runoff": {
-    "kaf": 103,
-    "normalKaf": 191.7,
-    "pct": 54,
-    "through": "2026-12-22",
+    "kaf": 108.5,
+    "normalKaf": 195.1,
+    "pct": 56,
+    "through": "2026-12-23",
     "gauges": [
      "14153500",
      "14155500"
@@ -118,26 +118,26 @@
    "pct": 74,
    "verdict": "dry",
    "precip": {
-    "in": 19.53,
-    "normalIn": 23.56,
-    "pct": 83,
-    "through": "2026-12-22"
+    "in": 19.61,
+    "normalIn": 23.87,
+    "pct": 82,
+    "through": "2026-12-23"
    },
    "runoff": {
-    "kaf": 67.1,
-    "normalKaf": 102.3,
+    "kaf": 69.1,
+    "normalKaf": 104.4,
     "pct": 66,
-    "through": "2026-12-22",
+    "through": "2026-12-23",
     "gauges": [
      "14159200",
      "14161500"
     ]
    },
    "swe": {
-    "in": 6.6,
-    "medianIn": 9.1,
+    "in": 6.7,
+    "medianIn": 9.2,
     "pct": 73,
-    "date": "2026-12-22",
+    "date": "2026-12-23",
     "stations": 4,
     "counted": true
    },
@@ -150,16 +150,16 @@
    "pct": 59,
    "verdict": "dry",
    "precip": {
-    "in": 13.62,
-    "normalIn": 17.73,
-    "pct": 77,
-    "through": "2026-12-22"
+    "in": 13.63,
+    "normalIn": 17.93,
+    "pct": 76,
+    "through": "2026-12-23"
    },
    "runoff": {
-    "kaf": 12.4,
-    "normalKaf": 30.8,
-    "pct": 40,
-    "through": "2026-12-22",
+    "kaf": 13.4,
+    "normalKaf": 31.7,
+    "pct": 42,
+    "through": "2026-12-23",
     "gauges": [
      "14166500"
     ]
@@ -171,19 +171,19 @@
    "code": "SAN",
    "name": "Santiam",
    "area": 945,
-   "pct": 68,
+   "pct": 69,
    "verdict": "dry",
    "precip": {
-    "in": 21.51,
-    "normalIn": 25.79,
+    "in": 21.64,
+    "normalIn": 26.15,
     "pct": 83,
-    "through": "2026-12-22"
+    "through": "2026-12-23"
    },
    "runoff": {
-    "kaf": 288.7,
-    "normalKaf": 491,
-    "pct": 59,
-    "through": "2026-12-22",
+    "kaf": 297.1,
+    "normalKaf": 499.3,
+    "pct": 60,
+    "through": "2026-12-23",
     "gauges": [
      "14178000",
      "14179000",
@@ -193,9 +193,9 @@
    },
    "swe": {
     "in": 3.2,
-    "medianIn": 5,
+    "medianIn": 5.2,
     "pct": 63,
-    "date": "2026-12-22",
+    "date": "2026-12-23",
     "stations": 4,
     "counted": true
    },
