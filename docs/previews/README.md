@@ -1066,3 +1066,12 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Site** (top of the calculator): the board's dams in board order (the Rogue's on ?basin=rogue). Choosing one fills Current flow with its latest outflow; it stays editable, and the choice is remembered.
 - **Book button** ("Rating table"): under Required gate height, one line per gated structure with the opening the CWMS 2-D rating (Opening, Elev-Forebay; Flow) gives for Desired flow at the current pool, per gate when several open together ("RO 1.60 ft ×4"). Shows "> max" / "< min" outside the table and "no rating" where none is published.
 ![calculator desktop](assistant-calc-desktop.png) ![calculator phone](assistant-calc-phone.png)
+
+## Rain card: past forecast runs (claude/ui-rain-runs)
+- **Off by default:** the card looks as before, plus a small "‹ past runs ›" at the right of its header.
+- **Step back:** ‹ goes to the newest earlier run, then older ones, up to 7 days (data/fcst-log/rain, one per model cycle). The label shows the run's age ("−29 h", "−3 d"); hover gives its time. › steps newer; "now" clears it.
+- **Overlay:** the picked run's running total (amber line) and its 6-h blocks (amber outlines) over the current forecast, in place of the dashed "earlier forecast" line. The header reads "was 1.21 in −29 h" for the same 72 h; the crosshair readout gives the run's total at that hour.
+- **Follows the selected dam** with either map. The minute refresh does not redraw it (no flicker).
+- Previews use mock past runs that are drier and later the older they are.
+
+![off](rain-runs-off-desktop.png) ![on](rain-runs-on-desktop.png) ![off phone](rain-runs-off-phone.png) ![on phone](rain-runs-on-phone.png)

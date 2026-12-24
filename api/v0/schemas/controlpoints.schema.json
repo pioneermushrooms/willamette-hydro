@@ -1,0 +1,171 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://pioneermushrooms.github.io/willamette-hydro/api/v0/schemas/controlpoints.schema.json",
+ "title": "NWS river forecasts at the control points",
+ "description": "data/forecast/controlpoints.json and data/<basin>/forecast/controlpoints.json: the latest NWPS stage and flow forecast per point with NWS flood thresholds. Keys of points are USGS site numbers. Rewritten when an issuance changes.",
+ "type": "object",
+ "required": [
+  "src",
+  "fetched",
+  "ids",
+  "points"
+ ],
+ "properties": {
+  "src": {
+   "type": "string"
+  },
+  "fetched": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+  },
+  "ids": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^\\d{8}$"
+   }
+  },
+  "points": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "name",
+     "id"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "lid": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "issued": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1000000000000
+     },
+     "units": {
+      "type": "object"
+     },
+     "thresholds": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "object",
+          "properties": {
+           "stage": {
+            "type": [
+             "number",
+             "null"
+            ]
+           },
+           "flow": {
+            "type": [
+             "number",
+             "null"
+            ]
+           }
+          }
+         },
+         "minor": {
+          "type": "object",
+          "properties": {
+           "stage": {
+            "type": [
+             "number",
+             "null"
+            ]
+           },
+           "flow": {
+            "type": [
+             "number",
+             "null"
+            ]
+           }
+          }
+         },
+         "moderate": {
+          "type": "object",
+          "properties": {
+           "stage": {
+            "type": [
+             "number",
+             "null"
+            ]
+           },
+           "flow": {
+            "type": [
+             "number",
+             "null"
+            ]
+           }
+          }
+         },
+         "major": {
+          "type": "object",
+          "properties": {
+           "stage": {
+            "type": [
+             "number",
+             "null"
+            ]
+           },
+           "flow": {
+            "type": [
+             "number",
+             "null"
+            ]
+           }
+          }
+         }
+        }
+       }
+      ]
+     },
+     "t": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1000000000000
+      }
+     },
+     "stage": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "flow": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "error": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

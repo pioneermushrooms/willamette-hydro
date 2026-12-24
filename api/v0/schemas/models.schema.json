@@ -1,0 +1,106 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://pioneermushrooms.github.io/willamette-hydro/api/v0/schemas/models.schema.json",
+ "title": "Basin rain forecast (six models)",
+ "description": "data/weather/models.json and data/<basin>/weather/models.json: per basin area, hourly multi-model rain (in), 24/72/168-h totals and 6-h blocks per model. Every 6 h. Weather data by Open-Meteo.com (CC BY 4.0).",
+ "type": "object",
+ "required": [
+  "src",
+  "generated",
+  "t0",
+  "hours",
+  "latestRun",
+  "basins"
+ ],
+ "properties": {
+  "src": {
+   "type": "string"
+  },
+  "generated": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+  },
+  "t0": {
+   "type": "integer",
+   "minimum": 1000000000000
+  },
+  "hours": {
+   "type": "integer",
+   "minimum": 24
+  },
+  "latestRun": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "minimum": 1000000000000
+  },
+  "basins": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "precip",
+     "t24",
+     "t72",
+     "t168",
+     "blocks"
+    ],
+    "properties": {
+     "precip": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "t24": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "t72": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "t168": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "blocks": {
+      "type": "object",
+      "required": [
+       "start",
+       "models"
+      ],
+      "properties": {
+       "start": {
+        "type": "integer",
+        "minimum": 1000000000000
+       },
+       "models": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "array",
+         "items": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
