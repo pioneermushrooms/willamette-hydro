@@ -1075,3 +1075,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - Previews use mock past runs that are drier and later the older they are.
 
 ![off](rain-runs-off-desktop.png) ![on](rain-runs-on-desktop.png) ![off phone](rain-runs-off-phone.png) ![on phone](rain-runs-on-phone.png)
+
+## Dock calculator as the math (claude/ui-calc-table)
+- **Layout:** Site and the book on top, then `[gate ft / flow cfs] × [target cfs] = gate`, with micro-labels "now", "target" and "gate". About 40 % shorter (335 → 194 px), same width.
+- **Openings:** the book now uses the fewest gates that pass the target at the current pool (Lookout Point ROs, 6,000 cfs at 768 ft: 3 gates, 9.99 ft; it used all 4). When more than one count works, the "×3" is a small menu of only the possible counts (within the rating: not above fully open, not below the smallest opening). The pick is remembered per site.
+- **Loading:** moving dots in place of the lines while a rating loads.
+
+![before](calc-table-before-desktop.png) ![after](calc-table-after-desktop.png) ![loading](calc-table-loading-desktop.png) ![×4 picked](calc-table-pick-desktop.png) ![before phone](calc-table-before-phone.png) ![after phone](calc-table-after-phone.png)
