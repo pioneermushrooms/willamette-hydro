@@ -1104,3 +1104,6 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - Previews use mock days 8–16 (two storms) with data's measured end hours (ECMWF 343 h, GFS 378 h).
 
 ![16 days](rain-16d-desktop.png) ![with a past run](rain-16d-run-desktop.png) ![phone](rain-16d-phone.png)
+## Calculator: current flow on a site change (claude/ui-calc-flow)
+- Changing the site still clears gate height, desired flow, the result and the rating tables, but fills Current flow with the new site's latest outflow. The tables do not run on their own.
+![site change](calc-flow-site-change.png)

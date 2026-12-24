@@ -4702,7 +4702,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /\.as-rtw\.open \.as-bk-t \{ opacity: 0; transform: translateX\(-10px\); max-width: 0; \}/.test(css) && /\.as-rt\.as-cascade > div \{ animation: as-line 0\.18s ease-out both; \}/.test(css) && /@keyframes as-grow/.test(css) &&
     /\.as-calc \.as-book:hover, \.as-calc \.as-book:focus-visible \{ background: none; color: var\(--cyan\);/.test(css) && /<div class="as-frac"><i class="as-ml">now<\/i>' \+ inBox\('h', 'ft', 'Current gate height'\) \+ '<span class="as-bar"><\/span>' \+ inBox\('q', 'cfs', 'Current flow'\)/.test(src) &&
     /'<span class="as-op">×<\/span>/.test(src) && /'<span class="as-op">=<\/span>/.test(src) && /<b class="as-dots" role="img" aria-label="loading"><i><\/i><i><\/i><i><\/i><\/b>/.test(src) && /' <select data-open="' \+ esc\(l\.key\) \+ '" aria-label="' \+ esc\(l\.label\) \+ ' openings">'/.test(src) &&
-    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && !/fillFlow/.test(src) &&
+    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && /function fillFlow\(\)/.test(src) &&
     /\.as-bar \{ height: 2px;/.test(css) && /@keyframes as-dot/.test(css),
     'calculator layout: Site on top, then [gate ft / flow cfs] × [target cfs] = "9.23 ft" inline; below the line the bare book + "Check the rating tables" as one button: open, the label fades and slides left, dots grow in (a short minimum, none with reduced motion), then the lines cascade in; the book lines "RO 2.10 ft ×2" with the ×n a menu of the possible counts (remembered per site), moving dots while a rating loads');
 }
@@ -4723,9 +4723,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     labs.every((l) => new Set(l).size === l.length) && all.every((gs) => gs.every((g) => !Rt.gateInfo(g.defs[0].key, '').total || g.defs.length === 1)) &&
     Lp.length === 1 && Lp[0].id === id('roCgr') && Lp[0].n === 2 && Lp[0].opts.length >= 1 && / ×2$/.test(Lp[0].text) && Lf.length === 1 && Lf[0].id === id('ro2') && Lf[0].opts.join() === '1' && Lw.length === 1 && Lw[0].text === '…',
     'calculator: one row per physical structure at every dam (CGR\'s three regulating-outlet ratings and BLU\'s two are one "RO" row: the per-gate rating with the openings menu, the all-gates rating only when no per-gate one loads; DET\'s upper ROs and FRN\'s sluice stay their own rows)');
-  check(/i\.value = ''; \}\);\n      bookOpen\(false\); calcNow\(\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
+  check(/i\.value = ''; \}\);\n      fillFlow\(\); bookOpen\(false\); calcNow\(\);/.test(src) && /p\.querySelector\('\[data-c="q"\]'\)\.value = Math\.round\(L\.out\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
     /if \(allEmpty\(\)\) bookOpen\(false\);/.test(src) && /'Refresh the rating tables' : 'Check the rating tables'/.test(src),
-    'calculator: a new site clears every number and closes the tables (no auto-fill, no auto-run); the book opens the tables and, with them showing, refreshes them (dots, then lines); the label returns only when the numbers are cleared');
+    'calculator: a new site clears gate height, desired flow, the result and the tables (no auto-run) and fills Current flow with its latest outflow; the book opens the tables and, with them showing, refreshes them (dots, then lines); the label returns only when the numbers are cleared');
 }
 
 // ---- Rain chart, 16 days: split time axis (next 72 h a third of the width), low-confidence tail ----

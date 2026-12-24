@@ -206,14 +206,14 @@
     // calculator: live, remembered
     var v = load('localStorage', CALC, {});
     Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { var k = i.getAttribute('data-c'); if (v[k] != null) i.value = v[k]; i.addEventListener('input', function () { if (allEmpty()) bookOpen(false); calcNow(); }); });
-    // Site: the board's dams (this basin); a new site clears the numbers (they belonged to the old one)
+    // Site: the board's dams (this basin); a new site clears the numbers and fills Current flow with its latest outflow
     var sel = calc.querySelector('[data-c="site"]'), prj = H && H.boardProjects ? H.boardProjects() : (H && H.projects) || [];
     sel.innerHTML = '<option value="">—</option>' + prj.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
     if (v.site && prj.some(function (p) { return p.code === v.site; })) sel.value = v.site;
-    // a new site starts blank: the numbers belonged to the old one (only the site is kept); the tables close
+    // a new site: the old numbers are cleared and the tables close; Current flow gets the new site's latest outflow
     sel.addEventListener('change', function () {
       Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { i.value = ''; });
-      bookOpen(false); calcNow();
+      fillFlow(); bookOpen(false); calcNow();
     });
     // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
     calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
@@ -239,6 +239,10 @@
     var p = (H.projects || []).filter(function (x) { return x.code === code; })[0], d = p && H.live && H.live.snap && H.live.snap.projects[p.id];
     var pool = d && H.latest ? H.latest(d.elev || d.lake) : null, out = d && H.latest ? H.latest(d.out) : null;
     return { p: p, pool: pool ? pool.v : null, out: out ? out.v : null };
+  }
+  function fillFlow() {
+    var p = doc.getElementById('as-calc'), code = p.querySelector('[data-c="site"]').value, L = code ? liveOf(code) : null;
+    if (L && L.out != null) p.querySelector('[data-c="q"]').value = Math.round(L.out);
   }
   function allEmpty() { return !Array.prototype.some.call(doc.querySelectorAll('#as-calc input'), function (i) { return i.value !== ''; }); }
   // Open (or refresh) the rating-table lines, or put the label back. Open: a short moment of dots even when the tables

@@ -6,6 +6,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 
 ## Open
 - Rain card 16 days (`claude/ui-rain-16d`, needs `claude/data-rain-16d`): split time axis (next 72 h a third of the width), hatched lower-confidence tail after day 7 / ECMWF end, thinned day labels.
+- Calculator current flow (`claude/ui-calc-flow`): a site change fills Current flow with the new site's outflow; the rest stays cleared.
 - Dock calculator fixes (`claude/ui-calc-fixes`): one row per physical structure (CGR / BLU duplicate RO ratings collapsed, per-gate first); a new site clears all numbers and closes the tables; the book refreshes instead of collapsing.
 - Dock calculator as the math (`claude/ui-calc-table`): [gate/flow] × target = gate layout; book uses the fewest openings that pass the target, ×n menu of the possible counts (remembered per site); loading dots.
 - Rain card past runs (`claude/ui-rain-runs`): "‹ past runs ›" in the top rain card steps through data/fcst-log/rain runs (≤ 7 days); the picked run drawn as an amber running total + outline 6-h blocks instead of the earlier-forecast line, "was X in −29 h" in the header; off by default; follows the selected dam.
