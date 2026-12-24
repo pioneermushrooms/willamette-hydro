@@ -2528,7 +2528,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
       short.days < SKS.NW_MIN_DAYS && short.on.wet === false && Object.keys(sk.projects).every((c) => !sk.projects[c].nwrfc || ['wet', 'dry'].every((k) => typeof sk.projects[c].nwrfc.on[k] === 'boolean')),
       'pool forecast NWRFC re-score: forecasts from the live archive are scored like the rain hindcast; the case switches on per season only with ≥ ' + SKS.NW_MIN_DAYS + ' days, ≥ ' + SKS.NW_MIN_STORM + ' storm issues and a better 24 / 72-h line (perfect test forecasts: ' + long.leads[72].wet.mae + ' ft vs ' + sk.projects.DET.leads[72].wet.mae + ' at 72 h)');
     const wf = fs.readFileSync('.github/workflows/schedule-backtest.yml', 'utf8');
-    check(/schedule-backtest\.js[^\n]*--cache/.test(wf) && /poolfc-skill\.js --nwrfc --cache/.test(wf) && /git add[^\n]*data\/poolfc\/skill\.json/.test(wf), 'schedule-backtest.yml re-scores NWRFC for the pool forecast monthly and commits skill.json');
+    check(/schedule-backtest\.js[^\n]*--cache/.test(wf) && /poolfc-skill\.js --nwrfc --cache/.test(wf) && /commit-data\.sh[^\n]*data\/poolfc\/skill\.json/.test(wf), 'schedule-backtest.yml re-scores NWRFC for the pool forecast monthly and commits skill.json');
   }
   const dst = sk.projects.DET.leads[72].storm;
   check(dst.n > 50 && dst.mae < dst.trend && dst.mae < dst.flat && sk.projects.DET.horizon.wet >= 72,
@@ -2574,7 +2574,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(files.length >= 2 && all.length >= 100 && new Set(keys).size === keys.length && Object.keys(idx).every((k) => idx[k] === last[k]) && all.every((l) => l.f.length >= 10 && l.f.every((x, i) => i === 0 || x[0] > l.f[i - 1][0]) && files.indexOf(l.i.slice(0, 7) + '.jsonl.gz') >= 0),
     'forecast archive: ' + all.length + ' issuances in ' + files.join(', ') + ' (backfilled from the committed copies since 2026-11-27), no duplicates, each in its month file, index = newest per project');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
-  check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /git add data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
+  check(/node scripts\/archive-inflow-fcst\.js/.test(wf) && /commit-data\.sh[^\n]*data\/inflowfc-archive/.test(wf) && wf.indexOf('archive-inflow-fcst') > wf.indexOf('fetch-inflow-fcst.js'), 'forecast archive: update-bpa.yml archives after each forecast copy and commits the archive');
 }
 
 // ---- Phone alerts via ntfy (scripts/alerts.js, .github/workflows/alerts.yml, data/alerts/) ----
@@ -2605,7 +2605,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(JSON.stringify(hs.map((x) => x.t / HR)) === '[0,1,2,5]' && JSON.stringify(hs.map((x) => x.v)) === '[1,1,2,4]',
     'alerts: hourly values = last reading at each whole hour, none when the record is older than 75 min');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), st = fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'state.json'), 'utf8');
-  check(/cron: '[\d,]+ \* \* \* \*'/.test(wf) && /NTFY_TOPIC: \$\{\{ secrets\.NTFY_TOPIC \}\}/.test(wf) && /node scripts\/alerts\.js/.test(wf) && /git add data\/alerts\/state\.json/.test(wf) && !/topic/i.test(JSON.stringify(cfg)) && typeof JSON.parse(st) === 'object',
+  check(/cron: '[\d,]+ \* \* \* \*'/.test(wf) && /NTFY_TOPIC: \$\{\{ secrets\.NTFY_TOPIC \}\}/.test(wf) && /node scripts\/alerts\.js/.test(wf) && /commit-data\.sh[^\n]*data\/alerts\/state\.json/.test(wf) && !/topic/i.test(JSON.stringify(cfg)) && typeof JSON.parse(st) === 'object',
     'alerts: alerts.yml runs every 15 min with the topic from the NTFY_TOPIC secret (none committed) and commits data/alerts/state.json');
   check(/#\\\/overview\\\/\(\[a-z-\]\+\)\$/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')), 'alerts: #/overview/<id> opens that project or gauge in the Trend Recorder (alert click link)');
 }
@@ -2649,7 +2649,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   });
   check(idx.years.length >= 12 && idx.years[0] <= 2015 && files.length === idx.years.length && !bad.length, 'outflow estimates: ' + idx.years.length + ' years published (' + idx.years[0] + '–' + idx.years[idx.years.length - 1] + '), each complete and consistent' + (bad.length ? ' — bad: ' + bad.join() : ''));
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'schedule-backtest.yml'), 'utf8');
-  check(/node scripts\/build-outflowest\.js current/.test(wf) && /git add [^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
+  check(/node scripts\/build-outflowest\.js current/.test(wf) && /commit-data\.sh[^\n]*data\/outflowest/.test(wf), 'outflow estimates: the monthly workflow rebuilds the current year and commits data/outflowest');
 }
 
 // ---- Fish counts (scripts/fish-fetch.js -> data/fish/) ----
@@ -2686,7 +2686,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const okFiles = wffYears[0] <= 2000 && wffYears[wffYears.length - 1] >= yNow - 1 && wffYears.length >= 26 && Object.keys(w26.species).length === 7 && w26.src && /DART/.test(sumDoc.src) && sumDoc.years10 && sumDoc.years10[1] === sumDoc.year - 1;
   const fosterNow = fs.existsSync(path.join(fdir, 'foster-' + sumDoc.year + '.json')) || fs.existsSync(path.join(fdir, 'foster-' + (sumDoc.year - 1) + '.json'));
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'fish.yml'), 'utf8');
-  check(okFiles && fosterNow && fs.existsSync(path.join(fdir, 'minto.json')) && fs.existsSync(path.join(fdir, 'wf-annual.json')) && /cron:/.test(wf) && /fish-fetch\.js" "\$@"|fish-fetch\.js "\$@"/.test(wf) && /git add data\/fish/.test(wf) && /\$age" -ge 6/.test(wf) && /minto\.json'\)\.fetched/.test(wf),
+  check(okFiles && fosterNow && fs.existsSync(path.join(fdir, 'minto.json')) && fs.existsSync(path.join(fdir, 'wf-annual.json')) && /cron:/.test(wf) && /fish-fetch\.js" "\$@"|fish-fetch\.js "\$@"/.test(wf) && /commit-data\.sh[^\n]*data\/fish/.test(wf) && /\$age" -ge 6/.test(wf) && /minto\.json'\)\.fetched/.test(wf),
     'fish: data/fish has Willamette Falls ' + wffYears[0] + '–' + wffYears[wffYears.length - 1] + ', the summary, Foster, Minto and the annual sheet; fish.yml fetches daily and commits them (Foster / Minto on Mondays or when 6+ days old, as the cron runs hours late)');
 }
 
@@ -2772,7 +2772,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(cn && cn.g === -1 && cn.method === 'diversion' && jf.optional.indexOf('14187600') >= 0 && RF3.MPH_CANDIDATES.indexOf(Vr.maxMph) >= 0 && Vr.trainScore > 0,
     'routing: the Lebanon Santiam canal is taken out above Jefferson (optional input, gain −1); speed floor ' + Vr.maxMph + ' mph chosen on the training year');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'routing-refit.yml'), 'utf8');
-  check(/cron:/.test(wf) && /routing-fixture\.js/.test(wf) && /routing-fit\.js --sweep --rolling/.test(wf) && /routing-rain\.js/.test(wf) && /node check\.js/.test(wf) && /git add data\/routing/.test(wf),
+  check(/cron:/.test(wf) && /routing-fixture\.js/.test(wf) && /routing-fit\.js --sweep --rolling/.test(wf) && /routing-rain\.js/.test(wf) && /node check\.js/.test(wf) && /commit-data\.sh[^\n]*data\/routing/.test(wf),
     'routing: routing-refit.yml refits monthly (fixture, floor sweep with a guard against a worse fit, rain, checks) and commits data/routing');
 }
 
@@ -2822,7 +2822,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(h8.features.length === 12 && h8.features.every((f) => /^1709/.test(f.properties.huc8) && pts(f.geometry) >= 20) && pb.features.length === 13 && pb.features.every((f) => pts(f.geometry) >= 10),
     'weather map: the 12 Willamette HUC-8 subbasins and the 13 drainages above the dams, simplified');
   const wfy = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8');
-  check(/cron:/.test(wfy) && /weather-fetch\.js all/.test(wfy) && /git add data\/weather/.test(wfy) && typeof WX.pageData === 'function' && Math.abs(WX.groupValue(['CGR', 'BLU'], { CGR: 1, BLU: 2 }) - (WX.localArea('CGR') + 2 * WX.localArea('BLU')) / (WX.localArea('CGR') + WX.localArea('BLU'))) < 1e-9,
+  check(/cron:/.test(wfy) && /weather-fetch\.js all/.test(wfy) && /commit-data\.sh[^\n]*data\/weather/.test(wfy) && typeof WX.pageData === 'function' && Math.abs(WX.groupValue(['CGR', 'BLU'], { CGR: 1, BLU: 2 }) - (WX.localArea('CGR') + 2 * WX.localArea('BLU')) / (WX.localArea('CGR') + WX.localArea('BLU'))) < 1e-9,
     'weather: weather.yml refreshes data/weather every 6 h; js/weather.js loads the page files and area-weights basin groups');
 }
 
@@ -2870,7 +2870,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(vi.peak === 6281 && vi.samePeak === 4200 && vi.prevPeak === 3500 && vi.dPeak === 700 && vi.prev.length >= 1 && vi.prevIssued === Date.parse('2026-12-09T22:29:00Z'),
     'forecast vintages: NWRFC latest vs previous issuance — the new peak (6,281 cfs), and the change over the hours both cover (+700)');
   const aw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), bw = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'update-bpa.yml'), 'utf8');
-  check(/git add data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
+  check(/commit-data\.sh[^\n]*data\/alerts\/state\.json data\/forecast-archive/.test(aw) && /data\/forecast-archive\/inflow\.json/.test(bw), 'forecast vintages: the alerts and BPA workflows commit data/forecast-archive');
 }
 
 // ---- Site events to the phone (scripts/alerts-events.js; alerts.js; alerts.yml) ----
@@ -2967,7 +2967,7 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(bn > 1000 && bok === bn && RT.gateInfo('roBlu2', 'BLU').total && !RT.gateInfo('roBlu1', 'BLU').total && RT.gateInfo('spillwayGated', 'DET').n === 6 && RT.gateInfo('spillwayGated', 'FOS').n === 4 && RT.gateInfo('ro', 'FAL').n === 2,
     'outlet ratings: DET / BCL / FOS / FAL / BLU spillway gates and DET upper, FAL, BLU outlets offered; BLU 2-gate rating = 2 × 1-gate at all ' + bn + ' points (marked as covering both gates)');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'refresh-ref.yml'), 'utf8');
-  check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /git add data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
+  check(/cron: '\d+ \d+ \* \* \d'/.test(wf) && /node scripts\/snapshot-ref\.js/.test(wf) && /commit-data\.sh[^\n]*data\/ref/.test(wf), 'saved reference data: refreshed weekly (refresh-ref.yml), committed only on a change');
 }
 
 // Owner, Dec 2026: no alarms for now at GPR, DET, BCL, FOS (every type 'on: false' in their project block).
@@ -3155,7 +3155,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     })(),
     'Rogue feeds: forecast points to data/rogue/forecast/ (Willamette file unchanged), rain next 24 / 72 h averaged over the points, NWS alerts for the inland basin only, outline above Agness; lat / lon on every gauge and dam; reaches split at dams, gauges and confluences');
   const al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8');
-  check(/weather-fetch\.js models --basin rogue/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8')) && /controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /git add [^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
+  check(/weather-fetch\.js models --basin rogue/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8')) && /controlpoints\.js --basin rogue/.test(al) && /basin-glance\.js --basin rogue/.test(al) && /commit-data\.sh[^\n]*data\/rogue/.test(al) && /wetdry\.js --basin rogue/.test(wf) && /data\/rogue\/wetdry/.test(wf) &&
     !fs.existsSync(path.join(__dirname, '.github', 'workflows', 'rogue-bootstrap.yml')),
     'Rogue feeds: forecast points and glance every alerts run, wet / dry daily, committed under data/rogue');
   const RD = path.join(__dirname, 'data', 'rogue');
@@ -3223,7 +3223,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     F.cycleAt([{ cycle: 10, at: 100 }, { cycle: 20, at: 200 }, { cycle: 30, at: 300 }], 250) === 20 && F.cycleAt([{ cycle: 10, at: 100 }], 50) === null,
     'forecast log: a rain record per area and model cycle (models\' median blocks, ensemble percentiles when there are any); our schedule\'s pool / outflow forecast, target and the inflow / release it assumed per dam and issue (newer engine fields optional); a rain fetch time maps to the model cycle logged then');
   const wx = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'weather.yml'), 'utf8'), al = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8'), fl = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'fcst-log.yml'), 'utf8');
-  check(/fcst-log\.js rain/.test(wx) && /git add [^\n]*data\/fcst-log/.test(wx) && /fcst-log\.js nwps/.test(al) && /git add data\/alerts\/state\.json [^\n]*data\/fcst-log/.test(al) && /cron:/.test(fl) && /fcst-log\.js daily/.test(fl) && !/push:/.test(fl),
+  check(/fcst-log\.js rain/.test(wx) && /commit-data\.sh[^\n]*data\/fcst-log/.test(wx) && /fcst-log\.js nwps/.test(al) && /commit-data\.sh[^\n]*data\/alerts\/state\.json [^\n]*data\/fcst-log/.test(al) && /cron:/.test(fl) && /fcst-log\.js daily/.test(fl) && !/push:/.test(fl),
     'forecast log: rain logged after every weather run, NWPS after every alerts run, observations and verification daily; all committed under data/fcst-log');
   const rl = L.readLines('rain', '2026-12'), nl = L.readLines('nwps', '2026-12'), pl = L.readLines('pool', '2026-12');
   const key = (r) => r.b + '|' + r.c + '|' + r.cycle;
@@ -3245,6 +3245,28 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(fresh.rainAt === '2026-12-24T04:00:00.000Z' && fresh.rain.McKenzie.next24 === 0.4 && kept.rain === prev.rain && kept.rainAt === '2026-12-24T03:00:00.000Z' && old.rainAt === '2026-12-24T03:50:00.000Z' &&
     none.rainAt === null && Object.keys(none.rain).length === 0 && /G\.keepRain\(fresh, prev, now\)/.test(bg) && /k < 2 && !Object\.keys\(rain\)\.length/.test(bg) && /setTimeout\(r, 20000\)/.test(bg),
     'glance rain: a failed weather fetch keeps the previous file\'s rain block with its own time (rainAt), never an empty one; a fresh block is stamped with the run\'s hour; the Rogue glance retries once after 20 s first');
+}
+
+// ---- Generated data on the branch `data` (docs/data-branch.md) ----
+{
+  const wd = path.join(__dirname, '.github', 'workflows'), rdw = (f) => fs.readFileSync(path.join(wd, f), 'utf8');
+  const files = fs.readdirSync(wd).filter((f) => /\.yml$/.test(f)), bad = [];
+  files.forEach((f) => {
+    const w = rdw(f), writes = /commit-data\.sh/.test(w);
+    if (/git add [^\n]*data\//.test(w)) bad.push(f + ': commits data/ on its own ref');
+    if (writes && !/ref: data, path: data/.test(w)) bad.push(f + ': writes data without checking out the data branch');
+    // the commit step itself: only file preparation (mkdir / cp / ls) before commit-data.sh, no stray exit or git add
+    (w.match(/- name: Commit[^\n]*\n\s+run: \|\n([\s\S]*?)commit-data\.sh/g) || []).forEach((blk) => {
+      blk.split('\n').slice(2, -1).forEach((l) => { if (l.trim() && !/^\s*(mkdir|cp|ls|rm) /.test(l)) bad.push(f + ': stray line in the commit step: ' + l.trim().slice(0, 40)); });
+    });
+  });
+  const writers = files.filter((f) => /commit-data\.sh "/.test(rdw(f)));
+  const pg = rdw('pages.yml'), names = writers.filter((f) => f !== 'data-sync.yml').map((f) => (rdw(f).match(/^name: (.+)$/m) || [])[1]);
+  const cd = fs.readFileSync(path.join(__dirname, 'scripts', 'commit-data.sh'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8'), sq = rdw('data-squash.yml');
+  check(!bad.length && writers.length === 13 && names.every((n) => n && pg.indexOf("'" + n + "'") >= 0) && /branches: \[main\]/.test(pg) && /ref: data, path: data/.test(pg) && /actions\/deploy-pages@v4/.test(pg) &&
+    /target="data-\$\(echo "\$\{GITHUB_REF_NAME\}" \| tr '\/' '-'\)"/.test(cd) && /pull -q --rebase -X theirs origin "\$target"/.test(cd) && /^\/data\/$/m.test(gi) &&
+    /--force-with-lease=data:\$old/.test(sq) && /cron:/.test(sq) && (rdw('check.yml').match(/ref: data, path: data/g) || []).length === 2 && fs.existsSync(path.join(__dirname, 'data', 'glance.json')),
+    'data branch: every workflow that writes data checks out the branch data at data/ and commits through scripts/commit-data.sh (data on main, data-<ref> on test runs); none commits data/ on its own ref; pages.yml publishes main + data after each of them; history squashed weekly; data/ ignored on main' + (bad.length ? ' — ' + bad.join(' | ') : ''));
 }
 
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
@@ -3287,7 +3309,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(Object.keys(brief).join() === 'verdict,pct,precipPct,runoffPct,swePct,wsfPct,through,subs' && brief.through === '2026-12-21' && brief.swePct === null && brief.wsfPct === null && Object.keys(brief.subs).join() === 'MF,CF,MCK,LT,SAN' && G.wetdryBrief(null) === null,
     'wet/dry: glance.json carries the basin verdict, % of normal per part (snow null early in the season), the oldest data day and each sub-basin\'s verdict');
   const wf2 = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'wetdry.yml'), 'utf8'), scr = fs.readFileSync(path.join(__dirname, 'scripts', 'wetdry.js'), 'utf8');
-  check(/cron:/.test(wf2) && !/push:/.test(wf2) && /node scripts\/wetdry\.js/.test(wf2) && /git add data\/wetdry/.test(wf2) && /archive-api\.open-meteo\.com/.test(scr) && /centralTendencyType=MEDIAN/.test(scr) && /forecasts\?stationTriplets=/.test(scr) && /--normals/.test(scr) && /!\(x\.id in out\.runoff\)/.test(scr),
+  check(/cron:/.test(wf2) && !/push:/.test(wf2) && /node scripts\/wetdry\.js/.test(wf2) && /commit-data\.sh[^\n]*data\/wetdry/.test(wf2) && /archive-api\.open-meteo\.com/.test(scr) && /centralTendencyType=MEDIAN/.test(scr) && /forecasts\?stationTriplets=/.test(scr) && /--normals/.test(scr) && /!\(x\.id in out\.runoff\)/.test(scr),
     'wet/dry: daily workflow; Open-Meteo archive, USGS / NRCS daily flow, SNOTEL medians and NRCS forecasts; normals rebuilt on request, and built for a gauge added later');
   const dir = path.join(__dirname, 'data', 'wetdry');
   if (fs.existsSync(path.join(dir, 'latest.json'))) {
@@ -3348,7 +3370,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(U.means(acc.q, 'q', 3).join() === '151,,500' && U.means(acc.h, 'h', 3).join() === ',4.16,',
     'usgs hourly history: hourly means of the 15-min values (flow whole cfs, stage to 0.01 ft); fill values and values outside the file are dropped, empty hours null');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'usgs-hourly-history.yml'), 'utf8');
-  check(/workflow_dispatch/.test(wf) && !/schedule:|push:/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /git add data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf),
+  check(/workflow_dispatch/.test(wf) && !/schedule:|push:/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /commit-data\.sh[^\n]*data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf),
     'usgs hourly history: manual workflow only (one job per year from 2014-10, or the current year), commits data/usgs-hourly');
   const zlib = require('zlib'), dir = path.join(__dirname, 'data', 'usgs-hourly'), files = fs.readdirSync(dir).filter((f) => /^cp-\d{4}\.json\.gz$/.test(f)).sort();
   const yrs = files.map((f) => +f.slice(3, 7)), bad = [];

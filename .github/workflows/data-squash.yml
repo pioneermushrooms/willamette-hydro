@@ -1,0 +1,26 @@
+name: Squash data history
+# Weekly: replaces the branch `data`'s history with one commit of its current files, so the repository does not grow
+# with every bot update (docs/data-branch.md). --force-with-lease: a data push in between makes it fail; it retries
+# next week. The files themselves (archives, logs) are kept; only their git history goes.
+on:
+  schedule:
+    - cron: '17 11 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data-squash
+  cancel-in-progress: false
+jobs:
+  squash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: data, fetch-depth: 1 }
+      - run: |
+          old=$(git rev-parse HEAD)
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan squashed
+          git commit -q -m "Data snapshot $(date -u +%F) (history squashed weekly)"
+          git push --force-with-lease=data:$old origin squashed:data

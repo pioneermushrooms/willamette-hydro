@@ -1,0 +1,19 @@
+name: data branch test
+# TEMPORARY (delete after): one real data job on this branch, committing to data-claude-data-branch.
+on:
+  push:
+    branches: [claude/data-branch]
+    paths: [.github/workflows/data-branch-test.yml]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
+      - run: ls data | head; node scripts/fcst-log.js daily || true
+      - run: bash scripts/commit-data.sh 'Data branch test run' data/fcst-log
+      - run: bash scripts/commit-data.sh 'Data branch test run (nothing new)' data/fcst-log

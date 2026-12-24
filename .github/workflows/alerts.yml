@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
 
       - uses: actions/setup-node@v4
         with:
@@ -64,19 +66,6 @@ jobs:
           if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 2700 ]; then echo "schedule started at $last; waiting for it"; exit 0; fi
           gh workflow run schedule.yml --ref "${GITHUB_REF_NAME}" -f mode=auto || echo "could not start schedule.yml"
 
-      - name: Commit alert state if changed
+      - name: Commit alert state if changed (data branch)
         run: |
-          git add -N data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log 2>/dev/null || true
-          if git diff --quiet -- data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log; then
-            echo "alert state unchanged"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log 2>/dev/null || git add data/alerts/state.json
-          git commit -m "Update alert state"
-          for i in 1 2 3; do
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
-            sleep 5
-          done
-          echo "push failed" >&2
+          bash scripts/commit-data.sh "Update alert state" data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log

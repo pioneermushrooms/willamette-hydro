@@ -11,3 +11,6 @@ worker/node_modules/
 worker/dist/
 worker/.wrangler/
 worker/.dev.vars
+
+# Generated data lives on the branch `data` (docs/data-branch.md); scripts/data-checkout.sh puts it here.
+/data/
