@@ -3003,3 +3003,6 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
   body:has(#add-hint:not([hidden])) .as-pop.as-chat { bottom: 134px; height: min(64vh, calc(100vh - 160px)); }
   body:has(#add-hint:not([hidden])) .as-pop.as-calc { bottom: 172px; }
 }
+.as-refused { opacity: 0.7; font-style: italic; }
+.as-meta { margin-top: 4px; font: 10.5px var(--mono); color: var(--muted); }
+.as-pass { align-self: center; display: flex; gap: 6px; } .as-pass input { padding: 5px 8px; border: 1px solid #343d42; border-radius: 6px; background: #0b0e10; color: var(--text); } .as-pass button { border: 0; border-radius: 6px; background: #2f6f6b; color: #e9f4f3; padding: 0 10px; cursor: pointer; }

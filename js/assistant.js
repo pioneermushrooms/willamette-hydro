@@ -38,17 +38,28 @@
     return a / b * c;
   }
   // The request body: the last KEEP turns, each user turn cut to MAX characters.
-  function body(history, basin, page, token) {
-    return { messages: history.slice(-KEEP).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, m.role === 'assistant' ? 4000 : MAX) }; }), basin: basin || 'willamette', page: page || '', turnstile: token || null };
+  // The request body (the explore session's Worker, worker/README.md "API"): the last KEEP turns (user turns cut to MAX
+  // characters, the last one the user's), the basin, the page, the Turnstile token and the session from the last reply.
+  function body(history, basin, page, token, session) {
+    return { messages: history.slice(-KEEP).map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, m.role === 'assistant' ? 4000 : MAX) }; }),
+      basin: basin || 'willamette', page: /^#\/[\w\-\/.]{0,60}$/.test(page || '') ? page : '', turnstile: token || null, session: session || null };
   }
-  // A response or failure -> { kind: 'reply' | 'rate' | 'offline' | 'error', text, retry }
+  // The Worker's config URL from the chat endpoint ('<URL>/chat' -> '<URL>/config').
+  function configUrl(ep) { return ep ? String(ep).replace(/\/chat\/?$/, '') + '/config' : null; }
+  // A response or failure -> { kind: 'reply' | 'verify' | 'passcode' | 'rate' | 'resting' | 'off' | 'offline' | 'error', … }
+  // Errors are { error: { code, message, retryAfter? } }; error.message is plain text.
   function outcome(status, j) {
-    if (status === 200 && j && typeof j.reply === 'string') return { kind: 'reply', text: j.reply, sources: Array.isArray(j.sources) ? j.sources : [] };
-    if (status === 429 || (j && j.error === 'rate_limited')) return { kind: 'rate', retry: j && j.retryAfter };
+    if (status === 200 && j && typeof j.reply === 'string') return { kind: 'reply', text: j.reply, refused: !!j.refused, sources: Array.isArray(j.sources) ? j.sources : [], tools: Array.isArray(j.tools) ? j.tools : [], asOf: j.asOf || null, session: j.session || null };
+    var e = j && j.error && typeof j.error === 'object' ? j.error : { code: j && j.error, message: j && j.message }, code = e.code || '';
+    if (/^(turnstile_required|turnstile_failed|session_expired)$/.test(code)) return { kind: 'verify' };
+    if (/^passcode_(required|wrong)$/.test(code)) return { kind: 'passcode', text: code === 'passcode_wrong' ? 'That passcode did not work.' : 'This assistant needs a passcode.' };
+    if (status === 429 || code === 'rate_limited') return { kind: 'rate', retry: e.retryAfter };
+    if (code === 'daily_cap') return { kind: 'resting' };
+    if (code === 'disabled') return { kind: 'off' };
     if (!status || status >= 500) return { kind: 'offline' };
-    if (status === 403 && j && j.error === 'turnstile') return { kind: 'error', text: 'Could not verify this browser. Reload the page and try again.' };
-    return { kind: 'error', text: (j && (j.message || j.error)) ? String(j.message || j.error) : 'Something went wrong.' };
+    return { kind: 'error', text: e.message ? String(e.message).slice(0, 300) : 'Something went wrong.' };
   }
+  var NOTE = { rate: 'Busy right now: try again in a few minutes.', resting: 'The assistant is resting until tomorrow.', off: 'The assistant is switched off right now.', offline: 'The assistant is offline. Try again later.', verify: 'Could not verify this browser. Reload the page and try again.' };
 
   // ---- avatars (flat, muted: concrete / slate, teal water, dull salmon or olive) -------------------------------------
   // Each fish: <g class="af-bob"> body … <g class="af-tail"> tail </g> … eye with <ellipse class="af-lid"> (the blink).
@@ -84,12 +95,13 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, esc: esc, md: md, gate: gate, body: body, outcome: outcome };
+  var api = { MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
   var doc = root.document, H = root.HYDRO, cfg = function () { return (H && H.ASSIST) || {}; };
-  var st = { open: null, busy: false, hist: [], ts: null, tsP: null, wid: null };
+  var st = { open: null, busy: false, hist: [], ts: null, tsP: null, wid: null, conf: null, confP: null, note: null };
+  var SESS = 'hydro:chat-session', PASS = 'hydro:chat-pass';
   function load(store, key, def) { try { var v = JSON.parse(root[store].getItem(key) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
   function save(store, key, v) { try { root[store].setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   function avatar() { var m = /[?&]fish=([123])/.exec(root.location.search + root.location.hash); return AVATARS[m ? m[1] : cfg().avatar || 1] || AVATARS[1]; }
@@ -138,27 +150,43 @@
     doc.getElementById('as-chat').hidden = next !== 'chat';
     Array.prototype.forEach.call(doc.querySelectorAll('#as-dock [data-as]'), function (b) { b.setAttribute('aria-expanded', String(b.getAttribute('data-as') === next)); });
     if (next === 'calc') doc.querySelector('#as-calc input').focus();
-    if (next === 'chat') { paint(); turnstile(); var ta = doc.querySelector('#as-chat textarea'); if (ta && !ta.disabled) ta.focus(); }
+    if (next === 'chat') { paint(); conf(); var ta = doc.querySelector('#as-chat textarea'); if (ta && !ta.disabled) ta.focus(); }
   }
   function paint(note) {
     var c = doc.getElementById('as-chat'); if (!c) return;
-    var on = !!cfg().endpoint, box = c.querySelector('.as-msgs');
+    var on = !!cfg().endpoint && !(st.conf && st.conf.enabled === false), box = c.querySelector('.as-msgs');
     var h = st.hist.map(function (m) {
-      return '<div class="as-m as-' + (m.role === 'assistant' ? 'a' : 'u') + '">' + (m.role === 'assistant' ? md(m.content) : '<p>' + esc(m.content) + '</p>') +
-        (m.sources && m.sources.length ? '<div class="as-src">' + m.sources.filter(function (s) { return s && /^https:\/\//.test(s.url || ''); }).slice(0, 4).map(function (s) { return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label || 'source') + ' ↗</a>'; }).join(' · ') + '</div>' : '') + '</div>';
+      var meta = [];
+      if (m.tools && m.tools.length) meta.push('used: ' + m.tools.slice(0, 4).map(function (t) { return String(t).replace(/^get_/, '').replace(/_/g, ' '); }).join(', '));
+      if (m.asOf && isFinite(Date.parse(m.asOf))) meta.push('data as of ' + new Date(Date.parse(m.asOf)).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }));
+      return '<div class="as-m as-' + (m.role === 'assistant' ? 'a' : 'u') + (m.refused ? ' as-refused' : '') + '">' + (m.role === 'assistant' ? md(m.content) : '<p>' + esc(m.content) + '</p>') +
+        (m.sources && m.sources.length ? '<div class="as-src">' + m.sources.filter(function (s) { return s && /^https:\/\//.test(s.url || ''); }).slice(0, 4).map(function (s) { return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label || s.what || 'source') + ' ↗</a>'; }).join(' · ') + '</div>' : '') +
+        (meta.length ? '<div class="as-meta">' + esc(meta.join(' · ')) + '</div>' : '') + '</div>';
     }).join('');
-    if (!on) h += '<div class="as-note">Assistant not connected yet</div>';
+    if (!cfg().endpoint) h += '<div class="as-note">Assistant not connected yet</div>';
+    else if (!on) h += '<div class="as-note">' + esc(NOTE.off) + '</div>';
+    if (on && st.conf && st.conf.passcodeRequired && !load('sessionStorage', PASS, '')) h += '<form class="as-pass"><input type="password" maxlength="64" placeholder="Passcode" aria-label="Passcode"><button type="submit">OK</button></form>';
     else if (st.busy) h += '<div class="as-m as-a as-think"><i></i><i></i><i></i></div>';
     if (note) h += '<div class="as-note' + (note.warn ? ' as-warn' : '') + '">' + esc(note.text) + '</div>';
     if (!st.hist.length && on && !st.busy && !note) h = '<div class="as-hello">Ask about pools, releases, river gauges or rain. Answers use the same live data as this site.</div>' + h;
     box.innerHTML = h; box.scrollTop = box.scrollHeight;
+    var pf = box.querySelector('.as-pass');
+    if (pf) pf.addEventListener('submit', function (e) { e.preventDefault(); save('sessionStorage', PASS, pf.querySelector('input').value); paint(); });
     c.querySelector('.as-chips').innerHTML = st.hist.length ? '' : CHIPS.map(function (t) { return '<button type="button" class="as-chip" data-chip="' + esc(t) + '"' + (on ? '' : ' disabled') + '>' + esc(t) + '</button>'; }).join('');
     var ta = c.querySelector('textarea'), sb = c.querySelector('form button');
     ta.disabled = sb.disabled = !on || st.busy;
   }
-  // Cloudflare Turnstile (only with a site key): one invisible widget in the panel, a fresh token per question.
+  // The Worker's GET /config (once): { enabled, turnstileSiteKey, passcodeRequired, limits, disclaimer }.
+  function conf() {
+    if (st.confP) return st.confP;
+    var u = configUrl(cfg().endpoint);
+    st.confP = !u ? Promise.resolve(null) : fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { st.conf = j; paint(); return j; }, function () { return null; });
+    return st.confP;
+  }
+  function siteKey() { return (st.conf && st.conf.turnstileSiteKey) || cfg().turnstileSiteKey || null; }
+  // Cloudflare Turnstile (only with a site key): one widget in the panel, run when the Worker asks for it.
   function turnstile() {
-    var key = cfg().turnstileSiteKey;
+    var key = siteKey();
     if (!key || st.tsP) return st.tsP || Promise.resolve(null);
     st.tsP = new Promise(function (res) {
       var s = doc.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
@@ -169,7 +197,7 @@
     return st.tsP;
   }
   function token() {
-    if (!cfg().turnstileSiteKey) return Promise.resolve(null);
+    if (!siteKey()) return Promise.resolve(null);
     return turnstile().then(function () {
       return new Promise(function (res) {
         if (!root.turnstile || st.wid == null) return res(null);
@@ -178,21 +206,32 @@
       });
     });
   }
+  function post(t) {
+    var b = body(st.hist, H && H.basinId ? H.basinId() : 'willamette', root.location.hash, t, load('sessionStorage', SESS, null)), hd = { 'Content-Type': 'application/json' }, pc = load('sessionStorage', PASS, '');
+    if (pc) hd['X-Chat-Passcode'] = pc;
+    return fetch(cfg().endpoint, { method: 'POST', headers: hd, body: JSON.stringify(b) }).then(function (r) {
+      return r.json().then(function (j) { return outcome(r.status, j); }, function () { return outcome(r.status, null); });
+    }).then(null, function () { return outcome(0, null); });
+  }
   function send(text) {
     text = String(text || '').trim().slice(0, MAX);
     if (!text || st.busy || !cfg().endpoint) return;
     var ta = doc.querySelector('#as-chat textarea'); ta.value = ''; ta.style.height = 'auto';
     st.hist.push({ role: 'user', content: text }); save('sessionStorage', HIST, st.hist.slice(-40));
     st.busy = true; paint();
-    token().then(function (t) {
-      var b = body(st.hist, H && H.basinId ? H.basinId() : 'willamette', root.location.hash, t);
-      return fetch(cfg().endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) {
-        return r.json().then(function (j) { return outcome(r.status, j); }, function () { return outcome(r.status, null); });
-      });
-    }).then(null, function () { return outcome(0, null); }).then(function (o) {
+    // no session yet: a Turnstile token first (when the Worker has a site key); asked again: one more token, once
+    conf().then(function () { return load('sessionStorage', SESS, null) ? null : token(); }).then(post).then(function (o) {
+      return o.kind === 'verify' ? token().then(post) : o;
+    }).then(function (o) {
       st.busy = false;
-      if (o.kind === 'reply') { st.hist.push({ role: 'assistant', content: o.text, sources: o.sources }); save('sessionStorage', HIST, st.hist.slice(-40)); paint(); }
-      else paint({ warn: true, text: o.kind === 'rate' ? 'Busy right now: try again in a few minutes.' : o.kind === 'offline' ? 'The assistant is offline. Try again later.' : o.text });
+      if (o.kind === 'reply') {
+        if (o.session) save('sessionStorage', SESS, o.session);
+        st.hist.push({ role: 'assistant', content: o.text, sources: o.sources, tools: o.tools, asOf: o.asOf, refused: o.refused }); save('sessionStorage', HIST, st.hist.slice(-40)); paint();
+      } else {
+        if (o.kind === 'verify') save('sessionStorage', SESS, null);
+        if (o.kind === 'passcode') save('sessionStorage', PASS, '');
+        paint({ warn: true, text: NOTE[o.kind] || o.text });
+      }
     });
   }
 
