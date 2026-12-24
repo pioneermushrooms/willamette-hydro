@@ -72,6 +72,18 @@ export async function run(check) {
     check((await post(w, { message: 'x'.repeat(600), turnstileToken: 't' })).status === 400 && (await post(w, 'not an object')).status === 400 && w.calls.model.length === 0, 'chat worker: bad input answers 400 without a model call');
   }
 
+  // ---- The chat panel's request shape (messages[], turnstile, basin, page) ----
+  {
+    const cfg = config({});
+    const pm = parseChat({ messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'How is Lost Creek?' }], turnstile: 'tk', basin: 'rogue', page: '#/overview' }, cfg);
+    const bad = parseChat({ messages: [{ role: 'assistant', content: 'x' }] }, cfg), evil = parseChat({ message: 'hi', basin: 'mars', page: '#/x"><script>' }, cfg);
+    check(pm.ok && pm.message === 'How is Lost Creek?' && pm.history.length === 2 && pm.turnstileToken === 'tk' && pm.basin === 'rogue' && pm.page === '#/overview' && !bad.ok && evil.basin === null && evil.page === null,
+      'chat worker: also accepts { messages, turnstile, basin, page }; basin / page are validated hints');
+    const w = world([toolCall('get_reservoir_status', { project: 'LOS' }), say('Lost Creek is at 1,779 ft.')]);
+    const r = await (await post(w, { messages: [{ role: 'user', content: 'How is the lake?' }], turnstile: 'tk', basin: 'rogue', page: '#/overview' })).json();
+    check(r.reply && /viewing the Rogue basin/.test(w.calls.model[0].messages[0].content) && r.sources.every((x) => x.label && x.url), 'chat worker: the basin hint reaches the system prompt; sources carry label + url');
+  }
+
   // ---- Sessions, Turnstile, passcode ----
   {
     const w = world([say('Hello! Ask me about a reservoir.'), say('Hi again.')]);

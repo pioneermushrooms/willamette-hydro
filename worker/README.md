@@ -91,3 +91,6 @@ wrangler can bundle the Worker.
   - `daily_cap` / `disabled` 503
   - `upstream_error` 502
 - The reply is plain text with `**bold**` and `- ` bullets. Render it with HTML escaped.
+- Also accepted, for the chat panel: `{ messages: [...history, { role: 'user', content }], turnstile, basin: 'willamette' | 'rogue', page: '#/…' }`.
+  `basin` and `page` are hints: they tell the model which basin the visitor is viewing. Each source carries both `what` and `label`.
+- After the first Turnstile check, send back the `session` from each reply. A fresh Turnstile token on every request also works, but it costs a verification each time.

@@ -36,6 +36,12 @@ function clean(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\
  */
 export function parseChat(body, cfg) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, code: 'bad_request', message: 'Expected a JSON object.' };
+  // Also accepted (the chat panel's shape): { messages: [...history, { role: 'user', content }], turnstile, basin, page }.
+  if (body.message == null && Array.isArray(body.messages) && body.messages.length) {
+    const last = body.messages[body.messages.length - 1];
+    if (!last || last.role !== 'user') return { ok: false, code: 'bad_request', message: 'The last message must be from the user.' };
+    body = Object.assign({}, body, { message: last.content, history: body.messages.slice(0, -1) });
+  }
   if (typeof body.message !== 'string') return { ok: false, code: 'bad_request', message: 'message must be a string.' };
   const message = clean(body.message);
   if (!message) return { ok: false, code: 'bad_request', message: 'Empty message.' };
@@ -46,7 +52,10 @@ export function parseChat(body, cfg) {
     .map((h) => ({ role: h.role, content: clean(h.content).slice(0, cfg.MAX_HISTORY_CHARS) }))
     .filter((h) => h.content);
   const str = (v, n) => (typeof v === 'string' && v.length <= n ? v : null);
-  return { ok: true, message: message, history: history, session: str(body.session, 600), turnstileToken: str(body.turnstileToken, 4096) };
+  // Context hints from the page (never instructions): which basin the visitor is viewing, and the route.
+  const basin = body.basin === 'rogue' || body.basin === 'willamette' ? body.basin : null;
+  const page = typeof body.page === 'string' && /^#\/[\w\-\/.]{0,60}$/.test(body.page) ? body.page : null;
+  return { ok: true, message: message, history: history, session: str(body.session, 600), turnstileToken: str(body.turnstileToken, 4096) || str(body.turnstile, 4096), basin: basin, page: page };
 }
 
 // ---- Crypto helpers ----------------------------------------------------------------------

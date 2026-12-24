@@ -39,8 +39,10 @@ export async function moderate(deps, cfg, apiKey, text) {
 /*
  * -> { reply, refused, tools: [names], sources: [{ what, url }], asOf, tokens }
  */
-export async function chatTurn(deps, cfg, apiKey, message, history) {
-  const messages = [{ role: 'system', content: systemPrompt(todayPT(deps.now())) }]
+export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
+  hint = hint || {};
+  const sys = systemPrompt(todayPT(deps.now())) + (hint.basin ? '\nThe visitor is viewing the ' + (hint.basin === 'rogue' ? 'Rogue' : 'Willamette') + ' basin pages' + (hint.page ? ' (' + hint.page + ')' : '') + '; assume that basin when a question does not name one.' : '');
+  const messages = [{ role: 'system', content: sys }]
     .concat(history.map((h) => ({ role: h.role, content: h.content })))
     .concat([{ role: 'user', content: message }]);
   const tools = openaiTools(), used = [], sources = [], times = [];
@@ -70,7 +72,7 @@ export async function chatTurn(deps, cfg, apiKey, message, history) {
           try {
             const r = await runTool(c.function.name, chk.args, ctx);
             if (used.indexOf(c.function.name) < 0) used.push(c.function.name);
-            (r.sources || []).forEach((s) => { if (s.url && !sources.some((x) => x.url === s.url)) sources.push({ what: s.what, url: s.url }); });
+            (r.sources || []).forEach((s) => { if (s.url && !sources.some((x) => x.url === s.url)) sources.push({ what: s.what, label: s.what, url: s.url }); });
             const t = dataTime(r); if (t) times.push(t);
             content = compact(r, 6000);
           } catch (e) { content = JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }); }
