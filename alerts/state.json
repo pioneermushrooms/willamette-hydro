@@ -18,16 +18,6 @@
   "level": "alert",
   "kind": "power"
  },
- "event:nws:on:Winter Storm Warning|North Oregon Coast Range; Willapa Hills:1797798240000": {
-  "at": 1797798627846,
-  "level": "alert",
-  "kind": "alert"
- },
- "event:nws:on:Winter Storm Warning|West Columbia River Gorge of Oregon above 500 ft; Clackamas County Cascade Foothills; Cascade Foothills of Marion and Linn Counties; Lane County Cascade Foothills; South Washington Cascade Foothills:1797798240000": {
-  "at": 1797798627846,
-  "level": "alert",
-  "kind": "alert"
- },
  "event:pw:new:epud:584133": {
   "at": 1797800442336,
   "level": "alert",
@@ -380,73 +370,73 @@
  },
  "gage:BLU": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798141500000
+   "t": 1798142400000
   },
   "flat": false
  },
  "gage:CGR": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798142400000
   },
   "release": {
-   "t": 1798142400000
+   "t": 1798143300000
   },
   "flat": false
  },
  "gage:COT": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798142400000
+   "t": 1798143300000
   },
   "flat": false
  },
  "gage:DEX": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798141500000
+   "t": 1798142400000
   },
   "flat": false
  },
  "gage:DOR": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798141500000
+   "t": 1798142400000
   },
   "flat": false
  },
  "gage:FAL": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798141500000
+   "t": 1798142400000
   },
   "flat": false
  },
  "gage:FRN": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798141500000
   },
   "release": {
-   "t": 1798141500000
+   "t": 1798142400000
   },
   "flat": false
  },
  "gage:HCR": {
   "inflow": {
-   "t": 1798139700000
+   "t": 1798142400000
   },
   "release": {
-   "t": 1798142400000
+   "t": 1798143300000
   },
   "flat": false
  },
@@ -455,7 +445,7 @@
    "t": 1798138800000
   },
   "release": {
-   "t": 1798138800000
+   "t": 1798142400000
   },
   "flat": false
  },
@@ -618,7 +608,7 @@
   "to": 1325
  },
  "surge:BLU": {
-  "t": 1798139700000,
+  "t": 1798141500000,
   "active": false,
   "at": 1797700500000,
   "onset": 1797693300000,
@@ -627,7 +617,7 @@
   "trigger": "baseline"
  },
  "surge:CGR": {
-  "t": 1798139700000,
+  "t": 1798142400000,
   "active": false,
   "at": 1797717600000,
   "onset": 1797714000000,
@@ -637,7 +627,7 @@
   "from": 3046
  },
  "surge:COT": {
-  "t": 1798139700000,
+  "t": 1798141500000,
   "active": false,
   "at": 1797939000000,
   "onset": 1797935400000,
@@ -647,7 +637,7 @@
   "from": 708
  },
  "surge:DOR": {
-  "t": 1798139700000,
+  "t": 1798141500000,
   "active": false,
   "at": 1797733800000,
   "onset": 1797724800000,
@@ -656,10 +646,10 @@
   "trigger": "baseline"
  },
  "surge:FAL": {
-  "t": 1798139700000
+  "t": 1798141500000
  },
  "surge:FRN": {
-  "t": 1798139700000,
+  "t": 1798141500000,
   "active": false,
   "at": 1797817500000,
   "onset": 1797809400000,
@@ -668,7 +658,7 @@
   "trigger": "baseline"
  },
  "surge:HCR": {
-  "t": 1798139700000,
+  "t": 1798142400000,
   "active": false,
   "at": 1797706800000,
   "onset": 1797696900000,
