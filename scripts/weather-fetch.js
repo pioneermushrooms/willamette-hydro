@@ -10,7 +10,7 @@
  *   ensemble.json  four ensembles pooled (ECMWF ENS, ICON-EPS, GEM, GEFS): per basin the p10 / p50 / p90 of the
  *                  cumulative precipitation hour by hour, of the 24 / 72 / 168 h totals, and of the freezing level.
  *   ar.json        atmospheric-river proxy at the coast (Newport): water vapour (IWV) × 850 hPa wind, onshore part only,
- *                  per 6 h (deterministic and the GEFS share of members ≥ 250).
+ *                  per 6 h (deterministic and the ECMWF-ensemble share of members ≥ 250).
  *   verify.json    how well the basin rain forecast did over the past year (data/poolfc/rain-fixture.json.gz: the
  *                  forecast as issued 1–4 days before vs ERA5).
  *   snotel.json    SNOTEL snow water equivalent (cached copy, retried; the NRCS service is often down).
@@ -34,6 +34,7 @@ const ENS_LABEL = { ecmwf_ifs025: 'ECMWF ENS', icon_seamless: 'ICON-EPS', gem_gl
 const META_DOMAIN = { ecmwf_ifs025: 'ecmwf_ifs025', gfs_seamless: 'ncep_gfs013', icon_seamless: 'dwd_icon', gem_seamless: 'cmc_gem_gdps', ncep_nbm_conus: 'ncep_nbm_conus', ncep_hrrr_conus: 'ncep_hrrr_conus' };
 const ENS_META = { ecmwf_ifs025: 'ecmwf_ifs025_ensemble', icon_seamless: 'dwd_icon_eps', gem_global: 'cmc_gem_geps', ncep_gefs025: 'ncep_gefs025' };
 const BLOCK = 6 * HOUR, NBLOCK = 64;   // 16 days of 6-h blocks
+const AR_ENS = 'ecmwf_ifs025';   // the ensemble for the AR-proxy member share (it carries water vapour + 850 hPa wind)
 const COAST = [44.62, -124.06];   // Newport: where storms come ashore for the Willamette
 const HOURS = 384, SRC = 'Weather data by Open-Meteo.com (CC BY 4.0)';
 const r2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100), r0 = (v) => (v == null || !isFinite(v) ? null : Math.round(v));
@@ -240,20 +241,21 @@ async function ar() {
   const det = await get(FC + '?' + q + '&models=ecmwf_ifs025,gfs_seamless'), h = det.hourly;
   const U = det.hourly_units, series = (m) => { const iwv = fromNowIn(h, 'total_column_integrated_water_vapour_' + m, t0, 'kg/m²', U), sp = fromNowIn(h, 'wind_speed_850hPa_' + m, t0, 'm/s', U), dr = fromNow(h, 'wind_direction_850hPa_' + m, t0); return iwv && sp && dr ? iwv.map((v, k) => ivtProxy(v, sp[k], dr[k])) : null; };
   const ivt = { ecmwf: series('ecmwf_ifs025'), gfs: series('gfs_seamless') };
-  // GEFS members: the share at or above 250 per 6 h
+  // Ensemble members: the share at or above 250 per 6 h. ECMWF's ensemble (51 members, ~15 days): Open-Meteo's GEFS
+  // returns no water vapour or 850 hPa wind (every member null, unit "undefined"; checked 2026-12-24), so it cannot be used.
   let share = null;
   try {
-    // GEFS 0.25° runs 10 days: ask for those only
-    const e = await get(ENS + '?' + q.replace('forecast_days=16', 'forecast_days=10') + '&models=ncep_gefs025'), eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
+    const e = await get(ENS + '?' + q.replace('forecast_days=16', 'forecast_days=15') + '&models=' + AR_ENS), eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
     const EU = e.hourly_units, mem = ks.map((k) => { const sfx = k.replace('total_column_integrated_water_vapour', ''), iwv = fromNowIn(eh, k, t0, 'kg/m²', EU), sp = fromNowIn(eh, 'wind_speed_850hPa' + sfx, t0, 'm/s', EU), dr = fromNow(eh, 'wind_direction_850hPa' + sfx, t0); return iwv && sp && dr ? iwv.map((v, i) => ivtProxy(v, sp[i], dr[i])) : null; }).filter(Boolean);
-    if (mem.length >= 5) share = { members: mem.length, byHour: new Array(HOURS).fill(null).map((_, k) => r2(mem.filter((s) => s[k] != null && s[k] >= 250).length / mem.length)) };
-  } catch (err) { console.log('GEFS AR proxy failed', err.message); }
+    if (mem.length >= 5) share = { model: AR_ENS, members: mem.length, byHour: new Array(HOURS).fill(null).map((_, k) => r2(mem.filter((s) => s[k] != null && s[k] >= 250).length / mem.length)) };
+    else console.log('::warning::AR proxy: ' + AR_ENS + ' gave ' + mem.length + ' usable members (of ' + ks.length + ')');
+  } catch (err) { console.log('::warning::AR proxy ensemble fetch failed: ' + err.message); }
   const blocks = [];
   for (let k = 0; k < HOURS; k += 6) {
     const mx = (s) => (s ? Math.max.apply(null, s.slice(k, k + 6).map((v) => (v == null ? 0 : v))) : null), e = mx(ivt.ecmwf), g = mx(ivt.gfs), best = Math.max(e || 0, g || 0);
-    blocks.push({ t: t0 + k * HOUR, ecmwf: r0(e), gfs: r0(g), level: arLevel(e == null && g == null ? null : best), gefsShare: share ? Math.max.apply(null, share.byHour.slice(k, k + 6).map((v) => v || 0)) : null });
+    blocks.push({ t: t0 + k * HOUR, ecmwf: r0(e), gfs: r0(g), level: arLevel(e == null && g == null ? null : best), ensShare: share ? Math.max.apply(null, share.byHour.slice(k, k + 6).map((v) => v || 0)) : null });
   }
-  write('ar.json', { generated: new Date().toISOString(), t0, point: { name: 'Newport (coast)', lat: COAST[0], lon: COAST[1] }, note: 'Atmospheric-river PROXY, not CW3E IVT: water vapour (kg/m²) × onshore 850 hPa wind (m/s) ≈ vapour transport (kg m⁻¹ s⁻¹). Levels on the proxy: weak ≥ 250, moderate ≥ 500, strong ≥ 750. blocks: 6-h maxima; gefsShare: share of GEFS members ≥ 250.', blocks, hourly: { ecmwf: ivt.ecmwf && ivt.ecmwf.map(r0), gfs: ivt.gfs && ivt.gfs.map(r0) } });
+  write('ar.json', { generated: new Date().toISOString(), t0, point: { name: 'Newport (coast)', lat: COAST[0], lon: COAST[1] }, note: 'Atmospheric-river PROXY, not CW3E IVT: water vapour (kg/m²) × onshore 850 hPa wind (m/s) ≈ vapour transport (kg m⁻¹ s⁻¹). Levels on the proxy: weak ≥ 250, moderate ≥ 500, strong ≥ 750. blocks: 6-h maxima; ensShare: share of the ensemble members (ens.model) ≥ 250.', ens: share ? { model: share.model, members: share.members } : null, blocks, hourly: { ecmwf: ivt.ecmwf && ivt.ecmwf.map(r0), gfs: ivt.gfs && ivt.gfs.map(r0) } });
 }
 
 // Verification of the basin rain forecast: daily (4 × 6 h) basin totals as forecast 1–4 days before vs ERA5.
