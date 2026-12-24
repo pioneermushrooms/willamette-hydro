@@ -1,0 +1,72 @@
+{
+ "version": "v0",
+ "title": "Willamette Hydro public data (v0)",
+ "base": "https://pioneermushrooms.github.io/willamette-hydro/",
+ "docs": "docs/api.md",
+ "disclaimer": "Provisional data from USACE, USGS, NWS, NRCS and Open-Meteo, compiled automatically; not an official agency product, not affiliated with any agency. Check official sources before acting.",
+ "stability": "v0: the required keys and their types in each schema are stable; new keys may be added. A breaking change gets a new version (api/v1).",
+ "basins": [
+  "willamette",
+  "rogue"
+ ],
+ "endpoints": [
+  {
+   "id": "glance",
+   "description": "Live snapshot: dams, river gauges, rain next 24/72 h, alerts, today's release changes, NWS alerts, wet or dry year",
+   "schema": "api/v0/schemas/glance.schema.json",
+   "paths": {
+    "willamette": "data/glance.json",
+    "rogue": "data/rogue/glance.json"
+   },
+   "refresh": "~15 min (when something changed)"
+  },
+  {
+   "id": "controlpoints",
+   "description": "NWS river forecasts (stage, flow) and flood thresholds at the control points",
+   "schema": "api/v0/schemas/controlpoints.schema.json",
+   "paths": {
+    "willamette": "data/forecast/controlpoints.json",
+    "rogue": "data/rogue/forecast/controlpoints.json"
+   },
+   "refresh": "~15 min (when an issuance changes)"
+  },
+  {
+   "id": "wetdry",
+   "description": "Wet or dry year: water-year-to-date precipitation, runoff, snowpack and NRCS forecast vs normal",
+   "schema": "api/v0/schemas/wetdry.schema.json",
+   "paths": {
+    "willamette": "data/wetdry/latest.json",
+    "rogue": "data/rogue/wetdry/latest.json"
+   },
+   "refresh": "daily"
+  },
+  {
+   "id": "models",
+   "description": "Basin rain forecast from six weather models, hourly and in 6-h blocks",
+   "schema": "api/v0/schemas/models.schema.json",
+   "paths": {
+    "willamette": "data/weather/models.json",
+    "rogue": "data/rogue/weather/models.json"
+   },
+   "refresh": "every 6 h"
+  },
+  {
+   "id": "schedule",
+   "description": "Suggested release schedule (a simulation from public data, not USACE operations)",
+   "schema": "api/v0/schemas/schedule.schema.json",
+   "paths": {
+    "willamette": "data/schedule/latest.json"
+   },
+   "refresh": "daily 00:00 Pacific, checked at noon"
+  },
+  {
+   "id": "routing",
+   "description": "Fitted travel times per river reach",
+   "schema": "api/v0/schemas/routing.schema.json",
+   "paths": {
+    "willamette": "data/routing/params.json"
+   },
+   "refresh": "on refit"
+  }
+ ]
+}

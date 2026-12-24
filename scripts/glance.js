@@ -15,6 +15,7 @@
  *   schedule   today's (Pacific) issued release changes [{ code, from, to (cfs), at (ISO) }]
  *   nws        active NWS alerts for the basin (js/hazards.js): every wind product and every warning, most severe then
  *              newest first, ≤ 6: [{ event, severity, areas (zone / county names in the basin), until (ISO), url }]
+ *   provenance { version: 'v0', schema, generator, sources[] } and disclaimer (text): the v0 data contract (docs/api.md)
  *   wetdry     wet or dry year so far (data/wetdry/latest.json, js/wetdry.js), basin-wide: { verdict (dry | below normal |
  *              normal | wet), pct (% of normal), precipPct, runoffPct, swePct (null early in the season), wsfPct (Jan–Jun),
  *              through (YYYY-MM-DD), subs: { MF | CF | MCK | LT | SAN: { verdict, pct } } }; null when the file is missing
@@ -112,7 +113,8 @@ function build(o) {
   const today = pacDay(o.now), schedule = [];
   ((o.sched && o.sched.projects) || []).forEach((p) => (p.changes || []).forEach((c) => { if (pacDay(c.from) === today) schedule.push({ code: p.code, from: r0(c.q0), to: r0(c.q1), at: iso(c.from) }); }));
   schedule.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, rainAt: kr.rainAt, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws, o.areaRe), wetdry: wetdryBrief(o.wetdry) };
+  return { generated: now, newest: times.length ? iso(Math.max.apply(null, times)) : null, dams, gauges, rain, rainAt: kr.rainAt, alerts: { active: activeCount(o.state), latest }, schedule, nws: nwsList(o.nws, o.areaRe), wetdry: wetdryBrief(o.wetdry),
+    provenance: provenance(o.generator), disclaimer: DISCLAIMER };
 }
 // This run's rain block, or (when it is empty: the weather fetch failed) the previous file's, with the time it is from:
 // { rain, rainAt }. A fresh block is stamped with the run's hour, so the file does not change every run for it. Pure.
@@ -121,6 +123,10 @@ function keepRain(fresh, prev, now) {
   if (prev && prev.rain && Object.keys(prev.rain).length) return { rain: prev.rain, rainAt: prev.rainAt || prev.generated || null };
   return { rain: {}, rainAt: null };
 }
+// v0 data contract (docs/api.md, api/v0/schemas/glance.schema.json): where the numbers come from, and that they are not official.
+const DISCLAIMER = 'Provisional data from USACE, USGS, NWS, NRCS and Open-Meteo, compiled automatically; not an official agency product, not affiliated with any agency. Check official sources before acting.';
+const SOURCES = ['USACE CWMS Data API (reservoirs)', 'USGS Water Data (river gauges)', 'NWS NWPS (flood thresholds) and api.weather.gov (alerts)', 'Open-Meteo (rain forecast, CC BY 4.0)', 'NRCS AWDB (snowpack, water supply forecast)'];
+function provenance(generator) { return { version: 'v0', schema: 'api/v0/schemas/glance.schema.json', generator: generator || 'scripts/glance.js', sources: SOURCES }; }
 // data/wetdry/latest.json -> the compact basin-wide verdict for the widget. Pure.
 function wetdryBrief(w) {
   if (!w || !w.basin) return null;
@@ -136,4 +142,4 @@ function same(a, b) {
   return JSON.stringify(x) === JSON.stringify(y);
 }
 
-module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList, wetdryBrief, keepRain };
+module.exports = { IN_STALE_H, EXTRA, GAUGE_ORDER, build, same, activeCount, nwsList, wetdryBrief, keepRain, provenance, DISCLAIMER };

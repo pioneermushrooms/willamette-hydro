@@ -3162,7 +3162,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   if (fs.existsSync(path.join(RD, 'glance.json'))) {
     const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
     const wd = JSON.parse(fs.readFileSync(path.join(RD, 'wetdry', 'latest.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'rivers.json'), 'utf8')), bs = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'basin.json'), 'utf8'));
-    check(Object.keys(g).filter((k) => k !== 'rainAt').join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && Object.keys(g.rain).length === 3 && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
+    check(Object.keys(g).filter((k) => ['rainAt', 'provenance', 'disclaimer'].indexOf(k) < 0).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && Object.keys(g.rain).length === 3 && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
       Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
       Object.keys(c.points).length === 9 && c.points['14361500'].thresholds && c.points['14361500'].thresholds.minor.stage === 20 && wd.subs.map((x) => x.code).join() === 'UPR,APP,MID' && wd.basin.name === 'Rogue above Grants Pass' &&
       bs.features[0].geometry.coordinates[0].length > 50,
@@ -3247,6 +3247,42 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'glance rain: a failed weather fetch keeps the previous file\'s rain block with its own time (rainAt), never an empty one; a fresh block is stamped with the run\'s hour; the Rogue glance retries once after 20 s first');
 }
 
+// ---- v0 data contracts (docs/api.md, api/v0/index.json, api/v0/schemas/, js/schema.js) ----
+{
+  const V = require('./js/schema.js'), rdj = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+  const idx = rdj('api/v0/index.json'), doc = fs.readFileSync(path.join(__dirname, 'docs', 'api.md'), 'utf8'), bad = [];
+  idx.endpoints.forEach((e) => {
+    const sc = rdj(e.schema);
+    if (!/^https:\/\/json-schema\.org\/draft\/2020-12\/schema$/.test(sc.$schema) || sc.$id.indexOf(e.schema) < 0) bad.push(e.id + ': schema header');
+    Object.keys(e.paths).forEach((b) => {
+      const f = e.paths[b];
+      if (!fs.existsSync(path.join(__dirname, f))) { bad.push(f + ' missing'); return; }
+      const err = V.validate(sc, rdj(f));
+      if (err.length) bad.push(f + ': ' + err.slice(0, 3).join('; '));
+    });
+    if (doc.indexOf('`' + e.paths.willamette + '`') < 0) bad.push(e.id + ' not in docs/api.md');
+  });
+  check(idx.version === 'v0' && idx.endpoints.map((e) => e.id).join() === 'glance,controlpoints,wetdry,models,schedule,routing' && idx.basins.join() === 'willamette,rogue' && /not an official/.test(idx.disclaimer) && !bad.length,
+    'data contracts: api/v0/index.json lists 6 public files (both basins where they exist), each with a JSON Schema; every committed file validates and is in docs/api.md' + (bad.length ? ' — ' + bad.slice(0, 4).join(' | ') : ''));
+  const gs = rdj('api/v0/schemas/glance.schema.json'), g0 = rdj('data/glance.json');
+  const broken = JSON.parse(JSON.stringify(g0)); broken.dams[0].pool = 'high'; delete broken.gauges; broken.alerts.active = -1;
+  const e1 = V.validate(gs, broken), anyOf = V.validate({ anyOf: [{ type: 'null' }, { type: 'object', required: ['a'] }] }, { b: 1 });
+  check(e1.some((m) => /dams\[0\]\.pool: expected number\|null, got string/.test(m)) && e1.some((m) => /missing gauges/.test(m)) && e1.some((m) => /alerts\.active: -1 < 0/.test(m)) &&
+    anyOf.length === 1 && V.validate({ type: 'integer' }, 2.5).length === 1 && V.validate({ type: 'number' }, 3).length === 0 && V.validate({ $defs: { x: { enum: [1] } }, $ref: '#/$defs/x' }, 2).length === 1 &&
+    V.validate({ type: 'string', pattern: '^a' }, 'ba').length === 1 && V.validate({ type: 'array', items: { type: 'string' } }, ['a', 1]).length === 1,
+    'data contracts: the validator reports wrong types, missing keys, ranges, enums, patterns, items, anyOf and $ref');
+  // The builders' own output carries provenance + disclaimer and validates (Willamette build in a minimal run).
+  const G = require('./scripts/glance.js'), D = require('./js/data.js');
+  const gb = G.build({ now: Date.UTC(2026, 11, 24, 12), projects: D.projects, stations: D.stations, inputs: {}, usgs: {}, thresholds: {}, flowrange: null, targets: {}, muted: {}, basins: {}, basinRain: () => null, state: {}, sent: [], prev: null, sched: null });
+  const bg = fs.readFileSync(path.join(__dirname, 'scripts', 'basin-glance.js'), 'utf8');
+  check(V.validate(gs, gb).length === 0 && gb.provenance.version === 'v0' && gb.provenance.schema === 'api/v0/schemas/glance.schema.json' && gb.provenance.sources.length >= 4 && gb.disclaimer === G.DISCLAIMER &&
+    /not an official agency product/.test(gb.disclaimer) && /generator: 'scripts\/basin-glance\.js --basin ' \+ id/.test(bg),
+    'data contracts: glance.json from both writers carries provenance (v0, schema, generator, sources) and the disclaimer, and validates against its schema');
+  const rep = fs.readFileSync(path.join(__dirname, 'docs', 'reports', 'cwms-offices-2026-12.md'), 'utf8');
+  check(/32 of 34 offices/.test(rep) && /NWDM/.test(rep) && /Lost Creek \(LOS\)/.test(rep) && /Catalog extents are unreliable/.test(rep),
+    'CWMS offices probe (2026-12-23) saved: which offices serve live public values, catalog caveats, the Rogue details');
+}
+
 // ---- Wet or dry year (js/wetdry.js, scripts/wetdry.js -> data/wetdry/latest.json) ----
 {
   const WD = require('./js/wetdry.js'), W = require('./js/weather.js'), H = require('./js/data.js'), G = require('./scripts/glance.js');
@@ -3315,7 +3351,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     prev: { alerts: { latest: [{ title: 'Cougar · inflow surge', at: '2026-12-16T17:00:00.000Z' }] } }, sched });
   const size = JSON.stringify(g).length, d0 = g.dams.find((x) => x.code === 'HCR'), hb = g.gauges.find((x) => x.id === '14166000'), sl = g.gauges.find((x) => x.id === '14191000');
   const keys = (o) => Object.keys(o).join();
-  check(keys(g) === 'generated,newest,dams,gauges,rain,rainAt,alerts,schedule,nws,wetdry' && g.rainAt === new Date(Math.floor(now / 3600e3) * 3600e3).toISOString() && g.wetdry === null && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
+  check(keys(g) === 'generated,newest,dams,gauges,rain,rainAt,alerts,schedule,nws,wetdry,provenance,disclaimer' && g.provenance.generator === 'scripts/glance.js' && g.rainAt === new Date(Math.floor(now / 3600e3) * 3600e3).toISOString() && g.wetdry === null && Array.isArray(g.nws) && g.gauges.map((x) => x.id).join() === G.GAUGE_ORDER.join() && g.dams.length === 13 && keys(d0) === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && d0.inflowSrc === 'usace' && d0.ftHr === 0 && g.dams.find((x) => x.code === 'LOP').ftHr === -0.12 && g.dams.find((x) => x.code === 'CGR').ftHr === null &&
     g.dams.map((x) => x.code).join() === H.projects.map((p) => p.code).join() && d0.pool > 1500 && d0.target === 1495 && Math.abs(d0.vsTarget - (d0.pool - 1495)) < 0.011 && d0.net === 200 && d0.netTypical > 0 && g.dams.filter((x) => x.muted).map((x) => x.code).sort().join() === 'BCL,DET,FOS,GPR' &&
     g.gauges.length >= 11 && keys(hb) === 'id,name,cfs,stageFt,level,t' && hb.level === 'action' && sl.level === 'none' && g.gauges.find((x) => x.id === '14174000').level === 'p99' &&
     Object.keys(g.rain).length === 6 && g.rain.McKenzie.next24 === 0.8 && g.alerts.active === 2 && g.alerts.latest.map((x) => x.title).join() === 'Lookout Point · release up,Cougar · inflow surge' &&
