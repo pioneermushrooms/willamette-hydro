@@ -74,7 +74,7 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 - [ ] Santiam modeling, remaining (BCL/FOS drift fixed, merged): DET release MAE still 658 cfs (3,445 in Dec: persistence inflow cannot see storms); DET's simulated pool runs ~10 ft below the actual pool in summer (draws for Salem) — (area: schedule)
 - [ ] Backtest "min met" for DEX/BCL/FOS always uses the BiOp high level; score against the level in force (storage ≥ 90% of rule) instead — (area: schedule)
 - [ ] Gaps in the CWMS record are at the source (probe 2026-12-03): no rows for any series 2026-06-12 21:00 → 06-14 09:00 and 06-15 07:00 → 06-16 18:00 UTC; computed inflow null 09-04 13:00 → 09-06 07:00; DOR outflow missing 11-04 → 11-09 (USGS 14155500 covers it); FRN outflow missing 09-25 → 10-01 (USGS 14169000 lacks those days too). The schedule inputs could fill CWMS outflow gaps from the below-dam USGS gage — (area: schedule)
-- [ ] Confirm the 00:00 / 12:00 Pacific schedule runs keep landing on main — (area: data)
+- [ ] Confirm the 00:00 / 12:00 Pacific schedule runs keep landing on the data branch — (area: data)
 - [ ] Cloud environment that allows cwms-data.usace.army.mil and api.waterdata.usgs.gov, so sessions can test live APIs without the probe workflow (owner approves from the app) — (area: coordinator)
 - [ ] Project permissions in .claude/settings.json (owner to add) — (area: coordinator)
 - [ ] Ramping (`claude/schedule-ramps`): the published limits raise the backtest release MAE in flood months (Dec: DET 3,432 → 4,636 cfs, GPR 752 → 1,995) — the faster flood-season rates let the plan chase persistence inflow; forecasts in the backtest, or a flood-season planning cap, would help — (area: schedule)
