@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- [ ] Optional real-model regression probe for the chat Worker — run only with the owner's OK, by hand, when OPENAI_MODEL or the prompt / loop changes: a throwaway workflow_dispatch workflow runs worker/src/llm.js chatTurn with the OPENAI_API_KEY secret on ~10 basic questions (first: "at this rate when will DOR reach the rule curve", same for LOP), logs per question finish_reason, reasoning / completion tokens, tools, tool errors and the reply (never the key), then is deleted. Context: 2026-12-24 failures were reasoning models spending the 900-token budget (empty → shown as refusal) and prose answers without tools; fixed in 58bd505 (effort low, 2500 tokens, length retry, forced-tool retry, reason codes in the logs) (area: coordinator / data)
 - Rain card 16 days (`claude/ui-rain-16d`, needs `claude/data-rain-16d`): split time axis (next 72 h a third of the width), hatched lower-confidence tail after day 7 / ECMWF end, thinned day labels.
 - Calculator current flow (`claude/ui-calc-flow`): a site change fills Current flow with the new site's outflow; the rest stays cleared.
 - Dock calculator fixes (`claude/ui-calc-fixes`): one row per physical structure (CGR / BLU duplicate RO ratings collapsed, per-gate first); a new site clears all numbers and closes the tables; the book refreshes instead of collapsing.
