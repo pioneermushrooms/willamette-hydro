@@ -4589,6 +4589,20 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'assistant: replies are escaped text with bold / code / bullets only (no HTML, no links from the model); refused answers muted, tools used and data time noted; history sent as the last 10 turns, user turns cut to 500 characters, with the basin, the page, the session from the last reply and a Turnstile token; the Worker\'s error codes: verify again (once), passcode, try later, resting until tomorrow, switched off, offline; "not connected yet" without an endpoint; three fish with bob, tail flick and blink (still under reduced motion), each copy with its own clip id (a clip in the hidden panel left the round window square); no box around the dock buttons (fish 72 px), the focus ring for keyboard focus only; the Turnstile box only while it needs the person (gone after its "Success!"); calculator: current gate height ÷ current flow × desired flow, live, kept in localStorage, Esc / ✕ closes; hidden on #/glance');
 }
 
+// ---- Dock calculator: Site (fills Current flow) and the rating-table gate openings for Desired flow ----
+{
+  const A = require('./js/assistant.js'), Rt = require('./js/ratings.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const rt = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'ref', 'ratings', 'LOP-RegulatingOutlets.Opening_Elev-Forebay_Flow.Standard.CENWP.json'), 'utf8')).data;
+  const j = 9, i = 2, op = rt.others[j], E = rt.curves[j].xs[i], q1 = rt.curves[j].ys[i], gi = Rt.gateInfo('ro', 'LOP'), n = gi.total ? 1 : Math.max(1, gi.n || 1);
+  const defs = A.gateDefs(Rt, 'LOP'), rts = {}; defs.forEach((d) => { rts[d.id] = d.key === 'ro' ? rt : null; });
+  const L = A.gateLines(Rt, rts, 'LOP', E, q1 * n), ro = L.filter((x) => x.key === 'ro')[0], sp = L.filter((x) => x.key === 'spillwayGated')[0];
+  const big = A.gateLines(Rt, rts, 'LOP', E, 1e7).filter((x) => x.key === 'ro')[0], nop = A.gateLines(Rt, rts, 'LOP', null, 500).filter((x) => x.key === 'ro')[0];
+  check(defs.length === 2 && defs.every((d) => d.key !== 'spillway') && ro && ro.text === op.toFixed(2) + ' ft' + (n > 1 ? ' ×' + n : '') && ro.label === 'RO' && sp && sp.text === 'no rating' &&
+    big.text === '> max' && nop.text === 'no pool' && A.gateLines(Rt, rts, 'LOP', rt.curves[0].xs[0] - 50, 100).filter((x) => x.key === 'ro')[0].text === '< min' && A.gateLines(Rt, {}, 'LOP', E, 100)[0].text === '…' && A.gateDefs(Rt, 'LOS').length === 0 &&
+    /'<label>Site<select data-c="site"><\/select><\/label>'/.test(src) && /aria-label="Rating table" title="Rating table"/.test(src) && /save\('localStorage', CALC, \{ site: code,/.test(src) && /fillFlow\(\); calcNow\(\);/.test(src),
+    'calculator: Site lists the board\'s dams and fills Current flow with the latest outflow (kept); the book shows each gated structure\'s rating-table opening for Desired flow at the current pool (a published table value round-trips: LOP ROs ' + op + ' ft at ' + E + ' ft = ' + q1 + ' cfs a gate), "> max" past the table, "< min" with the pool below it, "no rating" without one, "no pool" without a pool reading');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
