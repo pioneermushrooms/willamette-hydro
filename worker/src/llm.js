@@ -6,6 +6,7 @@
 import { openaiTools, checkArgs, compact, dataTime, runTool } from './tools.js';
 import { systemPrompt, OFF_TOPIC, REFUSAL } from './prompt.js';
 import { sanitizeReply } from './security.js';
+import { isReasoningModel } from './config.js';
 
 export class UpstreamError extends Error {}
 
@@ -46,19 +47,29 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
     .concat(history.map((h) => ({ role: h.role, content: h.content })))
     .concat([{ role: 'user', content: message }]);
   const tools = openaiTools(), used = [], sources = [], times = [];
-  let calls = 0, tokens = 0, final = null;
+  let calls = 0, tokens = 0, final = null, lastFinish = null, retried = false, toolErrors = 0;
   const ctx = deps.toolContext();
 
   for (let round = 0; round <= cfg.MAX_TOOL_CALLS && final == null; round++) {
     const budgetLeft = cfg.MAX_TOOL_CALLS - calls;
     const body = { model: cfg.OPENAI_MODEL, messages: messages, tools: tools, tool_choice: budgetLeft > 0 ? 'auto' : 'none', max_completion_tokens: cfg.MAX_OUTPUT_TOKENS, user: deps.userTag || undefined };
     if (budgetLeft > 0) body.parallel_tool_calls = true;
-    if (cfg.OPENAI_REASONING_EFFORT) body.reasoning_effort = cfg.OPENAI_REASONING_EFFORT;
-    const j = await complete(deps, cfg, apiKey, body);
+    if (cfg.OPENAI_REASONING_EFFORT && cfg.OPENAI_REASONING_EFFORT !== 'none' && isReasoningModel(cfg.OPENAI_MODEL)) body.reasoning_effort = cfg.OPENAI_REASONING_EFFORT;
+    let j = await complete(deps, cfg, apiKey, body);
     tokens += (j.usage && j.usage.total_tokens) || 0;
-    const m = j.choices && j.choices[0] && j.choices[0].message;
+    let ch = j.choices && j.choices[0], m = ch && ch.message;
     if (!m) throw new UpstreamError('empty model reply');
-    const tc = (m.tool_calls || []).filter((c) => c && c.type === 'function' && c.function);
+    let tc = (m.tool_calls || []).filter((c) => c && c.type === 'function' && c.function);
+    // Stopped at the token limit with nothing usable (a reasoning model thinking too long): one retry with more room.
+    if (ch.finish_reason === 'length' && !tc.length && !(m.content || '').trim()) {
+      retried = true;
+      j = await complete(deps, cfg, apiKey, Object.assign({}, body, { max_completion_tokens: Math.max(cfg.RETRY_OUTPUT_TOKENS, cfg.MAX_OUTPUT_TOKENS) }));
+      tokens += (j.usage && j.usage.total_tokens) || 0;
+      ch = j.choices && j.choices[0]; m = ch && ch.message;
+      if (!m) throw new UpstreamError('empty model reply');
+      tc = (m.tool_calls || []).filter((c) => c && c.type === 'function' && c.function);
+    }
+    lastFinish = ch.finish_reason || null;
     if (!tc.length || budgetLeft <= 0) { final = m.content || ''; break; }
     messages.push({ role: 'assistant', content: m.content || null, tool_calls: tc });
     for (const c of tc) {
@@ -75,19 +86,25 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
             (r.sources || []).forEach((s) => { if (s.url && !sources.some((x) => x.url === s.url)) sources.push({ what: s.what, label: s.what, url: s.url }); });
             const t = dataTime(r); if (t) times.push(t);
             content = compact(r, 6000);
-          } catch (e) { content = JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }); }
+          } catch (e) { toolErrors++; content = JSON.stringify({ error: String(e && e.message || e).slice(0, 300) }); }
         }
       }
       messages.push({ role: 'tool', tool_call_id: c.id, content: content });
     }
   }
 
-  let reply = String(final || '').trim(), refused = false;
-  if (!reply && used.length) reply = 'I could not finish that answer within the tool limit for one question; please ask something narrower (one dam or one gauge).';
-  else if (!reply || reply.indexOf(OFF_TOPIC) >= 0) { reply = REFUSAL; refused = true; }
-  else if (!used.length && reply.length > cfg.NO_TOOL_REPLY_CHARS) { reply = REFUSAL; refused = true; }   // long answers must rest on tool data
+  // reason (for the logs, never content): why the reply is not a normal answer, or null.
+  let reply = String(final || '').trim(), refused = false, reason = null;
+  if (reply.indexOf(OFF_TOPIC) >= 0) { reply = REFUSAL; refused = true; reason = 'off_topic'; }
+  else if (!reply) {
+    // An empty answer is a failure to finish, never an off-topic refusal.
+    reason = lastFinish === 'length' ? 'length' : calls >= cfg.MAX_TOOL_CALLS ? 'tool_budget' : 'empty';
+    reply = reason === 'tool_budget' ? 'I could not finish that answer within the tool limit for one question; please ask something narrower (one dam or one gauge).'
+      : 'Sorry, I could not finish that answer just now. Please try again, or ask about one dam or one gauge at a time.';
+  }
+  else if (!used.length && reply.length > cfg.NO_TOOL_REPLY_CHARS) { reply = REFUSAL; refused = true; reason = 'no_tool_long'; }   // long answers must rest on tool data
   return {
     reply: sanitizeReply(reply, cfg.MAX_REPLY_CHARS), refused: refused, tools: used, sources: sources.slice(0, 8),
-    asOf: times.length ? times.sort().slice(-1)[0] : null, tokens: tokens, calls: calls
+    asOf: times.length ? times.sort().slice(-1)[0] : null, tokens: tokens, calls: calls, reason: reason, finish: lastFinish, retried: retried, toolErrors: toolErrors
   };
 }

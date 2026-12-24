@@ -92,16 +92,16 @@ sends no allowed Origin. That's expected.
 |---|---|---|
 | `CHAT_ENABLED` | `true` | Kill switch: `false` turns the assistant off at once (503) |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | Any current small model with function calling; check the OpenAI models page |
-| `OPENAI_REASONING_EFFORT` | (unset) | `low` / `minimal` for reasoning models, to keep answers fast and cheap |
+| `OPENAI_REASONING_EFFORT` | `low` | Sent only to reasoning models (gpt-5*, o*); `none` never sends it. The API default (medium) can spend the whole output budget thinking and return no text |
 | `ALLOWED_ORIGINS` | site + localhost:8765 | Comma-separated origins allowed to call the Worker |
 | `TURNSTILE_SITE_KEY` | (empty) | Public Turnstile key. Turnstile is enforced whenever `TURNSTILE_SECRET` is set |
 | `MODERATION` | `off` | `on`: an OpenAI moderation call before each message |
 | `GLOBAL_DAILY_REQUESTS` / `GLOBAL_DAILY_TOKENS` | 400 / 800000 | Whole-site daily caps (UTC day) |
 | `LIMIT_SESSION_WINDOW` / `LIMIT_SESSION_DAY` | 10 / 50 | Per chat session, per 10 min / per day |
 | `LIMIT_IP_WINDOW` / `LIMIT_IP_DAY` | 15 / 80 | Per IP address |
-| `MAX_INPUT_CHARS`, `MAX_HISTORY_TURNS`, `MAX_OUTPUT_TOKENS`, `MAX_TOOL_CALLS` | 500, 6, 900, 4 | Per message |
+| `MAX_INPUT_CHARS`, `MAX_HISTORY_TURNS`, `MAX_OUTPUT_TOKENS`, `MAX_TOOL_CALLS` | 500, 6, 2500, 4 | Per message. The output budget includes reasoning tokens. A call that stops at the limit with no text is retried once at `RETRY_OUTPUT_TOKENS` (4000) |
 
-Rough cost: a typical question uses 2 model calls and about 4–8k tokens. With a small model that is a fraction of a
+Rough cost: a typical question uses 2 model calls and about 6–15k tokens, including reasoning. With a small model that is a fraction of a
 cent, so the default caps bound a bad day to well under a dollar. Check your model's price.
 
 ## Local development

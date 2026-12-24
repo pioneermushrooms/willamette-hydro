@@ -7,13 +7,15 @@ export const DEFAULTS = {
   ALLOWED_ORIGINS: 'https://pioneermushrooms.github.io,http://localhost:8765,http://127.0.0.1:8765',
   OPENAI_MODEL: 'gpt-5.4-mini',               // a current small model; check https://platform.openai.com/docs/models
   OPENAI_BASE: 'https://api.openai.com/v1',
-  OPENAI_REASONING_EFFORT: '',                // e.g. "low" for reasoning models; empty = not sent
+  OPENAI_REASONING_EFFORT: 'low',             // reasoning models (gpt-5*, o*) only; "none" = never sent. Medium (the API
+                                              // default) can spend the whole token budget thinking and return no text
   MODERATION: 'off',                          // "on": a moderation call on each message (omni-moderation-latest)
   TURNSTILE_SITE_KEY: '',                     // public; the client renders the widget with it
   MAX_INPUT_CHARS: 500,
   MAX_HISTORY_TURNS: 6,                       // messages of history kept (user + assistant)
   MAX_HISTORY_CHARS: 1200,                    // per history message
-  MAX_OUTPUT_TOKENS: 900,                     // per model call (includes reasoning tokens on reasoning models)
+  MAX_OUTPUT_TOKENS: 2500,                    // per model call; INCLUDES reasoning tokens on reasoning models
+  RETRY_OUTPUT_TOKENS: 4000,                  // one retry when a call stops at the limit with no text (finish_reason length)
   MAX_TOOL_CALLS: 4,                          // tool calls per user message
   MAX_REPLY_CHARS: 2500,
   NO_TOOL_REPLY_CHARS: 400,                   // an answer without any tool call must be short (greeting, clarification)
@@ -28,6 +30,9 @@ export const DEFAULTS = {
 };
 
 const NUMERIC = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'number');
+
+// Models that take reasoning_effort (others reject the parameter).
+export function isReasoningModel(m) { return /^(gpt-5|o\d)/i.test(String(m || '')); }
 
 export function config(env) {
   const c = {};
