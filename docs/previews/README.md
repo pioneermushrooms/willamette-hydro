@@ -1062,3 +1062,7 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **No flicker:** the map and the rain chart are rewritten only when their content changed. Over three 60 s refreshes: 11 → 0 rewrites each, so a hover or pinned tooltip stays put.
 
 ![before](overview-top-before-desktop.png) ![after](overview-top-after-desktop.png) ![before 1100 px](overview-top-before-1100.png) ![after 1100 px](overview-top-after-1100.png) ![chip open](overview-top-chip-open-desktop.png) ![before phone](overview-top-before-phone.png) ![after phone](overview-top-after-phone.png)
+## Calculator: Site + rating table (claude/ui-calc-site)
+- **Site** (top of the calculator): the board's dams in board order (the Rogue's on ?basin=rogue). Choosing one fills Current flow with its latest outflow; it stays editable, and the choice is remembered.
+- **Book button** ("Rating table"): under Required gate height, one line per gated structure with the opening the CWMS 2-D rating (Opening, Elev-Forebay; Flow) gives for Desired flow at the current pool, per gate when several open together ("RO 1.60 ft ×4"). Shows "> max" / "< min" outside the table and "no rating" where none is published.
+![calculator desktop](assistant-calc-desktop.png) ![calculator phone](assistant-calc-phone.png)

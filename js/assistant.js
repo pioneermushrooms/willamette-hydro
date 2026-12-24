@@ -38,6 +38,26 @@
     return a / b * c;
   }
   // The request body: the last KEEP turns, each user turn cut to MAX characters.
+  // Gate openings from the 2-D rating tables (CWMS Opening,Elev-Forebay;Flow; js/ratings.js) for flow q at pool E:
+  // one line per gated structure of the dam -> [{ key, label, text, n }]. rts: { ratingId: rating data | null }.
+  var SHORT = { spillwayGated: 'Spillway', ro: 'RO', roUpper: 'Upper RO', roBlu1: 'RO, 1 gate', roBlu2: 'ROs, both', roCgr: 'RO', ro1: 'RO, 1 gate', ro2: 'ROs, both', sluice: 'Sluice' };
+  function gateDefs(Rt, code) { return Rt ? Rt.cwmsDefs('outlet', code).filter(function (d) { return d.key !== 'spillway'; }) : []; }
+  function gateLines(Rt, rts, code, E, q) {
+    return gateDefs(Rt, code).map(function (d) {
+      var rt = rts[d.id], gi = Rt.gateInfo(d.key, code), n = gi.total ? 1 : Math.max(1, gi.n || 1), lab = SHORT[d.key] || d.label, text;
+      if (rt === undefined) text = '…';
+      else if (!rt || rt.kind !== '2d') text = 'no rating';
+      else if (E == null || !isFinite(E)) text = 'no pool';
+      else if (q == null || !isFinite(q) || q < 0) text = q < 0 ? '< min' : '—';
+      else {
+        var r = Rt.gateCalc(rt, E, n, 'flow', q, gi.total);
+        var lo = Math.min.apply(null, rt.curves.map(function (c) { return c.xs[0]; }));   // the pool below every curve: below the table
+        text = r.out === 'above' ? '> max' : r.out === 'no-curve' ? (E < lo ? '< min' : '> max') : r.opening == null ? '—' : (Math.round(r.opening * 100) / 100).toFixed(2) + ' ' + (d.ou || 'ft') + (n > 1 ? ' ×' + n : '');
+      }
+      return { key: d.key, id: d.id, label: lab, text: text, n: n };
+    });
+  }
+
   // The request body (the explore session's Worker, worker/README.md "API"): the last KEEP turns (user turns cut to MAX
   // characters, the last one the user's), the basin, the page, the Turnstile token and the session from the last reply.
   function body(history, basin, page, token, session) {
@@ -103,10 +123,11 @@
       '<path d="M41.6 42.6 Q40.2 43.6 38.7 43" fill="none" stroke="#5c3329" stroke-width="0.9" stroke-linecap="round"/></g></g>' +
       '<rect x="3" y="3" width="50" height="50" rx="9" fill="none" stroke="#3e474c" stroke-width="2"/></svg>'
   };
+  var BOOK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5Q4 4 5.5 4H11v15H5.5Q4 19 4 17.5Z M20 5.5Q20 4 18.5 4H13v15h5.5q1.5 0 1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 8h2.5M6.5 11h2.5M15 8h2.5M15 11h2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { gateLines: gateLines, gateDefs: gateDefs, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -126,10 +147,11 @@
     var dock = el('<div class="as-dock" id="as-dock"><button type="button" class="as-calc-btn" data-as="calc" aria-label="Gate height calculator" title="Gate height calculator">' + CALC_ICON + '</button>' +
       '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '</button></div>');
     var calc = el('<div class="as-pop as-calc" id="as-calc" role="dialog" aria-label="Gate height calculator" hidden><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button>' +
+      '<label>Site<select data-c="site"></select></label>' +
       '<label>Current gate height<input type="number" inputmode="decimal" step="any" data-c="h"></label>' +
       '<label>Current flow<input type="number" inputmode="decimal" step="any" data-c="q"></label>' +
       '<label>Desired flow<input type="number" inputmode="decimal" step="any" data-c="qd"></label>' +
-      '<div class="as-out"><span>Required gate height</span><b class="mono" data-c="out">—</b></div></div>');
+      '<div class="as-out"><span>Required gate height</span><div class="as-outv"><b class="mono" data-c="out">—</b><button type="button" class="as-book" data-c="book" aria-label="Rating table" title="Rating table" aria-pressed="false">' + BOOK_ICON + '</button></div><div class="as-rt mono" data-c="rt" hidden></div></div></div>');
     var chat = el('<div class="as-pop as-chat" id="as-chat" role="dialog" aria-label="Assistant" hidden><div class="as-head"><span class="as-mini">' + avatar() + '</span><b>Ask about flows, pools, rain</b><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button></div>' +
       '<div class="as-msgs" aria-live="polite"></div><div class="as-chips"></div><div class="as-ts"></div>' +
       '<form class="as-form"><textarea rows="1" maxlength="' + MAX + '" placeholder="Ask a question…" aria-label="Your question"></textarea><button type="submit" aria-label="Send">➤</button></form>' +
@@ -141,6 +163,13 @@
     // calculator: live, remembered
     var v = load('localStorage', CALC, {});
     Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { var k = i.getAttribute('data-c'); if (v[k] != null) i.value = v[k]; i.addEventListener('input', calcNow); });
+    // Site: the board's dams (this basin); choosing one fills Current flow with its latest outflow (still editable)
+    var sel = calc.querySelector('[data-c="site"]'), prj = H && H.boardProjects ? H.boardProjects() : (H && H.projects) || [];
+    sel.innerHTML = '<option value="">—</option>' + prj.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
+    if (v.site && prj.some(function (p) { return p.code === v.site; })) sel.value = v.site;
+    sel.addEventListener('change', function () { fillFlow(); calcNow(); });
+    calc.querySelector('[data-c="book"]').addEventListener('click', function () { st.book = !st.book; this.setAttribute('aria-pressed', String(st.book)); calcNow(); });
+    doc.addEventListener('hydro:data', function () { if (st.open === 'calc' && st.book) calcNow(); });
     calcNow();
     // chat
     st.hist = load('sessionStorage', HIST, []);
@@ -151,11 +180,40 @@
     chat.querySelector('.as-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-chip]'); if (c) send(c.getAttribute('data-chip')); });
     paint();
   }
+  function liveOf(code) {
+    var p = (H.projects || []).filter(function (x) { return x.code === code; })[0], d = p && H.live && H.live.snap && H.live.snap.projects[p.id];
+    var pool = d && H.latest ? H.latest(d.elev || d.lake) : null, out = d && H.latest ? H.latest(d.out) : null;
+    return { p: p, pool: pool ? pool.v : null, out: out ? out.v : null };
+  }
+  function fillFlow() {
+    var p = doc.getElementById('as-calc'), code = p.querySelector('[data-c="site"]').value, L = code ? liveOf(code) : null;
+    if (L && L.out != null) p.querySelector('[data-c="q"]').value = Math.round(L.out);
+  }
+  // the rating tables for the chosen dam, loaded once each (js/ratings.js: CWMS, else the copy in data/ref)
+  var rts = {};
+  function loadRatings(code) {
+    var Rt = H && H.ratings; if (!Rt) return;
+    gateDefs(Rt, code).forEach(function (d) {
+      if (rts[d.id] !== undefined || rts[d.id + ':busy']) return;
+      rts[d.id + ':busy'] = true;
+      Rt.load(Object.assign({ source: 'cwms' }, d)).then(function (e) { rts[d.id] = e && e.data ? e.data : null; calcNow(); }, function () { rts[d.id] = null; calcNow(); });
+    });
+  }
   function calcNow() {
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; };
     var r = gate(get('h'), get('q'), get('qd'));
     p.querySelector('[data-c="out"]').textContent = r == null ? '—' : (Math.round(r * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
-    save('localStorage', CALC, { h: get('h'), q: get('q'), qd: get('qd') });
+    var box = p.querySelector('[data-c="rt"]'), code = get('site');
+    box.hidden = !st.book;
+    if (st.book) {
+      if (!code) box.textContent = 'pick a site';
+      else {
+        loadRatings(code);
+        var L = liveOf(code), qd = parseFloat(get('qd')), lines = gateLines(H.ratings, rts, code, L.pool, isFinite(qd) ? qd : null);
+        box.innerHTML = lines.length ? lines.map(function (l) { return '<div title="' + esc(l.n > 1 ? 'each of ' + l.n + ' gates' : '') + '"><span>' + esc(l.label) + '</span> <b>' + esc(l.text) + '</b></div>'; }).join('') : '<div>no rating</div>';
+      }
+    }
+    save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd') });
   }
   function toggle(which) {
     var next = which && which !== 'close' && st.open !== which ? which : null;
