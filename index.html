@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Willamette">
-  <link rel="stylesheet" href="css/style.css?v=c3f9f4c4f9">
+  <link rel="stylesheet" href="css/style.css?v=512711098f">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -46,6 +46,7 @@
       <a href="#/overview" data-route="overview">Overview</a>
       <a href="#/compare" data-route="compare">Compare</a>
       <a href="#/weather" data-route="weather">Weather</a>
+      <a href="#/forecasts" data-route="forecasts" title="How the forecasts changed, and what happened">Forecasts</a>
       <a href="#/tools" data-route="tools">Tools</a>
       <a href="#/schedule" data-route="schedule">Schedule</a>
       <a href="#/scorecard" data-route="scorecard">Scorecard</a>
@@ -170,6 +171,7 @@
             <button type="button" data-param="stage" aria-pressed="false">STAGE</button>
             <button type="button" data-param="temp" aria-pressed="false">TEMP</button>
           </div>
+          <a class="tr-fl" id="trend-fl" href="#/forecasts" title="Each forecast run against what happened, and the schedule decisions">Forecast history ▸</a>
           <span class="panel-tag mono" id="trend-tag">LIVE SERIES</span>
         </div>
         <div id="trend-layers" class="tl-bar"></div>
@@ -216,6 +218,10 @@
       <div class="panel-head"><h2>Scorecard</h2><span class="panel-tag mono">ONE YEAR · EVERY PROJECT</span></div>
       <div class="view-body"></div>
     </section>
+    <section class="view panel view-forecasts" data-view="forecasts" hidden>
+      <div class="panel-head"><h2>Forecasts</h2><span class="panel-tag mono">FORECAST RUNS · WHAT HAPPENED · SCHEDULE DECISIONS</span></div>
+      <div class="view-body"></div>
+    </section>
     <section class="view panel view-weather" data-view="weather" hidden>
       <div class="panel-head"><h2>Weather</h2><span class="panel-tag mono">BASIN RAIN · 6 MODELS · ENSEMBLES · 7 DAYS</span></div>
       <div class="view-body"></div>
@@ -245,68 +251,70 @@
     <p class="mono small">MIT License · static site · browser polls USGS/USACE every 3 min</p>
   </footer>
 
-  <script src="js/basin-pick.js?v=c3f9f4c4f9"></script>
-  <script src="js/data.js?v=c3f9f4c4f9"></script>
-  <script src="js/cite.js?v=c3f9f4c4f9"></script>
-  <script src="js/ref.js?v=c3f9f4c4f9"></script>
-  <script src="js/history.js?v=c3f9f4c4f9"></script>
-  <script src="js/cwms-levels.js?v=c3f9f4c4f9"></script>
-  <script src="js/temptargets.js?v=c3f9f4c4f9"></script>
-  <script src="js/tempsurrogate.js?v=c3f9f4c4f9"></script>
-  <script src="js/nwps.js?v=c3f9f4c4f9"></script>
-  <script src="js/tdg.js?v=c3f9f4c4f9"></script>
-  <script src="js/snotel.js?v=c3f9f4c4f9"></script>
-  <script src="js/weather.js?v=c3f9f4c4f9"></script>
-  <script src="js/basins/rogue.js?v=c3f9f4c4f9"></script>
-  <script src="js/basin-ui.js?v=c3f9f4c4f9"></script>
-  <script src="js/fcstvintage.js?v=c3f9f4c4f9"></script>
-  <script src="js/fcstghost.js?v=c3f9f4c4f9"></script>
-  <script src="js/hazards.js?v=c3f9f4c4f9"></script>
-  <script src="js/outages.js?v=c3f9f4c4f9"></script>
-  <script src="js/events.js?v=c3f9f4c4f9"></script>
-  <script src="js/notify.js?v=c3f9f4c4f9"></script>
-  <script src="js/teacup-core.js?v=c3f9f4c4f9"></script>
-  <script src="js/zoom.js?v=c3f9f4c4f9"></script>
-  <script src="js/layers.js?v=c3f9f4c4f9"></script>
-  <script src="js/inflowfc.js?v=c3f9f4c4f9"></script>
-  <script src="js/snowmelt.js?v=c3f9f4c4f9"></script>
-  <script src="js/runoff.js?v=c3f9f4c4f9"></script>
-  <script src="js/pastyears.js?v=c3f9f4c4f9"></script>
-  <script src="js/ratings.js?v=c3f9f4c4f9"></script>
-  <script src="js/ramps.js?v=c3f9f4c4f9"></script>
-  <script src="js/gate-context.js?v=c3f9f4c4f9"></script>
-  <script src="js/drawdown.js?v=c3f9f4c4f9"></script>
-  <script src="js/poolfc.js?v=c3f9f4c4f9"></script>
-  <script src="js/routing.js?v=c3f9f4c4f9"></script>
-  <script src="js/whatif.js?v=c3f9f4c4f9"></script>
-  <script src="js/travelmap.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/compare.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/calc.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/tools.js?v=c3f9f4c4f9"></script>
-  <script src="js/schedule-core.js?v=c3f9f4c4f9"></script>
-  <script src="js/minflows.js?v=c3f9f4c4f9"></script>
-  <script src="js/schedule-score.js?v=c3f9f4c4f9"></script>
-  <script src="js/operability.js?v=c3f9f4c4f9"></script>
-  <script src="js/schedule-engine.js?v=c3f9f4c4f9"></script>
-  <script src="js/wateryear.js?v=c3f9f4c4f9"></script>
-  <script src="js/schedule-inputs.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/schedule.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/scorecard.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/fish.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/weather.js?v=c3f9f4c4f9"></script>
-  <script src="js/alerts-config.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/alerts.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/sources.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/docs.js?v=c3f9f4c4f9"></script>
-  <script src="js/outflowcheck.js?v=c3f9f4c4f9"></script>
-  <script src="js/outflowest.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/outflowcheck.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/glance.js?v=c3f9f4c4f9"></script>
-  <script src="js/views/install.js?v=c3f9f4c4f9"></script>
-  <script src="js/router.js?v=c3f9f4c4f9"></script>
-  <script src="js/pwa.js?v=c3f9f4c4f9"></script>
-  <script src="js/app.js?v=c3f9f4c4f9"></script>
-  <script src="js/update-check.js?v=c3f9f4c4f9"></script>
-  <script src="js/inflowsmooth.js?v=c3f9f4c4f9"></script>
+  <script src="js/basin-pick.js?v=512711098f"></script>
+  <script src="js/data.js?v=512711098f"></script>
+  <script src="js/cite.js?v=512711098f"></script>
+  <script src="js/ref.js?v=512711098f"></script>
+  <script src="js/history.js?v=512711098f"></script>
+  <script src="js/cwms-levels.js?v=512711098f"></script>
+  <script src="js/temptargets.js?v=512711098f"></script>
+  <script src="js/tempsurrogate.js?v=512711098f"></script>
+  <script src="js/nwps.js?v=512711098f"></script>
+  <script src="js/tdg.js?v=512711098f"></script>
+  <script src="js/snotel.js?v=512711098f"></script>
+  <script src="js/weather.js?v=512711098f"></script>
+  <script src="js/basins/rogue.js?v=512711098f"></script>
+  <script src="js/basin-ui.js?v=512711098f"></script>
+  <script src="js/fcstvintage.js?v=512711098f"></script>
+  <script src="js/fcstghost.js?v=512711098f"></script>
+  <script src="js/hazards.js?v=512711098f"></script>
+  <script src="js/outages.js?v=512711098f"></script>
+  <script src="js/events.js?v=512711098f"></script>
+  <script src="js/notify.js?v=512711098f"></script>
+  <script src="js/teacup-core.js?v=512711098f"></script>
+  <script src="js/zoom.js?v=512711098f"></script>
+  <script src="js/layers.js?v=512711098f"></script>
+  <script src="js/inflowfc.js?v=512711098f"></script>
+  <script src="js/snowmelt.js?v=512711098f"></script>
+  <script src="js/runoff.js?v=512711098f"></script>
+  <script src="js/pastyears.js?v=512711098f"></script>
+  <script src="js/ratings.js?v=512711098f"></script>
+  <script src="js/ramps.js?v=512711098f"></script>
+  <script src="js/gate-context.js?v=512711098f"></script>
+  <script src="js/drawdown.js?v=512711098f"></script>
+  <script src="js/poolfc.js?v=512711098f"></script>
+  <script src="js/routing.js?v=512711098f"></script>
+  <script src="js/whatif.js?v=512711098f"></script>
+  <script src="js/travelmap.js?v=512711098f"></script>
+  <script src="js/views/compare.js?v=512711098f"></script>
+  <script src="js/views/calc.js?v=512711098f"></script>
+  <script src="js/views/tools.js?v=512711098f"></script>
+  <script src="js/schedule-core.js?v=512711098f"></script>
+  <script src="js/minflows.js?v=512711098f"></script>
+  <script src="js/schedule-score.js?v=512711098f"></script>
+  <script src="js/operability.js?v=512711098f"></script>
+  <script src="js/schedule-engine.js?v=512711098f"></script>
+  <script src="js/wateryear.js?v=512711098f"></script>
+  <script src="js/schedule-inputs.js?v=512711098f"></script>
+  <script src="js/views/schedule.js?v=512711098f"></script>
+  <script src="js/views/scorecard.js?v=512711098f"></script>
+  <script src="js/views/fish.js?v=512711098f"></script>
+  <script src="js/views/weather.js?v=512711098f"></script>
+  <script src="js/fcstlog.js?v=512711098f"></script>
+  <script src="js/views/forecasts.js?v=512711098f"></script>
+  <script src="js/alerts-config.js?v=512711098f"></script>
+  <script src="js/views/alerts.js?v=512711098f"></script>
+  <script src="js/views/sources.js?v=512711098f"></script>
+  <script src="js/views/docs.js?v=512711098f"></script>
+  <script src="js/outflowcheck.js?v=512711098f"></script>
+  <script src="js/outflowest.js?v=512711098f"></script>
+  <script src="js/views/outflowcheck.js?v=512711098f"></script>
+  <script src="js/views/glance.js?v=512711098f"></script>
+  <script src="js/views/install.js?v=512711098f"></script>
+  <script src="js/router.js?v=512711098f"></script>
+  <script src="js/pwa.js?v=512711098f"></script>
+  <script src="js/app.js?v=512711098f"></script>
+  <script src="js/update-check.js?v=512711098f"></script>
+  <script src="js/inflowsmooth.js?v=512711098f"></script>
 </body>
 </html>

@@ -3652,7 +3652,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'weather', 'forecasts', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -3733,7 +3733,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(WV._issueSum(iss, 'CGR', 0, 2 * HR) - 0.3) < 1e-9 && WV._issueSum(iss, 'CGR', 0, 9 * HR) === null && WV._issueSum(iss, 'FOS', 0, HR) === null &&
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
-  check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
+  check(/'compare', 'weather', 'forecasts', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
     /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /atmospheric river \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
 }
@@ -4534,6 +4534,37 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /% of conservation storage/.test(app) && /Below the conservation pool/.test(app) && /<tspan class="gm-lakep" dx="2\.5">/.test(app) && /e\.code\.length \* 5\.9 \+ \(geoLakePct\(e\) != null \? 20 : 0\)/.test(app) &&
     /\.gm-lake-halo\.lk-watch \{ stroke: #ffb000/.test(css) && /lakes, % of conservation storage/.test(app),
     'geographic map: each reservoir as water from its basin\'s lakes.json, drawn fat over the drainage shading, deeper blue the fuller its conservation pool, a halo in the dam\'s status colour (amber off its target); % full beside the dam\'s code; hover: pool, governing target and difference, % of conservation storage (or below the pool); a key entry');
+}
+
+// ---- Forecast vs reality (#/forecasts, js/views/forecasts.js): logged forecast runs against what happened, decisions ----
+{
+  const F = require('./js/views/forecasts.js'), H0 = 3600e3, B0 = 6 * H0, D0 = 24 * H0;
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), vw = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8');
+  const t0 = Date.UTC(2026, 11, 20);
+  // archive blocks for the first day, the live hourly series after them
+  const arch = { start: t0 - B0, v: [9, 0.1, 0.2, 0.3, 0.4, null, null] }, live = { t: [], p: [] };
+  for (let i = 1; i <= 48; i++) { live.t.push(t0 + 24 * H0 + i * H0); live.p.push(0.01); }
+  const oc = F.obsCum(arch, live, t0, t0 + 2 * D0 + H0);
+  const run = { start: t0 + D0, med: [0.5, 0.5, 0.5, 0.5, 0.2] }, rc = F.runCum(run, F.cumAt(oc, t0 + D0), t0 + D0 + 3 * B0);
+  const inf = F.inflowRun({ i: '2026-12-20T00:00:00Z', f: [[0.5, 100], [6.5, 200]] });
+  const ser = F.inflowSeries({ start: t0, v: [1000, null, 1200] }, { t: [t0 + 2 * B0, t0 + 3 * B0, t0 + 3 * B0 + H0], v: [7, 1300, 1310] });
+  const doc = { entries: [{ code: 'DET', kind: 'issue', t0: t0, decision: { release24: 3000, release72: 3200, reasons: ['refill'] }, inflow: { src: 'NWRFC forecast', mean72: 3000 }, rain: { next72in: 1.8 },
+    score: { actual72: 2000, errorPct: 50, hindsightRelease72: 2300, releasedForRainThatDidNotCome: true } }, { code: 'DET', kind: 'revision', t0: t0 + D0, decision: { release24: 2500 }, inflow: { mean72: 2100 }, rain: null, score: null }, { code: 'GPR', t0: t0 }] };
+  const L = F.decisionsLog(doc, 'DET');
+  const inflow = { t: [], v: [] }; for (let i = 0; i < 72; i++) { inflow.t.push(t0 + i * H0); inflow.v.push(2000); }
+  const days = [{ date: '2026-12-20', issuedAt: '2026-12-23T08:00:00Z', schedule: { t0: t0, projects: [{ code: 'DET', inflowMean: 3000, inflowSrc: 'NWRFC forecast', release24: 3500 }] } }];
+  const dd = F.decisionsDaily(days, 'DET', inflow, t0 + 3 * D0);
+  check(oc.length === 9 && Math.abs(oc[4][1] - 1.0) < 1e-9 && oc[4][0] === t0 + D0 && Math.abs(oc[8][1] - 1.24) < 1e-9 &&
+    rc.length === 4 && rc[0][1] === oc[4][1] && Math.abs(rc[3][1] - 2.5) < 1e-9 &&
+    inf[0][0] === Date.parse('2026-12-20T00:30:00Z') && inf[1][1] === 200 && ser.v.join() === '1000,1200,1300,1310' &&
+    F.months(Date.UTC(2026, 10, 25), Date.UTC(2027, 0, 2)).join() === '2026-11,2026-12,2027-01' && F.parseJsonl('{"a":1}\n\nx\n{"b":2}').length === 2 &&
+    L.length === 2 && L[0].hours === 72 && L[0].assumed === 3000 && L[0].release === 3200 && L[0].actual === 2000 && L[0].err === 0.5 && L[0].level === 'bust' && L[0].hindsight === 2300 && L[0].noRain && L[0].rainIn === 1.8 &&
+    L[1].kind === 'revision' && L[1].release === 2500 && L[1].actual === null && L[1].level === '' &&
+    dd.length === 1 && dd[0].t === t0 && dd[0].actual === 2000 && dd[0].level === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
+    /'weather', 'forecasts', 'tools'/.test(rt) && /<a href="#\/forecasts" data-route="forecasts"[^>]*>Forecasts<\/a>/.test(idx) && /data-view="forecasts"/.test(idx) &&
+    idx.indexOf('js/fcstlog.js') > 0 && idx.indexOf('js/fcstlog.js') < idx.indexOf('js/views/forecasts.js') && /id="trend-fl" href="#\/forecasts"/.test(idx) && /tfl\.setAttribute\('href', '#\/forecasts\?d=' \+/.test(app) &&
+    /getGz\(dir \+ m \+ '\.jsonl\.gz'\)/.test(vw) && /many\(D \+ 'rain\/'\), many\('data\/inflowfc-archive\/'\)/.test(vw) && /get\(D \+ 'verify\.json'\)/.test(vw) && /get\('data\/schedule\/decisions\.json'\)/.test(vw) && /root\.HYDRO\.fcstview = api/.test(vw),
+    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); own tab, linked from the Trend Recorder');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

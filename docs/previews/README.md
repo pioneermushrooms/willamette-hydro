@@ -1006,3 +1006,12 @@ The outlines are real: `data/geo/lakes.json` / `data/rogue/geo/lakes.json` (USGS
 ![Willamette phone](lakes-willamette-phone.png)
 ![lake tooltip](lakes-tip-desktop.png)
 ![Rogue desktop](lakes-rogue-desktop.png)
+## Forecast vs reality (claude/ui-fcst-reality)
+A new **Forecasts** tab (`#/forecasts?d=DET`), linked from the Trend Recorder ("Forecast history ▸") for the selected dam. Per dam:
+- **Rain:** every logged model run (six-model median, 6-h blocks; `data/fcst-log/rain`) is a thin line fanning off the rain that fell (bold; `data/fcst-log/obs`, then the live weather fetch for the hours the archive has not reached). Older runs are paler, the latest dashed, and busts / misses in the first 24 h get a red dot.
+- **Skill strip:** forecast ÷ observed at 0–24 / 24–48 / 48–72 h, typical miss, runs, busts (`data/fcst-log/verify.json`).
+- **Inflow:** every NWRFC run (`data/inflowfc-archive`) against the USACE inflow and release, plus NWRFC skill at 24 / 48 / 72 h.
+- **Decisions:** each schedule decision with the inflow it assumed (dashed amber) and the release it set (dotted green). The marker goes amber at 15 % off and red at 30 %. With `data/schedule/decisions.json` (72 h: assumed vs actual, release in hindsight, "released for rain that did not come") once that file fills; until then the daily issues, comparing the plan's 7-day mean inflow with the 7 days that came.
+The forecast runs, observed record, skill and schedule files are real. In the previews, only the release line and the latest hours of inflow and rain are mock readings.
+![desktop](fcst-reality-DET-desktop.png)
+![phone](fcst-reality-DET-phone.png)
