@@ -243,7 +243,8 @@ async function ar() {
   // GEFS members: the share at or above 250 per 6 h
   let share = null;
   try {
-    const e = await get(ENS + '?' + q.replace('forecast_days=16', 'forecast_days=10') + '&models=ncep_gefs025'),   // GEFS 0.25° runs 10 days eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
+    // GEFS 0.25° runs 10 days: ask for those only
+    const e = await get(ENS + '?' + q.replace('forecast_days=16', 'forecast_days=10') + '&models=ncep_gefs025'), eh = e.hourly, ks = Object.keys(eh).filter((k) => /^total_column_integrated_water_vapour(_member\d+)?$/.test(k));
     const EU = e.hourly_units, mem = ks.map((k) => { const sfx = k.replace('total_column_integrated_water_vapour', ''), iwv = fromNowIn(eh, k, t0, 'kg/m²', EU), sp = fromNowIn(eh, 'wind_speed_850hPa' + sfx, t0, 'm/s', EU), dr = fromNow(eh, 'wind_direction_850hPa' + sfx, t0); return iwv && sp && dr ? iwv.map((v, i) => ivtProxy(v, sp[i], dr[i])) : null; }).filter(Boolean);
     if (mem.length >= 5) share = { members: mem.length, byHour: new Array(HOURS).fill(null).map((_, k) => r2(mem.filter((s) => s[k] != null && s[k] >= 250).length / mem.length)) };
   } catch (err) { console.log('GEFS AR proxy failed', err.message); }

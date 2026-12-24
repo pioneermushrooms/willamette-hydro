@@ -1,5 +1,5 @@
 name: probe
-# TEMPORARY (delete after): 16-day rain fetch, horizons, runtime, sizes (run 2).
+# TEMPORARY (delete after): 16-day rain fetch, horizons, runtime, sizes (run 3).
 on:
   push:
     branches: [claude/data-rain-16d]
