@@ -1095,3 +1095,8 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Book refreshes:** with the tables showing, the book refreshes them (dots, then the lines). The label comes back only when the numbers are cleared.
 
 ![CGR before / after](calc-fixes-cgr-before-after.png) ![site change](calc-fixes-site-change.png) ![book refresh](calc-fixes-book-refresh.png) ![phone](calc-fixes-phone.png)
+
+## Calculator: current flow on a site change (claude/ui-calc-flow)
+- Changing the site still clears gate height, desired flow, the result and the rating tables, but fills Current flow with the new site's latest outflow. The tables do not run on their own.
+
+![site change](calc-flow-site-change.png)

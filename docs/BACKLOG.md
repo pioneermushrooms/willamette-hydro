@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Calculator current flow (`claude/ui-calc-flow`): a site change fills Current flow with the new site's outflow; the rest stays cleared.
 - Dock calculator fixes (`claude/ui-calc-fixes`): one row per physical structure (CGR / BLU duplicate RO ratings collapsed, per-gate first); a new site clears all numbers and closes the tables; the book refreshes instead of collapsing.
 - Dock calculator as the math (`claude/ui-calc-table`): [gate/flow] × target = gate layout; book uses the fewest openings that pass the target, ×n menu of the possible counts (remembered per site); loading dots.
 - Rain card past runs (`claude/ui-rain-runs`): "‹ past runs ›" in the top rain card steps through data/fcst-log/rain runs (≤ 7 days); the picked run drawn as an amber running total + outline 6-h blocks instead of the earlier-forecast line, "was X in −29 h" in the header; off by default; follows the selected dam.
