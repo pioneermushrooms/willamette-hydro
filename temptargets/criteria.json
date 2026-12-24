@@ -1,0 +1,20 @@
+{
+ "note": "Oregon temperature criteria (OAR 340-041-0028, 7-day average of daily maxima, °C) at each dam's below-dam gauge, from DEQ's Willamette Subbasins Temperature TMDL geodatabase (WillSubTempTMDLGIS.zip, layer Fish_Use_Designations; main-stem NHD reach nearest the gauge, read 2026-12-05). c7dadm: the year-round criterion (null = narrative, no number); spawn: [MM-DD, MM-DD] when the 13 °C spawning criterion applies (inclusive, may wrap the new year), null = none designated.",
+ "source": "https://www.oregon.gov/deq/wq/Documents/WillSubTempTMDLGIS.zip",
+ "spawnC": 13,
+ "gauges": {
+  "14145500": { "reach": "Middle Fork Willamette River", "reachCode": "17090001000098", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-15", "05-15"] },
+  "14149011": { "reach": "Middle Fork Willamette River", "reachCode": "17090001000078", "use": "Salmon and Trout Rearing and Migration", "c7dadm": 18, "spawn": null },
+  "14150000": { "reach": "Middle Fork Willamette River", "reachCode": "17090001000072", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-15", "06-15"] },
+  "14151000": { "reach": "Fall Creek", "reachCode": "17090001001280", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-01", "06-15"] },
+  "14153500": { "reach": "Coast Fork Willamette River", "reachCode": "17090002000039", "use": "Salmon and Trout Rearing and Migration", "c7dadm": 18, "spawn": ["01-01", "05-15"] },
+  "14155500": { "reach": "Row River", "reachCode": "17090002000096", "use": "Salmon and Trout Rearing and Migration", "c7dadm": 18, "spawn": ["01-01", "05-15"] },
+  "14159500": { "reach": "South Fork McKenzie River", "reachCode": "17090004000162", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-01", "06-15"] },
+  "14162200": { "reach": "Blue River", "reachCode": "17090004000319", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-01", "06-15"] },
+  "14169000": { "reach": "Long Tom River", "reachCode": "17090003004641", "use": "Cool Water Species", "c7dadm": null, "spawn": null, "caveat": "nearest reaches are Cool Water Species (narrative criterion); one adjacent reach is 18 °C rearing — left null" },
+  "14180520": { "reach": "North Santiam River", "reachCode": "17090005012456", "use": "Salmon and Trout Rearing and Migration", "c7dadm": 18, "spawn": null },
+  "14181500": { "reach": "North Santiam River", "reachCode": "17090005000070", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-01", "06-15"] },
+  "14186200": { "reach": "Middle Santiam River", "reachCode": "17090006000892", "use": "Salmon and Trout Rearing and Migration", "c7dadm": 18, "spawn": ["10-15", "05-15"], "caveat": "adjacent reaches are 'no spawning'; the main reach at the gauge has Oct 15 – May 15" },
+  "14187200": { "reach": "South Santiam River", "reachCode": "17090006000052", "use": "Core Cold Water Habitat", "c7dadm": 16, "spawn": ["09-01", "06-15"] }
+ }
+}

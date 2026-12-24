@@ -1,0 +1,98 @@
+{
+ "now": "2026-12-04T22:30:00.000Z",
+ "note": "Test input for scripts/alerts.js (check.js): LOP steps 1,300 -> 2,400 cfs at 14:00 PST; DET and FAL change too little; McKenzie rain over 1 in / 24 h; Harrisburg forecast to reach action stage.",
+ "inputs": {
+  "release": {
+   "LOP": {
+    "t": [
+     1796407200000,
+     1796410800000,
+     1796414400000,
+     1796418000000,
+     1796421600000
+    ],
+    "v": [
+     1300,
+     1300,
+     1300,
+     1300,
+     2400
+    ]
+   },
+   "DET": {
+    "t": [
+     1796410800000,
+     1796414400000,
+     1796418000000,
+     1796421600000
+    ],
+    "v": [
+     1000,
+     1000,
+     1000,
+     1150
+    ]
+   },
+   "FAL": {
+    "t": [
+     1796410800000,
+     1796414400000,
+     1796418000000,
+     1796421600000
+    ],
+    "v": [
+     300,
+     300,
+     300,
+     480
+    ]
+   }
+  },
+  "rain": {
+   "CGR": {
+    "next24": 1.3,
+    "next72": 1.9
+   },
+   "BLU": {
+    "next24": 1.1,
+    "next72": 1.7
+   },
+   "DET": {
+    "next24": 0.6,
+    "next72": 1.4
+   },
+   "HCR": {
+    "next24": 0.4,
+    "next72": 0.9
+   },
+   "LOP": {
+    "next24": 0.4,
+    "next72": 0.8
+   },
+   "FAL": {
+    "next24": 0.5,
+    "next72": 1
+   }
+  },
+  "flood": {
+   "willamette-harrisburg": {
+    "name": "Willamette at Harrisburg",
+    "units": "ft",
+    "peak": {
+     "t": 1796522400000,
+     "stage": 12.4,
+     "category": "action"
+    }
+   },
+   "mckenzie-vida": {
+    "name": "McKenzie near Vida",
+    "units": "ft",
+    "peak": {
+     "t": 1796500800000,
+     "stage": 7.1,
+     "category": "none"
+    }
+   }
+  }
+ }
+}

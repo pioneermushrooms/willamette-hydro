@@ -1,0 +1,277 @@
+{
+ "site": "https://pioneermushrooms.github.io/willamette-hydro/",
+ "release": {
+  "lookbackHours": 3,
+  "quietHours": 3
+ },
+ "defaults": {
+  "release": {
+   "on": true,
+   "pct": 0.2,
+   "cfs": 200,
+   "meanHours": 1
+  },
+  "net": {
+   "on": false,
+   "cfs": 2000,
+   "holdHours": 2,
+   "meanHours": 1
+  },
+  "netAccel": {
+   "on": false,
+   "cfsPerHour": 300,
+   "hours": 3,
+   "meanHours": 1
+  },
+  "poolfc": {
+   "on": false,
+   "hours": 36,
+   "confidence": "band"
+  },
+  "surge": {
+   "on": false,
+   "cfs": 500,
+   "frac": 0.2,
+   "quietHours": 6,
+   "rainIn": 0.05,
+   "steep": true,
+   "releaseFilter": true
+  },
+  "gage": {
+   "on": true,
+   "negCfs": 100,
+   "flatHours": 12,
+   "gapHours": 4,
+   "gapHoursHourly": 6
+  }
+ },
+ "projects": {
+  "CGR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 500
+   }
+  },
+  "DET": {
+   "release": {
+    "meanHours": 24,
+    "on": false
+   },
+   "poolfc": {
+    "on": false,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": false,
+    "cfs": 1000
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "gage": {
+    "on": false
+   }
+  },
+  "DOR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 750
+   }
+  },
+  "GPR": {
+   "release": {
+    "meanHours": 24,
+    "on": false
+   },
+   "poolfc": {
+    "on": false,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": false,
+    "cfs": 1500
+   },
+   "gage": {
+    "negCfs": 200,
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   }
+  },
+  "HCR": {
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 300
+   }
+  },
+  "LOP": {
+   "release": {
+    "meanHours": 24
+   },
+   "poolfc": {
+    "on": true,
+    "hours": 36,
+    "confidence": "band"
+   },
+   "surge": {
+    "on": true,
+    "cfs": 1000
+   }
+  },
+  "BCL": {
+   "gage": {
+    "negCfs": 500,
+    "on": false
+   },
+   "release": {
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "poolfc": {
+    "on": false
+   },
+   "surge": {
+    "on": false
+   }
+  },
+  "BLU": {
+   "surge": {
+    "on": true,
+    "cfs": 750
+   }
+  },
+  "COT": {
+   "surge": {
+    "on": true,
+    "cfs": 200
+   }
+  },
+  "FAL": {
+   "surge": {
+    "on": true,
+    "cfs": 500
+   }
+  },
+  "FOS": {
+   "surge": {
+    "on": false,
+    "cfs": 1000
+   },
+   "release": {
+    "on": false
+   },
+   "net": {
+    "on": false
+   },
+   "netAccel": {
+    "on": false
+   },
+   "poolfc": {
+    "on": false
+   },
+   "gage": {
+    "on": false
+   }
+  },
+  "FRN": {
+   "surge": {
+    "on": true,
+    "cfs": 500
+   },
+   "gage": {
+    "negCfs": 500
+   }
+  }
+ },
+ "rain": {
+  "in24": 1,
+  "in72": 2,
+  "rearmFrac": 0.5,
+  "basins": {
+   "Middle Fork Willamette": [
+    "HCR",
+    "LOP",
+    "FAL"
+   ],
+   "Coast Fork / Row River": [
+    "COT",
+    "DOR"
+   ],
+   "McKenzie": [
+    "CGR",
+    "BLU"
+   ],
+   "Long Tom": [
+    "FRN"
+   ],
+   "North Santiam": [
+    "DET"
+   ],
+   "South Santiam": [
+    "GPR",
+    "FOS"
+   ]
+  },
+  "overrides": {
+   "North Santiam": {
+    "on": false
+   },
+   "South Santiam": {
+    "on": false
+   }
+  }
+ },
+ "flood": {
+  "category": "action",
+  "days": 5,
+  "overrides": {}
+ },
+ "maxPerRun": 8,
+ "brief": {
+  "on": true,
+  "hour": 6,
+  "sections": [
+   "releases",
+   "pools",
+   "rain",
+   "crests",
+   "mainstem",
+   "alerts"
+  ],
+  "offFt": 5,
+  "fastFt": 1.5
+ },
+ "mainstemFc": {
+  "on": false,
+  "days": 5
+ }
+}
