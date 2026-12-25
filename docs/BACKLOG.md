@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Tools page tidy (`claude/ui-tools-tidy`): pill-group picker, one summary card, Storage / Releases · gates / Downstream groups, every card folded to a one-line header with its key result (open state remembered).
 - Calculator net row (`claude/ui-calc-net`): [ your reading ] ± net = total under the main equation.
 - Chat browser check (`claude/ui-chat-verify`): Turnstile waits while a challenge shows (no 15 s cut-off, no reset mid-challenge), errors answer at once, short notes with Try again; scripts/chat-verify-test.js in CI.
 - [ ] Optional real-model regression probe for the chat Worker — run only with the owner's OK, by hand, when OPENAI_MODEL or the prompt / loop changes: a throwaway workflow_dispatch workflow runs worker/src/llm.js chatTurn with the OPENAI_API_KEY secret on ~10 basic questions (first: "at this rate when will DOR reach the rule curve", same for LOP), logs per question finish_reason, reasoning / completion tokens, tools, tool errors and the reply (never the key), then is deleted. Context: 2026-12-24 failures were reasoning models spending the 900-token budget (empty → shown as refusal) and prose answers without tools; fixed in 58bd505 (effort low, 2500 tokens, length retry, forced-tool retry, reason codes in the logs) (area: coordinator / data)
