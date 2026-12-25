@@ -23,31 +23,6 @@
   "level": "alert",
   "kind": "alert"
  },
- "event:pw:new:epud:585361": {
-  "at": 1797819330035,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:epud:585379": {
-  "at": 1797819330035,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:epud:585386": {
-  "at": 1797819330035,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:epud:585403": {
-  "at": 1797819330035,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:epud:585411": {
-  "at": 1797820230467,
-  "level": "alert",
-  "kind": "power"
- },
  "event:pw:new:epud:585463": {
   "at": 1797823827749,
   "level": "alert",
@@ -98,16 +73,6 @@
   "level": "alert",
   "kind": "power"
  },
- "event:pw:new:eweb:INC 16005035": {
-  "at": 1797819330035,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:eweb:INC 16005040": {
-  "at": 1797820230467,
-  "level": "alert",
-  "kind": "power"
- },
  "event:pw:new:eweb:INC 16005055": {
   "at": 1797823827749,
   "level": "alert",
@@ -115,11 +80,6 @@
  },
  "event:pw:new:eweb:INC 16005080": {
   "at": 1797830126017,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:lane:284428": {
-  "at": 1797819330035,
   "level": "alert",
   "kind": "power"
  },
@@ -260,73 +220,73 @@
  },
  "gage:BLU": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798164000000
   },
   "release": {
-   "t": 1798163100000
+   "t": 1798164000000
   },
   "flat": false
  },
  "gage:CGR": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798164000000
   },
   "release": {
-   "t": 1798164000000
+   "t": 1798164900000
   },
   "flat": false
  },
  "gage:COT": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798163100000
   },
   "release": {
-   "t": 1798164000000
+   "t": 1798164900000
   },
   "flat": false
  },
  "gage:DEX": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798163100000
   },
   "release": {
-   "t": 1798163100000
+   "t": 1798164000000
   },
   "flat": false
  },
  "gage:DOR": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798163100000
   },
   "release": {
-   "t": 1798163100000
+   "t": 1798164000000
   },
   "flat": false
  },
  "gage:FAL": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798163100000
   },
   "release": {
-   "t": 1798163100000
+   "t": 1798164000000
   },
   "flat": false
  },
  "gage:FRN": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798163100000
   },
   "release": {
-   "t": 1798163100000
+   "t": 1798164000000
   },
   "flat": false
  },
  "gage:HCR": {
   "inflow": {
-   "t": 1798161300000
+   "t": 1798164000000
   },
   "release": {
-   "t": 1798164000000
+   "t": 1798164900000
   },
   "flat": false
  },
@@ -335,7 +295,7 @@
    "t": 1798160400000
   },
   "release": {
-   "t": 1798160400000
+   "t": 1798164000000
   },
   "flat": false
  },
@@ -496,7 +456,7 @@
   "to": 1325
  },
  "surge:BLU": {
-  "t": 1798161300000,
+  "t": 1798164000000,
   "active": false,
   "at": 1797700500000,
   "onset": 1797693300000,
@@ -505,7 +465,7 @@
   "trigger": "baseline"
  },
  "surge:CGR": {
-  "t": 1798161300000,
+  "t": 1798164000000,
   "active": false,
   "at": 1797717600000,
   "onset": 1797714000000,
@@ -515,7 +475,7 @@
   "from": 3046
  },
  "surge:COT": {
-  "t": 1798161300000,
+  "t": 1798163100000,
   "active": false,
   "at": 1797939000000,
   "onset": 1797935400000,
@@ -525,7 +485,7 @@
   "from": 708
  },
  "surge:DOR": {
-  "t": 1798161300000,
+  "t": 1798163100000,
   "active": false,
   "at": 1797733800000,
   "onset": 1797724800000,
@@ -534,10 +494,10 @@
   "trigger": "baseline"
  },
  "surge:FAL": {
-  "t": 1798161300000
+  "t": 1798163100000
  },
  "surge:FRN": {
-  "t": 1798161300000,
+  "t": 1798163100000,
   "active": false,
   "at": 1797817500000,
   "onset": 1797809400000,
@@ -546,7 +506,7 @@
   "trigger": "baseline"
  },
  "surge:HCR": {
-  "t": 1798161300000,
+  "t": 1798164000000,
   "active": false,
   "at": 1797706800000,
   "onset": 1797696900000,
