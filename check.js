@@ -4793,6 +4793,17 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'chat verification: no time limit while the challenge shows (20 s only if Turnstile never asks or answers); errors and expiry answer at once with their code; one check at a time, a fresh unused token reused, never a reset mid-challenge; a blocked script loads again on retry; short notes ("Verification blocked by this browser or network", "Verification didn\'t finish", "Verification failed (code)") with Try again; the browser test runs in CI');
 }
 
+// ---- Compare "vs tgt" colour as the board (above 2 ft / below 10 ft), with the reason on hover ----
+{
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const L = new Function(cmp.slice(cmp.indexOf('  function tgtLevel('), cmp.indexOf('  // -> { [cell]: { text, cls, tip } }')) + 'return tgtLevel;')();
+  check(L(3, false, 2, 10).cls === 'warn' && L(3, false, 2, 10).tip === 'More than 2 ft above the target' && L(1.9, false, 2, 10).cls === '' && L(-9, false, 2, 10).cls === '' &&
+    L(-11, false, 2, 10).tip === 'More than 10 ft below the target' && L(0.5, true, 2, 10).cls === 'crit' && L(0.5, true, 2, 10).tip === 'Crossed the target in the last 24 h' && L(null, false, 2, 10).cls === '' &&
+    /var off = tgtLevel\(dev, crossed, above, below\);/.test(cmp) && /if \(c\.tip\) b\.title = c\.tip; else b\.removeAttribute\('title'\);/.test(cmp) && !/Math\.abs\(dev\) > thr/.test(cmp) &&
+    /dev < -H\.SETTINGS\.ruleBelowFt \|\| dev > H\.SETTINGS\.ruleAboveFt \? 'watchtext'/.test(app) && !/Math\.abs\(dev\) > H\.SETTINGS\.ruleBelowFt/.test(app),
+    'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

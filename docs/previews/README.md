@@ -1126,3 +1126,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Box:** remembered with the other inputs, cleared on a site change.
 
 ![desktop: empty box, +net, −net, site change](calc-net-desktop.png) ![phone](calc-net-phone.png)
+
+## Compare "vs tgt" colour (claude/ui-compare-tgt)
+- **Same thresholds as the board:** amber when the pool is more than 2 ft above or 10 ft below the target (it used ±10 ft both ways). Red still means it crossed the target in the last 24 h.
+- **Hover:** the value says why it is coloured ("More than 2 ft above the target", "Crossed the target in the last 24 h").
+- **Trend card:** its "vs target" line uses the same thresholds.
+
+![Fern Ridge 3.1 ft above: before / after](compare-tgt-before-after.png)
