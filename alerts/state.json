@@ -18,11 +18,6 @@
   "level": "alert",
   "kind": "power"
  },
- "event:pw:new:lane:285007": {
-  "at": 1797870630562,
-  "level": "alert",
-  "kind": "power"
- },
  "event:pw:new:lane:285036": {
   "at": 1797871528603,
   "level": "alert",
@@ -132,7 +127,7 @@
    "t": 1798214400000
   },
   "release": {
-   "t": 1798214400000
+   "t": 1798215300000
   },
   "flat": false
  },
@@ -186,7 +181,7 @@
    "t": 1798213500000
   },
   "release": {
-   "t": 1798214400000
+   "t": 1798215300000
   },
   "flat": false
  },
