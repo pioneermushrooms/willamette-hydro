@@ -4711,7 +4711,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /\.as-rtw\.open \.as-bk-t \{ opacity: 0; transform: translateX\(-10px\); max-width: 0; \}/.test(css) && /\.as-rt\.as-cascade > div \{ animation: as-line 0\.18s ease-out both; \}/.test(css) && /@keyframes as-grow/.test(css) &&
     /\.as-calc \.as-book:hover, \.as-calc \.as-book:focus-visible \{ background: none; color: var\(--cyan\);/.test(css) && /<div class="as-frac"><i class="as-ml">now<\/i>' \+ inBox\('h', 'ft', 'Current gate height'\) \+ '<span class="as-bar"><\/span>' \+ inBox\('q', 'cfs', 'Current flow'\)/.test(src) &&
     /'<span class="as-op">×<\/span>/.test(src) && /'<span class="as-op">=<\/span>/.test(src) && /<b class="as-dots" role="img" aria-label="loading"><i><\/i><i><\/i><i><\/i><\/b>/.test(src) && /' <select data-open="' \+ esc\(l\.key\) \+ '" aria-label="' \+ esc\(l\.label\) \+ ' openings">'/.test(src) &&
-    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && /function fillFlow\(\)/.test(src) &&
+    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), b: get\('b'\), open: st\.pick \}\)/.test(src) && /function fillFlow\(\)/.test(src) &&
     /\.as-bar \{ height: 2px;/.test(css) && /@keyframes as-dot/.test(css),
     'calculator layout: Site on top, then [gate ft / flow cfs] × [target cfs] = "9.23 ft" inline; below the line the bare book + "Check the rating tables" as one button: open, the label fades and slides left, dots grow in (a short minimum, none with reduced motion), then the lines cascade in; the book lines "RO 2.10 ft ×2" with the ×n a menu of the possible counts (remembered per site), moving dots while a rating loads');
 }
@@ -4769,6 +4769,16 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /ghLab: ov \? 'run ' \+ rk\.age : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
     /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
     'rain card: "‹ past runs ›" in the header (off by default); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in −29 h" in the header and in the readout; "now" clears it; it follows the selected dam');
+}
+
+// ---- Calculator: [ your reading ] ± net = total ----
+{
+  const A = require('./js/assistant.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const n1 = A.netCalc('2', 3.05, ''), n2 = A.netCalc('2', 1.6, '12.5'), n3 = A.netCalc('', 3, '10'), n4 = A.netCalc('2', null, '10'), n5 = A.netCalc('2.004', 2.004, '7');
+  check(n1.net === 1.05 && n1.total === null && n2.net === -0.4 && n2.total === 12.1 && n3.net === null && n3.total === null && n4.net === null && n5.net === 0 && n5.total === 7 &&
+    /<input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading"/.test(src) && /<i class="as-ml">net<\/i><b class="mono" data-c="net">—<\/b>/.test(src) && /<i class="as-ml">total<\/i><b class="mono" data-c="tot">—<\/b>/.test(src) &&
+    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      fillFlow\(\);/.test(src),
+    'calculator: a second row [ your reading ] ± net = total: net = required − current gate height, signed, 2 decimals; total = the reading plus the net (— with the box empty); the box is kept with the other inputs and cleared on a site change');
 }
 
 // ---- Chat: the Turnstile check in a fresh browser (scripts/chat-verify-test.js runs it in a browser in CI) ----

@@ -1118,3 +1118,11 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Test:** `scripts/chat-verify-test.js` runs each case in a fresh profile with a mocked Turnstile and a fake clock, in CI after smoke. On main's code it reproduces the demo failure: the 25 s challenge was reset and posted without a token.
 
 ![challenge, passed, error, blocked, timeout](chat-verify-states.png)
+
+## Calculator: your reading ± net = total (claude/ui-calc-net)
+- **Second row:** `[ box ]  +0.46  =  12.96` under the main equation.
+  - Net is the required minus the current gate height, signed, in ft.
+  - Type your own gate reading in the box; total is that reading plus the net. Empty box: just the net, total "—".
+- **Box:** remembered with the other inputs, cleared on a site change.
+
+![desktop: empty box, +net, −net, site change](calc-net-desktop.png) ![phone](calc-net-phone.png)

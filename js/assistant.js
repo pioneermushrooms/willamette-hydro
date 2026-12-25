@@ -33,6 +33,12 @@
   }
   // Required gate height = current gate height ÷ current flow × desired flow; null unless all three are numbers and the
   // current flow is not zero.
+  // The change in gate height (required − current, ft, 2 decimals) and, with a reading of the owner's own in the box, that
+  // reading plus the change. -> { net, total } (null where it cannot be worked out)
+  function netCalc(h, req, box) {
+    var a = parseFloat(h), b = parseFloat(box), net = req == null || !isFinite(a) ? null : Math.round((req - a) * 100) / 100;
+    return { net: net, total: net == null || !isFinite(b) ? null : Math.round((b + net) * 100) / 100 };
+  }
   function gate(h, q, qd) {
     var a = parseFloat(h), b = parseFloat(q), c = parseFloat(qd);
     if (!isFinite(a) || !isFinite(b) || !isFinite(c) || b === 0) return null;
@@ -174,7 +180,7 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -199,6 +205,10 @@
       '<div class="as-eq"><div class="as-frac"><i class="as-ml">now</i>' + inBox('h', 'ft', 'Current gate height') + '<span class="as-bar"></span>' + inBox('q', 'cfs', 'Current flow') + '</div>' +
         '<span class="as-op">×</span><div class="as-col"><i class="as-ml">target</i>' + inBox('qd', 'cfs', 'Desired flow') + '</div>' +
         '<span class="as-op">=</span><div class="as-col as-res" title="Required gate height"><i class="as-ml">gate</i><span class="as-rv"><b class="mono" data-c="out">—</b><i class="as-u">ft</i></span></div></div>' +
+      // [ a reading of your own ] ± the change in gate height = that reading moved by the change
+      '<div class="as-eq as-net"><div class="as-col"><i class="as-ml">&#8203;</i><span class="as-in as-in-b"><input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading" title="Your gate reading"></span></div>' +
+        '<div class="as-col as-netv" title="Change in gate height"><i class="as-ml">net</i><b class="mono" data-c="net">—</b></div>' +
+        '<span class="as-op">=</span><div class="as-col as-res as-tot" title="Your reading plus the change"><i class="as-ml">total</i><b class="mono" data-c="tot">—</b></div></div>' +
       // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
       '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
       '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
@@ -279,6 +289,9 @@
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; };
     var r = gate(get('h'), get('q'), get('qd'));
     p.querySelector('[data-c="out"]').textContent = r == null ? '—' : (Math.round(r * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    var nt = netCalc(get('h'), r, get('b'));
+    p.querySelector('[data-c="net"]').textContent = nt.net == null ? '—' : (nt.net > 0 ? '+' : nt.net < 0 ? '−' : '±') + Math.abs(nt.net).toFixed(2);
+    p.querySelector('[data-c="tot"]').textContent = nt.total == null ? '—' : nt.total.toFixed(2);
     var box = p.querySelector('[data-c="rt"]'), code = get('site');
     box.hidden = !st.book;
     if (st.book) {
@@ -292,7 +305,7 @@
         box.innerHTML = !code ? '<div>pick a site</div>' : lines.length ? lines.map(rtLine).join('') : '<div>no rating</div>';
       }
     }
-    save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), open: st.pick });
+    save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), b: get('b'), open: st.pick });
   }
   // "RO 2.10 ft ×2": the ×n is a menu of the possible counts when there is a choice; loading shows moving dots
   function rtLine(l) {
