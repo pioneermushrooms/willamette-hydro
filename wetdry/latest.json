@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-24T20:44:34.455Z",
+ "generated": "2026-12-25T20:42:50.641Z",
  "wy": 2027,
- "today": "2026-12-24",
+ "today": "2026-12-25",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -11,19 +11,19 @@
  "basin": {
   "code": "ALL",
   "name": "Willamette above Salem",
-  "pct": 68,
+  "pct": 70,
   "verdict": "dry",
   "precip": {
-   "in": 17.69,
-   "normalIn": 22.07,
-   "pct": 80,
-   "through": "2026-12-23"
+   "in": 18.38,
+   "normalIn": 22.31,
+   "pct": 82,
+   "through": "2026-12-24"
   },
   "runoff": {
-   "kaf": 561.7,
-   "normalKaf": 968.5,
-   "pct": 58,
-   "through": "2026-12-23",
+   "kaf": 578.2,
+   "normalKaf": 984.8,
+   "pct": 59,
+   "through": "2026-12-24",
    "gauges": [
     "14151000",
     "14153500",
@@ -38,11 +38,11 @@
    ]
   },
   "swe": {
-   "in": 4.4,
-   "medianIn": 6.6,
-   "pct": 66,
-   "date": "2026-12-23",
-   "stations": 12,
+   "in": 4.8,
+   "medianIn": 6.8,
+   "pct": 70,
+   "date": "2026-12-24",
+   "stations": 11,
    "counted": true
   },
   "wsf": null
@@ -52,28 +52,28 @@
    "code": "MF",
    "name": "Middle Fork",
    "area": 1180,
-   "pct": 64,
+   "pct": 66,
    "verdict": "dry",
    "precip": {
-    "in": 15.74,
-    "normalIn": 20.24,
-    "pct": 78,
-    "through": "2026-12-23"
+    "in": 16.28,
+    "normalIn": 20.46,
+    "pct": 80,
+    "through": "2026-12-24"
    },
    "runoff": {
-    "kaf": 73.6,
-    "normalKaf": 138,
-    "pct": 53,
-    "through": "2026-12-23",
+    "kaf": 75.9,
+    "normalKaf": 139.9,
+    "pct": 54,
+    "through": "2026-12-24",
     "gauges": [
      "14151000"
     ]
    },
    "swe": {
-    "in": 3.4,
-    "medianIn": 5.6,
-    "pct": 62,
-    "date": "2026-12-23",
+    "in": 3.6,
+    "medianIn": 5.7,
+    "pct": 64,
+    "date": "2026-12-24",
     "stations": 3,
     "counted": true
    },
@@ -83,61 +83,54 @@
    "code": "CF",
    "name": "Coast Fork",
    "area": 369,
-   "pct": 61,
+   "pct": 70,
    "verdict": "dry",
    "precip": {
-    "in": 15.04,
-    "normalIn": 18.86,
-    "pct": 80,
-    "through": "2026-12-23"
+    "in": 15.74,
+    "normalIn": 19.07,
+    "pct": 83,
+    "through": "2026-12-24"
    },
    "runoff": {
-    "kaf": 108.5,
-    "normalKaf": 195.1,
+    "kaf": 111.5,
+    "normalKaf": 198.5,
     "pct": 56,
-    "through": "2026-12-23",
+    "through": "2026-12-24",
     "gauges": [
      "14153500",
      "14155500"
     ]
    },
-   "swe": {
-    "in": 2.7,
-    "medianIn": 5.6,
-    "pct": 48,
-    "date": "2026-12-17",
-    "stations": 1,
-    "counted": true
-   },
+   "swe": null,
    "wsf": null
   },
   {
    "code": "MCK",
    "name": "McKenzie",
    "area": 296,
-   "pct": 74,
-   "verdict": "dry",
+   "pct": 75,
+   "verdict": "below normal",
    "precip": {
-    "in": 19.61,
-    "normalIn": 23.87,
-    "pct": 82,
-    "through": "2026-12-23"
+    "in": 20.04,
+    "normalIn": 24.12,
+    "pct": 83,
+    "through": "2026-12-24"
    },
    "runoff": {
-    "kaf": 69.1,
-    "normalKaf": 104.4,
-    "pct": 66,
-    "through": "2026-12-23",
+    "kaf": 70.8,
+    "normalKaf": 106.4,
+    "pct": 67,
+    "through": "2026-12-24",
     "gauges": [
      "14159200",
      "14161500"
     ]
    },
    "swe": {
-    "in": 6.7,
-    "medianIn": 9.2,
-    "pct": 73,
-    "date": "2026-12-23",
+    "in": 7.1,
+    "medianIn": 9.4,
+    "pct": 75,
+    "date": "2026-12-24",
     "stations": 4,
     "counted": true
    },
@@ -147,19 +140,19 @@
    "code": "LT",
    "name": "Long Tom",
    "area": 252,
-   "pct": 59,
+   "pct": 62,
    "verdict": "dry",
    "precip": {
-    "in": 13.63,
-    "normalIn": 17.93,
-    "pct": 76,
-    "through": "2026-12-23"
+    "in": 14.53,
+    "normalIn": 18.14,
+    "pct": 80,
+    "through": "2026-12-24"
    },
    "runoff": {
-    "kaf": 13.4,
-    "normalKaf": 31.7,
-    "pct": 42,
-    "through": "2026-12-23",
+    "kaf": 14.3,
+    "normalKaf": 32.5,
+    "pct": 44,
+    "through": "2026-12-24",
     "gauges": [
      "14166500"
     ]
@@ -171,19 +164,19 @@
    "code": "SAN",
    "name": "Santiam",
    "area": 945,
-   "pct": 69,
+   "pct": 71,
    "verdict": "dry",
    "precip": {
-    "in": 21.64,
-    "normalIn": 26.15,
-    "pct": 83,
-    "through": "2026-12-23"
+    "in": 22.55,
+    "normalIn": 26.42,
+    "pct": 85,
+    "through": "2026-12-24"
    },
    "runoff": {
-    "kaf": 297.1,
-    "normalKaf": 499.3,
+    "kaf": 305.7,
+    "normalKaf": 507.4,
     "pct": 60,
-    "through": "2026-12-23",
+    "through": "2026-12-24",
     "gauges": [
      "14178000",
      "14179000",
@@ -192,10 +185,10 @@
     ]
    },
    "swe": {
-    "in": 3.2,
-    "medianIn": 5.2,
-    "pct": 63,
-    "date": "2026-12-23",
+    "in": 3.4,
+    "medianIn": 5.1,
+    "pct": 67,
+    "date": "2026-12-24",
     "stations": 4,
     "counted": true
    },
