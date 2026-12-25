@@ -1,7 +1,7 @@
 {
- "fetchedAt": "2026-12-25T10:11:36.384Z",
+ "fetchedAt": "2026-12-25T16:53:38.261Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 361,
+ "rowsParsed": 369,
  "errors": [],
  "items": [
   {
@@ -519,18 +519,6 @@
    "cause": "Unknown",
    "district": "EUG",
    "id": "236438"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Danebo-Prairie (EWEB) 115kV line",
-   "kv": 115,
-   "out": "2026-12-16T15:55:00.000Z",
-   "in": "2026-12-17T18:17:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Maintenance",
-   "district": "EUG",
-   "id": "236417"
   },
   {
    "table": "Transmission Line Interruptions",
