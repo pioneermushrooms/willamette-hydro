@@ -23,11 +23,6 @@
   "level": "alert",
   "kind": "alert"
  },
- "event:pw:new:epud:585301": {
-  "at": 1797818430832,
-  "level": "alert",
-  "kind": "power"
- },
  "event:pw:new:epud:585361": {
   "at": 1797819330035,
   "level": "alert",
@@ -103,11 +98,6 @@
   "level": "alert",
   "kind": "power"
  },
- "event:pw:new:eweb:INC 16005015": {
-  "at": 1797818430832,
-  "level": "alert",
-  "kind": "power"
- },
  "event:pw:new:eweb:INC 16005035": {
   "at": 1797819330035,
   "level": "alert",
@@ -125,11 +115,6 @@
  },
  "event:pw:new:eweb:INC 16005080": {
   "at": 1797830126017,
-  "level": "alert",
-  "kind": "power"
- },
- "event:pw:new:lane:284394": {
-  "at": 1797818430832,
   "level": "alert",
   "kind": "power"
  },
@@ -268,11 +253,6 @@
   "level": "alert",
   "kind": "power"
  },
- "event:wind:CGR:warning:83232": {
-  "at": 1797818430832,
-  "level": "alert",
-  "kind": "wind"
- },
  "event:wind:COT:warning:83247": {
   "at": 1798142446751,
   "level": "alert",
@@ -283,7 +263,7 @@
    "t": 1798161300000
   },
   "release": {
-   "t": 1798161300000
+   "t": 1798162200000
   },
   "flat": false
  },
@@ -292,7 +272,7 @@
    "t": 1798161300000
   },
   "release": {
-   "t": 1798162200000
+   "t": 1798163100000
   },
   "flat": false
  },
@@ -301,7 +281,7 @@
    "t": 1798161300000
   },
   "release": {
-   "t": 1798162200000
+   "t": 1798163100000
   },
   "flat": false
  },
@@ -346,7 +326,7 @@
    "t": 1798161300000
   },
   "release": {
-   "t": 1798162200000
+   "t": 1798163100000
   },
   "flat": false
  },
@@ -418,10 +398,8 @@
   "band": true
  },
  "rain:Coast Fork / Row River": {
-  "active": true,
-  "at": 1798077634790,
-  "next24": 1.2,
-  "next72": 1.94
+  "active": false,
+  "at": 1798077634790
  },
  "rain:Long Tom": {
   "active": true,
