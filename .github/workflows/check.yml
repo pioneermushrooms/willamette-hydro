@@ -32,3 +32,5 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke.js
+      # the chat's Turnstile check in fresh profiles: slow interactive challenge, error, blocked script, no answer, pass
+      - run: node scripts/chat-verify-test.js

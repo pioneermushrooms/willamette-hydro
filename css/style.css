@@ -3188,3 +3188,17 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .wx-bar-lo { opacity: 0.45; }
 .wx-lo2 { fill: rgba(10, 12, 14, 0.35); }
 .wx-bar-lo2 { opacity: 0.25; }
+/* Chat: the Turnstile box, hidden until Cloudflare needs the person; then plainly visible above the input */
+.as-ts.as-ts-on { min-height: 74px; margin: 4px 10px 6px; padding: 8px 8px 6px; border: 1px solid rgba(255, 176, 0, 0.45); border-radius: 8px; background: #0f1417; }
+.as-ts.as-ts-on::before { content: 'Quick check: confirm below'; display: block; margin: 0 0 6px; font: 600 11px var(--sans); color: #ffc24a; }
+.as-retry { min-height: 0; padding: 0; border: 0; background: none; color: var(--cyan); font: inherit; text-decoration: underline; cursor: pointer; }
+/* Calculator: [ your reading ] ± net = total, under the main equation, same language */
+.as-net { padding-top: 2px; }
+.as-calc .as-in-b input { width: 64px; padding-right: 6px; }
+.as-netv { min-width: 64px; align-items: center; }
+.as-netv b { font-size: 16px; line-height: 30px; color: var(--text); }
+.as-tot b { font-size: 18px; }
+.as-eq.as-net { align-items: flex-end; }
+.as-net .as-col { justify-content: flex-end; }
+.as-net .as-op { line-height: 32px; align-self: flex-end; }
+.as-net .as-netv b, .as-net .as-tot b { line-height: 32px; height: 32px; }

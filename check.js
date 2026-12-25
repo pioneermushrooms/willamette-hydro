@@ -4663,7 +4663,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     A.outcome(429, { error: { code: 'rate_limited', retryAfter: 60 } }).retry === 60 && A.outcome(401, { error: { code: 'session_expired' } }).kind === 'verify' && A.outcome(401, { error: { code: 'turnstile_required' } }).kind === 'verify' &&
     A.outcome(401, { error: { code: 'passcode_wrong' } }).kind === 'passcode' && A.outcome(503, { error: { code: 'daily_cap' } }).kind === 'resting' && A.outcome(503, { error: { code: 'disabled' } }).kind === 'off' &&
     A.outcome(502, { error: { code: 'upstream_error' } }).kind === 'offline' && A.outcome(0, null).kind === 'offline' && A.outcome(400, { error: { code: 'bad_request', message: 'Too long' } }).text === 'Too long' &&
-    /replace\(\/af-c\(\\d\)\/g, 'af-c\$1-' \+ n\)/.test(src) && /'before-interactive-callback': function \(\) \{ show\(true\); \}/.test(src) && /callback: function \(t\) \{ st\.ts = t; show\(false\);/.test(src) && /\.as-ts \{ height: 0; overflow: hidden;/.test(css) && /\.as-fish \{ width: 72px; height: 72px;/.test(css) && /\.as-calc-btn \{ outline: none;[^}]*border: 0;[^}]*background: none;/.test(css) && /\.as-fish:focus-visible, \.as-calc-btn:focus-visible \{ outline: 2px solid/.test(css) &&
+    /replace\(\/af-c\(\\d\)\/g, 'af-c\$1-' \+ n\)/.test(src) && /'before-interactive-callback': function \(\) \{ tsShow\(true\); \}/.test(src) && /callback: function \(t\) \{ tsDone\(\{ ok: true, t: t \}\); \}/.test(src) && /\.as-ts \{ height: 0; overflow: hidden;/.test(css) && /\.as-fish \{ width: 72px; height: 72px;/.test(css) && /\.as-calc-btn \{ outline: none;[^}]*border: 0;[^}]*background: none;/.test(css) && /\.as-fish:focus-visible, \.as-calc-btn:focus-visible \{ outline: 2px solid/.test(css) &&
     [1, 2, 3].every((k) => /class="af-bob"/.test(A.AVATARS[k]) && /class="af-tail"/.test(A.AVATARS[k]) && /class="af-lid"/.test(A.AVATARS[k])) &&
     /inBox\('h', 'ft', 'Current gate height'\)/.test(src) && /inBox\('q', 'cfs', 'Current flow'\)/.test(src) && /inBox\('qd', 'cfs', 'Desired flow'\)/.test(src) && /title="Required gate height"/.test(src) && /Assistant not connected yet/.test(src) &&
     /sessionStorage', HIST/.test(src) && /localStorage', CALC/.test(src) && /e\.key === 'Escape'/.test(src) && A.CHIPS.length === 3 &&
@@ -4711,7 +4711,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /\.as-rtw\.open \.as-bk-t \{ opacity: 0; transform: translateX\(-10px\); max-width: 0; \}/.test(css) && /\.as-rt\.as-cascade > div \{ animation: as-line 0\.18s ease-out both; \}/.test(css) && /@keyframes as-grow/.test(css) &&
     /\.as-calc \.as-book:hover, \.as-calc \.as-book:focus-visible \{ background: none; color: var\(--cyan\);/.test(css) && /<div class="as-frac"><i class="as-ml">now<\/i>' \+ inBox\('h', 'ft', 'Current gate height'\) \+ '<span class="as-bar"><\/span>' \+ inBox\('q', 'cfs', 'Current flow'\)/.test(src) &&
     /'<span class="as-op">×<\/span>/.test(src) && /'<span class="as-op">=<\/span>/.test(src) && /<b class="as-dots" role="img" aria-label="loading"><i><\/i><i><\/i><i><\/i><\/b>/.test(src) && /' <select data-open="' \+ esc\(l\.key\) \+ '" aria-label="' \+ esc\(l\.label\) \+ ' openings">'/.test(src) &&
-    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), open: st\.pick \}\)/.test(src) && /function fillFlow\(\)/.test(src) &&
+    /\(st\.pick\[code\] = st\.pick\[code\] \|\| \{\}\)\[o\.getAttribute\('data-open'\)\] = \+o\.value/.test(src) && /save\('localStorage', CALC, \{ site: code, h: get\('h'\), q: get\('q'\), qd: get\('qd'\), b: get\('b'\), open: st\.pick \}\)/.test(src) && /function fillFlow\(\)/.test(src) &&
     /\.as-bar \{ height: 2px;/.test(css) && /@keyframes as-dot/.test(css),
     'calculator layout: Site on top, then [gate ft / flow cfs] × [target cfs] = "9.23 ft" inline; below the line the bare book + "Check the rating tables" as one button: open, the label fades and slides left, dots grow in (a short minimum, none with reduced motion), then the lines cascade in; the book lines "RO 2.10 ft ×2" with the ×n a menu of the possible counts (remembered per site), moving dots while a rating loads');
 }
@@ -4769,6 +4769,28 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /ghLab: ov \? 'run ' \+ rk\.age : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
     /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
     'rain card: "‹ past runs ›" in the header (off by default); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in −29 h" in the header and in the readout; "now" clears it; it follows the selected dam');
+}
+
+// ---- Calculator: [ your reading ] ± net = total ----
+{
+  const A = require('./js/assistant.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const n1 = A.netCalc('2', 3.05, ''), n2 = A.netCalc('2', 1.6, '12.5'), n3 = A.netCalc('', 3, '10'), n4 = A.netCalc('2', null, '10'), n5 = A.netCalc('2.004', 2.004, '7');
+  check(n1.net === 1.05 && n1.total === null && n2.net === -0.4 && n2.total === 12.1 && n3.net === null && n3.total === null && n4.net === null && n5.net === 0 && n5.total === 7 &&
+    /<input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading"/.test(src) && /<i class="as-ml">net<\/i><b class="mono" data-c="net">—<\/b>/.test(src) && /<i class="as-ml">total<\/i><b class="mono" data-c="tot">—<\/b>/.test(src) &&
+    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      fillFlow\(\);/.test(src),
+    'calculator: a second row [ your reading ] ± net = total: net = required − current gate height, signed, 2 decimals; total = the reading plus the net (— with the box empty); the box is kept with the other inputs and cleared on a site change');
+}
+
+// ---- Chat: the Turnstile check in a fresh browser (scripts/chat-verify-test.js runs it in a browser in CI) ----
+{
+  const A = require('./js/assistant.js'), src = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'check.yml'), 'utf8');
+  check(A.verifyNote({ ok: false, why: 'blocked' }) === 'Verification blocked by this browser or network' && A.verifyNote({ ok: false, why: 'timeout' }) === 'Verification didn\'t finish' &&
+    A.verifyNote({ ok: false, why: 'error', code: '300030' }) === 'Verification failed (300030)' && A.verifyNote(undefined) === 'Verification failed' &&
+    /st\.tsTimer = setTimeout\(function \(\) \{ if \(st\.tsAsk\) tsTimer\(\); else tsDone\(\{ ok: false, why: 'timeout' \}\); \}, TS_WAIT\);/.test(src) && /var TS_WAIT = 20000/.test(src) &&
+    /'error-callback': function \(code\) \{ tsDone\(\{ ok: false, why: 'error', code: String\(code \|\| 'error'\) \}\); return true; \}/.test(src) && /'expired-callback': function \(\) \{ tsDone\(\{ ok: false, why: 'error', code: 'expired' \}\); \}/.test(src) &&
+    /if \(st\.tsFlight\) return st\.tsFlight;/.test(src) && /if \(st\.ts && Date\.now\(\) - st\.tsAt < TS_FRESH\)/.test(src) && !/tsWait/.test(src) &&
+    /s\.onerror = function \(\) \{ st\.tsP = null;/.test(src) && /data-retry>Try again<\/button>/.test(src) && /function retry\(\)/.test(src) && /run: node scripts\/chat-verify-test\.js/.test(wf) && fs.existsSync(path.join(__dirname, 'scripts', 'chat-verify-test.js')),
+    'chat verification: no time limit while the challenge shows (20 s only if Turnstile never asks or answers); errors and expiry answer at once with their code; one check at a time, a fresh unused token reused, never a reset mid-challenge; a blocked script loads again on retry; short notes ("Verification blocked by this browser or network", "Verification didn\'t finish", "Verification failed (code)") with Try again; the browser test runs in CI');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
