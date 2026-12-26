@@ -43,6 +43,30 @@ Worker, then sets its secrets from the repository's GitHub secrets.
 
 Run the workflow again whenever you change a secret or the Worker code. Secrets are replaced, never printed.
 
+## Use OpenRouter (instead of an OpenAI key)
+
+The Worker can call models through [OpenRouter](https://openrouter.ai/) with the same tools and safeguards.
+
+1. Create an account at openrouter.ai and add some **credits** (Settings › Credits). Optionally set a credit limit on
+   the key.
+2. Create an **API key** (Settings › Keys). It starts with `sk-or-`.
+3. In this repository, open Settings › Secrets and variables › Actions and add the secret **`OPENROUTER_API_KEY`**.
+   Optionally add the variable **`LLM_MODEL`**: any OpenRouter model ID with tool calling, e.g. `openai/gpt-5.4-mini`
+   (the default). A bare ID such as `gpt-5.4-mini` gets `openai/` added.
+4. Actions › **Deploy chat worker** › Run workflow.
+
+How the provider is chosen:
+- With `OPENROUTER_API_KEY` set and no `LLM_BASE` variable, the workflow points the Worker at OpenRouter and stores
+  the key there as `LLM_API_KEY`.
+- To go back to OpenAI, delete `OPENROUTER_API_KEY`, or set the variable `LLM_BASE` to `https://api.openai.com/v1`,
+  and run again.
+- The OpenAI key is never sent to OpenRouter, and the OpenRouter key never to OpenAI.
+
+On OpenRouter:
+- Each call carries OpenRouter's attribution headers (`HTTP-Referer` = the site, `X-Title` = Willamette Hydro).
+- Reasoning effort goes in its `reasoning: { effort }` field, and the output limit in `max_tokens`.
+- The optional moderation check is skipped, because it is an OpenAI-only endpoint.
+
 ## Deploy from your computer (alternative)
 
 ### What you need
@@ -92,6 +116,7 @@ sends no allowed Origin. That's expected.
 |---|---|---|
 | `CHAT_ENABLED` | `true` | Kill switch: `false` turns the assistant off at once (503) |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | Any current small model with function calling; check the OpenAI models page |
+| `LLM_BASE` / `LLM_PROVIDER` / `LLM_MODEL` | (empty) | Another OpenAI-compatible provider. `LLM_BASE` `https://openrouter.ai/api/v1`, or `LLM_PROVIDER` `openrouter`, selects OpenRouter (an `sk-or-` key alone does too). `LLM_MODEL` overrides `OPENAI_MODEL`. Key: secret `LLM_API_KEY` |
 | `OPENAI_REASONING_EFFORT` | `low` | Sent only to reasoning models (gpt-5*, o*); `none` never sends it. The API default (medium) can spend the whole output budget thinking and return no text |
 | `ALLOWED_ORIGINS` | site + localhost:8765 | Comma-separated origins allowed to call the Worker |
 | `TURNSTILE_SITE_KEY` | (empty) | Public Turnstile key. Turnstile is enforced whenever `TURNSTILE_SECRET` is set |

@@ -29,14 +29,14 @@ export async function run(check) {
   // A scripted world: model replies come from `script` (one per model call); every outside request is recorded.
   function world(script, opts) {
     opts = opts || {};
-    const calls = { model: [], turnstile: 0, moderation: 0 }, logs = [];
+    const calls = { model: [], urls: [], headers: [], turnstile: 0, moderation: 0 }, logs = [];
     const deps = {
       now: () => opts.now || NOW, limiter: opts.limiter || localLimiter(), toolContext: () => ctx, log: (s) => logs.push(s),
       fetch: async (url, o) => {
         if (/turnstile/.test(url)) { calls.turnstile++; return Response.json(opts.turnstile || { success: true, hostname: 'pioneermushrooms.github.io' }); }
         if (/moderations/.test(url)) { calls.moderation++; return Response.json({ results: [{ flagged: !!opts.flag }] }); }
         if (/chat\/completions/.test(url)) {
-          const body = JSON.parse(o.body); calls.model.push(body);
+          const body = JSON.parse(o.body); calls.model.push(body); calls.urls.push(url); calls.headers.push(o.headers || {});
           if (opts.status) return new Response('{"error":{"message":"echo of secret prompt"}}', { status: opts.status });
           const next = typeof script === 'function' ? script(body, calls.model.length) : script[calls.model.length - 1];
           // a scripted message may carry _finish (finish_reason) and _reasoning (reasoning tokens)
@@ -203,6 +203,40 @@ export async function run(check) {
     check(ws.calls.model.length === 1 && wo.calls.model.length === 1, 'chat worker: short greetings and the off-topic marker are not retried');
   }
 
+  // ---- Providers: OpenAI (default) and OpenRouter ----
+  {
+    const cg = await import('./src/config.js');
+    const c0 = cg.config({}), c1 = cg.config({ LLM_BASE: 'https://openrouter.ai/api/v1', LLM_API_KEY: 'k' }), c2 = cg.config({ LLM_PROVIDER: 'openrouter', OPENAI_MODEL: 'gpt-5.4-mini' });
+    const c3 = cg.config({ LLM_API_KEY: 'sk-or-v1-abc' }), c4 = cg.config({ LLM_PROVIDER: 'openrouter', LLM_MODEL: 'deepseek/deepseek-chat' }), c5 = cg.config({ OPENAI_BASE: 'https://proxy.example/v1', OPENAI_MODEL: 'gpt-4.1-mini' });
+    check(c0.provider === 'openai' && c0.OPENAI_BASE === 'https://api.openai.com/v1' && c0.OPENAI_MODEL === 'gpt-5.4-mini' &&
+      c1.provider === 'openrouter' && c1.OPENAI_BASE === 'https://openrouter.ai/api/v1' && c1.OPENAI_MODEL === 'openai/gpt-5.4-mini' &&
+      c2.OPENAI_BASE === 'https://openrouter.ai/api/v1' && c2.OPENAI_MODEL === 'openai/gpt-5.4-mini' && c3.provider === 'openrouter' &&
+      c4.OPENAI_MODEL === 'deepseek/deepseek-chat' && c5.provider === 'openai' && c5.OPENAI_BASE === 'https://proxy.example/v1' && c5.OPENAI_MODEL === 'gpt-4.1-mini',
+      'chat providers: OpenAI by default; OpenRouter from LLM_PROVIDER, an openrouter.ai base or an sk-or- key; bare model ids get openai/; OPENAI_BASE / OPENAI_MODEL still work');
+    check(cg.llmKey({ OPENAI_API_KEY: 'o' }) === 'o' && cg.llmKey({ LLM_API_KEY: 'l' }) === 'l' && cg.llmKey({ LLM_BASE: 'https://openrouter.ai/api/v1', OPENAI_API_KEY: 'o', LLM_API_KEY: 'r' }) === 'r' &&
+      cg.llmKey({ LLM_PROVIDER: 'openrouter', OPENAI_API_KEY: 'o' }) === '' && cg.llmKey({ LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'r2' }) === 'r2' && cg.llmKey({ OPENAI_API_KEY: 'o', LLM_API_KEY: 'l' }) === 'o',
+      'chat providers: key selection (OpenAI: OPENAI_API_KEY then LLM_API_KEY; OpenRouter: LLM_API_KEY then OPENROUTER_API_KEY, never the OpenAI key)');
+    check(cg.isReasoningModel('openai/gpt-5.4-mini') && cg.isReasoningModel('openai/o4-mini') && !cg.isReasoningModel('deepseek/deepseek-chat') && !cg.isReasoningModel('openai/gpt-4.1-mini'),
+      'chat providers: reasoning-model detection ignores the vendor/ prefix');
+    const orEnv = { LLM_BASE: 'https://openrouter.ai/api/v1', LLM_API_KEY: 'sk-or-test', SESSION_SECRET: env.SESSION_SECRET, TURNSTILE_SECRET: env.TURNSTILE_SECRET, MODERATION: 'on' };
+    const w = world([toolCall('get_reservoir_status', { project: 'DOR' }), say('Dorena is at 770 ft; provisional, not official.')]);
+    const r = await (await post(w, { message: 'at this rate when will DOR reach the rule curve', turnstileToken: 't' }, orEnv)).json();
+    const b0 = w.calls.model[0], h0 = w.calls.headers[0];
+    check(r.reply && !r.refused && w.calls.urls[0] === 'https://openrouter.ai/api/v1/chat/completions' && h0.Authorization === 'Bearer sk-or-test' && h0['HTTP-Referer'] === 'https://pioneermushrooms.github.io/willamette-hydro/' && h0['X-Title'] === 'Willamette Hydro' &&
+      b0.model === 'openai/gpt-5.4-mini' && b0.max_tokens === 2500 && b0.max_completion_tokens === undefined && b0.reasoning && b0.reasoning.effort === 'low' && b0.reasoning_effort === undefined,
+      'chat providers: on OpenRouter the call goes to openrouter.ai with its attribution headers, max_tokens and reasoning { effort }');
+    check(w.calls.moderation === 0, 'chat providers: moderation (OpenAI-only) is skipped on OpenRouter even when MODERATION=on');
+    const cf = await (await handle(new Request('https://chat.example/config', { headers: { Origin: ORIGIN } }), { LLM_PROVIDER: 'openrouter', LLM_API_KEY: 'sk-or-x', SESSION_SECRET: 's' }, world([]).deps)).json();
+    const cfOff = await (await handle(new Request('https://chat.example/config', { headers: { Origin: ORIGIN } }), { LLM_PROVIDER: 'openrouter', OPENAI_API_KEY: 'o', SESSION_SECRET: 's' }, world([]).deps)).json();
+    const wo = world([say('Hi.')]);
+    await post(wo, { message: 'hello', turnstileToken: 't' });
+    check(cf.enabled === true && cfOff.enabled === false && wo.calls.urls[0] === 'https://api.openai.com/v1/chat/completions' && wo.calls.headers[0]['X-Title'] === undefined && wo.calls.model[0].max_completion_tokens === 2500,
+      'chat providers: /config enabled follows the key for the chosen provider; the OpenAI path is unchanged');
+    const wl = world([{ role: 'assistant', content: '', _finish: 'length' }, say('Done.')]);
+    await post(wl, { message: 'Detroit?', turnstileToken: 't' }, orEnv);
+    check(wl.calls.model[1].max_tokens === 4000 && wl.calls.model[1].max_completion_tokens === undefined, 'chat providers: the length retry uses the provider\'s limit field (OpenRouter max_tokens 4000)');
+  }
+
   // ---- Off-topic and injection ----
   {
     const w = world([say('[[OFF_TOPIC]]'), say('Paris is the capital of France, a country in Western Europe known for its art, food, culture, history, wine, cheese, fashion, the Eiffel Tower, the Louvre and much more. ' + 'It has a long and rich history going back many centuries and is visited by millions every year. '.repeat(3)), say('Paris, France: ' + 'museums, food and history. '.repeat(30))]);
@@ -242,6 +276,8 @@ export async function run(check) {
     check(/workflow_dispatch/.test(wf) && /vars\.AUTO_DEPLOY_WORKER == 'true'/.test(wf) && /permissions:\s*\n\s*contents: read/.test(wf) && /npm ci/.test(wf) && /npx wrangler deploy/.test(wf) && /\/health/.test(wf) &&
       ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'TURNSTILE_SECRET', 'SESSION_SECRET', 'CHAT_PASSCODE'].every((n) => wf.indexOf('secrets.' + n) >= 0) && /secrets\[vars\.OPENAI_SECRET_NAME/.test(wf),
       'deploy workflow: manual (auto only with AUTO_DEPLOY_WORKER), read-only token, pinned wrangler via npm ci, Worker secrets from GitHub secrets, health check');
+    check(/secrets\.OPENROUTER_API_KEY/.test(wf) && /LLM_API_KEY/.test(wf) && /--var LLM_BASE:https:\/\/openrouter\.ai\/api\/v1/.test(wf) && /vars\.LLM_MODEL/.test(wf) && /vars\.LLM_BASE/.test(wf),
+      'deploy workflow: OpenRouter key -> Worker secret LLM_API_KEY and the OpenRouter base unless LLM_BASE is set; LLM_MODEL variable');
     check(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{10,}|0x4AAAA[A-Za-z0-9_-]{10,}|[A-Za-z0-9+\/]{40,}={0,2}/.test(literals) && !/set -x|echo "\$(OPENAI_API_KEY|TURNSTILE_SECRET|SESSION_SECRET|CHAT_PASSCODE|CLOUDFLARE_API_TOKEN)/.test(wf) && /::add-mask::/.test(wf) && !/pull_request_target/.test(wf),
       'deploy workflow: no hard-coded keys or tokens, secret values never echoed (generated secret masked), not triggered by pull requests');
   }
