@@ -258,7 +258,7 @@ export async function run(check) {
     const w2 = world([], { status: 400 });
     const r2 = await post(w2, { message: 'Detroit pool?', turnstileToken: 't' }), j2 = await r2.json();
     check(r.refused === false && /Dorena/.test(r.reply) && seen[0] === 'low' && seen.slice(1).every((v) => v === undefined) && seen.length === 3 &&
-      r2.status === 502 && j2.error.code === 'upstream_error' && JSON.stringify(j2).indexOf('echo') < 0 && w2.logs.some((l) => /model HTTP 400/.test(JSON.stringify(l))),
+      r2.status === 502 && j2.error.code === 'upstream_error' && /^model HTTP 400/.test(j2.error.detail) && JSON.stringify(j2).indexOf('echo') < 0 && w2.logs.some((l) => /model HTTP 400/.test(JSON.stringify(l))),
       'chat worker: a model that rejects reasoning_effort gets it dropped and the call retried (remembered for later calls); other 400s answer upstream_error without echoing the body');
     _resetDropped();
   }

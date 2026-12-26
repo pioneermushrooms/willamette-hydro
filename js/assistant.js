@@ -122,7 +122,7 @@
     if (status === 429 || code === 'rate_limited') return { kind: 'rate', retry: e.retryAfter };
     if (code === 'daily_cap') return { kind: 'resting' };
     if (code === 'disabled') return { kind: 'off' };
-    if (!status || status >= 500) return { kind: 'offline' };
+    if (!status || status >= 500) return { kind: 'offline', detail: e.detail ? String(e.detail).replace(/[^\w .=:-]/g, '').slice(0, 60) : !status ? 'no connection' : 'HTTP ' + status };
     return { kind: 'error', text: e.message ? String(e.message).slice(0, 300) : 'Something went wrong.' };
   }
   // A failed browser check -> a short note. v: token()'s answer, or none when the Worker refused the token itself.
@@ -434,7 +434,7 @@
       } else {
         if (o.kind === 'verify') save('sessionStorage', SESS, null);
         if (o.kind === 'passcode') save('sessionStorage', PASS, '');
-        paint({ warn: true, text: o.kind === 'verify' ? verifyNote(o.v) : NOTE[o.kind] || o.text, retry: o.kind === 'verify' || o.kind === 'offline' });
+        paint({ warn: true, text: o.kind === 'verify' ? verifyNote(o.v) : (NOTE[o.kind] || o.text) + (o.detail ? ' (' + o.detail + ')' : ''), retry: o.kind === 'verify' || o.kind === 'offline' });
       }
     });
   }

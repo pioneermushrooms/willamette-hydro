@@ -92,7 +92,9 @@ export async function handle(request, env, deps) {
     return json(200, Object.assign({ reply: out.reply, refused: out.refused, tools: out.tools, sources: out.sources, asOf: out.asOf }, base), cors);
   } catch (e) {
     log(deps, { ok: false, why: e instanceof UpstreamError ? e.message : 'error', ms: deps.now() - t0 });
-    return fail(502, 'upstream_error', 'The assistant could not answer just now; please try again.', cors);
+    // A short, non-sensitive cause for the panel (e.g. "model HTTP 429 insufficient_quota"); never OpenAI's message text.
+    const detail = e instanceof UpstreamError ? String(e.message).slice(0, 80) : 'worker error';
+    return fail(502, 'upstream_error', 'The assistant could not answer just now; please try again.', cors, { detail: detail });
   }
 }
 
