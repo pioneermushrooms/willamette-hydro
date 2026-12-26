@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-25T20:42:50.641Z",
+ "generated": "2026-12-26T19:30:37.991Z",
  "wy": 2027,
- "today": "2026-12-25",
+ "today": "2026-12-26",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -14,16 +14,16 @@
   "pct": 70,
   "verdict": "dry",
   "precip": {
-   "in": 18.38,
-   "normalIn": 22.31,
+   "in": 18.44,
+   "normalIn": 22.61,
    "pct": 82,
-   "through": "2026-12-24"
+   "through": "2026-12-25"
   },
   "runoff": {
-   "kaf": 578.2,
-   "normalKaf": 984.8,
+   "kaf": 595.3,
+   "normalKaf": 1000.9,
    "pct": 59,
-   "through": "2026-12-24",
+   "through": "2026-12-25",
    "gauges": [
     "14151000",
     "14153500",
@@ -39,9 +39,9 @@
   },
   "swe": {
    "in": 4.8,
-   "medianIn": 6.8,
+   "medianIn": 6.9,
    "pct": 70,
-   "date": "2026-12-24",
+   "date": "2026-12-25",
    "stations": 11,
    "counted": true
   },
@@ -52,28 +52,28 @@
    "code": "MF",
    "name": "Middle Fork",
    "area": 1180,
-   "pct": 66,
+   "pct": 65,
    "verdict": "dry",
    "precip": {
-    "in": 16.28,
-    "normalIn": 20.46,
-    "pct": 80,
-    "through": "2026-12-24"
+    "in": 16.3,
+    "normalIn": 20.75,
+    "pct": 79,
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 75.9,
-    "normalKaf": 139.9,
-    "pct": 54,
-    "through": "2026-12-24",
+    "kaf": 78.1,
+    "normalKaf": 141.8,
+    "pct": 55,
+    "through": "2026-12-25",
     "gauges": [
      "14151000"
     ]
    },
    "swe": {
     "in": 3.6,
-    "medianIn": 5.7,
-    "pct": 64,
-    "date": "2026-12-24",
+    "medianIn": 5.9,
+    "pct": 61,
+    "date": "2026-12-25",
     "stations": 3,
     "counted": true
    },
@@ -86,16 +86,16 @@
    "pct": 70,
    "verdict": "dry",
    "precip": {
-    "in": 15.74,
-    "normalIn": 19.07,
-    "pct": 83,
-    "through": "2026-12-24"
+    "in": 15.78,
+    "normalIn": 19.35,
+    "pct": 82,
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 111.5,
-    "normalKaf": 198.5,
-    "pct": 56,
-    "through": "2026-12-24",
+    "kaf": 114.4,
+    "normalKaf": 201.7,
+    "pct": 57,
+    "through": "2026-12-25",
     "gauges": [
      "14153500",
      "14155500"
@@ -111,16 +111,16 @@
    "pct": 75,
    "verdict": "below normal",
    "precip": {
-    "in": 20.04,
-    "normalIn": 24.12,
-    "pct": 83,
-    "through": "2026-12-24"
+    "in": 20.06,
+    "normalIn": 24.44,
+    "pct": 82,
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 70.8,
-    "normalKaf": 106.4,
+    "kaf": 72.5,
+    "normalKaf": 108.4,
     "pct": 67,
-    "through": "2026-12-24",
+    "through": "2026-12-25",
     "gauges": [
      "14159200",
      "14161500"
@@ -128,9 +128,9 @@
    },
    "swe": {
     "in": 7.1,
-    "medianIn": 9.4,
+    "medianIn": 9.5,
     "pct": 75,
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "stations": 4,
     "counted": true
    },
@@ -140,19 +140,19 @@
    "code": "LT",
    "name": "Long Tom",
    "area": 252,
-   "pct": 62,
+   "pct": 63,
    "verdict": "dry",
    "precip": {
-    "in": 14.53,
-    "normalIn": 18.14,
-    "pct": 80,
-    "through": "2026-12-24"
+    "in": 14.56,
+    "normalIn": 18.38,
+    "pct": 79,
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 14.3,
-    "normalKaf": 32.5,
-    "pct": 44,
-    "through": "2026-12-24",
+    "kaf": 15.2,
+    "normalKaf": 33.3,
+    "pct": 46,
+    "through": "2026-12-25",
     "gauges": [
      "14166500"
     ]
@@ -167,16 +167,16 @@
    "pct": 71,
    "verdict": "dry",
    "precip": {
-    "in": 22.55,
-    "normalIn": 26.42,
+    "in": 22.67,
+    "normalIn": 26.75,
     "pct": 85,
-    "through": "2026-12-24"
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 305.7,
-    "normalKaf": 507.4,
-    "pct": 60,
-    "through": "2026-12-24",
+    "kaf": 315.1,
+    "normalKaf": 515.8,
+    "pct": 61,
+    "through": "2026-12-25",
     "gauges": [
      "14178000",
      "14179000",
@@ -185,10 +185,10 @@
     ]
    },
    "swe": {
-    "in": 3.4,
-    "medianIn": 5.1,
-    "pct": 67,
-    "date": "2026-12-24",
+    "in": 3.5,
+    "medianIn": 5.2,
+    "pct": 68,
+    "date": "2026-12-25",
     "stations": 4,
     "counted": true
    },

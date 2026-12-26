@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-25T20:42:55.636Z",
+ "generated": "2026-12-26T19:30:43.824Z",
  "wy": 2027,
- "today": "2026-12-25",
+ "today": "2026-12-26",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -14,16 +14,16 @@
   "pct": 52,
   "verdict": "dry",
   "precip": {
-   "in": 9.35,
-   "normalIn": 12.78,
-   "pct": 73,
-   "through": "2026-12-24"
+   "in": 9.37,
+   "normalIn": 12.96,
+   "pct": 72,
+   "through": "2026-12-25"
   },
   "runoff": {
-   "kaf": 13.1,
-   "normalKaf": 50.2,
+   "kaf": 13.5,
+   "normalKaf": 51.5,
    "pct": 26,
-   "through": "2026-12-24",
+   "through": "2026-12-25",
    "gauges": [
     "14338000",
     "14337500",
@@ -33,8 +33,8 @@
   "swe": {
    "in": 2.8,
    "medianIn": 4.9,
-   "pct": 57,
-   "date": "2026-12-24",
+   "pct": 58,
+   "date": "2026-12-25",
    "stations": 3,
    "counted": true
   },
@@ -48,16 +48,16 @@
    "pct": 52,
    "verdict": "dry",
    "precip": {
-    "in": 11.01,
-    "normalIn": 15.43,
+    "in": 11.05,
+    "normalIn": 15.64,
     "pct": 71,
-    "through": "2026-12-24"
+    "through": "2026-12-25"
    },
    "runoff": {
-    "kaf": 13,
-    "normalKaf": 49.8,
+    "kaf": 13.5,
+    "normalKaf": 51,
     "pct": 26,
-    "through": "2026-12-24",
+    "through": "2026-12-25",
     "gauges": [
      "14338000",
      "14337500"
@@ -67,7 +67,7 @@
     "in": 2.4,
     "medianIn": 4,
     "pct": 60,
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "stations": 1,
     "counted": true
    },
@@ -80,25 +80,25 @@
    "pct": 52,
    "verdict": "dry",
    "precip": {
-    "in": 10.89,
-    "normalIn": 13.19,
-    "pct": 83,
-    "through": "2026-12-24"
+    "in": 10.91,
+    "normalIn": 13.36,
+    "pct": 82,
+    "through": "2026-12-25"
    },
    "runoff": {
     "kaf": 0.1,
     "normalKaf": 0.4,
-    "pct": 16,
-    "through": "2026-12-24",
+    "pct": 17,
+    "through": "2026-12-25",
     "gauges": [
      "14362250"
     ]
    },
    "swe": {
     "in": 3,
-    "medianIn": 5.4,
-    "pct": 56,
-    "date": "2026-12-24",
+    "medianIn": 5.3,
+    "pct": 57,
+    "date": "2026-12-25",
     "stations": 2,
     "counted": true
    },
@@ -108,13 +108,13 @@
    "code": "MID",
    "name": "Rogue valley",
    "area": 1550,
-   "pct": 73,
+   "pct": 72,
    "verdict": "dry",
    "precip": {
-    "in": 8.4,
-    "normalIn": 11.57,
-    "pct": 73,
-    "through": "2026-12-24"
+    "in": 8.42,
+    "normalIn": 11.73,
+    "pct": 72,
+    "through": "2026-12-25"
    },
    "runoff": null,
    "swe": null,
