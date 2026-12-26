@@ -4329,7 +4329,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   }
   {
     const o1 = C._readOpts('#/compare?s=LOP&r=7d&sc=fit&cfs=1&fit=0&k=1', '{"range":"24h","fit":true}'), o2 = C._readOpts('#/compare?s=LOP', '{"range":"24h","scale":"fit","fit":false}'), o3 = C._readOpts('#/compare?r=9y&sc=x', null);
-    check(o1.range === '7d' && o1.scale === 'fit' && o1.flowShared && !o1.fit && o1.kiosk && o2.range === '24h' && o2.scale === 'fit' && !o2.fit && !o2.kiosk && o3.range === '3d' && o3.scale === 'same' && o3.fit &&
+    check(o1.range === '7d' && o1.scale === 'fit' && o1.flowShared && !o1.fit && o1.kiosk && o2.range === '24h' && o2.scale === 'fit' && !o2.fit && !o2.kiosk && o3.range === '3d' && o3.scale === 'fit' && o3.fit &&
       /'&r=' \+ st\.range \+ '&sc=' \+ st\.scale/.test(src) && /root\.sessionStorage/.test(src),
       'compare: range, scale, shared cfs, fit and kiosk come from the URL first (each window bookmarkable), then this tab, then localStorage; bad values fall back');
     const L = C._fitLayout;
@@ -4386,9 +4386,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(Math.abs(C._typicalRate(pool) - 0.01) < 1e-9, 'compare: the typical rate over the window (median 6-h slope) is what a current rate is judged against');
   const css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   check(/\.cp-vals \{ display: flex; flex-wrap: nowrap;/.test(css) && /container-type: inline-size/.test(css) && /@container \(max-width: 740px\) \{ \.cv\.r4 \{ display: none; \} \}/.test(css) && /\.cp-grid\.cols-3 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(css) &&
-    /\.cp-name\.s-watch \{ color: var\(--warn\); \}/.test(css) && /\.cp-age\.stale \{ color: var\(--stale\); \}/.test(css) && /data-cp-all="dams"/.test(src) && /data-cp-scale/.test(src) && /function update\(\)/.test(src) &&
+    /\.cp-name\.s-watch \{ color: var\(--warn\); \}/.test(css) && /\.cp-age\.stale \{ color: var\(--stale\); \}/.test(css) && /data-cp-all="dams"/.test(src) && !/data-cp-scale/.test(src) && !/Same span/.test(src) && /o\.scale = 'fit';/.test(src) && /function update\(\)/.test(src) &&
     /document\.addEventListener\('hydro:data', update\)/.test(src) && /govSeries: function \(id, a, b\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')),
-    'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, same span / fit each, governing target, updates in place on the poll');
+    'compare: one fixed header row (no wrap; lower-priority cells drop by panel width), name in the board status colour, stale age purple, All dams, pool panels fitted each (no same-span option), governing target, updates in place on the poll');
 }
 
 // ---- Smoothed inflow on the board (js/inflowsmooth.js BEST) and the negative-inflow note ----

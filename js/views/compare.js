@@ -6,8 +6,8 @@
  *   River-gauge panel: flow (NWS action flow at the edge when out of range) and gage height.
  *   Header: the name in the board's status colour and the age of the latest reading, then one fixed row of values
  *     (pool, vs target, ft/hr, net, out, in, +24 h, rain) that never wraps; narrow panels drop the later cells.
- * Scales: "Same span" (default) gives every pool panel the same number of feet, centred on its own data, so equal
- *   slopes are equal rates; "Fit each" fits every panel. Rain shares one scale; flows optionally share one.
+ * Scales: every pool panel fits its own data ("same span", one height in feet for all, was removed at the owner's
+ *   request; _scale still takes a span for tests). Rain shares one scale; flows optionally share one.
  * Grid: 1–8 sites in 2 columns, 9 or more in 3, phone 1. Sites in the URL (#/compare?s=DET,LOP,JASPER) and in
  *   localStorage; "All dams" / "All gauges".
  * Data: 24 h – 7 d from what the Overview already loads (HYDRO.live); 30 d per site on screen, cached. Panels draw only
@@ -35,7 +35,7 @@
   var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);
   function ordered(list) { return ORDER.filter(function (k) { return list.indexOf(k) >= 0; }); }
   function sections(list) { return GROUPS.map(function (g) { return { key: g.key, label: g.label, sites: g.sites.filter(function (k) { return list.indexOf(k) >= 0; }) }; }).filter(function (g) { return g.sites.length; }); }
-  var st = { wi: null, wiR: null, wiStg: {}, el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'same', flowShared: false, fit: true, kiosk: false, lay: null, g: null };
+  var st = { wi: null, wiR: null, wiStg: {}, el: null, sites: null, range: '3d', t: null, win: null, long: {}, io: null, drawn: {}, ser: {}, scale: 'fit', flowShared: false, fit: true, kiosk: false, lay: null, g: null };
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0), x = Math.round(n * r) / r; if (x === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -48,7 +48,7 @@
   // ---- Sites and options: the URL first (each window keeps its own view and can be bookmarked), then this tab's
   // sessionStorage, then localStorage, then defaults. URL: #/compare?s=LOP,DET&r=3d&sc=same&cfs=0&fit=1[&k=1]
   function readOpts(hash, stored) {
-    var o = { range: '3d', scale: 'same', flowShared: false, fit: true, kiosk: false, fcIn: false }, q = {};
+    var o = { range: '3d', scale: 'fit', flowShared: false, fit: true, kiosk: false, fcIn: false }, q = {};
     try { var j = JSON.parse(stored || '{}') || {}; ['range', 'scale', 'flowShared', 'fit', 'fcIn'].forEach(function (k) { if (j[k] != null) o[k] = j[k]; }); } catch (e) { /* bad JSON */ }
     (/\?(.*)$/.exec(hash || '') || ['', ''])[1].split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
     if (q.r) o.range = q.r;
@@ -58,7 +58,7 @@
     if (q.fi) o.fcIn = q.fi === '1';
     o.kiosk = q.k === '1';
     if (!RANGES.some(function (r) { return r[0] === o.range; })) o.range = '3d';
-    if (o.scale !== 'fit') o.scale = 'same';
+    o.scale = 'fit';   // the only pool scale (old links / saved options with sc=same land here)
     o.fit = o.fit !== false; o.flowShared = !!o.flowShared; o.fcIn = !!o.fcIn;
     return o;
   }
@@ -463,13 +463,12 @@
     var h = '<div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' + grp(GROUPS[0]) + grp(GROUPS[1]) +
       '<span class="cp-grp"><button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button></span>' + grp(GROUPS[2]) + '</div>' +
       '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
-      '<span class="seg" role="group" aria-label="Pool scale">' + seg('data-cp-scale', 'same', 'Same span', st.scale === 'same', 'Every pool panel shows the same number of feet: equal slopes are equal rates') + seg('data-cp-scale', 'fit', 'Fit each', st.scale === 'fit', 'Each pool panel fits its own data') + '</span>' +
       '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button>' +
       '<button type="button" class="chip small" data-cp-fcin aria-pressed="' + !!st.fcIn + '" title="NWRFC inflow forecast, dashed after the observed inflow (dams)">NWRFC inflow</button>' +
       '<button type="button" class="chip small" data-cp-fit aria-pressed="' + st.fit + '" title="Charts fill the window, no scrolling">Fit window</button></div></div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span>' + (H.fcstGhost ? '<span><i class="lg-rain-gh"></i>yesterday’s rain forecast</span>' : '') + '<span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
-      '<span class="cp-scale-note">' + (st.scale === 'same' ? 'Pool panels: same span' : 'Pool panels: each fitted') + '</span><span class="cp-time mono" data-cp-time></span>' +
+      '<span class="cp-time mono" data-cp-time></span>' +
       '<button type="button" class="cp-kiosk-btn" data-cp-kiosk aria-pressed="' + st.kiosk + '" title="' + (st.kiosk ? 'Show the controls (Esc)' : 'Full screen, charts only (F11 also works)') + '">⛶</button></p>' +
       '<div class="cp-grid cols-' + columns(n) + '" data-cp-grid></div>';
     st.el.querySelector('.view-body').innerHTML = h;
@@ -703,7 +702,7 @@
       if (wb) { wiOpen(wb.getAttribute('data-cp-wi')); return; }
       if (wx) { wiOpen(st.wi.code); return; }
       if (wm && st.wi) { var md = wm.getAttribute('data-cp-wi-mode'); if (md !== st.wi.mode) { var q0w = liveOut(st.wi.code); st.wi.v = md === '=' ? Math.round((q0w || 0) + st.wi.v) : Math.round(st.wi.v - (q0w || 0)); st.wi.mode = md; } st.wiR = null; wiPaint(); wiRun(); return; }
-      var sc = e.target.closest('[data-cp-scale]'), fl = e.target.closest('[data-cp-flow]'), fi = e.target.closest('[data-cp-fcin]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
+      var fl = e.target.closest('[data-cp-flow]'), fi = e.target.closest('[data-cp-fcin]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
         if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
@@ -714,7 +713,6 @@
         if (!st.sites.length) st.sites = [set[0]]; // never empty: keep the first of the cleared group
         saveSites(); render();
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
-      else if (sc) { st.scale = sc.getAttribute('data-cp-scale'); saveOpt(); render(); }
       else if (fl) { st.flowShared = !st.flowShared; saveOpt(); render(); }
       else if (fi) { st.fcIn = !st.fcIn; st.ser = {}; saveOpt(); render(); }
       else if (ft) { st.fit = !st.fit; saveOpt(); render(); }
