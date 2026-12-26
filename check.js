@@ -3794,9 +3794,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(path_('14150000', '14191000').h - sumDS) < 1e-9 && path_('14181500', '14191000').h > 15 && path_('14150000', '14191000').h > 25 && m.paths.every((p) => p.h != null),
     'travel map: each reach = lag + n·k from the routing fit, every station placed, path totals summed down the network (Dexter → Salem ' + Math.round(path_('14150000', '14191000').h) + ' h, Big Cliff → Salem ' + Math.round(path_('14181500', '14191000').h) + ' h)');
   check(/<svg class="tm-svg" viewBox="0 0 \d+ \d+"/.test(svg) && (svg.match(/class="tm-dam"/g) || []).length === 9 && (svg.match(/class="tm-g"/g) || []).length === 12 && />Hills Creek</.test(svg) && /Dexter → Salem/.test(html) &&
-    /<details class="tl-card tm-card" data-tm/.test(ts) && /H\.routing\.load\(\), H\.http\.fetchJson\('data\/routing\/distances\.json'/.test(ts) && /var TT_KEY = 'wvhd:tools-tt'/.test(ts) &&
+    /<section class="tl-card tm-card" data-tm>/.test(ts) && /H\.routing\.load\(\), H\.http\.fetchJson\('data\/routing\/distances\.json'/.test(ts) && /if \(open && c\.hasAttribute\('data-tm'\)\) ttFill\(\);/.test(ts) &&
     /data-cp-tt title=/.test(cmp) && /sessionStorage\.setItem\('wvhd:tools-tt-go', '1'\)/.test(cmp) && idx.indexOf('js/travelmap.js') > 0 && idx.indexOf('js/travelmap.js') < idx.indexOf('js/views/tools.js'),
-    'travel map: Tools › River card (collapsed by default, remembered), drawn on open from params / distances; "travel times ↗" in the what-if bar opens it');
+    'travel map: Tools › Downstream card (folded by default, remembered like every card), drawn on open from params / distances; "travel times ↗" in the what-if bar opens it');
 }
 
 // ---- Weather page (#/weather, js/views/weather.js; data/weather/*, data/geo/*) ----
@@ -4403,17 +4403,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 // ---- Tools page organization: two-line picker, one pool field, sections by objective, two columns ----
 {
   const ts = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  check(/<div class="tl-prow"><span class="tl-plab">Dams<\/span>' \+ dams \+ '<\/div><div class="tl-prow"><span class="tl-plab">Gauges<\/span>' \+ gauges/.test(ts) && !/tl-vh|tl-riv/.test(ts),
-    'tools org: the site picker is two lines (dams grouped by river with small labels, then gauges)');
+  check(/<span class="tl-pgw"><span class="tl-grp">' \+ esc\(PICK_SHORT\[r\[0\]\] \|\| r\[0\]\) \+ '<\/span><span class="tl-pg">'/.test(ts) && /<span class="tl-grp">Gauges<\/span><span class="tl-pg">' \+ gauges/.test(ts) && !/tl-vh|tl-riv/.test(ts) &&
+    /\.tl-pg \.tl-s\[aria-pressed="true"\] \{ color: #0b0d0f; background: var\(--cyan\); \}/.test(css),
+    'tools org: the site picker in pill groups like the header basin switch (dams by river with small labels, then gauges), the selected one lit');
   check(/function poolNow\(\) \{ if \(st\.pool != null/.test(ts) && /data-tl-pool inputmode="decimal"/.test(ts) && !/inp\('gE'|inp\('spE'|'Pool \(ft\)'/.test(ts) &&
     /x = rev \? num\('stE'\) : poolNow\(\)/.test(ts) && /var d = e\.data, x = poolNow\(\);/.test(ts) && /E = poolNow\(\)/.test(ts) && /data-tl-pool-live/.test(ts),
     'tools org: one pool field in the now line (live by default, typed value shown amber with "live …" to go back) feeds pool ↔ storage, the gates and the free spillway; the cards have no pool inputs');
   check(/concat\(free \? \[\['spillFree', 'Spillway \(free\)'\]\] : \[\]\)/.test(ts) && /if \(freeOn\(\) \|\| \(!gateDef\(\) && C\.spill\.def\(\)\)\) return C\.spill\.calc\(\);/.test(ts) && /var DAM_CARDS = \['gate', 'gauge', 'stor'\];/.test(ts),
     'tools org: the free spillway is the gate card\'s last tab ("Spillway (free)"), not a card of its own');
-  check(/secHTML\('release', cardOf\('gate'\)\) \+ secHTML\('river', cardOf\('gauge'\) \+ ttHTML\(\)\) \+ secHTML\('volume', '<div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
-    /secHTML\('pool', cardOf\('stor'\) \+ '<div data-calc-slot="whatif"><\/div><div data-calc-slot="plan"><\/div>'\)/.test(ts) && /var SEC_KEY = 'wvhd:tools-sections';/.test(ts) &&
-    /return !\(narrow && \(k === 'river' \|\| k === 'volume'\)\);/.test(ts) && /aria-expanded="' \+ o \+ '"/.test(ts),
-    'tools org: sections Release (gate) · River (gauge, travel times) · Volume | Pool (storage, level at a time, target by a time); collapsible, remembered per browser; River and Volume start closed on a phone');
+  check(/grp\('Storage', cardOf\('stor'\) \+ '<div data-calc-slot="whatif"><\/div><div data-calc-slot="plan"><\/div><div data-calc-slot="vol"><\/div>'\)/.test(ts) &&
+    /grp\('Releases · gates', cardOf\('gate'\)\) \+ grp\('Downstream', cardOf\('gauge'\) \+ ttHTML\(\)\)/.test(ts) && !/secHTML|SEC_KEY/.test(ts) && /var FOLD_KEY = 'wvhd:tools-open';/.test(ts) &&
+    /foldSet\(c, !!m\[id\], false\);/.test(ts) && /c\.classList\.toggle\('folded', !open\);/.test(ts) && /\.tl-card\.folded > :not\(\.tl-h\) \{ display: none !important; \}/.test(css) && /function paintKey\(k\)/.test(ts) &&
+    /return sumCard\(p\.name, cell\('Pool', poolField\(v\)/.test(ts) && /\.tl-sum \{ display: flex;/.test(css),
+    'tools org: one summary card (name, pool box, vs rule, in, out, net, time); the cards in three groups, Storage (pool ↔ storage, level at a time, target by a time, volume · flow · time) | Releases · gates (gate opening ↔ flow) · Downstream (gauge, travel times); each card folded to its header line with its key result until opened, remembered per browser');
   check(/@media \(min-width: 1100px\) \{ \.tl-cols \{ grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 1fr\); \}/.test(css) && /\.tl-sec\[data-tl-sec="pool"\] \{ order: 2; \}/.test(css) &&
     /' · ratings saved ' \+ fMD\.format/.test(ts) && /tag\.textContent = r\.tag \|\| '';/.test(ts),
     'tools org: two columns from 1,100 px (one column below, Pool right after Release); the saved-rating date once in the now line, not on every card');
@@ -4561,7 +4563,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     const lop = G.context('LOP', 2000, 1500, night, null), blu = G.context('BLU', 300, 40, night, null), frn = G.context('FRN', 200, 100, night, null);
     check(lop.into === 'DEX' && !lop.limit && blu.min && blu.min.below && blu.min.cfs === 50 && frn.gage === null && G.context('COT', 100, 300, night, null).limit.none,
       'gate context: peaking dams release into the re-regulating pool (no limit at the dam); below the BiOp minimum is flagged; no gage rating (Fern Ridge); no published up limit (Cottage Grove)');
-    check(/data-tl-gmatch="in"/.test(src) && /data-tl-gmatch="out"/.test(src) && /no live data/.test(src) && /in \(6-h avg\)/.test(src) && /Assumes all flow through this outlet: powerhouse flow is not published/.test(src) &&
+    check(/data-tl-gmatch="in"/.test(src) && /data-tl-gmatch="out"/.test(src) && /no live data/.test(src) && /'Inflow, 6-h average, cfs'/.test(src) && /Assumes all flow through this outlet: powerhouse flow is not published/.test(src) &&
       /'Match inflow ' \+ fmt\(q\) \+ ' cfs'/.test(src) && fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/gate-context.js') > fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('js/ramps.js'),
       'gate calc: now line (as the board; "no live data" offline), Match inflow / Use current out at the current pool; the outlet-only caveat (no published powerhouse flow) in the card\'s "i" tooltip');
   }

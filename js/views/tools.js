@@ -4,8 +4,9 @@
  * opening ↔ flow, spillway free flow, gauge stage ↔ flow) from js/ratings.js; the planner cards (level at a time,
  * target by a time, volume · flow · time) from js/views/calc.js, mounted into the same grid.
  * Each card: inputs, one answer, Show graph / Show table (collapsed). Sources and method in the card's "i" tooltip.
- * Layout: a two-line site picker; the now line holds the one pool value every card uses; the cards sit in sections by
- * objective (Release, River, Volume | Pool), collapsible and remembered per browser, two columns on wide screens.
+ * Layout: the site picker (pill groups by river); one summary card (the pool box there feeds every card); the cards in
+ * three groups (Storage | Releases · gates, Downstream), each folded to its header line with its key result until opened
+ * (remembered per browser); two columns on wide screens.
  */
 (function (root) {
   'use strict';
@@ -56,24 +57,31 @@
     return v.pool || v.out || v.inn ? v : null;
   }
   function liveVal(x, txt) { var f = x && H.freshness ? H.freshness(x.t) : 'fresh'; return x ? '<b class="' + (f === 'stale' || f === 'very-stale' ? 'stale' : '') + '" title="' + fHM.format(new Date(x.t)) + '">' + txt + '</b>' : '<b>—</b>'; }
+  // One compact summary card for the selected site, in the Compare panels' style: the name, then label / value cells.
+  function cell(label, val, title) { return '<span class="tl-cv"' + (title ? ' title="' + esc(title) + '"' : '') + '><i>' + label + '</i>' + val + '</span>'; }
+  function sumCard(name, cells, t) {
+    return '<section class="tl-sum"><b class="tl-nm">' + esc(name) + '</b><div class="tl-sum-v">' + cells + '</div>' +
+      '<span class="tl-age mono">' + (t ? fHM.format(new Date(t)) : '') + '<span class="tl-saved" data-tl-saved></span></span></section>';
+  }
   function nowLine() {
     if (!isDam()) {
       var s = H.stations.filter(function (x) { return x.short === st.sel; })[0], d = s && H.live && H.live.snap && H.live.snap.stations[s.id];
       var q = d && H.latest(d.flow), h = d && H.latest(d.stage);
-      return '<p class="tl-now mono"><b class="tl-nm">' + esc(s ? s.name : st.sel) + '</b> · ' + (q || h ? 'now flow ' + liveVal(q, q && fmt(q.v)) + ' cfs · stage ' + liveVal(h, h && fmt(h.v, 2)) + ' ft' + ' (' + fHM.format(new Date((q || h).t)) + ')' : '<span class="na">no live data</span>') + '</p>';
+      return sumCard(s ? s.name : st.sel, q || h ? cell('Flow', liveVal(q, q && fmt(q.v)), 'Flow now, cfs') + cell('Stage', liveVal(h, h && fmt(h.v, 2)), 'Gage height now, ft') : '<span class="na">no live data</span>', q || h ? (q || h).t : null);
     }
     var v = nowVals(), p = byCode[st.sel];
-    if (!v) return '<p class="tl-now mono"><b class="tl-nm">' + esc(p.name) + '</b> · <span class="na">no live data</span></p>';
-    var net = v.inn && v.out ? v.inn.v - v.out.v : null, t = (v.pool || v.out || v.inn).t;
-    return '<p class="tl-now mono"><b class="tl-nm">' + esc(p.name) + '</b> · in (6-h avg) ' + liveVal(v.inn, v.inn && fmt(v.inn.v)) + ' · out ' + liveVal(v.out, v.out && fmt(v.out.v)) +
-      ' · net ' + (net == null ? '<b>—</b>' : '<b class="' + (net > 0 ? 'up' : net < 0 ? 'dn' : '') + '">' + signed(net) + '</b>') + ' cfs · pool ' + poolField(v) + ' ft' +
-      (v.rule ? ' · rule ' + fmt(v.rule.v, 1) + ' ft' : '') + ' (' + fHM.format(new Date(t)) + ')<span class="tl-saved" data-tl-saved></span></p>';
+    if (!v) return sumCard(p.name, '<span class="na">no live data</span>', null);
+    var net = v.inn && v.out ? v.inn.v - v.out.v : null, dr = v.pool && v.rule ? v.pool.v - v.rule.v : null;
+    return sumCard(p.name, cell('Pool', poolField(v), 'Pool used by every card, ft; type another to try it') +
+      (v.rule ? cell('vs rule', '<b class="' + (dr != null && (dr < -H.SETTINGS.ruleBelowFt || dr > H.SETTINGS.ruleAboveFt) ? 'warn' : '') + '">' + (dr == null ? '—' : (dr > 0 ? '+' : dr < 0 ? '−' : '±') + fmt(Math.abs(dr), 1)) + '</b>', 'Pool minus the rule curve (' + fmt(v.rule.v, 1) + ' ft), ft') : '') +
+      cell('In', liveVal(v.inn, v.inn && fmt(v.inn.v)), 'Inflow, 6-h average, cfs') + cell('Out', liveVal(v.out, v.out && fmt(v.out.v)), 'Outflow, cfs') +
+      cell('Net', net == null ? '<b>—</b>' : '<b class="' + (net > 0 ? 'up' : net < 0 ? 'dn' : '') + '">' + signed(net) + '</b>', 'Inflow − outflow, cfs'), (v.pool || v.out || v.inn).t);
   }
   // The pool field: live pool, or the value typed (used by every card); "live …" puts the live value back.
   function poolField(v) {
     var live = v && v.pool ? v.pool.v : null, typed = st.pool != null && isFinite(st.pool);
     return '<input class="tl-pool' + (typed ? ' typed' : '') + '" data-tl-pool inputmode="decimal" aria-label="Pool for the cards (ft)" title="Pool used by every card; type another to try it" value="' +
-      (typed ? st.pool : live != null ? live.toFixed(2) : '') + '">' + (typed && live != null ? ' <button type="button" class="tl-b" data-tl-pool-live title="Back to the live pool">live ' + fmt(live, 2) + '</button>' : '');
+      (typed ? st.pool : live != null ? live.toFixed(2) : '') + '">' + (typed && live != null ? '<button type="button" class="tl-b tl-live" data-tl-pool-live title="Back to the live pool (' + fmt(live, 2) + ' ft)">live</button>' : '');
   }
 
   // ---- Ratings ---------------------------------------------------------------------------------------------
@@ -384,45 +392,47 @@
     var dams = '', gauges = '';
     PICK.forEach(function (v) {
       v[1].forEach(function (r) {
-        if (r[1].length) dams += '<span class="tl-grp">' + esc(PICK_SHORT[r[0]] || r[0]) + '</span>' + r[1].map(function (c) { return btn(c, c, byCode[c].name); }).join('');
+        if (r[1].length) dams += '<span class="tl-pgw"><span class="tl-grp">' + esc(PICK_SHORT[r[0]] || r[0]) + '</span><span class="tl-pg">' + r[1].map(function (c) { return btn(c, c, byCode[c].name); }).join('') + '</span></span>';
         r[2].forEach(function (sh) { var s = H.stations.filter(function (x) { return x.short === sh; })[0]; if (s) gauges += btn(sh, sh.charAt(0) + sh.slice(1).toLowerCase(), s.name, 'g'); });
       });
     });
-    return '<nav class="tl-sites" aria-label="Site"><div class="tl-prow"><span class="tl-plab">Dams</span>' + dams + '</div><div class="tl-prow"><span class="tl-plab">Gauges</span>' + gauges + '</div></nav>';
+    return '<nav class="tl-sites" aria-label="Site"><div class="tl-prow">' + dams + '</div><div class="tl-prow"><span class="tl-pgw"><span class="tl-grp">Gauges</span><span class="tl-pg">' + gauges + '</span></span></div></nav>';
   }
-  // ---- Sections (by objective; open / closed remembered per browser) ----------------------------------------------
-  var SEC_KEY = 'wvhd:tools-sections';
-  var SECTIONS = {
-    release: ['Release', 'gate opening · spillway · gage change and ramp'], river: ['River', 'gauge stage ↔ flow'],
-    volume: ['Volume', 'volume · net flow · time'], pool: ['Pool', 'pool ↔ storage · level at a time · target by a time']
-  };
-  function secOpen(k) {
-    var m = null; try { m = JSON.parse(root.localStorage.getItem(SEC_KEY) || 'null'); } catch (e) { m = null; }
-    if (m && typeof m[k] === 'boolean') return m[k];
-    var narrow = root.matchMedia && root.matchMedia('(max-width: 640px)').matches;
-    return !(narrow && (k === 'river' || k === 'volume'));
+  // ---- Groups and folding cards ---------------------------------------------------------------------------------
+  // Cards sit in three groups (Storage, Releases · gates, Downstream). Each folds to its header line with its key result;
+  // open ones are remembered per browser (all folded at first).
+  var FOLD_KEY = 'wvhd:tools-open';
+  function grp(title, inner) { return '<section class="tl-grp2"><h2 class="tl-gh">' + title + '</h2>' + inner + '</section>'; }
+  function foldMap() { var m = null; try { m = JSON.parse(root.localStorage.getItem(FOLD_KEY) || 'null'); } catch (e) { m = null; } return m && typeof m === 'object' ? m : {}; }
+  function foldId(c) { return c.getAttribute('data-tl-card') || (c.hasAttribute('data-tm') ? 'tm' : c.id) || ''; }
+  // Every card in the grid: the header is the toggle (caret, key result), the rest shows only when open.
+  function foldSetup() {
+    var m = foldMap();
+    Array.prototype.forEach.call(st.el.querySelectorAll('[data-tl-grid] .tl-card'), function (c) {
+      var h = c.querySelector('.tl-h'), id = foldId(c); if (!h || !id) return;
+      if (!h.querySelector('.tl-car')) { h.insertAdjacentHTML('afterbegin', '<span class="tl-car" aria-hidden="true"></span>'); h.insertAdjacentHTML('beforeend', '<span class="tl-key mono" data-tl-key></span>'); }
+      h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0');
+      foldSet(c, !!m[id], false);
+    });
   }
-  function setSecOpen(k, on) {
-    var m = {}; try { m = JSON.parse(root.localStorage.getItem(SEC_KEY) || '{}') || {}; } catch (e) { m = {}; }
-    m[k] = on; try { root.localStorage.setItem(SEC_KEY, JSON.stringify(m)); } catch (e) { /* not remembered */ }
+  function foldSet(c, open, save) {
+    c.classList.toggle('folded', !open);
+    var h = c.querySelector('.tl-h'); if (h) h.setAttribute('aria-expanded', String(open));
+    if (save) { var m = foldMap(); m[foldId(c)] = open; try { root.localStorage.setItem(FOLD_KEY, JSON.stringify(m)); } catch (e) { /* not remembered */ } }
+    if (open && c.hasAttribute('data-tm')) ttFill();
   }
-  function secHTML(k, inner) {
-    var o = secOpen(k);
-    return '<section class="tl-sec' + (o ? '' : ' closed') + '" data-tl-sec="' + k + '"><button type="button" class="tl-sh" data-tl-sec-t="' + k + '" aria-expanded="' + o + '">' +
-      '<span class="tl-car" aria-hidden="true">' + (o ? '▾' : '▸') + '</span><b>' + SECTIONS[k][0] + '</b><span class="tl-sub2">' + SECTIONS[k][1] + '</span></button><div class="tl-sb">' + inner + '</div></section>';
-  }
+  function foldToggle(h) { var c = h.closest('.tl-card'); if (c) foldSet(c, c.classList.contains('folded'), true); }
   function cardOf(k) { return card(k, C[k].title, C[k].info(), C[k].body(), C[k].xs, false); }
   // ---- Travel times (js/travelmap.js; hours from the routing fit), collapsed by default ----
-  var TT_KEY = 'wvhd:tools-tt', TT_GO = 'wvhd:tools-tt-go', tt = { html: null, busy: false, err: false };
-  function ttOpen() { try { return root.localStorage.getItem(TT_KEY) === '1'; } catch (e) { return false; } }
+  var TT_GO = 'wvhd:tools-tt-go', tt = { html: null, busy: false, err: false };
   function ttHTML() {
     if (!H.travelMap || !H.routing) return '';
-    return '<details class="tl-card tm-card" data-tm' + (ttOpen() ? ' open' : '') + '><summary class="tl-h"><h3>Travel times</h3><span class="tl-tag mono">dams → Salem, hours</span></summary><div class="tm-body" data-tm-body>' +
-      (tt.html || '<p class="na">' + (tt.err ? 'Routing tables did not load.' : 'Loading…') + '</p>') + '</div></details>';
+    return '<section class="tl-card tm-card" data-tm><div class="tl-h"><h3>Travel times</h3><span class="tl-tag mono">dams → Salem, hours</span></div><div class="tm-body" data-tm-body>' +
+      (tt.html || '<p class="na">' + (tt.err ? 'Routing tables did not load.' : 'Loading…') + '</p>') + '</div></section>';
   }
   function ttFill() {
     var d = st.el && st.el.querySelector('[data-tm]');
-    if (!d || !d.open) return;
+    if (!d || d.classList.contains('folded')) return;
     if (tt.html) { var b = d.querySelector('[data-tm-body]'); if (b.innerHTML !== tt.html) b.innerHTML = tt.html; return; }
     if (tt.busy || tt.err) return;
     tt.busy = true;
@@ -435,9 +445,7 @@
     var go = false; try { go = root.sessionStorage.getItem(TT_GO) === '1'; root.sessionStorage.removeItem(TT_GO); } catch (e) { go = false; }
     var d = go && st.el && st.el.querySelector('[data-tm]');
     if (!d) return;
-    var sec = d.closest('[data-tl-sec]');
-    if (sec && sec.classList.contains('closed')) { var b = sec.querySelector('[data-tl-sec-t]'); if (b) b.click(); }
-    d.open = true; ttFill();
+    foldSet(d, true, true);
     if (d.scrollIntoView) d.scrollIntoView({ block: 'start' });
   }
   // Rating cards on the page (the free spillway is the gate card's last tab).
@@ -446,15 +454,23 @@
     if (!st.el) return;
     var cards = isDam() ? DAM_CARDS : ['gauge'], body;
     if (isDam()) {
-      body = '<div class="tl-cols" data-tl-grid><div class="tl-col">' + secHTML('release', cardOf('gate')) + secHTML('river', cardOf('gauge') + ttHTML()) + secHTML('volume', '<div data-calc-slot="vol"></div>') + '</div>' +
-        '<div class="tl-col">' + secHTML('pool', cardOf('stor') + '<div data-calc-slot="whatif"></div><div data-calc-slot="plan"></div>') + '</div></div><div class="tl-calc" data-tl-calc hidden></div>';
-    } else body = '<div class="tl-cols one" data-tl-grid><div class="tl-col">' + cardOf('gauge') + ttHTML() + '</div></div>';
+      body = '<div class="tl-cols" data-tl-grid><div class="tl-col">' + grp('Storage', cardOf('stor') + '<div data-calc-slot="whatif"></div><div data-calc-slot="plan"></div><div data-calc-slot="vol"></div>') + '</div>' +
+        '<div class="tl-col">' + grp('Releases · gates', cardOf('gate')) + grp('Downstream', cardOf('gauge') + ttHTML()) + '</div></div><div class="tl-calc" data-tl-calc hidden></div>';
+    } else body = '<div class="tl-cols one" data-tl-grid><div class="tl-col">' + grp('Downstream', cardOf('gauge') + ttHTML()) + '</div></div>';
     st.el.querySelector('.view-body').innerHTML = noticeHTML() + pickerHTML() + '<div data-tl-now>' + nowLine() + '</div>' + body;
     cards.forEach(paint);
     if (isDam() && C.spill.def()) rating(C.spill.def(), 'gate');   // the "Spillway (free)" tab answers at once
     ttFill(); ttGo();
     var cv = st.el.querySelector('[data-tl-calc]');
     if (cv && H.views.calc && H.views.calc.mount) H.views.calc.mount(cv, st.sel, st.el.querySelector('[data-tl-grid]'));
+    foldSetup(); cards.forEach(paintKey);
+  }
+  // The key result in a folded card's header: the card's answer as one short line.
+  function paintKey(k) {
+    var el = st.el && st.el.querySelector('[data-tl-card="' + k + '"]'), key = el && el.querySelector('[data-tl-key]'), a = el && el.querySelector('[data-tl-ans] .tl-a');
+    if (!key) return;
+    var t = a ? a.textContent.replace(/\s+/g, ' ').trim() : '';
+    key.textContent = t.length > 48 ? t.slice(0, 47) + '…' : t; key.classList.toggle('na', !!(a && a.classList.contains('na')));
   }
   // The rating date once, in the now line, when a saved copy (data/ref) is in use.
   function paintSaved() {
@@ -468,6 +484,7 @@
     if (!el || !C[k]) return;
     var r = C[k].calc() || {}, ans = el.querySelector('[data-tl-ans]'), tag = el.querySelector('[data-tl-tag]'), xb = el.querySelector('[data-tl-xbox]');
     ans.innerHTML = (r.html ? '<p class="tl-a">' + r.html + '</p>' : r.msg ? '<p class="tl-a na">' + esc(r.msg) + '</p>' : '') + (r.sub ? '<p class="tl-sub">' + r.sub + '</p>' : '');
+    paintKey(k);
     var sv = savedTag(r.ents || []); st.saved[k] = sv ? Math.min.apply(null, (r.ents || []).filter(function (e) { return e && e.saved && e.saved.at; }).map(function (e) { return e.saved.at; })) : null;
     tag.textContent = r.tag || '';
     paintSaved();
@@ -504,11 +521,14 @@
     return ok(k) ? k : 'LOP';
   }
   function bind() {
-    st.el.addEventListener('toggle', function (e) {
-      if (!e.target.hasAttribute || !e.target.hasAttribute('data-tm')) return;
-      try { root.localStorage.setItem(TT_KEY, e.target.open ? '1' : '0'); } catch (er) { /* not remembered */ }
-      ttFill();
-    }, true);
+    // a card's header line opens / folds it (not its "i" or other controls); Enter / Space too
+    st.el.addEventListener('click', function (e) {
+      var h = e.target.closest && e.target.closest('[data-tl-grid] .tl-card > .tl-h');
+      if (h && !e.target.closest('button, a, input, select, label, [tabindex]:not(.tl-h)')) foldToggle(h);
+    });
+    st.el.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-tl-grid] .tl-card > .tl-h')) { e.preventDefault(); foldToggle(e.target); }
+    });
     document.addEventListener('hydro:route', function (e) { if (e.detail && e.detail.route === 'tools') ttGo(); });
     st.el.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-tl-notice-x]')) {
@@ -520,10 +540,7 @@
       if (!b) return;
       var a;
       if ((a = b.getAttribute('data-tl-site'))) select(a);
-      else if ((a = b.getAttribute('data-tl-sec-t'))) {
-        var sec = b.closest('[data-tl-sec]'), on = sec.classList.contains('closed');
-        sec.classList.toggle('closed', !on); b.setAttribute('aria-expanded', String(on)); b.querySelector('.tl-car').textContent = on ? '▾' : '▸'; setSecOpen(a, on);
-      } else if (b.hasAttribute('data-tl-pool-live')) setPool(null);
+      else if (b.hasAttribute('data-tl-pool-live')) setPool(null);
       else if ((a = b.getAttribute('data-tl-x'))) { st.open[a] = !st.open[a]; paint(a.split('|')[0]); }
       else if ((a = b.getAttribute('data-tl-seg'))) {
         var p = a.split('|');

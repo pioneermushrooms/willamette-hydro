@@ -1133,3 +1133,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Trend card:** its "vs target" line uses the same thresholds.
 
 ![Fern Ridge 3.1 ft above: before / after](compare-tgt-before-after.png)
+## Tools page, tidied (claude/ui-tools-tidy)
+- **Picker:** pill groups like the header basin switch, dams by river, then gauges; the selected one lit cyan.
+- **Summary card:** one compact card for the site, in the Compare panels' style: name, the Pool box (which feeds every card), vs rule, In, Out, Net and the time.
+- **Three groups:** Storage (pool ↔ storage, level at a time, target by a time, volume · flow · time), Releases · gates (gate opening ↔ flow, spillway included) and Downstream (gauge stage ↔ flow, travel times). Plain headings, no descriptions.
+- **Folded cards:** each card is one header line with its key result ("768.40 ft → 107,304 ac-ft", "3,206 cfs") until clicked. Which cards are open is remembered; all start folded. Enter / Space work too.
+- **Height:** the page on open goes from ~775 to ~375 px tall on a desktop, and ~1,310 to ~760 px on a phone.
+![before](tools-before-desktop.png) ![after](tools-after-desktop.png) ![two cards open](tools-open-desktop.png) ![a gauge](tools-gauge-desktop.png) ![before phone](tools-before-phone.png) ![after phone](tools-after-phone.png)
