@@ -358,7 +358,15 @@
     return CELLS[SITES[k].kind].map(function (c) { return '<span class="cv cv-' + c[0] + ' ' + (SITES[k].kind === 'res' ? 'r' : 'g') + c[2] + '" title="' + esc(TIPS[c[0]]) + '"><i>' + c[1] + '</i><b data-cv="' + c[0] + '">—</b></span>'; }).join('');
   }
   function ageText(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : m < 48 * 60 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; }
-  // -> { [cell]: { text, cls } } at time t (null: the latest).
+  // The "vs tgt" colour, as the board: red when the pool crossed the target in the last 24 h, amber when it is more than
+  // `above` ft over or `below` ft under it. -> { cls, tip }
+  function tgtLevel(dev, crossed, above, below) {
+    if (crossed) return { cls: 'crit', tip: 'Crossed the target in the last 24 h' };
+    if (dev != null && dev > above) return { cls: 'warn', tip: 'More than ' + above + ' ft above the target' };
+    if (dev != null && dev < -below) return { cls: 'warn', tip: 'More than ' + below + ' ft below the target' };
+    return { cls: '', tip: '' };
+  }
+  // -> { [cell]: { text, cls, tip } } at time t (null: the latest).
   function headerValues(k, t) {
     var S = st.ser[k], site = SITES[k], now = Date.now(), o = {};
     if (!S || S.loading) return o;
@@ -366,12 +374,13 @@
     if (site.kind === 'res') {
       var fut = t != null && t > now, pv = fut ? (S.fc ? interpAt(S.fc, t) : null) : at(S.main), tv = S.gov ? interpAt(S.gov, t == null ? now : t) : null;
       if (tv == null && S.gov) tv = S.gov.now;
-      var dev = pv != null && tv != null ? pv - tv : null, thr = (H.SETTINGS && H.SETTINGS.ruleBelowFt) || 10;
-      // Crossed the target in the last 24 h: red; more than the board's threshold off it: amber.
+      var dev = pv != null && tv != null ? pv - tv : null, SET = H.SETTINGS || {}, above = SET.ruleAboveFt != null ? SET.ruleAboveFt : 2, below = SET.ruleBelowFt != null ? SET.ruleBelowFt : 10;
+      // Crossed the target in the last 24 h: red; off it by the board's thresholds (above / below differ): amber.
       var crossed = false;
       if (S.main && S.gov && t == null) { var p0 = valAt(S.main, now - DAY, 3 * HOUR), t0 = interpAt(S.gov, now - DAY); if (p0 != null && t0 != null && dev != null && (p0 - t0) * dev < 0) crossed = true; }
       o.pool = { text: fmt(pv, 2) };
-      o.tgt = { text: signed(dev, 1), cls: crossed ? 'crit' : dev != null && Math.abs(dev) > thr ? 'warn' : '' };
+      var off = tgtLevel(dev, crossed, above, below);
+      o.tgt = { text: signed(dev, 1), cls: off.cls, tip: off.tip };
       var rate = t == null && S.rate ? S.rate.v : null, hot = rate != null && Math.abs(rate) >= 0.02 && S.typ != null && Math.abs(rate) > Math.max(2 * S.typ, 0.02);
       o.rate = { text: t == null ? signed(rate, 2) : '', cls: hot ? 'warn' : '' };
       var vi = fut ? null : at(S.flowsIn), vo = fut ? null : at(S.flowsOut);
@@ -407,6 +416,7 @@
       var c = v[b.getAttribute('data-cv')] || { text: '—' };
       if (b.textContent !== c.text) b.textContent = c.text;
       b.className = c.cls || '';
+      if (c.tip) b.title = c.tip; else b.removeAttribute('title');   // why the value is coloured
     });
     p.classList.toggle('at-cursor', t != null);
     if (t == null) {

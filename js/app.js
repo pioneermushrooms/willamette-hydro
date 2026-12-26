@@ -1864,7 +1864,7 @@
     var h = kvVal('Pool elev' + S('elev'), val(e, 1, 'ft', 'hl', poolNote));
     var gv = d && govTarget(p), dev = e && gv ? e.v - gv.v : null, devR = e && r ? e.v - r.v : null;
     if (gv && gv.kind === 'target') {
-      h += kv('vs ' + esc(govShort(gv)), signed(dev, 1), 'ft', Math.abs(dev) > H.SETTINGS.ruleBelowFt ? 'watchtext' : '', 'Pool minus the published ' + esc(gv.label) + ' (' + fmt(gv.v, 1) + ' ft today); it supersedes the rule curve while lower than it' + (devR != null ? '. vs rule curve (' + fmt(r.v, 1) + ' ft): ' + signed(devR, 1) + ' ft' : ''));
+      h += kv('vs ' + esc(govShort(gv)), signed(dev, 1), 'ft', dev < -H.SETTINGS.ruleBelowFt || dev > H.SETTINGS.ruleAboveFt ? 'watchtext' : '', 'Pool minus the published ' + esc(gv.label) + ' (' + fmt(gv.v, 1) + ' ft today); it supersedes the rule curve while lower than it' + (devR != null ? '. vs rule curve (' + fmt(r.v, 1) + ' ft): ' + signed(devR, 1) + ' ft' : ''));
     } else h += kv('vs rule' + S('rule'), !d ? LOADING : devR == null ? NA : signed(devR, 1), devR == null ? '' : 'ft', '', r ? 'Pool minus the USACE rule curve (' + fmt(r.v, 1) + ' ft today)' : '');
     var pr = d && H.poolRate(poolOf(d));
     h += kv('Pool rate', !d ? LOADING : pr ? rateText(pr) : NA, pr ? 'ft/hr' : '', pr ? (pr.v > 0.005 ? 'rate-up' : pr.v < -0.005 ? 'rate-dn' : '') + (isStale(pr.t) ? ' is-stale' : '') : '', pr ? rateTip(pr) : 'Not enough recent pool readings for a rate');
