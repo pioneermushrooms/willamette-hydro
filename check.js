@@ -3025,6 +3025,35 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const mini = { t0, out: [350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350, 350], in: [400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 300, 230, 220, 220], elev: Array(15).fill(1340) };
   const rp = AB.replay(mini, 'BLU', AB.only('net', { cfs: 100, holdHours: 2 }), nm);
   check(rp.length === 1 && rp[0].key === 'net:BLU', 'alerts v2: the backtest replays the same rules hour by hour');
+  // netFlip: filling (+350) held, then drafting (−450) held 2 h -> one alert; the first held sign is taken silently.
+  const cfgF = AL.normalize({ defaults: { release: { on: false }, netFlip: { on: true, minCfs: 200, pct: 0.1, holdHours: 2, meanHours: 1, quietHours: 6 } }, rain: { basins: {} } }).cfg;
+  const fo = [1650, 1650, 1650, 1650, 1650, 1650], fi = [2000, 2000, 2000, 2000, 1200, 1200];
+  const f0 = AL.evaluate(inp(fo.slice(0, 4), fi.slice(0, 4)), {}, cfgF, t0 + 3 * HR + 60e3, nm);
+  const f1 = AL.evaluate(inp(fo, fi), f0.state, cfgF, t0 + 5 * HR + 60e3, nm);
+  const f2 = AL.evaluate(inp(fo, fi), f1.state, cfgF, t0 + 5 * HR + 120e3, nm);
+  const fNone = AL.evaluate(inp(fo, fi), {}, cfgF, t0 + 5 * HR + 60e3, nm);
+  check(f0.msgs.length === 0 && f0.state['netFlip:BLU'].sign === 1 && f1.msgs.length === 1 && f1.msgs[0].title === 'Blue River · now drafting' &&
+    /^Out 1,650 > in 1,200 cfs\nNet −450 cfs · was filling \+350\nPool 1,339\.\d ft\n\d\d:\d\d PT$/.test(f1.msgs[0].message) && f1.state['netFlip:BLU'].sign === -1 && f2.msgs.length === 0 && fNone.msgs.length === 0 && fNone.state['netFlip:BLU'].sign === -1,
+    'alerts v2: netFlip alerts once when a filling pool starts drafting (out > in, net, the earlier net); no state = taken silently — got ' + (f1.msgs[0] && f1.msgs[0].message));
+  const fe = { minCfs: 200, pct: 0.1, holdHours: 2, quietHours: 6 }, pt = (h, net, out) => ({ t: t0 + h * HR, in: out + net, out, net });
+  const fs1 = AL.netFlipStep([pt(1, -300, 1000), pt(2, 150, 1000)], { sign: -1, t: t0, net: -300 }, fe, t0 + 2 * HR);   // +150 < 200: not held
+  const fs2 = AL.netFlipStep([pt(1, 300, 4000), pt(2, 300, 4000)], { sign: -1, t: t0, net: -300 }, fe, t0 + 2 * HR);    // 300 < 10 % of 4,000
+  const fs3 = AL.netFlipStep([pt(1, 300, 1000), pt(2, 300, 1000)], { sign: -1, t: t0, net: -300, at: t0 - 2 * HR }, fe, t0 + 2 * HR);   // within quietHours
+  const fs4 = AL.netFlipStep([pt(1, 300, 1000), pt(2, 300, 1000)], { sign: -1, t: t0 - 72 * HR, net: -300 }, fe, t0 + 2 * HR);   // 48-h gap: reseeded
+  const fs5 = AL.netFlipStep([pt(1, 300, 1000), pt(3, 300, 1000)], { sign: -1, t: t0, net: -300 }, fe, t0 + 3 * HR);   // a missing hour
+  check(!fs1.flip && fs1.state.sign === -1 && !fs2.flip && !fs3.flip && fs3.state.sign === 1 && !fs4.flip && fs4.state.sign === 1 && !fs5.flip,
+    'alerts v2: netFlip needs |net| ≥ max(minCfs, pct × out) for holdHours whole hours; quiet after an alert; a 48-h gap re-seeds silently');
+  const cfgM = AL.normalize({ defaults: { release: { on: true } }, projects: { FOS: { release: { on: false }, gage: { on: false } }, DET: { release: { on: false }, netFlip: { on: true } } }, rain: { basins: {} } }).cfg;
+  check(AL.eff(cfgM, 'netFlip', 'BLU').on && !AL.eff(cfgM, 'netFlip', 'FOS').on && AL.eff(cfgM, 'netFlip', 'DET').on && AL.eff(AB.only('netFlip', {}), 'netFlip', 'BLU').on && !AL.eff(AB.only('net', { cfs: 100 }), 'netFlip', 'BLU').on,
+    'alerts v2: netFlip is on by default but keeps a muted dam (every other type off there) muted unless set on there');
+  const fcfg = AL.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')));
+  check(fcfg.warnings.length === 0 && ['GPR', 'DET', 'BCL', 'FOS', 'DEX'].every((c) => !AL.eff(fcfg.cfg, 'netFlip', c).on) && AL.eff(fcfg.cfg, 'netFlip', 'LOP').meanHours === 24 &&
+    AL.eff(fcfg.cfg, 'netFlip', 'HCR').on && AL.eff(fcfg.cfg, 'netFlip', 'HCR').meanHours === 1 && AB.GRID.netFlip.length >= 5 &&
+    codes.every((c) => !bt.projects[c].netFlip || bt.projects[c].netFlip.every((x) => x.perMonth >= 0 && (x.withRelease === null || (x.withRelease >= 0 && x.withRelease <= 1)))),
+    'alerts v2: netFlip off at the muted dams and DEX (re-regulating), 24-h means at LOP (as its release alert); backtest rows (once re-run) with the share near release changes');
+  const AC = require('./js/alerts-config.js'), acfg = AC.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')));
+  check(H.projects.every((p) => AC.effective(acfg, 'project', p.code, 'netFlip').on === AL.eff(fcfg.cfg, 'netFlip', p.code).on && AC.effective(acfg, 'project', p.code, 'netFlip').meanHours === AL.eff(fcfg.cfg, 'netFlip', p.code).meanHours),
+    'alert settings: the setup page shows the same netFlip on / mean hours per dam as scripts/alerts.js applies');
 }
 
 // ---- River lines for the home map (data/geo/rivers.json, scripts/rivers-geo.js) ----
@@ -4244,7 +4273,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const btx = { projects: { LOP: { release: [{ pct: 0.2, cfs: 200, perMonth: 78 }, { pct: 0.2, cfs: 200, meanHours: 24, perMonth: 7.3 }], suggested: { release: { pct: 0.2, cfs: 200, meanHours: 24 }, netAccel: null } } } };
   const e1 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 1 }), e24 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 24 });
   check(e1.n === 78 && !e1.approx && e24.n === 7.3 && A.suggested(btx, 'LOP', 'release').meanHours === 24 && A.suggested(btx, 'LOP', 'netAccel') === null && A.hasRates(btx, 'project') && !A.hasRates(btx, 'rain') &&
-    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 48 && A.SPEC.netAccel.hours.max === 24,
+    A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 48 && A.SPEC.netAccel.hours.max === 24 &&
+    A.PROJECT_TYPES.join() === require('./scripts/alerts.js').PTYPES.join() && Object.keys(A.SPEC.netFlip).join() === Object.keys(require('./scripts/alerts.js').SPEC.netFlip).join() && A.SPEC.netFlip.minCfs.def === require('./scripts/alerts.js').DEFAULTS.defaults.netFlip.minCfs,
     'alert settings: mean hours on every dam type (backtest rows without it count as 1 h); the backtest\'s suggestion and per-group "~/mo" only where it has rows; limits as scripts/alerts.js');
   const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));

@@ -18,6 +18,11 @@
  *   netAccel the net changed by ≥ cfsPerHour per hour over the last `hours` (|net(now) − net(now − hours)| / hours).
  *            Once per event; re-armed when the rate falls below half (or flips sign). (net / netAccel: off since
  *            2026-12-11, replaced by surge / gage.)
+ *   netFlip  the net changes sign: a filling reservoir starts drafting, or the reverse. The new sign must hold for
+ *            `holdHours` hourly (meanHours) means, each with |net| ≥ max(minCfs, pct × outflow), after the old sign
+ *            had been held the same way. Once per flip; a flip within `quietHours` of the last alert is not sent.
+ *            Muted dams (every other type off) stay muted; DEX / BCL (re-regulating) are skipped; meanHours is at
+ *            least the release alert's (24 h at the peaking plants).
  *   surge    inflow jumps above its recent baseline; gage: impossible readings (negative where positive, stuck) and
  *            missing data. Once per event (scripts/alerts-sudden.js).
  *   rain     Open-Meteo basin rain outlook (js/weather.js, area-weighted over the basin's projects) of ≥ in24 inches
@@ -107,6 +112,7 @@ const SPEC = {
   release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
   net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  netFlip: { on: ['b'], minCfs: ['n', 1, 1e6], pct: ['n', 0, 1], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48], quietHours: ['i', 0, 72] },
   surge: { on: ['b'], cfs: ['n', 1, 1e6], frac: ['n', 0, 5], quietHours: ['i', 0, 72], rainIn: ['n', 0, 5], steep: ['b'], releaseFilter: ['b'] },
   gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48], gapHoursHourly: ['i', 1, 48] },
   poolfc: { on: ['b'], hours: ['i', 6, 120], confidence: ['c', ['line', 'band']] },
@@ -114,11 +120,13 @@ const SPEC = {
   rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
   flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
 };
-const PTYPES = ['release', 'net', 'netAccel', 'surge', 'gage', 'poolfc'];   // per-project alert types
+const NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools: no netFlip unless set on there
+const PTYPES = ['release', 'net', 'netAccel', 'netFlip', 'surge', 'gage', 'poolfc'];   // per-project alert types
 const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
   defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
+    netFlip: { on: true, minCfs: 200, pct: 0.1, holdHours: 2, meanHours: 1, quietHours: 6 },
     surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 4, gapHoursHourly: 6 },
     poolfc: { on: false, hours: 36, confidence: 'line' } },
   projects: {},
@@ -185,7 +193,18 @@ function normalize(raw) {
   return { cfg, warnings: w };
 }
 // Effective settings. Pure.
-function eff(cfg, type, code) { return Object.assign({}, cfg.defaults[type], cfg.projects[code] && cfg.projects[code][type]); }
+function eff(cfg, type, code) {
+  const e = Object.assign({}, cfg.defaults[type], cfg.projects[code] && cfg.projects[code][type]);
+  if (type === 'netFlip') {
+    const pc = cfg.projects[code], own = (pc && pc.netFlip) || {};
+    // On by default, but a muted dam (its own settings leave every other type off) stays muted, and the re-regulating
+    // pools (NO_FLIP: their net follows the parent's peaking) are skipped, unless set on there.
+    if (e.on && own.on !== true && (NO_FLIP.indexOf(code) >= 0 || (pc && PTYPES.every((t) => t === 'netFlip' || !eff(cfg, t, code).on)))) e.on = false;
+    // Never averaged over fewer hours than the release alert (24-h means at the peaking plants).
+    if (own.meanHours == null) e.meanHours = Math.max(e.meanHours || 1, eff(cfg, 'release', code).meanHours || 1);
+  }
+  return e;
+}
 function effRain(cfg, basin) { return Object.assign({ on: cfg.rain.on, in24: cfg.rain.in24, in72: cfg.rain.in72 }, cfg.rain.overrides[basin]); }
 function effFlood(cfg, id) { return Object.assign({ on: cfg.flood.on, category: cfg.flood.category }, cfg.flood.overrides[id]); }
 
@@ -214,6 +233,24 @@ function rolling(ns, m) {
     out.push({ t: ns[i].t, in: avg('in'), out: avg('out'), net: avg('net') });
   }
   return out;
+}
+/*
+ * netFlip: the sign of the (rolling-mean) net changed. st = { sign, t, net, at } (the established sign, the time and
+ * value of its last held reading, the last alert). The new sign counts once the last holdHours hourly means all have it
+ * with |net| ≥ max(minCfs, pct × outflow); the first held sign (or one after a 48-h gap) is taken silently. A flip
+ * within quietHours of the last alert is taken silently too. Returns { flip: { from, last } | null, state }. Pure.
+ */
+function netFlipStep(ns, st0, e, now) {
+  const st = st0 || {}, hold = ns.slice(-e.holdHours), last = hold[hold.length - 1];
+  if (!last || hold.length < e.holdHours) return { flip: null, state: st0 };
+  const sign = last.net > 0 ? 1 : -1, thr = (x) => Math.max(e.minCfs, (e.pct || 0) * Math.abs(x.out));
+  const held = hold.every((x, i) => (x.net > 0 ? 1 : -1) === sign && Math.abs(x.net) >= thr(x) && (i === 0 || x.t - hold[i - 1].t === HOUR));
+  if (!held) return { flip: null, state: st0 };
+  const next = { sign, t: last.t, net: Math.round(last.net), at: st.at };
+  if (!st.sign || last.t - st.t > 48 * HOUR || st.sign === sign) return { flip: null, state: next };
+  if (st.at && now - st.at < e.quietHours * HOUR) return { flip: null, state: next };
+  next.at = now;
+  return { flip: { from: st.net, last }, state: next };
 }
 // Pool trend, ft/hr, from the last readings over ~3 h (null when too few). Pure.
 function poolRate(s, now) {
@@ -300,6 +337,22 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     }
   });
 
+  // netFlip: a filling reservoir starts drafting, or the reverse.
+  Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
+    const e = eff(cfg, 'netFlip', code), M = e.meanHours || 1;
+    if (!e.on || !inputs.inflow || !inputs.inflow[code]) return;
+    const raw = netSeries(inputs.release[code], inputs.inflow[code], now - (e.holdHours + M + 1) * HOUR, now);
+    if (!raw.length || now - raw[raw.length - 1].t > 2 * HOUR) return;
+    const key = 'netFlip:' + code, r = netFlipStep(rolling(raw, M), state[key], e, now);
+    if (r.state) state[key] = r.state;
+    if (!r.flip) return;
+    const x = r.flip.last, fill = x.net > 0, lead = M === 24 ? 'Daily mean out ' : M > 1 ? M + '-h mean out ' : 'Out ';
+    msgs.push({ key, title: F.title(nm(code), 'now ' + (fill ? 'filling' : 'drafting')),
+      message: F.body([lead + F.fmt(x.out) + (fill ? ' < in ' : ' > in ') + F.fmt(x.in) + ' cfs', 'Net ' + F.signed(x.net) + ' cfs · was ' + (fill ? 'drafting ' : 'filling ') + F.signed(r.flip.from)]
+        .concat(F.context(inputs, code, { noOut: true, noRain: true }), [F.time(x.t)])),
+      click: link(code), tags: [fill ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: 3 });
+  });
+
   const rc = cfg.rain;
   Object.keys(rc.basins).forEach((basin) => {
     const key = 'rain:' + basin, st = state[key] || {}, r = basinRain(rc.basins[basin], inputs && inputs.rain, area), er = effRain(cfg, basin);
@@ -370,10 +423,10 @@ async function gather(H, cfg, now) {
   inputs.inflow = {}; inputs.elev = {}; inputs.upstream = {};
   const S = require('./alerts-sudden.js');
   for (const p of H.projects) {
-    const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
-      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
+    const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), ef = eff(cfg, 'netFlip', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
+      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, ef.on ? ef.holdHours + (ef.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
     await one('release', p.code, p.series.out, span);
-    if (en.on || ea.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
+    if (en.on || ea.on || ef.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
   }
   // data/glance.json shows every dam: inflow and pool also where no alert needs them (muted dams).
   for (const p of H.projects) {
@@ -484,7 +537,7 @@ async function main() {
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
   }
   // State of alert types now off (net / netAccel since 2026-12-11) is dropped, so a later switch-on starts fresh.
-  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
+  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|netFlip|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {
@@ -523,4 +576,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log('alerts failed: ' + e.message); process.exitCode = 1; });
-module.exports = { PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, poolRate, DEFAULTS, SPEC };
+module.exports = { PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, netFlipStep, poolRate, DEFAULTS, SPEC };

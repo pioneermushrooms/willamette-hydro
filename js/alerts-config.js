@@ -19,6 +19,8 @@
     release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    // Net changes sign (a filling pool starts drafting, or the reverse).
+    netFlip: { on: { kind: 'bool', def: true }, minCfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, pct: { kind: 'num', min: 0, max: 1, def: 0.1 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 }, quietHours: { kind: 'int', min: 0, max: 72, def: 6 } },
     // Sudden changes (scripts/alerts-sudden.js): inflow jump over its recent baseline; impossible / stuck / missing readings.
     surge: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 500 }, frac: { kind: 'num', min: 0, max: 5, def: 0.2 }, quietHours: { kind: 'int', min: 0, max: 72, def: 6 }, rainIn: { kind: 'num', min: 0, max: 5, def: 0.05 }, steep: { kind: 'bool', def: false }, releaseFilter: { kind: 'bool', def: false } },
     gage: { on: { kind: 'bool', def: false }, negCfs: { kind: 'num', min: 1, max: 1e6, def: 100 }, flatHours: { kind: 'int', min: 2, max: 72, def: 12 }, gapHours: { kind: 'int', min: 1, max: 48, def: 4 }, gapHoursHourly: { kind: 'int', min: 1, max: 48, def: 6 } },
@@ -33,7 +35,8 @@
     rain: { riseIn: { kind: 'num', min: 0.01, max: 20, def: 0.5 }, riseFrac: { kind: 'num', min: 0.05, max: 10, def: 0.5 }, downgrade: { kind: 'bool', def: true } },
     flood: { riseFt: { kind: 'num', min: 0.05, max: 20, def: 0.5 } }
   };
-  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'surge', 'gage', 'poolfc'];
+  var NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools (scripts/alerts.js)
+  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'netFlip', 'surge', 'gage', 'poolfc'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
@@ -143,6 +146,11 @@
     fieldsOf(group, type).forEach(function (f) { out[f] = base[f]; });
     var o = key == null ? null : overOf(c, group, key, type);
     if (o) Object.keys(o).forEach(function (f) { out[f] = o[f]; });
+    if (group === 'project' && type === 'netFlip' && key != null) {   // as scripts/alerts.js eff()
+      var oo = o || {}, pc = c.projects && c.projects[key];
+      if (out.on && oo.on !== true && (NO_FLIP.indexOf(key) >= 0 || (pc && PROJECT_TYPES.every(function (t) { return t === 'netFlip' || !effective(c, group, key, t).on; })))) out.on = false;
+      if (!own(oo, 'meanHours')) out.meanHours = Math.max(out.meanHours || 1, effective(c, group, key, 'release').meanHours || 1);
+    }
     return out;
   }
   function isOverridden(c, group, key, type, field) { var o = key == null ? null : overOf(c, group, key, type); return !!o && own(o, field); }

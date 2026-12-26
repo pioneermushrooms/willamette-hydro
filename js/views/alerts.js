@@ -106,12 +106,12 @@
   }
   function rateHTML(group, key, type) { return A.hasRates(st.bt, group) ? '<td class="al-rate mono" data-al-rate="' + [group, key, type].join('|') + '"></td>' : ''; }
   var PCT = { pct: 1, frac: 1 };   // fractions shown as %
-  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], surge: ['on', 'cfs', 'frac', 'quietHours', 'rainIn'], gage: ['on', 'negCfs', 'flatHours', 'gapHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'], poolfc: ['on', 'hours', 'confidence'] };
+  var COLS = { release: ['on', 'pct', 'cfs', 'meanHours'], surge: ['on', 'cfs', 'frac', 'quietHours', 'rainIn'], gage: ['on', 'negCfs', 'flatHours', 'gapHours'], net: ['on', 'cfs', 'holdHours', 'meanHours'], netAccel: ['on', 'cfsPerHour', 'hours', 'meanHours'], netFlip: ['on', 'minCfs', 'pct', 'meanHours'], poolfc: ['on', 'hours', 'confidence'] };
   var CHOICE_TIP = { confidence: 'line: the forecast line passes the target · band: its whole band does' };
-  var HEAD = { confidence: 'when', on: 'On', pct: '%', frac: '%', quietHours: 'calm h', rainIn: 'rain in', negCfs: '< −cfs', flatHours: 'flat h', gapHours: 'gap h', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h' };
-  var HTIP = { frac: 'And this share above the recent baseline', quietHours: 'Baseline: inflow steady for these hours before', rainIn: 'With less basin rain than this over 12 h it is sent as a suspect gage', negCfs: 'Inflow below −this is impossible', flatHours: 'Reading unchanged this long', gapHours: 'No reading this long', meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over' };
+  var HEAD = { confidence: 'when', on: 'On', pct: '%', frac: '%', quietHours: 'calm h', rainIn: 'rain in', negCfs: '< −cfs', flatHours: 'flat h', gapHours: 'gap h', cfs: 'cfs', meanHours: 'avg h', holdHours: 'hold h', cfsPerHour: 'cfs/h', hours: 'over h', minCfs: '± cfs' };
+  var HTIP = { frac: 'And this share above the recent baseline', quietHours: 'Baseline: inflow steady for these hours before', rainIn: 'With less basin rain than this over 12 h it is sent as a suspect gage', negCfs: 'Inflow below −this is impossible', flatHours: 'Reading unchanged this long', gapHours: 'No reading this long', meanHours: 'Compare averages over these hours (24 smooths hourly peaking)', holdHours: 'Hours it must last', hours: 'Hours the change is measured over', minCfs: 'Net at least this (and this % of the release) for 2 h' };
   var TYPE_HEAD = { release: ['Release change', 'Alert when the release changes by both this % and these cfs'], net: ['Net flow', 'Alert when inflow − outflow stays past ± this'],
-    netAccel: ['Net flow change', 'Alert when net flow changes this fast'], surge: ['Inflow surge', 'Alert when inflow jumps this much above its recent baseline'], gage: ['Gage check', 'Alert on impossible, stuck or missing readings'], poolfc: ['Pool forecast', 'Alert when the pool forecast passes the target within these hours'] };
+    netAccel: ['Net flow change', 'Alert when net flow changes this fast'], netFlip: ['Fill ↔ draft', 'Alert when a filling pool starts drafting, or the reverse'], surge: ['Inflow surge', 'Alert when inflow jumps this much above its recent baseline'], gage: ['Gage check', 'Alert on impossible, stuck or missing readings'], poolfc: ['Pool forecast', 'Alert when the pool forecast passes the target within these hours'] };
   var FC_TH = '<th title="Alerts a month and share of false alarms at this setting, last year">~/mo · false</th>';
   // Forecast-alert rate cell (painted from data/alerts/forecast-backtest.json).
   function fcRateHTML(key) { return st.fbt ? '<td class="al-rate mono" data-al-fc="' + key + '"></td>' : ''; }
@@ -178,6 +178,7 @@
       else if (type === 'rain') txt = 'Heavy rain ahead: ' + nm + (v.next24 != null ? ' · ' + fmt(v.next24, 1) + ' in 24 h · ' + fmt(v.next72, 1) + ' in 72 h' : '');
       else if (type === 'flood') txt = 'Flood forecast: ' + nm + (v.cat ? ' · ' + (H.nwps ? H.nwps.LABEL[v.cat] : v.cat) + (v.stage != null ? ', ' + fmt(v.stage, 1) + ' ft' : '') : ' · cleared');
       else if (type === 'net') txt = nm + ' net flow ' + (v.net != null ? (v.net > 0 ? '+' : '−') + fmt(Math.abs(v.net)) + ' cfs' : '');
+      else if (type === 'netFlip') txt = nm + ' now ' + (v.sign > 0 ? 'filling' : 'drafting') + (v.net != null ? ' (net ' + (v.net > 0 ? '+' : '−') + fmt(Math.abs(v.net)) + ' cfs)' : '');
       else if (type === 'netAccel') txt = nm + ' net flow changing ' + (v.rate != null ? fmt(v.rate) + ' cfs/h' : '');
       else txt = it.k;
       return '<li><time class="mono">' + fT.format(new Date(v.at)) + '</time> ' + esc(txt) + '</li>';
