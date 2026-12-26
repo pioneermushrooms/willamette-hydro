@@ -6,10 +6,13 @@
 #   CLOUDFLARE_ACCOUNT_ID  required
 #   OPENAI_API_KEY         the OpenAI key; an existing secret under another name works too: set the repository
 #                          variable OPENAI_SECRET_NAME to that name (OPENAI_KEY / OPENAI_TOKEN are also tried)
+#   OPENROUTER_API_KEY     optional: an OpenRouter key; stored in the Worker as LLM_API_KEY. With it and no LLM_BASE
+#                          variable, the Worker uses OpenRouter (https://openrouter.ai/api/v1)
 #   TURNSTILE_SECRET       Turnstile secret key (recommended: without it the Worker skips the bot check)
 #   SESSION_SECRET         optional: generated once in the Worker when neither GitHub nor the Worker has one
 #   CHAT_PASSCODE          optional: closed-beta passcode
-# GitHub variables (… › Variables): TURNSTILE_SITE_KEY (public), optional OPENAI_MODEL, optional AUTO_DEPLOY_WORKER=true
+# GitHub variables (… › Variables): TURNSTILE_SITE_KEY (public), optional LLM_MODEL (alias OPENAI_MODEL; on OpenRouter
+# e.g. openai/gpt-5.4-mini), optional LLM_BASE (an OpenAI-compatible base URL), optional AUTO_DEPLOY_WORKER=true
 # to also deploy on pushes to main that touch worker/ or mcp/ (default: manual only).
 #
 # Wrangler comes from worker/package-lock.json (npm ci), so the version is pinned by the lockfile and no third-party
@@ -77,10 +80,18 @@ jobs:
         env:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE: ${{ vars.LLM_BASE }}
+          HAS_OPENROUTER: ${{ secrets.OPENROUTER_API_KEY != '' }}
         run: |
           args=""
           [ -n "$TURNSTILE_SITE_KEY" ] && args="$args --var TURNSTILE_SITE_KEY:$TURNSTILE_SITE_KEY"
           [ -n "$OPENAI_MODEL" ] && args="$args --var OPENAI_MODEL:$OPENAI_MODEL"
+          [ -n "$LLM_MODEL" ] && args="$args --var LLM_MODEL:$LLM_MODEL"
+          # Provider: the LLM_BASE variable if set; else OpenRouter when its key is present; else OpenAI (the default).
+          if [ -n "$LLM_BASE" ]; then args="$args --var LLM_BASE:$LLM_BASE"; echo "provider base: $LLM_BASE"
+          elif [ "$HAS_OPENROUTER" = "true" ]; then args="$args --var LLM_BASE:https://openrouter.ai/api/v1"; echo "provider: OpenRouter (OPENROUTER_API_KEY is set)"
+          else echo "provider: OpenAI"; fi
           set -o pipefail
           npx wrangler deploy $args 2>&1 | tee deploy.log
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
@@ -89,21 +100,22 @@ jobs:
       - name: Set Worker secrets (only those present; values never printed)
         env:
           OPENAI_API_KEY: ${{ secrets[vars.OPENAI_SECRET_NAME || 'OPENAI_API_KEY'] || secrets.OPENAI_API_KEY || secrets.OPENAI_KEY || secrets.OPENAI_TOKEN }}
+          LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.LLM_API_KEY }}
           TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           CHAT_PASSCODE: ${{ secrets.CHAT_PASSCODE }}
         run: |
           put() { printf '%s' "$2" | npx wrangler secret put "$1" >/dev/null && echo "set $1"; }
           existing=$(npx wrangler secret list 2>/dev/null || echo '[]')
-          for name in OPENAI_API_KEY TURNSTILE_SECRET CHAT_PASSCODE; do
+          for name in OPENAI_API_KEY LLM_API_KEY TURNSTILE_SECRET CHAT_PASSCODE; do
             val="${!name}"
             if [ -n "$val" ]; then put "$name" "$val"; else echo "skip $name (no GitHub secret)"; fi
           done
           if [ -n "$SESSION_SECRET" ]; then put SESSION_SECRET "$SESSION_SECRET"
           elif echo "$existing" | grep -qw SESSION_SECRET; then echo "keep SESSION_SECRET (already in the Worker)"
           else gen=$(openssl rand -base64 32); echo "::add-mask::$gen"; put SESSION_SECRET "$gen"; echo "(generated once)"; fi
-          if [ -z "$OPENAI_API_KEY" ] && ! echo "$existing" | grep -qw OPENAI_API_KEY; then
-            echo "::warning::No OpenAI key: add the GitHub secret OPENAI_API_KEY (or set the variable OPENAI_SECRET_NAME to your secret's name) and run again. The Worker answers 'not configured' until then."
+          if [ -z "$OPENAI_API_KEY$LLM_API_KEY" ] && ! echo "$existing" | grep -qwE 'OPENAI_API_KEY|LLM_API_KEY'; then
+            echo "::warning::No model key: add the GitHub secret OPENAI_API_KEY or OPENROUTER_API_KEY (or set the variable OPENAI_SECRET_NAME to your OpenAI secret's name) and run again. The Worker answers 'not configured' until then."
           fi
           if [ -z "$TURNSTILE_SECRET" ] && ! echo "$existing" | grep -qw TURNSTILE_SECRET; then
             echo "::warning::No TURNSTILE_SECRET: the bot check is off. Add it (and the variable TURNSTILE_SITE_KEY) for production."

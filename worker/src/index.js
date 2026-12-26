@@ -9,7 +9,7 @@
  * rate limits + daily caps -> pre-filter -> moderation (optional) -> model with the shared tools -> sanitise -> count tokens.
  * Logs: one line of counts per request; never message text, IPs or tokens.
  */
-import { config, DISCLAIMER } from './config.js';
+import { config, DISCLAIMER, llmKey } from './config.js';
 import { corsHeaders, originAllowed, json, fail, parseChat, issueSession, readSession, verifyTurnstile, ipKey, safeEqual } from './security.js';
 import { chatRules, doLimiter, Limiter } from './limits.js';
 import { chatTurn, moderate, UpstreamError } from './llm.js';
@@ -33,7 +33,7 @@ export async function handle(request, env, deps) {
   const turnstileOn = !!env.TURNSTILE_SECRET;
   if (url.pathname === '/config' && request.method === 'GET') {
     return json(200, {
-      enabled: cfg.enabled && !!env.OPENAI_API_KEY, turnstileSiteKey: turnstileOn ? cfg.TURNSTILE_SITE_KEY || null : null, passcodeRequired: !!env.CHAT_PASSCODE,
+      enabled: cfg.enabled && !!llmKey(env), turnstileSiteKey: turnstileOn ? cfg.TURNSTILE_SITE_KEY || null : null, passcodeRequired: !!env.CHAT_PASSCODE,
       limits: { maxInputChars: cfg.MAX_INPUT_CHARS, maxHistoryTurns: cfg.MAX_HISTORY_TURNS, perSession: cfg.LIMIT_SESSION_WINDOW + ' / 10 min', perDay: cfg.LIMIT_SESSION_DAY },
       disclaimer: DISCLAIMER
     }, cors);
@@ -41,7 +41,7 @@ export async function handle(request, env, deps) {
   if (url.pathname !== '/chat' || request.method !== 'POST') return fail(404, 'not_found', 'Unknown endpoint.', cors);
 
   if (!cfg.enabled) return fail(503, 'disabled', 'The assistant is switched off for now.', cors);
-  if (!env.OPENAI_API_KEY || !env.SESSION_SECRET) return fail(503, 'disabled', 'The assistant is not configured yet.', cors);
+  if (!llmKey(env) || !env.SESSION_SECRET) return fail(503, 'disabled', 'The assistant is not configured yet.', cors);
   if (env.CHAT_PASSCODE) {
     const pc = request.headers.get('X-Chat-Passcode');
     if (!pc) return fail(401, 'passcode_required', 'A passcode is required.', cors);
@@ -82,17 +82,20 @@ export async function handle(request, env, deps) {
 
   const t0 = deps.now();
   try {
-    if (cfg.MODERATION === 'on' && await moderate(deps, cfg, env.OPENAI_API_KEY, req.message)) {
+    // moderation is an OpenAI-only endpoint: skipped on other providers
+    if (cfg.MODERATION === 'on' && cfg.provider === 'openai' && await moderate(deps, cfg, llmKey(env), req.message)) {
       log(deps, { ok: true, refused: true, reason: 'moderation' });
       return json(200, Object.assign({ reply: REFUSAL, refused: true, tools: [], sources: [], asOf: null }, base), cors);
     }
-    const out = await chatTurn(Object.assign({ userTag: 's-' + sess.sid.slice(0, 12) }, deps), cfg, env.OPENAI_API_KEY, req.message, req.history, { basin: req.basin, page: req.page });
+    const out = await chatTurn(Object.assign({ userTag: 's-' + sess.sid.slice(0, 12) }, deps), cfg, llmKey(env), req.message, req.history, { basin: req.basin, page: req.page });
     if (out.tokens) await deps.limiter.add(now, 'g:tok', 86400, out.tokens);
     log(deps, { ok: true, refused: out.refused, reason: out.reason, finish: out.finish, retried: out.retried, forcedTool: out.forcedTool, toolErrors: out.toolErrors, tools: out.tools.length, calls: out.calls, tokens: out.tokens, ms: deps.now() - t0 });
     return json(200, Object.assign({ reply: out.reply, refused: out.refused, tools: out.tools, sources: out.sources, asOf: out.asOf }, base), cors);
   } catch (e) {
     log(deps, { ok: false, why: e instanceof UpstreamError ? e.message : 'error', ms: deps.now() - t0 });
-    return fail(502, 'upstream_error', 'The assistant could not answer just now; please try again.', cors);
+    // A short, non-sensitive cause for the panel (e.g. "model HTTP 429 insufficient_quota"); never OpenAI's message text.
+    const detail = e instanceof UpstreamError ? String(e.message).slice(0, 80) : 'worker error';
+    return fail(502, 'upstream_error', 'The assistant could not answer just now; please try again.', cors, { detail: detail });
   }
 }
 

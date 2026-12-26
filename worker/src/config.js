@@ -7,6 +7,9 @@ export const DEFAULTS = {
   ALLOWED_ORIGINS: 'https://pioneermushrooms.github.io,http://localhost:8765,http://127.0.0.1:8765',
   OPENAI_MODEL: 'gpt-5.4-mini',               // a current small model; check https://platform.openai.com/docs/models
   OPENAI_BASE: 'https://api.openai.com/v1',
+  LLM_PROVIDER: '',                           // openai | openrouter; empty = from LLM_BASE / the key (sk-or-… = OpenRouter)
+  LLM_BASE: '',                               // e.g. https://openrouter.ai/api/v1; alias: OPENAI_BASE
+  LLM_MODEL: '',                              // alias: OPENAI_MODEL; on OpenRouter "vendor/model" (no prefix -> openai/)
   OPENAI_REASONING_EFFORT: 'low',             // reasoning models (gpt-5*, o*) only; "none" = never sent. Medium (the API
                                               // default) can spend the whole token budget thinking and return no text
   MODERATION: 'off',                          // "on": a moderation call on each message (omni-moderation-latest)
@@ -31,8 +34,32 @@ export const DEFAULTS = {
 
 const NUMERIC = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'number');
 
-// Models that take reasoning_effort (others reject the parameter).
-export function isReasoningModel(m) { return /^(gpt-5|o\d)/i.test(String(m || '')); }
+// Models that take a reasoning effort (others reject the parameter). An OpenRouter id's "vendor/" prefix is ignored.
+export function isReasoningModel(m) { return /^(gpt-5|o\d)/i.test(String(m || '').split('/').pop()); }
+
+export const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
+export const SITE_URL = 'https://pioneermushrooms.github.io/willamette-hydro/';
+
+/*
+ * Provider, base URL, model and key, backward compatible with the OPENAI_* names:
+ *   provider  LLM_PROVIDER, else openrouter when the base is openrouter.ai or the only key is an OpenRouter key (sk-or-)
+ *   base      LLM_BASE | OPENAI_BASE | the provider's default
+ *   model     LLM_MODEL | OPENAI_MODEL | gpt-5.4-mini; on OpenRouter a bare id gets "openai/" in front
+ *   key       openai: OPENAI_API_KEY | LLM_API_KEY;  openrouter: LLM_API_KEY | OPENROUTER_API_KEY
+ */
+export function provider(env) {
+  env = env || {};
+  const p = String(env.LLM_PROVIDER || '').toLowerCase().trim();
+  if (p === 'openai' || p === 'openrouter') return p;
+  const base = env.LLM_BASE || env.OPENAI_BASE || '';
+  if (base) return /openrouter\.ai/i.test(base) ? 'openrouter' : 'openai';
+  const k = env.LLM_API_KEY || env.OPENROUTER_API_KEY || env.OPENAI_API_KEY || '';
+  return /^sk-or-/.test(k) && !env.OPENAI_API_KEY ? 'openrouter' : 'openai';
+}
+export function llmKey(env) {
+  env = env || {};
+  return provider(env) === 'openrouter' ? (env.LLM_API_KEY || env.OPENROUTER_API_KEY || '') : (env.OPENAI_API_KEY || env.LLM_API_KEY || '');
+}
 
 export function config(env) {
   const c = {};
@@ -40,6 +67,11 @@ export function config(env) {
     const v = env && env[k] != null && env[k] !== '' ? env[k] : DEFAULTS[k];
     c[k] = NUMERIC.indexOf(k) >= 0 ? (isFinite(+v) && +v >= 0 ? +v : DEFAULTS[k]) : String(v);
   });
+  c.provider = provider(env);
+  c.OPENAI_BASE = (env && (env.LLM_BASE || env.OPENAI_BASE)) || (c.provider === 'openrouter' ? OPENROUTER_BASE : DEFAULTS.OPENAI_BASE);
+  let model = (env && (env.LLM_MODEL || env.OPENAI_MODEL)) || DEFAULTS.OPENAI_MODEL;
+  if (c.provider === 'openrouter' && model.indexOf('/') < 0) model = 'openai/' + model;
+  c.OPENAI_MODEL = model;
   c.enabled = c.CHAT_ENABLED !== 'false';
   c.origins = c.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   return c;

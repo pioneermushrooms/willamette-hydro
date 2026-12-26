@@ -1,12 +1,12 @@
 /*
- * One chat turn with the OpenAI Chat Completions API and tool calling, limited to the shared Willamette Hydro tools.
+ * One chat turn with an OpenAI-compatible Chat Completions API (OpenAI or OpenRouter) and tool calling, limited to the shared Willamette Hydro tools.
  * At most cfg.MAX_TOOL_CALLS tool calls per turn; when the budget is spent the model must answer (tool_choice none).
  * Tool internals never reach the client: only the final text, the tool names and the sources.
  */
 import { openaiTools, checkArgs, compact, dataTime, runTool } from './tools.js';
 import { systemPrompt, OFF_TOPIC, REFUSAL } from './prompt.js';
 import { sanitizeReply } from './security.js';
-import { isReasoningModel } from './config.js';
+import { isReasoningModel, SITE_URL } from './config.js';
 
 export class UpstreamError extends Error {}
 
@@ -14,9 +14,23 @@ function todayPT(now) { return new Intl.DateTimeFormat('en-US', { timeZone: 'Ame
 
 // Optional request fields a model may reject (HTTP 400 naming the param). A rejected one is dropped and the call
 // retried once; the drop is remembered for this Worker instance so later calls skip it.
-const OPTIONAL = ['reasoning_effort', 'parallel_tool_calls', 'user'];
+const OPTIONAL = ['reasoning_effort', 'reasoning', 'parallel_tool_calls', 'user'];
 const DROPPED = new Set();
 export function _resetDropped() { DROPPED.clear(); }
+
+// OpenRouter's optional attribution headers (its docs: HTTP-Referer, X-Title).
+function headers(cfg, apiKey) {
+  const h = { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
+  if (cfg.provider === 'openrouter') { h['HTTP-Referer'] = SITE_URL; h['X-Title'] = 'Willamette Hydro'; }
+  return h;
+}
+// The output limit field: OpenAI max_completion_tokens (includes reasoning); OpenRouter documents max_tokens.
+function withLimit(cfg, body, n) {
+  const b = Object.assign({}, body);
+  delete b.max_completion_tokens; delete b.max_tokens;
+  b[cfg.provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens'] = n;
+  return b;
+}
 
 async function complete(deps, cfg, apiKey, body) {
   DROPPED.forEach((k) => { delete body[k]; });
@@ -26,7 +40,7 @@ async function complete(deps, cfg, apiKey, body) {
     try {
       r = await deps.fetch(cfg.OPENAI_BASE + '/chat/completions', {
         method: 'POST', signal: ctl.signal,
-        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        headers: headers(cfg, apiKey),
         body: JSON.stringify(body)
       });
       if (r.ok) return await r.json();
@@ -70,9 +84,12 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
 
   for (let round = 0; round <= cfg.MAX_TOOL_CALLS && final == null; round++) {
     const budgetLeft = cfg.MAX_TOOL_CALLS - calls;
-    const body = { model: cfg.OPENAI_MODEL, messages: messages, tools: tools, tool_choice: budgetLeft > 0 ? 'auto' : 'none', max_completion_tokens: cfg.MAX_OUTPUT_TOKENS, user: deps.userTag || undefined };
+    const body = withLimit(cfg, { model: cfg.OPENAI_MODEL, messages: messages, tools: tools, tool_choice: budgetLeft > 0 ? 'auto' : 'none', user: deps.userTag || undefined }, cfg.MAX_OUTPUT_TOKENS);
     if (budgetLeft > 0) body.parallel_tool_calls = true;
-    if (cfg.OPENAI_REASONING_EFFORT && cfg.OPENAI_REASONING_EFFORT !== 'none' && isReasoningModel(cfg.OPENAI_MODEL)) body.reasoning_effort = cfg.OPENAI_REASONING_EFFORT;
+    if (cfg.OPENAI_REASONING_EFFORT && cfg.OPENAI_REASONING_EFFORT !== 'none' && isReasoningModel(cfg.OPENAI_MODEL)) {
+      if (cfg.provider === 'openrouter') body.reasoning = { effort: cfg.OPENAI_REASONING_EFFORT };   // OpenRouter's unified reasoning object
+      else body.reasoning_effort = cfg.OPENAI_REASONING_EFFORT;
+    }
     let j = await complete(deps, cfg, apiKey, body);
     tokens += (j.usage && j.usage.total_tokens) || 0;
     let ch = j.choices && j.choices[0], m = ch && ch.message;
@@ -81,7 +98,7 @@ export async function chatTurn(deps, cfg, apiKey, message, history, hint) {
     // Stopped at the token limit with nothing usable (a reasoning model thinking too long): one retry with more room.
     if (ch.finish_reason === 'length' && !tc.length && !(m.content || '').trim()) {
       retried = true;
-      j = await complete(deps, cfg, apiKey, Object.assign({}, body, { max_completion_tokens: Math.max(cfg.RETRY_OUTPUT_TOKENS, cfg.MAX_OUTPUT_TOKENS) }));
+      j = await complete(deps, cfg, apiKey, withLimit(cfg, body, Math.max(cfg.RETRY_OUTPUT_TOKENS, cfg.MAX_OUTPUT_TOKENS)));
       tokens += (j.usage && j.usage.total_tokens) || 0;
       ch = j.choices && j.choices[0]; m = ch && ch.message;
       if (!m) throw new UpstreamError('empty model reply');
