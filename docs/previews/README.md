@@ -1160,8 +1160,11 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 
 ## Trend line starts at the latest reading (claude/ui-trend-anchor)
 - **The bug:** the trend model starts from its 3-h mean inflow, so after a fast change its line began away from the latest reading.
-- **The fix:** it now starts exactly at the latest plotted inflow (the strip's own line, and Compare's own line) and eases that offset out linearly over 3 h, band included. After 3 h the model path is unchanged.
-- **Pool line:** it follows from the anchored inflow, so it starts at the current pool with no kink.
-- **Checked** on all seven modelled dams in the preview data (first point = latest reading, +3 h = the model, pool at the current pool), including a fast +1,200 cfs rise at Lookout Point and a −500 cfs drop at Cottage Grove.
+- **The fix:** the line starts exactly at the latest plotted inflow (the strip's own line, and Compare's own line). The offset eases out linearly over the dam's whole horizon, band included, reaching the model's own value at the horizon. The pool line follows from it, so it starts at the current pool with no kink.
+- **Why over the horizon** and not 3 h: on the 2025–26 hourly history (about 5,600 forecasts per dam), it beats the model alone at 3 h at every dam (LOP 194 → 181 cfs mean error, FRN 83 → 75, DOR 35 → 31) and never loses at a longer lead. A 3-h ease equals the model at 3 h.
+- **Real rises** (the model fed the real hourly inflow and basin rain; the observed rain stands in for the forecast):
+  - On the Dec 19 2025 storm at LOP and BLU, the trend keeps rising with the observed inflow and falls short of the real crest; it does not drop back on a rising limb.
+  - On the slow rise at LOP on Feb 25 2026, the model levels off while the inflow kept climbing. That is a model limit, raised with data.
+- **Live state:** LOP and DOR on the current data.
 
-![before / after](trend-anchor-before-after.png) ![Compare](trend-anchor-compare.png)
+![real rises: observed, what happened, the drawn trend, the model alone](trend-anchor-real-rises.png) ![live state](trend-anchor-live.png) ![Compare](trend-anchor-compare.png)

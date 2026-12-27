@@ -2869,11 +2869,12 @@
     return TF.p || null;
   }
   // The model starts from its 3-h mean inflow, not the latest reading. Start the drawn line exactly at the latest plotted
-  // reading (last { t, v }) and ease that offset out to nothing over the first `ease` hours (linearly); the model's path is
-  // unchanged after that. Band too. -> a new forecast object (f.raw: the model's own).
+  // reading (last { t, v }) and ease that offset out linearly to nothing at `ease` hours (default: the forecast's horizon;
+  // on the 2025–26 hourly history this beat the model alone at 3 h at every dam and never lost at a longer lead). Band too.
+  // -> a new forecast object (f.raw: the model's own).
   function tfAnchor(f, last, ease) {
     if (!f || !f.t || !f.t.length || !last || last.v == null || !isFinite(last.v)) return f;
-    var E = (ease || 3) * HOUR, t0 = f.t[0], off = last.v - f.v[0], o = Object.assign({}, f, { t: f.t.slice(), v: [], lo: [], hi: [], raw: f.raw || f });
+    var E = (ease || f.horizon || 3) * HOUR, t0 = f.t[0], off = last.v - f.v[0], o = Object.assign({}, f, { t: f.t.slice(), v: [], lo: [], hi: [], raw: f.raw || f });
     if (last.t != null && last.t > t0 && (f.t.length < 2 || last.t < f.t[1])) o.t[0] = last.t;   // start where the reading is
     for (var k = 0; k < f.t.length; k++) {
       var w = Math.max(0, 1 - (f.t[k] - t0) / E), dv = off * w;
@@ -2889,7 +2890,7 @@
     if (TF.memo[key] !== undefined) return TF.memo[key];
     var f = null;
     try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now()); } catch (e) { f = null; }
-    if (f) f = tfAnchor(f, li, 3);   // from the latest inflow reading (the pool line follows from it, no kink at now)
+    if (f) f = tfAnchor(f, li);   // from the latest inflow reading (the pool line follows from it, no kink at now)
     // the pool line holds the release the pool forecast holds: the mean outflow of the last 24 h (js/poolfc.js)
     if (f) { var el = H.latest(poolOf(d)), o = outOf(d), now = Date.now(), sum = 0, k = 0;
       if (o && o.t) for (var j = 0; j < o.t.length; j++) if (o.t[j] > now - DAY && o.v[j] != null) { sum += o.v[j]; k++; }
@@ -3833,7 +3834,7 @@
   function stripHTML(def, sd, g) {
     var M = g.M, unit = esc(def.unit);
     sd = withVintage(def, sd, M);
-    var tfs = def.key === 'flows' && M.tf && sd.lines ? tfAnchor(M.tf.raw || M.tf, lastPt(sd.lines.filter(function (l) { return l.cls === 'st-in' && !l.fc; })[0]), 3) : null;
+    var tfs = def.key === 'flows' && M.tf && sd.lines ? tfAnchor(M.tf.raw || M.tf, lastPt(sd.lines.filter(function (l) { return l.cls === 'st-in' && !l.fc; })[0])) : null;
     if (tfs) sd = Object.assign({}, sd, { lines: sd.lines.concat([{ label: 'Trend inflow', t: tfs.t, v: tfs.v, lo: tfs.lo, hi: tfs.hi, cls: 'st-trend', fc: true, trend: true }]),
       src: (sd.src || '') + '; short dashes: trend inflow (recent rise + rain fallen), to +' + M.tf.horizon + ' h, ' + TF_TIP });
     if (def.key === 'flows' && M.long && sd.lines && M.e.kind === 'reservoir') {

@@ -174,8 +174,8 @@
     pf.t.forEach(function (tt, i) { if (tt > (l ? l.t : now) && tt <= b && pf.v[i] != null) { t.push(tt); v.push(pf.v[i]); } });
     return t.length > 1 ? { t: t, v: v, issued: pf.issued } : null;
   }
-  // The trend inflow started at this panel's own latest inflow point (eased out over 3 h; js/app.js trendAnchor).
-  function tfOn(f, obs) { var l = null; if (obs && obs.t) for (var i = obs.t.length - 1; i >= 0 && !l; i--) if (obs.v[i] != null) l = { t: obs.t[i], v: obs.v[i] }; return f && l && H.trend.trendAnchor ? H.trend.trendAnchor(f.raw || f, l, 3) : f; }
+  // The trend inflow started at this panel's own latest inflow point (eased out over the horizon; js/app.js trendAnchor).
+  function tfOn(f, obs) { var l = null; if (obs && obs.t) for (var i = obs.t.length - 1; i >= 0 && !l; i--) if (obs.v[i] != null) l = { t: obs.t[i], v: obs.v[i] }; return f && l && H.trend.trendAnchor ? H.trend.trendAnchor(f.raw || f, l) : f; }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };

@@ -4914,12 +4914,13 @@ console.log('trend forecast');
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, T0 = 1.8e12;
   const A = new Function('HOUR', app.slice(app.indexOf('  function tfAnchor(f, last, ease) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfAnchor;')(HR);
   const f = { t: [0, 1, 2, 3, 4, 6].map((h) => T0 + h * HR), v: [1000, 1100, 1200, 1300, 1400, 1600], lo: [1000, 1050, 1100, 1150, 1200, 1300], hi: [1000, 1150, 1300, 1450, 1600, 1900], horizon: 6 };
-  const up = A(f, { t: T0 + 0.5 * HR, v: 1600 }, 3), dn = A(f, { t: T0, v: 400 }, 3);
-  check(up.v[0] === 1600 && up.t[0] === T0 + 0.5 * HR && up.lo[0] === 1600 && up.hi[0] === 1600 && up.v[1] === 1100 + 400 && up.v[2] === 1200 + 200 && up.v[3] === 1300 && up.v[4] === 1400 && up.v[5] === 1600 &&
-    up.lo[1] === 1050 + 400 && up.hi[2] === 1300 + 200 && up.raw === f && f.v[0] === 1000 && dn.v[0] === 400 && dn.v[1] === 700 && dn.lo[1] === 650 && dn.v[3] === 1300 && A(A(f, { t: T0, v: 400 }, 3).raw, { t: T0, v: 900 }, 3).v[0] === 900 &&
-    A(f, null, 3) === f && /if \(f\) f = tfAnchor\(f, li, 3\);/.test(app) && /tfAnchor\(M\.tf\.raw \|\| M\.tf, lastPt\(sd\.lines\.filter\(function \(l\) \{ return l\.cls === 'st-in' && !l\.fc; \}\)\[0\]\), 3\)/.test(app) &&
-    /trendAnchor: tfAnchor/.test(app) && /tfOn\(H\.trend\.trendForecast\(site\.e\.id\), slice\(src\.inflow, a, now\)\)/.test(cmp),
-    'trend line: starts exactly at the latest plotted inflow reading (the strip\'s own line, Compare\'s own line; the pool line from the latest reading, so it starts at the pool with no kink), the offset from the model\'s 3-h mean eased out linearly over 3 h (band too), the model\'s path unchanged after');
+  const up = A(f, { t: T0 + 0.5 * HR, v: 1600 }), dn = A(f, { t: T0, v: 400 }), e3 = A(f, { t: T0, v: 400 }, 3);
+  check(up.v[0] === 1600 && up.t[0] === T0 + 0.5 * HR && up.lo[0] === 1600 && up.hi[0] === 1600 && up.v[1] === 1100 + 500 && up.v[3] === 1300 + 300 && up.v[5] === 1600 &&
+    up.lo[1] === 1050 + 500 && up.hi[3] === 1450 + 300 && up.raw === f && f.v[0] === 1000 && dn.v[0] === 400 && dn.v[3] === 1000 && dn.v[5] === 1600 && e3.v[1] === 700 && e3.v[3] === 1300 &&
+    A(A(f, { t: T0, v: 400 }).raw, { t: T0, v: 900 }).v[0] === 900 && A(f, null) === f &&
+    /if \(f\) f = tfAnchor\(f, li\);/.test(app) && /tfAnchor\(M\.tf\.raw \|\| M\.tf, lastPt\(sd\.lines\.filter\(function \(l\) \{ return l\.cls === 'st-in' && !l\.fc; \}\)\[0\]\)\)/.test(app) &&
+    /var E = \(ease \|\| f\.horizon \|\| 3\) \* HOUR/.test(app) && /trendAnchor: tfAnchor/.test(app) && /tfOn\(H\.trend\.trendForecast\(site\.e\.id\), slice\(src\.inflow, a, now\)\)/.test(cmp),
+    'trend line: starts exactly at the latest plotted inflow reading (the strip\'s own line, Compare\'s own line; the pool line from the latest reading, so it starts at the pool with no kink); the offset from the model\'s 3-h mean eased out linearly over the forecast\'s horizon (band too), reaching the model\'s own value at the horizon');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
