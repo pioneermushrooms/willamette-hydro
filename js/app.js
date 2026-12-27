@@ -220,9 +220,13 @@
   // The issued schedule's target for this dam, when it assumed one or holds an ended published target's last value
   // (data/schedule/latest.json: targetAssumed / targetWhy "… (last value, held since …)"): one more tooltip line.
   var SCHED = { doc: null, at: 0 };
-  function schedTarget(code) {
+  function schedProject(code) {
     if (H.http && Date.now() - SCHED.at > 30 * 60000) { SCHED.at = Date.now(); H.http.fetchJson('data/schedule/latest.json', {}, 15000, 1).then(function (j) { SCHED.doc = j; renderList(); }, function () { /* no line */ }); }
-    var ps = SCHED.doc && SCHED.doc.schedule && SCHED.doc.schedule.projects, x = ps && ps.filter(function (q) { return q.code === code; })[0];
+    var ps = SCHED.doc && SCHED.doc.schedule && SCHED.doc.schedule.projects;
+    return ps && ps.filter(function (q) { return q.code === code; })[0];
+  }
+  function schedTarget(code) {
+    var x = schedProject(code);
     if (!x || x.target == null) return '';
     if (x.targetAssumed) return ' · Schedule target ' + fmt(x.target, 1) + ' ft [assumed]: ' + String(x.targetWhy || '').replace(/^assumed:\s*/, '');
     if (/held since/.test(x.targetWhy || '')) return ' · Schedule target ' + fmt(x.target, 1) + ' ft: ' + x.targetWhy;
@@ -2883,19 +2887,34 @@
     o.v[0] = Math.round(last.v); o.lo[0] = o.hi[0] = o.v[0];
     return o;
   }
+  // The release of the dam above (H.trendfc.UP: LOP <- HCR …): its outflow over the last 60 h, then the issued
+  // schedule's hourly profile ahead (data/schedule/latest.json). Null when the module has no upstream input or no data.
+  function tfUpstream(code) {
+    var upc = H.trendfc && H.trendfc.UP && H.trendfc.UP[code], q = upc && H.projects.filter(function (x) { return x.code === upc; })[0];
+    var o = q && outOf(projData(q)), now = Date.now(), t = [], v = [], i;
+    if (!o || !o.t) return null;
+    for (i = 0; i < o.t.length; i++) if (o.t[i] > now - 72 * HOUR && o.t[i] <= now && o.v[i] != null) { t.push(o.t[i]); v.push(o.v[i]); }
+    if (!t.length) return null;
+    var sc = SCHED.doc && SCHED.doc.schedule, x = schedProject(upc), last = t[t.length - 1];
+    if (sc && x && x.profile) for (i = 0; i < x.profile.length; i++) { var ti = sc.t0 + i * HOUR; if (ti > last && x.profile[i] != null) { t.push(ti); v.push(x.profile[i]); } }
+    return { t: t, v: v };
+  }
   function trendFor(p, d) {
     var pr = tfParams(), inp = d && pfLoad(p.code), li = d && d.inflow && H.latest(d.inflow);
     if (!pr || !inp || !inp.rain || !li) return null;
-    var key = p.code + '|' + li.t + '|' + inp.at;
+    var up = tfUpstream(p.code);
+    if (!up && /^(DEX|BCL|FOS)$/.test(p.code)) return null;   // re-regulating pools: a line only with the release above
+    var key = p.code + '|' + li.t + '|' + inp.at + '|' + (up ? up.t.length + ':' + up.t[up.t.length - 1] : '');
     if (TF.memo[key] !== undefined) return TF.memo[key];
     var f = null;
-    try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now()); } catch (e) { f = null; }
+    try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now(), up ? { upstream: up } : undefined); } catch (e) { f = null; }
     if (f) f = tfAnchor(f, li);   // from the latest inflow reading (the pool line follows from it, no kink at now)
     // the pool line holds the release the pool forecast holds: the mean outflow of the last 24 h (js/poolfc.js)
     if (f) { var el = H.latest(poolOf(d)), o = outOf(d), now = Date.now(), sum = 0, k = 0;
       if (o && o.t) for (var j = 0; j < o.t.length; j++) if (o.t[j] > now - DAY && o.v[j] != null) { sum += o.v[j]; k++; }
       f.release = k ? sum / k : null;
-      f.pool = inp.rating && el && f.release != null ? H.trendfc.pool(inp.rating, el.v, f.release, f) : null; }
+      // re-regulating pools (DEX, BCL) are held in their power pool: the inflow trend only, no pool line
+      f.pool = inp.rating && el && f.release != null && !/^(DEX|BCL)$/.test(p.code) ? H.trendfc.pool(inp.rating, el.v, f.release, f) : null; }
     TF.memo = {}; TF.memo[key] = f;
     return f;
   }
@@ -4161,6 +4180,7 @@
     poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
     trendForecast: function (id) { var p = byId[id]; return p && p.kind === 'reservoir' ? trendFor(p, projData(p)) : null; },
     trendAnchor: tfAnchor,
+    trendUpstream: tfUpstream,
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);

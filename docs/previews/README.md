@@ -1175,3 +1175,10 @@ newest partial hour now counts (model start 4,244 instead of 3,744 cfs). LOP Feb
 stored water, which the model cannot see.
 
 ![real rises with the fixes](trend-fixes-real-rises.png) ![live, LOP jump of 1,500 cfs](trend-fixes-live-jump.png)
+
+Upstream release (`claude/data-trend-upstream` @ 392b5f0 + params `data-claude-data-trend-upstream` @ 30c5da5, not merged):
+the trend now gets the release of the dam above (LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR): its outflow over the
+last 72 h, then the issued schedule ahead. Dexter, Big Cliff and Foster get a trend only with it; Dexter and Big Cliff
+(held in their power pool) draw only the inflow trend, no pool line. Mock data (Foster, Dexter):
+
+![Foster with the Green Peter release](trend-upstream-foster.png) ![Dexter: inflow trend only](trend-upstream-dexter.png)
