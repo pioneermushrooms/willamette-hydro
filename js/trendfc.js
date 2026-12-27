@@ -17,6 +17,7 @@
  *   coefficients) where they hurt. The change is clamped to the range seen in the history (no runaway extrapolation).
  *   Band: 10th–90th percentile of actual / forecast (params ratio, multiplicative: it scales with the line and stays
  *   above 0), per lead; a storm band (ratioStorm) when ≥ 0.25 in fell over the last 12 h or is forecast within the lead.
+ *   Its lower edge never goes below the current inflow × params floor (the fastest recession seen at that lead).
  *   The hour slots end at the newest reading, so the latest partial hour is used.
  * Pure; ES5 (window.HYDRO.trendfc and module.exports).
  */
@@ -123,7 +124,9 @@
       var v = clamp(x.q0, dq, c.lim);
       var bd = x.storm && c.bandStorm ? c.bandStorm : c.band, br = x.storm && c.ratioStorm ? c.ratioStorm : c.ratio;
       // ratio: p10 / p90 of actual / forecast (scales with the line, never below 0); older params: band × level
-      pts.push(br ? { L: L, v: v, lo: v * br[0], hi: v * br[1] } : { L: L, v: v, lo: Math.max(0, v + bd[0] * x.base), hi: Math.max(0, v + bd[1] * x.base) });
+      var pt = br ? { L: L, v: v, lo: v * br[0], hi: v * br[1] } : { L: L, v: v, lo: Math.max(0, v + bd[0] * x.base), hi: Math.max(0, v + bd[1] * x.base) };
+      if (c.floor != null) pt.lo = Math.min(v, Math.max(pt.lo, x.q0 * c.floor));   // not below the fastest recession seen from the current inflow
+      pts.push(pt);
     }
     if (q0 == null) return null;
     pts[0].v = pts[0].lo = pts[0].hi = q0;

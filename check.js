@@ -4885,8 +4885,9 @@ console.log('trend forecast');
   const q15 = { t: [], v: [] }; for (let k = 0; k <= 60 * 4 + 3; k++) { q15.t.push(T0 + k * 15 * 60e3); q15.v.push(k <= 240 ? 1000 : 3000); }   // a jump in the last 45 min
   const fp = TF.forecast(params, 'CGR', q15, rain, T0 + 60 * HR + 46 * 60e3), fw = TF.forecast(params, 'CGR', q15, rain, T0 + 60 * HR + 5 * 60e3);
   const old = JSON.parse(JSON.stringify(params)); old.feats = TF.FEATS.map((f) => f.id).concat(['notAFeature']);
-  check(fr.lo[6] === 1320 * 0.5 && fr.hi[6] === 1320 * 1.25 && fp && fp.q0 > fw.q0 && fp.issued === T0 + 60 * HR + 45 * 60e3 && TF.forecast(old, 'CGR', inflow, rain, T0 + 60 * HR + 300e3) === null,
-    'trend forecast: band = p10 / p90 of actual ÷ forecast (scales with the line, ≥ 0); the newest partial hour is used; parameters naming a feature this module does not know draw nothing');
+  params.projects.CGR.leads[6].floor = 0.8; const ff = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3); delete params.projects.CGR.leads[6].floor;
+  check(fr.lo[6] === 1320 * 0.5 && fr.hi[6] === 1320 * 1.25 && ff.lo[6] === 1200 * 0.8 && fp && fp.q0 > fw.q0 && fp.issued === T0 + 60 * HR + 45 * 60e3 && TF.forecast(old, 'CGR', inflow, rain, T0 + 60 * HR + 300e3) === null,
+    'trend forecast: band = p10 / p90 of actual ÷ forecast (scales with the line, ≥ 0), not below the fastest recession from now; the newest partial hour is used; parameters naming a feature this module does not know draw nothing');
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
