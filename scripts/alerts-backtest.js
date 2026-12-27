@@ -10,7 +10,7 @@
  * backtest.json (read by the setup page, #/alerts):
  *   { generated, from, to, months,
  *     projects: { CODE: { release: [{ pct, cfs, perMonth }], net: [{ cfs, perMonth, transient }], surge: [{ cfs, perMonth }], gage: [{ negCfs, perMonth }],
- *                         netAccel: [{ cfsPerHour, hours, perMonth, withRelease }], netFlip: [{ minCfs, pct, holdHours, meanHours, perMonth, withRelease }], suggested: { net: { cfs }, netAccel: { cfsPerHour, hours } } } } }
+ *                         netAccel: [{ cfsPerHour, hours, perMonth, withRelease }], diverge: [{ cfsPerHour, ratio, hours, perMonth, withRelease }], netFlip: [{ minCfs, pct, holdHours, meanHours, perMonth, withRelease }], suggested: { net: { cfs }, netAccel: { cfsPerHour, hours } } } } }
  *   perMonth = alerts in the year / months covered. transient (net) = share of alerts after which |net| fell below
  *   half the threshold within 3 h (likely noise in USACE's computed inflow). withRelease = share of alerts with a release
  *   change (≥ 10 % and ≥ 100 cfs, hourly) from 3 h before to 1 h after. suggested = the lowest threshold that
@@ -32,6 +32,7 @@ const GRID = {
   net: [50, 100, 200, 300, 500, 1000, 2000, 3000, 5000].map((c) => ({ cfs: c, holdHours: 2, meanHours: 1 }))
     .concat([100, 200, 500, 1000, 2000].map((c) => ({ cfs: c, holdHours: 2, meanHours: 24 }))),
   netAccel: [25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000].map((c) => ({ cfsPerHour: c, hours: 3 })),
+  diverge: [[50, 2, 3], [75, 2, 3], [100, 1.5, 3], [100, 2, 3], [150, 1.5, 3], [150, 2, 3], [200, 2, 3], [100, 2, 2]].map((x) => ({ cfsPerHour: x[0], ratio: x[1], hours: x[2] })),
   netFlip: [[100, 0], [150, 0], [150, 0.1], [200, 0.1], [300, 0.1], [500, 0.1], [300, 0.2]].map((x) => ({ minCfs: x[0], pct: x[1], holdHours: 2, meanHours: 1 }))
     .concat([[150, 0.1], [300, 0.1]].map((x) => ({ minCfs: x[0], pct: x[1], holdHours: 2, meanHours: 24 }))),
   surge: [200, 300, 500, 750, 1000, 1500, 2000].map((c) => ({ cfs: c })),
@@ -53,7 +54,7 @@ function slice(arr, t0, i0, i1) {
  * Pure apart from reading `p` (one fixture project). check.js uses it on a small series.
  */
 function replay(p, code, cfg, names, up) {
-  const types = ['release', 'net', 'netAccel', 'netFlip'], M = Math.max.apply(null, types.map((t) => cfg.defaults[t].meanHours || 1).concat(
+  const types = ['release', 'net', 'netAccel', 'diverge', 'netFlip'], M = Math.max.apply(null, types.map((t) => cfg.defaults[t].meanHours || 1).concat(
     Object.keys(cfg.projects).map((c) => Math.max.apply(null, types.map((t) => (cfg.projects[c][t] && cfg.projects[c][t].meanHours) || 1)))));
   const n = p.out.length, out = [], sudden = A.eff(cfg, 'surge', code).on || A.eff(cfg, 'gage', code).on, span = Math.max(2 * M + 12, sudden ? 27 : 0);
   let state = {};
@@ -73,7 +74,7 @@ function replay(p, code, cfg, names, up) {
 
 // A normalized config with only one alert type on, at the given thresholds.
 function only(type, th) {
-  const raw = { defaults: { release: { on: false }, net: { on: false }, netAccel: { on: false }, netFlip: { on: false }, surge: { on: false }, gage: { on: false } }, rain: { basins: {} } };
+  const raw = { defaults: { release: { on: false }, net: { on: false }, netAccel: { on: false }, diverge: { on: false }, netFlip: { on: false }, surge: { on: false }, gage: { on: false } }, rain: { basins: {} } };
   raw.defaults[type] = Object.assign({ on: true }, th);
   return A.normalize(raw).cfg;
 }
@@ -106,10 +107,11 @@ function withRelease(p, alerts) {
 function build(fx, names) {
   const months = (fx.to - fx.from) / (HOUR * 24 * 365.25 / 12), res = { generated: Date.now(), from: fx.from, to: fx.to, months: Math.round(months * 10) / 10, projects: {} };
   Object.keys(fx.projects).forEach((code) => {
-    const p = fx.projects[code], up = fx.projects[S.UPSTREAM[code]], o = { release: [], net: [], netAccel: [], netFlip: [], surge: [], gage: [] };
+    const p = fx.projects[code], up = fx.projects[S.UPSTREAM[code]], o = { release: [], net: [], netAccel: [], diverge: [], netFlip: [], surge: [], gage: [] };
     GRID.release.forEach((th) => { o.release.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('release', th), names).length / months).toFixed(1) })); });
     GRID.net.forEach((th) => { const al = replay(p, code, only('net', th), names); o.net.push({ cfs: th.cfs, holdHours: th.holdHours, meanHours: th.meanHours, perMonth: +(al.length / months).toFixed(1), transient: th.meanHours > 1 ? null : transientShare(p, al, th.cfs) }); });
     GRID.netAccel.forEach((th) => { const al = replay(p, code, only('netAccel', th), names); o.netAccel.push(Object.assign({}, th, { perMonth: +(al.length / months).toFixed(1), withRelease: withRelease(p, al) })); });
+    GRID.diverge.forEach((th) => { const al = replay(p, code, only('diverge', th), names); o.diverge.push(Object.assign({}, th, { perMonth: +(al.length / months).toFixed(1), withRelease: withRelease(p, al) })); });
     GRID.netFlip.forEach((th) => { const al = replay(p, code, only('netFlip', th), names); o.netFlip.push(Object.assign({}, th, { perMonth: +(al.length / months).toFixed(1), withRelease: withRelease(p, al) })); });
     // sudden changes (scripts/alerts-sudden.js); gage = negative / stuck readings (missing data is counted over all projects, not here)
     GRID.surge.forEach((th) => { o.surge.push(Object.assign({}, th, { perMonth: +(replay(p, code, only('surge', th), names, up).length / months).toFixed(1) })); });

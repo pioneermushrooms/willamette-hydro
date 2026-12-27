@@ -18,6 +18,10 @@
  *   netAccel the net changed by ≥ cfsPerHour per hour over the last `hours` (|net(now) − net(now − hours)| / hours).
  *            Once per event; re-armed when the rate falls below half (or flips sign). (net / netAccel: off since
  *            2026-12-11, replaced by surge / gage.)
+ *   diverge  the inflow / outflow divergence is accelerating: over consecutive `hours` windows the net's rate of
+ *            change keeps its sign, is ≥ cfsPerHour now, ≥ ratio × the window before, and that one was ≥ cfsPerHour / 4
+ *            (a step from rest is a surge, not an acceleration). Once per event; re-armed when the rate stops growing.
+ *            Off by default (backtest: ~1.3 a month per free-running dam at 100 cfs/h, 3 h, 2×).
  *   netFlip  the net changes sign: a filling reservoir starts drafting, or the reverse. The new sign must hold for
  *            `holdHours` hourly (meanHours) means, each with |net| ≥ max(minCfs, pct × outflow), after the old sign
  *            had been held the same way. Once per flip; a flip within `quietHours` of the last alert is not sent.
@@ -112,6 +116,7 @@ const SPEC = {
   release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
   net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
+  diverge: { on: ['b'], cfsPerHour: ['n', 1, 1e6], ratio: ['n', 1, 10], hours: ['i', 1, 12], meanHours: ['i', 1, 48] },
   netFlip: { on: ['b'], minCfs: ['n', 1, 1e6], pct: ['n', 0, 1], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48], quietHours: ['i', 0, 72] },
   surge: { on: ['b'], cfs: ['n', 1, 1e6], frac: ['n', 0, 5], quietHours: ['i', 0, 72], rainIn: ['n', 0, 5], steep: ['b'], releaseFilter: ['b'] },
   gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48], gapHoursHourly: ['i', 1, 48] },
@@ -121,11 +126,12 @@ const SPEC = {
   flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
 };
 const NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools: no netFlip unless set on there
-const PTYPES = ['release', 'net', 'netAccel', 'netFlip', 'surge', 'gage', 'poolfc'];   // per-project alert types
+const PTYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc'];   // per-project alert types
 const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
   defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
+    diverge: { on: false, cfsPerHour: 100, ratio: 2, hours: 3, meanHours: 1 },
     netFlip: { on: true, minCfs: 200, pct: 0.1, holdHours: 2, meanHours: 1, quietHours: 6 },
     surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 4, gapHoursHourly: 6 },
     poolfc: { on: false, hours: 36, confidence: 'line' } },
@@ -235,6 +241,19 @@ function rolling(ns, m) {
   return out;
 }
 /*
+ * diverge: the net's rate over the last `hours` (s0) vs the window before (s1), from rolling means ns (hourly, whole
+ * hours). Returns null without the three points, else { hit, rearm, nets: [n(−2W), n(−W), n(0)], rates: [s1, s0] }. Pure.
+ */
+function divergeStep(ns, e) {
+  const W = e.hours, last = ns[ns.length - 1];
+  if (!last) return null;
+  const at = (t) => ns.find((x) => x.t === t), b = at(last.t - W * HOUR), c = at(last.t - 2 * W * HOUR);
+  if (!b || !c) return null;
+  const s0 = (last.net - b.net) / W, s1 = (b.net - c.net) / W, same = s0 * s1 > 0;
+  return { hit: same && Math.abs(s0) >= e.cfsPerHour && Math.abs(s1) >= e.cfsPerHour / 4 && Math.abs(s0) >= e.ratio * Math.abs(s1),
+    rearm: !same || Math.abs(s0) < Math.abs(s1) || Math.abs(s0) < e.cfsPerHour / 2, nets: [c.net, b.net, last.net], rates: [s1, s0], t: last.t };
+}
+/*
  * netFlip: the sign of the (rolling-mean) net changed. st = { sign, t, net, at } (the established sign, the time and
  * value of its last held reading, the last alert). The new sign counts once the last holdHours hourly means all have it
  * with |net| ≥ max(minCfs, pct × outflow); the first held sign (or one after a 48-h gap) is taken silently. A flip
@@ -337,6 +356,23 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
     }
   });
 
+  // diverge: inflow / outflow divergence accelerating.
+  Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
+    const e = eff(cfg, 'diverge', code), M = e.meanHours || 1;
+    if (!e.on || !inputs.inflow || !inputs.inflow[code]) return;
+    const raw = netSeries(inputs.release[code], inputs.inflow[code], now - (2 * e.hours + M + 1) * HOUR, now);
+    if (!raw.length || now - raw[raw.length - 1].t > 2 * HOUR) return;
+    const key = 'diverge:' + code, st = state[key] || {}, r = divergeStep(rolling(raw, M), e);
+    if (!r) return;
+    if (r.hit && !st.active) {
+      msgs.push({ key, title: F.title(nm(code), 'divergence accelerating'),
+        message: F.body(['Net ' + r.nets.map(F.signed).join(' → ') + ' cfs', 'Rate ' + r.rates.map(F.signed).join(' → ') + ' cfs/h', 'In ' + F.fmt(raw[raw.length - 1].in) + ' · out ' + F.fmt(raw[raw.length - 1].out) + ' cfs']
+          .concat(F.context(inputs, code, { noOut: true, noRain: true }), [F.time(r.t)])),
+        click: link(code), tags: ['zap'], priority: 3 });
+      state[key] = { active: true, t: r.t, at: now, nets: r.nets.map(Math.round), rates: r.rates.map(Math.round) };
+    } else if (st.active && r.rearm) state[key] = Object.assign({}, st, { active: false });
+  });
+
   // netFlip: a filling reservoir starts drafting, or the reverse.
   Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
     const e = eff(cfg, 'netFlip', code), M = e.meanHours || 1;
@@ -423,10 +459,10 @@ async function gather(H, cfg, now) {
   inputs.inflow = {}; inputs.elev = {}; inputs.upstream = {};
   const S = require('./alerts-sudden.js');
   for (const p of H.projects) {
-    const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), ef = eff(cfg, 'netFlip', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
-      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, ef.on ? ef.holdHours + (ef.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
+    const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), ef = eff(cfg, 'netFlip', p.code), ed = eff(cfg, 'diverge', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
+      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, ef.on ? ef.holdHours + (ef.meanHours || 1) : 0, ed.on ? 2 * ed.hours + (ed.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
     await one('release', p.code, p.series.out, span);
-    if (en.on || ea.on || ef.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
+    if (en.on || ea.on || ef.on || ed.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
   }
   // data/glance.json shows every dam: inflow and pool also where no alert needs them (muted dams).
   for (const p of H.projects) {
@@ -537,7 +573,7 @@ async function main() {
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
   }
   // State of alert types now off (net / netAccel since 2026-12-11) is dropped, so a later switch-on starts fresh.
-  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|netFlip|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
+  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|diverge|netFlip|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {
@@ -576,4 +612,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log('alerts failed: ' + e.message); process.exitCode = 1; });
-module.exports = { PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, netFlipStep, poolRate, DEFAULTS, SPEC };
+module.exports = { PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, netFlipStep, divergeStep, poolRate, DEFAULTS, SPEC };

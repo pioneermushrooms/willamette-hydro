@@ -19,6 +19,8 @@
     release: { on: { kind: 'bool', def: true }, pct: { kind: 'num', min: 0.01, max: 5, def: 0.2 }, cfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    // Inflow / outflow divergence accelerating (rate over `hours` ≥ cfsPerHour and ≥ ratio × the window before).
+    diverge: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 100 }, ratio: { kind: 'num', min: 1, max: 10, def: 2 }, hours: { kind: 'int', min: 1, max: 12, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     // Net changes sign (a filling pool starts drafting, or the reverse).
     netFlip: { on: { kind: 'bool', def: true }, minCfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, pct: { kind: 'num', min: 0, max: 1, def: 0.1 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 }, quietHours: { kind: 'int', min: 0, max: 72, def: 6 } },
     // Sudden changes (scripts/alerts-sudden.js): inflow jump over its recent baseline; impossible / stuck / missing readings.
@@ -36,7 +38,7 @@
     flood: { riseFt: { kind: 'num', min: 0.05, max: 20, def: 0.5 } }
   };
   var NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools (scripts/alerts.js)
-  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'netFlip', 'surge', 'gage', 'poolfc'];
+  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }

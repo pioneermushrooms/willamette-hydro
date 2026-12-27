@@ -3051,6 +3051,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     AL.eff(fcfg.cfg, 'netFlip', 'HCR').on && AL.eff(fcfg.cfg, 'netFlip', 'HCR').meanHours === 1 && AB.GRID.netFlip.length >= 5 &&
     codes.every((c) => !bt.projects[c].netFlip || bt.projects[c].netFlip.every((x) => x.perMonth >= 0 && (x.withRelease === null || (x.withRelease >= 0 && x.withRelease <= 1)))),
     'alerts v2: netFlip off at the muted dams and DEX (re-regulating), 24-h means at LOP (as its release alert); backtest rows (once re-run) with the share near release changes');
+  // diverge: net 0 → −90 → −420 over 3-h windows (rate −30 → −110 cfs/h: ≥ 100 and ≥ 2× the window before) -> one alert.
+  const cfgD = AL.normalize({ defaults: { release: { on: false }, netFlip: { on: false }, diverge: { on: true, cfsPerHour: 100, ratio: 2, hours: 3 } }, rain: { basins: {} } }).cfg;
+  const dOut = Array(7).fill(1000), dIn = [1000, 970, 940, 910, 800, 690, 580];
+  const d1 = AL.evaluate(inp(dOut, dIn), {}, cfgD, t0 + 6 * HR + 60e3, nm);
+  const d2 = AL.evaluate(inp(dOut, dIn), d1.state, cfgD, t0 + 6 * HR + 120e3, nm);
+  const dStep = AL.evaluate(inp(dOut, [1000, 1000, 1000, 1000, 800, 700, 610]), {}, cfgD, t0 + 6 * HR + 60e3, nm);   // from rest: a surge, not an acceleration
+  const dLin = AL.evaluate(inp(dOut, [1000, 900, 800, 700, 600, 500, 400]), {}, cfgD, t0 + 6 * HR + 60e3, nm);       // steady −100 cfs/h: large, not accelerating
+  const dRe = AL.evaluate(inp(dOut.concat([1000, 1000, 1000]), dIn.concat([600, 590, 585])), d1.state, cfgD, t0 + 9 * HR + 60e3, nm);
+  check(d1.msgs.length === 1 && d1.msgs[0].title === 'Blue River · divergence accelerating' && /^Net ±0 → −90 → −420 cfs\nRate −30 → −110 cfs\/h\nIn 580 · out 1,000 cfs\n/.test(d1.msgs[0].message) &&
+    d2.msgs.length === 0 && dStep.msgs.length === 0 && dLin.msgs.length === 0 && dRe.state['diverge:BLU'].active === false && !AL.eff(AL.normalize({}).cfg, 'diverge', 'BLU').on,
+    'alerts v2: diverge alerts when the net\'s rate grows ≥ 2× to ≥ 100 cfs/h (not a step from rest, not a steady rate); once, re-armed when it slows; off by default — got ' + (d1.msgs[0] && d1.msgs[0].message));
+  check(codes.every((c) => !bt.projects[c].diverge || bt.projects[c].diverge.every((x) => x.perMonth >= 0 && x.ratio >= 1)) && AB.GRID.diverge.some((x) => x.cfsPerHour === 100 && x.ratio === 2 && x.hours === 3),
+    'alerts v2: the backtest covers diverge, including the default (100 cfs/h, 2×, 3 h)');
   const AC = require('./js/alerts-config.js'), acfg = AC.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')));
   check(H.projects.every((p) => AC.effective(acfg, 'project', p.code, 'netFlip').on === AL.eff(fcfg.cfg, 'netFlip', p.code).on && AC.effective(acfg, 'project', p.code, 'netFlip').meanHours === AL.eff(fcfg.cfg, 'netFlip', p.code).meanHours),
     'alert settings: the setup page shows the same netFlip on / mean hours per dam as scripts/alerts.js applies');
@@ -4274,7 +4287,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const e1 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 1 }), e24 = A.rateFor(btx, 'project', 'LOP', 'release', { on: true, pct: 0.2, cfs: 200, meanHours: 24 });
   check(e1.n === 78 && !e1.approx && e24.n === 7.3 && A.suggested(btx, 'LOP', 'release').meanHours === 24 && A.suggested(btx, 'LOP', 'netAccel') === null && A.hasRates(btx, 'project') && !A.hasRates(btx, 'rain') &&
     A.SPEC.release.meanHours && A.SPEC.net.holdHours.max === 48 && A.SPEC.netAccel.hours.max === 24 &&
-    A.PROJECT_TYPES.join() === require('./scripts/alerts.js').PTYPES.join() && Object.keys(A.SPEC.netFlip).join() === Object.keys(require('./scripts/alerts.js').SPEC.netFlip).join() && A.SPEC.netFlip.minCfs.def === require('./scripts/alerts.js').DEFAULTS.defaults.netFlip.minCfs,
+    A.PROJECT_TYPES.join() === require('./scripts/alerts.js').PTYPES.join() && Object.keys(A.SPEC.netFlip).join() === Object.keys(require('./scripts/alerts.js').SPEC.netFlip).join() && Object.keys(A.SPEC.diverge).join() === Object.keys(require('./scripts/alerts.js').SPEC.diverge).join() && A.SPEC.netFlip.minCfs.def === require('./scripts/alerts.js').DEFAULTS.defaults.netFlip.minCfs,
     'alert settings: mean hours on every dam type (backtest rows without it count as 1 h); the backtest\'s suggestion and per-group "~/mo" only where it has rows; limits as scripts/alerts.js');
   const vsrc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const fetches = (vsrc.match(/fetch\(([^,)]+)/g) || []).map((x) => x.slice(6));
