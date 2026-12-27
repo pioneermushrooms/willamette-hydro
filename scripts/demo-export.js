@@ -220,6 +220,12 @@ function forecastRows() {
           [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
         const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
   }
+  // Inflow the schedule replay planned with (data/schedule/trend-replay.json): next-72-h mean, 7 dams (HCR LOP CGR BLU FRN COT DOR).
+  if (has('schedule/trend-replay.json')) {
+    const TR = readJ('schedule/trend-replay.json');
+    Object.keys(TR.windows || {}).forEach((wk) => [['inflowMae72', 'all'], ['inflowMae72Storm', 'storm']].forEach(([k, cond]) => { const x = TR.windows[wk][k]; if (!x) return;
+      [['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_blend', x.blend], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => { if (v != null) rows.push({ forecast_of: 'Reservoir inflow the schedule planned with, next 72 h mean (cfs)', location_id: 'ALL_DAMS', lead_h: 72, conditions: cond, source_id: src, n: null, mae: v, window: 'Trend replay ' + wk }); }); }));
+  }
   if (has('fcst-log/verify.json')) {
     const V = readJ('fcst-log/verify.json'), win = V.window.from.slice(0, 10) + ' to ' + V.window.to.slice(0, 10);
     Object.keys(V.inflow || {}).forEach((c) => Object.keys(V.inflow[c]).forEach((l) => { const x = V.inflow[c][l]; rows.push({ forecast_of: 'Reservoir inflow (cfs)', location_id: c, lead_h: +l, conditions: 'all', source_id: 'nwrfc', n: x.n, bias_ratio: x.bias, mape: x.mape, window: win }); }));
