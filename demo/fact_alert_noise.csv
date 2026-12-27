@@ -1,0 +1,859 @@
+location_id,alert_type,threshold,per_month,current_setting,type_enabled
+LOP,release,pct=0.1 cfs=100,79.4,0,1
+LOP,release,pct=0.2 cfs=200,77.7,0,1
+LOP,release,pct=0.2 cfs=500,77,0,1
+LOP,release,pct=0.3 cfs=300,75.4,0,1
+LOP,release,pct=0.5 cfs=1000,71.9,0,1
+LOP,release,pct=0.2 cfs=200 meanHours=24,7.3,1,1
+LOP,release,pct=0.2 cfs=500 meanHours=24,4.2,0,1
+LOP,release,pct=0.3 cfs=500 meanHours=24,3,0,1
+LOP,surge,cfs=200,7.5,0,1
+LOP,surge,cfs=300,5.4,0,1
+LOP,surge,cfs=500,2.2,0,1
+LOP,surge,cfs=750,0.8,0,1
+LOP,surge,cfs=1000,0.6,1,1
+LOP,surge,cfs=1500,0.3,0,1
+LOP,surge,cfs=2000,0.3,0,1
+LOP,gage,negCfs=100,0.5,1,1
+LOP,gage,negCfs=200,0.4,0,1
+LOP,gage,negCfs=500,0.3,0,1
+LOP,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,40.9,0,1
+LOP,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,40.4,0,1
+LOP,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,40.1,0,1
+LOP,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,40.1,0,1
+LOP,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,39.6,0,1
+LOP,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,38.8,0,1
+LOP,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,38.7,0,1
+LOP,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,1,0,1
+LOP,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.6,0,1
+LOP,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,37.4,0,0
+LOP,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,30.4,0,0
+LOP,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,27.7,0,0
+LOP,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,25.5,0,0
+LOP,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,19.8,0,0
+LOP,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,18.8,0,0
+LOP,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,14.8,0,0
+LOP,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,42.8,0,0
+LOP,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,12.5,0,0
+LOP,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,11.1,0,0
+LOP,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,9.9,0,0
+LOP,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,7,0,0
+LOP,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,5.4,0,0
+LOP,net,cfs=50 holdHours=2 meanHours=1,56.7,0,0
+LOP,net,cfs=100 holdHours=2 meanHours=1,56.7,0,0
+LOP,net,cfs=200 holdHours=2 meanHours=1,56.2,0,0
+LOP,net,cfs=300 holdHours=2 meanHours=1,56.4,0,0
+LOP,net,cfs=500 holdHours=2 meanHours=1,55.5,0,0
+LOP,net,cfs=1000 holdHours=2 meanHours=1,46.4,0,0
+LOP,net,cfs=2000 holdHours=2 meanHours=1,27.9,0,0
+LOP,net,cfs=3000 holdHours=2 meanHours=1,16.3,0,0
+LOP,net,cfs=5000 holdHours=2 meanHours=1,3.7,0,0
+LOP,net,cfs=100 holdHours=2 meanHours=24,2.3,0,0
+LOP,net,cfs=200 holdHours=2 meanHours=24,2.2,0,0
+LOP,net,cfs=500 holdHours=2 meanHours=24,1.3,0,0
+LOP,net,cfs=1000 holdHours=2 meanHours=24,1.4,0,0
+LOP,net,cfs=2000 holdHours=2 meanHours=24,0.3,0,0
+LOP,netAccel,cfsPerHour=25 hours=3,115.3,0,0
+LOP,netAccel,cfsPerHour=50 hours=3,101.3,0,0
+LOP,netAccel,cfsPerHour=75 hours=3,94.8,0,0
+LOP,netAccel,cfsPerHour=100 hours=3,89.7,0,0
+LOP,netAccel,cfsPerHour=150 hours=3,80.4,0,0
+LOP,netAccel,cfsPerHour=200 hours=3,73,0,0
+LOP,netAccel,cfsPerHour=300 hours=3,69.4,0,0
+LOP,netAccel,cfsPerHour=500 hours=3,65,0,0
+LOP,netAccel,cfsPerHour=750 hours=3,62.2,0,0
+LOP,netAccel,cfsPerHour=1000 hours=3,46.2,0,0
+LOP,netAccel,cfsPerHour=1500 hours=3,31.7,0,0
+LOP,netAccel,cfsPerHour=2000 hours=3,5.3,0,0
+HCR,release,pct=0.1 cfs=100,4.3,0,1
+HCR,release,pct=0.2 cfs=200,1.1,1,1
+HCR,release,pct=0.2 cfs=500,0.2,0,1
+HCR,release,pct=0.3 cfs=300,0.5,0,1
+HCR,release,pct=0.5 cfs=1000,0.1,0,1
+HCR,release,pct=0.2 cfs=200 meanHours=24,1.2,0,1
+HCR,release,pct=0.2 cfs=500 meanHours=24,0.3,0,1
+HCR,release,pct=0.3 cfs=500 meanHours=24,0.3,0,1
+HCR,surge,cfs=200,0.8,0,1
+HCR,surge,cfs=300,0.4,1,1
+HCR,surge,cfs=500,0.3,0,1
+HCR,surge,cfs=750,0.2,0,1
+HCR,surge,cfs=1000,0.2,0,1
+HCR,surge,cfs=1500,0.1,0,1
+HCR,surge,cfs=2000,0.1,0,1
+HCR,gage,negCfs=100,0.3,1,1
+HCR,gage,negCfs=200,0.3,0,1
+HCR,gage,negCfs=500,0.3,0,1
+HCR,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,1.3,0,1
+HCR,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,1.1,0,1
+HCR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,1.1,0,1
+HCR,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0.4,1,1
+HCR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.2,0,1
+HCR,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+HCR,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.2,0,1
+HCR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0.5,0,1
+HCR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.2,0,1
+HCR,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,2.3,0,1
+HCR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,1.8,0,1
+HCR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,1,0,1
+HCR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,0.8,0,1
+HCR,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,0.4,0,1
+HCR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.3,0,1
+HCR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.2,0,1
+HCR,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,0.8,0,1
+HCR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,1.2,0,1
+HCR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,0.4,0,1
+HCR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,0.3,1,1
+HCR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.2,0,1
+HCR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.1,0,1
+HCR,net,cfs=50 holdHours=2 meanHours=1,3.8,0,0
+HCR,net,cfs=100 holdHours=2 meanHours=1,3,0,0
+HCR,net,cfs=200 holdHours=2 meanHours=1,2.8,0,0
+HCR,net,cfs=300 holdHours=2 meanHours=1,1.9,0,0
+HCR,net,cfs=500 holdHours=2 meanHours=1,1,0,0
+HCR,net,cfs=1000 holdHours=2 meanHours=1,0.5,0,0
+HCR,net,cfs=2000 holdHours=2 meanHours=1,0.2,0,0
+HCR,net,cfs=3000 holdHours=2 meanHours=1,0.2,0,0
+HCR,net,cfs=5000 holdHours=2 meanHours=1,0.1,0,0
+HCR,net,cfs=100 holdHours=2 meanHours=24,1.8,0,0
+HCR,net,cfs=200 holdHours=2 meanHours=24,1.6,0,0
+HCR,net,cfs=500 holdHours=2 meanHours=24,0.7,0,0
+HCR,net,cfs=1000 holdHours=2 meanHours=24,0.4,0,0
+HCR,net,cfs=2000 holdHours=2 meanHours=24,0.2,0,0
+HCR,netAccel,cfsPerHour=25 hours=3,17.1,0,0
+HCR,netAccel,cfsPerHour=50 hours=3,5.1,0,0
+HCR,netAccel,cfsPerHour=75 hours=3,3.2,0,0
+HCR,netAccel,cfsPerHour=100 hours=3,1.8,0,0
+HCR,netAccel,cfsPerHour=150 hours=3,0.7,0,0
+HCR,netAccel,cfsPerHour=200 hours=3,0.3,0,0
+HCR,netAccel,cfsPerHour=300 hours=3,0.3,0,0
+HCR,netAccel,cfsPerHour=500 hours=3,0.2,0,0
+HCR,netAccel,cfsPerHour=750 hours=3,0,0,0
+HCR,netAccel,cfsPerHour=1000 hours=3,0,0,0
+HCR,netAccel,cfsPerHour=1500 hours=3,0,0,0
+HCR,netAccel,cfsPerHour=2000 hours=3,0,0,0
+DEX,release,pct=0.1 cfs=100,3,0,1
+DEX,release,pct=0.2 cfs=200,0.7,1,1
+DEX,release,pct=0.2 cfs=500,0.3,0,1
+DEX,release,pct=0.3 cfs=300,0.2,0,1
+DEX,release,pct=0.5 cfs=1000,0,0,1
+DEX,release,pct=0.2 cfs=200 meanHours=24,1.6,0,1
+DEX,release,pct=0.2 cfs=500 meanHours=24,0.8,0,1
+DEX,release,pct=0.3 cfs=500 meanHours=24,0.4,0,1
+DEX,surge,cfs=200,2.8,0,0
+DEX,surge,cfs=300,1.4,0,0
+DEX,surge,cfs=500,0.3,0,0
+DEX,surge,cfs=750,0.2,0,0
+DEX,surge,cfs=1000,0.1,0,0
+DEX,surge,cfs=1500,0,0,0
+DEX,surge,cfs=2000,0,0,0
+DEX,gage,negCfs=100,0.3,1,1
+DEX,gage,negCfs=200,0.3,0,1
+DEX,gage,negCfs=500,0.3,0,1
+DEX,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0,0,0
+DEX,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0,0,0
+DEX,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0,0,0
+DEX,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,51.2,0,0
+DEX,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,47.9,0,0
+DEX,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,56.6,0,0
+DEX,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,46.4,0,0
+DEX,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,53.6,0,0
+DEX,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,43,0,0
+DEX,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,39.6,0,0
+DEX,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,53,0,0
+DEX,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,24.4,0,0
+DEX,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,27.1,0,0
+DEX,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,23.9,0,0
+DEX,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,22.4,0,0
+DEX,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,20.9,0,0
+DEX,net,cfs=50 holdHours=2 meanHours=1,63.5,0,0
+DEX,net,cfs=100 holdHours=2 meanHours=1,60.9,0,0
+DEX,net,cfs=200 holdHours=2 meanHours=1,59.1,0,0
+DEX,net,cfs=300 holdHours=2 meanHours=1,57.6,0,0
+DEX,net,cfs=500 holdHours=2 meanHours=1,55.5,0,0
+DEX,net,cfs=1000 holdHours=2 meanHours=1,45.4,0,0
+DEX,net,cfs=2000 holdHours=2 meanHours=1,11.4,0,0
+DEX,net,cfs=3000 holdHours=2 meanHours=1,5.2,0,0
+DEX,net,cfs=5000 holdHours=2 meanHours=1,0,0,0
+DEX,net,cfs=100 holdHours=2 meanHours=24,7.5,0,0
+DEX,net,cfs=200 holdHours=2 meanHours=24,4.9,0,0
+DEX,net,cfs=500 holdHours=2 meanHours=24,1,0,0
+DEX,net,cfs=1000 holdHours=2 meanHours=24,0.2,0,0
+DEX,net,cfs=2000 holdHours=2 meanHours=24,0,0,0
+DEX,netAccel,cfsPerHour=25 hours=3,73.5,0,0
+DEX,netAccel,cfsPerHour=50 hours=3,70,0,0
+DEX,netAccel,cfsPerHour=75 hours=3,68.4,0,0
+DEX,netAccel,cfsPerHour=100 hours=3,67,0,0
+DEX,netAccel,cfsPerHour=150 hours=3,65,0,0
+DEX,netAccel,cfsPerHour=200 hours=3,62.2,0,0
+DEX,netAccel,cfsPerHour=300 hours=3,57.8,0,0
+DEX,netAccel,cfsPerHour=500 hours=3,42.1,0,0
+DEX,netAccel,cfsPerHour=750 hours=3,24.6,0,0
+DEX,netAccel,cfsPerHour=1000 hours=3,4.4,0,0
+DEX,netAccel,cfsPerHour=1500 hours=3,0,0,0
+DEX,netAccel,cfsPerHour=2000 hours=3,0,0,0
+GPR,release,pct=0.1 cfs=100,42.2,0,0
+GPR,release,pct=0.2 cfs=200,41.2,0,0
+GPR,release,pct=0.2 cfs=500,39.8,0,0
+GPR,release,pct=0.3 cfs=300,40.1,0,0
+GPR,release,pct=0.5 cfs=1000,38.6,0,0
+GPR,release,pct=0.2 cfs=200 meanHours=24,7,0,0
+GPR,release,pct=0.2 cfs=500 meanHours=24,3.8,0,0
+GPR,release,pct=0.3 cfs=500 meanHours=24,3.7,0,0
+GPR,surge,cfs=200,4.1,0,0
+GPR,surge,cfs=300,2.3,0,0
+GPR,surge,cfs=500,1.9,0,0
+GPR,surge,cfs=750,1.5,0,0
+GPR,surge,cfs=1000,1.3,0,0
+GPR,surge,cfs=1500,0.9,0,0
+GPR,surge,cfs=2000,0.6,0,0
+GPR,gage,negCfs=100,0.8,0,0
+GPR,gage,negCfs=200,0.4,0,0
+GPR,gage,negCfs=500,0.3,0,0
+GPR,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,30.6,0,0
+GPR,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,24.9,0,0
+GPR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,24.8,0,0
+GPR,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,19.5,0,0
+GPR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,14.8,0,0
+GPR,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,8.8,0,0
+GPR,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,14.4,0,0
+GPR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,1.9,0,0
+GPR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,1.3,0,0
+GPR,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,28.8,0,0
+GPR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,21,0,0
+GPR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,17.6,0,0
+GPR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,16.9,0,0
+GPR,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,11.8,0,0
+GPR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,11.3,0,0
+GPR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,7.4,0,0
+GPR,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,18.3,0,0
+GPR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,11.9,0,0
+GPR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,10.3,0,0
+GPR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,10.1,0,0
+GPR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,7.4,0,0
+GPR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,5,0,0
+GPR,net,cfs=50 holdHours=2 meanHours=1,35.6,0,0
+GPR,net,cfs=100 holdHours=2 meanHours=1,35.5,0,0
+GPR,net,cfs=200 holdHours=2 meanHours=1,29.4,0,0
+GPR,net,cfs=300 holdHours=2 meanHours=1,26.9,0,0
+GPR,net,cfs=500 holdHours=2 meanHours=1,22.8,0,0
+GPR,net,cfs=1000 holdHours=2 meanHours=1,17.7,0,0
+GPR,net,cfs=2000 holdHours=2 meanHours=1,7.3,0,0
+GPR,net,cfs=3000 holdHours=2 meanHours=1,2.8,0,0
+GPR,net,cfs=5000 holdHours=2 meanHours=1,0.3,0,0
+GPR,net,cfs=100 holdHours=2 meanHours=24,2.4,0,0
+GPR,net,cfs=200 holdHours=2 meanHours=24,2.5,0,0
+GPR,net,cfs=500 holdHours=2 meanHours=24,2.3,0,0
+GPR,net,cfs=1000 holdHours=2 meanHours=24,1.4,0,0
+GPR,net,cfs=2000 holdHours=2 meanHours=24,0.6,0,0
+GPR,netAccel,cfsPerHour=25 hours=3,81.3,0,0
+GPR,netAccel,cfsPerHour=50 hours=3,57.3,0,0
+GPR,netAccel,cfsPerHour=75 hours=3,47,0,0
+GPR,netAccel,cfsPerHour=100 hours=3,42.8,0,0
+GPR,netAccel,cfsPerHour=150 hours=3,40.4,0,0
+GPR,netAccel,cfsPerHour=200 hours=3,39.7,0,0
+GPR,netAccel,cfsPerHour=300 hours=3,38.7,0,0
+GPR,netAccel,cfsPerHour=500 hours=3,37.2,0,0
+GPR,netAccel,cfsPerHour=750 hours=3,6.3,0,0
+GPR,netAccel,cfsPerHour=1000 hours=3,3.6,0,0
+GPR,netAccel,cfsPerHour=1500 hours=3,0.4,0,0
+GPR,netAccel,cfsPerHour=2000 hours=3,0.2,0,0
+DET,release,pct=0.1 cfs=100,135.6,0,0
+DET,release,pct=0.2 cfs=200,105.9,0,0
+DET,release,pct=0.2 cfs=500,104.3,0,0
+DET,release,pct=0.3 cfs=300,104.2,0,0
+DET,release,pct=0.5 cfs=1000,92.3,0,0
+DET,release,pct=0.2 cfs=200 meanHours=24,7.6,0,0
+DET,release,pct=0.2 cfs=500 meanHours=24,3.1,0,0
+DET,release,pct=0.3 cfs=500 meanHours=24,2.9,0,0
+DET,surge,cfs=200,4.3,0,0
+DET,surge,cfs=300,2.7,0,0
+DET,surge,cfs=500,1.8,0,0
+DET,surge,cfs=750,1,0,0
+DET,surge,cfs=1000,0.8,0,0
+DET,surge,cfs=1500,0.6,0,0
+DET,surge,cfs=2000,0.5,0,0
+DET,gage,negCfs=100,0.4,0,0
+DET,gage,negCfs=200,0.4,0,0
+DET,gage,negCfs=500,0.3,0,0
+DET,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,53.4,0,0
+DET,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,53.1,0,0
+DET,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,52.2,0,0
+DET,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,52.3,0,0
+DET,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,51.1,0,0
+DET,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,43.3,0,0
+DET,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,49,0,0
+DET,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,1,0,0
+DET,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.8,0,0
+DET,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,51.7,0,0
+DET,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,46.1,0,0
+DET,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,43.2,0,0
+DET,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,41.9,0,0
+DET,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,37.2,0,0
+DET,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,36.4,0,0
+DET,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,31.4,0,0
+DET,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,59.1,0,0
+DET,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,19.3,0,0
+DET,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,18.6,0,0
+DET,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,17.7,0,0
+DET,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,14.5,0,0
+DET,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,12.5,0,0
+DET,net,cfs=50 holdHours=2 meanHours=1,69.9,0,0
+DET,net,cfs=100 holdHours=2 meanHours=1,68.9,0,0
+DET,net,cfs=200 holdHours=2 meanHours=1,68,0,0
+DET,net,cfs=300 holdHours=2 meanHours=1,66.5,0,0
+DET,net,cfs=500 holdHours=2 meanHours=1,62.2,0,0
+DET,net,cfs=1000 holdHours=2 meanHours=1,40.6,0,0
+DET,net,cfs=2000 holdHours=2 meanHours=1,28,0,0
+DET,net,cfs=3000 holdHours=2 meanHours=1,9.8,0,0
+DET,net,cfs=5000 holdHours=2 meanHours=1,0.8,0,0
+DET,net,cfs=100 holdHours=2 meanHours=24,2.7,0,0
+DET,net,cfs=200 holdHours=2 meanHours=24,2.5,0,0
+DET,net,cfs=500 holdHours=2 meanHours=24,1.7,0,0
+DET,net,cfs=1000 holdHours=2 meanHours=24,1.3,0,0
+DET,net,cfs=2000 holdHours=2 meanHours=24,0.9,0,0
+DET,netAccel,cfsPerHour=25 hours=3,112.3,0,0
+DET,netAccel,cfsPerHour=50 hours=3,107,0,0
+DET,netAccel,cfsPerHour=75 hours=3,102.6,0,0
+DET,netAccel,cfsPerHour=100 hours=3,99.7,0,0
+DET,netAccel,cfsPerHour=150 hours=3,94.6,0,0
+DET,netAccel,cfsPerHour=200 hours=3,94.6,0,0
+DET,netAccel,cfsPerHour=300 hours=3,95.1,0,0
+DET,netAccel,cfsPerHour=500 hours=3,86.1,0,0
+DET,netAccel,cfsPerHour=750 hours=3,64.5,0,0
+DET,netAccel,cfsPerHour=1000 hours=3,18.5,0,0
+DET,netAccel,cfsPerHour=1500 hours=3,10.8,0,0
+DET,netAccel,cfsPerHour=2000 hours=3,0.5,0,0
+BCL,release,pct=0.1 cfs=100,3,0,0
+BCL,release,pct=0.2 cfs=200,0.8,0,0
+BCL,release,pct=0.2 cfs=500,0.6,0,0
+BCL,release,pct=0.3 cfs=300,0.2,0,0
+BCL,release,pct=0.5 cfs=1000,0.2,0,0
+BCL,release,pct=0.2 cfs=200 meanHours=24,2.5,0,0
+BCL,release,pct=0.2 cfs=500 meanHours=24,2.1,0,0
+BCL,release,pct=0.3 cfs=500 meanHours=24,1.2,0,0
+BCL,surge,cfs=200,5.3,0,0
+BCL,surge,cfs=300,2.9,0,0
+BCL,surge,cfs=500,1.2,0,0
+BCL,surge,cfs=750,0.3,0,0
+BCL,surge,cfs=1000,0.3,0,0
+BCL,surge,cfs=1500,0.1,0,0
+BCL,surge,cfs=2000,0.1,0,0
+BCL,gage,negCfs=100,13.3,0,0
+BCL,gage,negCfs=200,4.3,0,0
+BCL,gage,negCfs=500,0.3,0,0
+BCL,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0,0,0
+BCL,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0,0,0
+BCL,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0,0,0
+BCL,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,62.5,0,0
+BCL,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,61.5,0,0
+BCL,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,73.5,0,0
+BCL,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,60.6,0,0
+BCL,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,71.7,0,0
+BCL,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,58.6,0,0
+BCL,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,57.2,0,0
+BCL,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,63,0,0
+BCL,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,30.2,0,0
+BCL,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,35.8,0,0
+BCL,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,29.8,0,0
+BCL,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,29.4,0,0
+BCL,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,28.9,0,0
+BCL,net,cfs=50 holdHours=2 meanHours=1,76.9,0,0
+BCL,net,cfs=100 holdHours=2 meanHours=1,76.6,0,0
+BCL,net,cfs=200 holdHours=2 meanHours=1,74.9,0,0
+BCL,net,cfs=300 holdHours=2 meanHours=1,74.1,0,0
+BCL,net,cfs=500 holdHours=2 meanHours=1,71.7,0,0
+BCL,net,cfs=1000 holdHours=2 meanHours=1,57,0,0
+BCL,net,cfs=2000 holdHours=2 meanHours=1,6.8,0,0
+BCL,net,cfs=3000 holdHours=2 meanHours=1,3,0,0
+BCL,net,cfs=5000 holdHours=2 meanHours=1,0,0,0
+BCL,net,cfs=100 holdHours=2 meanHours=24,9.4,0,0
+BCL,net,cfs=200 holdHours=2 meanHours=24,4.9,0,0
+BCL,net,cfs=500 holdHours=2 meanHours=24,1.1,0,0
+BCL,net,cfs=1000 holdHours=2 meanHours=24,0,0,0
+BCL,net,cfs=2000 holdHours=2 meanHours=24,0,0,0
+BCL,netAccel,cfsPerHour=25 hours=3,89.1,0,0
+BCL,netAccel,cfsPerHour=50 hours=3,86.5,0,0
+BCL,netAccel,cfsPerHour=75 hours=3,86,0,0
+BCL,netAccel,cfsPerHour=100 hours=3,85.7,0,0
+BCL,netAccel,cfsPerHour=150 hours=3,83.8,0,0
+BCL,netAccel,cfsPerHour=200 hours=3,81.7,0,0
+BCL,netAccel,cfsPerHour=300 hours=3,72.4,0,0
+BCL,netAccel,cfsPerHour=500 hours=3,39.5,0,0
+BCL,netAccel,cfsPerHour=750 hours=3,13.5,0,0
+BCL,netAccel,cfsPerHour=1000 hours=3,2.4,0,0
+BCL,netAccel,cfsPerHour=1500 hours=3,0,0,0
+BCL,netAccel,cfsPerHour=2000 hours=3,0,0,0
+FOS,release,pct=0.1 cfs=100,8.8,0,0
+FOS,release,pct=0.2 cfs=200,1,0,0
+FOS,release,pct=0.2 cfs=500,0.1,0,0
+FOS,release,pct=0.3 cfs=300,0.4,0,0
+FOS,release,pct=0.5 cfs=1000,0,0,0
+FOS,release,pct=0.2 cfs=200 meanHours=24,3.5,0,0
+FOS,release,pct=0.2 cfs=500 meanHours=24,3.2,0,0
+FOS,release,pct=0.3 cfs=500 meanHours=24,1.9,0,0
+FOS,surge,cfs=200,4.5,0,0
+FOS,surge,cfs=300,2.2,0,0
+FOS,surge,cfs=500,1.1,0,0
+FOS,surge,cfs=750,0.9,0,0
+FOS,surge,cfs=1000,0.7,0,0
+FOS,surge,cfs=1500,0.3,0,0
+FOS,surge,cfs=2000,0.3,0,0
+FOS,gage,negCfs=100,0.3,0,0
+FOS,gage,negCfs=200,0.3,0,0
+FOS,gage,negCfs=500,0.3,0,0
+FOS,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,33.4,0,0
+FOS,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,32.2,0,0
+FOS,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,31.6,0,0
+FOS,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,31,0,0
+FOS,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,29.9,0,0
+FOS,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,27.2,0,0
+FOS,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,29.2,0,0
+FOS,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,2.3,0,0
+FOS,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,1.1,0,0
+FOS,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,37.9,0,0
+FOS,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,35,0,0
+FOS,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,37,0,0
+FOS,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,33.3,0,0
+FOS,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,35.3,0,0
+FOS,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,31.6,0,0
+FOS,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,30.1,0,0
+FOS,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,32.6,0,0
+FOS,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,17.5,0,0
+FOS,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,19.2,0,0
+FOS,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,17,0,0
+FOS,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,16.3,0,0
+FOS,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,15.8,0,0
+FOS,net,cfs=50 holdHours=2 meanHours=1,43.3,0,0
+FOS,net,cfs=100 holdHours=2 meanHours=1,40.4,0,0
+FOS,net,cfs=200 holdHours=2 meanHours=1,36.9,0,0
+FOS,net,cfs=300 holdHours=2 meanHours=1,35.4,0,0
+FOS,net,cfs=500 holdHours=2 meanHours=1,32.7,0,0
+FOS,net,cfs=1000 holdHours=2 meanHours=1,14.6,0,0
+FOS,net,cfs=2000 holdHours=2 meanHours=1,2.4,0,0
+FOS,net,cfs=3000 holdHours=2 meanHours=1,0.3,0,0
+FOS,net,cfs=5000 holdHours=2 meanHours=1,0.2,0,0
+FOS,net,cfs=100 holdHours=2 meanHours=24,6.8,0,0
+FOS,net,cfs=200 holdHours=2 meanHours=24,4.3,0,0
+FOS,net,cfs=500 holdHours=2 meanHours=24,1.8,0,0
+FOS,net,cfs=1000 holdHours=2 meanHours=24,0.8,0,0
+FOS,net,cfs=2000 holdHours=2 meanHours=24,0.4,0,0
+FOS,netAccel,cfsPerHour=25 hours=3,62.6,0,0
+FOS,netAccel,cfsPerHour=50 hours=3,49,0,0
+FOS,netAccel,cfsPerHour=75 hours=3,42.9,0,0
+FOS,netAccel,cfsPerHour=100 hours=3,40.6,0,0
+FOS,netAccel,cfsPerHour=150 hours=3,38.4,0,0
+FOS,netAccel,cfsPerHour=200 hours=3,36.9,0,0
+FOS,netAccel,cfsPerHour=300 hours=3,30.3,0,0
+FOS,netAccel,cfsPerHour=500 hours=3,3.3,0,0
+FOS,netAccel,cfsPerHour=750 hours=3,0.2,0,0
+FOS,netAccel,cfsPerHour=1000 hours=3,0.1,0,0
+FOS,netAccel,cfsPerHour=1500 hours=3,0.1,0,0
+FOS,netAccel,cfsPerHour=2000 hours=3,0.1,0,0
+CGR,release,pct=0.1 cfs=100,4.8,0,1
+CGR,release,pct=0.2 cfs=200,1.1,1,1
+CGR,release,pct=0.2 cfs=500,0.3,0,1
+CGR,release,pct=0.3 cfs=300,0.3,0,1
+CGR,release,pct=0.5 cfs=1000,0.2,0,1
+CGR,release,pct=0.2 cfs=200 meanHours=24,1.9,0,1
+CGR,release,pct=0.2 cfs=500 meanHours=24,0.5,0,1
+CGR,release,pct=0.3 cfs=500 meanHours=24,0.4,0,1
+CGR,surge,cfs=200,0.8,0,1
+CGR,surge,cfs=300,0.8,0,1
+CGR,surge,cfs=500,0.3,1,1
+CGR,surge,cfs=750,0.1,0,1
+CGR,surge,cfs=1000,0.2,0,1
+CGR,surge,cfs=1500,0.1,0,1
+CGR,surge,cfs=2000,0.1,0,1
+CGR,gage,negCfs=100,0,1,1
+CGR,gage,negCfs=200,0,0,1
+CGR,gage,negCfs=500,0,0,1
+CGR,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,1.5,0,1
+CGR,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,1,0,1
+CGR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,1,0,1
+CGR,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0.6,1,1
+CGR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.2,0,1
+CGR,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0,0,1
+CGR,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.2,0,1
+CGR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0.6,0,1
+CGR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.1,0,1
+CGR,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,2.9,0,1
+CGR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,1.7,0,1
+CGR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,1.5,0,1
+CGR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,1.3,0,1
+CGR,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,0.8,0,1
+CGR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.7,0,1
+CGR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.5,0,1
+CGR,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,1.3,0,1
+CGR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,1,0,1
+CGR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,1.1,0,1
+CGR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,0.8,1,1
+CGR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.4,0,1
+CGR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.3,0,1
+CGR,net,cfs=50 holdHours=2 meanHours=1,6.6,0,0
+CGR,net,cfs=100 holdHours=2 meanHours=1,4,0,0
+CGR,net,cfs=200 holdHours=2 meanHours=1,2.2,0,0
+CGR,net,cfs=300 holdHours=2 meanHours=1,1.3,0,0
+CGR,net,cfs=500 holdHours=2 meanHours=1,1,0,0
+CGR,net,cfs=1000 holdHours=2 meanHours=1,0.6,0,0
+CGR,net,cfs=2000 holdHours=2 meanHours=1,0.3,0,0
+CGR,net,cfs=3000 holdHours=2 meanHours=1,0.2,0,0
+CGR,net,cfs=5000 holdHours=2 meanHours=1,0.1,0,0
+CGR,net,cfs=100 holdHours=2 meanHours=24,1.8,0,0
+CGR,net,cfs=200 holdHours=2 meanHours=24,1.1,0,0
+CGR,net,cfs=500 holdHours=2 meanHours=24,0.8,0,0
+CGR,net,cfs=1000 holdHours=2 meanHours=24,0.3,0,0
+CGR,net,cfs=2000 holdHours=2 meanHours=24,0.3,0,0
+CGR,netAccel,cfsPerHour=25 hours=3,15.8,0,0
+CGR,netAccel,cfsPerHour=50 hours=3,6,0,0
+CGR,netAccel,cfsPerHour=75 hours=3,3.3,0,0
+CGR,netAccel,cfsPerHour=100 hours=3,2.3,0,0
+CGR,netAccel,cfsPerHour=150 hours=3,1.1,0,0
+CGR,netAccel,cfsPerHour=200 hours=3,0.7,0,0
+CGR,netAccel,cfsPerHour=300 hours=3,0.4,0,0
+CGR,netAccel,cfsPerHour=500 hours=3,0.3,0,0
+CGR,netAccel,cfsPerHour=750 hours=3,0.2,0,0
+CGR,netAccel,cfsPerHour=1000 hours=3,0,0,0
+CGR,netAccel,cfsPerHour=1500 hours=3,0,0,0
+CGR,netAccel,cfsPerHour=2000 hours=3,0,0,0
+FRN,release,pct=0.1 cfs=100,4.7,0,1
+FRN,release,pct=0.2 cfs=200,1.3,1,1
+FRN,release,pct=0.2 cfs=500,0.3,0,1
+FRN,release,pct=0.3 cfs=300,0.5,0,1
+FRN,release,pct=0.5 cfs=1000,0,0,1
+FRN,release,pct=0.2 cfs=200 meanHours=24,2.3,0,1
+FRN,release,pct=0.2 cfs=500 meanHours=24,0.5,0,1
+FRN,release,pct=0.3 cfs=500 meanHours=24,0.5,0,1
+FRN,surge,cfs=200,4.8,0,1
+FRN,surge,cfs=300,2,0,1
+FRN,surge,cfs=500,0.6,1,1
+FRN,surge,cfs=750,0.2,0,1
+FRN,surge,cfs=1000,0.2,0,1
+FRN,surge,cfs=1500,0,0,1
+FRN,surge,cfs=2000,0,0,1
+FRN,gage,negCfs=100,3.1,0,1
+FRN,gage,negCfs=200,0.4,0,1
+FRN,gage,negCfs=500,0.4,1,1
+FRN,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,6.7,0,1
+FRN,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,4.2,0,1
+FRN,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,4.2,0,1
+FRN,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,2,1,1
+FRN,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.5,0,1
+FRN,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+FRN,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.3,0,1
+FRN,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0.3,0,1
+FRN,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.2,0,1
+FRN,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,11.8,0,1
+FRN,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,5.8,0,1
+FRN,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,2.9,0,1
+FRN,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,2.3,0,1
+FRN,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,1,0,1
+FRN,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.9,0,1
+FRN,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.3,0,1
+FRN,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,4.6,0,1
+FRN,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,3.5,0,1
+FRN,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,1.6,0,1
+FRN,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,1.4,0,1
+FRN,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.6,1,1
+FRN,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.2,0,1
+FRN,net,cfs=50 holdHours=2 meanHours=1,29.5,0,0
+FRN,net,cfs=100 holdHours=2 meanHours=1,26.6,0,0
+FRN,net,cfs=200 holdHours=2 meanHours=1,11.8,0,0
+FRN,net,cfs=300 holdHours=2 meanHours=1,5.6,0,0
+FRN,net,cfs=500 holdHours=2 meanHours=1,1.8,0,0
+FRN,net,cfs=1000 holdHours=2 meanHours=1,0.6,0,0
+FRN,net,cfs=2000 holdHours=2 meanHours=1,0.1,0,0
+FRN,net,cfs=3000 holdHours=2 meanHours=1,0.1,0,0
+FRN,net,cfs=5000 holdHours=2 meanHours=1,0.1,0,0
+FRN,net,cfs=100 holdHours=2 meanHours=24,3.2,0,0
+FRN,net,cfs=200 holdHours=2 meanHours=24,1.3,0,0
+FRN,net,cfs=500 holdHours=2 meanHours=24,0.6,0,0
+FRN,net,cfs=1000 holdHours=2 meanHours=24,0.3,0,0
+FRN,net,cfs=2000 holdHours=2 meanHours=24,0.1,0,0
+FRN,netAccel,cfsPerHour=25 hours=3,86.1,0,0
+FRN,netAccel,cfsPerHour=50 hours=3,40.6,0,0
+FRN,netAccel,cfsPerHour=75 hours=3,15.6,0,0
+FRN,netAccel,cfsPerHour=100 hours=3,5.3,0,0
+FRN,netAccel,cfsPerHour=150 hours=3,1.8,0,0
+FRN,netAccel,cfsPerHour=200 hours=3,0.6,0,0
+FRN,netAccel,cfsPerHour=300 hours=3,0.3,0,0
+FRN,netAccel,cfsPerHour=500 hours=3,0,0,0
+FRN,netAccel,cfsPerHour=750 hours=3,0,0,0
+FRN,netAccel,cfsPerHour=1000 hours=3,0,0,0
+FRN,netAccel,cfsPerHour=1500 hours=3,0,0,0
+FRN,netAccel,cfsPerHour=2000 hours=3,0,0,0
+COT,release,pct=0.1 cfs=100,1.3,0,1
+COT,release,pct=0.2 cfs=200,0.2,1,1
+COT,release,pct=0.2 cfs=500,0,0,1
+COT,release,pct=0.3 cfs=300,0,0,1
+COT,release,pct=0.5 cfs=1000,0,0,1
+COT,release,pct=0.2 cfs=200 meanHours=24,0.7,0,1
+COT,release,pct=0.2 cfs=500 meanHours=24,0.3,0,1
+COT,release,pct=0.3 cfs=500 meanHours=24,0.3,0,1
+COT,surge,cfs=200,0.3,1,1
+COT,surge,cfs=300,0.2,0,1
+COT,surge,cfs=500,0.1,0,1
+COT,surge,cfs=750,0.1,0,1
+COT,surge,cfs=1000,0,0,1
+COT,surge,cfs=1500,0,0,1
+COT,surge,cfs=2000,0,0,1
+COT,gage,negCfs=100,0,1,1
+COT,gage,negCfs=200,0,0,1
+COT,gage,negCfs=500,0,0,1
+COT,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,0.8,0,1
+COT,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,0.5,0,1
+COT,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,0.5,0,1
+COT,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0.3,1,1
+COT,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+COT,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+COT,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.1,0,1
+COT,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0.1,0,1
+COT,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.1,0,1
+COT,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,0.4,0,1
+COT,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,0.2,0,1
+COT,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,0.3,0,1
+COT,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,0.2,0,1
+COT,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,0.2,0,1
+COT,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.2,0,1
+COT,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0,0,1
+COT,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,0.2,0,1
+COT,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,0.1,0,1
+COT,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,0.2,0,1
+COT,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,0.1,1,1
+COT,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.1,0,1
+COT,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0,0,1
+COT,net,cfs=50 holdHours=2 meanHours=1,3.8,0,0
+COT,net,cfs=100 holdHours=2 meanHours=1,2.3,0,0
+COT,net,cfs=200 holdHours=2 meanHours=1,1.3,0,0
+COT,net,cfs=300 holdHours=2 meanHours=1,0.6,0,0
+COT,net,cfs=500 holdHours=2 meanHours=1,0.4,0,0
+COT,net,cfs=1000 holdHours=2 meanHours=1,0.1,0,0
+COT,net,cfs=2000 holdHours=2 meanHours=1,0,0,0
+COT,net,cfs=3000 holdHours=2 meanHours=1,0,0,0
+COT,net,cfs=5000 holdHours=2 meanHours=1,0,0,0
+COT,net,cfs=100 holdHours=2 meanHours=24,1.3,0,0
+COT,net,cfs=200 holdHours=2 meanHours=24,0.5,0,0
+COT,net,cfs=500 holdHours=2 meanHours=24,0.2,0,0
+COT,net,cfs=1000 holdHours=2 meanHours=24,0.1,0,0
+COT,net,cfs=2000 holdHours=2 meanHours=24,0,0,0
+COT,netAccel,cfsPerHour=25 hours=3,3.8,0,0
+COT,netAccel,cfsPerHour=50 hours=3,1.6,0,0
+COT,netAccel,cfsPerHour=75 hours=3,1.1,0,0
+COT,netAccel,cfsPerHour=100 hours=3,0.4,0,0
+COT,netAccel,cfsPerHour=150 hours=3,0.3,0,0
+COT,netAccel,cfsPerHour=200 hours=3,0.2,0,0
+COT,netAccel,cfsPerHour=300 hours=3,0,0,0
+COT,netAccel,cfsPerHour=500 hours=3,0,0,0
+COT,netAccel,cfsPerHour=750 hours=3,0,0,0
+COT,netAccel,cfsPerHour=1000 hours=3,0,0,0
+COT,netAccel,cfsPerHour=1500 hours=3,0,0,0
+COT,netAccel,cfsPerHour=2000 hours=3,0,0,0
+DOR,release,pct=0.1 cfs=100,2.1,0,1
+DOR,release,pct=0.2 cfs=200,0.7,1,1
+DOR,release,pct=0.2 cfs=500,0.2,0,1
+DOR,release,pct=0.3 cfs=300,0.1,0,1
+DOR,release,pct=0.5 cfs=1000,0,0,1
+DOR,release,pct=0.2 cfs=200 meanHours=24,3,0,1
+DOR,release,pct=0.2 cfs=500 meanHours=24,0.5,0,1
+DOR,release,pct=0.3 cfs=500 meanHours=24,0.5,0,1
+DOR,surge,cfs=200,1.5,0,1
+DOR,surge,cfs=300,1.1,0,1
+DOR,surge,cfs=500,0.7,0,1
+DOR,surge,cfs=750,0.3,1,1
+DOR,surge,cfs=1000,0.3,0,1
+DOR,surge,cfs=1500,0.2,0,1
+DOR,surge,cfs=2000,0.1,0,1
+DOR,gage,negCfs=100,0.3,1,1
+DOR,gage,negCfs=200,0.3,0,1
+DOR,gage,negCfs=500,0.3,0,1
+DOR,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,1.5,0,1
+DOR,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,1.3,0,1
+DOR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,1.3,0,1
+DOR,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,1.2,1,1
+DOR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.7,0,1
+DOR,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.2,0,1
+DOR,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.7,0,1
+DOR,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,1,0,1
+DOR,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.3,0,1
+DOR,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,2.5,0,1
+DOR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,1.9,0,1
+DOR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,1.5,0,1
+DOR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,1.3,0,1
+DOR,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,1.1,0,1
+DOR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.9,0,1
+DOR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.6,0,1
+DOR,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,1.3,0,1
+DOR,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,1.1,0,1
+DOR,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,1,0,1
+DOR,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,0.8,1,1
+DOR,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.7,0,1
+DOR,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.4,0,1
+DOR,net,cfs=50 holdHours=2 meanHours=1,7.8,0,0
+DOR,net,cfs=100 holdHours=2 meanHours=1,7.4,0,0
+DOR,net,cfs=200 holdHours=2 meanHours=1,3.2,0,0
+DOR,net,cfs=300 holdHours=2 meanHours=1,2.2,0,0
+DOR,net,cfs=500 holdHours=2 meanHours=1,1.4,0,0
+DOR,net,cfs=1000 holdHours=2 meanHours=1,1.1,0,0
+DOR,net,cfs=2000 holdHours=2 meanHours=1,0.3,0,0
+DOR,net,cfs=3000 holdHours=2 meanHours=1,0.2,0,0
+DOR,net,cfs=5000 holdHours=2 meanHours=1,0.2,0,0
+DOR,net,cfs=100 holdHours=2 meanHours=24,2.5,0,0
+DOR,net,cfs=200 holdHours=2 meanHours=24,1.9,0,0
+DOR,net,cfs=500 holdHours=2 meanHours=24,1.3,0,0
+DOR,net,cfs=1000 holdHours=2 meanHours=24,0.8,0,0
+DOR,net,cfs=2000 holdHours=2 meanHours=24,0.2,0,0
+DOR,netAccel,cfsPerHour=25 hours=3,16.7,0,0
+DOR,netAccel,cfsPerHour=50 hours=3,4.8,0,0
+DOR,netAccel,cfsPerHour=75 hours=3,3.1,0,0
+DOR,netAccel,cfsPerHour=100 hours=3,1.9,0,0
+DOR,netAccel,cfsPerHour=150 hours=3,1.3,0,0
+DOR,netAccel,cfsPerHour=200 hours=3,0.8,0,0
+DOR,netAccel,cfsPerHour=300 hours=3,0.3,0,0
+DOR,netAccel,cfsPerHour=500 hours=3,0.1,0,0
+DOR,netAccel,cfsPerHour=750 hours=3,0.1,0,0
+DOR,netAccel,cfsPerHour=1000 hours=3,0,0,0
+DOR,netAccel,cfsPerHour=1500 hours=3,0,0,0
+DOR,netAccel,cfsPerHour=2000 hours=3,0,0,0
+FAL,release,pct=0.1 cfs=100,3,0,1
+FAL,release,pct=0.2 cfs=200,0.6,1,1
+FAL,release,pct=0.2 cfs=500,0.1,0,1
+FAL,release,pct=0.3 cfs=300,0.1,0,1
+FAL,release,pct=0.5 cfs=1000,0,0,1
+FAL,release,pct=0.2 cfs=200 meanHours=24,1.9,0,1
+FAL,release,pct=0.2 cfs=500 meanHours=24,0.8,0,1
+FAL,release,pct=0.3 cfs=500 meanHours=24,0.8,0,1
+FAL,surge,cfs=200,1.3,0,1
+FAL,surge,cfs=300,1,0,1
+FAL,surge,cfs=500,0.5,1,1
+FAL,surge,cfs=750,0.2,0,1
+FAL,surge,cfs=1000,0.2,0,1
+FAL,surge,cfs=1500,0.1,0,1
+FAL,surge,cfs=2000,0.1,0,1
+FAL,gage,negCfs=100,0.3,1,1
+FAL,gage,negCfs=200,0.3,0,1
+FAL,gage,negCfs=500,0.3,0,1
+FAL,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,0.5,0,1
+FAL,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,0.3,0,1
+FAL,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,0.3,0,1
+FAL,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,0.2,1,1
+FAL,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+FAL,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.1,0,1
+FAL,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.1,0,1
+FAL,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,0.3,0,1
+FAL,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.1,0,1
+FAL,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,2.3,0,1
+FAL,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,1.5,0,1
+FAL,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,1.6,0,1
+FAL,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,1.2,0,1
+FAL,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,0.8,0,1
+FAL,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,0.6,0,1
+FAL,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.4,0,1
+FAL,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,0.7,0,1
+FAL,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,0.8,0,1
+FAL,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,1,0,1
+FAL,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,0.6,1,1
+FAL,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.3,0,1
+FAL,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.3,0,1
+FAL,net,cfs=50 holdHours=2 meanHours=1,2.9,0,0
+FAL,net,cfs=100 holdHours=2 meanHours=1,2,0,0
+FAL,net,cfs=200 holdHours=2 meanHours=1,1.3,0,0
+FAL,net,cfs=300 holdHours=2 meanHours=1,1,0,0
+FAL,net,cfs=500 holdHours=2 meanHours=1,1.2,0,0
+FAL,net,cfs=1000 holdHours=2 meanHours=1,0.9,0,0
+FAL,net,cfs=2000 holdHours=2 meanHours=1,0.3,0,0
+FAL,net,cfs=3000 holdHours=2 meanHours=1,0.3,0,0
+FAL,net,cfs=5000 holdHours=2 meanHours=1,0.1,0,0
+FAL,net,cfs=100 holdHours=2 meanHours=24,1.2,0,0
+FAL,net,cfs=200 holdHours=2 meanHours=24,1.1,0,0
+FAL,net,cfs=500 holdHours=2 meanHours=24,0.8,0,0
+FAL,net,cfs=1000 holdHours=2 meanHours=24,0.9,0,0
+FAL,net,cfs=2000 holdHours=2 meanHours=24,0.3,0,0
+FAL,netAccel,cfsPerHour=25 hours=3,9.1,0,0
+FAL,netAccel,cfsPerHour=50 hours=3,4.2,0,0
+FAL,netAccel,cfsPerHour=75 hours=3,3.2,0,0
+FAL,netAccel,cfsPerHour=100 hours=3,2.4,0,0
+FAL,netAccel,cfsPerHour=150 hours=3,0.8,0,0
+FAL,netAccel,cfsPerHour=200 hours=3,0.6,0,0
+FAL,netAccel,cfsPerHour=300 hours=3,0.3,0,0
+FAL,netAccel,cfsPerHour=500 hours=3,0.1,0,0
+FAL,netAccel,cfsPerHour=750 hours=3,0.1,0,0
+FAL,netAccel,cfsPerHour=1000 hours=3,0,0,0
+FAL,netAccel,cfsPerHour=1500 hours=3,0,0,0
+FAL,netAccel,cfsPerHour=2000 hours=3,0,0,0
+BLU,release,pct=0.1 cfs=100,5.2,0,1
+BLU,release,pct=0.2 cfs=200,1.8,1,1
+BLU,release,pct=0.2 cfs=500,0.3,0,1
+BLU,release,pct=0.3 cfs=300,0.4,0,1
+BLU,release,pct=0.5 cfs=1000,0,0,1
+BLU,release,pct=0.2 cfs=200 meanHours=24,2.6,0,1
+BLU,release,pct=0.2 cfs=500 meanHours=24,1.4,0,1
+BLU,release,pct=0.3 cfs=500 meanHours=24,1.4,0,1
+BLU,surge,cfs=200,1.6,0,1
+BLU,surge,cfs=300,1.3,0,1
+BLU,surge,cfs=500,0.9,0,1
+BLU,surge,cfs=750,0.7,1,1
+BLU,surge,cfs=1000,0.3,0,1
+BLU,surge,cfs=1500,0.1,0,1
+BLU,surge,cfs=2000,0.1,0,1
+BLU,gage,negCfs=100,0,1,1
+BLU,gage,negCfs=200,0,0,1
+BLU,gage,negCfs=500,0,0,1
+BLU,netFlip,minCfs=100 pct=0 holdHours=2 meanHours=1,2,0,1
+BLU,netFlip,minCfs=150 pct=0 holdHours=2 meanHours=1,1.8,0,1
+BLU,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=1,1.8,0,1
+BLU,netFlip,minCfs=200 pct=0.1 holdHours=2 meanHours=1,1.6,1,1
+BLU,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=1,0.8,0,1
+BLU,netFlip,minCfs=500 pct=0.1 holdHours=2 meanHours=1,0.3,0,1
+BLU,netFlip,minCfs=300 pct=0.2 holdHours=2 meanHours=1,0.8,0,1
+BLU,netFlip,minCfs=150 pct=0.1 holdHours=2 meanHours=24,1,0,1
+BLU,netFlip,minCfs=300 pct=0.1 holdHours=2 meanHours=24,0.6,0,1
+BLU,diverge,cfsPerHour=50 ratio=2 hours=3 direction=both,4.3,0,1
+BLU,diverge,cfsPerHour=75 ratio=2 hours=3 direction=both,2.4,0,1
+BLU,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=both,2.3,0,1
+BLU,diverge,cfsPerHour=100 ratio=2 hours=3 direction=both,2,0,1
+BLU,diverge,cfsPerHour=150 ratio=1.5 hours=3 direction=both,1.2,0,1
+BLU,diverge,cfsPerHour=150 ratio=2 hours=3 direction=both,1,0,1
+BLU,diverge,cfsPerHour=200 ratio=2 hours=3 direction=both,0.4,0,1
+BLU,diverge,cfsPerHour=100 ratio=2 hours=2 direction=both,1.3,0,1
+BLU,diverge,cfsPerHour=75 ratio=2 hours=3 direction=fill,1.3,0,1
+BLU,diverge,cfsPerHour=100 ratio=1.5 hours=3 direction=fill,1.3,0,1
+BLU,diverge,cfsPerHour=100 ratio=2 hours=3 direction=fill,1.1,1,1
+BLU,diverge,cfsPerHour=150 ratio=2 hours=3 direction=fill,0.6,0,1
+BLU,diverge,cfsPerHour=200 ratio=2 hours=3 direction=fill,0.3,0,1
+BLU,net,cfs=50 holdHours=2 meanHours=1,3.8,0,0
+BLU,net,cfs=100 holdHours=2 meanHours=1,3.3,0,0
+BLU,net,cfs=200 holdHours=2 meanHours=1,2.9,0,0
+BLU,net,cfs=300 holdHours=2 meanHours=1,2.3,0,0
+BLU,net,cfs=500 holdHours=2 meanHours=1,1.3,0,0
+BLU,net,cfs=1000 holdHours=2 meanHours=1,0.9,0,0
+BLU,net,cfs=2000 holdHours=2 meanHours=1,0.3,0,0
+BLU,net,cfs=3000 holdHours=2 meanHours=1,0.1,0,0
+BLU,net,cfs=5000 holdHours=2 meanHours=1,0.1,0,0
+BLU,net,cfs=100 holdHours=2 meanHours=24,2.1,0,0
+BLU,net,cfs=200 holdHours=2 meanHours=24,1.6,0,0
+BLU,net,cfs=500 holdHours=2 meanHours=24,0.8,0,0
+BLU,net,cfs=1000 holdHours=2 meanHours=24,0.6,0,0
+BLU,net,cfs=2000 holdHours=2 meanHours=24,0.2,0,0
+BLU,netAccel,cfsPerHour=25 hours=3,14.8,0,0
+BLU,netAccel,cfsPerHour=50 hours=3,7.8,0,0
+BLU,netAccel,cfsPerHour=75 hours=3,4.3,0,0
+BLU,netAccel,cfsPerHour=100 hours=3,2.9,0,0
+BLU,netAccel,cfsPerHour=150 hours=3,1.7,0,0
+BLU,netAccel,cfsPerHour=200 hours=3,1.1,0,0
+BLU,netAccel,cfsPerHour=300 hours=3,0.3,0,0
+BLU,netAccel,cfsPerHour=500 hours=3,0.3,0,0
+BLU,netAccel,cfsPerHour=750 hours=3,0.2,0,0
+BLU,netAccel,cfsPerHour=1000 hours=3,0,0,0
+BLU,netAccel,cfsPerHour=1500 hours=3,0,0,0
+BLU,netAccel,cfsPerHour=2000 hours=3,0,0,0

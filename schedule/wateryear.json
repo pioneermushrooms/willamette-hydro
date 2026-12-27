@@ -1,0 +1,267 @@
+{
+ "updated": "2026-12-04",
+ "src": "WVS Final SEIS (2025) App. A Table 2-12 (2008 BiOp RPA 2.3): mid-May system storage < 0.90 MAF deficit, 0.90–1.19 insufficient, 1.20–1.48 adequate, > 1.48 abundant; storage summed here from the 11 storage reservoirs (USACE does not publish the designation as data)",
+ "method": "Mean system storage 10–20 May from the CWMS forebay elevations of the 11 storage reservoirs, through today’s elevation–storage tables; years with all 11 reservoirs (1981: 10, Blue River missing). The designation system dates from the 2008 BiOp; earlier years apply the same thresholds retrospectively.",
+ "years": {
+  "1975": {
+   "designation": "abundant",
+   "af": 1514571,
+   "n": 11
+  },
+  "1976": {
+   "designation": "abundant",
+   "af": 1497156,
+   "n": 11
+  },
+  "1977": {
+   "designation": "adequate",
+   "af": 1244489,
+   "n": 11
+  },
+  "1978": {
+   "designation": "insufficient",
+   "af": 1197440,
+   "n": 11
+  },
+  "1979": {
+   "designation": "abundant",
+   "af": 1574743,
+   "n": 11
+  },
+  "1980": {
+   "designation": "abundant",
+   "af": 1480012,
+   "n": 11
+  },
+  "1981": {
+   "designation": "adequate",
+   "af": 1380831,
+   "n": 10
+  },
+  "1982": {
+   "designation": "abundant",
+   "af": 1532718,
+   "n": 11
+  },
+  "1983": {
+   "designation": "abundant",
+   "af": 1568656,
+   "n": 11
+  },
+  "1984": {
+   "designation": "abundant",
+   "af": 1574214,
+   "n": 11
+  },
+  "1985": {
+   "designation": "abundant",
+   "af": 1538058,
+   "n": 11
+  },
+  "1986": {
+   "designation": "abundant",
+   "af": 1578480,
+   "n": 11
+  },
+  "1987": {
+   "designation": "adequate",
+   "af": 1321511,
+   "n": 11
+  },
+  "1988": {
+   "designation": "abundant",
+   "af": 1591515,
+   "n": 11
+  },
+  "1989": {
+   "designation": "abundant",
+   "af": 1560198,
+   "n": 11
+  },
+  "1990": {
+   "designation": "abundant",
+   "af": 1548499,
+   "n": 11
+  },
+  "1991": {
+   "designation": "abundant",
+   "af": 1582865,
+   "n": 11
+  },
+  "1992": {
+   "designation": "adequate",
+   "af": 1240294,
+   "n": 11
+  },
+  "1993": {
+   "designation": "abundant",
+   "af": 1560231,
+   "n": 11
+  },
+  "1994": {
+   "designation": "adequate",
+   "af": 1345931,
+   "n": 11
+  },
+  "1995": {
+   "designation": "abundant",
+   "af": 1550603,
+   "n": 11
+  },
+  "1996": {
+   "designation": "abundant",
+   "af": 1569743,
+   "n": 11
+  },
+  "1997": {
+   "designation": "abundant",
+   "af": 1550775,
+   "n": 11
+  },
+  "1998": {
+   "designation": "abundant",
+   "af": 1564323,
+   "n": 11
+  },
+  "1999": {
+   "designation": "abundant",
+   "af": 1551107,
+   "n": 11
+  },
+  "2000": {
+   "designation": "abundant",
+   "af": 1485810,
+   "n": 11
+  },
+  "2001": {
+   "designation": "deficit",
+   "af": 893935,
+   "n": 11
+  },
+  "2002": {
+   "designation": "adequate",
+   "af": 1363304,
+   "n": 11
+  },
+  "2003": {
+   "designation": "adequate",
+   "af": 1389907,
+   "n": 11
+  },
+  "2004": {
+   "designation": "insufficient",
+   "af": 1081520,
+   "n": 11
+  },
+  "2005": {
+   "designation": "adequate",
+   "af": 1266625,
+   "n": 11
+  },
+  "2006": {
+   "designation": "adequate",
+   "af": 1432619,
+   "n": 11
+  },
+  "2007": {
+   "designation": "adequate",
+   "af": 1363967,
+   "n": 11
+  },
+  "2008": {
+   "designation": "adequate",
+   "af": 1462944,
+   "n": 11
+  },
+  "2009": {
+   "designation": "abundant",
+   "af": 1551108,
+   "n": 11
+  },
+  "2010": {
+   "designation": "adequate",
+   "af": 1409194,
+   "n": 11
+  },
+  "2011": {
+   "designation": "abundant",
+   "af": 1497919,
+   "n": 11
+  },
+  "2012": {
+   "designation": "abundant",
+   "af": 1519978,
+   "n": 11
+  },
+  "2013": {
+   "designation": "adequate",
+   "af": 1353678,
+   "n": 11
+  },
+  "2014": {
+   "designation": "abundant",
+   "af": 1543630,
+   "n": 11
+  },
+  "2015": {
+   "designation": "deficit",
+   "af": 789334,
+   "n": 11
+  },
+  "2016": {
+   "designation": "insufficient",
+   "af": 1197542,
+   "n": 11
+  },
+  "2017": {
+   "designation": "abundant",
+   "af": 1585584,
+   "n": 11
+  },
+  "2018": {
+   "designation": "adequate",
+   "af": 1418665,
+   "n": 11
+  },
+  "2019": {
+   "designation": "adequate",
+   "af": 1475757,
+   "n": 11
+  },
+  "2020": {
+   "designation": "adequate",
+   "af": 1282675,
+   "n": 11
+  },
+  "2021": {
+   "designation": "insufficient",
+   "af": 1064715,
+   "n": 11
+  },
+  "2022": {
+   "designation": "adequate",
+   "af": 1211319,
+   "n": 11
+  },
+  "2023": {
+   "designation": "insufficient",
+   "af": 1107317,
+   "n": 11
+  },
+  "2024": {
+   "designation": "adequate",
+   "af": 1329939,
+   "n": 11
+  },
+  "2025": {
+   "designation": "insufficient",
+   "af": 1133189,
+   "n": 11
+  },
+  "2026": {
+   "designation": "insufficient",
+   "af": 1072122,
+   "n": 11
+  }
+ }
+}

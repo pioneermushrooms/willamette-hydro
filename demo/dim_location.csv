@@ -1,0 +1,26 @@
+location_id,name,location_type,subbasin,role,action_cfs,minor_cfs,sort_order
+HCR,Hills Creek,dam,Middle Fork,storage,,,1
+LOP,Lookout Point,dam,Middle Fork,storage,,,2
+DEX,Dexter,dam,Middle Fork,re-regulating,,,3
+FAL,Fall Creek,dam,Middle Fork,storage,,,4
+COT,Cottage Grove,dam,Coast Fork,storage,,,5
+DOR,Dorena,dam,Coast Fork,storage,,,6
+CGR,Cougar,dam,McKenzie,storage,,,7
+BLU,Blue River,dam,McKenzie,storage,,,8
+FRN,Fern Ridge,dam,Long Tom,storage,,,9
+GPR,Green Peter,dam,Santiam,storage,,,10
+FOS,Foster,dam,Santiam,storage,,,11
+DET,Detroit,dam,Santiam,storage,,,12
+BCL,Big Cliff,dam,Santiam,re-regulating,,,13
+jasper,Jasper (Middle Fork),control point,Middle Fork,NWS flood control point,19500,22100,14
+goshen,Goshen (Coast Fork),control point,Coast Fork,NWS flood control point,12000,15000,15
+vida,Vida (McKenzie),control point,McKenzie,NWS flood control point,22200,35000,16
+harrisburg,Harrisburg (Willamette),control point,Mainstem,NWS flood control point,37000,65000,17
+albany,Albany (Willamette),control point,Mainstem,NWS flood control point,69600,84000,18
+mehama,Mehama (N. Santiam),control point,Santiam,NWS flood control point,16500,31800,19
+jefferson,Jefferson (Santiam),control point,Santiam,NWS flood control point,42000,56000,20
+salem,Salem (Willamette),control point,Mainstem,NWS flood control point,91000,155000,21
+SALEM_MAIN,Salem mainstem minimum,mainstem gauge,Mainstem,BiOp mainstem minimum flow,,,22
+ALBANY_MAIN,Albany mainstem minimum,mainstem gauge,Mainstem,BiOp mainstem minimum flow,,,23
+ALL_DAMS,All 13 dams (basin total),basin total,All,basin-wide figure,,,24
+ALL_POINTS,All 8 control points (basin total),basin total,All,basin-wide figure,,,25

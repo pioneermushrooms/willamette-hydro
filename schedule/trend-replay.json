@@ -1,0 +1,161 @@
+{
+ "generated": "2026-12-27T08:48:53.332Z",
+ "label": "simulated forecast (trend model; blend = trend then GEFS-rain model)",
+ "note": "12-year operable-mode schedule replay (scripts/schedule-scorecard.js run --variant trendop|gefsop|persop). trend = js/trendfc.js as of each 00:00 decision (inflow and basin rain up to then, no rain forecast, coefficients fitted on 2014–2022) at HCR LOP CGR BLU FRN COT DOR, persistence at FAL DET GPR; gefsModel = the inflow model on that day's GEFS rain at all storage dams; blend = the trend line for its horizon (12–24 h), joined over 12 h to the GEFS-rain model for days 2–7 (GEFS model alone at FAL DET GPR); noForecast = persistence / recession. No river forecast in any run (flood caps off). inflowMae72 / inflowMae72Storm: mean absolute error (cfs) of the next-72-h mean inflow the engine planned with, at HCR LOP CGR BLU FRN COT DOR (storm = more than 2x the 7-day low). Engine pools diverge from USACE's after a few days. Trend parameters used: data/trendfc/params-replay.json (fit of 2026-12-27; coefTrain = 2014–2022).",
+ "windows": {
+  "2015-2026": {
+   "actionDays": {
+    "usace": 177,
+    "trend": 333,
+    "gefsModel": 289,
+    "blend": 293,
+    "noForecast": 351
+   },
+   "minorDays": {
+    "usace": 24,
+    "trend": 43,
+    "gefsModel": 42,
+    "blend": 39,
+    "noForecast": 50
+   },
+   "damMinimumMet": {
+    "usace": 0.86,
+    "trend": 0.933,
+    "gefsModel": 0.935,
+    "blend": 0.935,
+    "noForecast": 0.93
+   },
+   "salemMinimumMet": {
+    "usace": 0.981,
+    "trend": 0.987,
+    "gefsModel": 0.989,
+    "blend": 0.99,
+    "noForecast": 0.982
+   },
+   "albanyMinimumMet": {
+    "usace": 0.854,
+    "trend": 0.921,
+    "gefsModel": 0.925,
+    "blend": 0.924,
+    "noForecast": 0.912
+   },
+   "may15BelowRuleFt": {
+    "usace": 15.2,
+    "trend": 12.977,
+    "gefsModel": 12.285,
+    "blend": 12.154,
+    "noForecast": 14.2
+   },
+   "summerShortfallFt": {
+    "usace": 25.038,
+    "trend": 21.038,
+    "gefsModel": 20.454,
+    "blend": 20.331,
+    "noForecast": 22.285
+   },
+   "daysOver1ftAboveFull": {
+    "usace": 67,
+    "trend": 76,
+    "gefsModel": 100,
+    "blend": 98,
+    "noForecast": 74
+   },
+   "releaseChangesPerDay6h": {
+    "usace": 0.91,
+    "trend": 0.362,
+    "gefsModel": 0.375,
+    "blend": 0.367,
+    "noForecast": 0.371
+   },
+   "inflowMae72": {
+    "trend": 172,
+    "gefsModel": 186,
+    "blend": 168,
+    "noForecast": 199
+   },
+   "inflowMae72Storm": {
+    "trend": 349,
+    "gefsModel": 378,
+    "blend": 340,
+    "noForecast": 428
+   }
+  },
+  "2023-2026 (out of sample)": {
+   "actionDays": {
+    "usace": 47,
+    "trend": 138,
+    "gefsModel": 110,
+    "blend": 111,
+    "noForecast": 147
+   },
+   "minorDays": {
+    "usace": 5,
+    "trend": 12,
+    "gefsModel": 14,
+    "blend": 12,
+    "noForecast": 16
+   },
+   "damMinimumMet": {
+    "usace": 0.887,
+    "trend": 0.951,
+    "gefsModel": 0.953,
+    "blend": 0.953,
+    "noForecast": 0.948
+   },
+   "salemMinimumMet": {
+    "usace": 0.996,
+    "trend": 0.982,
+    "gefsModel": 0.989,
+    "blend": 0.99,
+    "noForecast": 0.981
+   },
+   "albanyMinimumMet": {
+    "usace": 0.865,
+    "trend": 0.914,
+    "gefsModel": 0.921,
+    "blend": 0.919,
+    "noForecast": 0.916
+   },
+   "may15BelowRuleFt": {
+    "usace": 20.015,
+    "trend": 15.692,
+    "gefsModel": 15.269,
+    "blend": 15.1,
+    "noForecast": 16.638
+   },
+   "summerShortfallFt": {
+    "usace": 28.523,
+    "trend": 25.077,
+    "gefsModel": 24.446,
+    "blend": 24.331,
+    "noForecast": 26.115
+   },
+   "daysOver1ftAboveFull": {
+    "usace": 2,
+    "trend": 7,
+    "gefsModel": 10,
+    "blend": 11,
+    "noForecast": 6
+   },
+   "releaseChangesPerDay6h": {
+    "usace": 0.847,
+    "trend": 0.378,
+    "gefsModel": 0.392,
+    "blend": 0.383,
+    "noForecast": 0.387
+   },
+   "inflowMae72": {
+    "trend": 162,
+    "gefsModel": 181,
+    "blend": 161,
+    "noForecast": 191
+   },
+   "inflowMae72Storm": {
+    "trend": 332,
+    "gefsModel": 360,
+    "blend": 320,
+    "noForecast": 410
+   }
+  }
+ }
+}

@@ -1,0 +1,28 @@
+metric_id,metric_name,unit,better,grain,evidence,period,caveat
+min_flow_met,BiOp minimum flow met,share of days,higher,dam,data/schedule/scorecard-*.json,WY2015–2026,Days whose mean release met the NMFS 2024 BiOp minimum (applied to all years; USACE operated to the rules of each year).
+may15_below_rule_ft,Feet below the rule curve on 15 May,ft,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,Spring refill: mean over years. Simulated pools.
+summer_shortfall_ft,Summer shortfall below the rule curve (Jun–Sep),ft,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,"Mean ft below the rule curve, Jun–Sep."
+over_full_days,Days more than 1 ft over full pool,days,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,Dam-safety margin. The schedule did worse than the record here at several dams.
+over_full_max_ft,Largest excess over full pool,ft,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,
+release_changes_per_day,Release changes per day (6-hour steps),changes/day,context,dam,data/schedule/scorecard-*.json,WY2015–2026,"USACE record includes hydropower peaking, which the schedule does not model: steadier is not simply better."
+drawdown_days_held,Deep-drawdown days held,days,higher,dam,data/schedule/scorecard-*.json,WY2015–2026,Days the pool stayed within 2 ft above a published deep-drawdown target (Oct–Jan). eligible_n = days with such a target in force.
+power_pool_dev_ft,Mean distance outside the power pool,ft,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,"Re-regulating dams (Dexter, Big Cliff) only."
+revision_days,Days the issued schedule was revised,days,lower,dam,data/schedule/scorecard-*.json,WY2015–2026,Engine only.
+dam_min_met_all,"BiOp minimum flow met, all dams pooled",share of days,higher,basin,data/schedule/trend-replay.json,WY2015–2026,Pooled over the dams with a minimum.
+mainstem_min_met,Mainstem minimum flow met,share of days,higher,mainstem,data/schedule/scorecard-*.json,WY2015–2026,"Engine = USACE flow + (engine − USACE releases above), same day, no routing."
+flood_action_days,Days at or above NWS action flow,days,lower,control point,data/schedule/scorecard-*.json,WY2015–2026,"Engine had no river forecast (USACE did): the comparison favours USACE. Engine flows are estimated, not routed."
+flood_minor_days,Days at or above NWS minor-flood flow,days,lower,control point,data/schedule/scorecard-*.json,WY2015–2026,As above.
+flood_peak_cfs,Highest daily peak flow,cfs,lower,control point,data/schedule/scorecard-*.json,WY2015–2026,As above.
+op_change_events_per_day,Release change events per day,events/day,context,dam,data/schedule/operability.json,2023–2026,Hourly gaged release below the dam (USACE) vs the hourly releases the backtest followed.
+op_reversals_per_30d,"Reversals within 24 h, per 30 days",count,lower,dam,data/schedule/operability.json,2023–2026,Flip-flops: up then down (or down then up) within a day.
+op_off_hours_share,Changes starting outside 06:00–20:00,share,lower,dam,data/schedule/operability.json,2023–2026,Night-time gate changes are harder to staff.
+op_short_hold_share,Levels held under 8 hours,share,lower,dam,data/schedule/operability.json,2023–2026,
+op_ramp_breach_share,Ramping hours above the published limit,share,lower,dam,data/schedule/operability.json,2023–2026,Hours above 1.1 × the published hourly limit + 10 cfs.
+op_over_capacity_hours,Hours above the highest recorded release,hours,lower,dam,data/schedule/operability.json,2023–2026,Unconstrained engine only can exceed it.
+live_pool_hit,Live: pool ended within band of the plan,share of days,higher,dam,data/schedule/scores.json,last 30 days,Live grading of the issued schedule; short record.
+live_release_agree,Live: suggested release agreed with USACE,share of days,context,dam,data/schedule/scores.json,last 30 days,"Agreement, not correctness: reported, never graded as a miss."
+pool_target_miss_ft,Daily distance of the pool from the governing target,ft,lower,dam × day,replay (scripts/demo-daily.js),WY2015–2026 daily,Governing target = lower of rule curve and published (injunction / IRRM) target; re-regulating dams: their power pool.
+fc_mae,Forecast mean absolute error,ft or cfs,lower,dam × lead,data/poolfc/skill.json,2025-11-26 to 2026-11-25,Hindcast every 6 h; rain as forecast at the time. Calibrated in-sample on the wet season.
+fc_bias_ratio,Forecast bias (forecast ÷ observed),ratio,closer to 1,site × lead,data/fcst-log/verify.json,last 30 days,External forecasts verified by this project; one month only.
+fc_mape,Forecast mean absolute % error,share,lower,site × lead,data/fcst-log/verify.json,last 30 days,External forecasts verified by this project; one month only.
+alert_lead_h,Alert lead time before the pool crossed its target,hours,higher,event,replay of scripts/alerts-forecast-backtest.js,2025-11-26 to 2026-11-25,"Today there is no automatic alert, so the comparison is against noticing it on the day."

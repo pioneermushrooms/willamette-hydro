@@ -1,0 +1,198 @@
+{
+ "generated": "2026-12-26T19:30:37.991Z",
+ "wy": 2027,
+ "today": "2026-12-26",
+ "normals": "WY1991–2020",
+ "thresholds": {
+  "dry": 75,
+  "below": 90,
+  "wet": 110
+ },
+ "basin": {
+  "code": "ALL",
+  "name": "Willamette above Salem",
+  "pct": 70,
+  "verdict": "dry",
+  "precip": {
+   "in": 18.44,
+   "normalIn": 22.61,
+   "pct": 82,
+   "through": "2026-12-25"
+  },
+  "runoff": {
+   "kaf": 595.3,
+   "normalKaf": 1000.9,
+   "pct": 59,
+   "through": "2026-12-25",
+   "gauges": [
+    "14151000",
+    "14153500",
+    "14155500",
+    "14159200",
+    "14161500",
+    "14166500",
+    "14178000",
+    "14179000",
+    "14185900",
+    "14185000"
+   ]
+  },
+  "swe": {
+   "in": 4.8,
+   "medianIn": 6.9,
+   "pct": 70,
+   "date": "2026-12-25",
+   "stations": 11,
+   "counted": true
+  },
+  "wsf": null
+ },
+ "subs": [
+  {
+   "code": "MF",
+   "name": "Middle Fork",
+   "area": 1180,
+   "pct": 65,
+   "verdict": "dry",
+   "precip": {
+    "in": 16.3,
+    "normalIn": 20.75,
+    "pct": 79,
+    "through": "2026-12-25"
+   },
+   "runoff": {
+    "kaf": 78.1,
+    "normalKaf": 141.8,
+    "pct": 55,
+    "through": "2026-12-25",
+    "gauges": [
+     "14151000"
+    ]
+   },
+   "swe": {
+    "in": 3.6,
+    "medianIn": 5.9,
+    "pct": 61,
+    "date": "2026-12-25",
+    "stations": 3,
+    "counted": true
+   },
+   "wsf": null
+  },
+  {
+   "code": "CF",
+   "name": "Coast Fork",
+   "area": 369,
+   "pct": 70,
+   "verdict": "dry",
+   "precip": {
+    "in": 15.78,
+    "normalIn": 19.35,
+    "pct": 82,
+    "through": "2026-12-25"
+   },
+   "runoff": {
+    "kaf": 114.4,
+    "normalKaf": 201.7,
+    "pct": 57,
+    "through": "2026-12-25",
+    "gauges": [
+     "14153500",
+     "14155500"
+    ]
+   },
+   "swe": null,
+   "wsf": null
+  },
+  {
+   "code": "MCK",
+   "name": "McKenzie",
+   "area": 296,
+   "pct": 75,
+   "verdict": "below normal",
+   "precip": {
+    "in": 20.06,
+    "normalIn": 24.44,
+    "pct": 82,
+    "through": "2026-12-25"
+   },
+   "runoff": {
+    "kaf": 72.5,
+    "normalKaf": 108.4,
+    "pct": 67,
+    "through": "2026-12-25",
+    "gauges": [
+     "14159200",
+     "14161500"
+    ]
+   },
+   "swe": {
+    "in": 7.1,
+    "medianIn": 9.5,
+    "pct": 75,
+    "date": "2026-12-25",
+    "stations": 4,
+    "counted": true
+   },
+   "wsf": null
+  },
+  {
+   "code": "LT",
+   "name": "Long Tom",
+   "area": 252,
+   "pct": 63,
+   "verdict": "dry",
+   "precip": {
+    "in": 14.56,
+    "normalIn": 18.38,
+    "pct": 79,
+    "through": "2026-12-25"
+   },
+   "runoff": {
+    "kaf": 15.2,
+    "normalKaf": 33.3,
+    "pct": 46,
+    "through": "2026-12-25",
+    "gauges": [
+     "14166500"
+    ]
+   },
+   "swe": null,
+   "wsf": null
+  },
+  {
+   "code": "SAN",
+   "name": "Santiam",
+   "area": 945,
+   "pct": 71,
+   "verdict": "dry",
+   "precip": {
+    "in": 22.67,
+    "normalIn": 26.75,
+    "pct": 85,
+    "through": "2026-12-25"
+   },
+   "runoff": {
+    "kaf": 315.1,
+    "normalKaf": 515.8,
+    "pct": 61,
+    "through": "2026-12-25",
+    "gauges": [
+     "14178000",
+     "14179000",
+     "14185900",
+     "14185000"
+    ]
+   },
+   "swe": {
+    "in": 3.5,
+    "medianIn": 5.2,
+    "pct": 68,
+    "date": "2026-12-25",
+    "stations": 4,
+    "counted": true
+   },
+   "wsf": null
+  }
+ ]
+}

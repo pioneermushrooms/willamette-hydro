@@ -1,0 +1,402 @@
+{
+ "brief": {
+  "day": "2026-12-27",
+  "at": 1798380038149
+ },
+ "diverge:DOR": {
+  "active": false,
+  "t": 1798347600000,
+  "at": 1798349432952,
+  "nets": [
+   259,
+   383,
+   701
+  ],
+  "rates": [
+   41,
+   106
+  ]
+ },
+ "event:nws:on:Winter Storm Warning|South Central Oregon Cascades; Siskiyou Mountains and Southern Oregon Cascades:1798275600000": {
+  "at": 1798153236859,
+  "level": "alert",
+  "kind": "alert"
+ },
+ "event:pw:new:lane:285636": {
+  "at": 1798283727623,
+  "level": "alert",
+  "kind": "power"
+ },
+ "event:pw:new:lane:285669": {
+  "at": 1798286482182,
+  "level": "alert",
+  "kind": "power"
+ },
+ "event:pw:new:lane:286090": {
+  "at": 1798306232536,
+  "level": "alert",
+  "kind": "power"
+ },
+ "event:pw:new:lane:286093": {
+  "at": 1798307138594,
+  "level": "alert",
+  "kind": "power"
+ },
+ "event:pw:total:lane:500:83253": {
+  "at": 1798284631458,
+  "level": "alert",
+  "kind": "power"
+ },
+ "event:wind:COT:warning:83247": {
+  "at": 1798142446751,
+  "level": "alert",
+  "kind": "wind"
+ },
+ "event:wind:COT:warning:83253": {
+  "at": 1798285533128,
+  "level": "alert",
+  "kind": "wind"
+ },
+ "event:wind:COT:warning:83254": {
+  "at": 1798290034987,
+  "level": "alert",
+  "kind": "wind"
+ },
+ "event:wind:FAL:warning:83254": {
+  "at": 1798290034987,
+  "level": "alert",
+  "kind": "wind"
+ },
+ "gage:BLU": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798389900000
+  },
+  "flat": false
+ },
+ "gage:CGR": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798390800000
+  },
+  "flat": false
+ },
+ "gage:COT": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798390800000
+  },
+  "flat": false
+ },
+ "gage:DEX": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798389900000
+  },
+  "flat": false
+ },
+ "gage:DOR": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798389900000
+  },
+  "flat": false
+ },
+ "gage:FAL": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798389900000
+  },
+  "flat": false
+ },
+ "gage:FRN": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798389900000
+  },
+  "flat": false
+ },
+ "gage:HCR": {
+  "inflow": {
+   "t": 1798388100000
+  },
+  "release": {
+   "t": 1798390800000
+  },
+  "flat": false
+ },
+ "gage:LOP": {
+  "inflow": {
+   "t": 1798387200000
+  },
+  "release": {
+   "t": 1798387200000
+  },
+  "flat": false
+ },
+ "gap": {
+  "v": 2,
+  "codes": [],
+  "pending": {},
+  "since": {},
+  "at": 1797476434522
+ },
+ "gapback": {
+  "at": 1797459327242,
+  "codes": [
+   "LOP"
+  ]
+ },
+ "netFlip:BLU": {
+  "sign": 1,
+  "t": 1798362000000,
+  "net": 202
+ },
+ "netFlip:COT": {
+  "sign": 1,
+  "t": 1798390800000,
+  "net": 406
+ },
+ "netFlip:DOR": {
+  "sign": 1,
+  "t": 1798390800000,
+  "net": 639
+ },
+ "netFlip:FRN": {
+  "sign": 1,
+  "t": 1798390800000,
+  "net": 458
+ },
+ "netFlip:HCR": {
+  "sign": 1,
+  "t": 1798390800000,
+  "net": 428
+ },
+ "netFlip:LOP": {
+  "sign": 1,
+  "t": 1798387200000,
+  "net": 2125
+ },
+ "poolfc:CGR": {
+  "active": false,
+  "dir": "below",
+  "t": 1798233300000,
+  "at": 1798112738061,
+  "target": 1532,
+  "lead": 34,
+  "band": true
+ },
+ "poolfc:DOR": {
+  "active": false,
+  "dir": "below",
+  "t": 1798163100000,
+  "at": 1798161327684,
+  "target": 770.5,
+  "lead": 1,
+  "band": true
+ },
+ "poolfc:GPR": {
+  "active": true,
+  "dir": "below",
+  "t": 1797066600000,
+  "at": 1796945427115,
+  "target": 780,
+  "lead": 34,
+  "band": true
+ },
+ "poolfc:HCR": {
+  "active": false,
+  "dir": "below",
+  "t": 1798293600000,
+  "at": 1798169450672,
+  "target": 1448,
+  "lead": 35,
+  "band": true
+ },
+ "poolfc:LOP": {
+  "active": false,
+  "dir": "below",
+  "t": 1797324300000,
+  "at": 1797282922466,
+  "target": 825,
+  "lead": 12,
+  "band": true
+ },
+ "rain:Coast Fork / Row River": {
+  "active": false,
+  "at": 1798238729567
+ },
+ "rain:Long Tom": {
+  "active": false,
+  "at": 1798317945282
+ },
+ "rain:McKenzie": {
+  "active": false,
+  "at": 1798238729567
+ },
+ "rain:Middle Fork Willamette": {
+  "active": false,
+  "at": 1798077634790
+ },
+ "rain:North Santiam": {
+  "active": false,
+  "at": 1796706919159
+ },
+ "rain:South Santiam": {
+  "active": false,
+  "at": 1796695234097
+ },
+ "release:BCL": {
+  "t": 1796810400000,
+  "at": 1796810427314,
+  "from": 1596,
+  "to": 2006
+ },
+ "release:BLU": {
+  "t": 1798340400000,
+  "at": 1798340437482,
+  "from": 710,
+  "to": 912
+ },
+ "release:CGR": {
+  "t": 1798149600000,
+  "at": 1798149634202,
+  "from": 1373,
+  "to": 1018
+ },
+ "release:COT": {
+  "t": 1797915600000,
+  "at": 1797915632803,
+  "from": 851,
+  "to": 1121
+ },
+ "release:DET": {
+  "t": 1796986800000,
+  "at": 1796986830038,
+  "from": 1380,
+  "to": 1663
+ },
+ "release:DOR": {
+  "t": 1797796800000,
+  "at": 1797796844563,
+  "from": 2980,
+  "to": 3651
+ },
+ "release:FAL": {
+  "t": 1798110000000,
+  "at": 1798111846702,
+  "from": 997,
+  "to": 1200
+ },
+ "release:FRN": {
+  "t": 1797976800000,
+  "at": 1797976835063,
+  "from": 2178,
+  "to": 1727
+ },
+ "release:GPR": {
+  "t": 1797026400000,
+  "at": 1797027330574,
+  "from": 1590,
+  "to": 2641
+ },
+ "release:HCR": {
+  "t": 1797804000000,
+  "at": 1797812138489,
+  "from": 1554,
+  "to": 1868
+ },
+ "release:LOP": {
+  "t": 1797048000000,
+  "at": 1797048034078,
+  "from": 1100,
+  "to": 1325
+ },
+ "surge:BLU": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1797700500000,
+  "onset": 1797693300000,
+  "base": 2308,
+  "v": 3072,
+  "trigger": "baseline"
+ },
+ "surge:CGR": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1797717600000,
+  "onset": 1797714000000,
+  "base": 2871,
+  "v": 3301,
+  "trigger": "steep",
+  "from": 3046
+ },
+ "surge:COT": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1798325100000,
+  "onset": 1798314300000,
+  "base": 641,
+  "v": 846,
+  "trigger": "baseline",
+  "from": 708
+ },
+ "surge:DOR": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1797733800000,
+  "onset": 1797724800000,
+  "base": 2445,
+  "v": 3208,
+  "trigger": "baseline"
+ },
+ "surge:FAL": {
+  "t": 1798388100000
+ },
+ "surge:FRN": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1797817500000,
+  "onset": 1797809400000,
+  "base": 1337,
+  "v": 1862,
+  "trigger": "baseline"
+ },
+ "surge:HCR": {
+  "t": 1798388100000,
+  "active": false,
+  "at": 1797706800000,
+  "onset": 1797696900000,
+  "base": 1271,
+  "v": 1575,
+  "trigger": "baseline"
+ },
+ "surge:LOP": {
+  "t": 1798387200000,
+  "active": false,
+  "at": 1798052400000,
+  "onset": 1798048800000,
+  "base": 3644,
+  "v": 2048,
+  "trigger": "steep",
+  "from": 1385
+ },
+ "surgeLoud": {
+  "at": 1798327832663,
+  "code": "COT"
+ }
+}
