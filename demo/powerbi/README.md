@@ -248,12 +248,13 @@ Shares are fractions (0.925 = 92.5 %). Flags are 1 / 0. Times are Pacific standa
 | Routing validation | held-out year from Dec 2025 | Validation | Planned releases = observed releases in the test |
 | External forecast verification | last 30 days | Live verification | One month. The archive only started in Nov–Dec 2026 |
 | Alert replays | Dec 2025 – Dec 2026 | Backtest / hindcast | Rain and flood alerts cannot be replayed (no archive of past forecasts) |
+| Schedule replayed with the simulated forecast (trend model) (`data/schedule/trend-replay.json`) | WY2015–2026 and 2023–2026 out of sample | Prototype, simulated | Compared with the same schedule with no inflow forecast and with the GEFS-driven one, in `fact_scorecard` (windows "Trend replay …"). Fewer flood days than no forecast (333 vs 351), but more than the GEFS-driven schedule (289) and USACE (177). Slightly more days over full than no forecast (76 vs 74). No river forecast in any run |
 | Data-quality checks | one year | Record check | Gauged inflow is itself an estimate (drainage-area scaling) |
 | Counts (board, tools, API, PWA, Rogue, reliability) | current | Count | No outcome metric. Labelled as such |
 | Rain-driven trend forecast | — | **Upcoming** | Its backtest has not landed, so it is not counted |
 
 ### Where USACE does better (kept on purpose)
-- **Floods:** 289 days at or above action flow for the schedule vs 177 for USACE, over 12 years. The schedule had no river forecast; with a perfect one it had 96.
+- **Floods:** 289 days at or above action flow for the schedule vs 177 for USACE, over 12 years. With the trend model as its forecast, 333. The schedule had no river forecast; with a perfect one it had 96.
 - **Over full pool:** pools more than 1 ft over full more often at Dorena, Foster, Lookout Point and Cottage Grove.
 - **Summer pools:** lower at Green Peter, Detroit, Dorena, Fern Ridge and Cottage Grove.
 - **Staying near target:** Dexter, Big Cliff, Cottage Grove, Dorena and Fern Ridge stay near target less often.

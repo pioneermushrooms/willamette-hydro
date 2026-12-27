@@ -4895,6 +4895,11 @@ console.log('power bi demo');
     check(v('LOP', 'min_flow_met', 'engine_operable') === O.dams.LOP.minimumMet.gefs && v('ALBANY_MAIN', 'mainstem_min_met', 'engine_operable') === O.basin.albanyMinimumMet.gefs &&
       v('salem', 'flood_action_days', 'usace') === O.points.salem.actionDays.usace && v('salem', 'flood_action_days', 'engine_operable') === O.points.salem.actionDays.gefs,
     'demo: fact_scorecard copies the operable scorecard (Lookout Point minimum, Albany, Salem flood days)');
+    if (fs.existsSync(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))) {
+      const TR = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))).windows['2015-2026'], tv = (s) => (rows.filter((x) => x.window === 'Trend replay 2015-2026' && x.location_id === 'ALL_POINTS' && x.metric_id === 'flood_action_days' && x.source_id === s)[0] || {}).value;
+      check(tv('engine_trend') === TR.actionDays.trend && tv('engine_noforecast') === TR.actionDays.noForecast && tv('usace') === TR.actionDays.usace && DX.SOURCES.some((x) => x[0] === 'engine_trend' && /simulated forecast \(trend model\)/.test(x[1]) && x[2] === 'simulation'),
+        'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
+    }
   }
 }
 

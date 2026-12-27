@@ -69,6 +69,8 @@ const SOURCES = [
   ['usace', 'USACE recorded', 'record', 'Recorded', 'What USACE actually did: recorded pools and releases (CWMS / USGS).'],
   ['engine_operable', 'Schedule (operable, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Our schedule, replayed each day with only the forecasts known then, release changes limited to what operators can carry out (08:00 / 16:00, gate steps, 8 h holds). The default schedule.'],
   ['engine_asissued', 'Schedule (unconstrained, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Same schedule without the operability limits. Kept to show what those limits cost.'],
+  ['engine_trend', 'Schedule, simulated forecast (trend model)', 'simulation', 'Prototype · simulated', 'Same operable schedule, with inflow from the trend model as of each 00:00 decision (inflow and basin rain up to then, no rain forecast; persistence at Fall Creek, Detroit, Green Peter). No river forecast.'],
+  ['engine_noforecast', 'Schedule, no inflow forecast', 'simulation', 'Prototype · simulated (baseline)', 'Same operable schedule with inflow held at its recent level (persistence / recession): what the schedule does with no forecast at all.'],
   ['hindsight', 'Schedule with perfect forecasts', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same schedule given the inflow and river flows that actually came. No real forecast can reach this.'],
   ['engine_live', 'Schedule, live (issued daily)', 'live', 'Prototype · live, short record', 'The schedule as issued each day on the site since late November 2026, graded the next day.'],
   ['fc_pool', 'Our pool forecast (as drawn)', 'forecast', 'Prototype · hindcast', 'Pool forecast shown on the site: water balance with the rain forecast at the time, or the recent trend where that scored better.'],
@@ -95,6 +97,7 @@ const METRICS = [
   ['drawdown_days_held', 'Deep-drawdown days held', 'days', 'higher', 'dam', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'Days the pool stayed within 2 ft above a published deep-drawdown target (Oct–Jan). eligible_n = days with such a target in force.'],
   ['power_pool_dev_ft', 'Mean distance outside the power pool', 'ft', 'lower', 'dam', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'Re-regulating dams (Dexter, Big Cliff) only.'],
   ['revision_days', 'Days the issued schedule was revised', 'days', 'lower', 'dam', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'Engine only.'],
+  ['dam_min_met_all', 'BiOp minimum flow met, all dams pooled', 'share of days', 'higher', 'basin', 'data/schedule/trend-replay.json', 'WY2015–2026', 'Pooled over the dams with a minimum.'],
   ['mainstem_min_met', 'Mainstem minimum flow met', 'share of days', 'higher', 'mainstem', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'Engine = USACE flow + (engine − USACE releases above), same day, no routing.'],
   ['flood_action_days', 'Days at or above NWS action flow', 'days', 'lower', 'control point', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'Engine had no river forecast (USACE did): the comparison favours USACE. Engine flows are estimated, not routed.'],
   ['flood_minor_days', 'Days at or above NWS minor-flood flow', 'days', 'lower', 'control point', 'data/schedule/scorecard-*.json', 'WY2015–2026', 'As above.'],
@@ -160,6 +163,13 @@ function scorecardRows() {
         [['flood_action_days', 'actionDays'], ['flood_minor_days', 'minorDays'], ['flood_peak_cfs', 'peakCfs']].forEach(([m, k]) => cols(pa[k], po[k]).forEach(([s, v]) => add({ window: wk, location_id: p, metric_id: m, source_id: s, value: v, eligible_n: pa.days })));
       });
     });
+  }
+  // Trend-model replay (scripts/schedule-scorecard.js --variant trendop|gefsop|persop -> data/schedule/trend-replay.json):
+  // basin-wide totals; gefsModel is the operable GEFS-driven schedule (= engine_operable).
+  if (has('schedule/trend-replay.json')) {
+    const TR = readJ('schedule/trend-replay.json'), MAP = { actionDays: ['flood_action_days', 'ALL_POINTS'], minorDays: ['flood_minor_days', 'ALL_POINTS'], damMinimumMet: ['dam_min_met_all', 'ALL_DAMS'], salemMinimumMet: ['mainstem_min_met', 'SALEM_MAIN'], albanyMinimumMet: ['mainstem_min_met', 'ALBANY_MAIN'], may15BelowRuleFt: ['may15_below_rule_ft', 'ALL_DAMS'], summerShortfallFt: ['summer_shortfall_ft', 'ALL_DAMS'], daysOver1ftAboveFull: ['over_full_days', 'ALL_DAMS'], releaseChangesPerDay6h: ['release_changes_per_day', 'ALL_DAMS'] };
+    Object.keys(TR.windows || {}).forEach((wk) => Object.keys(TR.windows[wk]).forEach((k) => { const m = MAP[k], x = TR.windows[wk][k]; if (!m || !x) return;
+      [['usace', x.usace], ['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => add({ window: 'Trend replay ' + wk, location_id: m[1], metric_id: m[0], source_id: src, value: r(v, 3) })); }));
   }
   if (has('schedule/operability.json')) {
     const P = readJ('schedule/operability.json').operability;
@@ -494,6 +504,8 @@ async function main() {
   POINTS.forEach((p) => loc.push({ location_id: p[0], name: p[1], location_type: 'control point', subbasin: p[2], role: 'NWS flood control point', action_cfs: cp[p[0]] ? cp[p[0]].actionCfs : null, minor_cfs: cp[p[0]] ? cp[p[0]].minorCfs : null, sort_order: p[3] }));
   loc.push({ location_id: 'SALEM_MAIN', name: 'Salem mainstem minimum', location_type: 'mainstem gauge', subbasin: 'Mainstem', role: 'BiOp mainstem minimum flow', sort_order: 22 });
   loc.push({ location_id: 'ALBANY_MAIN', name: 'Albany mainstem minimum', location_type: 'mainstem gauge', subbasin: 'Mainstem', role: 'BiOp mainstem minimum flow', sort_order: 23 });
+  loc.push({ location_id: 'ALL_DAMS', name: 'All 13 dams (basin total)', location_type: 'basin total', subbasin: 'All', role: 'basin-wide figure', sort_order: 24 });
+  loc.push({ location_id: 'ALL_POINTS', name: 'All 8 control points (basin total)', location_type: 'basin total', subbasin: 'All', role: 'basin-wide figure', sort_order: 25 });
   writeCsv('dim_location', Object.keys(TABLES.dim_location), loc);
   writeCsv('dim_source', Object.keys(TABLES.dim_source), SOURCES.map((s) => ({ source_id: s[0], source_name: s[1], kind: s[2], honesty_label: s[3], description: s[4] })));
   writeCsv('dim_metric', Object.keys(TABLES.dim_metric), METRICS.map((m) => ({ metric_id: m[0], metric_name: m[1], unit: m[2], better: m[3], grain: m[4], evidence: m[5], period: m[6], caveat: m[7] })));

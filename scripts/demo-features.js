@@ -163,9 +163,22 @@ function features(ctx) {
     add('F19', 'Rising-limb inflow error 6 h ahead, ' + on.length + ' dams, no rain forecast', w('rising', 'fullNoFc'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'backtest (validated prototype)', per, 'data/trendfc/params.json', 'Cautious bound: live, with a rain forecast, it sits between this and the perfect-rain figure.');
     add('F19', 'Same, with the rain that fell (perfect rain forecast)', w('rising', 'full'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'hindsight', per, 'data/trendfc/params.json', 'Upper bound, not achievable.');
     const beat = on.filter(([, x]) => x.nwrfc && x.nwrfc.n && x.nwrfc.fullNoFc < x.nwrfc.nwrfc).length;
-    add('F19', 'Dams where it beat the NWRFC forecast as issued, 6 h ahead (of ' + on.length + ')', beat, null, null, 'dams', 'context', 'backtest (validated prototype)', 'Nov–Dec 2026 overlap', 'data/trendfc/params.json', 'Short overlap (about ' + ((on[0] && on[0][1].nwrfc && on[0][1].nwrfc.n) || '?') + ' forecasts a dam). Not yet live: the branch is unmerged.');
+    add('F19', 'Dams where it beat the NWRFC forecast as issued, 6 h ahead (of ' + on.length + ')', beat, null, null, 'dams', 'context', 'backtest (validated prototype)', 'Nov–Dec 2026 overlap', 'data/trendfc/params.json', 'Short overlap (about ' + ((on[0] && on[0][1].nwrfc && on[0][1].nwrfc.n) || '?') + ' forecasts a dam). Not yet live on the site.');
     if (off.length) count('F19', 'Dams where it is switched off (did not beat persistence)', off.length, 'dams', 'data/trendfc/params.json', off.join(', ') + '.');
-  } else add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest is on the data branch.');
+  }
+  // Schedule replayed with the trend model as its inflow forecast (data/schedule/trend-replay.json), against no forecast.
+  if (has('schedule/trend-replay.json')) {
+    const TR = readJ('schedule/trend-replay.json'), W = TR.windows || {}, a = W['2015-2026'], o = W['2023-2026 (out of sample)'];
+    const row = (k, lab, unit, better, w, wl, mult) => { const x = w && w[k]; if (!x) return; cur = { unit }; add('F19', 'Schedule with the simulated forecast (trend model): ' + lab + (wl ? ', ' + wl : ''), r(x.trend * (mult || 1), 3), r(x.noForecast * (mult || 1), 3), 'no inflow forecast', unit, better, 'backtest (simulated)', wl ? '2023–2026, out of sample' : 'WY2015–2026', 'data/schedule/trend-replay.json', 'USACE ' + fm(x.usace) + ', GEFS-driven schedule ' + fm(x.gefsModel) + '.'); };
+    const fm = (v) => (/share/.test(cur.unit) ? r(v * 100, 1) + ' %' : String(r(v, 1)));
+    let cur = {};
+    row('actionDays', 'flood action days', 'days', 'lower', a, null);
+    row('actionDays', 'flood action days', 'days', 'lower', o, 'out of sample');
+    row('damMinimumMet', 'dam minimum met', 'share of days', 'higher', a, null);
+    row('may15BelowRuleFt', 'ft below rule curve on 15 May', 'ft', 'lower', a, null);
+    row('daysOver1ftAboveFull', 'days > 1 ft over full', 'days', 'lower', a, null);
+  }
+  if (!has('trendfc/params.json')) add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest is on the data branch.');
 
   const dim = FEATURES.map((f, i) => ({ feature_id: f[0], feature: f[1], tab: f[2], url: f[2].charAt(0) === '?' ? SITE + f[2] : SITE + f[2], question: f[3], benefit_type: f[4], replaces: f[5], has_outcome_metric: M.some((m) => m.feature_id === f[0] && m.kind !== 'count' && m.kind !== 'upcoming'), sort_order: i + 1 }));
   return { dim, metrics: M, noise };
