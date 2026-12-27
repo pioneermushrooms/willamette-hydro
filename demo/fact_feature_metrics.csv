@@ -1,0 +1,53 @@
+feature_id,metric,value,baseline,baseline_label,unit,better,kind,period,evidence,note
+F01,Dams on the board,13,,,dams,context,count,current,data/glance.json,
+F01,River gauges on the board,11,,,gauges,context,count,current,data/glance.json,
+F01,Refresh interval,5,,,minutes,context,count,current,js/app.js,Full 7-day reload hourly.
+F01,Reading marked STALE after,3,,,hours,context,count,current,README.md (Status lights),"Red after 12 h. A failed feed keeps its last copy, which keeps ageing."
+F01,Lakes with a USGS lake-gage fallback,8,,,lakes,context,count,current,README.md (Data sources),Carries the pool when the USACE feed lags.
+F02,"Alerts per month at today's settings, all types and dams",31.2,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,"Low enough to read every one. GPR, DET, BCL and FOS are muted by choice."
+F02,Alerts per month: release,14.8,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,
+F02,Alerts per month: surge,3.7,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,
+F02,Alerts per month: gage,2.1,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,
+F02,Alerts per month: netFlip,6.3,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,
+F02,Alerts per month: diverge,4.3,,,alerts/month,context,backtest,2025-12-01 to 2026-12-01,data/alerts/backtest.json + config.json,
+F02,Pool target crossings warned ≥ 6 h ahead,0.443,0,no automatic alert today,share,higher,hindcast,2025-11-26 to 2026-11-25,replay of scripts/alerts-forecast-backtest.js,58 of 131 crossings.
+F02,Median warning lead before a crossing,25,0,noticed on the day,hours,higher,hindcast,2025-11-26 to 2026-11-25,replay of scripts/alerts-forecast-backtest.js,
+F02,Pool-forecast alerts that were false alarms,0.289,,,share,lower,hindcast,2025-11-26 to 2026-11-25,replay of scripts/alerts-forecast-backtest.js,A cost: about 3 in 10 alerts do not come true.
+F03,"BiOp minimum flow met, all dams, daily",0.929,0.848,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,replay (scripts/demo-daily.js),Simulated pools; 2024 BiOp applied to every year.
+F03,"Pool within 2 ft of governing target, daily",0.429,0.406,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,replay (scripts/demo-daily.js),"Mixed: worse at Dexter, Big Cliff, Cottage Grove, Dorena, Fern Ridge."
+F03,Albany mainstem minimum met,0.925,0.854,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
+F03,"Days at or above NWS action flow, 8 control points",289,177,USACE recorded,days,lower,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,"WORSE than USACE: no river forecast in the schedule. Perfect forecast: 96 (hindsight, not achievable)."
+F03,Deep-drawdown days held (Oct–Jan),1143,1043,USACE recorded,days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
+F03,Live: pool ended within band of the issued plan,0.821,,,share of dam-days,higher,live,2026-11-19 to 2026-12-25,data/schedule/scores.json,386 graded dam-days; short record.
+F04,Hours flagged above the published ramp limit in the record (2025),242,,,hours,context,record,2025,data/scorecards/2025.json,"Across 10 dams. Hours to look at with operators, not violations: USACE may have had reasons."
+F04,Lookout Point minimum met: schedule vs record,1,0.826,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
+F04,Foster minimum met: schedule vs record,0.838,0.606,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
+F04,Dams with live TDG (% saturation),2,,,dams,context,count,current,README.md,Dexter and Cougar tailwater.
+F05,Pool error 24 h ahead (13 dams),0.38,0.74,assume no change,ft (MAE),lower,hindcast,2025-11-26 to 2026-11-25,data/poolfc/skill.json,In storms: 1.33 vs 1.97 ft.
+F05,Pool error 72 h ahead (13 dams),1.22,2.01,assume no change,ft (MAE),lower,hindcast,2025-11-26 to 2026-11-25,data/poolfc/skill.json,In storms: 4.16 vs 5.87 ft.
+F05,"Wet-season inflow error, next 72 h",307,499,persistence (last 24 h),cfs (MAE),lower,hindcast,2025-11-26 to 2026-11-25,data/poolfc/skill.json,
+F06,Heavy-rain days (≥ 1 in) called 1 day ahead,0.76,,,share,higher,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,110 of 144 basin-days; 75 false alarms.
+F06,Heavy-rain days (≥ 1 in) called 2 days ahead,0.63,,,share,higher,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,90 of 144 basin-days; 48 false alarms.
+F06,"Daily basin rain error, 1 day ahead",0.07,,,in (MAE),lower,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,"Against ERA5 reanalysis, not rain gauges."
+F07,"NWRFC inflow forecast error, 24 h ahead",0.324,,,mean abs. % error,lower,live verification,2026-11-26 to 2026-12-26,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
+F07,"NWS river forecast error at control points, 24 h ahead",0.195,,,mean abs. % error,lower,live verification,2026-11-26 to 2026-12-26,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
+F08,Albany flow error 24 h after a release change,408,860,persistence,cfs (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,
+F08,"Flow error 24 h ahead, mean of 12 gauges",334,559,persistence,cfs (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,
+F08,"Travel-time error, Dexter → Jasper",0.25,,,hours (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,Observed travel 1.7 h.
+F09,"USACE computed inflow vs gauged inflow, correlation (median of 7 dams)",0.986,,,r,higher,record check,one year,data/inflowcheck/eval-2026.json,Range 0.931–0.994.
+F09,"Hours of negative computed inflow, worst dam (FRN)",0.299,,,share of hours,context,record check,one year,data/inflowcheck/eval-2026.json,Noise the board smooths and flags instead of showing as real.
+F10,"Published ratings, levels and rule curves saved for offline use",117,,,tables,context,count,current,data/ref/,
+F11,Years of per-dam scorecards,12,,,years,context,count,current,data/scorecards/index.json,
+F12,Dams comparable side by side,13,,,dams,context,count,current,js/views/compare.js,No outcome metric.
+F13,Water year 2027 basin index (% of normal),70,100,normal (WY1991–2020),% of normal,context,live,as of 2026-12-26,data/wetdry/latest.json,Verdict: dry.
+F14,Years of daily Willamette Falls counts on the site,27,,,years,context,count,current,data/fish/wff-YYYY.json,Annual totals go back further (data/fish/wf-annual.json).
+F15,Read-only tools the assistant can call,12,,,tools,context,count,current,mcp/tools.js,Same tools as the MCP server. No outcome metric.
+F16,Published data contracts (JSON Schema),6,,,contracts,context,count,current,api/v0/schemas,Checked by the test suite on every push.
+F17,Rogue dams on the same board,2,,,dams,context,count,current,data/rogue/glance.json,
+F17,Rogue gauges on the same board,10,,,gauges,context,count,current,data/rogue/glance.json,
+F18,"Automated workflows (data, alerts, tests)",18,,,workflows,context,count,current,.github/workflows/,
+F18,Automated test assertions in the suite,994,,,assertions,context,count,current,check.js,Run on every push and pull request.
+F19,"Rising-limb inflow error 6 h ahead, 7 dams, no rain forecast",216,362,persistence,cfs (MAE),lower,backtest (validated prototype),"test 2023–2026, wet season",data/trendfc/params.json,"Cautious bound: live, with a rain forecast, it sits between this and the perfect-rain figure."
+F19,"Same, with the rain that fell (perfect rain forecast)",205,362,persistence,cfs (MAE),lower,hindsight,"test 2023–2026, wet season",data/trendfc/params.json,"Upper bound, not achievable."
+F19,"Dams where it beat the NWRFC forecast as issued, 6 h ahead (of 7)",7,,,dams,context,backtest (validated prototype),Nov–Dec 2026 overlap,data/trendfc/params.json,Short overlap (about 192 forecasts a dam). Not yet live on the site.
+F19,Dams where it is switched off (did not beat persistence),3,,,dams,context,count,current,data/trendfc/params.json,"FAL, DET, GPR."
