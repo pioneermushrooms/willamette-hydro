@@ -44,6 +44,14 @@ function load() {
     parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; if (d.outflow && d.outflow[c]) u[o + k] = d.outflow[c][k]; } });
     all[c] = { q: TF.clean(q), p, out: u.some((v) => v != null) ? u : null };
   });
+  // USGS gauges above a pool (TF.GAUGES; data/usgs-hourly/up-<year>.json.gz in DIR, slots labelled by their start: +1)
+  const ups = fs.readdirSync(DIR).filter((f) => /^up-\d{4}\.json\.gz$/.test(f)).map((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, f)))));
+  Object.keys(TF.GAUGES).forEach((c) => {
+    if (!ups.length || !all[c]) return;
+    const G = TF.GAUGES[c], g = new Array(n).fill(null);
+    ups.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { let s = 0, ok = true; G.sites.forEach((si) => { const v = d.sites[si] && d.sites[si].q[k]; if (v == null) ok = false; else s += v; }); if (ok && o + k + 1 < n) g[o + k + 1] = s * G.basin / G.area; } });
+    all[c].gauge = g;
+  });
   return { t0, n, all };
 }
 // Truth: the W-h mean inflow ending at hour k (as the level the forecast starts from).
@@ -117,12 +125,13 @@ function main() {
     const { q, p } = all[code], pr = { win: W, set, cap: capOf(all[code].q), leads: {}, score: {} }, cap = pr.cap;
     const upOut = TF.UP[code] && all[TF.UP[code]] ? all[TF.UP[code]].out : null;   // upstream release: the record ahead stands in for the issued schedule
     if (upOut) pr.up = TF.UP[code];
+    if (all[code].gauge) pr.gauge = TF.GAUGES[code];
     // samples: every 3rd wet-season hour with features and truth
     TF.LEADS.forEach((L) => {
       const tr = { X: [], y: [] }, te = [];
       for (let i = 60; i + L < n; i += 3) {
         const t = t0 + i * HOUR; if (!wet(t)) continue;
-        const x = TF.featuresAt(q, p, i, L, W, cap, upOut), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
+        const x = TF.featuresAt(q, p, i, L, W, cap, upOut, all[code].gauge || null), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
         const dq = tq - x.q0;
         if (t < SPLIT) { tr.X.push(x.v); tr.y.push(dq); } else te.push({ t, x, truth: tq });
       }

@@ -4896,6 +4896,14 @@ console.log('trend forecast');
   const fu = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3, { upstream: { t: relT, v: relV } }), fn = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3);
   check(TF.UP.LOP === 'HCR' && fu && fn && fu.v[12] === fu.v[0] + 1000 && fn.v[12] === fn.v[0] && fu.v[3] === fu.v[0],
     'trend forecast: the upstream release (Hills Creek into Lookout Point) and its issued schedule feed the dam below; without it, no change is assumed — got ' + (fu && fu.v.join(',')));
+  // Gauge input (FAL: Winberry Creek, scaled 184 / 43.9 sq mi): gauge-implied inflow above the computed one pulls the line up; no gauge, no line.
+  const iG = TF.FEATS.findIndex((f) => f.id === 'gVsQ'), pG = JSON.parse(JSON.stringify(params));
+  TF.LEADS.forEach((L) => { const c = pG.projects.CGR.leads[L]; c.coef.fill(0); c.coef[iG + 1] = 0.5; delete c.ratioStorm; c.lim = [-1, 1]; });
+  pG.projects.FAL = Object.assign({}, pG.projects.CGR, { gauge: TF.GAUGES.FAL });
+  const gT = [], gV = []; for (let k = -60; k <= 0; k++) { gT.push(T0 + 60 * HR + k * HR); gV.push(1200 * 43.9 / 184 + 50 * 43.9 / 184); }   // implies 1,250 cfs
+  const fg = TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3, { gauge: { t: gT, v: gV } });
+  check(TF.GAUGES.FAL.sites[0] === '14150800' && fg && Math.abs(fg.v[6] - (1200 + 0.5 * 50)) <= 1 && TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3) === null,
+    'trend forecast: a measured USGS gauge above the pool (Fall Creek: Winberry Creek, scaled to the basin) feeds the forecast; without it no line — got ' + (fg && fg.v[6]));
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');

@@ -8,7 +8,8 @@
  *       params: data/trendfc/params.json (scripts/trendfc-fit.js); inflow: { t, v } computed inflow readings (≥ 48 h);
  *       rain: { t[] (hour end, ms), p[] (in, basin mean) } covering 48 h back and the forecast ahead (js/weather.js).
  *       opts.upstream: { t, v } the upstream dam's release (UP[code]: LOP <- HCR …), 60 h back plus its issued schedule
- *       ahead; without it the upstream terms read 'no change'.
+ *       ahead; without it the upstream terms read 'no change'. opts.gauge: { t, v } the summed flow of the USGS gauges in
+ *       params.projects[code].gauge.sites (FAL: Winberry Creek), ≥ 12 h back; required where the fit used them.
  *   pool(rating, pool0, outCfs, fc) -> { t[], v[], lo[], hi[] } ft: the same mass balance as poolfc (release held).
  *
  * Model (per dam and lead L, fitted on the 2014– hourly history; Q = 3-h mean inflow, as computed inflow is noisy hour to
@@ -29,6 +30,9 @@
   var HOUR = 3600e3;
   var CODES = ['HCR', 'LOP', 'FAL', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'GPR', 'DEX', 'BCL', 'FOS'];
   var UP = { LOP: 'HCR', DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };   // the dam whose release flows into each of these
+  // Measured USGS inflow gauges above a pool (sum × basin area / gauged area): a steadier view of the inflow than
+  // USACE's computed series. Fall Creek: Winberry Creek near Lowell (Fall Creek near Lowell has no data since 2014).
+  var GAUGES = { FAL: { sites: ['14150800'], area: 43.9, basin: 184 } };
   var LEADS = [3, 6, 9, 12, 18, 24];
   var BINS = [[0, 3], [3, 6], [6, 12], [12, 24], [24, 48]];
   var FLOOR = 100;   // cfs: the scale of the relative change never below this (computed inflow can be ≤ 0)
@@ -37,6 +41,7 @@
   BINS.forEach(function (b) { FEATS.push({ id: 'rainW' + b[0] + '_' + b[1], kind: 'past' }); });
   FEATS.push({ id: 'fcRain', kind: 'future' }, { id: 'fcRainW', kind: 'future' });
   FEATS.push({ id: 'upPast', kind: 'past' }, { id: 'upFuture', kind: 'future' });   // the upstream schedule counts as a forecast
+  FEATS.push({ id: 'gVsQ', kind: 'past' }, { id: 'gSlope', kind: 'past' }, { id: 'gSlopePrev', kind: 'past' });   // gauge-implied inflow − computed; its 3-h slopes
 
   // Spikes in USACE's computed inflow (glitches of ±100,000 cfs in some years) -> null: a value further than
   // max(2,000 cfs, 2 × |median|) from the median of its neighbours within 3 h. Returns a copy.
@@ -60,7 +65,7 @@
    * Features at hour index i for lead L from hourly inflow q[] and rain p[] (slot k = the hour ending at k; p beyond i
    * is the forecast). -> { v[] (FEATS order), q0, rising } | null when data are missing.
    */
-  function featuresAt(q, p, i, L, win, cap, u) {
+  function featuresAt(q, p, i, L, win, cap, u, g) {
     var W = win || 3;
     if (i < 48 || q[i] == null) return null;
     var qs = meanW(q, i, W), q3 = meanW(q, i - W, W), q6 = meanW(q, i - 2 * W, W);
@@ -82,6 +87,9 @@
     var up0 = u ? meanW(u, i, 3) : null, up6 = u ? meanW(u, i - 6, 3) : null, uf = 0;
     if (up0 != null) { var last = up0, su = 0; for (var e = i + 1; e <= i + L; e++) { if (u[e] != null) last = u[e]; if (e > i + L - 6) su += last; } uf = su / Math.min(6, L) - up0; }
     v.push(up0 != null && up6 != null ? up0 - up6 : 0, uf);
+    // Gauge-implied inflow g[] (scaled, same slots): its departure from the computed inflow and its slopes (0 without).
+    var g0 = g ? meanW(g, i, 3) : null, g3 = g ? meanW(g, i - 3, 3) : null, g6 = g ? meanW(g, i - 6, 3) : null;
+    if (g0 != null && g3 != null && g6 != null) v.push(g0 - q0, g0 - g3, g3 - g6); else v.push(0, 0, 0);
     var r12 = sum(p, i - 11, i);
     // rising limb (the same for every W): rain ≥ 0.25 in over 12 h and the 3-h mean rising faster than 3 h before
     var a3 = meanW(q, i - 3, 3), b3 = meanW(q, i - 6, 3);
@@ -125,12 +133,16 @@
     // opts.upstream { t, v }: the upstream dam's release record and its issued schedule ahead (LOP: Hills Creek)
     var us = opts && opts.upstream, u = null;
     if (us && us.t && us.t.length) { u = hourlyMeans(us, from, from + (n - 1) * HOUR); }
+    // opts.gauge { t, v }: the summed flow of params.projects[code].gauge.sites (USGS), scaled here to the basin
+    var gs = opts && opts.gauge, gg = null, gp = pp.gauge;
+    if (gp && gs && gs.t && gs.t.length) gg = hourlyMeans(gs, from, hEnd).map(function (x) { return x == null ? null : x * gp.basin / gp.area; });
+    if (gp && !gg) return null;   // fitted with the gauge: no line without it
     var ids = FEATS.map(function (f) { return f.id; }), idx = (params.feats || ids).map(function (id) { return ids.indexOf(id); });
     if (idx.indexOf(-1) >= 0) return null;
     var pts = [{ L: 0, v: null, lo: null, hi: null }];
     var q0 = null;
     for (var a = 0; a < LEADS.length && LEADS[a] <= pp.horizon; a++) {
-      var L = LEADS[a], c = pp.leads[L], x = featuresAt(q, p, i, L, pp.win, pp.cap, u);
+      var L = LEADS[a], c = pp.leads[L], x = featuresAt(q, p, i, L, pp.win, pp.cap, u, gg);
       if (!c || !x || c.coef.length !== idx.length + 1) return null;
       q0 = x.q0;
       var dq = c.coef[0]; for (var j = 0; j < idx.length; j++) dq += c.coef[j + 1] * x.v[idx[j]];
@@ -170,7 +182,7 @@
     });
     return res;
   }
-  var api = { CODES: CODES, UP: UP, LEADS: LEADS, FEATS: FEATS, FLOOR: FLOOR, featuresAt: featuresAt, clean: clean, meanW: meanW, limits: limits, clamp: clamp, hourlyMeans: hourlyMeans, forecast: forecast, pool: pool };
+  var api = { CODES: CODES, UP: UP, GAUGES: GAUGES, LEADS: LEADS, FEATS: FEATS, FLOOR: FLOOR, featuresAt: featuresAt, clean: clean, meanW: meanW, limits: limits, clamp: clamp, hourlyMeans: hourlyMeans, forecast: forecast, pool: pool };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.HYDRO = root.HYDRO || {}; root.HYDRO.trendfc = api; }
 })(typeof self !== 'undefined' ? self : this);
