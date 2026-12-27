@@ -4868,10 +4868,11 @@ console.log('power bi demo');
     names.every((n) => dax.indexOf('\n' + n + ' =\n') >= 0),
   'demo: 43 named, documented measures; every [reference] is a measure or a column of the table it names; all in measures.dax');
   const URL = 'https://pioneermushrooms.github.io/willamette-hydro/data/demo/';
-  check(tabs.every((t) => pq.indexOf('// ===== ' + t + ' =====\nlet\n    Source = Csv.Document(Web.Contents("' + URL + t + '.csv")') >= 0) &&
+  check(pq.indexOf('// BaseUrl\n"' + URL + '" meta [IsParameterQuery=true') === 0 && (pq.match(/^\/\/ /gm) || []).length === tabs.length + 1 &&
+    tabs.every((t) => pq.indexOf('\n// ' + t + '\nlet\n    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "' + t + '.csv"])') >= 0) &&
     /^createOrReplace\n/.test(tv) && !/^\s*\/\/\//m.test(tv) && tv.indexOf('expression BaseUrl = "' + URL + '"') >= 0 && tabs.every((t) => tv.indexOf('\n\ttable ' + t + '\n') >= 0 && tv.indexOf('[RelativePath = "' + t + '.csv"]') >= 0) &&
     names.every((n) => tv.indexOf("measure '" + n.replace(/'/g, "''") + "' =") >= 0 || tv.indexOf('measure ' + n + ' =') >= 0) && (tv.match(/\n\trelationship /g) || []).length === 20,
-  'demo: power-query.m has one web query per table; the TMDL-view script creates the BaseUrl parameter, every table (RelativePath, refreshable in the service), every measure and the 20 relationships, with no /// lines');
+  'demo: power-query.m = the BaseUrl parameter + one web query per table, each headed by its name only (pastable in one go); the TMDL-view script creates the BaseUrl parameter, every table (RelativePath, refreshable in the service), every measure and the 20 relationships, with no /// lines');
   check(DX.SOURCES.every((s) => s[3]) && DX.SOURCES.filter((s) => s[2] === 'hindsight').every((s) => /not achievable/.test(s[3])) && DX.METRICS.every((m) => m[5] && m[6]), 'demo: every source has an honesty label (hindsight = not achievable) and every metric names its evidence and period');
   const wf = rd(path.join(__dirname, '.github', 'workflows', 'demo-export.yml')), pg = rd(path.join(__dirname, '.github', 'workflows', 'pages.yml'));
   check(/name: Power BI demo data/.test(wf) && /commit-data\.sh "demo: Power BI tables" data\/demo/.test(wf) && /--replay/.test(wf) && /cron:/.test(wf) && /- 'Power BI demo data'/.test(pg), 'demo: weekly workflow commits data/demo to the data branch (monthly with the daily replay); Pages redeploys after it');
@@ -4887,8 +4888,8 @@ console.log('power bi demo');
       for (let i = 1; i < lines.length; i += step) { const cells = lines[i].match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '')); want.forEach((c, k) => { const v = cells[k], ty = DX.TABLES[t][c]; if (v === '' || v == null) return;
         if ((ty === 'num' && !/^-?\d+(\.\d+)?(e-?\d+)?$/.test(v)) || (ty === 'int' && !/^-?\d+$/.test(v)) || (ty === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v))) bad.push(t + '.' + c + '=' + v); }); } });
     const S = JSON.parse(rd(path.join(ddir, 'summary.json'))), fm = rd(path.join(ddir, 'fact_feature_metrics.csv'));
-    check(!bad.length && S.trendForecast === 'upcoming' && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
-      'demo: every published CSV matches its header and Power Query types (sampled); every feature has evidence or counts; the flood con is in the feature table' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
+    check(!bad.length && S.trendForecast === (fs.existsSync(path.join(__dirname, 'data', 'trendfc', 'params.json')) ? 'validated prototype, not yet live' : 'upcoming') && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
+      'demo: every published CSV matches its header and Power Query types (sampled); every feature has evidence or counts; the flood con is in the feature table; the trend forecast counts only once its backtest is on the data branch' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
     const O = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'))).windows['WY2015-2026'], rows = DX.scorecardRows();
     const v = (loc, m, s) => (rows.filter((x) => x.window === 'WY2015-2026' && x.location_id === loc && x.metric_id === m && x.source_id === s)[0] || {}).value;
     check(v('LOP', 'min_flow_met', 'engine_operable') === O.dams.LOP.minimumMet.gefs && v('ALBANY_MAIN', 'mainstem_min_met', 'engine_operable') === O.basin.albanyMinimumMet.gefs &&

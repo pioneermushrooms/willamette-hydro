@@ -36,54 +36,28 @@ Five report pages:
 
 Power BI Desktop runs on Windows only. On a Mac, use the one-page summary linked above, or a Windows PC or VM.
 
-## 2. Load the data: choose ONE of the two ways
-
-### Way A, one paste: the TMDL view (fastest)
-This creates every table, relationship and measure in one go.
-1. Open `model-tmdl-view.tmdl` in a browser:
-   https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/demo/powerbi/model-tmdl-view.tmdl
-   (until the branch is merged: replace `main` with `claude/demo-poc`). Press **Ctrl+A**, then **Ctrl+C**.
-2. In Power BI Desktop, look at the narrow bar of icons on the far left. Click the icon whose tooltip says **TMDL view**.
-   If there is no such icon: **File → Options and settings → Options → Preview features**, tick **TMDL view**,
-   click **OK**, then close and restart Power BI Desktop.
-3. Click inside the big empty editor and press **Ctrl+V**.
-4. Click **Apply**, the button above the editor. Wait until it reports success.
-5. Go back to the report: click the top icon on the left bar (**Report view**). On the **Home** ribbon, click **Refresh**.
-   The first load takes about a minute, because two of the tables have about 110,000 rows each.
-6. If Power BI asks how to connect to `pioneermushrooms.github.io`: choose **Anonymous**, then **Connect**. If it asks
-   about privacy levels: choose **Public** and click **Save**.
-7. Check: in the **Data** pane on the right you should see 14 tables, from `dim_date` to `fact_alert_noise`.
-   Several tables carry measures, shown with a calculator icon (for example `fact_pool_target_daily`).
-   Now skip to **step 5 (build the pages)**.
-
-> **Honest status of Way A.** The script was generated and checked for structure, but it could not be opened in Power BI
-> Desktop where it was built (no Windows there). If **Apply** shows an error, note the line number it gives, choose
-> **Way B**, and tell the project so the script can be fixed. Way B is the safe path.
-
-### Way B, click by click (works in every version)
-You load each of the 14 tables with a ready-made query, then add the relationships and measures by hand.
-
-**B1. Load the tables.**
-1. Open `power-query.m` in a browser:
+## 2. Load the data: one paste (Power Query)
+1. Open the loader file in a browser:
    https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/demo/powerbi/power-query.m
-   (until the branch is merged: replace `main` with `claude/demo-poc`).
+   (until the branch is merged: replace `main` with `claude/demo-poc`). Press **Ctrl+A**, then **Ctrl+C**.
 2. In Power BI Desktop: **Home → Transform data**. The Power Query Editor window opens.
-3. Do the following for each of the 14 blocks in the file. Each block starts with a header line such as `// ===== dim_date =====`.
-   1. In the Power Query Editor: **Home → New Source → Blank Query**.
-   2. **Home → Advanced Editor**. Select everything in the box (Ctrl+A) and delete it.
-   3. Copy one block from the file, from `let` down to the last line `Typed`, and paste it into the Advanced Editor.
-   4. Click **Done**. A preview of the table appears.
-   5. In the **Query Settings** pane on the right, under **Name**, replace `Query1` with the table name from the
-      header, exactly as written (for example `dim_date`). Press Enter.
-   6. If Power BI asks how to connect: choose **Anonymous → Connect**. For privacy levels: **Public → Save**.
-4. When all 14 are in the list on the left, click **Home → Close & Apply**. Loading takes about a minute.
+3. Click once in the empty **Queries** pane on the left of that window, then press **Ctrl+V**.
+4. You should now see 15 queries on the left: `BaseUrl`, then `dim_date` … `fact_alert_noise`.
+   Each `//` line in the file names the query below it.
+5. If Power BI asks how to connect to `pioneermushrooms.github.io`: choose **Anonymous**, then **Connect**.
+   If it asks about privacy levels: choose **Public** and click **Save**.
+6. Click **Home → Close & Apply**. Loading takes about a minute: two tables have about 110,000 rows each.
+7. Check: the **Data** pane on the right lists the 14 tables.
 
-Faster alternative for B1, if you prefer menus to pasting:
-- In Power BI Desktop: **Home → Get data → Web**. Choose **Basic**, paste one URL from the table below, and click **OK**.
-- In the preview, click **Transform Data**. Check that the `date` column shows a calendar icon; if not, click its type
-  icon and choose **Date**. Rename the query to the file name without `.csv`.
-- Click **Close & Apply** and repeat for each URL.
-- This route guesses the column types, so `power-query.m` is the more reliable one.
+> **If step 4 gives one query called `Query1` with an error instead of 15 queries:** this paste-all trick works in current
+> Power BI Desktop, but it could not be tried where this guide was written. Delete `Query1` and load block by block:
+> - For each block of the file (it starts with a `// name` line): **Home → New Source → Blank Query**.
+> - **Home → Advanced Editor**, select all, paste the block (without its `//` line), click **Done**.
+> - In **Query Settings → Name** (right pane), type the name from the `//` line.
+> - Do the `BaseUrl` block first.
+>
+> Another route is **Home → Get data → Web** with each URL from the table below. It guesses the column types, so check
+> that `date` columns show a calendar icon.
 
 | Table | URL |
 |---|---|
@@ -102,7 +76,21 @@ Faster alternative for B1, if you prefer menus to pasting:
 | fact_pool_crossings | https://pioneermushrooms.github.io/willamette-hydro/data/demo/fact_pool_crossings.csv |
 | fact_alert_noise | https://pioneermushrooms.github.io/willamette-hydro/data/demo/fact_alert_noise.csv |
 
-**B2. Relationships.**
+Column meanings: `dictionary.csv` in the same folder as this guide.
+
+### Experimental shortcut: tables, relationships and measures in one step (TMDL view)
+`model-tmdl-view.tmdl` creates everything: steps 2, 3 and 4 at once. It is **experimental**. It was generated and
+checked for structure, but not opened in Power BI Desktop. To try it, on a new blank report:
+1. Copy https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/demo/powerbi/model-tmdl-view.tmdl (Ctrl+A, Ctrl+C).
+2. Click the **TMDL view** icon on the far-left bar. If it is not there: **File → Options and settings → Options →
+   Preview features → TMDL view**, then restart.
+3. Paste into the editor and click **Apply**.
+4. Go back to **Report view** and click **Home → Refresh**.
+
+If **Apply** reports an error, close the file without saving, start a blank report, and use the steps in this guide instead.
+
+## 3. Relationships
+
 1. Click the **Model view** icon on the left bar (it looks like three connected boxes).
 2. Power BI may already have drawn some lines between tables. Click each line and check that it matches the list
    below. Delete (select it, press **Delete**) any line that joins two `fact_` tables.
@@ -121,7 +109,7 @@ That makes 20 lines in all.
 4. Select the `dim_date` table → **Table tools → Mark as date table** → choose `date` → **OK**.
 5. In the Data pane, select the column `dim_date[month_name]` → **Column tools → Sort by column → month**.
 
-**B3. Measures.**
+## 4. Measures
 1. Open `measures.dax`:
    https://raw.githubusercontent.com/pioneermushrooms/willamette-hydro/main/demo/powerbi/measures.dax
 2. Each measure starts with a comment line like
@@ -133,24 +121,24 @@ That makes 20 lines in all.
    4. Press **Enter**.
    5. With the measure selected, set the format on the **Measure tools** ribbon: % for `0.0%`, or the number of decimals.
 3. Add a measure before any measure that uses it, so keep the order of the file.
-4. You only need the measures used on the pages you build. Step 5 names them.
+4. You only need the measures used on the pages you build. Step 7 names them.
 
-## 3. Check the numbers (2 minutes)
-Make a **Card** visual (step 5 shows how) for each of these and compare with the one-page summary:
+## 5. Check the numbers (2 minutes)
+Make a **Card** visual (step 7 shows how) for each of these and compare with the one-page summary:
 - `% Min Flow Met (Schedule)`: about 92.9 %. `% Min Flow Met (USACE)`: about 84.8 %.
 - `Flood Action Days (Schedule)`: 289. `Flood Action Days (USACE)`: 177.
 - `Alerts per Month (Today's Settings)`: about 31.
 
 The values move a little when the data is refreshed weekly.
 
-## 4. Colours and labels (once)
+## 6. Colours and labels (once)
 - **View → Themes**: pick any light theme.
 - Throughout, use **gray for USACE** and **blue for the schedule**. To set a series colour: select the visual →
   **Format** (paintbrush) → **Columns** (or **Bars**) → **Colors** → pick each series.
 - Put `dim_source[honesty_label]` in each visual's **Tooltips** well, so that hovering shows "Prototype · simulated"
   or "Hindsight · upper bound, not achievable".
 
-## 5. Build the pages
+## 7. Build the pages
 How to add a visual: click an empty spot on the canvas, click the visual's icon in the **Visualizations** pane, then
 drag fields from the **Data** pane into its wells (Columns, Rows, Values, …). Rename a page by double-clicking its
 tab at the bottom. Add a page with the **+** next to the tabs.
@@ -209,11 +197,11 @@ tab at the bottom. Add a page with the **+** next to the tabs.
 
 Save with **File → Save as**, for example as `Willamette demo.pbix`.
 
-## 6. Keep it up to date
+## 8. Keep it up to date
 - The tables at the URLs above are rebuilt every Monday. The 12-year daily replay is redone on the 2nd of each month.
 - In Desktop, click **Home → Refresh** to pull the latest numbers.
 
-## 7. Optional: publish, with automatic refresh
+## 9. Optional: publish, with automatic refresh
 1. **Home → Publish**. Sign in with a work account that has Power BI (a free account can publish to My workspace).
    Choose a workspace and click **Select**. When it finishes, click **Open '…pbix' in Power BI**.
 2. In the Power BI web service (app.powerbi.com): open the workspace. Find the **semantic model** with the same name
@@ -280,5 +268,5 @@ Shares are fractions (0.925 = 92.5 %). Flags are 1 / 0. Times are Pacific standa
   tables exist at the URLs.
 - `measures.js` is the single source of the measures: `measures.dax`, `model-tmdl-view.tmdl` and `tmdl/` are generated from it.
 - `tmdl/WillametteDemo.SemanticModel/` is the same model as a semantic-model folder, for Tabular Editor
-  (**File → Open → From folder**) or a Power BI Project (`.pbip`). It is untested, like Way A. No PBIR report pages are
+  (**File → Open → From folder**) or a Power BI Project (`.pbip`). It is experimental, like the TMDL-view script. No PBIR report pages are
   generated: they cannot be checked without Power BI Desktop.

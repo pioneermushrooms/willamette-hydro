@@ -79,6 +79,8 @@ const SOURCES = [
   ['nwrfc', 'NWRFC inflow forecast', 'external', 'External forecast (verification)', 'NOAA Northwest River Forecast Center reservoir-inflow forecast, archived by this project.'],
   ['nwps', 'NWS river forecast (NWPS)', 'external', 'External forecast (verification)', 'National Water Prediction Service river-flow forecast at the control points, archived by this project.'],
   ['openmeteo', 'Weather-model rain (Open-Meteo)', 'external', 'External forecast (verification)', 'Median of six weather models, basin rain.'],
+  ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · not yet live', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
+  ['fc_trendfc_perfect', 'Trend forecast with the rain that fell', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same model given the rain that actually fell in the coming hours (a perfect rain forecast).'],
   ['alert_poolfc', 'Pool-forecast alert', 'alert', 'Prototype · hindcast', 'Phone alert when the pool forecast crosses the governing target within 36 h (band confidence).']
 ];
 
@@ -196,6 +198,16 @@ function forecastRows() {
         rows.push({ forecast_of: 'Reservoir inflow, next 72 h mean (cfs)', location_id: c, lead_h: 72, conditions: seas, source_id: 'fc_pool_model', n: m.n, mae: m.model, window: win });
         rows.push({ forecast_of: 'Reservoir inflow, next 72 h mean (cfs)', location_id: c, lead_h: 72, conditions: seas, source_id: 'fc_persistence', n: m.n, mae: m.persistence, window: win }); });
     });
+  }
+  // Trend forecast backtest (scripts/trendfc-fit.js -> data/trendfc/params.json): test years 2023– (fitted 2014–2022),
+  // wet season; 3-h mean inflow; only the dams and leads where it is switched on (lead <= horizon).
+  if (has('trendfc/params.json')) {
+    const T = readJ('trendfc/params.json'), win = 'test ' + T.split.slice(0, 4) + '–' + T.period[1].slice(0, 4) + ', wet season';
+    Object.keys(T.projects).forEach((c) => { const p = T.projects[c];
+      Object.keys(p.score || {}).forEach((l) => { if (+l > (p.horizon || 0)) return; const sc = p.score[l];
+        [['all', sc.all], ['rising limb', sc.rising]].forEach(([cond, x]) => { if (!x) return;
+          [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
+        const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
   }
   if (has('fcst-log/verify.json')) {
     const V = readJ('fcst-log/verify.json'), win = V.window.from.slice(0, 10) + ' to ' + V.window.to.slice(0, 10);
@@ -388,19 +400,38 @@ function writeTmdl() {
   console.log('  tmdl/ + model-tmdl-view.tmdl  ' + Object.keys(TABLES).length + ' tables, ' + RELS.length + ' relationships');
 }
 
-// Power Query M, one query per table (Blank query > Advanced Editor > paste > rename to the table name).
+// Power Query M: the BaseUrl parameter and one query per table, each headed by a '// <name>' line, so that the whole file
+// can be pasted into the Queries pane in one go (the query names come from those lines) or block by block. No other
+// comment lines: they would become query names. Guide: demo/powerbi/README.md.
+const TABLE_DOC = {
+  dim_date: 'Calendar 2014-10-01 to 2026-12-31: water year, operating season, storage-year designation',
+  dim_location: '13 dams, 8 NWS flood control points, Salem / Albany mainstem gauges',
+  dim_source: 'Who produced a number, with its honesty label',
+  dim_metric: 'Scorecard metrics: unit, better direction, evidence file, period, caveat',
+  dim_feature: 'Dashboard features: the question each answers, what it replaces, link',
+  fact_feature_metrics: 'Evidence per feature: value vs baseline, kind (live / backtest / hindcast / count), period, file',
+  fact_scorecard: '12-year schedule aggregates per dam / point / gauge, metric and source',
+  fact_pool_target_daily: 'Daily pool vs governing target per dam, USACE vs schedule, WY2015-2026',
+  fact_schedule_daily: 'Daily release vs BiOp minimum per dam, USACE vs schedule, WY2015-2026',
+  fact_flood_days_yearly: 'Days above NWS action / minor-flood flow per control point and year',
+  fact_forecast_skill: 'Forecast error by lead time and conditions: ours vs baselines, external forecasts',
+  fact_alert_events: 'Each pool-forecast alert in the hindcast year: confirmed, lead time',
+  fact_pool_crossings: 'Each recorded pool crossing of its target: warned, lead time',
+  fact_alert_noise: 'Alerts a month per dam, type and threshold; current_setting = today'
+};
 function writePowerQuery() {
-  const L = ['// Willamette Hydro demo: Power Query (M), one query per table. Generated by scripts/demo-export.js.',
-    '// For each block: Home > Transform data > New Source > Blank Query > Advanced Editor > select all > paste the block',
-    '// (from "let" to the final "Typed") > Done > rename the query (right pane, Name) to the table name in the header.', ''];
-  Object.keys(TABLES).forEach((t) => { L.push('// ===== ' + t + ' =====', ...mQuery(t, 'Web.Contents("' + BASE_URL + t + '.csv")'), ''); });
+  const L = ['// BaseUrl', '"' + BASE_URL + '" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]', ''];
+  Object.keys(TABLES).forEach((t) => { L.push('// ' + t, ...mQuery(t, 'Web.Contents(BaseUrl, [RelativePath = "' + t + '.csv"])'), ''); });
   fs.writeFileSync(path.join(STATIC, 'power-query.m'), L.join('\n'));
-  console.log('  power-query.m  ' + Object.keys(TABLES).length + ' queries');
+  const D = ['table,column,type,table_description'];
+  Object.keys(TABLES).forEach((t) => Object.keys(TABLES[t]).forEach((c) => D.push([t, c, { date: 'date', int: 'whole number', num: 'decimal number', text: 'text' }[TABLES[t][c]], TABLE_DOC[t]].map(csvCell).join(','))));
+  fs.writeFileSync(path.join(STATIC, 'dictionary.csv'), D.join('\n') + '\n');
+  console.log('  power-query.m  ' + Object.keys(TABLES).length + ' queries + BaseUrl; dictionary.csv');
 }
 
 // ---- Summary for the one-pager -------------------------------------------------------------------------------------
 function summarize(sc, daily, fc, al) {
-  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: 'upcoming' };
+  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: has('trendfc/params.json') ? 'validated prototype, not yet live' : 'upcoming' };
   const pick = (w, loc, m, s) => { const x = sc.filter((o) => o.window === w && o.location_id === loc && o.metric_id === m && o.source_id === s)[0]; return x ? x.value : null; };
   const W = 'WY2015-2026', SRC = ['usace', 'engine_operable', 'hindsight'];
   const dams = DAMS.map((d) => d[0]);

@@ -33,7 +33,7 @@ const FEATURES = [
   ['F16', 'Data contracts / API, phone widget and PWA', '#/install', 'Can other tools, phones and home screens use the same live numbers?', 'reach', 'Copying numbers into other tools.'],
   ['F17', 'Rogue basin', '?basin=rogue', 'Does the same board work for another basin?', 'reach', '—'],
   ['F18', 'Reliability', '#/sources', 'Does the board keep working and stay honest when an agency feed lags or fails?', 'risk caught earlier', 'Silent stale numbers.'],
-  ['F19', 'Rain-driven trend forecast', '#/overview', 'Upcoming: pool trend driven by forecast rain.', 'upcoming', 'Not counted: its backtest has not landed.']
+  ['F19', 'Rain-driven trend forecast', '#/overview', 'How fast will inflow rise in the next 3–24 h of a storm, from the recent trend and the rain already fallen?', 'risk caught earlier', 'Waiting for the next NWRFC issue, or extrapolating the rise by eye.']
 ];
 
 function features(ctx) {
@@ -155,8 +155,17 @@ function features(ctx) {
   // F18 Reliability
   const wf = path.join(ROOT, '.github', 'workflows'); if (fs.existsSync(wf)) count('F18', 'Automated workflows (data, alerts, tests)', fs.readdirSync(wf).filter((f) => /\.ya?ml$/.test(f)).length, 'workflows', '.github/workflows/');
   try { const ck = fs.readFileSync(path.join(ROOT, 'check.js'), 'utf8'); count('F18', 'Automated test assertions in the suite', (ck.match(/\bcheck\(/g) || []).length, 'assertions', 'check.js', 'Run on every push and pull request.'); } catch (e) { /* none */ }
-  // F19 Upcoming
-  add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest lands.');
+  // F19 Trend forecast: validated prototype once data/trendfc/params.json exists (scripts/trendfc-fit.js), else upcoming.
+  if (has('trendfc/params.json')) {
+    const T = readJ('trendfc/params.json'), per = 'test ' + T.split.slice(0, 4) + '–' + T.period[1].slice(0, 4) + ', wet season', on = [], off = [];
+    Object.keys(T.projects).forEach((c) => { const p = T.projects[c], x = p.score && p.score['6']; if ((p.horizon || 0) >= 6 && x) on.push([c, x]); else off.push(c); });
+    const w = (k, f) => { let n = 0, s = 0; on.forEach(([, x]) => { const y = x[k]; if (y && y.n && y[f] != null) { n += y.n; s += y[f] * y.n; } }); return n ? r(s / n, 0) : null; };
+    add('F19', 'Rising-limb inflow error 6 h ahead, ' + on.length + ' dams, no rain forecast', w('rising', 'fullNoFc'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'backtest (validated prototype)', per, 'data/trendfc/params.json', 'Cautious bound: live, with a rain forecast, it sits between this and the perfect-rain figure.');
+    add('F19', 'Same, with the rain that fell (perfect rain forecast)', w('rising', 'full'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'hindsight', per, 'data/trendfc/params.json', 'Upper bound, not achievable.');
+    const beat = on.filter(([, x]) => x.nwrfc && x.nwrfc.n && x.nwrfc.fullNoFc < x.nwrfc.nwrfc).length;
+    add('F19', 'Dams where it beat the NWRFC forecast as issued, 6 h ahead (of ' + on.length + ')', beat, null, null, 'dams', 'context', 'backtest (validated prototype)', 'Nov–Dec 2026 overlap', 'data/trendfc/params.json', 'Short overlap (about ' + ((on[0] && on[0][1].nwrfc && on[0][1].nwrfc.n) || '?') + ' forecasts a dam). Not yet live: the branch is unmerged.');
+    if (off.length) count('F19', 'Dams where it is switched off (did not beat persistence)', off.length, 'dams', 'data/trendfc/params.json', off.join(', ') + '.');
+  } else add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest is on the data branch.');
 
   const dim = FEATURES.map((f, i) => ({ feature_id: f[0], feature: f[1], tab: f[2], url: f[2].charAt(0) === '?' ? SITE + f[2] : SITE + f[2], question: f[3], benefit_type: f[4], replaces: f[5], has_outcome_metric: M.some((m) => m.feature_id === f[0] && m.kind !== 'count' && m.kind !== 'upcoming'), sort_order: i + 1 }));
   return { dim, metrics: M, noise };
