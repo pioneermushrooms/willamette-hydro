@@ -188,7 +188,7 @@ function trendData() {
   } catch (e) { TREND.params = null; }
   return TREND;
 }
-function trendSeries(c, t0, inflowRec) {
+function trendSeries(c, t0, inflowRec, only) {
   const TF = require('../js/trendfc.js'), T = trendData();
   if (!T.params) return null;
   const inflow = { t: [], v: [] }, rain = { t: [], p: [] };
@@ -202,10 +202,21 @@ function trendSeries(c, t0, inflowRec) {
   }
   const f = TF.forecast(T.params, c, inflow, rain, t0);
   if (!f) return null;
+  if (only) return { t: f.t.slice(), v: f.v.slice(), src: 'trend' };   // the trend line alone, to its horizon
   const base = C.inflowBase(inflowRec, t0), vH = f.v[f.v.length - 1], tH = f.t[f.t.length - 1], t = f.t.slice(), v = f.v.slice();
   const recede = base != null && vH > 2 * base;
   for (let h = 1; tH + h * HOUR <= t0 + 168 * HOUR; h++) { t.push(tH + h * HOUR); v.push(recede ? base + (vH - base) * Math.exp(-(h + 0.5) / 120) : vH); }
   return { t, v, src: 'trend' };
+}
+// Blend (opts.fcHist 'trendgefs'): the trend line to its horizon, then the GEFS-rain inflow model, joined over 12 h
+// (linear from the trend's last value to the model). Either alone where the other is missing.
+function blendSeries(tr, gf) {
+  if (!tr) return gf;
+  if (!gf || !gf.t || gf.t.length < 2) return tr;
+  const tH = tr.t[tr.t.length - 1], vH = tr.v[tr.v.length - 1], t = tr.t.slice(), v = tr.v.slice(), J = 12 * HOUR;
+  const g = (x) => { if (x <= gf.t[0]) return gf.v[0]; for (let i = 1; i < gf.t.length; i++) if (gf.t[i] >= x) return gf.v[i - 1] + (gf.v[i] - gf.v[i - 1]) * (x - gf.t[i - 1]) / (gf.t[i] - gf.t[i - 1]); return gf.v[gf.v.length - 1]; };
+  for (let x = tH + HOUR; x <= gf.t[gf.t.length - 1]; x += HOUR) { const w = Math.min(1, (x - tH) / J); t.push(x); v.push((1 - w) * vH + w * g(x)); }
+  return { t, v, src: 'trend+gefs' };
 }
 // NWM medium-range series (reservoir inflow by project code, or control-point flow by USGS site) as issued for local day L.
 function nwmSeries(key, t0) {
@@ -276,8 +287,9 @@ function replay(inputs, opts) {
       // opts.fcHist 'gefs' | 'nwm' | 'both' (GEFS-driven inflow, NWM control points): inflow forecasts as issued (no hindsight) — our inflow model on that day's GEFS rain, or
       // NWM's reservoir inflow; storage projects only.
       let fcH = null;
-      if ((opts.fcHist === 'gefs' || opts.fcHist === 'both') && !EN.FEEDS[c]) { const rn = gefsRain(c, t0); const sk = poolSkill() && poolSkill().projects && poolSkill().projects[c]; fcH = rn ? PF.inflowSeries(c, { inflow: x.inflow, rain: rn, skill: sk && sk.rain ? { rain: sk.rain } : null }, t0, 168) : null; if (fcH) fcH.src = 'gefs'; }
+      if ((opts.fcHist === 'gefs' || opts.fcHist === 'both' || opts.fcHist === 'trendgefs') && !EN.FEEDS[c]) { const rn = gefsRain(c, t0); const sk = poolSkill() && poolSkill().projects && poolSkill().projects[c]; fcH = rn ? PF.inflowSeries(c, { inflow: x.inflow, rain: rn, skill: sk && sk.rain ? { rain: sk.rain } : null }, t0, 168) : null; if (fcH) fcH.src = 'gefs'; }
       if (opts.fcHist === 'trend' && !EN.FEEDS[c]) fcH = trendSeries(c, t0, x.inflow);
+      if (opts.fcHist === 'trendgefs' && !EN.FEEDS[c]) fcH = blendSeries(trendSeries(c, t0, x.inflow, true), fcH);
       if (opts.fcHist === 'nwm' && !EN.FEEDS[c]) { const nw = nwmSeries(c, t0); fcH = nw ? { t: nw.t, v: nw.q, src: 'nwm' } : null; }
       const ri = opts && opts.rainInflow;
       let fcRain = ri && !EN.FEEDS[c] ? PF.inflowSeries(c, { inflow: x.inflow, rain: rainFor(ri.R, c, t0, 168, false), skill: ri.skill }, t0, 168) : null;
