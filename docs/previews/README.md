@@ -1157,3 +1157,11 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Preview data:** real anchors from the data branch (glance.json at 06:15 UTC Dec 27: pools, inflow, outflow; observed 6-h inflow and rain blocks; the latest logged rain forecast; real storage ratings; the real NWRFC inflow forecast; the fitted params). Only the hourly inflow between the 6-h blocks is interpolated. The live APIs are blocked from the build sandbox. The jump to ~3,200 cfs at "now" in the outflow strips is the preview's mocked USGS gauge, not real.
 
 ![Lookout Point](trend-line-lookout-point.png) ![Cougar, Dorena, Blue River](trend-line-cgr-dor-blu.png) ![Compare](trend-line-compare.png) ![Detroit: none](trend-line-detroit-none.png)
+
+## Trend line starts at the latest reading (claude/ui-trend-anchor)
+- **The bug:** the trend model starts from its 3-h mean inflow, so after a fast change its line began away from the latest reading.
+- **The fix:** it now starts exactly at the latest plotted inflow (the strip's own line, and Compare's own line) and eases that offset out linearly over 3 h, band included. After 3 h the model path is unchanged.
+- **Pool line:** it follows from the anchored inflow, so it starts at the current pool with no kink.
+- **Checked** on all seven modelled dams in the preview data (first point = latest reading, +3 h = the model, pool at the current pool), including a fast +1,200 cfs rise at Lookout Point and a −500 cfs drop at Cottage Grove.
+
+![before / after](trend-anchor-before-after.png) ![Compare](trend-anchor-compare.png)

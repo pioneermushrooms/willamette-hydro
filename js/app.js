@@ -2868,6 +2868,20 @@
     }
     return TF.p || null;
   }
+  // The model starts from its 3-h mean inflow, not the latest reading. Start the drawn line exactly at the latest plotted
+  // reading (last { t, v }) and ease that offset out to nothing over the first `ease` hours (linearly); the model's path is
+  // unchanged after that. Band too. -> a new forecast object (f.raw: the model's own).
+  function tfAnchor(f, last, ease) {
+    if (!f || !f.t || !f.t.length || !last || last.v == null || !isFinite(last.v)) return f;
+    var E = (ease || 3) * HOUR, t0 = f.t[0], off = last.v - f.v[0], o = Object.assign({}, f, { t: f.t.slice(), v: [], lo: [], hi: [], raw: f.raw || f });
+    if (last.t != null && last.t > t0 && (f.t.length < 2 || last.t < f.t[1])) o.t[0] = last.t;   // start where the reading is
+    for (var k = 0; k < f.t.length; k++) {
+      var w = Math.max(0, 1 - (f.t[k] - t0) / E), dv = off * w;
+      o.v.push(Math.max(0, Math.round(f.v[k] + dv))); o.lo.push(Math.max(0, Math.round(f.lo[k] + dv))); o.hi.push(Math.max(0, Math.round(f.hi[k] + dv)));
+    }
+    o.v[0] = Math.round(last.v); o.lo[0] = o.hi[0] = o.v[0];
+    return o;
+  }
   function trendFor(p, d) {
     var pr = tfParams(), inp = d && pfLoad(p.code), li = d && d.inflow && H.latest(d.inflow);
     if (!pr || !inp || !inp.rain || !li) return null;
@@ -2875,6 +2889,7 @@
     if (TF.memo[key] !== undefined) return TF.memo[key];
     var f = null;
     try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now()); } catch (e) { f = null; }
+    if (f) f = tfAnchor(f, li, 3);   // from the latest inflow reading (the pool line follows from it, no kink at now)
     // the pool line holds the release the pool forecast holds: the mean outflow of the last 24 h (js/poolfc.js)
     if (f) { var el = H.latest(poolOf(d)), o = outOf(d), now = Date.now(), sum = 0, k = 0;
       if (o && o.t) for (var j = 0; j < o.t.length; j++) if (o.t[j] > now - DAY && o.v[j] != null) { sum += o.v[j]; k++; }
@@ -2884,6 +2899,8 @@
     return f;
   }
   // The trend line with its p10–p90 band and a tiny tag at the end, on a chart's x / y.
+  // A line's newest non-null point { t, v }, or null.
+  function lastPt(l) { if (!l || !l.t) return null; for (var i = l.t.length - 1; i >= 0; i--) if (l.v[i] != null) return { t: l.t[i], v: l.v[i] }; return null; }
   function tfPath(f, x, y, tag) {
     var d = '', b = '', r = '';
     for (var i = 0; i < f.t.length; i++) { var px = x(f.t[i]).toFixed(1); d += (i ? 'L' : 'M') + px + ' ' + y(f.v[i]).toFixed(1); b += (i ? 'L' : 'M') + px + ' ' + y(f.hi[i]).toFixed(1); }
@@ -3816,7 +3833,8 @@
   function stripHTML(def, sd, g) {
     var M = g.M, unit = esc(def.unit);
     sd = withVintage(def, sd, M);
-    if (def.key === 'flows' && M.tf && sd.lines) sd = Object.assign({}, sd, { lines: sd.lines.concat([{ label: 'Trend inflow', t: M.tf.t, v: M.tf.v, lo: M.tf.lo, hi: M.tf.hi, cls: 'st-trend', fc: true, trend: true }]),
+    var tfs = def.key === 'flows' && M.tf && sd.lines ? tfAnchor(M.tf.raw || M.tf, lastPt(sd.lines.filter(function (l) { return l.cls === 'st-in' && !l.fc; })[0]), 3) : null;
+    if (tfs) sd = Object.assign({}, sd, { lines: sd.lines.concat([{ label: 'Trend inflow', t: tfs.t, v: tfs.v, lo: tfs.lo, hi: tfs.hi, cls: 'st-trend', fc: true, trend: true }]),
       src: (sd.src || '') + '; short dashes: trend inflow (recent rise + rain fallen), to +' + M.tf.horizon + ' h, ' + TF_TIP });
     if (def.key === 'flows' && M.long && sd.lines && M.e.kind === 'reservoir') {
       var dl = projData(M.e) || {};
@@ -4141,6 +4159,7 @@
     // Pool forecast for the Compare view (same inputs and projection as the trend chart), clipped at `until`.
     poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
     trendForecast: function (id) { var p = byId[id]; return p && p.kind === 'reservoir' ? trendFor(p, projData(p)) : null; },
+    trendAnchor: tfAnchor,
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);

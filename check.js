@@ -4902,11 +4902,24 @@ console.log('trend forecast');
     idx.indexOf('js/trendfc.js') > idx.indexOf('js/poolfc.js') && idx.indexOf('js/trendfc.js') < idx.indexOf('js/app.js') &&
     /H\.basinDir\(\) \+ 'trendfc\/params\.json/.test(app) && /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\)\)/.test(app) && /H\.trendfc\.pool\(inp\.rating, el\.v, f\.release, f\)/.test(app) && /o\.t\[j\] > now - DAY/.test(app) &&
     /tf: res && fz && !long \? trendFor\(e, projData\(e\)\) : null/.test(app) && /if \(M\.tf && M\.tf\.pool && M\.tf\.pool\.t\.length > 1\) s \+= tfPath\(M\.tf\.pool, x, y, 'trend'\);/.test(app) &&
-    /label: 'Trend inflow', t: M\.tf\.t, v: M\.tf\.v, lo: M\.tf\.lo, hi: M\.tf\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
+    /label: 'Trend inflow', t: tfs\.t, v: tfs\.v, lo: tfs\.lo, hi: tfs\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
     /'Trend: recent rise \+ rain fallen, to \+' \+ M\.tf\.horizon \+ ' h; ' \+ TF_TIP/.test(app) && /TF_TIP = 'rain \+ slope model, tested 2023–26'/.test(app) && /trendForecast: function \(id\)/.test(app) &&
-    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? H\.trend\.trendForecast\(site\.e\.id\) : null/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
+    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? tfOn\(/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
     /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
     'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
+}
+
+// ---- Trend line anchored at the latest inflow reading (the model starts from its 3-h mean) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, T0 = 1.8e12;
+  const A = new Function('HOUR', app.slice(app.indexOf('  function tfAnchor(f, last, ease) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfAnchor;')(HR);
+  const f = { t: [0, 1, 2, 3, 4, 6].map((h) => T0 + h * HR), v: [1000, 1100, 1200, 1300, 1400, 1600], lo: [1000, 1050, 1100, 1150, 1200, 1300], hi: [1000, 1150, 1300, 1450, 1600, 1900], horizon: 6 };
+  const up = A(f, { t: T0 + 0.5 * HR, v: 1600 }, 3), dn = A(f, { t: T0, v: 400 }, 3);
+  check(up.v[0] === 1600 && up.t[0] === T0 + 0.5 * HR && up.lo[0] === 1600 && up.hi[0] === 1600 && up.v[1] === 1100 + 400 && up.v[2] === 1200 + 200 && up.v[3] === 1300 && up.v[4] === 1400 && up.v[5] === 1600 &&
+    up.lo[1] === 1050 + 400 && up.hi[2] === 1300 + 200 && up.raw === f && f.v[0] === 1000 && dn.v[0] === 400 && dn.v[1] === 700 && dn.lo[1] === 650 && dn.v[3] === 1300 && A(A(f, { t: T0, v: 400 }, 3).raw, { t: T0, v: 900 }, 3).v[0] === 900 &&
+    A(f, null, 3) === f && /if \(f\) f = tfAnchor\(f, li, 3\);/.test(app) && /tfAnchor\(M\.tf\.raw \|\| M\.tf, lastPt\(sd\.lines\.filter\(function \(l\) \{ return l\.cls === 'st-in' && !l\.fc; \}\)\[0\]\), 3\)/.test(app) &&
+    /trendAnchor: tfAnchor/.test(app) && /tfOn\(H\.trend\.trendForecast\(site\.e\.id\), slice\(src\.inflow, a, now\)\)/.test(cmp),
+    'trend line: starts exactly at the latest plotted inflow reading (the strip\'s own line, Compare\'s own line; the pool line from the latest reading, so it starts at the pool with no kink), the offset from the model\'s 3-h mean eased out linearly over 3 h (band too), the model\'s path unchanged after');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

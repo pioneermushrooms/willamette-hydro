@@ -174,6 +174,8 @@
     pf.t.forEach(function (tt, i) { if (tt > (l ? l.t : now) && tt <= b && pf.v[i] != null) { t.push(tt); v.push(pf.v[i]); } });
     return t.length > 1 ? { t: t, v: v, issued: pf.issued } : null;
   }
+  // The trend inflow started at this panel's own latest inflow point (eased out over 3 h; js/app.js trendAnchor).
+  function tfOn(f, obs) { var l = null; if (obs && obs.t) for (var i = obs.t.length - 1; i >= 0 && !l; i--) if (obs.v[i] != null) l = { t: obs.t[i], v: obs.v[i] }; return f && l && H.trend.trendAnchor ? H.trend.trendAnchor(f.raw || f, l, 3) : f; }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };
@@ -184,7 +186,7 @@
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
       return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
-        flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, flowsTf: st.range !== '30d' && H.trend && H.trend.trendForecast ? H.trend.trendForecast(site.e.id) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
+        flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, flowsTf: st.range !== '30d' && H.trend && H.trend.trendForecast ? tfOn(H.trend.trendForecast(site.e.id), slice(src.inflow, a, now)) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
         rainD: H.fcstGhost && src.rain ? H.fcstGhost.rainDelta([site.e.code], (function () { var o = {}; o[site.e.code] = src.rain; return o; })(), 24, null, now) : null, steps: releaseSteps(out, H.events && H.events.T),
         rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
     }
