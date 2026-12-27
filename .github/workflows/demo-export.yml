@@ -2,11 +2,8 @@ name: Power BI demo data
 # Rebuilds the Power BI demo tables (scripts/demo-export.js) into data/demo/ on the branch `data`; pages.yml then
 # serves them at https://pioneermushrooms.github.io/willamette-hydro/data/demo/<table>.csv (Power BI: Get data > Web).
 # Weekly: everything but the 12-year daily replay (its CSVs stand). Monthly, the day after the schedule backtest, and on
-# demand with replay = true: the daily replay too (~8 min on 4 cores).
+# demand with replay = true: the daily replay too (~21 min on a GitHub runner; tested 2026-12-27).
 on:
-  push:   # TEMPORARY: one test run on the dev branch (commits to data-<ref>); removed after the test
-    branches: [claude/demo-poc]
-    paths: [.github/workflows/demo-export.yml]
   schedule:
     - cron: '41 12 * * 1'   # Mondays
     - cron: '23 13 2 * *'   # 2nd of the month: with the daily replay
@@ -24,7 +21,7 @@ concurrency:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -34,7 +31,7 @@ jobs:
           node-version: 20
       - name: Export
         run: |
-          if [ "${{ github.event.schedule }}" = "23 13 2 * *" ] || [ "${{ github.event.inputs.replay }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event.schedule }}" = "23 13 2 * *" ] || [ "${{ github.event.inputs.replay }}" = "true" ]; then
             node scripts/demo-export.js --replay
           else
             node scripts/demo-export.js
