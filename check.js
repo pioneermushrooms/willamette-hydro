@@ -4856,6 +4856,43 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
 }
 
+// ---- Trend inflow / pool forecast (js/trendfc.js, scripts/trendfc-fit.js -> data/trendfc/params.json) ----
+console.log('trend forecast');
+{
+  const TF = require('./js/trendfc.js'), FT = require('./scripts/trendfc-fit.js'), HR = 3600e3, T0 = Date.UTC(2026, 0, 1);
+  const spike = TF.clean([500, 510, 520, 250000, 530, 540, 550, -90000, 560]);
+  check(spike[3] === null && spike[7] === null && spike[2] === 520 && spike[8] === 560, 'trend forecast: glitches in the computed inflow (±100,000 cfs) are dropped, real values kept');
+  // 60 h of inflow rising 20 cfs/h from 1,000 after rain; params: ΔQ = slope × L at every lead (coef on FEATS[1]).
+  const nF = TF.FEATS.length, q = [], p = [];
+  for (let k = 0; k < 61; k++) { q.push(k < 50 ? 1000 : 1000 + 20 * (k - 49)); p.push(k >= 44 && k <= 52 ? 0.08 : 0); }
+  const x = TF.featuresAt(q, p, 60, 6, 3, 5000);
+  const coefFor = (L) => { const c = new Array(nF + 1).fill(0); c[2] = L; return c; };
+  const params = { projects: { CGR: { win: 3, cap: 5000, horizon: 12, leads: {} } } };
+  TF.LEADS.forEach((L) => { params.projects.CGR.leads[L] = { coef: coefFor(L), lim: [-0.5, 0.5], band: [-0.1, 0.2], bandStorm: [-0.2, 0.4] }; });
+  const inflow = { t: q.map((_, k) => T0 + k * HR), v: q }, rain = { t: p.map((_, k) => T0 + k * HR), p };
+  const f = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3);
+  check(x && Math.abs(x.v[1] - 20) < 1e-9 && !x.rising && x.storm && Math.abs(x.q0 - 1200) < 1e-9 && f && f.horizon === 12 && f.t.length === 13 && f.v[0] === 1200 && f.v[6] === 1320 && f.v[12] === 1440 &&
+    f.lo[6] === 1320 - 0.2 * 1200 && f.hi[6] === 1320 + 0.4 * 1200 && f.v[3] === 1260,
+    'trend forecast: level, slope and rain features (a steady rise is not a steepening one); the line from the 3-h mean inflow to the dam\'s horizon, hourly between leads, storm band — got ' + (f && f.v.join(',')));
+  params.projects.CGR.leads[6].coef[2] = 1000;   // a runaway slope is clamped to the history's range (+50 %)
+  const fc = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3);
+  check(fc.v[6] === 1800 && TF.forecast(params, 'CGR', inflow, rain, T0 + 65 * HR) === null && TF.forecast(params, 'FAL', inflow, rain, T0 + 60 * HR) === null &&
+    TF.forecast({ projects: { CGR: Object.assign({}, params.projects.CGR, { horizon: 0 }) } }, 'CGR', inflow, rain, T0 + 60 * HR) === null,
+    'trend forecast: clamped to the range seen in the history; none on stale inflow, without parameters or where the backtest gave no horizon');
+  const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
+  const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
+  check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
+  const beta = FT.ridge([[1, 2], [2, 1], [3, 4], [4, 3], [5, 6]], [5, 4, 11, 10, 17], 1e-9);
+  check(Math.abs(beta[0] - 0) < 1e-6 && Math.abs(beta[1] - 1) < 1e-6 && Math.abs(beta[2] - 2) < 1e-6, 'trend forecast: the fit\'s ridge regression recovers y = x1 + 2 x2');
+  const pf = path.join(__dirname, 'data', 'trendfc', 'params.json');
+  if (fs.existsSync(pf)) {
+    const P = JSON.parse(fs.readFileSync(pf, 'utf8')), codes = Object.keys(P.projects);
+    check(codes.length === TF.CODES.length && codes.every((c) => { const o = P.projects[c]; return TF.LEADS.indexOf(o.horizon) >= 0 || o.horizon === 0; }) &&
+      codes.every((c) => TF.LEADS.every((L) => !P.projects[c].leads[L] || (P.projects[c].leads[L].coef.length === TF.FEATS.length + 1 && P.projects[c].leads[L].band[0] <= 0 && P.projects[c].leads[L].band[1] >= 0))) && P.feats.join() === TF.FEATS.map((f) => f.id).join(),
+      'trend forecast: params.json for the 10 dams (coefficients per lead in the module\'s feature order, bands around 0, horizon a scored lead or none)');
+  }
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
