@@ -17,12 +17,6 @@
    "holdHours": 2,
    "meanHours": 1
   },
-  "netAccel": {
-   "on": false,
-   "cfsPerHour": 300,
-   "hours": 3,
-   "meanHours": 1
-  },
   "poolfc": {
    "on": false,
    "hours": 36,
@@ -51,6 +45,14 @@
    "holdHours": 2,
    "meanHours": 1,
    "quietHours": 6
+  },
+  "diverge": {
+   "on": false,
+   "cfsPerHour": 100,
+   "ratio": 2,
+   "hours": 3,
+   "meanHours": 1,
+   "direction": "fill"
   }
  },
  "projects": {
@@ -63,6 +65,9 @@
    "surge": {
     "on": true,
     "cfs": 500
+   },
+   "diverge": {
+    "on": true
    }
   },
   "DET": {
@@ -82,9 +87,6 @@
    "net": {
     "on": false
    },
-   "netAccel": {
-    "on": false
-   },
    "gage": {
     "on": false
    },
@@ -101,6 +103,9 @@
    "surge": {
     "on": true,
     "cfs": 750
+   },
+   "diverge": {
+    "on": true
    }
   },
   "GPR": {
@@ -124,9 +129,6 @@
    "net": {
     "on": false
    },
-   "netAccel": {
-    "on": false
-   },
    "netFlip": {
     "on": false
    }
@@ -140,6 +142,9 @@
    "surge": {
     "on": true,
     "cfs": 300
+   },
+   "diverge": {
+    "on": true
    }
   },
   "LOP": {
@@ -170,9 +175,6 @@
    "net": {
     "on": false
    },
-   "netAccel": {
-    "on": false
-   },
    "poolfc": {
     "on": false
    },
@@ -187,18 +189,27 @@
    "surge": {
     "on": true,
     "cfs": 750
+   },
+   "diverge": {
+    "on": true
    }
   },
   "COT": {
    "surge": {
     "on": true,
     "cfs": 200
+   },
+   "diverge": {
+    "on": true
    }
   },
   "FAL": {
    "surge": {
     "on": true,
     "cfs": 500
+   },
+   "diverge": {
+    "on": true
    }
   },
   "FOS": {
@@ -210,9 +221,6 @@
     "on": false
    },
    "net": {
-    "on": false
-   },
-   "netAccel": {
     "on": false
    },
    "poolfc": {
@@ -232,6 +240,10 @@
    },
    "gage": {
     "negCfs": 500
+   },
+   "diverge": {
+    "on": true,
+    "cfsPerHour": 150
    }
   },
   "DEX": {
