@@ -258,13 +258,14 @@ const factsHtml = (F, compact) => '<table class="tight" style="font-size:' + (co
 const metric = (fid, re) => fm.filter((m) => m.feature_id === fid && re.test(m.metric))[0] || null;
 const kindTag = (k) => '<span class="tag' + (/hindsight/.test(k) ? ' hind' : /simulated|prototype/.test(k) ? ' sim' : '') + '">' + esc(k) + '</span>';
 function mText(m, fmt) { if (!m) return ''; const f = fmt || ((v) => (/share/.test(m.unit || '') ? pct(v, 0) : num(v, Math.abs(v) < 10 && v % 1 ? 2 : 0) + (/cfs|ft|hours/.test(m.unit || '') ? ' ' + m.unit.replace(/ \(MAE\)/, '') : ''))); return f(m.value) + (m.baseline != null ? ' vs ' + f(m.baseline) + (m.baseline_label ? ' ' + m.baseline_label : '') : ''); }
-const FULLPAGE = ['compare', 'forecasts', 'weather', 'tools', 'schedule', 'scorecard', 'alerts', 'fish', 'sources', 'install'];
 function tile(img, title, answers, key, kind, opts) {
   opts = opts || {};
   const src = path.join(TOUR, 'tour-' + img + '.png'), has = fs.existsSync(src);
-  if (!opts.pos && FULLPAGE.indexOf(img) >= 0) opts.pos = 'left 22%';
+  // Shape: a much wider or taller image than the tile is letterboxed (contain); otherwise it fills the tile from the top.
+  let fit = 'cover';
+  if (has) { const buf = fs.readFileSync(src), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), ar = w / h; if (ar > 3.2 || (ar < 0.75 && !opts.pos)) { fit = 'contain'; opts.pos = opts.pos || 'center'; } }
   return '<div class="v tile" style="padding:0;display:flex;flex-direction:column;' + (opts.span ? 'grid-column:span ' + opts.span + ';' : '') + (opts.rows ? 'grid-row:span ' + opts.rows + ';' : '') + '">' +
-    '<div style="flex:1;min-height:0;background:#0d1117;overflow:hidden">' + (has ? '<img src="file://' + src + '" style="width:100%;height:100%;object-fit:cover;object-position:' + (opts.pos || 'top left') + ';display:block">' : '<div style="color:#999;padding:20px;font-size:12px">screenshot ' + esc(img) + ' missing</div>') + '</div>' +
+    '<div style="flex:1;min-height:0;background:#0d1117;overflow:hidden">' + (has ? '<img src="file://' + src + '" style="width:100%;height:100%;object-fit:' + fit + ';object-position:' + (opts.pos || 'top left') + ';display:block">' : '<div style="color:#999;padding:20px;font-size:12px">screenshot ' + esc(img) + ' missing</div>') + '</div>' +
     '<div style="padding:7px 10px 8px;border-top:1px solid #E1DFDD"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div class="vt" style="margin:0">' + esc(title) + '</div>' + (key ? '<div style="font-size:13px;font-weight:700;white-space:nowrap;color:' + C.eng + '">' + key + '</div>' : '') + '</div>' +
     '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div class="vs" style="margin:2px 0 0">' + esc(answers) + '</div>' + (kind ? kindTag(kind) : '') + '</div></div></div>';
 }
@@ -293,8 +294,8 @@ function tour1() {
   return tourPage('Tour: live ops', 'Capabilities tour 1 · Live operations', 'Screenshots of the live site (' + tourStamp() + '). What each view answers, and one number for it.', '1.25fr 1fr 1fr', '1fr 1fr', [
     tile('reservoirs', 'Reservoir board', 'Pool vs governing target, in/out/net cfs, ft/hr, gage, temp, TDG, rain: one row per dam', '13 dams', 'count', { span: 1 }),
     tile('map', 'Basin map: geographic or schematic', 'Lakes, rivers and control points, with 72-h rain by sub-basin and river-stage colours', '13 sub-basins', 'count'),
-    tile('totals', 'Header: basin balance and data pill', 'Which feeds are live and how fresh; basin inflow, release and storage in one line', '11 publishers', 'count'),
-    tile('phone', 'Phone layout', 'The same board on a phone, for the duty operator away from a desk', null, null, { pos: 'top center' }),
+    tile('totals', 'Basin balance and area status', 'Basin inflow, release, net and storage in one line; wildfire, NWS alerts, power outages', '11 publishers', 'count'),
+    tile('phone', 'Phone layout', 'The same board on a phone, for the duty operator away from a desk', null, null),
     tile('rogue', 'Second basin: the Rogue', 'The same code serves another basin from a config file', (metric('F17', /dams/) || {}).value + ' dams · ' + (metric('F17', /gauges/) || {}).value + ' gauges', 'count'),
     tile('snow', 'Snowpack and wet / dry year', 'Is the year running wet or dry for rain, runoff and snow?', 'WY ' + ((metric('F13', /basin index/) || {}).metric || '').replace(/\D+/g, ' ').trim().split(' ')[0] + ': ' + ((metric('F13', /basin index/) || {}).value) + ' % of normal', 'live')
   ]);

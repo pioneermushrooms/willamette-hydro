@@ -1,6 +1,6 @@
 name: Demo tour screenshots (temporary)
 # TEMPORARY, dev branch only: screenshots of the live dashboard against the real APIs (scripts/demo-tour.js), committed
-# to data-<ref>/demo-tour for the Power BI demo's capabilities tour. Removed once the images are in. (run 2: waits for the feeds)
+# to data-<ref>/demo-tour for the Power BI demo's capabilities tour. Removed once the images are in. (run 3: view sections)
 on:
   push:
     branches: [claude/demo-poc]
