@@ -4934,8 +4934,8 @@ console.log('trend forecast');
   check(a && a.t[0] === NOW - 2 * HR && a.v[0] === 800 && a.v[1] === 850 && a.t[2] > NOW - HR && a.t[2] === T0 + 24 * HR && a.v[a.v.length - 1] === 1500 &&
     b && b.t.length === 2 && mk(null, out)('CGR') === null && mk(null, { t: [], v: [] })('LOP') === null &&
     /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \? \{ upstream: up \} : undefined\)/.test(app) &&
-    /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
-    'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line');
+    /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /<b>Trend line\.<\/b>.*suggested schedule, which is not the USACE plan/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
+    'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line; the Docs page says the schedule ahead is this site\'s suggestion, not the USACE plan');
 }
 
 // ---- Power BI demo (demo/powerbi, scripts/demo-export.js -> data/demo on the branch `data`) ----
