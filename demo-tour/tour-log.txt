@@ -1,23 +1,45 @@
-2026-12-27T07:38:38.986Z live
-board ok
-reservoirs ok
-totals ok
-map ok
-rain ok
-trend ok
-snow ok
-compare ok
-forecasts ok
-weather ok
-tools ok
-schedule ok
-scorecard ok
-alerts ok
-fish ok
-sources ok
-install ok
-glance ok
-phone ok
-gatecalc ok
-assistant ok
-rogue ok
+2026-12-27T07:46:31.208Z live
+board: status after 2 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 0 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+board ok · net outagemap-data.cloud.coop 6/0, api.waterdata.usgs.gov 13/0, cwms-data.usace.army.mil 72/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0
+reservoirs: status after 2 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 0 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+reservoirs ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 13/0, cwms-data.usace.army.mil 68/0, services3.arcgis.com 1/0, api.water.noaa.gov 18/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 1/0
+totals: status after 4 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+totals ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 12/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 1/0
+map: status after 5 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+map ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, services3.arcgis.com 1/0, api.waterdata.usgs.gov 13/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0
+rain: status after 6 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+rain ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.waterdata.usgs.gov 13/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 68/0, api.weather.gov 1/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0
+trend: status after 11 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+trend ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.waterdata.usgs.gov 11/0, api.weather.gov 1/0, services3.arcgis.com 1/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0
+snow: status after 7 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+snow ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 13/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0
+compare: status after 6 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 1 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+compare ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, api.open-meteo.com 16/0, api.waterdata.usgs.gov 13/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 81/0, wcc.sc.egov.usda.gov 2/0
+forecasts: status after 7 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 2 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+forecasts ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, services3.arcgis.com 1/0, api.waterdata.usgs.gov 13/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 5/0
+weather: status after 4 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 2 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+weather ok · net outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, api.waterdata.usgs.gov 13/0, services7.arcgis.com 1/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0
+tools: status after 5 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 2 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+tools ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, services3.arcgis.com 1/0, api.waterdata.usgs.gov 13/0, api.weather.gov 1/0, api.water.noaa.gov 18/0, wcc.sc.egov.usda.gov 2/0, cwms-data.usace.army.mil 72/0, nwis.waterdata.usgs.gov 0/3 net::ERR_FAILED
+schedule: status after 4 s: LIVE USGS ✓ 20 series · Water Data APIUSACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 2 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+schedule ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.water.noaa.gov 18/0, api.waterdata.usgs.gov 9/4 HTTP 429, services3.arcgis.com 1/0, cwms-data.usace.army.mil 68/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0, waterservices.usgs.gov 4/0
+scorecard: status after 12 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 3 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+scorecard ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 69/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 6/0
+alerts: status after 24 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 3 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+alerts ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, services3.arcgis.com 1/0, api.open-meteo.com 4/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 69/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 4/0
+fish: status after 20 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 3 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+fish ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, cwms-data.usace.army.mil 69/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0, waterservices.usgs.gov 5/0
+sources: status after 11 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 4 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+sources ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 69/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 5/0, api.open-meteo.com 4/0
+install: status after 18 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 4 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+install ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.weather.gov 1/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 69/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 6/0, api.open-meteo.com 4/0
+glance: status after 31 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 5 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+glance ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 69/0, wcc.sc.egov.usda.gov 2/0, api.open-meteo.com 4/0, waterservices.usgs.gov 2/0
+phone: status after 11 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 5 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+phone ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.open-meteo.com 4/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 69/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 6/0
+gatecalc: status after 27 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 5 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2Weather ✓SNOTEL 7/8
+gatecalc ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.waterdata.usgs.gov 0/13 HTTP 429, api.weather.gov 1/0, services3.arcgis.com 1/0, api.water.noaa.gov 18/0, cwms-data.usace.army.mil 71/0, api.open-meteo.com 4/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 6/0
+assistant: status after 14 s: LIVE USGS ✓ 20 series · legacy (fallback)USACE CWMS ✓ 66/66 seriesBPA file stale · 5 h 6 min agoNOAA NWPS ✓ 5/5 gaugesCWMS TDG ✓ 2/2SNOTEL 7/8
+assistant ok · net outagemap-data.cloud.coop 6/0, services7.arcgis.com 1/0, api.weather.gov 1/0, api.waterdata.usgs.gov 0/13 HTTP 429, cwms-data.usace.army.mil 69/0, api.water.noaa.gov 18/0, services3.arcgis.com 1/0, wcc.sc.egov.usda.gov 2/0, waterservices.usgs.gov 6/0, api.open-meteo.com 4/0, willamette-hydro-chat.willamette-hydro.workers.dev 0/1 net::ERR_FAILED
+rogue: status after 19 s: LIVE USGS ✓ 30 series · legacy (fallback)USACE CWMS ✓ 10/10 seriesBPA file ✕ missingNOAA NWPS ✓ 7/7 gaugesWeather ✓
+rogue ok · net services7.arcgis.com 1/0, outagemap-data.cloud.coop 6/0, api.weather.gov 1/0, api.open-meteo.com 4/0, api.waterdata.usgs.gov 0/4 HTTP 429, api.water.noaa.gov 14/0, services3.arcgis.com 1/0, cwms-data.usace.army.mil 20/0, wcc.sc.egov.usda.gov 1/0, waterservices.usgs.gov 2/0
