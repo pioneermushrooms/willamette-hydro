@@ -7,7 +7,6 @@ Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished ite
 ## Open
 - [ ] Power BI demo: after merging `claude/demo-poc`, run Actions → "Power BI demo data" once with replay = true so data/demo/ (daily tables) exists on `data`; then check the URLs in demo/powerbi/README.md open as CSV. (area: coordinator)
 - [ ] Power BI demo: on Windows, try the one-paste Power Query loader (power-query.m into the Queries pane) and the experimental TMDL-view script; fix whatever Desktop rejects. Neither could be opened where they were built. (area: demo)
-- [ ] Power BI demo: the trend forecast shows as "validated prototype, not yet live" once data/trendfc/params.json is on `data` (merge of `claude/data-trend-fcst`); until then the published tables list it as upcoming. (area: demo)
 - Compare controls (`claude/ui-compare-controls`): Fit window always on; Shared cfs dropped; NWRFC inflow always on, faint, tagged at its end (owner to confirm from the previews).
 - Compare vs tgt colour (`claude/ui-compare-tgt`): amber at > 2 ft above / > 10 ft below (as the board), reason on hover; trend card too.
 - Tools page tidy (`claude/ui-tools-tidy`): pill-group picker, one summary card, Storage / Releases · gates / Downstream groups, every card folded to a one-line header with its key result (open state remembered).

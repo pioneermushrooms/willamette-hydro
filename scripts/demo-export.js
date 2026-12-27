@@ -82,8 +82,8 @@ const SOURCES = [
   ['nwrfc', 'NWRFC inflow forecast', 'external', 'External forecast (verification)', 'NOAA Northwest River Forecast Center reservoir-inflow forecast, archived by this project.'],
   ['nwps', 'NWS river forecast (NWPS)', 'external', 'External forecast (verification)', 'National Water Prediction Service river-flow forecast at the control points, archived by this project.'],
   ['openmeteo', 'Weather-model rain (Open-Meteo)', 'external', 'External forecast (verification)', 'Median of six weather models, basin rain.'],
-  ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · not yet live', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
-  ['fc_trendfc_sched', 'Trend forecast with our issued schedule upstream', 'forecast', 'Validated prototype · not yet live', "Re-regulating dams (Dexter, Big Cliff, Foster): the trend model with the upstream dam's release taken from our issued schedule. The schedule is our suggestion, not USACE's plan."],
+  ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · live on the site since 2026-12-27', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
+  ['fc_trendfc_sched', 'Trend forecast with our issued schedule upstream', 'forecast', 'Validated prototype · live on the site since 2026-12-27', "Re-regulating dams (Dexter, Big Cliff, Foster): the trend model with the upstream dam's release taken from our issued schedule. The schedule is our suggestion, not USACE's plan."],
   ['fc_trendfc_perfect', 'Trend forecast with the rain that fell', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same model given the rain that actually fell in the coming hours (a perfect rain forecast).'],
   ['alert_poolfc', 'Pool-forecast alert', 'alert', 'Prototype · hindcast', 'Phone alert when the pool forecast crosses the governing target within 36 h (band confidence).']
 ];
@@ -450,7 +450,7 @@ function writePowerQuery() {
 
 // ---- Summary for the one-pager -------------------------------------------------------------------------------------
 function summarize(sc, daily, fc, al) {
-  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: has('trendfc/params.json') ? 'validated prototype, not yet live' : 'upcoming' };
+  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: has('trendfc/params.json') ? 'validated prototype, live on the site since 2026-12-27' : 'upcoming' };
   const pick = (w, loc, m, s) => { const x = sc.filter((o) => o.window === w && o.location_id === loc && o.metric_id === m && o.source_id === s)[0]; return x ? x.value : null; };
   const W = 'WY2015-2026', SRC = ['usace', 'engine_operable', 'hindsight'];
   const dams = DAMS.map((d) => d[0]);

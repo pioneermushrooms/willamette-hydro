@@ -308,11 +308,11 @@ function tour2() {
   const rain = metric('F06', /1 day ahead/), pool = metric('F05', /24 h/), tr = metric('F19', /Rising-limb/), nw = metric('F07', /NWRFC/), rt = metric('F08', /Albany/);
   return tourPage('Tour: forecasts', 'Capabilities tour 2 · Weather and forecasts', 'Rain, snow line, atmospheric rivers, pool and inflow forecasts, and how far each forecast can be trusted.', '1.2fr 1fr 1fr', '1fr 1fr', [
     tile('rain', '16-day rain card', 'Rain coming to each sub-basin, model spread, snow line, AR strength and the earlier runs it replaced', rain ? pct(rain.value, 0) + ' heavy-rain days called 1 day out' : '', 'hindcast'),
-    tile('trend', 'Trend card: pool forecast and trend line', 'Where each pool will be in 6 h – 5 days, with the target and the release held', pool ? mText(pool) : '', 'hindcast'),
+    tile('trend', 'Trend card: pool forecast and trend line', 'Where each pool will be in 6 h – 5 days, with the target and the release held' + (tourBeforeTrend() ? ' (screenshot taken before the trend line went live at 09:18 UTC)' : ''), pool ? mText(pool) : '', 'hindcast'),
     tile('weather', 'Weather tab', 'Model-by-model rain, ensembles and the atmospheric-river signal for the whole basin', null, null),
     tile('forecasts', 'Forecasts tab: forecast vs what happened', 'How the NWRFC, NWS river and rain forecasts have done in the last 30 days', nw ? 'NWRFC 24 h: ' + pct(nw.value, 0) + ' error' : '', 'live verification'),
     tile('compare', 'Compare monitoring view', 'Several dams\' pools, flows and NWRFC inflow forecasts side by side, with what-if releases', rt ? 'Albany 24 h: ' + num(rt.value) + ' vs ' + num(rt.baseline) + ' cfs' : '', 'held-out validation'),
-    textTile('Rain-driven trend forecast', '<div class="vs">' + kindTag(tr ? 'validated prototype · not yet live' : 'upcoming') + '</div>' + (tr ? '<div style="font-size:30px;font-weight:300;margin:6px 0">' + num(tr.value) + ' <span style="font-size:16px;color:' + C.soft + '">vs ' + num(tr.baseline) + ' cfs</span></div><div class="vs">Inflow error 6 h ahead in rising storms, 7 dams, no rain forecast, vs persistence (test years 2023–2026). With perfect rain: ' + num((metric('F19', /perfect rain/) || {}).value) + ' cfs <span class="tag hind">hindsight</span>. Switched off at Fall Creek, Detroit, Green Peter, where it did not help.</div>' : '<div class="vs">Backtest not on the data branch yet.</div>'))
+    textTile('Rain-driven trend forecast', '<div class="vs">' + kindTag(tr ? 'validated prototype · live since 2026-12-27' : 'upcoming') + '</div>' + (tr ? '<div style="font-size:30px;font-weight:300;margin:6px 0">' + num(tr.value) + ' <span style="font-size:16px;color:' + C.soft + '">vs ' + num(tr.baseline) + ' cfs</span></div><div class="vs">Inflow error 6 h ahead in rising storms, 7 dams, no rain forecast, vs persistence (test years 2023–2026). With perfect rain: ' + num((metric('F19', /perfect rain/) || {}).value) + ' cfs <span class="tag hind">hindsight</span>. Switched off at Fall Creek, Detroit, Green Peter, where it did not help.</div>' : '<div class="vs">Backtest not on the data branch yet.</div>'))
   ]);
 }
 function tour3() {
@@ -339,6 +339,7 @@ function tour4(F) {
   ]);
 }
 function tourFallback() { try { const t = fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8'); return /HTTP 429/.test(t) && /legacy \(fallback\)/.test(t) && /LIVE/.test(t); } catch (e) { return false; } }
+function tourBeforeTrend() { try { const t = Date.parse(fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8').split(' ')[0]); return t < Date.parse('2026-12-27T09:18:00Z'); } catch (e) { return false; } }
 function tourStamp() { try { return fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8').split('\n')[0].replace(/T(\d\d:\d\d).*?Z/, ' $1 UTC'); } catch (e) { return 'date unknown'; } }
 
 // ---- Guide: Power Query paste + DAX measures ---------------------------------------------------------------------------------
