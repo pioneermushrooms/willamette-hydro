@@ -1,0 +1,19 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+
+ref table dim_date
+ref table dim_location
+ref table dim_source
+ref table dim_metric
+ref table fact_scorecard
+ref table fact_schedule_daily
+ref table fact_pool_target_daily
+ref table fact_flood_days_yearly
+ref table fact_forecast_skill
+ref table fact_alert_events
+ref table fact_pool_crossings
+ref table dim_feature
+ref table fact_feature_metrics
+ref table fact_alert_noise

@@ -1,0 +1,46 @@
+table fact_alert_noise
+
+	measure 'Alerts per Month (Today''s Settings)' =
+			CALCULATE ( SUM ( fact_alert_noise[per_month] ), fact_alert_noise[current_setting] = 1 )
+		formatString: #,0.0
+		displayFolder: Features
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column alert_type
+		dataType: string
+		sourceColumn: alert_type
+		summarizeBy: none
+
+	column threshold
+		dataType: string
+		sourceColumn: threshold
+		summarizeBy: none
+
+	column per_month
+		dataType: double
+		sourceColumn: per_month
+		summarizeBy: none
+
+	column current_setting
+		dataType: int64
+		sourceColumn: current_setting
+		summarizeBy: none
+
+	column type_enabled
+		dataType: int64
+		sourceColumn: type_enabled
+		summarizeBy: none
+
+	partition fact_alert_noise = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_alert_noise.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"location_id", type text}, {"alert_type", type text}, {"threshold", type text}, {"per_month", type number}, {"current_setting", Int64.Type}, {"type_enabled", Int64.Type}}, "en-US")
+				in
+				    Typed

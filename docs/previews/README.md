@@ -1147,3 +1147,38 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **NWRFC inflow:** always on, button removed. Recommended because it is the one forward look at inflow, costs no space and is drawn faintly. It is the dashed continuation of the inflow line with a tiny "NWRFC" at its end; the issue time and mean are in its hover title. Not on 30 d.
 
 ![Shared cfs: off / on](compare-shared-cfs-off-on.png) ![NWRFC inflow: off / on / branch](compare-nwrfc-off-on-after.png)
+
+## Trend line (claude/ui-trend-line)
+- **What it is:** js/trendfc.js's short-range trend: where the inflow goes over the next 12–24 h from its recent slope and the rain already fallen.
+- **Trend card:** the matching pool line on the main chart, holding the same release as the pool forecast (24-h mean outflow), and the trend inflow on the inflow / outflow strip.
+- **Compare:** the trend inflow on each modelled dam's flow strip.
+- **Style:** one muted lilac short-dashed line with a faint p10–p90 band and a tiny "trend" tag at its end. It stops at each dam's tested horizon. Legend "trend, to +N h", with "rain + slope model, tested 2023–26" on hover.
+- **Where:** none at Fall Creek, Detroit or Green Peter (and the unmodelled re-regulating dams), nor when the inflow is stale.
+- **Preview data:** real anchors from the data branch (glance.json at 06:15 UTC Dec 27: pools, inflow, outflow; observed 6-h inflow and rain blocks; the latest logged rain forecast; real storage ratings; the real NWRFC inflow forecast; the fitted params). Only the hourly inflow between the 6-h blocks is interpolated. The live APIs are blocked from the build sandbox. The jump to ~3,200 cfs at "now" in the outflow strips is the preview's mocked USGS gauge, not real.
+
+![Lookout Point](trend-line-lookout-point.png) ![Cougar, Dorena, Blue River](trend-line-cgr-dor-blu.png) ![Compare](trend-line-compare.png) ![Detroit: none](trend-line-detroit-none.png)
+
+## Trend line starts at the latest reading (claude/ui-trend-anchor)
+- **The bug:** the trend model starts from its 3-h mean inflow, so after a fast change its line began away from the latest reading.
+- **The fix:** the line starts exactly at the latest plotted inflow (the strip's own line, and Compare's own line). The offset eases out linearly over the dam's whole horizon, band included, reaching the model's own value at the horizon. The pool line follows from it, so it starts at the current pool with no kink.
+- **Why over the horizon** and not 3 h: on the 2025–26 hourly history (about 5,600 forecasts per dam), it beats the model alone at 3 h at every dam (LOP 194 → 181 cfs mean error, FRN 83 → 75, DOR 35 → 31) and never loses at a longer lead. A 3-h ease equals the model at 3 h.
+- **Real rises** (the model fed the real hourly inflow and basin rain; the observed rain stands in for the forecast):
+  - On the Dec 19 2025 storm at LOP and BLU, the trend keeps rising with the observed inflow and falls short of the real crest; it does not drop back on a rising limb.
+  - On the slow rise at LOP on Feb 25 2026, the model levels off while the inflow kept climbing. That is a model limit, raised with data.
+- **Live state:** LOP and DOR on the current data.
+
+![real rises: observed, what happened, the drawn trend, the model alone](trend-anchor-real-rises.png) ![live state](trend-anchor-live.png) ![Compare](trend-anchor-compare.png)
+
+With data's fixes (`claude/data-trend-fixes` @ 98ddd31 + params from `data-claude-data-trend-fixes` @ a2b92ef, not merged), same five rises and a live
+board where LOP inflow jumped 1,500 cfs in the last 2 h. The band no longer drops to 0 (DOR) and scales with the line; the
+newest partial hour now counts (model start 4,244 instead of 3,744 cfs). LOP Feb 25 still levels off: HCR was releasing
+stored water, which the model cannot see.
+
+![real rises with the fixes](trend-fixes-real-rises.png) ![live, LOP jump of 1,500 cfs](trend-fixes-live-jump.png)
+
+Upstream release (`claude/data-trend-upstream` @ 392b5f0 + params `data-claude-data-trend-upstream` @ 30c5da5, not merged):
+the trend now gets the release of the dam above (LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR): its outflow over the
+last 72 h, then the issued schedule ahead. Dexter, Big Cliff and Foster get a trend only with it; Dexter and Big Cliff
+(held in their power pool) draw only the inflow trend, no pool line. Mock data (Foster, Dexter):
+
+![Foster with the Green Peter release](trend-upstream-foster.png) ![Dexter: inflow trend only](trend-upstream-dexter.png)

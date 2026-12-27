@@ -3,10 +3,11 @@
  * Fit and backtest of the short-range trend inflow forecast (js/trendfc.js) on the hourly history 2014–
  * (data/trendfc/hist-<year>.json.gz, scripts/trendfc-history.js) -> data/trendfc/params.json.
  *
- * Per dam and lead (TF.LEADS h), a ridge regression of the relative inflow change on the features of
- * js/trendfc.js featuresAt() (targets winsorized at 0.1 / 99.9 %): the recent trajectory (3-h mean level, slope over the last 3 h and the 3 h before), the basin
- * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped) and the rain forecast for the
- * next L h. Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
+ * Per dam and lead (TF.LEADS h), a ridge regression of the inflow change on the features of js/trendfc.js
+ * featuresAt() (targets winsorized at 0.1 / 99.9 %): the recent trajectory (level, slopes over 3 / 12 h), the basin
+ * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped), the rain forecast for the next
+ * L h, and for the dams below another (TF.UP) the upstream release's recent and coming change (the release that came
+ * stands in for the issued schedule; scored like the rain forecast, fullNoFc holds it). Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
  * live parameters; coefTrain / limTrain keep the fit on the years before the split, for replays that must not see the
  * scored years). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
  * without the forecast rain, and the NWRFC forecast as issued (data/inflowfc-archive, Nov 2026 on).
@@ -17,7 +18,9 @@
  * up to which the fit beats persistence on the rising limbs and is within 5 % of it overall, both with and without the
  * forecast rain (live forecasts sit between the two). Q = 3-h mean inflow at t0 and at t0 + L (USACE computed inflow is noisy hour to hour); W smooths only
  * the trajectory features.
- * Band = 10th / 90th percentile of the scored errors relative to max(Q(t0), 100 cfs), per lead; bandStorm the same over
+ * Band: ratio = 10th / 90th percentile of actual / forecast (the module's band; ratioStorm for the stormy hours); band =
+ * the same of the errors relative to max(Q(t0), 100 cfs), kept for older module versions, per lead; floor = the 2nd
+ * percentile of Q(t0 + L) / Q(t0) at high flows (upper quarter; the fastest storm recession seen): the band's lower edge never goes below Q(t0) × floor; bandStorm the same over
  * the stormy hours (≥ 0.25 in over 12 h, or in the coming L h).
  *
  *   node scripts/trendfc-fit.js [--dir DIR] [--stdout]
@@ -37,9 +40,9 @@ function load() {
   const parts = files.map((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, f)))));
   t0 = parts[0].from; const last = parts[parts.length - 1]; n = Math.round((last.from + last.hours * HOUR - t0) / HOUR);
   TF.CODES.forEach((c) => {
-    const q = new Array(n).fill(null), p = new Array(n).fill(null);
-    parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; } });
-    all[c] = { q: TF.clean(q), p };
+    const q = new Array(n).fill(null), p = new Array(n).fill(null), u = new Array(n).fill(null);
+    parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; if (d.outflow && d.outflow[c]) u[o + k] = d.outflow[c][k]; } });
+    all[c] = { q: TF.clean(q), p, out: u.some((v) => v != null) ? u : null };
   });
   return { t0, n, all };
 }
@@ -112,12 +115,14 @@ function main() {
   // One dam at one smoothing window W -> { win, leads, score, horizon }.
   const fitDam = (code, W, set) => {
     const { q, p } = all[code], pr = { win: W, set, cap: capOf(all[code].q), leads: {}, score: {} }, cap = pr.cap;
+    const upOut = TF.UP[code] && all[TF.UP[code]] ? all[TF.UP[code]].out : null;   // upstream release: the record ahead stands in for the issued schedule
+    if (upOut) pr.up = TF.UP[code];
     // samples: every 3rd wet-season hour with features and truth
     TF.LEADS.forEach((L) => {
       const tr = { X: [], y: [] }, te = [];
       for (let i = 60; i + L < n; i += 3) {
         const t = t0 + i * HOUR; if (!wet(t)) continue;
-        const x = TF.featuresAt(q, p, i, L, W, cap), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
+        const x = TF.featuresAt(q, p, i, L, W, cap, upOut), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
         const dq = tq - x.q0;
         if (t < SPLIT) { tr.X.push(x.v); tr.y.push(dq); } else te.push({ t, x, truth: tq });
       }
@@ -127,11 +132,14 @@ function main() {
       const wins = (a) => { const lo = pct(a, 0.001), hi = pct(a, 0.999); return a.map((v) => Math.max(lo, Math.min(hi, v))); };
       tr.y = wins(tr.y);
       const pred = (s, x, noFc) => { const v = noFc ? x.v.map((u, j) => (TF.FEATS[j].kind === 'future' ? 0 : u)) : x.v, c = fit[s]; return TF.clamp(x.q0, c[0] + pick(v, SETS[s]).reduce((a, u, j) => a + u * c[j + 1], 0), lim); };
-      const err = { persist: [], slope: [], rain: [], full: [], fullNoFc: [], nwrfc: [], persistN: [], fullN: [], noFcN: [] }, rise = { persist: [], slope: [], rain: [], full: [], fullNoFc: [] }, rel = [], relS = [];
+      const err = { persist: [], slope: [], rain: [], full: [], fullNoFc: [], nwrfc: [], persistN: [], fullN: [], noFcN: [] }, rise = { persist: [], slope: [], rain: [], full: [], fullNoFc: [] }, rel = [], relS = [], rat = [], ratS = [], fall = [];
+      const hiQ = pct(tr.X.map((r) => r[0]), 0.75);   // high flows (upper quarter of the wet season) for the recession floor
       te.forEach((s) => {
         const e = (v) => Math.abs(v - s.truth), pf = pred(set, s.x);
         err.persist.push(e(s.x.q0)); err.slope.push(e(pred('slope', s.x))); err.rain.push(e(pred('rain', s.x))); err.full.push(e(pred('full', s.x))); err.fullNoFc.push(e(pred(set, s.x, true)));
         (s.x.storm ? relS : rel).push((s.truth - pf) / s.x.base);   // actual − forecast: the band is v + band × base
+        if (s.x.q0 >= hiQ) fall.push(Math.max(0, s.truth) / s.x.q0);   // how far a high inflow fell in L h: the band's recession floor
+        (s.x.storm ? ratS : rat).push(Math.max(TF.FLOOR, s.truth) / Math.max(TF.FLOOR, pf));   // actual / forecast: the multiplicative band
         if (s.x.rising) { rise.persist.push(e(s.x.q0)); rise.slope.push(e(pred('slope', s.x))); rise.rain.push(e(pred('rain', s.x))); rise.full.push(e(pred('full', s.x))); rise.fullNoFc.push(e(pred(set, s.x, true))); }
         const nv = nwrfcAt(nw[code], s.t, L); if (nv != null) { err.nwrfc.push(e(nv)); err.persistN.push(e(s.x.q0)); err.fullN.push(e(pf)); err.noFcN.push(e(pred(set, s.x, true))); }
       });
@@ -143,7 +151,8 @@ function main() {
       const cs = ridge(X.map((r) => pick(r, SETS[set])), y, lambda), coef = [cs[0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? cs[k + 1] : 0; }));
       const ct = [fit[set][0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? fit[set][k + 1] : 0; }));   // fitted on the years before SPLIT only (replays of those years)
       pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), coefTrain: ct.map((v) => +v.toPrecision(5)), limTrain: lim.map((v) => +v.toFixed(3)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
-        band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)] };
+        band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)],
+        ratio: [+pct(rat, 0.1).toFixed(3), +pct(rat, 0.9).toFixed(3)], ratioStorm: [+pct(ratS, 0.1).toFixed(3), +pct(ratS, 0.9).toFixed(3)], floor: +pct(fall, 0.02).toFixed(3) };
     });
     // horizon: longest lead up to which the full fit beats persistence on the rising limbs and overall
     let h = 0;

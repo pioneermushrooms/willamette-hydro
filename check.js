@@ -3315,7 +3315,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const writers = files.filter((f) => /commit-data\.sh "/.test(rdw(f)));
   const pg = rdw('pages.yml'), names = writers.filter((f) => f !== 'data-sync.yml').map((f) => (rdw(f).match(/^name: (.+)$/m) || [])[1]);
   const cd = fs.readFileSync(path.join(__dirname, 'scripts', 'commit-data.sh'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8'), sq = rdw('data-squash.yml');
-  check(!bad.length && writers.length === 13 && names.every((n) => n && pg.indexOf("'" + n + "'") >= 0) && /branches: \[main\]/.test(pg) && /ref: data, path: data/.test(pg) && /actions\/deploy-pages@v4/.test(pg) &&
+  check(!bad.length && writers.length === 14 && names.every((n) => n && pg.indexOf("'" + n + "'") >= 0) && /branches: \[main\]/.test(pg) && /ref: data, path: data/.test(pg) && /actions\/deploy-pages@v4/.test(pg) &&
     /target="data-\$\(echo "\$\{GITHUB_REF_NAME\}" \| tr '\/' '-'\)"/.test(cd) && /pull -q --rebase -X theirs origin "\$target"/.test(cd) && /^\/data\/$/m.test(gi) &&
     /--force-with-lease=data:\$old/.test(sq) && /cron:/.test(sq) && (rdw('check.yml').match(/ref: data, path: data/g) || []).length === 2 && fs.existsSync(path.join(__dirname, 'data', 'glance.json')),
     'data branch: every workflow that writes data checks out the branch data at data/ and commits through scripts/commit-data.sh (data on main, data-<ref> on test runs); none commits data/ on its own ref; pages.yml publishes main + data after each of them; history squashed weekly; data/ ignored on main' + (bad.length ? ' — ' + bad.join(' | ') : ''));
@@ -4204,7 +4204,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const sw = new Function('fmt', sv.slice(sv.indexOf('  function shortWhy(p) {'), sv.indexOf('  // A target the schedule assumed')) + '\nreturn shortWhy;')((n, d) => Number(n).toFixed(d || 0));
   const asm = { pool: 780, target: 785, targetAssumed: true, targetWhy: 'assumed: held at its drawdown level until refill (1 Feb) — no published target in force', release24: 1500, floor: 50 };
   const held = { pool: 1440, target: 1425, targetWhy: 'IRRM (last value, held since 2026-11-30)', release24: 1500, floor: 50 };
-  const st = new Function('H', 'SCHED', 'fmt', 'renderList', app.slice(app.indexOf('  function schedTarget(code) {'), app.indexOf('  function govTip(gv, r, el, code) {')) + '\nreturn schedTarget;')(
+  const st = new Function('H', 'SCHED', 'fmt', 'renderList', app.slice(app.indexOf('  function schedProject(code) {'), app.indexOf('  function govTip(gv, r, el, code) {')) + '\nreturn schedTarget;')(
     {}, { doc: { schedule: { projects: [Object.assign({ code: 'GPR' }, asm), Object.assign({ code: 'DET' }, held), { code: 'LOP', target: 800, targetWhy: 'rule curve' }] } }, at: Date.now() }, (n, d) => Number(n).toFixed(d || 0), () => {});
   check(sw(asm) === 'Fill to 785.0 (assumed)' && sw(held) === 'Draft to 1425.0 (IRRM, held)' && /asmTag\(p\) \+/.test(sv) && /class="sc3-asm" title="/.test(sv) &&
     st('GPR') === ' · Schedule target 785.0 ft [assumed]: held at its drawdown level until refill (1 Feb) — no published target in force' && st('DET') === ' · Schedule target 1425.0 ft: IRRM (last value, held since 2026-11-30)' && st('LOP') === '' && st('XXX') === '',
@@ -4879,6 +4879,23 @@ console.log('trend forecast');
   check(fc.v[6] === 1800 && TF.forecast(params, 'CGR', inflow, rain, T0 + 65 * HR) === null && TF.forecast(params, 'FAL', inflow, rain, T0 + 60 * HR) === null &&
     TF.forecast({ projects: { CGR: Object.assign({}, params.projects.CGR, { horizon: 0 }) } }, 'CGR', inflow, rain, T0 + 60 * HR) === null,
     'trend forecast: clamped to the range seen in the history; none on stale inflow, without parameters or where the backtest gave no horizon');
+  // Multiplicative band (ratio), the newest partial hour, and parameters from another model version.
+  TF.LEADS.forEach((L) => { params.projects.CGR.leads[L].coef[2] = L; params.projects.CGR.leads[L].ratioStorm = [0.5, 1.25]; });
+  const fr = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3);
+  const q15 = { t: [], v: [] }; for (let k = 0; k <= 60 * 4 + 3; k++) { q15.t.push(T0 + k * 15 * 60e3); q15.v.push(k <= 240 ? 1000 : 3000); }   // a jump in the last 45 min
+  const fp = TF.forecast(params, 'CGR', q15, rain, T0 + 60 * HR + 46 * 60e3), fw = TF.forecast(params, 'CGR', q15, rain, T0 + 60 * HR + 5 * 60e3);
+  const old = JSON.parse(JSON.stringify(params)); old.feats = TF.FEATS.map((f) => f.id).concat(['notAFeature']);
+  params.projects.CGR.leads[6].floor = 0.8; const ff = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3); delete params.projects.CGR.leads[6].floor;
+  check(fr.lo[6] === 1320 * 0.5 && fr.hi[6] === 1320 * 1.25 && ff.lo[6] === 1200 * 0.8 && fp && fp.q0 > fw.q0 && fp.issued === T0 + 60 * HR + 45 * 60e3 && TF.forecast(old, 'CGR', inflow, rain, T0 + 60 * HR + 300e3) === null,
+    'trend forecast: band = p10 / p90 of actual ÷ forecast (scales with the line, ≥ 0), not below the fastest recession from now; the newest partial hour is used; parameters naming a feature this module does not know draw nothing');
+  // Upstream release (LOP <- HCR): a scheduled step up of 1,000 cfs arrives in the forecast; without it, nothing changes.
+  const iUF = TF.FEATS.findIndex((f) => f.id === 'upFuture'), pU = JSON.parse(JSON.stringify(params));
+  TF.LEADS.forEach((L) => { const c = pU.projects.CGR.leads[L]; c.coef.fill(0); c.coef[iUF + 1] = 1; delete c.ratioStorm; c.lim = [-1, 1]; });
+  pU.projects.LOP = pU.projects.CGR;
+  const relT = [], relV = []; for (let k = -70; k <= 30; k++) { relT.push(T0 + 60 * HR + k * HR); relV.push(k <= 3 ? 2000 : 3000); }   // steady 2,000, then 3,000 from +4 h
+  const fu = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3, { upstream: { t: relT, v: relV } }), fn = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3);
+  check(TF.UP.LOP === 'HCR' && fu && fn && fu.v[12] === fu.v[0] + 1000 && fn.v[12] === fn.v[0] && fu.v[3] === fu.v[0],
+    'trend forecast: the upstream release (Hills Creek into Lookout Point) and its issued schedule feed the dam below; without it, no change is assumed — got ' + (fu && fu.v.join(',')));
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
@@ -4890,9 +4907,101 @@ console.log('trend forecast');
   const pf = path.join(__dirname, 'data', 'trendfc', 'params.json');
   if (fs.existsSync(pf)) {
     const P = JSON.parse(fs.readFileSync(pf, 'utf8')), codes = Object.keys(P.projects);
-    check(codes.length === TF.CODES.length && codes.every((c) => { const o = P.projects[c]; return TF.LEADS.indexOf(o.horizon) >= 0 || o.horizon === 0; }) &&
-      codes.every((c) => TF.LEADS.every((L) => !P.projects[c].leads[L] || (P.projects[c].leads[L].coef.length === TF.FEATS.length + 1 && P.projects[c].leads[L].band[0] <= 0 && P.projects[c].leads[L].band[1] >= 0))) && P.feats.join() === TF.FEATS.map((f) => f.id).join(),
-      'trend forecast: params.json for the 10 dams (coefficients per lead in the module\'s feature order, bands around 0, horizon a scored lead or none)');
+    check(codes.length >= 10 && codes.every((c) => TF.CODES.indexOf(c) >= 0) && codes.every((c) => { const o = P.projects[c]; return TF.LEADS.indexOf(o.horizon) >= 0 || o.horizon === 0; }) &&
+      codes.every((c) => TF.LEADS.every((L) => !P.projects[c].leads[L] || (P.projects[c].leads[L].coef.length === P.feats.length + 1 && P.projects[c].leads[L].band[0] <= 0 && P.projects[c].leads[L].band[1] >= 0))) && P.feats.every((id) => TF.FEATS.some((f) => f.id === id)),
+      'trend forecast: params.json for the modelled dams (coefficients per lead in the module\'s feature order, bands around 0, horizon a scored lead or none)');
+  }
+}
+
+// ---- Trend line (js/trendfc.js): trend card pool + inflow strip, Compare dam panels ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const tfp = new Function('esc', app.slice(app.indexOf('  function tfPath(f, x, y, tag) {'), app.indexOf('  // Legend text from the model\'s basis')) + 'return tfPath;')((x) => x);
+  const svg = tfp({ t: [0, 1, 2], v: [10, 12, 14], lo: [10, 11, 12], hi: [10, 13, 16] }, (t) => t * 10, (v) => 100 - v, 'trend');
+  check(/<path class="tf-band" d="M0\.0 90\.0L10\.0 87\.0L20\.0 84\.0L20\.0 88\.0L10\.0 89\.0L0\.0 90\.0Z"\/><path class="tf-line" d="M0\.0 90\.0L10\.0 88\.0L20\.0 86\.0"\/><text class="tf-tag" x="23\.0" y="89\.0">trend<\/text>/.test(svg) &&
+    idx.indexOf('js/trendfc.js') > idx.indexOf('js/poolfc.js') && idx.indexOf('js/trendfc.js') < idx.indexOf('js/app.js') &&
+    /H\.basinDir\(\) \+ 'trendfc\/params\.json/.test(app) && /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\)/.test(app) && /H\.trendfc\.pool\(inp\.rating, el\.v, f\.release, f\)/.test(app) && /o\.t\[j\] > now - DAY/.test(app) &&
+    /tf: res && fz && !long \? trendFor\(e, projData\(e\)\) : null/.test(app) && /if \(M\.tf && M\.tf\.pool && M\.tf\.pool\.t\.length > 1\) s \+= tfPath\(M\.tf\.pool, x, y, 'trend'\);/.test(app) &&
+    /label: 'Trend inflow', t: tfs\.t, v: tfs\.v, lo: tfs\.lo, hi: tfs\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
+    /'Trend: recent rise \+ rain fallen, to \+' \+ M\.tf\.horizon \+ ' h; ' \+ TF_TIP/.test(app) && /TF_TIP = 'rain \+ slope model, tested 2023–26'/.test(app) && /trendForecast: function \(id\)/.test(app) &&
+    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? tfOn\(/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
+    /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
+    'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
+}
+
+// ---- Trend line anchored at the latest inflow reading (the model starts from its 3-h mean) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, T0 = 1.8e12;
+  const A = new Function('HOUR', app.slice(app.indexOf('  function tfAnchor(f, last, ease) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfAnchor;')(HR);
+  const f = { t: [0, 1, 2, 3, 4, 6].map((h) => T0 + h * HR), v: [1000, 1100, 1200, 1300, 1400, 1600], lo: [1000, 1050, 1100, 1150, 1200, 1300], hi: [1000, 1150, 1300, 1450, 1600, 1900], horizon: 6 };
+  const up = A(f, { t: T0 + 0.5 * HR, v: 1600 }), dn = A(f, { t: T0, v: 400 }), e3 = A(f, { t: T0, v: 400 }, 3);
+  check(up.v[0] === 1600 && up.t[0] === T0 + 0.5 * HR && up.lo[0] === 1600 && up.hi[0] === 1600 && up.v[1] === 1100 + 500 && up.v[3] === 1300 + 300 && up.v[5] === 1600 &&
+    up.lo[1] === 1050 + 500 && up.hi[3] === 1450 + 300 && up.raw === f && f.v[0] === 1000 && dn.v[0] === 400 && dn.v[3] === 1000 && dn.v[5] === 1600 && e3.v[1] === 700 && e3.v[3] === 1300 &&
+    A(A(f, { t: T0, v: 400 }).raw, { t: T0, v: 900 }).v[0] === 900 && A(f, null) === f &&
+    /if \(f\) f = tfAnchor\(f, li\);/.test(app) && /tfAnchor\(M\.tf\.raw \|\| M\.tf, lastPt\(sd\.lines\.filter\(function \(l\) \{ return l\.cls === 'st-in' && !l\.fc; \}\)\[0\]\)\)/.test(app) &&
+    /var E = \(ease \|\| f\.horizon \|\| 3\) \* HOUR/.test(app) && /trendAnchor: tfAnchor/.test(app) && /tfOn\(H\.trend\.trendForecast\(site\.e\.id\), slice\(src\.inflow, a, now\)\)/.test(cmp),
+    'trend line: starts exactly at the latest plotted inflow reading (the strip\'s own line, Compare\'s own line; the pool line from the latest reading, so it starts at the pool with no kink); the offset from the model\'s 3-h mean eased out linearly over the forecast\'s horizon (band too), reaching the model\'s own value at the horizon');
+}
+
+// ---- Trend line: the release of the dam above (LOP <- HCR …) and its issued schedule ahead go into js/trendfc.js ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), HR = 3600e3, NOW = Date.now(), T0 = Math.floor(NOW / HR) * HR - 24 * HR;
+  const src = app.slice(app.indexOf('  function tfUpstream(code) {'), app.indexOf('  function trendFor(p, d) {'));
+  const mk = (sched, out) => new Function('H', 'HOUR', 'outOf', 'projData', 'SCHED', 'schedProject', src + 'return tfUpstream;')(
+    { trendfc: { UP: { LOP: 'HCR' } }, projects: [{ code: 'HCR' }] }, HR, (d) => d, () => out, { doc: sched ? { schedule: { t0: T0 } } : null }, () => (sched ? { profile: sched } : null));
+  const out = { t: [NOW - 80 * HR, NOW - 2 * HR, NOW - HR, NOW + HR], v: [9, 800, 850, 999] };
+  const a = mk([700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 1500, 1500], out)('LOP'), b = mk(null, out)('LOP');
+  check(a && a.t[0] === NOW - 2 * HR && a.v[0] === 800 && a.v[1] === 850 && a.t[2] > NOW - HR && a.t[2] === T0 + 24 * HR && a.v[a.v.length - 1] === 1500 &&
+    b && b.t.length === 2 && mk(null, out)('CGR') === null && mk(null, { t: [], v: [] })('LOP') === null &&
+    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \? \{ upstream: up \} : undefined\)/.test(app) &&
+    /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /<b>Trend line\.<\/b>.*suggested schedule, which is not the USACE plan/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
+    'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line; the Docs page says the schedule ahead is this site\'s suggestion, not the USACE plan');
+}
+
+// ---- Power BI demo (demo/powerbi, scripts/demo-export.js -> data/demo on the branch `data`) ----
+console.log('power bi demo');
+{
+  const sdir = path.join(__dirname, 'demo', 'powerbi'), ddir = path.join(__dirname, 'data', 'demo'), DX = require('./scripts/demo-export.js'), MS = require('./demo/powerbi/measures.js');
+  const tabs = Object.keys(DX.TABLES), rd = (f) => fs.readFileSync(f, 'utf8');
+  check(tabs.length === 14 && DX.RELS.length === 20 && DX.RELS.every(([ft, fc, tt, tc]) => DX.TABLES[ft][fc] && DX.TABLES[tt][tc] && /^dim_/.test(tt)), 'demo: 14 tables, 20 fact-to-dimension relationships on existing columns');
+  const names = MS.map((m) => m.name), dax = rd(path.join(sdir, 'measures.dax')), pq = rd(path.join(sdir, 'power-query.m')), tv = rd(path.join(sdir, 'model-tmdl-view.tmdl'));
+  check(MS.length === 43 && new Set(names).size === names.length && MS.every((m) => DX.TABLES[m.table] && m.doc && m.expr) &&
+    MS.every((m) => (m.expr.match(/\[([^\]]+)\]/g) || []).every((ref) => { const n = ref.slice(1, -1); return names.indexOf(n) >= 0 || tabs.some((t) => DX.TABLES[t][n] && m.expr.indexOf(t + ref) >= 0); })) &&
+    names.every((n) => dax.indexOf('\n' + n + ' =\n') >= 0),
+  'demo: 43 named, documented measures; every [reference] is a measure or a column of the table it names; all in measures.dax');
+  const URL = 'https://pioneermushrooms.github.io/willamette-hydro/data/demo/';
+  check(pq.indexOf('// BaseUrl\n"' + URL + '" meta [IsParameterQuery=true') === 0 && (pq.match(/^\/\/ /gm) || []).length === tabs.length + 1 &&
+    tabs.every((t) => pq.indexOf('\n// ' + t + '\nlet\n    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "' + t + '.csv"])') >= 0) &&
+    /^createOrReplace\n/.test(tv) && !/^\s*\/\/\//m.test(tv) && tv.indexOf('expression BaseUrl = "' + URL + '"') >= 0 && tabs.every((t) => tv.indexOf('\n\ttable ' + t + '\n') >= 0 && tv.indexOf('[RelativePath = "' + t + '.csv"]') >= 0) &&
+    names.every((n) => tv.indexOf("measure '" + n.replace(/'/g, "''") + "' =") >= 0 || tv.indexOf('measure ' + n + ' =') >= 0) && (tv.match(/\n\trelationship /g) || []).length === 20,
+  'demo: power-query.m = the BaseUrl parameter + one web query per table, each headed by its name only (pastable in one go); the TMDL-view script creates the BaseUrl parameter, every table (RelativePath, refreshable in the service), every measure and the 20 relationships, with no /// lines');
+  check(DX.SOURCES.every((s) => s[3]) && DX.SOURCES.filter((s) => s[2] === 'hindsight').every((s) => /not achievable/.test(s[3])) && DX.METRICS.every((m) => m[5] && m[6]), 'demo: every source has an honesty label (hindsight = not achievable) and every metric names its evidence and period');
+  const wf = rd(path.join(__dirname, '.github', 'workflows', 'demo-export.yml')), pg = rd(path.join(__dirname, '.github', 'workflows', 'pages.yml'));
+  check(/name: Power BI demo data/.test(wf) && /commit-data\.sh "demo: Power BI tables" data\/demo/.test(wf) && /--replay/.test(wf) && /cron:/.test(wf) && /- 'Power BI demo data'/.test(pg), 'demo: weekly workflow commits data/demo to the data branch (monthly with the daily replay); Pages redeploys after it');
+  const html = rd(path.join(__dirname, 'demo', 'index.html'));
+  check(/fetch\('\.\.\/data\/demo\/summary\.json'/.test(html) && /Where USACE did better/.test(html) && /Prototype — not validated/.test(html), 'demo: the one-pager reads the published summary.json (embedded copy offline), labels itself a prototype and keeps "Where USACE did better"');
+  // Against the data branch, when exported locally (data/demo is generated, not on main).
+  if (fs.existsSync(path.join(ddir, 'summary.json'))) {
+    const bad = [];
+    tabs.forEach((t) => { const f = path.join(ddir, t + '.csv'); if (!fs.existsSync(f)) { bad.push(t + ' missing'); return; }
+      const lines = rd(f).trim().split('\n'), hd = lines[0].split(','), want = Object.keys(DX.TABLES[t]);
+      if (hd.join(',') !== want.join(',')) { bad.push(t + ' header'); return; }
+      const step = Math.max(1, Math.floor(lines.length / 500));
+      for (let i = 1; i < lines.length; i += step) { const cells = lines[i].match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '')); want.forEach((c, k) => { const v = cells[k], ty = DX.TABLES[t][c]; if (v === '' || v == null) return;
+        if ((ty === 'num' && !/^-?\d+(\.\d+)?(e-?\d+)?$/.test(v)) || (ty === 'int' && !/^-?\d+$/.test(v)) || (ty === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v))) bad.push(t + '.' + c + '=' + v); }); } });
+    const S = JSON.parse(rd(path.join(ddir, 'summary.json'))), fm = rd(path.join(ddir, 'fact_feature_metrics.csv'));
+    check(!bad.length && S.trendForecast === (fs.existsSync(path.join(__dirname, 'data', 'trendfc', 'params.json')) ? 'validated prototype, not yet live' : 'upcoming') && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
+      'demo: every published CSV matches its header and Power Query types (sampled); every feature has evidence or counts; the flood con is in the feature table; the trend forecast counts only once its backtest is on the data branch' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
+    const O = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'))).windows['WY2015-2026'], rows = DX.scorecardRows();
+    const v = (loc, m, s) => (rows.filter((x) => x.window === 'WY2015-2026' && x.location_id === loc && x.metric_id === m && x.source_id === s)[0] || {}).value;
+    check(v('LOP', 'min_flow_met', 'engine_operable') === O.dams.LOP.minimumMet.gefs && v('ALBANY_MAIN', 'mainstem_min_met', 'engine_operable') === O.basin.albanyMinimumMet.gefs &&
+      v('salem', 'flood_action_days', 'usace') === O.points.salem.actionDays.usace && v('salem', 'flood_action_days', 'engine_operable') === O.points.salem.actionDays.gefs,
+    'demo: fact_scorecard copies the operable scorecard (Lookout Point minimum, Albany, Salem flood days)');
+    if (fs.existsSync(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))) {
+      const TR = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))).windows['2015-2026'], tv = (s) => (rows.filter((x) => x.window === 'Trend replay 2015-2026' && x.location_id === 'ALL_POINTS' && x.metric_id === 'flood_action_days' && x.source_id === s)[0] || {}).value;
+      check(tv('engine_trend') === TR.actionDays.trend && tv('engine_noforecast') === TR.actionDays.noForecast && tv('usace') === TR.actionDays.usace && DX.SOURCES.some((x) => x[0] === 'engine_trend' && /simulated forecast \(trend model\)/.test(x[1]) && x[2] === 'simulation'),
+        'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
+    }
   }
 }
 

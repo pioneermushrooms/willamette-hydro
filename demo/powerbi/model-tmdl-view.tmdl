@@ -1,0 +1,1094 @@
+createOrReplace
+
+	expression BaseUrl = "https://pioneermushrooms.github.io/willamette-hydro/data/demo/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+	table dim_date
+
+		column date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			sourceColumn: date
+			summarizeBy: none
+
+		column year
+			dataType: int64
+			sourceColumn: year
+			summarizeBy: none
+
+		column month
+			dataType: int64
+			sourceColumn: month
+			summarizeBy: none
+
+		column month_name
+			dataType: string
+			sortByColumn: month
+			sourceColumn: month_name
+			summarizeBy: none
+
+		column year_month
+			dataType: string
+			sourceColumn: year_month
+			summarizeBy: none
+
+		column water_year
+			dataType: int64
+			sourceColumn: water_year
+			summarizeBy: none
+
+		column operating_season
+			dataType: string
+			sourceColumn: operating_season
+			summarizeBy: none
+
+		column season_order
+			dataType: int64
+			sourceColumn: season_order
+			summarizeBy: none
+
+		column wet_season
+			dataType: string
+			sourceColumn: wet_season
+			summarizeBy: none
+
+		column storage_year_designation
+			dataType: string
+			sourceColumn: storage_year_designation
+			summarizeBy: none
+
+		partition dim_date = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_date.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"year", Int64.Type}, {"month", Int64.Type}, {"month_name", type text}, {"year_month", type text}, {"water_year", Int64.Type}, {"operating_season", type text}, {"season_order", Int64.Type}, {"wet_season", type text}, {"storage_year_designation", type text}}, "en-US")
+					in
+					    Typed
+
+	table dim_location
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column name
+			dataType: string
+			sourceColumn: name
+			summarizeBy: none
+
+		column location_type
+			dataType: string
+			sourceColumn: location_type
+			summarizeBy: none
+
+		column subbasin
+			dataType: string
+			sourceColumn: subbasin
+			summarizeBy: none
+
+		column role
+			dataType: string
+			sourceColumn: role
+			summarizeBy: none
+
+		column action_cfs
+			dataType: double
+			sourceColumn: action_cfs
+			summarizeBy: none
+
+		column minor_cfs
+			dataType: double
+			sourceColumn: minor_cfs
+			summarizeBy: none
+
+		column sort_order
+			dataType: int64
+			sourceColumn: sort_order
+			summarizeBy: none
+
+		partition dim_location = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_location.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"location_id", type text}, {"name", type text}, {"location_type", type text}, {"subbasin", type text}, {"role", type text}, {"action_cfs", type number}, {"minor_cfs", type number}, {"sort_order", Int64.Type}}, "en-US")
+					in
+					    Typed
+
+	table dim_source
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column source_name
+			dataType: string
+			sourceColumn: source_name
+			summarizeBy: none
+
+		column kind
+			dataType: string
+			sourceColumn: kind
+			summarizeBy: none
+
+		column honesty_label
+			dataType: string
+			sourceColumn: honesty_label
+			summarizeBy: none
+
+		column description
+			dataType: string
+			sourceColumn: description
+			summarizeBy: none
+
+		partition dim_source = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_source.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"source_id", type text}, {"source_name", type text}, {"kind", type text}, {"honesty_label", type text}, {"description", type text}}, "en-US")
+					in
+					    Typed
+
+	table dim_metric
+
+		column metric_id
+			dataType: string
+			sourceColumn: metric_id
+			summarizeBy: none
+
+		column metric_name
+			dataType: string
+			sourceColumn: metric_name
+			summarizeBy: none
+
+		column unit
+			dataType: string
+			sourceColumn: unit
+			summarizeBy: none
+
+		column better
+			dataType: string
+			sourceColumn: better
+			summarizeBy: none
+
+		column grain
+			dataType: string
+			sourceColumn: grain
+			summarizeBy: none
+
+		column evidence
+			dataType: string
+			sourceColumn: evidence
+			summarizeBy: none
+
+		column period
+			dataType: string
+			sourceColumn: period
+			summarizeBy: none
+
+		column caveat
+			dataType: string
+			sourceColumn: caveat
+			summarizeBy: none
+
+		partition dim_metric = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_metric.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"metric_id", type text}, {"metric_name", type text}, {"unit", type text}, {"better", type text}, {"grain", type text}, {"evidence", type text}, {"period", type text}, {"caveat", type text}}, "en-US")
+					in
+					    Typed
+
+	table fact_scorecard
+
+		measure 'Scorecard Value' =
+				VAR u = SELECTEDVALUE ( dim_metric[unit] )
+				RETURN
+				    IF (
+				        u IN { "days", "hours" },
+				        SUM ( fact_scorecard[value] ),
+				        AVERAGE ( fact_scorecard[value] )
+				    )
+			formatString: #,0.0##
+			displayFolder: Scorecard
+
+		measure 'Scorecard USACE' =
+				CALCULATE ( [Scorecard Value], dim_source[source_id] = "usace" )
+			formatString: #,0.0##
+			displayFolder: Scorecard
+
+		measure 'Scorecard Schedule' =
+				CALCULATE ( [Scorecard Value], dim_source[source_id] = "engine_operable" )
+			formatString: #,0.0##
+			displayFolder: Scorecard
+
+		measure 'Scorecard Hindsight' =
+				CALCULATE ( [Scorecard Value], dim_source[source_id] = "hindsight" )
+			formatString: #,0.0##
+			displayFolder: Scorecard
+
+		measure 'Who Scored Better' =
+				VAR b = SELECTEDVALUE ( dim_metric[better] )
+				VAR us = [Scorecard USACE]
+				VAR sc = [Scorecard Schedule]
+				RETURN
+				    SWITCH (
+				        TRUE (),
+				        ISBLANK ( us ) || ISBLANK ( sc ), BLANK (),
+				        b = "higher" && sc > us, "Schedule (simulated)",
+				        b = "higher" && sc < us, "USACE",
+				        b = "lower" && sc < us, "Schedule (simulated)",
+				        b = "lower" && sc > us, "USACE",
+				        b = "context", "not graded",
+				        "tie"
+				    )
+			displayFolder: Scorecard
+
+		measure 'Drawdown Days Held (Schedule vs USACE)' =
+				CALCULATE ( SUM ( fact_scorecard[value] ), dim_metric[metric_id] = "drawdown_days_held", dim_source[source_id] = "engine_operable", fact_scorecard[window] = "WY2015-2026" )
+				    - CALCULATE ( SUM ( fact_scorecard[value] ), dim_metric[metric_id] = "drawdown_days_held", dim_source[source_id] = "usace", fact_scorecard[window] = "WY2015-2026" )
+			formatString: +#,0;-#,0;0
+			displayFolder: Scorecard
+
+		measure 'Refill Gap 15 May (ft, Schedule vs USACE)' =
+				CALCULATE ( AVERAGE ( fact_scorecard[value] ), dim_metric[metric_id] = "may15_below_rule_ft", dim_source[source_id] = "engine_operable", fact_scorecard[window] = "WY2015-2026" )
+				    - CALCULATE ( AVERAGE ( fact_scorecard[value] ), dim_metric[metric_id] = "may15_below_rule_ft", dim_source[source_id] = "usace", fact_scorecard[window] = "WY2015-2026" )
+			formatString: +0.0;-0.0;0.0
+			displayFolder: Scorecard
+
+		column window
+			dataType: string
+			sourceColumn: window
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column metric_id
+			dataType: string
+			sourceColumn: metric_id
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column value
+			dataType: double
+			sourceColumn: value
+			summarizeBy: none
+
+		column eligible_n
+			dataType: double
+			sourceColumn: eligible_n
+			summarizeBy: none
+
+		partition fact_scorecard = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_scorecard.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"window", type text}, {"location_id", type text}, {"metric_id", type text}, {"source_id", type text}, {"value", type number}, {"eligible_n", type number}}, "en-US")
+					in
+					    Typed
+
+	table fact_schedule_daily
+
+		measure 'Min Flow Days' =
+				CALCULATE ( COUNTROWS ( fact_schedule_daily ), fact_schedule_daily[min_applies] = 1 )
+			formatString: #,0
+			displayFolder: Minimum flows
+
+		measure '% Min Flow Met' =
+				DIVIDE ( CALCULATE ( COUNTROWS ( fact_schedule_daily ), fact_schedule_daily[min_met] = 1 ), [Min Flow Days] )
+			formatString: 0.0%
+			displayFolder: Minimum flows
+
+		measure '% Min Flow Met (USACE)' =
+				CALCULATE ( [% Min Flow Met], dim_source[source_id] = "usace" )
+			formatString: 0.0%
+			displayFolder: Minimum flows
+
+		measure '% Min Flow Met (Schedule)' =
+				CALCULATE ( [% Min Flow Met], dim_source[source_id] = "engine_operable" )
+			formatString: 0.0%
+			displayFolder: Minimum flows
+
+		measure 'Min Flow Shortfall (acre-ft)' =
+				SUM ( fact_schedule_daily[shortfall_cfs] ) * 1.9835
+			formatString: #,0
+			displayFolder: Minimum flows
+
+		column date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			sourceColumn: date
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column release_cfs
+			dataType: double
+			sourceColumn: release_cfs
+			summarizeBy: none
+
+		column min_flow_cfs
+			dataType: double
+			sourceColumn: min_flow_cfs
+			summarizeBy: none
+
+		column min_applies
+			dataType: int64
+			sourceColumn: min_applies
+			summarizeBy: none
+
+		column min_met
+			dataType: int64
+			sourceColumn: min_met
+			summarizeBy: none
+
+		column shortfall_cfs
+			dataType: double
+			sourceColumn: shortfall_cfs
+			summarizeBy: none
+
+		partition fact_schedule_daily = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_schedule_daily.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"release_cfs", type number}, {"min_flow_cfs", type number}, {"min_applies", Int64.Type}, {"min_met", Int64.Type}, {"shortfall_cfs", type number}}, "en-US")
+					in
+					    Typed
+
+	table fact_pool_target_daily
+
+		measure 'Band Tolerance (ft)' =
+				2
+			formatString: 0.0
+			displayFolder: Schedule vs USACE
+
+		measure 'Pool Days' =
+				COUNTROWS ( FILTER ( fact_pool_target_daily, NOT ISBLANK ( fact_pool_target_daily[miss_ft] ) ) )
+			formatString: #,0
+			displayFolder: Schedule vs USACE
+
+		measure '% Days Within Target Band' =
+				VAR tol = [Band Tolerance (ft)]
+				RETURN
+				    DIVIDE (
+				        COUNTROWS ( FILTER ( fact_pool_target_daily, fact_pool_target_daily[miss_ft] <= tol ) ),
+				        [Pool Days]
+				    )
+			formatString: 0.0%
+			displayFolder: Schedule vs USACE
+
+		measure '% Within Band (USACE)' =
+				CALCULATE ( [% Days Within Target Band], dim_source[source_id] = "usace" )
+			formatString: 0.0%
+			displayFolder: Schedule vs USACE
+
+		measure '% Within Band (Schedule)' =
+				CALCULATE ( [% Days Within Target Band], dim_source[source_id] = "engine_operable" )
+			formatString: 0.0%
+			displayFolder: Schedule vs USACE
+
+		measure 'Within Band Difference (pts)' =
+				[% Within Band (Schedule)] - [% Within Band (USACE)]
+			formatString: +0.0%;-0.0%;0.0%
+			displayFolder: Schedule vs USACE
+
+		measure 'Mean Distance From Target (ft)' =
+				AVERAGE ( fact_pool_target_daily[miss_ft] )
+			formatString: 0.0
+			displayFolder: Schedule vs USACE
+
+		measure 'Days Above Target in Drawdown Season' =
+				VAR tol = [Band Tolerance (ft)]
+				RETURN
+				    CALCULATE (
+				        COUNTROWS ( fact_pool_target_daily ),
+				        fact_pool_target_daily[above_target] = 1,
+				        fact_pool_target_daily[miss_ft] > tol,
+				        dim_date[season_order] = 1
+				    )
+			formatString: #,0
+			displayFolder: Schedule vs USACE
+
+		column date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			sourceColumn: date
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column pool_ft
+			dataType: double
+			sourceColumn: pool_ft
+			summarizeBy: none
+
+		column target_ft
+			dataType: double
+			sourceColumn: target_ft
+			summarizeBy: none
+
+		column target_low_ft
+			dataType: double
+			sourceColumn: target_low_ft
+			summarizeBy: none
+
+		column target_high_ft
+			dataType: double
+			sourceColumn: target_high_ft
+			summarizeBy: none
+
+		column rule_curve_ft
+			dataType: double
+			sourceColumn: rule_curve_ft
+			summarizeBy: none
+
+		column target_basis
+			dataType: string
+			sourceColumn: target_basis
+			summarizeBy: none
+
+		column miss_ft
+			dataType: double
+			sourceColumn: miss_ft
+			summarizeBy: none
+
+		column above_target
+			dataType: int64
+			sourceColumn: above_target
+			summarizeBy: none
+
+		partition fact_pool_target_daily = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_pool_target_daily.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"pool_ft", type number}, {"target_ft", type number}, {"target_low_ft", type number}, {"target_high_ft", type number}, {"rule_curve_ft", type number}, {"target_basis", type text}, {"miss_ft", type number}, {"above_target", Int64.Type}}, "en-US")
+					in
+					    Typed
+
+	table fact_flood_days_yearly
+
+		measure 'Flood Action Days' =
+				SUM ( fact_flood_days_yearly[action_days] )
+			formatString: #,0
+			displayFolder: Floods
+
+		measure 'Flood Action Days (USACE)' =
+				CALCULATE ( [Flood Action Days], dim_source[source_id] = "usace" )
+			formatString: #,0
+			displayFolder: Floods
+
+		measure 'Flood Action Days (Schedule)' =
+				CALCULATE ( [Flood Action Days], dim_source[source_id] = "engine_operable" )
+			formatString: #,0
+			displayFolder: Floods
+
+		measure 'Flood Action Days (Hindsight)' =
+				CALCULATE ( [Flood Action Days], dim_source[source_id] = "hindsight" )
+			formatString: #,0
+			displayFolder: Floods
+
+		measure 'Extra Flood Days vs USACE' =
+				[Flood Action Days (Schedule)] - [Flood Action Days (USACE)]
+			formatString: +#,0;-#,0;0
+			displayFolder: Floods
+
+		column year
+			dataType: int64
+			sourceColumn: year
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column action_days
+			dataType: double
+			sourceColumn: action_days
+			summarizeBy: none
+
+		column minor_days
+			dataType: double
+			sourceColumn: minor_days
+			summarizeBy: none
+
+		column peak_cfs
+			dataType: double
+			sourceColumn: peak_cfs
+			summarizeBy: none
+
+		column days
+			dataType: double
+			sourceColumn: days
+			summarizeBy: none
+
+		partition fact_flood_days_yearly = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_flood_days_yearly.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"year", Int64.Type}, {"location_id", type text}, {"source_id", type text}, {"action_days", type number}, {"minor_days", type number}, {"peak_cfs", type number}, {"days", type number}}, "en-US")
+					in
+					    Typed
+
+	table fact_forecast_skill
+
+		measure 'Forecast MAE' =
+				DIVIDE (
+				    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mae] ) ), fact_forecast_skill[n] * fact_forecast_skill[mae] ),
+				    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mae] ) ), fact_forecast_skill[n] )
+				)
+			formatString: #,0.00
+			displayFolder: Forecast skill
+
+		measure 'MAE Ours' =
+				CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_pool" )
+			formatString: #,0.00
+			displayFolder: Forecast skill
+
+		measure 'MAE Persistence' =
+				CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_persistence" )
+			formatString: #,0.00
+			displayFolder: Forecast skill
+
+		measure 'Skill vs Persistence' =
+				VAR p = [MAE Persistence]
+				RETURN IF ( NOT ISBLANK ( p ) && p > 0, 1 - DIVIDE ( [MAE Ours], p ) )
+			formatString: 0%
+			displayFolder: Forecast skill
+
+		measure 'MAE Perfect Rain' =
+				CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_perfect_rain" )
+			formatString: #,0.00
+			displayFolder: Forecast skill
+
+		measure 'External MAPE' =
+				DIVIDE (
+				    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mape] ) ), fact_forecast_skill[n] * fact_forecast_skill[mape] ),
+				    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mape] ) ), fact_forecast_skill[n] )
+				)
+			formatString: 0%
+			displayFolder: Forecast skill
+
+		column forecast_of
+			dataType: string
+			sourceColumn: forecast_of
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column lead_h
+			dataType: int64
+			sourceColumn: lead_h
+			summarizeBy: none
+
+		column conditions
+			dataType: string
+			sourceColumn: conditions
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		column n
+			dataType: double
+			sourceColumn: n
+			summarizeBy: none
+
+		column mae
+			dataType: double
+			sourceColumn: mae
+			summarizeBy: none
+
+		column bias_ratio
+			dataType: double
+			sourceColumn: bias_ratio
+			summarizeBy: none
+
+		column mape
+			dataType: double
+			sourceColumn: mape
+			summarizeBy: none
+
+		column window
+			dataType: string
+			sourceColumn: window
+			summarizeBy: none
+
+		partition fact_forecast_skill = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_forecast_skill.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"forecast_of", type text}, {"location_id", type text}, {"lead_h", Int64.Type}, {"conditions", type text}, {"source_id", type text}, {"n", type number}, {"mae", type number}, {"bias_ratio", type number}, {"mape", type number}, {"window", type text}}, "en-US")
+					in
+					    Typed
+
+	table fact_alert_events
+
+		measure 'Alerts Issued' =
+				COUNTROWS ( fact_alert_events )
+			formatString: #,0
+			displayFolder: Alerts
+
+		measure '% Alerts Confirmed' =
+				DIVIDE ( CALCULATE ( COUNTROWS ( fact_alert_events ), fact_alert_events[confirmed] = 1 ), [Alerts Issued] )
+			formatString: 0%
+			displayFolder: Alerts
+
+		measure 'False Alarm Rate' =
+				1 - [% Alerts Confirmed]
+			formatString: 0%
+			displayFolder: Alerts
+
+		column alert_id
+			dataType: string
+			sourceColumn: alert_id
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			sourceColumn: date
+			summarizeBy: none
+
+		column issued_pt
+			dataType: string
+			sourceColumn: issued_pt
+			summarizeBy: none
+
+		column direction
+			dataType: string
+			sourceColumn: direction
+			summarizeBy: none
+
+		column confirmed
+			dataType: int64
+			sourceColumn: confirmed
+			summarizeBy: none
+
+		column crossed_pt
+			dataType: string
+			sourceColumn: crossed_pt
+			summarizeBy: none
+
+		column lead_h
+			dataType: double
+			sourceColumn: lead_h
+			summarizeBy: none
+
+		column source_id
+			dataType: string
+			sourceColumn: source_id
+			summarizeBy: none
+
+		partition fact_alert_events = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_alert_events.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"alert_id", type text}, {"location_id", type text}, {"date", type date}, {"issued_pt", type text}, {"direction", type text}, {"confirmed", Int64.Type}, {"crossed_pt", type text}, {"lead_h", type number}, {"source_id", type text}}, "en-US")
+					in
+					    Typed
+
+	table fact_pool_crossings
+
+		measure 'Target Crossings' =
+				COUNTROWS ( fact_pool_crossings )
+			formatString: #,0
+			displayFolder: Alerts
+
+		measure '% Crossings Warned' =
+				DIVIDE ( CALCULATE ( COUNTROWS ( fact_pool_crossings ), fact_pool_crossings[warned] = 1 ), [Target Crossings] )
+			formatString: 0%
+			displayFolder: Alerts
+
+		measure 'Median Alert Lead (h)' =
+				MEDIANX ( FILTER ( fact_pool_crossings, fact_pool_crossings[warned] = 1 ), fact_pool_crossings[lead_h] )
+			formatString: 0
+			displayFolder: Alerts
+
+		column crossing_id
+			dataType: string
+			sourceColumn: crossing_id
+			summarizeBy: none
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			sourceColumn: date
+			summarizeBy: none
+
+		column crossed_pt
+			dataType: string
+			sourceColumn: crossed_pt
+			summarizeBy: none
+
+		column direction
+			dataType: string
+			sourceColumn: direction
+			summarizeBy: none
+
+		column warned
+			dataType: int64
+			sourceColumn: warned
+			summarizeBy: none
+
+		column lead_h
+			dataType: double
+			sourceColumn: lead_h
+			summarizeBy: none
+
+		partition fact_pool_crossings = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_pool_crossings.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"crossing_id", type text}, {"location_id", type text}, {"date", type date}, {"crossed_pt", type text}, {"direction", type text}, {"warned", Int64.Type}, {"lead_h", type number}}, "en-US")
+					in
+					    Typed
+
+	table dim_feature
+
+		measure Features =
+				COUNTROWS ( dim_feature )
+			formatString: #,0
+			displayFolder: Features
+
+		measure 'Features With Outcome Evidence' =
+				CALCULATE ( COUNTROWS ( dim_feature ), dim_feature[has_outcome_metric] = 1 )
+			formatString: #,0
+			displayFolder: Features
+
+		column feature_id
+			dataType: string
+			sourceColumn: feature_id
+			summarizeBy: none
+
+		column feature
+			dataType: string
+			sourceColumn: feature
+			summarizeBy: none
+
+		column tab
+			dataType: string
+			sourceColumn: tab
+			summarizeBy: none
+
+		column url
+			dataType: string
+			sourceColumn: url
+			summarizeBy: none
+
+		column question
+			dataType: string
+			sourceColumn: question
+			summarizeBy: none
+
+		column benefit_type
+			dataType: string
+			sourceColumn: benefit_type
+			summarizeBy: none
+
+		column replaces
+			dataType: string
+			sourceColumn: replaces
+			summarizeBy: none
+
+		column has_outcome_metric
+			dataType: int64
+			sourceColumn: has_outcome_metric
+			summarizeBy: none
+
+		column sort_order
+			dataType: int64
+			sourceColumn: sort_order
+			summarizeBy: none
+
+		partition dim_feature = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_feature.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"feature_id", type text}, {"feature", type text}, {"tab", type text}, {"url", type text}, {"question", type text}, {"benefit_type", type text}, {"replaces", type text}, {"has_outcome_metric", Int64.Type}, {"sort_order", Int64.Type}}, "en-US")
+					in
+					    Typed
+
+	table fact_feature_metrics
+
+		measure 'Feature Value' =
+				SUM ( fact_feature_metrics[value] )
+			formatString: #,0.0##
+			displayFolder: Features
+
+		measure 'Feature Baseline' =
+				SUM ( fact_feature_metrics[baseline] )
+			formatString: #,0.0##
+			displayFolder: Features
+
+		measure 'Improvement vs Baseline' =
+				VAR b = SELECTEDVALUE ( fact_feature_metrics[better] )
+				VAR v = [Feature Value]
+				VAR base = [Feature Baseline]
+				RETURN
+				    IF (
+				        ISBLANK ( base ) || ISBLANK ( v ),
+				        BLANK (),
+				        SWITCH ( b, "higher", v - base, "lower", base - v, BLANK () )
+				    )
+			formatString: +#,0.0##;-#,0.0##;0
+			displayFolder: Features
+
+		column feature_id
+			dataType: string
+			sourceColumn: feature_id
+			summarizeBy: none
+
+		column metric
+			dataType: string
+			sourceColumn: metric
+			summarizeBy: none
+
+		column value
+			dataType: double
+			sourceColumn: value
+			summarizeBy: none
+
+		column baseline
+			dataType: double
+			sourceColumn: baseline
+			summarizeBy: none
+
+		column baseline_label
+			dataType: string
+			sourceColumn: baseline_label
+			summarizeBy: none
+
+		column unit
+			dataType: string
+			sourceColumn: unit
+			summarizeBy: none
+
+		column better
+			dataType: string
+			sourceColumn: better
+			summarizeBy: none
+
+		column kind
+			dataType: string
+			sourceColumn: kind
+			summarizeBy: none
+
+		column period
+			dataType: string
+			sourceColumn: period
+			summarizeBy: none
+
+		column evidence
+			dataType: string
+			sourceColumn: evidence
+			summarizeBy: none
+
+		column note
+			dataType: string
+			sourceColumn: note
+			summarizeBy: none
+
+		partition fact_feature_metrics = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_feature_metrics.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"feature_id", type text}, {"metric", type text}, {"value", type number}, {"baseline", type number}, {"baseline_label", type text}, {"unit", type text}, {"better", type text}, {"kind", type text}, {"period", type text}, {"evidence", type text}, {"note", type text}}, "en-US")
+					in
+					    Typed
+
+	table fact_alert_noise
+
+		measure 'Alerts per Month (Today''s Settings)' =
+				CALCULATE ( SUM ( fact_alert_noise[per_month] ), fact_alert_noise[current_setting] = 1 )
+			formatString: #,0.0
+			displayFolder: Features
+
+		column location_id
+			dataType: string
+			sourceColumn: location_id
+			summarizeBy: none
+
+		column alert_type
+			dataType: string
+			sourceColumn: alert_type
+			summarizeBy: none
+
+		column threshold
+			dataType: string
+			sourceColumn: threshold
+			summarizeBy: none
+
+		column per_month
+			dataType: double
+			sourceColumn: per_month
+			summarizeBy: none
+
+		column current_setting
+			dataType: int64
+			sourceColumn: current_setting
+			summarizeBy: none
+
+		column type_enabled
+			dataType: int64
+			sourceColumn: type_enabled
+			summarizeBy: none
+
+		partition fact_alert_noise = m
+			mode: import
+			source =
+					let
+					    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_alert_noise.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					    Typed = Table.TransformColumnTypes(Promoted, {{"location_id", type text}, {"alert_type", type text}, {"threshold", type text}, {"per_month", type number}, {"current_setting", Int64.Type}, {"type_enabled", Int64.Type}}, "en-US")
+					in
+					    Typed
+
+	relationship rel_1_fact_scorecard_location_id
+		fromColumn: fact_scorecard.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_2_fact_scorecard_source_id
+		fromColumn: fact_scorecard.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_3_fact_scorecard_metric_id
+		fromColumn: fact_scorecard.metric_id
+		toColumn: dim_metric.metric_id
+
+	relationship rel_4_fact_schedule_daily_date
+		fromColumn: fact_schedule_daily.date
+		toColumn: dim_date.date
+
+	relationship rel_5_fact_schedule_daily_location_id
+		fromColumn: fact_schedule_daily.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_6_fact_schedule_daily_source_id
+		fromColumn: fact_schedule_daily.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_7_fact_pool_target_daily_date
+		fromColumn: fact_pool_target_daily.date
+		toColumn: dim_date.date
+
+	relationship rel_8_fact_pool_target_daily_location_id
+		fromColumn: fact_pool_target_daily.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_9_fact_pool_target_daily_source_id
+		fromColumn: fact_pool_target_daily.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_10_fact_flood_days_yearly_location_id
+		fromColumn: fact_flood_days_yearly.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_11_fact_flood_days_yearly_source_id
+		fromColumn: fact_flood_days_yearly.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_12_fact_forecast_skill_location_id
+		fromColumn: fact_forecast_skill.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_13_fact_forecast_skill_source_id
+		fromColumn: fact_forecast_skill.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_14_fact_alert_events_date
+		fromColumn: fact_alert_events.date
+		toColumn: dim_date.date
+
+	relationship rel_15_fact_alert_events_location_id
+		fromColumn: fact_alert_events.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_16_fact_alert_events_source_id
+		fromColumn: fact_alert_events.source_id
+		toColumn: dim_source.source_id
+
+	relationship rel_17_fact_pool_crossings_date
+		fromColumn: fact_pool_crossings.date
+		toColumn: dim_date.date
+
+	relationship rel_18_fact_pool_crossings_location_id
+		fromColumn: fact_pool_crossings.location_id
+		toColumn: dim_location.location_id
+
+	relationship rel_19_fact_feature_metrics_feature_id
+		fromColumn: fact_feature_metrics.feature_id
+		toColumn: dim_feature.feature_id
+
+	relationship rel_20_fact_alert_noise_location_id
+		fromColumn: fact_alert_noise.location_id
+		toColumn: dim_location.location_id

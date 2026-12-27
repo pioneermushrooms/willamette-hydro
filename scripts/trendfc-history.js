@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /*
  * History for the short-range trend forecast (js/trendfc.js, scripts/trendfc-fit.js): one calendar year per file of
- * hourly USACE computed inflow at the 10 storage dams and the basin-mean hourly precipitation / temperature (Open-Meteo
+ * hourly USACE computed inflow at the 13 dams, the releases of HCR / LOP / DET / GPR and the basin-mean hourly precipitation / temperature (Open-Meteo
  * archive, the js/weather.js basin points). Needs CWMS and the Open-Meteo archive (blocked in cloud sessions): run from
  * GitHub Actions (.github/workflows/trendfc-history.yml).
  *   node scripts/trendfc-history.js <year> [fromISO]     -> data/trendfc/hist-<year>.json.gz
- * Shape: { from, hours, note, inflow: { CODE: [cfs|null …] }, rain: { CODE: [in|null …] }, temp: { CODE: [°F|null …] } }
+ * Shape: { from, hours, note, inflow: { CODE: [cfs|null …] }, outflow: { HCR, LOP, DET, GPR: [cfs|null …] } (hourly mean
+ *   release), rain: { CODE: [in|null …] }, temp: { CODE: [°F|null …] } }
  *   slot k = hour (from + k h − 1 h, from + k h]: inflow = mean of the computed inflow readings in the hour, rain = basin
  *   mean of the hour's precipitation ending at from + k h. The year runs Jan 1 to Jan 1 08:00Z (or to the current hour).
  */
@@ -13,7 +14,8 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const H = require('../js/data.js'), W = require('../js/weather.js');
 const HOUR = 3600e3, DAY = 864e5, DIR = path.join(__dirname, '..', 'data', 'trendfc');
-const CODES = ['HCR', 'LOP', 'FAL', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'GPR'];
+const CODES = ['HCR', 'LOP', 'FAL', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'GPR', 'DEX', 'BCL', 'FOS'];
+const OUT_CODES = ['HCR', 'LOP', 'DET', 'GPR'];   // releases feeding a dam below (LOP, DEX, BCL, FOS): the trend's upstream input
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function raw(spec, a, b) {
@@ -72,7 +74,7 @@ async function weather(from, n) {
   const year = +process.argv[2], fromISO = process.argv[3];
   let from = Date.UTC(year, 0, 1, 8); const to = Math.min(Date.UTC(year + 1, 0, 1, 8), Math.floor(Date.now() / HOUR) * HOUR);
   if (fromISO) from = Math.max(from, Date.parse(fromISO));
-  const n = Math.round((to - from) / HOUR), out = { from, hours: n, note: 'Hourly USACE computed inflow and Open-Meteo archive basin rain / temperature (scripts/trendfc-history.js).', inflow: {}, rain: {}, temp: {} };
+  const n = Math.round((to - from) / HOUR), out = { from, hours: n, note: 'Hourly USACE computed inflow, releases of the dams feeding another, and Open-Meteo archive basin rain / temperature (scripts/trendfc-history.js).', inflow: {}, outflow: {}, rain: {}, temp: {} };
   const w = await weather(from, n); out.rain = w.rain; out.temp = w.temp;
   for (const c of CODES) {
     const p = H.projects.find((x) => x.code === c);
@@ -80,6 +82,7 @@ async function weather(from, n) {
     const cnt = (a) => a.filter((v) => v != null).length;
     console.log(c + ': hours ' + n + ', inflow ' + cnt(out.inflow[c]) + ', rain ' + cnt(out.rain[c]) + ', total rain ' + out.rain[c].reduce((a, v) => a + (v || 0), 0).toFixed(1) + ' in');
   }
+  for (const c of OUT_CODES) { const p = H.projects.find((x) => x.code === c); out.outflow[c] = meanIn(await raw(p.series.out, from - 2 * HOUR, to), from, n); console.log(c + ' release: ' + out.outflow[c].filter((v) => v != null).length); }
   fs.mkdirSync(DIR, { recursive: true });
   fs.writeFileSync(path.join(DIR, 'hist-' + year + '.json.gz'), zlib.gzipSync(JSON.stringify(out), { level: 9 }));
 })().catch((e) => { console.error(e); process.exit(1); });

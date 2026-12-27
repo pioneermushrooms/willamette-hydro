@@ -174,6 +174,8 @@
     pf.t.forEach(function (tt, i) { if (tt > (l ? l.t : now) && tt <= b && pf.v[i] != null) { t.push(tt); v.push(pf.v[i]); } });
     return t.length > 1 ? { t: t, v: v, issued: pf.issued } : null;
   }
+  // The trend inflow started at this panel's own latest inflow point (eased out over the horizon; js/app.js trendAnchor).
+  function tfOn(f, obs) { var l = null; if (obs && obs.t) for (var i = obs.t.length - 1; i >= 0 && !l; i--) if (obs.v[i] != null) l = { t: obs.t[i], v: obs.v[i] }; return f && l && H.trend.trendAnchor ? H.trend.trendAnchor(f.raw || f, l) : f; }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };
@@ -184,7 +186,7 @@
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
       return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
-        flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
+        flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, flowsTf: st.range !== '30d' && H.trend && H.trend.trendForecast ? tfOn(H.trend.trendForecast(site.e.id), slice(src.inflow, a, now)) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
         rainD: H.fcstGhost && src.rain ? H.fcstGhost.rainDelta([site.e.code], (function () { var o = {}; o[site.e.code] = src.rain; return o; })(), 24, null, now) : null, steps: releaseSteps(out, H.events && H.events.T),
         rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
     }
@@ -327,6 +329,14 @@
           var f7 = S.flowsFc.v.slice(1), m7 = f7.reduce(function (s0, q) { return s0 + q; }, 0) / Math.max(1, f7.length), nf = S.flowsFc.t.length - 1, fj = x(S.flowsFc.t[nf]), fy = my(S.flowsFc.v[nf]);
           svg += '<g class="cp-fcg"><title>NWRFC inflow forecast, issued ' + fHM.format(new Date(S.flowsFc.issued)) + ' · mean ' + fmt(m7) + ' cfs</title><path class="cp-fcin" d="' + pathOf(S.flowsFc, x, my) + '"/>' +
             '<text class="cp-fcl" x="' + (fj - 2 * K).toFixed(1) + '" y="' + (fy - 5 * K).toFixed(1) + '" text-anchor="end">NWRFC</text></g>';
+        }
+        // the trend inflow (js/trendfc.js, via the trend card): short dashes and its band, to the dam's tested horizon
+        if (S.flowsTf && S.flowsTf.t.length > 1) {
+          var T = S.flowsTf, tb = '', tr = '', tn = T.t.length - 1;
+          for (var ti = 0; ti <= tn; ti++) tb += (ti ? 'L' : 'M') + x(T.t[ti]).toFixed(1) + ' ' + my(T.hi[ti]).toFixed(1);
+          for (ti = tn; ti >= 0; ti--) tr += 'L' + x(T.t[ti]).toFixed(1) + ' ' + my(T.lo[ti]).toFixed(1);
+          svg += '<g class="cp-tf"><title>Trend inflow (recent rise + rain fallen), to +' + T.horizon + ' h; rain + slope model, tested 2023–26</title><path class="tf-band" d="' + tb + tr + 'Z"/><path class="tf-line" d="' + pathOf(T, x, my) + '"/>' +
+            '<text class="tf-tag" x="' + (x(T.t[tn]) + 3 * K).toFixed(1) + '" y="' + (my(T.v[tn]) + 3 * K).toFixed(1) + '">trend</text></g>';
         }
         if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>' + endLab(W - MR, yo, fmt(lo2.v), 'cp-end-out');
       } else { var ls = last(S.sub); svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>' + endLab(W - MR, my(ls.v), fmt(ls.v, 2), 'cp-end-sub'); }
