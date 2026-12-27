@@ -5,6 +5,8 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Trend line anchor (`claude/ui-trend-anchor`): starts at the latest inflow reading, offset eased out linearly over the horizon (band and pool too). Model questions with data: newest partial hour dropped (hEnd floored), levels off on slow sustained rises, lopsided storm band. Re-previewed with data's fixes (claude/data-trend-fixes): partial hour and band fixed; LOP slow rise needs the HCR release as an input. Upstream release wired (opts.upstream: outflow of the dam above + issued schedule); DEX / BCL / FOS trend only with it, DEX / BCL inflow trend only.
+- Trend line (`claude/ui-trend-line`): js/trendfc.js drawn on the trend card (pool + inflow strip) and Compare dam strips; lilac short dashes + faint band to each dam's horizon; params need data/trendfc/params.json on `data`.
 - [ ] Power BI demo: after merging `claude/demo-poc`, run Actions → "Power BI demo data" once with replay = true so data/demo/ (daily tables) exists on `data`; then check the URLs in demo/powerbi/README.md open as CSV. (area: coordinator)
 - [ ] Power BI demo: on Windows, try the one-paste Power Query loader (power-query.m into the Queries pane) and the experimental TMDL-view script; fix whatever Desktop rejects. Neither could be opened where they were built. (area: demo)
 - Compare controls (`claude/ui-compare-controls`): Fit window always on; Shared cfs dropped; NWRFC inflow always on, faint, tagged at its end (owner to confirm from the previews).

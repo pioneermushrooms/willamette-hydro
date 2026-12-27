@@ -220,9 +220,13 @@
   // The issued schedule's target for this dam, when it assumed one or holds an ended published target's last value
   // (data/schedule/latest.json: targetAssumed / targetWhy "… (last value, held since …)"): one more tooltip line.
   var SCHED = { doc: null, at: 0 };
-  function schedTarget(code) {
+  function schedProject(code) {
     if (H.http && Date.now() - SCHED.at > 30 * 60000) { SCHED.at = Date.now(); H.http.fetchJson('data/schedule/latest.json', {}, 15000, 1).then(function (j) { SCHED.doc = j; renderList(); }, function () { /* no line */ }); }
-    var ps = SCHED.doc && SCHED.doc.schedule && SCHED.doc.schedule.projects, x = ps && ps.filter(function (q) { return q.code === code; })[0];
+    var ps = SCHED.doc && SCHED.doc.schedule && SCHED.doc.schedule.projects;
+    return ps && ps.filter(function (q) { return q.code === code; })[0];
+  }
+  function schedTarget(code) {
+    var x = schedProject(code);
     if (!x || x.target == null) return '';
     if (x.targetAssumed) return ' · Schedule target ' + fmt(x.target, 1) + ' ft [assumed]: ' + String(x.targetWhy || '').replace(/^assumed:\s*/, '');
     if (/held since/.test(x.targetWhy || '')) return ' · Schedule target ' + fmt(x.target, 1) + ' ft: ' + x.targetWhy;
@@ -2858,6 +2862,72 @@
     pfMemo = {}; pfMemo[key] = r;
     return r;
   }
+  // ---- Trend forecast (js/trendfc.js): the next 12–24 h of inflow from its recent slope and the rain already fallen, and
+  // the pool that follows with the release held. Stops at each dam's tested horizon; none where the model is not validated.
+  var TF = { p: undefined, memo: {} }, TF_TIP = 'rain + slope model, tested 2023–26';
+  function tfParams() {
+    if (TF.p === undefined && H.trendfc && H.http) {
+      TF.p = null;
+      H.http.fetchJson(H.basinDir() + 'trendfc/params.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (j) { TF.p = j; TF.memo = {}; renderChart(false); }, function () { TF.p = false; });
+    }
+    return TF.p || null;
+  }
+  // The model starts from its 3-h mean inflow, not the latest reading. Start the drawn line exactly at the latest plotted
+  // reading (last { t, v }) and ease that offset out linearly to nothing at `ease` hours (default: the forecast's horizon;
+  // on the 2025–26 hourly history this beat the model alone at 3 h at every dam and never lost at a longer lead). Band too.
+  // -> a new forecast object (f.raw: the model's own).
+  function tfAnchor(f, last, ease) {
+    if (!f || !f.t || !f.t.length || !last || last.v == null || !isFinite(last.v)) return f;
+    var E = (ease || f.horizon || 3) * HOUR, t0 = f.t[0], off = last.v - f.v[0], o = Object.assign({}, f, { t: f.t.slice(), v: [], lo: [], hi: [], raw: f.raw || f });
+    if (last.t != null && last.t > t0 && (f.t.length < 2 || last.t < f.t[1])) o.t[0] = last.t;   // start where the reading is
+    for (var k = 0; k < f.t.length; k++) {
+      var w = Math.max(0, 1 - (f.t[k] - t0) / E), dv = off * w;
+      o.v.push(Math.max(0, Math.round(f.v[k] + dv))); o.lo.push(Math.max(0, Math.round(f.lo[k] + dv))); o.hi.push(Math.max(0, Math.round(f.hi[k] + dv)));
+    }
+    o.v[0] = Math.round(last.v); o.lo[0] = o.hi[0] = o.v[0];
+    return o;
+  }
+  // The release of the dam above (H.trendfc.UP: LOP <- HCR …): its outflow over the last 60 h, then the issued
+  // schedule's hourly profile ahead (data/schedule/latest.json). Null when the module has no upstream input or no data.
+  function tfUpstream(code) {
+    var upc = H.trendfc && H.trendfc.UP && H.trendfc.UP[code], q = upc && H.projects.filter(function (x) { return x.code === upc; })[0];
+    var o = q && outOf(projData(q)), now = Date.now(), t = [], v = [], i;
+    if (!o || !o.t) return null;
+    for (i = 0; i < o.t.length; i++) if (o.t[i] > now - 72 * HOUR && o.t[i] <= now && o.v[i] != null) { t.push(o.t[i]); v.push(o.v[i]); }
+    if (!t.length) return null;
+    var sc = SCHED.doc && SCHED.doc.schedule, x = schedProject(upc), last = t[t.length - 1];
+    if (sc && x && x.profile) for (i = 0; i < x.profile.length; i++) { var ti = sc.t0 + i * HOUR; if (ti > last && x.profile[i] != null) { t.push(ti); v.push(x.profile[i]); } }
+    return { t: t, v: v };
+  }
+  function trendFor(p, d) {
+    var pr = tfParams(), inp = d && pfLoad(p.code), li = d && d.inflow && H.latest(d.inflow);
+    if (!pr || !inp || !inp.rain || !li) return null;
+    var up = tfUpstream(p.code);
+    if (!up && /^(DEX|BCL|FOS)$/.test(p.code)) return null;   // re-regulating pools: a line only with the release above
+    var key = p.code + '|' + li.t + '|' + inp.at + '|' + (up ? up.t.length + ':' + up.t[up.t.length - 1] : '');
+    if (TF.memo[key] !== undefined) return TF.memo[key];
+    var f = null;
+    try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now(), up ? { upstream: up } : undefined); } catch (e) { f = null; }
+    if (f) f = tfAnchor(f, li);   // from the latest inflow reading (the pool line follows from it, no kink at now)
+    // the pool line holds the release the pool forecast holds: the mean outflow of the last 24 h (js/poolfc.js)
+    if (f) { var el = H.latest(poolOf(d)), o = outOf(d), now = Date.now(), sum = 0, k = 0;
+      if (o && o.t) for (var j = 0; j < o.t.length; j++) if (o.t[j] > now - DAY && o.v[j] != null) { sum += o.v[j]; k++; }
+      f.release = k ? sum / k : null;
+      // re-regulating pools (DEX, BCL) are held in their power pool: the inflow trend only, no pool line
+      f.pool = inp.rating && el && f.release != null && !/^(DEX|BCL)$/.test(p.code) ? H.trendfc.pool(inp.rating, el.v, f.release, f) : null; }
+    TF.memo = {}; TF.memo[key] = f;
+    return f;
+  }
+  // The trend line with its p10–p90 band and a tiny tag at the end, on a chart's x / y.
+  // A line's newest non-null point { t, v }, or null.
+  function lastPt(l) { if (!l || !l.t) return null; for (var i = l.t.length - 1; i >= 0; i--) if (l.v[i] != null) return { t: l.t[i], v: l.v[i] }; return null; }
+  function tfPath(f, x, y, tag) {
+    var d = '', b = '', r = '';
+    for (var i = 0; i < f.t.length; i++) { var px = x(f.t[i]).toFixed(1); d += (i ? 'L' : 'M') + px + ' ' + y(f.v[i]).toFixed(1); b += (i ? 'L' : 'M') + px + ' ' + y(f.hi[i]).toFixed(1); }
+    for (var j = f.t.length - 1; j >= 0; j--) r += 'L' + x(f.t[j]).toFixed(1) + ' ' + y(f.lo[j]).toFixed(1);
+    var n = f.t.length - 1;
+    return '<path class="tf-band" d="' + b + r + 'Z"/><path class="tf-line" d="' + d + '"/>' + (tag ? '<text class="tf-tag" x="' + (x(f.t[n]) + 3).toFixed(1) + '" y="' + (y(f.v[n]) + 3).toFixed(1) + '">' + tag + '</text>' : '');
+  }
   // Legend text from the model's basis: "Pool forecast · current trend, then holds 1,300 cfs · rain outlook" (+ snowmelt).
   function pfLegend(f) {
     var t = f.basis && f.basis.text ? f.basis.text : 'held';
@@ -3014,7 +3084,7 @@
       lv: lv, stats: stats, target: target, tgtTip: tgtTip, levels: levels,
       tt: tt, tv: tv, tlv: tlv, tLabel: tLabel, tLinks: tLinks, tNote: tNote, tName: tName,
       param: param, fc: fc, issued: issued, bands: bands, fcNote: fcNote, peak: g && g.peak, long: long,
-      fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz, pf: res && fz && !long ? poolFcFor(e, projData(e), fz.to) : null,
+      fullStart: fullStart, fullEnd: fullEnd, zoomed: zoomed, fz: fz, pf: res && fz && !long ? poolFcFor(e, projData(e), fz.to) : null, tf: res && fz && !long ? trendFor(e, projData(e)) : null,
       loading: long ? hLoading : !state.snap, histError: long && hist && !hist.loading ? hist.error : null };
   }
 
@@ -3198,6 +3268,7 @@
       for (var pj = M.pf.t.length - 1; pj >= 0; pj--) pfr += 'L' + x(M.pf.t[pj]).toFixed(1) + ' ' + y(M.pf.lo[pj]).toFixed(1);
       s += '<path class="pf-band" d="' + pfb + pfr + 'Z"/><path class="fc-line pf-line" d="' + pfd + '"/>';
     }
+    if (M.tf && M.tf.pool && M.tf.pool.t.length > 1) s += tfPath(M.tf.pool, x, y, 'trend');
     s += '<path class="series' + (animate && !REDUCED ? ' draw' : '') + '" id="chart-line" d="' + d + '"/>';
     if (M.fc.t.length > 1) {
       var fd = '';
@@ -3236,6 +3307,7 @@
       (M.rt.length > 1 ? '<span><i class="ref"></i>USACE rule curve</span>' : M.res ? '<span class="na">Rule curve: no data</span>' : '') +
       (M.fc.t.length > 1 ? '<span><i class="fc"></i>NWS/NWRFC forecast (via NOAA NWPS), issued ' + stamp(M.issued) + '</span>' : '') +
       (M.pf ? '<span><i class="fc"></i>' + esc(pfLegend(M.pf)) + '</span>' : '') +
+      (M.tf && M.tf.pool ? '<span title="' + esc('Trend: recent rise + rain fallen, to +' + M.tf.horizon + ' h; ' + TF_TIP) + '"><i class="lg-tf"></i>trend, to +' + M.tf.horizon + ' h</span>' : '') +
       (M.fz && M.end > M.now ? '<span><i class="lg-fz"></i>Forecast zone</span>' : '') +
       (M.bands.length ? '<span><i class="fb"></i>NWS flood categories</span>' : '') +
       (M.fcNote ? '<span class="na">' + esc(M.fcNote) + '</span>' : '') +
@@ -3781,6 +3853,9 @@
   function stripHTML(def, sd, g) {
     var M = g.M, unit = esc(def.unit);
     sd = withVintage(def, sd, M);
+    var tfs = def.key === 'flows' && M.tf && sd.lines ? tfAnchor(M.tf.raw || M.tf, lastPt(sd.lines.filter(function (l) { return l.cls === 'st-in' && !l.fc; })[0])) : null;
+    if (tfs) sd = Object.assign({}, sd, { lines: sd.lines.concat([{ label: 'Trend inflow', t: tfs.t, v: tfs.v, lo: tfs.lo, hi: tfs.hi, cls: 'st-trend', fc: true, trend: true }]),
+      src: (sd.src || '') + '; short dashes: trend inflow (recent rise + rain fallen), to +' + M.tf.horizon + ' h, ' + TF_TIP });
     if (def.key === 'flows' && M.long && sd.lines && M.e.kind === 'reservoir') {
       var dl = projData(M.e) || {};
       sd = Object.assign({}, sd, { lines: sd.lines.map(function (l) { if (l.fc) return l; var lv = l.cls === 'st-out' ? dl.out : dl.inflow, r = withLive(l, lv); return r === l ? l : Object.assign({}, l, { t: r.t, v: r.v }); }) });
@@ -3870,6 +3945,7 @@
         svg += '<path class="st-bars ' + l.cls + '" d="' + d + '"/>';
         return;
       }
+      if (l.trend) { svg += tfPath(l, x, y, 'trend'); return; }
       var step = Math.max(1, Math.ceil((i1 - i0 + 1) / 700));
       // A null value (an impossible reading dropped by js/layers.js) breaks the line: a gap, not a dip.
       for (var i = i0, pen = false; i <= i1; i += step) { if (l.v[i] == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(l.t[i]).toFixed(1) + ' ' + y(l.v[i]).toFixed(1); pen = true; }
@@ -4102,6 +4178,9 @@
     },
     // Pool forecast for the Compare view (same inputs and projection as the trend chart), clipped at `until`.
     poolForecast: function (id, until) { var p = byId[id]; return p && p.kind === 'reservoir' ? poolFcFor(p, projData(p), until) : null; },
+    trendForecast: function (id) { var p = byId[id]; return p && p.kind === 'reservoir' ? trendFor(p, projData(p)) : null; },
+    trendAnchor: tfAnchor,
+    trendUpstream: tfUpstream,
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);
