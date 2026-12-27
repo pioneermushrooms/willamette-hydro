@@ -16,7 +16,8 @@
  * up to which the fit beats persistence on the rising limbs and is within 5 % of it overall, both with and without the
  * forecast rain (live forecasts sit between the two). Q = 3-h mean inflow at t0 and at t0 + L (USACE computed inflow is noisy hour to hour); W smooths only
  * the trajectory features.
- * Band = 10th / 90th percentile of the scored errors relative to max(Q(t0), 100 cfs), per lead; bandStorm the same over
+ * Band: ratio = 10th / 90th percentile of actual / forecast (the module's band; ratioStorm for the stormy hours); band =
+ * the same of the errors relative to max(Q(t0), 100 cfs), kept for older module versions, per lead; bandStorm the same over
  * the stormy hours (≥ 0.25 in over 12 h, or in the coming L h).
  *
  *   node scripts/trendfc-fit.js [--dir DIR] [--stdout]
@@ -126,11 +127,12 @@ function main() {
       const wins = (a) => { const lo = pct(a, 0.001), hi = pct(a, 0.999); return a.map((v) => Math.max(lo, Math.min(hi, v))); };
       tr.y = wins(tr.y);
       const pred = (s, x, noFc) => { const v = noFc ? x.v.map((u, j) => (TF.FEATS[j].kind === 'future' ? 0 : u)) : x.v, c = fit[s]; return TF.clamp(x.q0, c[0] + pick(v, SETS[s]).reduce((a, u, j) => a + u * c[j + 1], 0), lim); };
-      const err = { persist: [], slope: [], rain: [], full: [], fullNoFc: [], nwrfc: [], persistN: [], fullN: [], noFcN: [] }, rise = { persist: [], slope: [], rain: [], full: [], fullNoFc: [] }, rel = [], relS = [];
+      const err = { persist: [], slope: [], rain: [], full: [], fullNoFc: [], nwrfc: [], persistN: [], fullN: [], noFcN: [] }, rise = { persist: [], slope: [], rain: [], full: [], fullNoFc: [] }, rel = [], relS = [], rat = [], ratS = [];
       te.forEach((s) => {
         const e = (v) => Math.abs(v - s.truth), pf = pred(set, s.x);
         err.persist.push(e(s.x.q0)); err.slope.push(e(pred('slope', s.x))); err.rain.push(e(pred('rain', s.x))); err.full.push(e(pred('full', s.x))); err.fullNoFc.push(e(pred(set, s.x, true)));
         (s.x.storm ? relS : rel).push((s.truth - pf) / s.x.base);   // actual − forecast: the band is v + band × base
+        (s.x.storm ? ratS : rat).push(Math.max(TF.FLOOR, s.truth) / Math.max(TF.FLOOR, pf));   // actual / forecast: the multiplicative band
         if (s.x.rising) { rise.persist.push(e(s.x.q0)); rise.slope.push(e(pred('slope', s.x))); rise.rain.push(e(pred('rain', s.x))); rise.full.push(e(pred('full', s.x))); rise.fullNoFc.push(e(pred(set, s.x, true))); }
         const nv = nwrfcAt(nw[code], s.t, L); if (nv != null) { err.nwrfc.push(e(nv)); err.persistN.push(e(s.x.q0)); err.fullN.push(e(pf)); err.noFcN.push(e(pred(set, s.x, true))); }
       });
@@ -141,7 +143,8 @@ function main() {
       const X = tr.X.concat(te.map((s) => s.x.v)), y = tr.y.concat(wins(te.map((s) => s.truth - s.x.q0)));
       const cs = ridge(X.map((r) => pick(r, SETS[set])), y, lambda), coef = [cs[0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? cs[k + 1] : 0; }));
       pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
-        band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)] };
+        band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)],
+        ratio: [+pct(rat, 0.1).toFixed(3), +pct(rat, 0.9).toFixed(3)], ratioStorm: [+pct(ratS, 0.1).toFixed(3), +pct(ratS, 0.9).toFixed(3)] };
     });
     // horizon: longest lead up to which the full fit beats persistence on the rising limbs and overall
     let h = 0;

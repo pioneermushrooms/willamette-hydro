@@ -11,12 +11,13 @@
  *
  * Model (per dam and lead L, fitted on the 2014– hourly history; Q = 3-h mean inflow, as computed inflow is noisy hour to
  *   hour): ΔQ = Q(t0 + L) − Q(t0) = a ridge regression on the level, the slope of the W-h mean (W = params win: 3, 6
- *   or 12 h) over the last W h and the W h before, the departure from the 48-h mean, the basin rain fallen 0–3 / 3–6 /
+ *   or 12 h) over the last W h and the W h before, the departure from the 48-h mean, the 12-h slope of the 3-h mean (slow sustained rises), the basin rain fallen 0–3 / 3–6 /
  *   6–12 / 12–24 / 24–48 h back and the forecast rain over the next L h (inches), the rain terms also × the level in
  *   1,000 cfs capped at params cap (the fit's 99th percentile: wetter basin, more runoff, no extrapolation). params set 'rain' = trajectory terms left out (zero
  *   coefficients) where they hurt. The change is clamped to the range seen in the history (no runaway extrapolation).
- *   Band: 10th–90th percentile of the scored errors relative to the level, per lead; a wider storm band (bandStorm)
- *   when ≥ 0.25 in fell over the last 12 h or is forecast within the lead.
+ *   Band: 10th–90th percentile of actual / forecast (params ratio, multiplicative: it scales with the line and stays
+ *   above 0), per lead; a storm band (ratioStorm) when ≥ 0.25 in fell over the last 12 h or is forecast within the lead.
+ *   The hour slots end at the newest reading, so the latest partial hour is used.
  * Pure; ES5 (window.HYDRO.trendfc and module.exports).
  */
 (function (root) {
@@ -26,7 +27,7 @@
   var LEADS = [3, 6, 9, 12, 18, 24];
   var BINS = [[0, 3], [3, 6], [6, 12], [12, 24], [24, 48]];
   var FLOOR = 100;   // cfs: the scale of the relative change never below this (computed inflow can be ≤ 0)
-  var FEATS = [{ id: 'level', kind: 'level' }, { id: 'slope', kind: 'slope' }, { id: 'slopePrev', kind: 'slope' }, { id: 'vs48', kind: 'level' }];
+  var FEATS = [{ id: 'level', kind: 'level' }, { id: 'slope', kind: 'slope' }, { id: 'slopePrev', kind: 'slope' }, { id: 'vs48', kind: 'level' }, { id: 'slope12', kind: 'slope' }];
   BINS.forEach(function (b) { FEATS.push({ id: 'rain' + b[0] + '_' + b[1], kind: 'past' }); });
   BINS.forEach(function (b) { FEATS.push({ id: 'rainW' + b[0] + '_' + b[1], kind: 'past' }); });
   FEATS.push({ id: 'fcRain', kind: 'future' }, { id: 'fcRainW', kind: 'future' });
@@ -63,7 +64,8 @@
     if (m < 36) return null;
     var q0 = meanW(q, i, 3); if (q0 == null) return null;
     // wetness proxy for the rain terms: the level in 1,000 cfs, capped at the fit's 99th percentile (no extrapolation)
-    var base = Math.max(FLOOR, q0), w = Math.max(0, Math.min(cap || Infinity, qs)) / 1000, v = [qs, (qs - q3) / W, (q3 - q6) / W, qs - s48 / m], past = [];
+    var q12 = meanW(q, i - 12, 3); if (q12 == null) return null;
+    var base = Math.max(FLOOR, q0), w = Math.max(0, Math.min(cap || Infinity, qs)) / 1000, v = [qs, (qs - q3) / W, (q3 - q6) / W, qs - s48 / m, (q0 - q12) / 12], past = [];
     for (var b = 0; b < BINS.length; b++) { var r = sum(p, i - BINS[b][1] + 1, i - BINS[b][0]); if (r == null) return null; past.push(r); }
     past.forEach(function (r) { v.push(r); });
     past.forEach(function (r) { v.push(r * w); });
@@ -99,22 +101,29 @@
   function forecast(params, code, inflow, rain, now) {
     var pp = params && params.projects && params.projects[code];
     if (!pp || !pp.horizon || !inflow || !inflow.t || !inflow.t.length || !rain || !rain.t) return null;
-    var hEnd = Math.floor(Math.min(now, inflow.t[inflow.t.length - 1]) / HOUR) * HOUR;
+    // Hour slots end at the newest reading (not the last whole hour): a fast rise in the latest 15-min readings counts.
+    var hEnd = Math.min(now, inflow.t[inflow.t.length - 1]);
     if (now - hEnd > 3 * HOUR) return null;
     var from = hEnd - 60 * HOUR, q = clean(hourlyMeans(inflow, from, hEnd)), i = q.length - 1, n = i + 1 + pp.horizon, p = [];
     for (var k = 0; k < n; k++) p.push(null);
-    for (var r = 0; r < rain.t.length; r++) { var kk = Math.round((rain.t[r] - from) / HOUR); if (kk >= 0 && kk < n && rain.p[r] != null) p[kk] = rain.p[r]; }
+    // each rain hour goes to the slot holding its end
+    for (var r = 0; r < rain.t.length; r++) { var kk = Math.ceil((rain.t[r] - from) / HOUR - 1e-9); if (kk >= 0 && kk < n && rain.p[r] != null) p[kk] = rain.p[r]; }
     for (var z = i + 1; z < n; z++) if (p[z] == null) p[z] = 0;   // no forecast: no rain assumed
+    // The parameters' feature list (params.feats; this module's FEATS when absent): older fits keep working; a feature
+    // this module does not know -> no line.
+    var ids = FEATS.map(function (f) { return f.id; }), idx = (params.feats || ids).map(function (id) { return ids.indexOf(id); });
+    if (idx.indexOf(-1) >= 0) return null;
     var pts = [{ L: 0, v: null, lo: null, hi: null }];
     var q0 = null;
     for (var a = 0; a < LEADS.length && LEADS[a] <= pp.horizon; a++) {
       var L = LEADS[a], c = pp.leads[L], x = featuresAt(q, p, i, L, pp.win, pp.cap);
-      if (!c || !x) return null;
+      if (!c || !x || c.coef.length !== idx.length + 1) return null;
       q0 = x.q0;
-      var dq = c.coef[0]; for (var j = 0; j < x.v.length; j++) dq += c.coef[j + 1] * x.v[j];
+      var dq = c.coef[0]; for (var j = 0; j < idx.length; j++) dq += c.coef[j + 1] * x.v[idx[j]];
       var v = clamp(x.q0, dq, c.lim);
-      var bd = x.storm && c.bandStorm ? c.bandStorm : c.band;
-      pts.push({ L: L, v: v, lo: Math.max(0, v + bd[0] * x.base), hi: Math.max(0, v + bd[1] * x.base) });
+      var bd = x.storm && c.bandStorm ? c.bandStorm : c.band, br = x.storm && c.ratioStorm ? c.ratioStorm : c.ratio;
+      // ratio: p10 / p90 of actual / forecast (scales with the line, never below 0); older params: band × level
+      pts.push(br ? { L: L, v: v, lo: v * br[0], hi: v * br[1] } : { L: L, v: v, lo: Math.max(0, v + bd[0] * x.base), hi: Math.max(0, v + bd[1] * x.base) });
     }
     if (q0 == null) return null;
     pts[0].v = pts[0].lo = pts[0].hi = q0;
