@@ -70,6 +70,7 @@ const SOURCES = [
   ['engine_operable', 'Schedule (operable, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Our schedule, replayed each day with only the forecasts known then, release changes limited to what operators can carry out (08:00 / 16:00, gate steps, 8 h holds). The default schedule.'],
   ['engine_asissued', 'Schedule (unconstrained, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Same schedule without the operability limits. Kept to show what those limits cost.'],
   ['engine_trend', 'Schedule, simulated forecast (trend model)', 'simulation', 'Prototype · simulated', 'Same operable schedule, with inflow from the trend model as of each 00:00 decision (inflow and basin rain up to then, no rain forecast; persistence at Fall Creek, Detroit, Green Peter). No river forecast.'],
+  ['engine_blend', 'Schedule, simulated forecast (blend: trend then GEFS model)', 'simulation', 'Prototype · simulated', 'Same operable schedule; inflow = the trend line for its 12–24 h horizon, joined to the GEFS-rain model for days 2–7 (GEFS model alone at Fall Creek, Detroit, Green Peter). No river forecast.'],
   ['engine_noforecast', 'Schedule, no inflow forecast', 'simulation', 'Prototype · simulated (baseline)', 'Same operable schedule with inflow held at its recent level (persistence / recession): what the schedule does with no forecast at all.'],
   ['hindsight', 'Schedule with perfect forecasts', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same schedule given the inflow and river flows that actually came. No real forecast can reach this.'],
   ['engine_live', 'Schedule, live (issued daily)', 'live', 'Prototype · live, short record', 'The schedule as issued each day on the site since late November 2026, graded the next day.'],
@@ -169,7 +170,7 @@ function scorecardRows() {
   if (has('schedule/trend-replay.json')) {
     const TR = readJ('schedule/trend-replay.json'), MAP = { actionDays: ['flood_action_days', 'ALL_POINTS'], minorDays: ['flood_minor_days', 'ALL_POINTS'], damMinimumMet: ['dam_min_met_all', 'ALL_DAMS'], salemMinimumMet: ['mainstem_min_met', 'SALEM_MAIN'], albanyMinimumMet: ['mainstem_min_met', 'ALBANY_MAIN'], may15BelowRuleFt: ['may15_below_rule_ft', 'ALL_DAMS'], summerShortfallFt: ['summer_shortfall_ft', 'ALL_DAMS'], daysOver1ftAboveFull: ['over_full_days', 'ALL_DAMS'], releaseChangesPerDay6h: ['release_changes_per_day', 'ALL_DAMS'] };
     Object.keys(TR.windows || {}).forEach((wk) => Object.keys(TR.windows[wk]).forEach((k) => { const m = MAP[k], x = TR.windows[wk][k]; if (!m || !x) return;
-      [['usace', x.usace], ['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => add({ window: 'Trend replay ' + wk, location_id: m[1], metric_id: m[0], source_id: src, value: r(v, 3) })); }));
+      [['usace', x.usace], ['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_blend', x.blend], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => add({ window: 'Trend replay ' + wk, location_id: m[1], metric_id: m[0], source_id: src, value: r(v, 3) })); }));
   }
   if (has('schedule/operability.json')) {
     const P = readJ('schedule/operability.json').operability;

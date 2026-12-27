@@ -177,6 +177,11 @@ function features(ctx) {
     row('damMinimumMet', 'dam minimum met', 'share of days', 'higher', a, null);
     row('may15BelowRuleFt', 'ft below rule curve on 15 May', 'ft', 'lower', a, null);
     row('daysOver1ftAboveFull', 'days > 1 ft over full', 'days', 'lower', a, null);
+    // Blend (trend line, then the GEFS-rain model), when the replay has it.
+    const brow = (k, lab, unit, better) => { const x = a && a[k]; if (!x || x.blend == null) return; cur = { unit }; add('F19', 'Schedule with the simulated forecast (blend: trend, then GEFS model): ' + lab, r(x.blend, 3), r(x.noForecast, 3), 'no inflow forecast', unit, better, 'backtest (simulated)', 'WY2015–2026', 'data/schedule/trend-replay.json', 'USACE ' + fm(x.usace) + ', trend alone ' + fm(x.trend) + ', GEFS-driven ' + fm(x.gefsModel) + '.'); };
+    brow('actionDays', 'flood action days', 'days', 'lower');
+    brow('minorDays', 'minor-flood days', 'days', 'lower');
+    brow('daysOver1ftAboveFull', 'days > 1 ft over full', 'days', 'lower');
   }
   if (!has('trendfc/params.json')) add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest is on the data branch.');
 
