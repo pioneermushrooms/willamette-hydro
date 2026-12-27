@@ -1,0 +1,51 @@
+table dim_metric
+
+	column metric_id
+		dataType: string
+		sourceColumn: metric_id
+		summarizeBy: none
+
+	column metric_name
+		dataType: string
+		sourceColumn: metric_name
+		summarizeBy: none
+
+	column unit
+		dataType: string
+		sourceColumn: unit
+		summarizeBy: none
+
+	column better
+		dataType: string
+		sourceColumn: better
+		summarizeBy: none
+
+	column grain
+		dataType: string
+		sourceColumn: grain
+		summarizeBy: none
+
+	column evidence
+		dataType: string
+		sourceColumn: evidence
+		summarizeBy: none
+
+	column period
+		dataType: string
+		sourceColumn: period
+		summarizeBy: none
+
+	column caveat
+		dataType: string
+		sourceColumn: caveat
+		summarizeBy: none
+
+	partition dim_metric = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_metric.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"metric_id", type text}, {"metric_name", type text}, {"unit", type text}, {"better", type text}, {"grain", type text}, {"evidence", type text}, {"period", type text}, {"caveat", type text}}, "en-US")
+				in
+				    Typed

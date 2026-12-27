@@ -1,0 +1,98 @@
+table fact_forecast_skill
+
+	measure 'Forecast MAE' =
+			DIVIDE (
+			    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mae] ) ), fact_forecast_skill[n] * fact_forecast_skill[mae] ),
+			    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mae] ) ), fact_forecast_skill[n] )
+			)
+		formatString: #,0.00
+		displayFolder: Forecast skill
+
+	measure 'MAE Ours' =
+			CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_pool" )
+		formatString: #,0.00
+		displayFolder: Forecast skill
+
+	measure 'MAE Persistence' =
+			CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_persistence" )
+		formatString: #,0.00
+		displayFolder: Forecast skill
+
+	measure 'Skill vs Persistence' =
+			VAR p = [MAE Persistence]
+			RETURN IF ( NOT ISBLANK ( p ) && p > 0, 1 - DIVIDE ( [MAE Ours], p ) )
+		formatString: 0%
+		displayFolder: Forecast skill
+
+	measure 'MAE Perfect Rain' =
+			CALCULATE ( [Forecast MAE], dim_source[source_id] = "fc_perfect_rain" )
+		formatString: #,0.00
+		displayFolder: Forecast skill
+
+	measure 'External MAPE' =
+			DIVIDE (
+			    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mape] ) ), fact_forecast_skill[n] * fact_forecast_skill[mape] ),
+			    SUMX ( FILTER ( fact_forecast_skill, NOT ISBLANK ( fact_forecast_skill[mape] ) ), fact_forecast_skill[n] )
+			)
+		formatString: 0%
+		displayFolder: Forecast skill
+
+	column forecast_of
+		dataType: string
+		sourceColumn: forecast_of
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column lead_h
+		dataType: int64
+		sourceColumn: lead_h
+		summarizeBy: none
+
+	column conditions
+		dataType: string
+		sourceColumn: conditions
+		summarizeBy: none
+
+	column source_id
+		dataType: string
+		sourceColumn: source_id
+		summarizeBy: none
+
+	column n
+		dataType: double
+		sourceColumn: n
+		summarizeBy: none
+
+	column mae
+		dataType: double
+		sourceColumn: mae
+		summarizeBy: none
+
+	column bias_ratio
+		dataType: double
+		sourceColumn: bias_ratio
+		summarizeBy: none
+
+	column mape
+		dataType: double
+		sourceColumn: mape
+		summarizeBy: none
+
+	column window
+		dataType: string
+		sourceColumn: window
+		summarizeBy: none
+
+	partition fact_forecast_skill = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_forecast_skill.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"forecast_of", type text}, {"location_id", type text}, {"lead_h", Int64.Type}, {"conditions", type text}, {"source_id", type text}, {"n", type number}, {"mae", type number}, {"bias_ratio", type number}, {"mape", type number}, {"window", type text}}, "en-US")
+				in
+				    Typed
