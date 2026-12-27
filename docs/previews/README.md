@@ -1140,3 +1140,10 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **Folded cards:** each card is one header line with its key result ("768.40 ft → 107,304 ac-ft", "3,206 cfs") until clicked. Which cards are open is remembered; all start folded. Enter / Space work too.
 - **Height:** the page on open goes from ~775 to ~375 px tall on a desktop, and ~1,310 to ~760 px on a phone.
 ![before](tools-before-desktop.png) ![after](tools-after-desktop.png) ![two cards open](tools-open-desktop.png) ![a gauge](tools-gauge-desktop.png) ![before phone](tools-before-phone.png) ![after phone](tools-after-phone.png)
+
+## Compare controls (claude/ui-compare-controls)
+- **Fit window:** always on, button removed. Old links with fit=0 still open, fitted. ⛶ kiosk stays.
+- **Shared cfs** (one cfs scale for every flow strip): dropped. Recommended because it is niche and flattens small dams (Fern Ridge, 200–350 cfs) next to big ones. Each strip keeps its own scale, labelled at its axis.
+- **NWRFC inflow:** always on, button removed. Recommended because it is the one forward look at inflow, costs no space and is drawn faintly. It is the dashed continuation of the inflow line with a tiny "NWRFC" at its end; the issue time and mean are in its hover title. Not on 30 d.
+
+![Shared cfs: off / on](compare-shared-cfs-off-on.png) ![NWRFC inflow: off / on / branch](compare-nwrfc-off-on-after.png)

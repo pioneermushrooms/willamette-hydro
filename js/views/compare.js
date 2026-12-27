@@ -7,9 +7,10 @@
  *   Header: the name in the board's status colour and the age of the latest reading, then one fixed row of values
  *     (pool, vs target, ft/hr, net, out, in, +24 h, rain) that never wraps; narrow panels drop the later cells.
  * Scales: every pool panel fits its own data ("same span", one height in feet for all, was removed at the owner's
- *   request; _scale still takes a span for tests). Rain shares one scale; flows optionally share one.
+ *   request; _scale still takes a span for tests). Rain shares one scale; each flow strip has its own.
  * Grid: 1–8 sites in 2 columns, 9 or more in 3, phone 1. Sites in the URL (#/compare?s=DET,LOP,JASPER) and in
- *   localStorage; "All dams" / "All gauges".
+ *   localStorage; "All dams" / "All gauges". Charts always fill the window; ⛶ shows the charts only. A dam's NWRFC inflow
+ *   forecast continues its inflow line, faint and dashed, tagged "NWRFC" (not on 30 d).
  * Data: 24 h – 7 d from what the Overview already loads (HYDRO.live); 30 d per site on screen, cached. Panels draw only
  *   on screen (IntersectionObserver) and update in place on the 3-min poll (no re-layout).
  * What-if (js/whatif.js, js/routing.js): on a modelled dam a small "What if" opens one control row (release ± or = cfs,
@@ -59,12 +60,14 @@
     o.kiosk = q.k === '1';
     if (!RANGES.some(function (r) { return r[0] === o.range; })) o.range = '3d';
     o.scale = 'fit';   // the only pool scale (old links / saved options with sc=same land here)
-    o.fit = o.fit !== false; o.flowShared = !!o.flowShared; o.fcIn = !!o.fcIn;
+    // fixed now (old links and saved options may still carry them): charts always fit the window, flow strips each have
+    // their own scale, and a dam's NWRFC inflow forecast always continues its inflow line
+    o.fit = true; o.flowShared = false; o.fcIn = true;
     return o;
   }
   var STORES = [function () { return root.sessionStorage; }, function () { return root.localStorage; }];
   function stateHash() {
-    return '#/compare?s=' + st.sites.join(',') + '&r=' + st.range + '&sc=' + st.scale + '&cfs=' + (st.flowShared ? 1 : 0) + '&fit=' + (st.fit ? 1 : 0) + (st.fcIn ? '&fi=1' : '') + (st.kiosk ? '&k=1' : '');
+    return '#/compare?s=' + st.sites.join(',') + '&r=' + st.range + '&sc=' + st.scale + (st.kiosk ? '&k=1' : '');
   }
   function saveOpt() { saveSites(); }
 
@@ -75,7 +78,7 @@
     return ordered(list.length ? list : DEFAULT);
   }
   function saveSites() {
-    var o = JSON.stringify({ scale: st.scale, flowShared: st.flowShared, range: st.range, fit: st.fit, fcIn: st.fcIn });
+    var o = JSON.stringify({ scale: st.scale, range: st.range });
     STORES.forEach(function (sto) { try { var S0 = sto && sto(); if (S0) { S0.setItem(KEY, JSON.stringify(st.sites)); S0.setItem(KEY_OPT, o); } } catch (e) { /* storage blocked */ } });
     var h = stateHash();
     if (location.hash !== h && history.replaceState) history.replaceState(null, '', h);
@@ -301,7 +304,7 @@
     // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
       var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsFc ? S.flowsFc.v : []) : S.sub.v;
-      var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = res && st.flowShared ? Math.max(g.fmax, 1) : Math.max.apply(null, mv);
+      var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = Math.max.apply(null, mv);
       if (mhi - mlo < (res ? 1 : 0.2)) mhi = mlo + (res ? 1 : 0.2);
       mhi += (mhi - mlo) * 0.1;
       var my = function (v) { return my0 + (1 - (v - mlo) / (mhi - mlo)) * D.FH; };
@@ -317,11 +320,13 @@
         var li = last(S.flowsIn), lo2 = last(S.flowsOut), yi = li ? my(li.v) : null, yo = lo2 ? my(lo2.v) : null;
         if (yi != null && yo != null && Math.abs(yi - yo) < 11 * K) { var mid2 = (yi + yo) / 2, up2 = yi <= yo, hs = 5.5 * K; yi = mid2 + (up2 ? -hs : hs); yo = mid2 + (up2 ? hs : -hs); }
         if (S.flowsIn) svg += '<path class="cp-in" d="' + pathOf(S.flowsIn, x, my) + '"/>' + endLab(W - MR, yi, fmt(li.v), 'cp-end-in');
-        // NWRFC inflow forecast, dashed, continuing the inflow line; its 7-day mean and issue time at the start
+        // NWRFC inflow forecast: a faint dashed continuation of the inflow line, a tiny "NWRFC" at its end (the join holds
+        // the end labels); the issue time
+        // and the mean in its hover title
         if (S.flowsFc) {
-          var f7 = S.flowsFc.v.slice(1), m7 = f7.reduce(function (s0, q) { return s0 + q; }, 0) / Math.max(1, f7.length);
-          svg += '<path class="cp-fcin" d="' + pathOf(S.flowsFc, x, my) + '"><title>NWRFC inflow forecast, issued ' + fHM.format(new Date(S.flowsFc.issued)) + '</title></path>' +
-            '<text class="cp-fcl" x="' + (ML + 4) + '" y="' + (my0 + FH - 3 * K).toFixed(1) + '">NWRFC · mean ' + fmt(m7) + ' · issued ' + fHM.format(new Date(S.flowsFc.issued)) + '</text>';
+          var f7 = S.flowsFc.v.slice(1), m7 = f7.reduce(function (s0, q) { return s0 + q; }, 0) / Math.max(1, f7.length), nf = S.flowsFc.t.length - 1, fj = x(S.flowsFc.t[nf]), fy = my(S.flowsFc.v[nf]);
+          svg += '<g class="cp-fcg"><title>NWRFC inflow forecast, issued ' + fHM.format(new Date(S.flowsFc.issued)) + ' · mean ' + fmt(m7) + ' cfs</title><path class="cp-fcin" d="' + pathOf(S.flowsFc, x, my) + '"/>' +
+            '<text class="cp-fcl" x="' + (fj - 2 * K).toFixed(1) + '" y="' + (fy - 5 * K).toFixed(1) + '" text-anchor="end">NWRFC</text></g>';
         }
         if (S.flowsOut) svg += '<path class="cp-out" d="' + pathOf(S.flowsOut, x, my) + '"/>' + endLab(W - MR, yo, fmt(lo2.v), 'cp-end-out');
       } else { var ls = last(S.sub); svg += '<path class="cp-sub" d="' + pathOf(S.sub, x, my) + '"/>' + endLab(W - MR, my(ls.v), fmt(ls.v, 2), 'cp-end-sub'); }
@@ -463,9 +468,7 @@
     var h = '<div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' + grp(GROUPS[0]) + grp(GROUPS[1]) +
       '<span class="cp-grp"><button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button></span>' + grp(GROUPS[2]) + '</div>' +
       '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
-      '<button type="button" class="chip small" data-cp-flow aria-pressed="' + st.flowShared + '" title="One cfs scale for every flow strip">Shared cfs</button>' +
-      '<button type="button" class="chip small" data-cp-fcin aria-pressed="' + !!st.fcIn + '" title="NWRFC inflow forecast, dashed after the observed inflow (dams)">NWRFC inflow</button>' +
-      '<button type="button" class="chip small" data-cp-fit aria-pressed="' + st.fit + '" title="Charts fill the window, no scrolling">Fit window</button></div></div>' +
+      '</div></div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span>' + (H.fcstGhost ? '<span><i class="lg-rain-gh"></i>yesterday’s rain forecast</span>' : '') + '<span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
       '<span class="cp-time mono" data-cp-time></span>' +
@@ -476,7 +479,7 @@
     compute();
     layout();
   }
-  // Panels into the grid: fitted to the window when "Fit window" is on and the sites fit at the minimum height,
+  // Panels into the grid: fitted to the window (always) when the sites fit at the minimum height,
   // else the scrolling grid (2 columns, 3 from 9 sites).
   function gridHTML(flow) {
     return sections(st.sites).map(function (sec) {
@@ -702,7 +705,7 @@
       if (wb) { wiOpen(wb.getAttribute('data-cp-wi')); return; }
       if (wx) { wiOpen(st.wi.code); return; }
       if (wm && st.wi) { var md = wm.getAttribute('data-cp-wi-mode'); if (md !== st.wi.mode) { var q0w = liveOut(st.wi.code); st.wi.v = md === '=' ? Math.round((q0w || 0) + st.wi.v) : Math.round(st.wi.v - (q0w || 0)); st.wi.mode = md; } st.wiR = null; wiPaint(); wiRun(); return; }
-      var fl = e.target.closest('[data-cp-flow]'), fi = e.target.closest('[data-cp-fcin]'), ft = e.target.closest('[data-cp-fit]'), ki = e.target.closest('[data-cp-kiosk]');
+      var ki = e.target.closest('[data-cp-kiosk]');
       if (s) {
         var k = s.getAttribute('data-cp-site'), i = st.sites.indexOf(k);
         if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
@@ -713,9 +716,6 @@
         if (!st.sites.length) st.sites = [set[0]]; // never empty: keep the first of the cleared group
         saveSites(); render();
       } else if (r) { st.range = r.getAttribute('data-cp-range'); st.t = null; saveOpt(); render(); }
-      else if (fl) { st.flowShared = !st.flowShared; saveOpt(); render(); }
-      else if (fi) { st.fcIn = !st.fcIn; st.ser = {}; saveOpt(); render(); }
-      else if (ft) { st.fit = !st.fit; saveOpt(); render(); }
       else if (ki) kiosk(!st.kiosk, true);
       else if (o && H.trend) { e.preventDefault(); H.trend.open(o.getAttribute('data-cp-open'), st.range === '30d' ? '30d' : st.range === '24h' ? '24h' : '7d'); }
     });

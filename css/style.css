@@ -3242,3 +3242,6 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .tl-pgw { min-width: 0; max-width: 100%; }
 .tl-pg { flex-wrap: wrap; min-width: 0; }
 .tl-card > .tl-h h3 { white-space: nowrap; }
+/* Compare: the NWRFC inflow forecast always on, subtle; "NWRFC" small at the join */
+.cp-fcin { opacity: 0.55; stroke-width: 1.1; }
+.cp-fcl { font-size: calc(7.5px * var(--k, 1)); opacity: 0.8; letter-spacing: 0.06em; }
