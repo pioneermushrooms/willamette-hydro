@@ -4204,7 +4204,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const sw = new Function('fmt', sv.slice(sv.indexOf('  function shortWhy(p) {'), sv.indexOf('  // A target the schedule assumed')) + '\nreturn shortWhy;')((n, d) => Number(n).toFixed(d || 0));
   const asm = { pool: 780, target: 785, targetAssumed: true, targetWhy: 'assumed: held at its drawdown level until refill (1 Feb) — no published target in force', release24: 1500, floor: 50 };
   const held = { pool: 1440, target: 1425, targetWhy: 'IRRM (last value, held since 2026-11-30)', release24: 1500, floor: 50 };
-  const st = new Function('H', 'SCHED', 'fmt', 'renderList', app.slice(app.indexOf('  function schedTarget(code) {'), app.indexOf('  function govTip(gv, r, el, code) {')) + '\nreturn schedTarget;')(
+  const st = new Function('H', 'SCHED', 'fmt', 'renderList', app.slice(app.indexOf('  function schedProject(code) {'), app.indexOf('  function govTip(gv, r, el, code) {')) + '\nreturn schedTarget;')(
     {}, { doc: { schedule: { projects: [Object.assign({ code: 'GPR' }, asm), Object.assign({ code: 'DET' }, held), { code: 'LOP', target: 800, targetWhy: 'rule curve' }] } }, at: Date.now() }, (n, d) => Number(n).toFixed(d || 0), () => {});
   check(sw(asm) === 'Fill to 785.0 (assumed)' && sw(held) === 'Draft to 1425.0 (IRRM, held)' && /asmTag\(p\) \+/.test(sv) && /class="sc3-asm" title="/.test(sv) &&
     st('GPR') === ' · Schedule target 785.0 ft [assumed]: held at its drawdown level until refill (1 Feb) — no published target in force' && st('DET') === ' · Schedule target 1425.0 ft: IRRM (last value, held since 2026-11-30)' && st('LOP') === '' && st('XXX') === '',
@@ -4917,13 +4917,42 @@ console.log('trend forecast');
   const svg = tfp({ t: [0, 1, 2], v: [10, 12, 14], lo: [10, 11, 12], hi: [10, 13, 16] }, (t) => t * 10, (v) => 100 - v, 'trend');
   check(/<path class="tf-band" d="M0\.0 90\.0L10\.0 87\.0L20\.0 84\.0L20\.0 88\.0L10\.0 89\.0L0\.0 90\.0Z"\/><path class="tf-line" d="M0\.0 90\.0L10\.0 88\.0L20\.0 86\.0"\/><text class="tf-tag" x="23\.0" y="89\.0">trend<\/text>/.test(svg) &&
     idx.indexOf('js/trendfc.js') > idx.indexOf('js/poolfc.js') && idx.indexOf('js/trendfc.js') < idx.indexOf('js/app.js') &&
-    /H\.basinDir\(\) \+ 'trendfc\/params\.json/.test(app) && /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\)\)/.test(app) && /H\.trendfc\.pool\(inp\.rating, el\.v, f\.release, f\)/.test(app) && /o\.t\[j\] > now - DAY/.test(app) &&
+    /H\.basinDir\(\) \+ 'trendfc\/params\.json/.test(app) && /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\)/.test(app) && /H\.trendfc\.pool\(inp\.rating, el\.v, f\.release, f\)/.test(app) && /o\.t\[j\] > now - DAY/.test(app) &&
     /tf: res && fz && !long \? trendFor\(e, projData\(e\)\) : null/.test(app) && /if \(M\.tf && M\.tf\.pool && M\.tf\.pool\.t\.length > 1\) s \+= tfPath\(M\.tf\.pool, x, y, 'trend'\);/.test(app) &&
-    /label: 'Trend inflow', t: M\.tf\.t, v: M\.tf\.v, lo: M\.tf\.lo, hi: M\.tf\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
+    /label: 'Trend inflow', t: tfs\.t, v: tfs\.v, lo: tfs\.lo, hi: tfs\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
     /'Trend: recent rise \+ rain fallen, to \+' \+ M\.tf\.horizon \+ ' h; ' \+ TF_TIP/.test(app) && /TF_TIP = 'rain \+ slope model, tested 2023–26'/.test(app) && /trendForecast: function \(id\)/.test(app) &&
-    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? H\.trend\.trendForecast\(site\.e\.id\) : null/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
+    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? tfOn\(/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
     /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
     'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
+}
+
+// ---- Trend line anchored at the latest inflow reading (the model starts from its 3-h mean) ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, T0 = 1.8e12;
+  const A = new Function('HOUR', app.slice(app.indexOf('  function tfAnchor(f, last, ease) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfAnchor;')(HR);
+  const f = { t: [0, 1, 2, 3, 4, 6].map((h) => T0 + h * HR), v: [1000, 1100, 1200, 1300, 1400, 1600], lo: [1000, 1050, 1100, 1150, 1200, 1300], hi: [1000, 1150, 1300, 1450, 1600, 1900], horizon: 6 };
+  const up = A(f, { t: T0 + 0.5 * HR, v: 1600 }), dn = A(f, { t: T0, v: 400 }), e3 = A(f, { t: T0, v: 400 }, 3);
+  check(up.v[0] === 1600 && up.t[0] === T0 + 0.5 * HR && up.lo[0] === 1600 && up.hi[0] === 1600 && up.v[1] === 1100 + 500 && up.v[3] === 1300 + 300 && up.v[5] === 1600 &&
+    up.lo[1] === 1050 + 500 && up.hi[3] === 1450 + 300 && up.raw === f && f.v[0] === 1000 && dn.v[0] === 400 && dn.v[3] === 1000 && dn.v[5] === 1600 && e3.v[1] === 700 && e3.v[3] === 1300 &&
+    A(A(f, { t: T0, v: 400 }).raw, { t: T0, v: 900 }).v[0] === 900 && A(f, null) === f &&
+    /if \(f\) f = tfAnchor\(f, li\);/.test(app) && /tfAnchor\(M\.tf\.raw \|\| M\.tf, lastPt\(sd\.lines\.filter\(function \(l\) \{ return l\.cls === 'st-in' && !l\.fc; \}\)\[0\]\)\)/.test(app) &&
+    /var E = \(ease \|\| f\.horizon \|\| 3\) \* HOUR/.test(app) && /trendAnchor: tfAnchor/.test(app) && /tfOn\(H\.trend\.trendForecast\(site\.e\.id\), slice\(src\.inflow, a, now\)\)/.test(cmp),
+    'trend line: starts exactly at the latest plotted inflow reading (the strip\'s own line, Compare\'s own line; the pool line from the latest reading, so it starts at the pool with no kink); the offset from the model\'s 3-h mean eased out linearly over the forecast\'s horizon (band too), reaching the model\'s own value at the horizon');
+}
+
+// ---- Trend line: the release of the dam above (LOP <- HCR …) and its issued schedule ahead go into js/trendfc.js ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), HR = 3600e3, NOW = Date.now(), T0 = Math.floor(NOW / HR) * HR - 24 * HR;
+  const src = app.slice(app.indexOf('  function tfUpstream(code) {'), app.indexOf('  function trendFor(p, d) {'));
+  const mk = (sched, out) => new Function('H', 'HOUR', 'outOf', 'projData', 'SCHED', 'schedProject', src + 'return tfUpstream;')(
+    { trendfc: { UP: { LOP: 'HCR' } }, projects: [{ code: 'HCR' }] }, HR, (d) => d, () => out, { doc: sched ? { schedule: { t0: T0 } } : null }, () => (sched ? { profile: sched } : null));
+  const out = { t: [NOW - 80 * HR, NOW - 2 * HR, NOW - HR, NOW + HR], v: [9, 800, 850, 999] };
+  const a = mk([700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 1500, 1500], out)('LOP'), b = mk(null, out)('LOP');
+  check(a && a.t[0] === NOW - 2 * HR && a.v[0] === 800 && a.v[1] === 850 && a.t[2] > NOW - HR && a.t[2] === T0 + 24 * HR && a.v[a.v.length - 1] === 1500 &&
+    b && b.t.length === 2 && mk(null, out)('CGR') === null && mk(null, { t: [], v: [] })('LOP') === null &&
+    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \? \{ upstream: up \} : undefined\)/.test(app) &&
+    /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /<b>Trend line\.<\/b>.*suggested schedule, which is not the USACE plan/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
+    'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line; the Docs page says the schedule ahead is this site\'s suggestion, not the USACE plan');
 }
 
 // ---- Power BI demo (demo/powerbi, scripts/demo-export.js -> data/demo on the branch `data`) ----
