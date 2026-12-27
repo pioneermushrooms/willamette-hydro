@@ -1,0 +1,89 @@
+table fact_feature_metrics
+
+	measure 'Feature Value' =
+			SUM ( fact_feature_metrics[value] )
+		formatString: #,0.0##
+		displayFolder: Features
+
+	measure 'Feature Baseline' =
+			SUM ( fact_feature_metrics[baseline] )
+		formatString: #,0.0##
+		displayFolder: Features
+
+	measure 'Improvement vs Baseline' =
+			VAR b = SELECTEDVALUE ( fact_feature_metrics[better] )
+			VAR v = [Feature Value]
+			VAR base = [Feature Baseline]
+			RETURN
+			    IF (
+			        ISBLANK ( base ) || ISBLANK ( v ),
+			        BLANK (),
+			        SWITCH ( b, "higher", v - base, "lower", base - v, BLANK () )
+			    )
+		formatString: +#,0.0##;-#,0.0##;0
+		displayFolder: Features
+
+	column feature_id
+		dataType: string
+		sourceColumn: feature_id
+		summarizeBy: none
+
+	column metric
+		dataType: string
+		sourceColumn: metric
+		summarizeBy: none
+
+	column value
+		dataType: double
+		sourceColumn: value
+		summarizeBy: none
+
+	column baseline
+		dataType: double
+		sourceColumn: baseline
+		summarizeBy: none
+
+	column baseline_label
+		dataType: string
+		sourceColumn: baseline_label
+		summarizeBy: none
+
+	column unit
+		dataType: string
+		sourceColumn: unit
+		summarizeBy: none
+
+	column better
+		dataType: string
+		sourceColumn: better
+		summarizeBy: none
+
+	column kind
+		dataType: string
+		sourceColumn: kind
+		summarizeBy: none
+
+	column period
+		dataType: string
+		sourceColumn: period
+		summarizeBy: none
+
+	column evidence
+		dataType: string
+		sourceColumn: evidence
+		summarizeBy: none
+
+	column note
+		dataType: string
+		sourceColumn: note
+		summarizeBy: none
+
+	partition fact_feature_metrics = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_feature_metrics.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"feature_id", type text}, {"metric", type text}, {"value", type number}, {"baseline", type number}, {"baseline_label", type text}, {"unit", type text}, {"better", type text}, {"kind", type text}, {"period", type text}, {"evidence", type text}, {"note", type text}}, "en-US")
+				in
+				    Typed

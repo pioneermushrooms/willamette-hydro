@@ -3315,7 +3315,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const writers = files.filter((f) => /commit-data\.sh "/.test(rdw(f)));
   const pg = rdw('pages.yml'), names = writers.filter((f) => f !== 'data-sync.yml').map((f) => (rdw(f).match(/^name: (.+)$/m) || [])[1]);
   const cd = fs.readFileSync(path.join(__dirname, 'scripts', 'commit-data.sh'), 'utf8'), gi = fs.readFileSync(path.join(__dirname, '.gitignore'), 'utf8'), sq = rdw('data-squash.yml');
-  check(!bad.length && writers.length === 13 && names.every((n) => n && pg.indexOf("'" + n + "'") >= 0) && /branches: \[main\]/.test(pg) && /ref: data, path: data/.test(pg) && /actions\/deploy-pages@v4/.test(pg) &&
+  check(!bad.length && writers.length === 14 && names.every((n) => n && pg.indexOf("'" + n + "'") >= 0) && /branches: \[main\]/.test(pg) && /ref: data, path: data/.test(pg) && /actions\/deploy-pages@v4/.test(pg) &&
     /target="data-\$\(echo "\$\{GITHUB_REF_NAME\}" \| tr '\/' '-'\)"/.test(cd) && /pull -q --rebase -X theirs origin "\$target"/.test(cd) && /^\/data\/$/m.test(gi) &&
     /--force-with-lease=data:\$old/.test(sq) && /cron:/.test(sq) && (rdw('check.yml').match(/ref: data, path: data/g) || []).length === 2 && fs.existsSync(path.join(__dirname, 'data', 'glance.json')),
     'data branch: every workflow that writes data checks out the branch data at data/ and commits through scripts/commit-data.sh (data on main, data-<ref> on test runs); none commits data/ on its own ref; pages.yml publishes main + data after each of them; history squashed weekly; data/ ignored on main' + (bad.length ? ' — ' + bad.join(' | ') : ''));
@@ -4907,6 +4907,53 @@ console.log('trend forecast');
     /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? H\.trend\.trendForecast\(site\.e\.id\) : null/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
     /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
     'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
+}
+
+// ---- Power BI demo (demo/powerbi, scripts/demo-export.js -> data/demo on the branch `data`) ----
+console.log('power bi demo');
+{
+  const sdir = path.join(__dirname, 'demo', 'powerbi'), ddir = path.join(__dirname, 'data', 'demo'), DX = require('./scripts/demo-export.js'), MS = require('./demo/powerbi/measures.js');
+  const tabs = Object.keys(DX.TABLES), rd = (f) => fs.readFileSync(f, 'utf8');
+  check(tabs.length === 14 && DX.RELS.length === 20 && DX.RELS.every(([ft, fc, tt, tc]) => DX.TABLES[ft][fc] && DX.TABLES[tt][tc] && /^dim_/.test(tt)), 'demo: 14 tables, 20 fact-to-dimension relationships on existing columns');
+  const names = MS.map((m) => m.name), dax = rd(path.join(sdir, 'measures.dax')), pq = rd(path.join(sdir, 'power-query.m')), tv = rd(path.join(sdir, 'model-tmdl-view.tmdl'));
+  check(MS.length === 43 && new Set(names).size === names.length && MS.every((m) => DX.TABLES[m.table] && m.doc && m.expr) &&
+    MS.every((m) => (m.expr.match(/\[([^\]]+)\]/g) || []).every((ref) => { const n = ref.slice(1, -1); return names.indexOf(n) >= 0 || tabs.some((t) => DX.TABLES[t][n] && m.expr.indexOf(t + ref) >= 0); })) &&
+    names.every((n) => dax.indexOf('\n' + n + ' =\n') >= 0),
+  'demo: 43 named, documented measures; every [reference] is a measure or a column of the table it names; all in measures.dax');
+  const URL = 'https://pioneermushrooms.github.io/willamette-hydro/data/demo/';
+  check(pq.indexOf('// BaseUrl\n"' + URL + '" meta [IsParameterQuery=true') === 0 && (pq.match(/^\/\/ /gm) || []).length === tabs.length + 1 &&
+    tabs.every((t) => pq.indexOf('\n// ' + t + '\nlet\n    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "' + t + '.csv"])') >= 0) &&
+    /^createOrReplace\n/.test(tv) && !/^\s*\/\/\//m.test(tv) && tv.indexOf('expression BaseUrl = "' + URL + '"') >= 0 && tabs.every((t) => tv.indexOf('\n\ttable ' + t + '\n') >= 0 && tv.indexOf('[RelativePath = "' + t + '.csv"]') >= 0) &&
+    names.every((n) => tv.indexOf("measure '" + n.replace(/'/g, "''") + "' =") >= 0 || tv.indexOf('measure ' + n + ' =') >= 0) && (tv.match(/\n\trelationship /g) || []).length === 20,
+  'demo: power-query.m = the BaseUrl parameter + one web query per table, each headed by its name only (pastable in one go); the TMDL-view script creates the BaseUrl parameter, every table (RelativePath, refreshable in the service), every measure and the 20 relationships, with no /// lines');
+  check(DX.SOURCES.every((s) => s[3]) && DX.SOURCES.filter((s) => s[2] === 'hindsight').every((s) => /not achievable/.test(s[3])) && DX.METRICS.every((m) => m[5] && m[6]), 'demo: every source has an honesty label (hindsight = not achievable) and every metric names its evidence and period');
+  const wf = rd(path.join(__dirname, '.github', 'workflows', 'demo-export.yml')), pg = rd(path.join(__dirname, '.github', 'workflows', 'pages.yml'));
+  check(/name: Power BI demo data/.test(wf) && /commit-data\.sh "demo: Power BI tables" data\/demo/.test(wf) && /--replay/.test(wf) && /cron:/.test(wf) && /- 'Power BI demo data'/.test(pg), 'demo: weekly workflow commits data/demo to the data branch (monthly with the daily replay); Pages redeploys after it');
+  const html = rd(path.join(__dirname, 'demo', 'index.html'));
+  check(/fetch\('\.\.\/data\/demo\/summary\.json'/.test(html) && /Where USACE did better/.test(html) && /Prototype — not validated/.test(html), 'demo: the one-pager reads the published summary.json (embedded copy offline), labels itself a prototype and keeps "Where USACE did better"');
+  // Against the data branch, when exported locally (data/demo is generated, not on main).
+  if (fs.existsSync(path.join(ddir, 'summary.json'))) {
+    const bad = [];
+    tabs.forEach((t) => { const f = path.join(ddir, t + '.csv'); if (!fs.existsSync(f)) { bad.push(t + ' missing'); return; }
+      const lines = rd(f).trim().split('\n'), hd = lines[0].split(','), want = Object.keys(DX.TABLES[t]);
+      if (hd.join(',') !== want.join(',')) { bad.push(t + ' header'); return; }
+      const step = Math.max(1, Math.floor(lines.length / 500));
+      for (let i = 1; i < lines.length; i += step) { const cells = lines[i].match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '')); want.forEach((c, k) => { const v = cells[k], ty = DX.TABLES[t][c]; if (v === '' || v == null) return;
+        if ((ty === 'num' && !/^-?\d+(\.\d+)?(e-?\d+)?$/.test(v)) || (ty === 'int' && !/^-?\d+$/.test(v)) || (ty === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v))) bad.push(t + '.' + c + '=' + v); }); } });
+    const S = JSON.parse(rd(path.join(ddir, 'summary.json'))), fm = rd(path.join(ddir, 'fact_feature_metrics.csv'));
+    check(!bad.length && S.trendForecast === (fs.existsSync(path.join(__dirname, 'data', 'trendfc', 'params.json')) ? 'validated prototype, not yet live' : 'upcoming') && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
+      'demo: every published CSV matches its header and Power Query types (sampled); every feature has evidence or counts; the flood con is in the feature table; the trend forecast counts only once its backtest is on the data branch' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
+    const O = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'))).windows['WY2015-2026'], rows = DX.scorecardRows();
+    const v = (loc, m, s) => (rows.filter((x) => x.window === 'WY2015-2026' && x.location_id === loc && x.metric_id === m && x.source_id === s)[0] || {}).value;
+    check(v('LOP', 'min_flow_met', 'engine_operable') === O.dams.LOP.minimumMet.gefs && v('ALBANY_MAIN', 'mainstem_min_met', 'engine_operable') === O.basin.albanyMinimumMet.gefs &&
+      v('salem', 'flood_action_days', 'usace') === O.points.salem.actionDays.usace && v('salem', 'flood_action_days', 'engine_operable') === O.points.salem.actionDays.gefs,
+    'demo: fact_scorecard copies the operable scorecard (Lookout Point minimum, Albany, Salem flood days)');
+    if (fs.existsSync(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))) {
+      const TR = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'trend-replay.json'))).windows['2015-2026'], tv = (s) => (rows.filter((x) => x.window === 'Trend replay 2015-2026' && x.location_id === 'ALL_POINTS' && x.metric_id === 'flood_action_days' && x.source_id === s)[0] || {}).value;
+      check(tv('engine_trend') === TR.actionDays.trend && tv('engine_noforecast') === TR.actionDays.noForecast && tv('usace') === TR.actionDays.usace && DX.SOURCES.some((x) => x[0] === 'engine_trend' && /simulated forecast \(trend model\)/.test(x[1]) && x[2] === 'simulation'),
+        'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
+    }
+  }
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

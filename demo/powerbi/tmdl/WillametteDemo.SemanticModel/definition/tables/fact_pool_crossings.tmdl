@@ -1,0 +1,62 @@
+table fact_pool_crossings
+
+	measure 'Target Crossings' =
+			COUNTROWS ( fact_pool_crossings )
+		formatString: #,0
+		displayFolder: Alerts
+
+	measure '% Crossings Warned' =
+			DIVIDE ( CALCULATE ( COUNTROWS ( fact_pool_crossings ), fact_pool_crossings[warned] = 1 ), [Target Crossings] )
+		formatString: 0%
+		displayFolder: Alerts
+
+	measure 'Median Alert Lead (h)' =
+			MEDIANX ( FILTER ( fact_pool_crossings, fact_pool_crossings[warned] = 1 ), fact_pool_crossings[lead_h] )
+		formatString: 0
+		displayFolder: Alerts
+
+	column crossing_id
+		dataType: string
+		sourceColumn: crossing_id
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column crossed_pt
+		dataType: string
+		sourceColumn: crossed_pt
+		summarizeBy: none
+
+	column direction
+		dataType: string
+		sourceColumn: direction
+		summarizeBy: none
+
+	column warned
+		dataType: int64
+		sourceColumn: warned
+		summarizeBy: none
+
+	column lead_h
+		dataType: double
+		sourceColumn: lead_h
+		summarizeBy: none
+
+	partition fact_pool_crossings = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_pool_crossings.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"crossing_id", type text}, {"location_id", type text}, {"date", type date}, {"crossed_pt", type text}, {"direction", type text}, {"warned", Int64.Type}, {"lead_h", type number}}, "en-US")
+				in
+				    Typed

@@ -19,6 +19,7 @@ on:
       - 'Forecast history (rain as issued)'
       - 'Forecast history (NWM as issued)'
       - 'USGS hourly history (control points)'
+      - 'Power BI demo data'
     types: [completed]
   workflow_dispatch:
 permissions:

@@ -1,0 +1,72 @@
+table fact_alert_events
+
+	measure 'Alerts Issued' =
+			COUNTROWS ( fact_alert_events )
+		formatString: #,0
+		displayFolder: Alerts
+
+	measure '% Alerts Confirmed' =
+			DIVIDE ( CALCULATE ( COUNTROWS ( fact_alert_events ), fact_alert_events[confirmed] = 1 ), [Alerts Issued] )
+		formatString: 0%
+		displayFolder: Alerts
+
+	measure 'False Alarm Rate' =
+			1 - [% Alerts Confirmed]
+		formatString: 0%
+		displayFolder: Alerts
+
+	column alert_id
+		dataType: string
+		sourceColumn: alert_id
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column issued_pt
+		dataType: string
+		sourceColumn: issued_pt
+		summarizeBy: none
+
+	column direction
+		dataType: string
+		sourceColumn: direction
+		summarizeBy: none
+
+	column confirmed
+		dataType: int64
+		sourceColumn: confirmed
+		summarizeBy: none
+
+	column crossed_pt
+		dataType: string
+		sourceColumn: crossed_pt
+		summarizeBy: none
+
+	column lead_h
+		dataType: double
+		sourceColumn: lead_h
+		summarizeBy: none
+
+	column source_id
+		dataType: string
+		sourceColumn: source_id
+		summarizeBy: none
+
+	partition fact_alert_events = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_alert_events.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"alert_id", type text}, {"location_id", type text}, {"date", type date}, {"issued_pt", type text}, {"direction", type text}, {"confirmed", Int64.Type}, {"crossed_pt", type text}, {"lead_h", type number}, {"source_id", type text}}, "en-US")
+				in
+				    Typed
