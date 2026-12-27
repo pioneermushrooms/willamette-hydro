@@ -4888,6 +4888,14 @@ console.log('trend forecast');
   params.projects.CGR.leads[6].floor = 0.8; const ff = TF.forecast(params, 'CGR', inflow, rain, T0 + 60 * HR + 300e3); delete params.projects.CGR.leads[6].floor;
   check(fr.lo[6] === 1320 * 0.5 && fr.hi[6] === 1320 * 1.25 && ff.lo[6] === 1200 * 0.8 && fp && fp.q0 > fw.q0 && fp.issued === T0 + 60 * HR + 45 * 60e3 && TF.forecast(old, 'CGR', inflow, rain, T0 + 60 * HR + 300e3) === null,
     'trend forecast: band = p10 / p90 of actual ÷ forecast (scales with the line, ≥ 0), not below the fastest recession from now; the newest partial hour is used; parameters naming a feature this module does not know draw nothing');
+  // Upstream release (LOP <- HCR): a scheduled step up of 1,000 cfs arrives in the forecast; without it, nothing changes.
+  const iUF = TF.FEATS.findIndex((f) => f.id === 'upFuture'), pU = JSON.parse(JSON.stringify(params));
+  TF.LEADS.forEach((L) => { const c = pU.projects.CGR.leads[L]; c.coef.fill(0); c.coef[iUF + 1] = 1; delete c.ratioStorm; c.lim = [-1, 1]; });
+  pU.projects.LOP = pU.projects.CGR;
+  const relT = [], relV = []; for (let k = -70; k <= 30; k++) { relT.push(T0 + 60 * HR + k * HR); relV.push(k <= 3 ? 2000 : 3000); }   // steady 2,000, then 3,000 from +4 h
+  const fu = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3, { upstream: { t: relT, v: relV } }), fn = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3);
+  check(TF.UP.LOP === 'HCR' && fu && fn && fu.v[12] === fu.v[0] + 1000 && fn.v[12] === fn.v[0] && fu.v[3] === fu.v[0],
+    'trend forecast: the upstream release (Hills Creek into Lookout Point) and its issued schedule feed the dam below; without it, no change is assumed — got ' + (fu && fu.v.join(',')));
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
@@ -4896,9 +4904,9 @@ console.log('trend forecast');
   const pf = path.join(__dirname, 'data', 'trendfc', 'params.json');
   if (fs.existsSync(pf)) {
     const P = JSON.parse(fs.readFileSync(pf, 'utf8')), codes = Object.keys(P.projects);
-    check(codes.length === TF.CODES.length && codes.every((c) => { const o = P.projects[c]; return TF.LEADS.indexOf(o.horizon) >= 0 || o.horizon === 0; }) &&
+    check(codes.length >= 10 && codes.every((c) => TF.CODES.indexOf(c) >= 0) && codes.every((c) => { const o = P.projects[c]; return TF.LEADS.indexOf(o.horizon) >= 0 || o.horizon === 0; }) &&
       codes.every((c) => TF.LEADS.every((L) => !P.projects[c].leads[L] || (P.projects[c].leads[L].coef.length === P.feats.length + 1 && P.projects[c].leads[L].band[0] <= 0 && P.projects[c].leads[L].band[1] >= 0))) && P.feats.every((id) => TF.FEATS.some((f) => f.id === id)),
-      'trend forecast: params.json for the 10 dams (coefficients per lead in the module\'s feature order, bands around 0, horizon a scored lead or none)');
+      'trend forecast: params.json for the modelled dams (coefficients per lead in the module\'s feature order, bands around 0, horizon a scored lead or none)');
   }
 }
 

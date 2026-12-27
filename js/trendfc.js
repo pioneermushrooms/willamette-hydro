@@ -3,15 +3,18 @@
  * basin rain already fallen (plus the next hours' forecast rain), for the dams' trend card next to the NWRFC-based pool
  * forecast (js/poolfc.js). Short and honest: it stops at the per-dam horizon where the backtest beat persistence.
  *
- *   forecast(params, code, inflow, rain, now) -> { t[], v[], lo[], hi[] (cfs, hourly from the last whole hour),
+ *   forecast(params, code, inflow, rain, now, opts) -> { t[], v[], lo[], hi[] (cfs, hourly from the last whole hour),
  *     horizon (h), q0, issued } | null
  *       params: data/trendfc/params.json (scripts/trendfc-fit.js); inflow: { t, v } computed inflow readings (≥ 48 h);
  *       rain: { t[] (hour end, ms), p[] (in, basin mean) } covering 48 h back and the forecast ahead (js/weather.js).
+ *       opts.upstream: { t, v } the upstream dam's release (UP[code]: LOP <- HCR …), 60 h back plus its issued schedule
+ *       ahead; without it the upstream terms read 'no change'.
  *   pool(rating, pool0, outCfs, fc) -> { t[], v[], lo[], hi[] } ft: the same mass balance as poolfc (release held).
  *
  * Model (per dam and lead L, fitted on the 2014– hourly history; Q = 3-h mean inflow, as computed inflow is noisy hour to
  *   hour): ΔQ = Q(t0 + L) − Q(t0) = a ridge regression on the level, the slope of the W-h mean (W = params win: 3, 6
- *   or 12 h) over the last W h and the W h before, the departure from the 48-h mean, the 12-h slope of the 3-h mean (slow sustained rises), the basin rain fallen 0–3 / 3–6 /
+ *   or 12 h) over the last W h and the W h before, the departure from the 48-h mean, the 12-h slope of the 3-h mean (slow sustained rises), for the dams below
+ *   another (UP: LOP, DEX, BCL, FOS) the upstream release's change over the last 6 h and its scheduled change by the lead, the basin rain fallen 0–3 / 3–6 /
  *   6–12 / 12–24 / 24–48 h back and the forecast rain over the next L h (inches), the rain terms also × the level in
  *   1,000 cfs capped at params cap (the fit's 99th percentile: wetter basin, more runoff, no extrapolation). params set 'rain' = trajectory terms left out (zero
  *   coefficients) where they hurt. The change is clamped to the range seen in the history (no runaway extrapolation).
@@ -24,7 +27,8 @@
 (function (root) {
   'use strict';
   var HOUR = 3600e3;
-  var CODES = ['HCR', 'LOP', 'FAL', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'GPR'];
+  var CODES = ['HCR', 'LOP', 'FAL', 'CGR', 'BLU', 'FRN', 'COT', 'DOR', 'DET', 'GPR', 'DEX', 'BCL', 'FOS'];
+  var UP = { LOP: 'HCR', DEX: 'LOP', BCL: 'DET', FOS: 'GPR' };   // the dam whose release flows into each of these
   var LEADS = [3, 6, 9, 12, 18, 24];
   var BINS = [[0, 3], [3, 6], [6, 12], [12, 24], [24, 48]];
   var FLOOR = 100;   // cfs: the scale of the relative change never below this (computed inflow can be ≤ 0)
@@ -32,6 +36,7 @@
   BINS.forEach(function (b) { FEATS.push({ id: 'rain' + b[0] + '_' + b[1], kind: 'past' }); });
   BINS.forEach(function (b) { FEATS.push({ id: 'rainW' + b[0] + '_' + b[1], kind: 'past' }); });
   FEATS.push({ id: 'fcRain', kind: 'future' }, { id: 'fcRainW', kind: 'future' });
+  FEATS.push({ id: 'upPast', kind: 'past' }, { id: 'upFuture', kind: 'future' });   // the upstream schedule counts as a forecast
 
   // Spikes in USACE's computed inflow (glitches of ±100,000 cfs in some years) -> null: a value further than
   // max(2,000 cfs, 2 × |median|) from the median of its neighbours within 3 h. Returns a copy.
@@ -55,7 +60,7 @@
    * Features at hour index i for lead L from hourly inflow q[] and rain p[] (slot k = the hour ending at k; p beyond i
    * is the forecast). -> { v[] (FEATS order), q0, rising } | null when data are missing.
    */
-  function featuresAt(q, p, i, L, win, cap) {
+  function featuresAt(q, p, i, L, win, cap, u) {
     var W = win || 3;
     if (i < 48 || q[i] == null) return null;
     var qs = meanW(q, i, W), q3 = meanW(q, i - W, W), q6 = meanW(q, i - 2 * W, W);
@@ -72,6 +77,11 @@
     past.forEach(function (r) { v.push(r * w); });
     var f = sum(p, i + 1, i + L); if (f == null) f = 0;
     v.push(f, f * w);
+    // Upstream release u[] (dams below another: UP), same slots, the issued schedule beyond i (held where missing):
+    // its change over the last 6 h, and its mean over (L − 6 h, L] less now (what arrives around the lead).
+    var up0 = u ? meanW(u, i, 3) : null, up6 = u ? meanW(u, i - 6, 3) : null, uf = 0;
+    if (up0 != null) { var last = up0, su = 0; for (var e = i + 1; e <= i + L; e++) { if (u[e] != null) last = u[e]; if (e > i + L - 6) su += last; } uf = su / Math.min(6, L) - up0; }
+    v.push(up0 != null && up6 != null ? up0 - up6 : 0, uf);
     var r12 = sum(p, i - 11, i);
     // rising limb (the same for every W): rain ≥ 0.25 in over 12 h and the 3-h mean rising faster than 3 h before
     var a3 = meanW(q, i - 3, 3), b3 = meanW(q, i - 6, 3);
@@ -99,7 +109,7 @@
     }
     return out;
   }
-  function forecast(params, code, inflow, rain, now) {
+  function forecast(params, code, inflow, rain, now, opts) {
     var pp = params && params.projects && params.projects[code];
     if (!pp || !pp.horizon || !inflow || !inflow.t || !inflow.t.length || !rain || !rain.t) return null;
     // Hour slots end at the newest reading (not the last whole hour): a fast rise in the latest 15-min readings counts.
@@ -112,12 +122,15 @@
     for (var z = i + 1; z < n; z++) if (p[z] == null) p[z] = 0;   // no forecast: no rain assumed
     // The parameters' feature list (params.feats; this module's FEATS when absent): older fits keep working; a feature
     // this module does not know -> no line.
+    // opts.upstream { t, v }: the upstream dam's release record and its issued schedule ahead (LOP: Hills Creek)
+    var us = opts && opts.upstream, u = null;
+    if (us && us.t && us.t.length) { u = hourlyMeans(us, from, from + (n - 1) * HOUR); }
     var ids = FEATS.map(function (f) { return f.id; }), idx = (params.feats || ids).map(function (id) { return ids.indexOf(id); });
     if (idx.indexOf(-1) >= 0) return null;
     var pts = [{ L: 0, v: null, lo: null, hi: null }];
     var q0 = null;
     for (var a = 0; a < LEADS.length && LEADS[a] <= pp.horizon; a++) {
-      var L = LEADS[a], c = pp.leads[L], x = featuresAt(q, p, i, L, pp.win, pp.cap);
+      var L = LEADS[a], c = pp.leads[L], x = featuresAt(q, p, i, L, pp.win, pp.cap, u);
       if (!c || !x || c.coef.length !== idx.length + 1) return null;
       q0 = x.q0;
       var dq = c.coef[0]; for (var j = 0; j < idx.length; j++) dq += c.coef[j + 1] * x.v[idx[j]];
@@ -157,7 +170,7 @@
     });
     return res;
   }
-  var api = { CODES: CODES, LEADS: LEADS, FEATS: FEATS, FLOOR: FLOOR, featuresAt: featuresAt, clean: clean, meanW: meanW, limits: limits, clamp: clamp, hourlyMeans: hourlyMeans, forecast: forecast, pool: pool };
+  var api = { CODES: CODES, UP: UP, LEADS: LEADS, FEATS: FEATS, FLOOR: FLOOR, featuresAt: featuresAt, clean: clean, meanW: meanW, limits: limits, clamp: clamp, hourlyMeans: hourlyMeans, forecast: forecast, pool: pool };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.HYDRO = root.HYDRO || {}; root.HYDRO.trendfc = api; }
 })(typeof self !== 'undefined' ? self : this);

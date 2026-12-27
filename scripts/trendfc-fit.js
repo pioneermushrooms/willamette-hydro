@@ -3,10 +3,11 @@
  * Fit and backtest of the short-range trend inflow forecast (js/trendfc.js) on the hourly history 2014–
  * (data/trendfc/hist-<year>.json.gz, scripts/trendfc-history.js) -> data/trendfc/params.json.
  *
- * Per dam and lead (TF.LEADS h), a ridge regression of the relative inflow change on the features of
- * js/trendfc.js featuresAt() (targets winsorized at 0.1 / 99.9 %): the recent trajectory (3-h mean level, slope over the last 3 h and the 3 h before), the basin
- * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped) and the rain forecast for the
- * next L h. Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
+ * Per dam and lead (TF.LEADS h), a ridge regression of the inflow change on the features of js/trendfc.js
+ * featuresAt() (targets winsorized at 0.1 / 99.9 %): the recent trajectory (level, slopes over 3 / 12 h), the basin
+ * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped), the rain forecast for the next
+ * L h, and for the dams below another (TF.UP) the upstream release's recent and coming change (the release that came
+ * stands in for the issued schedule; scored like the rain forecast, fullNoFc holds it). Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
  * live parameters). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
  * without the forecast rain, and the NWRFC forecast as issued (data/inflowfc-archive, Nov 2026 on).
  * Rising limb = at t0 rain ≥ 0.25 in over 12 h and the 3-h mean inflow rising faster than 3 h before (known at t0).
@@ -38,9 +39,9 @@ function load() {
   const parts = files.map((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, f)))));
   t0 = parts[0].from; const last = parts[parts.length - 1]; n = Math.round((last.from + last.hours * HOUR - t0) / HOUR);
   TF.CODES.forEach((c) => {
-    const q = new Array(n).fill(null), p = new Array(n).fill(null);
-    parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; } });
-    all[c] = { q: TF.clean(q), p };
+    const q = new Array(n).fill(null), p = new Array(n).fill(null), u = new Array(n).fill(null);
+    parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; if (d.outflow && d.outflow[c]) u[o + k] = d.outflow[c][k]; } });
+    all[c] = { q: TF.clean(q), p, out: u.some((v) => v != null) ? u : null };
   });
   return { t0, n, all };
 }
@@ -113,12 +114,14 @@ function main() {
   // One dam at one smoothing window W -> { win, leads, score, horizon }.
   const fitDam = (code, W, set) => {
     const { q, p } = all[code], pr = { win: W, set, cap: capOf(all[code].q), leads: {}, score: {} }, cap = pr.cap;
+    const upOut = TF.UP[code] && all[TF.UP[code]] ? all[TF.UP[code]].out : null;   // upstream release: the record ahead stands in for the issued schedule
+    if (upOut) pr.up = TF.UP[code];
     // samples: every 3rd wet-season hour with features and truth
     TF.LEADS.forEach((L) => {
       const tr = { X: [], y: [] }, te = [];
       for (let i = 60; i + L < n; i += 3) {
         const t = t0 + i * HOUR; if (!wet(t)) continue;
-        const x = TF.featuresAt(q, p, i, L, W, cap), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
+        const x = TF.featuresAt(q, p, i, L, W, cap, upOut), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
         const dq = tq - x.q0;
         if (t < SPLIT) { tr.X.push(x.v); tr.y.push(dq); } else te.push({ t, x, truth: tq });
       }
