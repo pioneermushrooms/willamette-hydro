@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- Trend line anchor (`claude/ui-trend-anchor`): starts at the latest inflow reading, offset eased out linearly over the horizon (band and pool too). Model questions with data: newest partial hour dropped (hEnd floored), levels off on slow sustained rises, lopsided storm band.
+- Trend line anchor (`claude/ui-trend-anchor`): starts at the latest inflow reading, offset eased out linearly over the horizon (band and pool too). Model questions with data: newest partial hour dropped (hEnd floored), levels off on slow sustained rises, lopsided storm band. Re-previewed with data's fixes (claude/data-trend-fixes): partial hour and band fixed; LOP slow rise needs the HCR release as an input.
 - Trend line (`claude/ui-trend-line`): js/trendfc.js drawn on the trend card (pool + inflow strip) and Compare dam strips; lilac short dashes + faint band to each dam's horizon; params need data/trendfc/params.json on `data`.
 - Compare controls (`claude/ui-compare-controls`): Fit window always on; Shared cfs dropped; NWRFC inflow always on, faint, tagged at its end (owner to confirm from the previews).
 - Compare vs tgt colour (`claude/ui-compare-tgt`): amber at > 2 ft above / > 10 ft below (as the board), reason on hover; trend card too.
