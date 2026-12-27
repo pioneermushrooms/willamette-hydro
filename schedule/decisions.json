@@ -1,6 +1,6 @@
 {
  "note": "Decision log of the live schedule (scripts/schedule-decisions.js): per issue / revision and project, what drove the release decision (inflow assumed and its source, rain forecast) and, once 72 h have passed, how the assumed inflow compared with what came and the release that would have ended at the planned pool with it (mass balance, not a re-plan). Rolling 120 days.",
- "updated": "2026-12-24T08:06:55.000Z",
+ "updated": "2026-12-27T20:04:11.577Z",
  "entries": [
   {
    "id": "2026-12-24:issue:HCR:1798099200000",
@@ -33,7 +33,17 @@
     "cycle": 1798088400000,
     "next72in": 1.68
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 1043,
+    "error72": 287,
+    "errorPct": 28,
+    "hindsightRelease72": 1282,
+    "releaseDelta72": -287,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:LOP:1798099200000",
@@ -66,7 +76,17 @@
     "cycle": 1798088400000,
     "next72in": 2.23
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 3845,
+    "error72": 1064,
+    "errorPct": 28,
+    "hindsightRelease72": 810,
+    "releaseDelta72": -1064,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": true
+   }
   },
   {
    "id": "2026-12-24:issue:DEX:1798099200000",
@@ -96,7 +116,17 @@
     "vol72af": 12264
    },
    "rain": null,
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 1225,
+    "error72": 836,
+    "errorPct": 68,
+    "hindsightRelease72": 1117,
+    "releaseDelta72": -836,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": true
+   }
   },
   {
    "id": "2026-12-24:issue:FAL:1798099200000",
@@ -131,7 +161,17 @@
     "cycle": 1798088400000,
     "next72in": 1.72
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 802,
+    "error72": 674,
+    "errorPct": 84,
+    "hindsightRelease72": 636,
+    "releaseDelta72": -674,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": true
+   }
   },
   {
    "id": "2026-12-24:issue:COT:1798099200000",
@@ -164,7 +204,17 @@
     "cycle": 1798088400000,
     "next72in": 2.09
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 640,
+    "error72": 423,
+    "errorPct": 66,
+    "hindsightRelease72": 441,
+    "releaseDelta72": -423,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:DOR:1798099200000",
@@ -199,7 +249,17 @@
     "cycle": 1798088400000,
     "next72in": 1.84
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 1089,
+    "error72": 798,
+    "errorPct": 73,
+    "hindsightRelease72": 746,
+    "releaseDelta72": -798,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:CGR:1798099200000",
@@ -234,7 +294,17 @@
     "cycle": 1798088400000,
     "next72in": 1.91
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 866,
+    "error72": 393,
+    "errorPct": 45,
+    "hindsightRelease72": 853,
+    "releaseDelta72": -393,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:BLU:1798099200000",
@@ -269,7 +339,17 @@
     "cycle": 1798088400000,
     "next72in": 2.04
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 680,
+    "error72": 731,
+    "errorPct": 108,
+    "hindsightRelease72": 330,
+    "releaseDelta72": -731,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": true
+   }
   },
   {
    "id": "2026-12-24:issue:FRN:1798099200000",
@@ -304,7 +384,17 @@
     "cycle": 1798088400000,
     "next72in": 1.91
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 1011,
+    "error72": 667,
+    "errorPct": 66,
+    "hindsightRelease72": 857,
+    "releaseDelta72": -667,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:GPR:1798099200000",
@@ -340,7 +430,17 @@
     "cycle": 1798088400000,
     "next72in": 1.95
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 2659,
+    "error72": 2458,
+    "errorPct": 92,
+    "hindsightRelease72": 0,
+    "releaseDelta72": -50,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:FOS:1798099200000",
@@ -370,7 +470,17 @@
     "vol72af": 11020
    },
    "rain": null,
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 1705,
+    "error72": 147,
+    "errorPct": 9,
+    "hindsightRelease72": 1966,
+    "releaseDelta72": -147,
+    "overForecast": false,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:DET:1798099200000",
@@ -405,7 +515,17 @@
     "cycle": 1798088400000,
     "next72in": 2.65
    },
-   "score": null
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 2737,
+    "error72": 888,
+    "errorPct": 32,
+    "hindsightRelease72": 2771,
+    "releaseDelta72": -888,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": false
+   }
   },
   {
    "id": "2026-12-24:issue:BCL:1798099200000",
@@ -433,6 +553,77 @@
     "cycle": null,
     "mean72": 3674,
     "vol72af": 21862
+   },
+   "rain": null,
+   "score": {
+    "at": "2026-12-27T20:04:11.577Z",
+    "actual72": 2929,
+    "error72": 745,
+    "errorPct": 25,
+    "hindsightRelease72": 2502,
+    "releaseDelta72": -745,
+    "overForecast": true,
+    "underForecast": false,
+    "releasedForRainThatDidNotCome": true
+   }
+  },
+  {
+   "id": "2026-12-27:revision:LOP:1798405200000",
+   "kind": "revision",
+   "date": "2026-12-27",
+   "at": "2026-12-27T20:03:28.261Z",
+   "t0": 1798405200000,
+   "code": "LOP",
+   "name": "Lookout Point",
+   "decision": {
+    "Q0": 1200,
+    "release24": 1200,
+    "change24": 0,
+    "release72": 1200,
+    "target": 825,
+    "targetWhy": "rule curve",
+    "pool": 813.3,
+    "reasons": []
+   },
+   "inflow": {
+    "src": "rain outlook (inflow model)",
+    "nwrfcIssued": "2026-12-27T16:49:00.000Z",
+    "cycle": 1798390140000,
+    "mean72": 2994,
+    "vol72af": 17816
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-27T20:04:09.206Z",
+    "cycle": 1798365600000,
+    "next72in": 0.63
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-27:revision:DEX:1798405200000",
+   "kind": "revision",
+   "date": "2026-12-27",
+   "at": "2026-12-27T20:03:28.261Z",
+   "t0": 1798405200000,
+   "code": "DEX",
+   "name": "Dexter",
+   "decision": {
+    "Q0": 1216,
+    "release24": 1220,
+    "change24": 4,
+    "release72": 1216,
+    "target": 693.9,
+    "targetWhy": "power pool 690–695 ft (re-regulating)",
+    "pool": 693.9,
+    "reasons": []
+   },
+   "inflow": {
+    "src": "Lookout Point’s schedule + 9 cfs local",
+    "nwrfcIssued": null,
+    "cycle": null,
+    "mean72": 1209,
+    "vol72af": 7194
    },
    "rain": null,
    "score": null
