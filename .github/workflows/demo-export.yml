@@ -41,4 +41,5 @@ jobs:
           fi
           ls -la data/demo
       - name: Commit to the data branch
-        run: bash scripts/commit-data.sh "demo: Power BI tables" data/demo
+        run: |
+          bash scripts/commit-data.sh "demo: Power BI tables" data/demo
