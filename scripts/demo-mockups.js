@@ -258,14 +258,18 @@ const factsHtml = (F, compact) => '<table class="tight" style="font-size:' + (co
 const metric = (fid, re) => fm.filter((m) => m.feature_id === fid && re.test(m.metric))[0] || null;
 const kindTag = (k) => '<span class="tag' + (/hindsight/.test(k) ? ' hind' : /simulated|prototype/.test(k) ? ' sim' : '') + '">' + esc(k) + '</span>';
 function mText(m, fmt) { if (!m) return ''; const f = fmt || ((v) => (/share/.test(m.unit || '') ? pct(v, 0) : num(v, Math.abs(v) < 10 && v % 1 ? 2 : 0) + (/cfs|ft|hours/.test(m.unit || '') ? ' ' + m.unit.replace(/ \(MAE\)/, '') : ''))); return f(m.value) + (m.baseline != null ? ' vs ' + f(m.baseline) + (m.baseline_label ? ' ' + m.baseline_label : '') : ''); }
+const PORTRAIT = ['phone'];
 function tile(img, title, answers, key, kind, opts) {
   opts = opts || {};
   const src = path.join(TOUR, 'tour-' + img + '.png'), has = fs.existsSync(src);
   // Shape: a much wider or taller image than the tile is letterboxed (contain); otherwise it fills the tile from the top.
   let fit = 'cover';
-  if (has) { const buf = fs.readFileSync(src), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), ar = w / h; if (ar > 3.2 || (ar < 0.75 && !opts.pos)) { fit = 'contain'; opts.pos = opts.pos || 'center'; } }
+  if (has) { const buf = fs.readFileSync(src), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), ar = w / h; if (ar > 3.2 || PORTRAIT.indexOf(img) >= 0) { fit = 'contain'; opts.pos = opts.pos || 'center'; } }
+  // opts.crop [x, y, w, h] (fractions of the image): show only that region, scaled to fill the tile.
+  const pic = !has ? '' : opts.crop ? '<div style="width:100%;height:100%;background:url(\'file://' + src + '\') no-repeat;background-size:' + (100 / opts.crop[2]) + '% ' + (100 / opts.crop[3]) + '%;background-position:' + (opts.crop[0] / (1 - opts.crop[2]) * 100) + '% ' + (opts.crop[1] / (1 - opts.crop[3]) * 100) + '%"></div>'
+    : '<img src="file://' + src + '" style="width:100%;height:100%;object-fit:' + fit + ';object-position:' + (opts.pos || 'top left') + ';display:block">';
   return '<div class="v tile" style="padding:0;display:flex;flex-direction:column;' + (opts.span ? 'grid-column:span ' + opts.span + ';' : '') + (opts.rows ? 'grid-row:span ' + opts.rows + ';' : '') + '">' +
-    '<div style="flex:1;min-height:0;background:#0d1117;overflow:hidden">' + (has ? '<img src="file://' + src + '" style="width:100%;height:100%;object-fit:' + fit + ';object-position:' + (opts.pos || 'top left') + ';display:block">' : '<div style="color:#999;padding:20px;font-size:12px">screenshot ' + esc(img) + ' missing</div>') + '</div>' +
+    '<div style="flex:1;min-height:0;background:#0d1117;overflow:hidden">' + (has ? pic : '<div style="color:#999;padding:20px;font-size:12px">screenshot ' + esc(img) + ' missing</div>') + '</div>' +
     '<div style="padding:7px 10px 8px;border-top:1px solid #E1DFDD"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div class="vt" style="margin:0">' + esc(title) + '</div>' + (key ? '<div style="font-size:13px;font-weight:700;white-space:nowrap;color:' + C.eng + '">' + key + '</div>' : '') + '</div>' +
     '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div class="vs" style="margin:2px 0 0">' + esc(answers) + '</div>' + (kind ? kindTag(kind) : '') + '</div></div></div>';
 }
@@ -314,9 +318,9 @@ function tour2() {
 function tour3() {
   const ref = metric('F10', /ratings/), tools = metric('F15', /tools/), con = metric('F16', /contracts/), noise = metric('F02', /all types/);
   return tourPage('Tour: tools', 'Capabilities tour 3 · Tools, assistant and access', 'Calculators that replace spreadsheets, an assistant that answers in plain words, and the same numbers on phones and in other tools.', '1fr 1fr 1fr', '1fr 1fr', [
-    tile('tools', 'Tools: drawdown / fill, ratings, travel times', 'What release reaches the target by a date; when a change arrives downstream', ref ? num(ref.value) + ' published tables saved' : '', 'count'),
-    tile('gatecalc', 'Gate-height calculator (dock)', 'What gate opening gives this flow, from the published rating tables', null, null, { pos: 'right center' }),
-    tile('assistant', 'Chat assistant over the MCP tools', 'Ask "how long until Lookout Point reaches target at this release?"', tools ? tools.value + ' read-only tools' : '', 'count', { pos: 'right bottom' }),
+    tile('tools', 'Tools: drawdown / fill, ratings, travel times', 'What release reaches the target by a date; when a change arrives downstream', ref ? num(ref.value) + ' published tables saved' : '', 'count', { crop: [0, 0, 0.56, 1] }),
+    tile('gatecalc', 'Gate-height calculator (dock)', 'What gate opening gives this flow, from the published rating tables', null, null, { crop: [0.55, 0.48, 0.45, 0.52] }),
+    tile('assistant', 'Chat assistant over the MCP tools', 'Ask "how long until Lookout Point reaches target at this release?"', tools ? tools.value + ' read-only tools' : '', 'count', { crop: [0.55, 0.2, 0.45, 0.65] }),
     tile('alerts', 'Phone alerts (ntfy) setup', 'Release changes, surges, stuck gages, pool-target crossings, sent to the phone', noise ? num(noise.value, 1) + ' alerts a month' : '', 'backtest'),
     tile('install', 'Add to phone: PWA and widget', 'The board as an app and a home-screen widget', null, null),
     tile('glance', 'Glance view and data contracts', 'One-screen summary fed by a published JSON contract other tools can read', con ? con.value + ' JSON contracts' : '', 'count', { pos: 'top center' })
@@ -331,9 +335,10 @@ function tour4(F) {
     tile('fish', 'Fish counts and temperature targets', 'Fish passage at Willamette Falls and Foster; temperature criteria below the dams', (metric('F14', /Years/) || {}).value + ' years daily', 'count'),
     tile('sources', 'Sources and reliability', 'Every series with its publisher and age; saved copies when a feed fails', F[3][1] + ' workflows', 'count'),
     textTile('Data-quality findings', dq),
-    textTile('Reliability engineering', '<ul style="font-size:12px;margin:4px 0;padding-left:18px;line-height:1.5"><li>Generated data on its own branch, published with the code by Pages</li><li>Saved copies of ratings, levels and rule curves when CWMS fails; USGS lake gages carry pools when USACE lags</li><li>Stale readings age visibly (amber 3 h, red 12 h)</li><li>Alert job and API time limits; retries; capped parallel requests</li><li>' + esc(F[2][1]) + ' automated checks and a browser smoke test on every push (CI)</li></ul>' + kindTag('count'))
+    textTile('Reliability engineering', '<ul style="font-size:12px;margin:4px 0;padding-left:18px;line-height:1.5"><li>Generated data on its own branch, published with the code by Pages</li><li>Saved copies of ratings, levels and rule curves when CWMS fails; USGS lake gages carry pools when USACE lags</li><li>Stale readings age visibly (amber 3 h, red 12 h)</li><li>Alert job and API time limits; retries; capped parallel requests</li><li>' + esc(F[2][1]) + ' automated checks and a browser smoke test on every push (CI)</li>' + (tourFallback() ? '<li><b>Seen during these screenshots:</b> the USGS Water Data API started answering HTTP 429 (rate limit); the board switched to the legacy USGS service by itself and stayed LIVE</li>' : '') + '</ul>' + kindTag('count'))
   ]);
 }
+function tourFallback() { try { const t = fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8'); return /HTTP 429/.test(t) && /legacy \(fallback\)/.test(t) && /LIVE/.test(t); } catch (e) { return false; } }
 function tourStamp() { try { return fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8').split('\n')[0].replace(/T(\d\d:\d\d).*?Z/, ' $1 UTC'); } catch (e) { return 'date unknown'; } }
 
 // ---- Guide: Power Query paste + DAX measures ---------------------------------------------------------------------------------

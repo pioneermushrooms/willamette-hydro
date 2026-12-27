@@ -267,7 +267,8 @@ Shares are fractions (0.925 = 92.5 %). Flags are 1 / 0. Times are Pacific standa
 - `.github/workflows/demo-export.yml` publishes to `data/demo/` on the branch `data`, and pages.yml serves it.
 - The workflow must run once with **replay = true** (Actions → Power BI demo data → Run workflow) before the daily
   tables exist at the URLs.
-- `scripts/demo-mockups.js` renders HTML mock-ups of the 5 pages and the first guide steps, using the same numbers, to `docs/previews/powerbi-*.png`. They are mock-ups, not Power BI output.
+- `scripts/demo-mockups.js` renders HTML mock-ups of the report (overview, 4 capabilities-tour pages, 4 evidence pages) and the first guide steps, using the same numbers, to `docs/previews/powerbi-*.png`. They are mock-ups, not Power BI output.
+- The tour pages use live-site screenshots from `scripts/demo-tour.js`. It needs the real APIs, so it was run once from a temporary workflow; the images are on the branch `data-claude-demo-poc` under `demo-tour/`. Pass `--tour DIR` to point at them.
 - `measures.js` is the single source of the measures: `measures.dax`, `model-tmdl-view.tmdl` and `tmdl/` are generated from it.
 - `tmdl/WillametteDemo.SemanticModel/` is the same model as a semantic-model folder, for Tabular Editor
   (**File → Open → From folder**) or a Power BI Project (`.pbip`). It is experimental, like the TMDL-view script. No PBIR report pages are
