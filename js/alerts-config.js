@@ -20,7 +20,7 @@
     net: { on: { kind: 'bool', def: false }, cfs: { kind: 'num', min: 1, max: 1e6, def: 2000 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     netAccel: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 300 }, hours: { kind: 'int', min: 1, max: 24, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
     // Inflow / outflow divergence accelerating (rate over `hours` ≥ cfsPerHour and ≥ ratio × the window before).
-    diverge: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 100 }, ratio: { kind: 'num', min: 1, max: 10, def: 2 }, hours: { kind: 'int', min: 1, max: 12, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 } },
+    diverge: { on: { kind: 'bool', def: false }, cfsPerHour: { kind: 'num', min: 1, max: 1e6, def: 100 }, ratio: { kind: 'num', min: 1, max: 10, def: 2 }, hours: { kind: 'int', min: 1, max: 12, def: 3 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 }, direction: { kind: 'choice', values: ['fill', 'draft', 'both'], def: 'fill' } },
     // Net changes sign (a filling pool starts drafting, or the reverse).
     netFlip: { on: { kind: 'bool', def: true }, minCfs: { kind: 'num', min: 1, max: 1e6, def: 200 }, pct: { kind: 'num', min: 0, max: 1, def: 0.1 }, holdHours: { kind: 'int', min: 1, max: 48, def: 2 }, meanHours: { kind: 'int', min: 1, max: 48, def: 1 }, quietHours: { kind: 'int', min: 0, max: 72, def: 6 } },
     // Sudden changes (scripts/alerts-sudden.js): inflow jump over its recent baseline; impossible / stuck / missing readings.

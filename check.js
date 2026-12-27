@@ -3052,7 +3052,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     codes.every((c) => !bt.projects[c].netFlip || bt.projects[c].netFlip.every((x) => x.perMonth >= 0 && (x.withRelease === null || (x.withRelease >= 0 && x.withRelease <= 1)))),
     'alerts v2: netFlip off at the muted dams and DEX (re-regulating), 24-h means at LOP (as its release alert); backtest rows (once re-run) with the share near release changes');
   // diverge: net 0 → −90 → −420 over 3-h windows (rate −30 → −110 cfs/h: ≥ 100 and ≥ 2× the window before) -> one alert.
-  const cfgD = AL.normalize({ defaults: { release: { on: false }, netFlip: { on: false }, diverge: { on: true, cfsPerHour: 100, ratio: 2, hours: 3 } }, rain: { basins: {} } }).cfg;
+  const cfgD = AL.normalize({ defaults: { release: { on: false }, netFlip: { on: false }, diverge: { on: true, cfsPerHour: 100, ratio: 2, hours: 3, direction: 'both' } }, rain: { basins: {} } }).cfg;
   const dOut = Array(7).fill(1000), dIn = [1000, 970, 940, 910, 800, 690, 580];
   const d1 = AL.evaluate(inp(dOut, dIn), {}, cfgD, t0 + 6 * HR + 60e3, nm);
   const d2 = AL.evaluate(inp(dOut, dIn), d1.state, cfgD, t0 + 6 * HR + 120e3, nm);
@@ -3062,7 +3062,14 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(d1.msgs.length === 1 && d1.msgs[0].title === 'Blue River · divergence accelerating' && /^Net ±0 → −90 → −420 cfs\nRate −30 → −110 cfs\/h\nIn 580 · out 1,000 cfs\n/.test(d1.msgs[0].message) &&
     d2.msgs.length === 0 && dStep.msgs.length === 0 && dLin.msgs.length === 0 && dRe.state['diverge:BLU'].active === false && !AL.eff(AL.normalize({}).cfg, 'diverge', 'BLU').on,
     'alerts v2: diverge alerts when the net\'s rate grows ≥ 2× to ≥ 100 cfs/h (not a step from rest, not a steady rate); once, re-armed when it slows; off by default — got ' + (d1.msgs[0] && d1.msgs[0].message));
-  check(codes.every((c) => !bt.projects[c].diverge || bt.projects[c].diverge.every((x) => x.perMonth >= 0 && x.ratio >= 1)) && AB.GRID.diverge.some((x) => x.cfsPerHour === 100 && x.ratio === 2 && x.hours === 3),
+  const cfgDF = AL.normalize({ defaults: { release: { on: false }, netFlip: { on: false }, diverge: { on: true } }, rain: { basins: {} } }).cfg;
+  const dFillIn = [1000, 1030, 1060, 1090, 1200, 1310, 1420];
+  const dF1 = AL.evaluate(inp(dOut, dIn), {}, cfgDF, t0 + 6 * HR + 60e3, nm), dF2 = AL.evaluate(inp(dOut, dFillIn), {}, cfgDF, t0 + 6 * HR + 60e3, nm);
+  const dBad = AL.normalize({ defaults: { diverge: { direction: 'up' } } }), dDr = AL.normalize({ defaults: { diverge: { direction: 'draft' } } }).cfg;
+  check(cfgDF.defaults.diverge.direction === 'fill' && dF1.msgs.length === 0 && dF2.msgs.length === 1 && /^Net ±0 → \+90 → \+420 cfs\nRate \+30 → \+110 cfs\/h/.test(dF2.msgs[0].message) &&
+    dBad.warnings.length === 1 && dBad.cfg.defaults.diverge.direction === 'fill' && AL.divergeStep(AL.rolling(AL.netSeries(ser(dOut), ser(dIn), t0, t0 + 6 * HR), 1), AL.eff(dDr, 'diverge', 'BLU')).hit,
+    'alerts v2: diverge direction — fill (default) alerts only when inflow pulls away from outflow; draft / both; an unknown direction warns and keeps fill');
+  check(codes.every((c) => !bt.projects[c].diverge || bt.projects[c].diverge.every((x) => x.perMonth >= 0 && x.ratio >= 1)) && AB.GRID.diverge.some((x) => x.cfsPerHour === 100 && x.ratio === 2 && x.hours === 3 && x.direction === 'fill'),
     'alerts v2: the backtest covers diverge, including the default (100 cfs/h, 2×, 3 h)');
   const AC = require('./js/alerts-config.js'), acfg = AC.normalize(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')));
   check(H.projects.every((p) => AC.effective(acfg, 'project', p.code, 'netFlip').on === AL.eff(fcfg.cfg, 'netFlip', p.code).on && AC.effective(acfg, 'project', p.code, 'netFlip').meanHours === AL.eff(fcfg.cfg, 'netFlip', p.code).meanHours),

@@ -20,7 +20,8 @@
  *            2026-12-11, replaced by surge / gage.)
  *   diverge  the inflow / outflow divergence is accelerating: over consecutive `hours` windows the net's rate of
  *            change keeps its sign, is ≥ cfsPerHour now, ≥ ratio × the window before, and that one was ≥ cfsPerHour / 4
- *            (a step from rest is a surge, not an acceleration). Once per event; re-armed when the rate stops growing.
+ *            (a step from rest is a surge, not an acceleration). direction: fill (net rising: inflow pulling away from
+ *            outflow; default) | draft | both. Once per event; re-armed when the rate stops growing.
  *            Off by default (backtest: ~1.3 a month per free-running dam at 100 cfs/h, 3 h, 2×).
  *   netFlip  the net changes sign: a filling reservoir starts drafting, or the reverse. The new sign must hold for
  *            `holdHours` hourly (meanHours) means, each with |net| ≥ max(minCfs, pct × outflow), after the old sign
@@ -116,7 +117,7 @@ const SPEC = {
   release: { on: ['b'], pct: ['n', 0.01, 5], cfs: ['n', 1, 1e6], meanHours: ['i', 1, 48] },
   net: { on: ['b'], cfs: ['n', 1, 1e6], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48] },
   netAccel: { on: ['b'], cfsPerHour: ['n', 1, 1e6], hours: ['i', 1, 24], meanHours: ['i', 1, 48] },
-  diverge: { on: ['b'], cfsPerHour: ['n', 1, 1e6], ratio: ['n', 1, 10], hours: ['i', 1, 12], meanHours: ['i', 1, 48] },
+  diverge: { on: ['b'], cfsPerHour: ['n', 1, 1e6], ratio: ['n', 1, 10], hours: ['i', 1, 12], meanHours: ['i', 1, 48], direction: ['c', ['fill', 'draft', 'both']] },
   netFlip: { on: ['b'], minCfs: ['n', 1, 1e6], pct: ['n', 0, 1], holdHours: ['i', 1, 48], meanHours: ['i', 1, 48], quietHours: ['i', 0, 72] },
   surge: { on: ['b'], cfs: ['n', 1, 1e6], frac: ['n', 0, 5], quietHours: ['i', 0, 72], rainIn: ['n', 0, 5], steep: ['b'], releaseFilter: ['b'] },
   gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48], gapHoursHourly: ['i', 1, 48] },
@@ -131,7 +132,7 @@ const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
   defaults: { release: { on: true, pct: 0.20, cfs: 200, meanHours: 1 }, net: { on: false, cfs: 2000, holdHours: 2, meanHours: 1 }, netAccel: { on: false, cfsPerHour: 300, hours: 3, meanHours: 1 },
-    diverge: { on: false, cfsPerHour: 100, ratio: 2, hours: 3, meanHours: 1 },
+    diverge: { on: false, cfsPerHour: 100, ratio: 2, hours: 3, meanHours: 1, direction: 'fill' },
     netFlip: { on: true, minCfs: 200, pct: 0.1, holdHours: 2, meanHours: 1, quietHours: 6 },
     surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 4, gapHoursHourly: 6 },
     poolfc: { on: false, hours: 36, confidence: 'line' } },
@@ -249,8 +250,9 @@ function divergeStep(ns, e) {
   if (!last) return null;
   const at = (t) => ns.find((x) => x.t === t), b = at(last.t - W * HOUR), c = at(last.t - 2 * W * HOUR);
   if (!b || !c) return null;
-  const s0 = (last.net - b.net) / W, s1 = (b.net - c.net) / W, same = s0 * s1 > 0;
-  return { hit: same && Math.abs(s0) >= e.cfsPerHour && Math.abs(s1) >= e.cfsPerHour / 4 && Math.abs(s0) >= e.ratio * Math.abs(s1),
+  const s0 = (last.net - b.net) / W, s1 = (b.net - c.net) / W, same = s0 * s1 > 0, d = e.direction || 'both';
+  const way = d === 'both' || (d === 'fill' ? s0 > 0 : s0 < 0);   // fill: inflow pulling away from outflow (net rising)
+  return { hit: same && way && Math.abs(s0) >= e.cfsPerHour && Math.abs(s1) >= e.cfsPerHour / 4 && Math.abs(s0) >= e.ratio * Math.abs(s1),
     rearm: !same || Math.abs(s0) < Math.abs(s1) || Math.abs(s0) < e.cfsPerHour / 2, nets: [c.net, b.net, last.net], rates: [s1, s0], t: last.t };
 }
 /*
