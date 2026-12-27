@@ -44,12 +44,12 @@ table fact_schedule_daily
 	column release_cfs
 		dataType: double
 		sourceColumn: release_cfs
-		summarizeBy: sum
+		summarizeBy: none
 
 	column min_flow_cfs
 		dataType: double
 		sourceColumn: min_flow_cfs
-		summarizeBy: sum
+		summarizeBy: none
 
 	column min_applies
 		dataType: int64
@@ -64,13 +64,13 @@ table fact_schedule_daily
 	column shortfall_cfs
 		dataType: double
 		sourceColumn: shortfall_cfs
-		summarizeBy: sum
+		summarizeBy: none
 
 	partition fact_schedule_daily = m
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_schedule_daily.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_schedule_daily.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"release_cfs", type number}, {"min_flow_cfs", type number}, {"min_applies", Int64.Type}, {"min_met", Int64.Type}, {"shortfall_cfs", type number}}, "en-US")
 				in

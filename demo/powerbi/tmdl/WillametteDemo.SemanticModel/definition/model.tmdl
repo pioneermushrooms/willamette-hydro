@@ -14,3 +14,6 @@ ref table fact_flood_days_yearly
 ref table fact_forecast_skill
 ref table fact_alert_events
 ref table fact_pool_crossings
+ref table dim_feature
+ref table fact_feature_metrics
+ref table fact_alert_noise

@@ -246,3 +246,45 @@ Target Crossings =
 // Today there is no automatic alert: the baseline is noticing it on the day.
 Median Alert Lead (h) =
     MEDIANX ( FILTER ( fact_pool_crossings, fact_pool_crossings[warned] = 1 ), fact_pool_crossings[lead_h] )
+
+// ==== Features ============================================================================================
+
+// Features  [home table: dim_feature]  [format: #,0]
+// Dashboard features in the catalogue (one row each in dim_feature).
+Features =
+    COUNTROWS ( dim_feature )
+
+// Features With Outcome Evidence  [home table: dim_feature]  [format: #,0]
+// Features with at least one backtest, hindcast, validation or live metric (the others have counts only, and say so).
+Features With Outcome Evidence =
+    CALCULATE ( COUNTROWS ( dim_feature ), dim_feature[has_outcome_metric] = 1 )
+
+// Feature Value  [home table: fact_feature_metrics]  [format: #,0.0##]
+// The metric value for the feature in context (shares are fractions: 0.93 = 93 %). Use with one metric per row.
+Feature Value =
+    SUM ( fact_feature_metrics[value] )
+
+// Feature Baseline  [home table: fact_feature_metrics]  [format: #,0.0##]
+// What it is compared with: USACE recorded, persistence (assume no change), or "no automatic alert". Blank = no baseline.
+Feature Baseline =
+    SUM ( fact_feature_metrics[baseline] )
+
+// Improvement vs Baseline  [home table: fact_feature_metrics]  [format: +#,0.0##;-#,0.0##;0]
+// Positive = better than the baseline, whichever direction "better" is for the metric (fact_feature_metrics[better]).
+// Negative values are shown, not hidden: e.g. flood days.
+Improvement vs Baseline =
+    VAR b = SELECTEDVALUE ( fact_feature_metrics[better] )
+    VAR v = [Feature Value]
+    VAR base = [Feature Baseline]
+    RETURN
+        IF (
+            ISBLANK ( base ) || ISBLANK ( v ),
+            BLANK (),
+            SWITCH ( b, "higher", v - base, "lower", base - v, BLANK () )
+        )
+
+// Alerts per Month (Today's Settings)  [home table: fact_alert_noise]  [format: #,0.0]
+// How many phone alerts a month the current settings would have sent in the backtest year, for the dams / types in context.
+// The point: few enough that every one gets read.
+Alerts per Month (Today's Settings) =
+    CALCULATE ( SUM ( fact_alert_noise[per_month] ), fact_alert_noise[current_setting] = 1 )

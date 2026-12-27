@@ -1,0 +1,66 @@
+table dim_feature
+
+	measure Features =
+			COUNTROWS ( dim_feature )
+		formatString: #,0
+		displayFolder: Features
+
+	measure 'Features With Outcome Evidence' =
+			CALCULATE ( COUNTROWS ( dim_feature ), dim_feature[has_outcome_metric] = 1 )
+		formatString: #,0
+		displayFolder: Features
+
+	column feature_id
+		dataType: string
+		sourceColumn: feature_id
+		summarizeBy: none
+
+	column feature
+		dataType: string
+		sourceColumn: feature
+		summarizeBy: none
+
+	column tab
+		dataType: string
+		sourceColumn: tab
+		summarizeBy: none
+
+	column url
+		dataType: string
+		sourceColumn: url
+		summarizeBy: none
+
+	column question
+		dataType: string
+		sourceColumn: question
+		summarizeBy: none
+
+	column benefit_type
+		dataType: string
+		sourceColumn: benefit_type
+		summarizeBy: none
+
+	column replaces
+		dataType: string
+		sourceColumn: replaces
+		summarizeBy: none
+
+	column has_outcome_metric
+		dataType: int64
+		sourceColumn: has_outcome_metric
+		summarizeBy: none
+
+	column sort_order
+		dataType: int64
+		sourceColumn: sort_order
+		summarizeBy: none
+
+	partition dim_feature = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_feature.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"feature_id", type text}, {"feature", type text}, {"tab", type text}, {"url", type text}, {"question", type text}, {"benefit_type", type text}, {"replaces", type text}, {"has_outcome_metric", Int64.Type}, {"sort_order", Int64.Type}}, "en-US")
+				in
+				    Typed

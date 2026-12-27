@@ -108,4 +108,22 @@ m('Alerts', 'fact_pool_crossings', 'Median Alert Lead (h)', '0',
   'Median hours between the first alert and the crossing, warned crossings only.\nToday there is no automatic alert: the baseline is noticing it on the day.',
   'MEDIANX ( FILTER ( fact_pool_crossings, fact_pool_crossings[warned] = 1 ), fact_pool_crossings[lead_h] )');
 
+// ---- Features (what the dashboard does for daily operations) -------------------------------------------------------
+m('Features', 'dim_feature', 'Features', '#,0', 'Dashboard features in the catalogue (one row each in dim_feature).', 'COUNTROWS ( dim_feature )');
+m('Features', 'dim_feature', 'Features With Outcome Evidence', '#,0',
+  'Features with at least one backtest, hindcast, validation or live metric (the others have counts only, and say so).',
+  'CALCULATE ( COUNTROWS ( dim_feature ), dim_feature[has_outcome_metric] = 1 )');
+m('Features', 'fact_feature_metrics', 'Feature Value', '#,0.0##',
+  'The metric value for the feature in context (shares are fractions: 0.93 = 93 %). Use with one metric per row.',
+  'SUM ( fact_feature_metrics[value] )');
+m('Features', 'fact_feature_metrics', 'Feature Baseline', '#,0.0##',
+  'What it is compared with: USACE recorded, persistence (assume no change), or "no automatic alert". Blank = no baseline.',
+  'SUM ( fact_feature_metrics[baseline] )');
+m('Features', 'fact_feature_metrics', 'Improvement vs Baseline', '+#,0.0##;-#,0.0##;0',
+  'Positive = better than the baseline, whichever direction "better" is for the metric (fact_feature_metrics[better]).\nNegative values are shown, not hidden: e.g. flood days.',
+  'VAR b = SELECTEDVALUE ( fact_feature_metrics[better] )\nVAR v = [Feature Value]\nVAR base = [Feature Baseline]\nRETURN\n    IF (\n        ISBLANK ( base ) || ISBLANK ( v ),\n        BLANK (),\n        SWITCH ( b, "higher", v - base, "lower", base - v, BLANK () )\n    )');
+m('Features', 'fact_alert_noise', 'Alerts per Month (Today\'s Settings)', '#,0.0',
+  'How many phone alerts a month the current settings would have sent in the backtest year, for the dams / types in context.\nThe point: few enough that every one gets read.',
+  'CALCULATE ( SUM ( fact_alert_noise[per_month] ), fact_alert_noise[current_setting] = 1 )');
+
 module.exports = M;

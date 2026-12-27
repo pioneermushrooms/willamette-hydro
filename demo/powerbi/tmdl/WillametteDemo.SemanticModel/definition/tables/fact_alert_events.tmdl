@@ -65,7 +65,7 @@ table fact_alert_events
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_alert_events.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_alert_events.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"alert_id", type text}, {"location_id", type text}, {"date", type date}, {"issued_pt", type text}, {"direction", type text}, {"confirmed", Int64.Type}, {"crossed_pt", type text}, {"lead_h", type number}, {"source_id", type text}}, "en-US")
 				in

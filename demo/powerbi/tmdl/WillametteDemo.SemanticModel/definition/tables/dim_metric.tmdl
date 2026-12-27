@@ -44,7 +44,7 @@ table dim_metric
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "dim_metric.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_metric.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"metric_id", type text}, {"metric_name", type text}, {"unit", type text}, {"better", type text}, {"grain", type text}, {"evidence", type text}, {"period", type text}, {"caveat", type text}}, "en-US")
 				in

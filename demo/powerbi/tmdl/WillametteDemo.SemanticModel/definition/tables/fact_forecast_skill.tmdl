@@ -65,22 +65,22 @@ table fact_forecast_skill
 	column n
 		dataType: double
 		sourceColumn: n
-		summarizeBy: sum
+		summarizeBy: none
 
 	column mae
 		dataType: double
 		sourceColumn: mae
-		summarizeBy: sum
+		summarizeBy: none
 
 	column bias_ratio
 		dataType: double
 		sourceColumn: bias_ratio
-		summarizeBy: sum
+		summarizeBy: none
 
 	column mape
 		dataType: double
 		sourceColumn: mape
-		summarizeBy: sum
+		summarizeBy: none
 
 	column window
 		dataType: string
@@ -91,7 +91,7 @@ table fact_forecast_skill
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_forecast_skill.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_forecast_skill.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"forecast_of", type text}, {"location_id", type text}, {"lead_h", Int64.Type}, {"conditions", type text}, {"source_id", type text}, {"n", type number}, {"mae", type number}, {"bias_ratio", type number}, {"mape", type number}, {"window", type text}}, "en-US")
 				in

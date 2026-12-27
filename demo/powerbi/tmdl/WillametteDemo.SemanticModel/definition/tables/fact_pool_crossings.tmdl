@@ -55,7 +55,7 @@ table fact_pool_crossings
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_pool_crossings.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_pool_crossings.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"crossing_id", type text}, {"location_id", type text}, {"date", type date}, {"crossed_pt", type text}, {"direction", type text}, {"warned", Int64.Type}, {"lead_h", type number}}, "en-US")
 				in

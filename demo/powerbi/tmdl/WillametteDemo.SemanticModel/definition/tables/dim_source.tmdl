@@ -29,7 +29,7 @@ table dim_source
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "dim_source.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "dim_source.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"source_id", type text}, {"source_name", type text}, {"kind", type text}, {"honesty_label", type text}, {"description", type text}}, "en-US")
 				in

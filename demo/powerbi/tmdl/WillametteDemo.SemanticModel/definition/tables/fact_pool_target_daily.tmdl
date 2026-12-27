@@ -71,27 +71,27 @@ table fact_pool_target_daily
 	column pool_ft
 		dataType: double
 		sourceColumn: pool_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column target_ft
 		dataType: double
 		sourceColumn: target_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column target_low_ft
 		dataType: double
 		sourceColumn: target_low_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column target_high_ft
 		dataType: double
 		sourceColumn: target_high_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column rule_curve_ft
 		dataType: double
 		sourceColumn: rule_curve_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column target_basis
 		dataType: string
@@ -101,7 +101,7 @@ table fact_pool_target_daily
 	column miss_ft
 		dataType: double
 		sourceColumn: miss_ft
-		summarizeBy: sum
+		summarizeBy: none
 
 	column above_target
 		dataType: int64
@@ -112,7 +112,7 @@ table fact_pool_target_daily
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_pool_target_daily.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_pool_target_daily.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"pool_ft", type number}, {"target_ft", type number}, {"target_low_ft", type number}, {"target_high_ft", type number}, {"rule_curve_ft", type number}, {"target_basis", type text}, {"miss_ft", type number}, {"above_target", Int64.Type}}, "en-US")
 				in

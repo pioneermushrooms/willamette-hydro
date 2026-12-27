@@ -43,28 +43,28 @@ table fact_flood_days_yearly
 	column action_days
 		dataType: double
 		sourceColumn: action_days
-		summarizeBy: sum
+		summarizeBy: none
 
 	column minor_days
 		dataType: double
 		sourceColumn: minor_days
-		summarizeBy: sum
+		summarizeBy: none
 
 	column peak_cfs
 		dataType: double
 		sourceColumn: peak_cfs
-		summarizeBy: sum
+		summarizeBy: none
 
 	column days
 		dataType: double
 		sourceColumn: days
-		summarizeBy: sum
+		summarizeBy: none
 
 	partition fact_flood_days_yearly = m
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_flood_days_yearly.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_flood_days_yearly.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"year", Int64.Type}, {"location_id", type text}, {"source_id", type text}, {"action_days", type number}, {"minor_days", type number}, {"peak_cfs", type number}, {"days", type number}}, "en-US")
 				in

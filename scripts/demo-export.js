@@ -3,11 +3,16 @@
  * Power BI demo dataset (demo/powerbi/*.csv, star schema) and the HTML one-pager's numbers (demo/index.html), from the
  * evidence already on the branch `data` (scripts/data-checkout.sh):
  *
- *   node scripts/demo-export.js            rebuild every CSV, measures.dax, the TMDL model and the one-pager's data
+ *   node scripts/demo-export.js            rebuild the CSVs + summary.json in data/demo/ (served by Pages at
+ *                                          https://pioneermushrooms.github.io/willamette-hydro/data/demo/), and the static
+ *                                          files in demo/powerbi/ (measures.dax, power-query.m, the TMDL model)
  *   node scripts/demo-export.js --replay   first re-run the 12-year daily replay (scripts/demo-daily.js all, ~8 min)
+ *   --out DIR                              write the CSVs + summary.json to DIR instead of data/demo
+ *   --embed                                also copy summary.json into demo/index.html (its offline fallback; local runs only)
  *
  * Daily facts (fact_schedule_daily, fact_pool_target_daily, the operable flood days per year) come from the replay
- * cache .cache/demo/daily-YYYY.json (scripts/demo-daily.js). Without the cache those CSVs are left as they are.
+ * cache .cache/demo/daily-YYYY.json (scripts/demo-daily.js). Without the cache those CSVs are left as they are in the
+ * output folder (the weekly workflow refreshes everything else; the monthly one adds --replay).
  *
  * Every number is copied or recomputed from the files named in dim_metric.csv (evidence column); nothing is typed in.
  * Honesty labels travel with the data: dim_source.csv says for each source whether it is the record, a prototype
@@ -21,7 +26,10 @@ const zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..');
 const DATA = path.join(ROOT, 'data');
-const OUT = path.join(ROOT, 'demo', 'powerbi');
+const argOut = process.argv.indexOf('--out') > 0 ? process.argv[process.argv.indexOf('--out') + 1] : null;
+const OUT = path.resolve(ROOT, argOut || path.join('data', 'demo'));   // CSVs + summary.json (published)
+const STATIC = path.join(ROOT, 'demo', 'powerbi');                       // measures.dax, power-query.m, tmdl/ (code)
+const BASE_URL = 'https://pioneermushrooms.github.io/willamette-hydro/data/demo/';
 const CACHE = path.join(ROOT, '.cache', 'demo');
 const HOUR = 3600e3, DAY = 24 * HOUR;
 
@@ -295,7 +303,7 @@ function writeDax() {
     m.expr.trim().split('\n').forEach((l) => out.push('    ' + l));
     out.push('');
   });
-  fs.writeFileSync(path.join(OUT, 'measures.dax'), out.join('\n'));
+  fs.writeFileSync(path.join(STATIC, 'measures.dax'), out.join('\n'));
   console.log('  measures.dax  ' + MEASURES.length + ' measures');
 }
 
@@ -311,7 +319,10 @@ const TABLES = {
   fact_flood_days_yearly: { year: 'int', location_id: 'text', source_id: 'text', action_days: 'num', minor_days: 'num', peak_cfs: 'num', days: 'num' },
   fact_forecast_skill: { forecast_of: 'text', location_id: 'text', lead_h: 'int', conditions: 'text', source_id: 'text', n: 'num', mae: 'num', bias_ratio: 'num', mape: 'num', window: 'text' },
   fact_alert_events: { alert_id: 'text', location_id: 'text', date: 'date', issued_pt: 'text', direction: 'text', confirmed: 'int', crossed_pt: 'text', lead_h: 'num', source_id: 'text' },
-  fact_pool_crossings: { crossing_id: 'text', location_id: 'text', date: 'date', crossed_pt: 'text', direction: 'text', warned: 'int', lead_h: 'num' }
+  fact_pool_crossings: { crossing_id: 'text', location_id: 'text', date: 'date', crossed_pt: 'text', direction: 'text', warned: 'int', lead_h: 'num' },
+  dim_feature: { feature_id: 'text', feature: 'text', tab: 'text', url: 'text', question: 'text', benefit_type: 'text', replaces: 'text', has_outcome_metric: 'int', sort_order: 'int' },
+  fact_feature_metrics: { feature_id: 'text', metric: 'text', value: 'num', baseline: 'num', baseline_label: 'text', unit: 'text', better: 'text', kind: 'text', period: 'text', evidence: 'text', note: 'text' },
+  fact_alert_noise: { location_id: 'text', alert_type: 'text', threshold: 'text', per_month: 'num', current_setting: 'int', type_enabled: 'int' }
 };
 const RELS = [];
 Object.keys(TABLES).filter((t) => /^fact_/.test(t)).forEach((t) => {
@@ -320,47 +331,71 @@ Object.keys(TABLES).filter((t) => /^fact_/.test(t)).forEach((t) => {
   if (cols.location_id) RELS.push([t, 'location_id', 'dim_location', 'location_id']);
   if (cols.source_id) RELS.push([t, 'source_id', 'dim_source', 'source_id']);
   if (cols.metric_id) RELS.push([t, 'metric_id', 'dim_metric', 'metric_id']);
+  if (cols.feature_id) RELS.push([t, 'feature_id', 'dim_feature', 'feature_id']);
 });
 
+// M query that loads one table from the published CSVs (also used in power-query.m).
+const DT = { date: ['dateTime', 'type date'], int: ['int64', 'Int64.Type'], num: ['double', 'type number'], text: ['string', 'type text'] };
+function mQuery(t, urlExpr) {
+  const cols = TABLES[t], types = Object.keys(cols).map((c) => '{"' + c + '", ' + DT[cols[c]][1] + '}').join(', ');
+  return ['let',
+    '    Source = Csv.Document(' + urlExpr + ', [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),',
+    '    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),',
+    '    Typed = Table.TransformColumnTypes(Promoted, {' + types + '}, "en-US")',
+    'in', '    Typed'];
+}
+// One table in TMDL, indented by `ind` tabs.
+function tableTmdl(t, ind) {
+  const T = (n) => '\t'.repeat(ind + n), cols = TABLES[t], L = [T(0) + 'table ' + tq(t), ''];
+  MEASURES.filter((m) => m.table === t).forEach((m) => {
+    L.push(T(1) + 'measure ' + tq(m.name) + ' =');
+    m.expr.trim().split('\n').forEach((l) => L.push(T(3) + l));
+    if (m.format) L.push(T(2) + 'formatString: ' + m.format);
+    L.push(T(2) + 'displayFolder: ' + m.folder, '');
+  });
+  Object.keys(cols).forEach((c) => {
+    L.push(T(1) + 'column ' + tq(c), T(2) + 'dataType: ' + DT[cols[c]][0]);
+    if (cols[c] === 'date') L.push(T(2) + 'formatString: yyyy-mm-dd');
+    if (t === 'dim_date' && c === 'month_name') L.push(T(2) + 'sortByColumn: month');
+    L.push(T(2) + 'sourceColumn: ' + c, T(2) + 'summarizeBy: none', '');
+  });
+  L.push(T(1) + 'partition ' + tq(t) + ' = m', T(2) + 'mode: import', T(2) + 'source =');
+  mQuery(t, 'Web.Contents(BaseUrl, [RelativePath = "' + t + '.csv"])').forEach((l) => L.push(T(4) + l));
+  L.push('');
+  return L.join('\n');
+}
+function tq(n) { n = n.replace(/[[\]]/g, ''); return /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? n : "'" + n.replace(/'/g, "''") + "'"; }
+const BASE_EXPR = 'expression BaseUrl = "' + BASE_URL + '" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]';
+const relTmdl = (ind) => RELS.map(([ft, fc, tt, tc], i) => '\t'.repeat(ind) + 'relationship rel_' + (i + 1) + '_' + ft + '_' + fc + '\n' + '\t'.repeat(ind + 1) + 'fromColumn: ' + ft + '.' + fc + '\n' + '\t'.repeat(ind + 1) + 'toColumn: ' + tt + '.' + tc + '\n').join('\n');
+
 function writeTmdl() {
-  const base = path.join(OUT, 'tmdl', 'WillametteDemo.SemanticModel');
-  const def = path.join(base, 'definition'), tdir = path.join(def, 'tables');
-  fs.rmSync(path.join(OUT, 'tmdl'), { recursive: true, force: true });
+  // (a) Semantic-model folder (Tabular Editor / PBIP).
+  const base = path.join(STATIC, 'tmdl', 'WillametteDemo.SemanticModel'), def = path.join(base, 'definition'), tdir = path.join(def, 'tables');
+  fs.rmSync(path.join(STATIC, 'tmdl'), { recursive: true, force: true });
   fs.mkdirSync(tdir, { recursive: true });
-  const q = (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? n : "'" + n.replace(/'/g, "''") + "'";
   fs.writeFileSync(path.join(base, 'definition.pbism'), JSON.stringify({ version: '4.0', settings: {} }, null, 2) + '\n');
   fs.writeFileSync(path.join(def, 'database.tmdl'), 'database WillametteDemo\n\tcompatibilityLevel: 1567\n');
   fs.writeFileSync(path.join(def, 'model.tmdl'), ['model Model', '\tculture: en-US', '\tdefaultPowerBIDataSourceVersion: powerBI_V3', '\tsourceQueryCulture: en-US', '', ...Object.keys(TABLES).map((t) => 'ref table ' + t), ''].join('\n'));
-  fs.writeFileSync(path.join(def, 'expressions.tmdl'), 'expression CsvFolder = "C:\\WillametteDemo\\powerbi\\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n');
-  const DT = { date: ['dateTime', 'type date'], int: ['int64', 'Int64.Type'], num: ['double', 'type number'], text: ['string', 'type text'] };
-  Object.keys(TABLES).forEach((t) => {
-    const cols = TABLES[t], L = ['table ' + t, ''];
-    MEASURES.filter((m) => m.table === t).forEach((m) => {
-      L.push('\tmeasure ' + q(m.name.replace(/[[\]]/g, '')) + ' =');
-      m.expr.trim().split('\n').forEach((l) => L.push('\t\t\t' + l));
-      if (m.format) L.push('\t\tformatString: ' + m.format);
-      L.push('\t\tdisplayFolder: ' + m.folder, '');
-    });
-    Object.keys(cols).forEach((c) => {
-      L.push('\tcolumn ' + q(c), '\t\tdataType: ' + DT[cols[c]][0]);
-      if (cols[c] === 'date') L.push('\t\tformatString: yyyy-mm-dd');
-      L.push('\t\tsourceColumn: ' + c, '\t\tsummarizeBy: ' + (cols[c] === 'num' && !/_id$|lead_h|year/.test(c) ? 'sum' : 'none'), '');
-    });
-    if (t === 'dim_date') L.push('\tcolumn month_name', '\t\tsortByColumn: month', '');
-    const types = Object.keys(cols).map((c) => '{"' + c + '", ' + DT[cols[c]][1] + '}').join(', ');
-    L.push('\tpartition ' + t + ' = m', '\t\tmode: import', '\t\tsource =', '\t\t\t\tlet',
-      '\t\t\t\t    Source = Csv.Document(File.Contents(CsvFolder & "' + t + '.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),',
-      '\t\t\t\t    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),',
-      '\t\t\t\t    Typed = Table.TransformColumnTypes(Promoted, {' + types + '}, "en-US")',
-      '\t\t\t\tin', '\t\t\t\t    Typed', '');
-    let txt = L.join('\n');
-    // month_name declared twice for dim_date: merge the sortByColumn into the first declaration.
-    if (t === 'dim_date') txt = txt.replace('\tcolumn month_name\n\t\tdataType: string\n', '\tcolumn month_name\n\t\tdataType: string\n\t\tsortByColumn: month\n').replace('\tcolumn month_name\n\t\tsortByColumn: month\n\n', '');
-    fs.writeFileSync(path.join(tdir, t + '.tmdl'), txt);
-  });
-  const R = RELS.map(([ft, fc, tt, tc], i) => 'relationship rel_' + (i + 1) + '_' + ft + '_' + fc + '\n\tfromColumn: ' + ft + '.' + fc + '\n\ttoColumn: ' + tt + '.' + tc + '\n');
-  fs.writeFileSync(path.join(def, 'relationships.tmdl'), R.join('\n'));
-  console.log('  tmdl/  ' + Object.keys(TABLES).length + ' tables, ' + RELS.length + ' relationships');
+  fs.writeFileSync(path.join(def, 'expressions.tmdl'), BASE_EXPR + '\n');
+  Object.keys(TABLES).forEach((t) => fs.writeFileSync(path.join(tdir, t + '.tmdl'), tableTmdl(t, 0)));
+  fs.writeFileSync(path.join(def, 'relationships.tmdl'), relTmdl(0));
+  // (b) One script for Power BI Desktop's TMDL view (paste, Apply): creates everything in one step.
+  // No comment lines: '///' is a description in TMDL. Generated by this script; see demo/powerbi/README.md.
+  const S = ['createOrReplace', '', '\t' + BASE_EXPR, ''];
+  Object.keys(TABLES).forEach((t) => S.push(tableTmdl(t, 1)));
+  S.push(relTmdl(1));
+  fs.writeFileSync(path.join(STATIC, 'model-tmdl-view.tmdl'), S.join('\n'));
+  console.log('  tmdl/ + model-tmdl-view.tmdl  ' + Object.keys(TABLES).length + ' tables, ' + RELS.length + ' relationships');
+}
+
+// Power Query M, one query per table (Blank query > Advanced Editor > paste > rename to the table name).
+function writePowerQuery() {
+  const L = ['// Willamette Hydro demo: Power Query (M), one query per table. Generated by scripts/demo-export.js.',
+    '// For each block: Home > Transform data > New Source > Blank Query > Advanced Editor > select all > paste the block',
+    '// (from "let" to the final "Typed") > Done > rename the query (right pane, Name) to the table name in the header.', ''];
+  Object.keys(TABLES).forEach((t) => { L.push('// ===== ' + t + ' =====', ...mQuery(t, 'Web.Contents("' + BASE_URL + t + '.csv")'), ''); });
+  fs.writeFileSync(path.join(STATIC, 'power-query.m'), L.join('\n'));
+  console.log('  power-query.m  ' + Object.keys(TABLES).length + ' queries');
 }
 
 // ---- Summary for the one-pager -------------------------------------------------------------------------------------
@@ -419,8 +454,9 @@ async function main() {
     await new Promise((res, rej) => { const p = require('child_process').spawn(process.execPath, [path.join(__dirname, 'demo-daily.js'), 'all'], { stdio: 'inherit' }); p.on('exit', (c) => (c ? rej(new Error('replay failed')) : res())); });
   }
   if (!has('schedule/scorecard-asissued.json')) { console.error('data/ missing: run scripts/data-checkout.sh first'); process.exit(1); }
-  fs.mkdirSync(OUT, { recursive: true });
-  console.log('demo/powerbi:');
+  fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(STATIC, { recursive: true });
+  const prev = fs.existsSync(path.join(OUT, 'summary.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'summary.json'), 'utf8')) : {};
+  console.log(path.relative(ROOT, OUT) + '/:');
   writeCsv('dim_date', Object.keys(TABLES.dim_date), dimDate());
   const loc = DAMS.map((d) => ({ location_id: d[0], name: d[1], location_type: 'dam', subbasin: d[2], role: d[3], sort_order: d[4] }));
   let cp = {}; try { const A = readJ('schedule/scorecard-asissued.json').windows['WY2015-2026'].points; cp = A; } catch (e) { /* none */ }
@@ -443,11 +479,20 @@ async function main() {
     writeCsv('fact_pool_target_daily', Object.keys(TABLES.fact_pool_target_daily), daily.pool);
     writeCsv('fact_flood_days_yearly', Object.keys(TABLES.fact_flood_days_yearly), daily.flood.concat(floodYearsAsIssued()));
   } else console.log('  (no replay cache in .cache/demo: daily CSVs left as they are; run with --replay)');
+  const S = summarize(sc, daily, fc, al);
+  if (!S.daily && prev.daily) S.daily = prev.daily;   // no replay this run: the daily CSVs (and their summary) stand
+  const F = require('./demo-features.js').features({ readJ, has, ROOT, daily: S.daily, fc: S.fc, fcWindow: S.fcWindow, alerts: S.alerts, sc });
+  writeCsv('dim_feature', Object.keys(TABLES.dim_feature), F.dim);
+  writeCsv('fact_feature_metrics', Object.keys(TABLES.fact_feature_metrics), F.metrics);
+  writeCsv('fact_alert_noise', Object.keys(TABLES.fact_alert_noise), F.noise);
+  S.features = F.dim.map((d) => ({ id: d.feature_id, name: d.feature, tab: d.tab, url: d.url, question: d.question, benefit: d.benefit_type, replaces: d.replaces, metrics: F.metrics.filter((m) => m.feature_id === d.feature_id) }));
+  S.baseUrl = BASE_URL;
+  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(S, null, 1) + '\n');
+  console.log(path.relative(ROOT, STATIC) + '/:');
   writeDax();
   writeTmdl();
-  const S = summarize(sc, daily, fc, al);
-  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(S, null, 1) + '\n');
-  writeOnePager(S);
+  writePowerQuery();
+  if (process.argv.includes('--embed')) writeOnePager(S);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });

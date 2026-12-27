@@ -78,18 +78,18 @@ table fact_scorecard
 	column value
 		dataType: double
 		sourceColumn: value
-		summarizeBy: sum
+		summarizeBy: none
 
 	column eligible_n
 		dataType: double
 		sourceColumn: eligible_n
-		summarizeBy: sum
+		summarizeBy: none
 
 	partition fact_scorecard = m
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents(CsvFolder & "fact_scorecard.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Source = Csv.Document(Web.Contents(BaseUrl, [RelativePath = "fact_scorecard.csv"]), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				    Typed = Table.TransformColumnTypes(Promoted, {{"window", type text}, {"location_id", type text}, {"metric_id", type text}, {"source_id", type text}, {"value", type number}, {"eligible_n", type number}}, "en-US")
 				in

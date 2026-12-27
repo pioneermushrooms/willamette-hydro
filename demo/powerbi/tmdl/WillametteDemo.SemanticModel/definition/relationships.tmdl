@@ -69,3 +69,11 @@ relationship rel_17_fact_pool_crossings_date
 relationship rel_18_fact_pool_crossings_location_id
 	fromColumn: fact_pool_crossings.location_id
 	toColumn: dim_location.location_id
+
+relationship rel_19_fact_feature_metrics_feature_id
+	fromColumn: fact_feature_metrics.feature_id
+	toColumn: dim_feature.feature_id
+
+relationship rel_20_fact_alert_noise_location_id
+	fromColumn: fact_alert_noise.location_id
+	toColumn: dim_location.location_id
