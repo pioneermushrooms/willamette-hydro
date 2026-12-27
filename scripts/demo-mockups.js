@@ -4,7 +4,8 @@
  * HTML in Power BI's look and screenshotted at 1600×900 with Playwright. Numbers come from the published tables
  * (data/demo/*.csv, scripts/demo-export.js), aggregated the way each page's DAX measure would. Not Power BI output.
  *
- *   node scripts/demo-mockups.js [--out DIR]     -> DIR/powerbi-page-1.png … -5.png, powerbi-guide.png (default docs/previews)
+ *   node scripts/demo-mockups.js [--out DIR] [--tour DIR]   -> DIR/powerbi-page-1.png … -9.png, powerbi-guide.png (default docs/previews)
+ *   Pages 2–5 (capabilities tour) use the live-site screenshots of scripts/demo-tour.js (--tour, default data/demo-tour).
  */
 'use strict';
 const fs = require('fs');
@@ -51,8 +52,8 @@ const CSS = `
 *{box-sizing:border-box}body{margin:0;background:#E9E9E9;font-family:"Segoe UI",Inter,"DejaVu Sans",sans-serif;color:${C.ink}}
 .frame{width:1600px;height:900px;display:flex;flex-direction:column;background:#E9E9E9}
 .canvas{flex:1;margin:14px 14px 0;background:#fff;box-shadow:0 0 0 1px #d6d6d6;position:relative;overflow:hidden;padding:18px 22px}
-.tabs{height:44px;display:flex;align-items:center;gap:2px;padding:0 14px;font-size:13px;color:${C.soft}}
-.tab{padding:8px 16px;background:#F3F2F1;border:1px solid #d6d6d6;border-top:none}.tab.on{background:#fff;color:${C.ink};font-weight:600;border-bottom:3px solid #F2C811}
+.tabs{height:44px;display:flex;align-items:center;gap:2px;padding:0 14px;font-size:13px;color:${C.soft};white-space:nowrap}
+.tab{padding:8px 11px;font-size:12px;background:#F3F2F1;border:1px solid #d6d6d6;border-top:none}.tab.on{background:#fff;color:${C.ink};font-weight:600;border-bottom:3px solid #F2C811}
 .mock{margin-left:auto;font-size:12px;color:#7a7a7a}
 .title{font-size:22px;font-weight:600;margin:0 0 2px}.sub{font-size:12.5px;color:${C.soft};margin:0 0 12px}
 .grid{display:grid;gap:12px}
@@ -75,10 +76,11 @@ tr:nth-child(even) td{background:#FAF9F8}
 .ed{font-family:Consolas,"JetBrains Mono","DejaVu Sans Mono",monospace;font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#1e1e1e}
 .kw{color:#0000ff}.fn{color:#795e26}.st{color:#a31515}.cm{color:#008000}.nb{color:#098658}
 `;
+const TABS = ['Overview', 'Tour: live ops', 'Tour: forecasts', 'Tour: tools', 'Tour: planning', 'Features', 'Schedule vs USACE', 'Forecast skill', 'Alerts'];
 function page(n, body, title) {
-  const tabs = ['Overview', 'Features and evidence', 'Schedule vs USACE', 'Forecasts', 'Alerts'].map((t, i) => '<div class="tab' + (i + 1 === n ? ' on' : '') + '">' + t + '</div>').join('');
+  const tabs = TABS.map((t) => '<div class="tab' + (t === n ? ' on' : '') + '">' + t + '</div>').join('');
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + CSS + '</style></head><body><div class="frame"><div class="canvas">' + body + '</div><div class="tabs">' + tabs +
-    '<div class="mock">Mock-up of the Power BI report (HTML rendering of demo/powerbi/README.md) · real numbers from data/demo, ' + S.generated + '</div></div></div></body></html>';
+    '<div class="mock">Mock-up of the Power BI report · real numbers (data/demo) and live-site screenshots · ' + S.generated + '</div></div></div></body></html>';
 }
 const legend = (items) => '<div class="leg">' + items.map(([n, c, dash]) => '<span><i style="background:' + (dash ? 'repeating-linear-gradient(45deg,' + c + ' 0 2px,#fff 2px 4px)' : c) + '"></i>' + esc(n) + '</span>').join('') + '</div>';
 const visual = (t, sub, inner, style) => '<div class="v" style="' + (style || '') + '"><div class="vt">' + esc(t) + '</div>' + (sub ? '<div class="vs">' + sub + '</div>' : '') + inner + '</div>';
@@ -138,7 +140,7 @@ function page1() {
     card(num(S.floodTotals.action[1]), 'Flood action days, 12 yr (Schedule) <span class="tag sim">simulated</span>', '<b style="color:' + C.bad + '">USACE did better: ' + num(S.floodTotals.action[0]) + '</b>', true)
   ].join('');
   const rows = feats.map((f) => '<tr><td style="font-weight:600;white-space:nowrap">' + esc(f.feature) + '</td><td>' + esc(f.question) + '</td><td>' + esc(f.replaces) + '</td><td>' + (f.has_outcome_metric ? 'outcome metric' : 'counts only') + '</td></tr>').join('');
-  return page(1, '<div class="title">Willamette Hydro: what it does for daily operations</div><div class="sub">Prototype, not validated: backtests, hindcasts and live logs from the project. Not official USACE data. Comparisons with USACE are findings to check with operators.</div>' +
+  return page('Overview', '<div class="title">Willamette Hydro: what it does for daily operations</div><div class="sub">Prototype, not validated: backtests, hindcasts and live logs from the project. Not official USACE data. Comparisons with USACE are findings to check with operators.</div>' +
     '<div class="grid" style="grid-template-columns:repeat(5,1fr);height:150px">' + cards + '</div>' +
     '<div class="grid" style="margin-top:12px">' + visual('Features', 'dim_feature · sorted by sort_order', '<div style="height:462px;overflow:hidden"><table><tr><th>feature</th><th>question</th><th>replaces</th><th>evidence</th></tr>' + rows + '</table></div><div class="scroll"></div>') + '</div>', 'Overview');
 }
@@ -151,7 +153,7 @@ function page2() {
   const rows = pick.slice(0, 22).map((m) => { const f = feats.filter((x) => x.feature_id === m.feature_id)[0];
     const imp = m.baseline == null || m.value == null ? null : m.better === 'higher' ? m.value - m.baseline : m.better === 'lower' ? m.baseline - m.value : null;
     return '<tr><td style="white-space:nowrap">' + esc(f.feature) + '</td><td>' + esc(m.metric) + '</td><td class="n">' + fmtV(m, m.value) + '</td><td class="n">' + fmtV(m, m.baseline) + '</td><td>' + esc(m.baseline_label || '') + '</td><td class="n" style="color:' + (imp == null ? C.ink : imp > 0 ? C.good : C.bad) + ';font-weight:600">' + (imp == null ? '' : (imp > 0 ? '+' : '') + fmtV(m, imp)) + '</td><td><span class="tag' + (/hindsight/.test(m.kind) ? ' hind' : /simulated/.test(m.kind) ? ' sim' : '') + '">' + esc(m.kind) + '</span></td></tr>'; }).join('');
-  return page(2, '<div class="title">Features and evidence</div><div class="sub">Each feature\'s metric against its baseline. Green = better than the baseline, red = worse. Kind says what the number is.</div>' +
+  return page('Features', '<div class="title">Features and evidence</div><div class="sub">Each feature\'s metric against its baseline. Green = better than the baseline, red = worse. Kind says what the number is.</div>' +
     '<div class="grid" style="grid-template-columns:230px 1fr;height:740px">' +
     '<div class="grid" style="grid-template-rows:auto auto 1fr">' + card(nOut, 'Features With Outcome Evidence', 'of ' + feats.length + ' features') + card(fm.filter((m) => m.kind === 'count').length, 'count-only rows', 'labelled "count"') +
     visual('', '', slicer('feature', feats.map((f) => f.feature), 'all')) + '</div>' +
@@ -174,7 +176,7 @@ function page3() {
     const who = md.better === 'context' ? 'not graded' : (md.better === 'higher') === (en > us) ? 'Schedule (simulated)' : 'USACE';
     return '<tr><td>' + esc(md.metric_name) + '</td><td class="n">' + f(us) + '</td><td class="n">' + f(en) + '</td><td class="n" style="color:' + C.soft + '">' + f(hi) + '</td><td style="font-weight:600;color:' + (who === 'USACE' ? C.bad : who === 'not graded' ? C.soft : C.good) + '">' + who + '</td></tr>'; }).join('');
   const LG = legend([['USACE recorded', C.us], ['Schedule · ' + SRC.engine_operable.honesty_label, C.eng]]);
-  return page(3, '<div class="title">Schedule vs USACE, WY2015–2026</div><div class="sub">The suggested operable schedule replayed each day with the forecasts known then; pools simulated. Findings to check, not a judgement of USACE.</div>' +
+  return page('Schedule vs USACE', '<div class="title">Schedule vs USACE, WY2015–2026</div><div class="sub">The suggested operable schedule replayed each day with the forecasts known then; pools simulated. Findings to check, not a judgement of USACE.</div>' +
     '<div class="grid" style="grid-template-columns:1fr 1fr 1.25fr;grid-template-rows:410px 316px">' +
     visual('% Min Flow Met by dam', '', LG + hbars(names, [{ color: C.us, vals: mU }, { color: C.eng, vals: mE }], (v) => pct(v, 0), 470, 350, 1, 'no minimum at the dam (set at Big Cliff)')) +
     visual('% Within Band (2 ft) by dam', 'mixed: several dams worse in the schedule', LG + hbars(names, [{ color: C.us, vals: bU }, { color: C.eng, vals: bE }], (v) => pct(v, 0), 470, 334, 1)) +
@@ -198,7 +200,7 @@ function page4() {
   const trend = tdams.length ? visual('Trend forecast, rising storms, 6 h ahead', '<span class="tag sim">' + esc(SRC.fc_trendfc.honesty_label) + '</span> inflow MAE (cfs), test years 2023–2026', legend([['Persistence', C.us], ['Trend, no rain forecast', C.eng], ['With the rain that fell · not achievable', C.hind, true]]) +
     hbars(tdams.map((c) => NAME[c]), [{ color: C.us, vals: tdams.map((c) => wMae((x) => TF(x) && x.location_id === c && x.source_id === 'fc_persistence')) }, { color: C.eng, vals: tdams.map((c) => wMae((x) => TF(x) && x.location_id === c && x.source_id === 'fc_trendfc')) }, { color: C.hind, hatch: true, vals: tdams.map((c) => wMae((x) => TF(x) && x.location_id === c && x.source_id === 'fc_trendfc_perfect')) }], (v) => num(v), 520, 250)) :
     visual('Trend forecast', '', '<div class="vs">Upcoming: its backtest is not on the data branch yet.</div>');
-  return page(4, '<div class="title">Forecasts</div><div class="sub">Pool-elevation forecast hindcast every 6 h, Nov 2025 – Nov 2026, rain as forecast at the time. Persistence = assume no change.</div>' +
+  return page('Forecast skill', '<div class="title">Forecasts</div><div class="sub">Pool-elevation forecast hindcast every 6 h, Nov 2025 – Nov 2026, rain as forecast at the time. Persistence = assume no change.</div>' +
     '<div class="grid" style="grid-template-columns:150px 1fr 1fr;grid-template-rows:372px 354px">' +
     visual('', '', slicer('conditions', ['all', 'wet', 'dry', 'storm'], ['all'])) +
     visual('Pool forecast error by lead time (ft, MAE)', 'forecast_of = Pool elevation (ft)', legend([['MAE Ours · prototype', C.eng], ['MAE Persistence', C.us], ['MAE Perfect Rain · not achievable', C.hind, true]]) + lines(leads.map((l) => l + ' h'), [{ color: C.us, vals: per }, { color: C.eng, vals: ours }, { color: C.hind, vals: perf, dash: true }], (v) => num(v, 2), 640, 300)) +
@@ -223,13 +225,115 @@ function page5() {
   st += '</svg>';
   const cd = DAMS.filter((c) => cross.some((x) => x.location_id === c)), warned = cd.map((c) => { const r = cross.filter((x) => x.location_id === c); return r.filter((x) => x.warned === 1).length / r.length; });
   const ev = alerts.slice(0, 14).map((a) => '<tr><td>' + a.date + '</td><td>' + esc(NAME[a.location_id]) + '</td><td>' + a.direction + '</td><td>' + (a.confirmed ? '1' : '<span style="color:' + C.bad + '">0</span>') + '</td><td class="n">' + (a.lead_h == null ? '' : a.lead_h) + '</td></tr>').join('');
-  return page(5, '<div class="title">Alerts</div><div class="sub">Phone alerts replayed over a year at today\'s settings, and the pool-forecast alert hindcast. Today there is no automatic alert for these; the baseline is noticing it on the day.</div>' +
+  return page('Alerts', '<div class="title">Alerts</div><div class="sub">Phone alerts replayed over a year at today\'s settings, and the pool-forecast alert hindcast. Today there is no automatic alert for these; the baseline is noticing it on the day.</div>' +
     '<div class="grid" style="grid-template-columns:repeat(4,1fr);height:128px">' + card(num(total, 1), 'Alerts per Month (Today\'s Settings) <span class="tag">backtest</span>', 'all types, ' + dams.length + ' dams') + card(pct(al.warned / al.crossings, 0), '% Crossings Warned <span class="tag">hindcast</span>', al.warned + ' of ' + al.crossings) + card(al.medianLeadH + ' h', 'Median Alert Lead', 'before the pool crossed its target') + card(pct(1 - al.confirmed / al.alerts, 0), 'False Alarm Rate', '<b style="color:' + C.bad + '">a cost: ' + (al.alerts - al.confirmed) + ' of ' + al.alerts + ' alerts</b>', true) + '</div>' +
     '<div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px;height:586px">' +
     visual('Alerts per month by dam and type', 'fact_alert_noise · current_setting = 1 · GPR, DET, BCL, FOS muted by choice', legend(types.map((t) => [t, tcol[t]])) + st) +
     visual('% Crossings Warned by dam', 'warned ≥ 6 h before the crossing', hbars(cd.map((c) => NAME[c]), [{ color: C.eng, vals: warned }], (v) => pct(v, 0), 480, 420, 1) + '<div class="vs" style="margin-top:6px">Foster: most crossings missed (its pool moves fast).</div>') +
     visual('Alert events', 'fact_alert_events', '<table><tr><th>date</th><th>dam</th><th>direction</th><th>confirmed</th><th class="n">lead_h</th></tr>' + ev + '</table><div class="scroll" style="height:22%"></div>') + '</div>', 'Alerts');
 }
+
+// ---- Build facts (counted from this checkout and the data branch at render time) -----------------------------------------
+const TOUR = process.argv.indexOf('--tour') > 0 ? path.resolve(process.argv[process.argv.indexOf('--tour') + 1]) : path.join(ROOT, 'data', 'demo-tour');
+function buildFacts() {
+  const cnt = (d, re) => { try { return fs.readdirSync(path.join(ROOT, d)).filter((f) => re.test(f)).length; } catch (e) { return 0; } };
+  let checks = null; try { const out = require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'check.js')], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000 }); const m = /(\d+) passed, (\d+) failed/.exec(out); if (m) checks = +m[1]; } catch (e) { const m = /(\d+) passed/.exec(String(e.stdout || '')); if (m) checks = +m[1]; }
+  const g = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'glance.json'), 'utf8')), rg = fs.existsSync(path.join(ROOT, 'data', 'rogue', 'glance.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'rogue', 'glance.json'), 'utf8')) : { dams: [], gauges: [] };
+  const wy = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'schedule', 'wateryear.json'), 'utf8')), wyYears = Object.keys(wy.years || {}).sort();
+  let fishFrom = null; try { const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'fish', 'wf-annual.json'), 'utf8')); const ys = Object.keys(a.years || {}).map(Number).filter(isFinite); if (ys.length) fishFrom = Math.min.apply(null, ys); } catch (e) { /* none */ }
+  return [
+    ['Code modules (js/)', cnt('js', /\.js$/) + cnt('js/views', /\.js$/) + cnt('js/basins', /\.js$/), 'ES5, no build step, no framework'],
+    ['Scripts (scripts/)', cnt('scripts', /\.(js|py|sh)$/), 'data feeds, backtests, alerts, exports'],
+    ['Automated checks', checks == null ? '—' : num(checks), 'node check.js, on every push and pull request (CI)'],
+    ['GitHub workflows', cnt('.github/workflows', /\.ya?ml$/), 'data refresh, alerts, schedule, tests, Pages'],
+    ['Data publishers', 11, 'USACE CWMS · USGS · NOAA NWRFC · NOAA NWPS · NWS · Open-Meteo · BPA · NRCS SNOTEL · ODFW fish counts · wildfire · power outages'],
+    ['Sites on the boards', (g.dams || []).length + ' dams · ' + (g.gauges || []).length + ' gauges', 'Willamette; Rogue: ' + (rg.dams || []).length + ' dams · ' + (rg.gauges || []).length + ' gauges'],
+    ['Years of history', 'WY2015–2026', 'daily schedule replay; storage-year designations since ' + wyYears[0] + (fishFrom ? '; fish counts since ' + fishFrom : '')],
+    ['Update cadence', '5 min', 'board polls every 5 min · alerts every 15 min · BPA ~30 min · schedule daily 00:00 + noon check · backtest monthly']
+  ];
+}
+const factsHtml = (F, compact) => '<table class="tight" style="font-size:' + (compact ? 11.5 : 12.5) + 'px">' + F.map(([k, v, n]) => '<tr><td style="color:' + C.soft + ';white-space:nowrap">' + esc(k) + '</td><td class="n" style="font-weight:600;white-space:nowrap;font-size:' + (compact ? 14 : 16) + 'px">' + esc(v) + '</td><td style="color:' + C.soft + ';font-size:11px">' + esc(n) + '</td></tr>').join('') + '</table>';
+
+// ---- Tour tiles ----------------------------------------------------------------------------------------------------------------
+const metric = (fid, re) => fm.filter((m) => m.feature_id === fid && re.test(m.metric))[0] || null;
+const kindTag = (k) => '<span class="tag' + (/hindsight/.test(k) ? ' hind' : /simulated|prototype/.test(k) ? ' sim' : '') + '">' + esc(k) + '</span>';
+function mText(m, fmt) { if (!m) return ''; const f = fmt || ((v) => (/share/.test(m.unit || '') ? pct(v, 0) : num(v, Math.abs(v) < 10 && v % 1 ? 2 : 0) + (/cfs|ft|hours/.test(m.unit || '') ? ' ' + m.unit.replace(/ \(MAE\)/, '') : ''))); return f(m.value) + (m.baseline != null ? ' vs ' + f(m.baseline) + (m.baseline_label ? ' ' + m.baseline_label : '') : ''); }
+const FULLPAGE = ['compare', 'forecasts', 'weather', 'tools', 'schedule', 'scorecard', 'alerts', 'fish', 'sources', 'install'];
+function tile(img, title, answers, key, kind, opts) {
+  opts = opts || {};
+  const src = path.join(TOUR, 'tour-' + img + '.png'), has = fs.existsSync(src);
+  if (!opts.pos && FULLPAGE.indexOf(img) >= 0) opts.pos = 'left 22%';
+  return '<div class="v tile" style="padding:0;display:flex;flex-direction:column;' + (opts.span ? 'grid-column:span ' + opts.span + ';' : '') + (opts.rows ? 'grid-row:span ' + opts.rows + ';' : '') + '">' +
+    '<div style="flex:1;min-height:0;background:#0d1117;overflow:hidden">' + (has ? '<img src="file://' + src + '" style="width:100%;height:100%;object-fit:cover;object-position:' + (opts.pos || 'top left') + ';display:block">' : '<div style="color:#999;padding:20px;font-size:12px">screenshot ' + esc(img) + ' missing</div>') + '</div>' +
+    '<div style="padding:7px 10px 8px;border-top:1px solid #E1DFDD"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div class="vt" style="margin:0">' + esc(title) + '</div>' + (key ? '<div style="font-size:13px;font-weight:700;white-space:nowrap;color:' + C.eng + '">' + key + '</div>' : '') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div class="vs" style="margin:2px 0 0">' + esc(answers) + '</div>' + (kind ? kindTag(kind) : '') + '</div></div></div>';
+}
+function textTile(title, rows, opts) {
+  opts = opts || {};
+  return '<div class="v" style="' + (opts.span ? 'grid-column:span ' + opts.span + ';' : '') + (opts.rows ? 'grid-row:span ' + opts.rows + ';' : '') + '"><div class="vt">' + esc(title) + '</div>' + rows + '</div>';
+}
+const tourPage = (tab, title, sub, cols, rows, tiles) => page(tab, '<div class="title">' + esc(title) + '</div><div class="sub">' + sub + '</div><div class="grid" style="grid-template-columns:' + cols + ';grid-template-rows:' + rows + ';height:742px">' + tiles.join('') + '</div>', tab);
+
+function overview(F) {
+  const fc24 = (S.fc || []).filter((x) => x.lead === 24)[0] || {}, al = S.alerts || {};
+  const kpi = [
+    card((F[5][1] || '').split(' · ')[0], 'live, refreshed every 5 min <span class="tag">count</span>', (F[5][1] || '').split(' · ')[1] + ' · stale readings flagged after 3 h'),
+    card(num(fc24.ours, 2) + ' ft', 'Pool forecast error, 24 h <span class="tag">hindcast</span>', 'Assume no change: ' + num(fc24.persistence, 2) + ' ft'),
+    card(pct(al.warned / al.crossings, 0), 'Target crossings warned ≥ 6 h <span class="tag">hindcast</span>', 'median ' + al.medianLeadH + ' h ahead · ' + pct(1 - al.confirmed / al.alerts, 0) + ' false alarms'),
+    card(pct(S.daily.minMet.engine_operable), 'Min flow met, schedule <span class="tag sim">simulated</span>', 'USACE recorded ' + pct(S.daily.minMet.usace)),
+    card(num(S.floodTotals.action[1]), 'Flood action days, schedule <span class="tag sim">simulated</span>', '<b style="color:' + C.bad + '">USACE did better: ' + num(S.floodTotals.action[0]) + '</b>', true)
+  ];
+  return page('Overview', '<div class="title">Willamette Hydro: what it does for daily operations</div><div class="sub">One live board for the 13 USACE Willamette reservoirs and the rivers below them, plus forecasts, phone alerts, calculators, an assistant and a suggested operable schedule. Prototype, not validated; not official USACE data. Comparisons with USACE are findings to check with operators.</div>' +
+    '<div class="grid" style="grid-template-columns:1.55fr 1fr;grid-template-rows:540px 190px">' +
+    tile('board', 'The live board', 'Where every pool sits against its governing target, with net flow, ft/hr and freshness', null, null, { rows: 1 }) +
+    textTile('Build facts', factsHtml(F, true)) +
+    '<div class="grid" style="grid-column:span 2;grid-template-columns:repeat(5,1fr)">' + kpi.join('') + '</div></div>', 'Overview');
+}
+function tour1() {
+  return tourPage('Tour: live ops', 'Capabilities tour 1 · Live operations', 'Screenshots of the live site (' + tourStamp() + '). What each view answers, and one number for it.', '1.25fr 1fr 1fr', '1fr 1fr', [
+    tile('reservoirs', 'Reservoir board', 'Pool vs governing target, in/out/net cfs, ft/hr, gage, temp, TDG, rain: one row per dam', '13 dams', 'count', { span: 1 }),
+    tile('map', 'Basin map: geographic or schematic', 'Lakes, rivers and control points, with 72-h rain by sub-basin and river-stage colours', '13 sub-basins', 'count'),
+    tile('totals', 'Header: basin balance and data pill', 'Which feeds are live and how fresh; basin inflow, release and storage in one line', '11 publishers', 'count'),
+    tile('phone', 'Phone layout', 'The same board on a phone, for the duty operator away from a desk', null, null, { pos: 'top center' }),
+    tile('rogue', 'Second basin: the Rogue', 'The same code serves another basin from a config file', (metric('F17', /dams/) || {}).value + ' dams · ' + (metric('F17', /gauges/) || {}).value + ' gauges', 'count'),
+    tile('snow', 'Snowpack and wet / dry year', 'Is the year running wet or dry for rain, runoff and snow?', 'WY ' + ((metric('F13', /basin index/) || {}).metric || '').replace(/\D+/g, ' ').trim().split(' ')[0] + ': ' + ((metric('F13', /basin index/) || {}).value) + ' % of normal', 'live')
+  ]);
+}
+function tour2() {
+  const rain = metric('F06', /1 day ahead/), pool = metric('F05', /24 h/), tr = metric('F19', /Rising-limb/), nw = metric('F07', /NWRFC/), rt = metric('F08', /Albany/);
+  return tourPage('Tour: forecasts', 'Capabilities tour 2 · Weather and forecasts', 'Rain, snow line, atmospheric rivers, pool and inflow forecasts, and how far each forecast can be trusted.', '1.2fr 1fr 1fr', '1fr 1fr', [
+    tile('rain', '16-day rain card', 'Rain coming to each sub-basin, model spread, snow line, AR strength and the earlier runs it replaced', rain ? pct(rain.value, 0) + ' heavy-rain days called 1 day out' : '', 'hindcast'),
+    tile('trend', 'Trend card: pool forecast and trend line', 'Where each pool will be in 6 h – 5 days, with the target and the release held', pool ? mText(pool) : '', 'hindcast'),
+    tile('weather', 'Weather tab', 'Model-by-model rain, ensembles and the atmospheric-river signal for the whole basin', null, null),
+    tile('forecasts', 'Forecasts tab: forecast vs what happened', 'How the NWRFC, NWS river and rain forecasts have done in the last 30 days', nw ? 'NWRFC 24 h: ' + pct(nw.value, 0) + ' error' : '', 'live verification'),
+    tile('compare', 'Compare monitoring view', 'Several dams\' pools, flows and NWRFC inflow forecasts side by side, with what-if releases', rt ? 'Albany 24 h: ' + num(rt.value) + ' vs ' + num(rt.baseline) + ' cfs' : '', 'held-out validation'),
+    textTile('Rain-driven trend forecast', '<div class="vs">' + kindTag(tr ? 'validated prototype · not yet live' : 'upcoming') + '</div>' + (tr ? '<div style="font-size:30px;font-weight:300;margin:6px 0">' + num(tr.value) + ' <span style="font-size:16px;color:' + C.soft + '">vs ' + num(tr.baseline) + ' cfs</span></div><div class="vs">Inflow error 6 h ahead in rising storms, 7 dams, no rain forecast, vs persistence (test years 2023–2026). With perfect rain: ' + num((metric('F19', /perfect rain/) || {}).value) + ' cfs <span class="tag hind">hindsight</span>. Switched off at Fall Creek, Detroit, Green Peter, where it did not help.</div>' : '<div class="vs">Backtest not on the data branch yet.</div>'))
+  ]);
+}
+function tour3() {
+  const ref = metric('F10', /ratings/), tools = metric('F15', /tools/), con = metric('F16', /contracts/), noise = metric('F02', /all types/);
+  return tourPage('Tour: tools', 'Capabilities tour 3 · Tools, assistant and access', 'Calculators that replace spreadsheets, an assistant that answers in plain words, and the same numbers on phones and in other tools.', '1fr 1fr 1fr', '1fr 1fr', [
+    tile('tools', 'Tools: drawdown / fill, ratings, travel times', 'What release reaches the target by a date; when a change arrives downstream', ref ? num(ref.value) + ' published tables saved' : '', 'count'),
+    tile('gatecalc', 'Gate-height calculator (dock)', 'What gate opening gives this flow, from the published rating tables', null, null, { pos: 'right center' }),
+    tile('assistant', 'Chat assistant over the MCP tools', 'Ask "how long until Lookout Point reaches target at this release?"', tools ? tools.value + ' read-only tools' : '', 'count', { pos: 'right bottom' }),
+    tile('alerts', 'Phone alerts (ntfy) setup', 'Release changes, surges, stuck gages, pool-target crossings, sent to the phone', noise ? num(noise.value, 1) + ' alerts a month' : '', 'backtest'),
+    tile('install', 'Add to phone: PWA and widget', 'The board as an app and a home-screen widget', null, null),
+    tile('glance', 'Glance view and data contracts', 'One-screen summary fed by a published JSON contract other tools can read', con ? con.value + ' JSON contracts' : '', 'count', { pos: 'top center' })
+  ]);
+}
+function tour4(F) {
+  const ic = metric('F09', /correlation/), neg = metric('F09', /negative/), ramp = metric('F04', /ramp limit/), sch = metric('F03', /minimum flow met, all dams/);
+  const dq = '<table class="tight" style="font-size:12px"><tr><td>USACE computed inflow vs gauged inflow</td><td class="n" style="font-weight:600">r ' + (ic ? ic.value : '') + '</td></tr><tr><td>Hours of negative computed inflow (' + (neg ? neg.metric.match(/\(([A-Z]+)\)/)[1] : '') + ')</td><td class="n" style="font-weight:600">' + (neg ? pct(neg.value, 0) : '') + '</td></tr><tr><td>' + esc(ramp ? ramp.metric.replace('Hours flagged above the published ramp limit in the record', 'Hours above the published ramp limit') : '') + '</td><td class="n" style="font-weight:600">' + (ramp ? num(ramp.value) : '') + '</td></tr></table><div class="vs" style="margin-top:6px">Findings to check with operators, not violations: USACE may have had reasons. ' + kindTag('record check') + '</div>';
+  return tourPage('Tour: planning', 'Capabilities tour 4 · Planning, environment and reliability', 'The suggested schedule and its record, yearly scorecards, fish and temperature, and the engineering that keeps the numbers honest.', '1fr 1fr 1fr', '1fr 1fr', [
+    tile('schedule', 'Suggested operable schedule', '7-day releases that keep minimums, ramps and targets, in steps operators can carry out', sch ? pct(sch.value, 1) + ' vs ' + pct(sch.baseline, 1) + ' min met' : '', 'backtest (simulated)'),
+    tile('scorecard', 'Yearly scorecards', 'How each dam did on pool vs target, refill, minimums, ramps and temperature', (metric('F11', /Years/) || {}).value + ' years', 'count'),
+    tile('fish', 'Fish counts and temperature targets', 'Fish passage at Willamette Falls and Foster; temperature criteria below the dams', (metric('F14', /Years/) || {}).value + ' years daily', 'count'),
+    tile('sources', 'Sources and reliability', 'Every series with its publisher and age; saved copies when a feed fails', F[3][1] + ' workflows', 'count'),
+    textTile('Data-quality findings', dq),
+    textTile('Reliability engineering', '<ul style="font-size:12px;margin:4px 0;padding-left:18px;line-height:1.5"><li>Generated data on its own branch, published with the code by Pages</li><li>Saved copies of ratings, levels and rule curves when CWMS fails; USGS lake gages carry pools when USACE lags</li><li>Stale readings age visibly (amber 3 h, red 12 h)</li><li>Alert job and API time limits; retries; capped parallel requests</li><li>' + esc(F[2][1]) + ' automated checks and a browser smoke test on every push (CI)</li></ul>' + kindTag('count'))
+  ]);
+}
+function tourStamp() { try { return fs.readFileSync(path.join(TOUR, 'tour-log.txt'), 'utf8').split('\n')[0].replace(/T(\d\d:\d\d).*?Z/, ' $1 UTC'); } catch (e) { return 'date unknown'; } }
 
 // ---- Guide: Power Query paste + DAX measures ---------------------------------------------------------------------------------
 function guide() {
@@ -256,13 +360,13 @@ function guide() {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  const pages = [page1(), page2(), page3(), page4(), page5()], tmp = path.join(ROOT, '.cache', 'demo-mockups');
+  const F = buildFacts(), pages = [overview(F), tour1(), tour2(), tour3(), tour4(F), page2(), page3(), page4(), page5()], tmp = path.join(ROOT, '.cache', 'demo-mockups');
   fs.mkdirSync(tmp, { recursive: true });
   const { chromium } = require('playwright'), b = await chromium.launch();
   const shots = pages.map((h, i) => ['powerbi-page-' + (i + 1), h]).concat([['powerbi-guide', guide()]]);
   for (const [name, html] of shots) {
     const f = path.join(tmp, name + '.html'); fs.writeFileSync(f, html);
-    const p = await b.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
+    const p = await b.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 });
     await p.goto('file://' + f); await p.screenshot({ path: path.join(OUT, name + '.png') }); await p.close();
     console.log('  ' + path.relative(ROOT, path.join(OUT, name + '.png')));
   }

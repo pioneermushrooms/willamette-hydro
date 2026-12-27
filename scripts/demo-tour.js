@@ -65,19 +65,27 @@ function serve() {
   for (const [name, route, sel, wait, act, vp] of SHOTS) {
     if (ONLY && ONLY.indexOf(name) < 0) continue;
     const ctx = await b.newContext({ viewport: vp || { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' });
-    const p = await ctx.newPage(), errs = [];
+    const p = await ctx.newPage(), errs = [], net = {};
     p.on('pageerror', (e) => errs.push(e.message));
+    const host = (u) => { try { return new URL(u).host; } catch (e) { return '?'; } };
+    p.on('requestfailed', (r) => { const h = host(r.url()); if (h.indexOf('127.0.0.1') < 0) (net[h] = net[h] || { ok: 0, bad: 0, why: '' }).bad++, net[h].why = (r.failure() || {}).errorText || ''; });
+    p.on('response', (r) => { const h = host(r.url()); if (h.indexOf('127.0.0.1') >= 0) return; const o = net[h] = net[h] || { ok: 0, bad: 0, why: '' }; if (r.status() < 400) o.ok++; else { o.bad++; o.why = 'HTTP ' + r.status(); } });
     if (OFFLINE) await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
     // The chat Worker is never called: the tour shows the panel, not a model answer.
     await p.route(/workers\.dev|openai|openrouter/, (r) => r.abort());
     try {
       await p.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      // The board draws after one full snapshot of every feed (CWMS, USGS…): wait for the status to leave CONNECTING.
+      const t0 = Date.now();
+      if (!OFFLINE) await p.waitForFunction(() => { const l = document.getElementById('live-label'); return l && /LIVE|PARTIAL|OFFLINE|UPDATING/.test(l.textContent); }, null, { timeout: 150000 }).catch(() => log.push(name + ': still CONNECTING after 150 s'));
+      const status = await p.evaluate(() => { const l = document.getElementById('live-label'), b = document.getElementById('feed-badges'); return (l ? l.textContent : '') + ' ' + (b ? b.textContent.replace(/\s+/g, ' ').slice(0, 160) : ''); }).catch(() => '');
+      log.push(name + ': status after ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + status);
       await p.waitForTimeout(wait);
       if (act) await act(p);
       const file = path.join(OUT, 'tour-' + name + '.png');
       if (sel) { const el = await p.$(sel); if (el) await el.screenshot({ path: file }); else log.push(name + ': no ' + sel); }
       else await p.screenshot({ path: file });
-      log.push(name + ' ok' + (errs.length ? ' (page errors: ' + errs.slice(0, 2).join(' | ') + ')' : ''));
+      log.push(name + ' ok' + (errs.length ? ' (page errors: ' + errs.slice(0, 2).join(' | ') + ')' : '') + ' · net ' + Object.keys(net).map((h) => h + ' ' + net[h].ok + '/' + net[h].bad + (net[h].bad ? ' ' + net[h].why : '')).join(', '));
     } catch (e) { log.push(name + ' failed: ' + e.message.split('\n')[0]); }
     await ctx.close();
   }
