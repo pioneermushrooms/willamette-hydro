@@ -1,0 +1,71 @@
+relationship rel_1_fact_scorecard_location_id
+	fromColumn: fact_scorecard.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_2_fact_scorecard_source_id
+	fromColumn: fact_scorecard.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_3_fact_scorecard_metric_id
+	fromColumn: fact_scorecard.metric_id
+	toColumn: dim_metric.metric_id
+
+relationship rel_4_fact_schedule_daily_date
+	fromColumn: fact_schedule_daily.date
+	toColumn: dim_date.date
+
+relationship rel_5_fact_schedule_daily_location_id
+	fromColumn: fact_schedule_daily.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_6_fact_schedule_daily_source_id
+	fromColumn: fact_schedule_daily.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_7_fact_pool_target_daily_date
+	fromColumn: fact_pool_target_daily.date
+	toColumn: dim_date.date
+
+relationship rel_8_fact_pool_target_daily_location_id
+	fromColumn: fact_pool_target_daily.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_9_fact_pool_target_daily_source_id
+	fromColumn: fact_pool_target_daily.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_10_fact_flood_days_yearly_location_id
+	fromColumn: fact_flood_days_yearly.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_11_fact_flood_days_yearly_source_id
+	fromColumn: fact_flood_days_yearly.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_12_fact_forecast_skill_location_id
+	fromColumn: fact_forecast_skill.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_13_fact_forecast_skill_source_id
+	fromColumn: fact_forecast_skill.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_14_fact_alert_events_date
+	fromColumn: fact_alert_events.date
+	toColumn: dim_date.date
+
+relationship rel_15_fact_alert_events_location_id
+	fromColumn: fact_alert_events.location_id
+	toColumn: dim_location.location_id
+
+relationship rel_16_fact_alert_events_source_id
+	fromColumn: fact_alert_events.source_id
+	toColumn: dim_source.source_id
+
+relationship rel_17_fact_pool_crossings_date
+	fromColumn: fact_pool_crossings.date
+	toColumn: dim_date.date
+
+relationship rel_18_fact_pool_crossings_location_id
+	fromColumn: fact_pool_crossings.location_id
+	toColumn: dim_location.location_id

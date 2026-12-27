@@ -4856,6 +4856,35 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
 }
 
+// ---- Power BI demo (demo/powerbi, scripts/demo-export.js) ----
+console.log('power bi demo');
+{
+  const dir = path.join(__dirname, 'demo', 'powerbi'), DX = require('./scripts/demo-export.js'), MS = require('./demo/powerbi/measures.js');
+  const head = (t) => { const f = path.join(dir, t + '.csv'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n', 1)[0] : null; };
+  const tabs = Object.keys(DX.TABLES);
+  check(tabs.length === 11 && tabs.every((t) => head(t) === Object.keys(DX.TABLES[t]).join(',')), 'demo: 11 CSVs whose headers match the model\'s column lists');
+  check(DX.RELS.length === 18 && DX.RELS.every(([ft, fc, tt, tc]) => DX.TABLES[ft][fc] && DX.TABLES[tt][tc] && /^dim_/.test(tt)), 'demo: 18 fact-to-dimension relationships on existing columns');
+  const names = MS.map((m) => m.name), dax = fs.readFileSync(path.join(dir, 'measures.dax'), 'utf8');
+  check(MS.length === 37 && new Set(names).size === names.length && MS.every((m) => DX.TABLES[m.table] && m.doc && m.expr) &&
+    MS.every((m) => (m.expr.match(/\[([^\]]+)\]/g) || []).every((ref) => { const n = ref.slice(1, -1); return names.indexOf(n) >= 0 || tabs.some((t) => DX.TABLES[t][n] && m.expr.indexOf(t + ref) >= 0) || /^dim_/.test(m.expr.slice(0, m.expr.indexOf(ref)).split(/\W/).filter(Boolean).pop() || ''); })) &&
+    names.every((n) => dax.indexOf('\n' + n + ' =\n') >= 0) && fs.existsSync(path.join(dir, 'tmdl', 'WillametteDemo.SemanticModel', 'definition', 'relationships.tmdl')),
+  'demo: 37 named, documented measures; every [reference] is a measure or a column of the table it names; measures.dax and the TMDL model are generated');
+  // Honesty labels: every source carries one; hindsight sources say they are not achievable.
+  check(DX.SOURCES.every((s) => s[3]) && DX.SOURCES.filter((s) => s[2] === 'hindsight').every((s) => /not achievable/.test(s[3])) && DX.METRICS.every((m) => m[5] && m[6]), 'demo: every source has an honesty label (hindsight = not achievable) and every metric names its evidence and period');
+  const sum = fs.existsSync(path.join(dir, 'summary.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')) : null, html = fs.readFileSync(path.join(__dirname, 'demo', 'index.html'), 'utf8');
+  const blk = (html.match(/<script id="demo-data" type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
+  check(sum && blk && JSON.stringify(JSON.parse(blk)) === JSON.stringify(sum) && /Where USACE did better/.test(html) && /Prototype — not validated/.test(html) && sum.trendForecast === 'upcoming',
+    'demo: the one-pager carries the same numbers as summary.json, labels itself a prototype, and has a "Where USACE did better" section; the trend forecast stays "upcoming" until its backtest lands');
+  // Against the data branch: the scorecard rows match the operable scorecard; the flood totals match.
+  if (fs.existsSync(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'))) {
+    const O = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'), 'utf8')).windows['WY2015-2026'], rows = DX.scorecardRows();
+    const v = (loc, m, s) => (rows.filter((x) => x.window === 'WY2015-2026' && x.location_id === loc && x.metric_id === m && x.source_id === s)[0] || {}).value;
+    check(v('LOP', 'min_flow_met', 'engine_operable') === O.dams.LOP.minimumMet.gefs && v('ALBANY_MAIN', 'mainstem_min_met', 'engine_operable') === O.basin.albanyMinimumMet.gefs &&
+      v('salem', 'flood_action_days', 'usace') === O.points.salem.actionDays.usace && v('salem', 'flood_action_days', 'engine_operable') === O.points.salem.actionDays.gefs,
+    'demo: fact_scorecard copies the operable scorecard (Lookout Point minimum, Albany, Salem flood days)');
+  }
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

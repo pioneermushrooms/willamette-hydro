@@ -1,0 +1,96 @@
+table fact_scorecard
+
+	measure 'Scorecard Value' =
+			VAR u = SELECTEDVALUE ( dim_metric[unit] )
+			RETURN
+			    IF (
+			        u IN { "days", "hours" },
+			        SUM ( fact_scorecard[value] ),
+			        AVERAGE ( fact_scorecard[value] )
+			    )
+		formatString: #,0.0##
+		displayFolder: Scorecard
+
+	measure 'Scorecard USACE' =
+			CALCULATE ( [Scorecard Value], dim_source[source_id] = "usace" )
+		formatString: #,0.0##
+		displayFolder: Scorecard
+
+	measure 'Scorecard Schedule' =
+			CALCULATE ( [Scorecard Value], dim_source[source_id] = "engine_operable" )
+		formatString: #,0.0##
+		displayFolder: Scorecard
+
+	measure 'Scorecard Hindsight' =
+			CALCULATE ( [Scorecard Value], dim_source[source_id] = "hindsight" )
+		formatString: #,0.0##
+		displayFolder: Scorecard
+
+	measure 'Who Scored Better' =
+			VAR b = SELECTEDVALUE ( dim_metric[better] )
+			VAR us = [Scorecard USACE]
+			VAR sc = [Scorecard Schedule]
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        ISBLANK ( us ) || ISBLANK ( sc ), BLANK (),
+			        b = "higher" && sc > us, "Schedule (simulated)",
+			        b = "higher" && sc < us, "USACE",
+			        b = "lower" && sc < us, "Schedule (simulated)",
+			        b = "lower" && sc > us, "USACE",
+			        b = "context", "not graded",
+			        "tie"
+			    )
+		displayFolder: Scorecard
+
+	measure 'Drawdown Days Held (Schedule vs USACE)' =
+			CALCULATE ( SUM ( fact_scorecard[value] ), dim_metric[metric_id] = "drawdown_days_held", dim_source[source_id] = "engine_operable", fact_scorecard[window] = "WY2015-2026" )
+			    - CALCULATE ( SUM ( fact_scorecard[value] ), dim_metric[metric_id] = "drawdown_days_held", dim_source[source_id] = "usace", fact_scorecard[window] = "WY2015-2026" )
+		formatString: +#,0;-#,0;0
+		displayFolder: Scorecard
+
+	measure 'Refill Gap 15 May (ft, Schedule vs USACE)' =
+			CALCULATE ( AVERAGE ( fact_scorecard[value] ), dim_metric[metric_id] = "may15_below_rule_ft", dim_source[source_id] = "engine_operable", fact_scorecard[window] = "WY2015-2026" )
+			    - CALCULATE ( AVERAGE ( fact_scorecard[value] ), dim_metric[metric_id] = "may15_below_rule_ft", dim_source[source_id] = "usace", fact_scorecard[window] = "WY2015-2026" )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Scorecard
+
+	column window
+		dataType: string
+		sourceColumn: window
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column metric_id
+		dataType: string
+		sourceColumn: metric_id
+		summarizeBy: none
+
+	column source_id
+		dataType: string
+		sourceColumn: source_id
+		summarizeBy: none
+
+	column value
+		dataType: double
+		sourceColumn: value
+		summarizeBy: sum
+
+	column eligible_n
+		dataType: double
+		sourceColumn: eligible_n
+		summarizeBy: sum
+
+	partition fact_scorecard = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvFolder & "fact_scorecard.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"window", type text}, {"location_id", type text}, {"metric_id", type text}, {"source_id", type text}, {"value", type number}, {"eligible_n", type number}}, "en-US")
+				in
+				    Typed

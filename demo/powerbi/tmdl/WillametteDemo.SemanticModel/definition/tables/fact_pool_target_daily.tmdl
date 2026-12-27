@@ -1,0 +1,119 @@
+table fact_pool_target_daily
+
+	measure 'Band Tolerance (ft)' =
+			2
+		formatString: 0.0
+		displayFolder: Schedule vs USACE
+
+	measure 'Pool Days' =
+			COUNTROWS ( FILTER ( fact_pool_target_daily, NOT ISBLANK ( fact_pool_target_daily[miss_ft] ) ) )
+		formatString: #,0
+		displayFolder: Schedule vs USACE
+
+	measure '% Days Within Target Band' =
+			VAR tol = [Band Tolerance (ft)]
+			RETURN
+			    DIVIDE (
+			        COUNTROWS ( FILTER ( fact_pool_target_daily, fact_pool_target_daily[miss_ft] <= tol ) ),
+			        [Pool Days]
+			    )
+		formatString: 0.0%
+		displayFolder: Schedule vs USACE
+
+	measure '% Within Band (USACE)' =
+			CALCULATE ( [% Days Within Target Band], dim_source[source_id] = "usace" )
+		formatString: 0.0%
+		displayFolder: Schedule vs USACE
+
+	measure '% Within Band (Schedule)' =
+			CALCULATE ( [% Days Within Target Band], dim_source[source_id] = "engine_operable" )
+		formatString: 0.0%
+		displayFolder: Schedule vs USACE
+
+	measure 'Within Band Difference (pts)' =
+			[% Within Band (Schedule)] - [% Within Band (USACE)]
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Schedule vs USACE
+
+	measure 'Mean Distance From Target (ft)' =
+			AVERAGE ( fact_pool_target_daily[miss_ft] )
+		formatString: 0.0
+		displayFolder: Schedule vs USACE
+
+	measure 'Days Above Target in Drawdown Season' =
+			VAR tol = [Band Tolerance (ft)]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( fact_pool_target_daily ),
+			        fact_pool_target_daily[above_target] = 1,
+			        fact_pool_target_daily[miss_ft] > tol,
+			        dim_date[season_order] = 1
+			    )
+		formatString: #,0
+		displayFolder: Schedule vs USACE
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column source_id
+		dataType: string
+		sourceColumn: source_id
+		summarizeBy: none
+
+	column pool_ft
+		dataType: double
+		sourceColumn: pool_ft
+		summarizeBy: sum
+
+	column target_ft
+		dataType: double
+		sourceColumn: target_ft
+		summarizeBy: sum
+
+	column target_low_ft
+		dataType: double
+		sourceColumn: target_low_ft
+		summarizeBy: sum
+
+	column target_high_ft
+		dataType: double
+		sourceColumn: target_high_ft
+		summarizeBy: sum
+
+	column rule_curve_ft
+		dataType: double
+		sourceColumn: rule_curve_ft
+		summarizeBy: sum
+
+	column target_basis
+		dataType: string
+		sourceColumn: target_basis
+		summarizeBy: none
+
+	column miss_ft
+		dataType: double
+		sourceColumn: miss_ft
+		summarizeBy: sum
+
+	column above_target
+		dataType: int64
+		sourceColumn: above_target
+		summarizeBy: none
+
+	partition fact_pool_target_daily = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvFolder & "fact_pool_target_daily.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"pool_ft", type number}, {"target_ft", type number}, {"target_low_ft", type number}, {"target_high_ft", type number}, {"rule_curve_ft", type number}, {"target_basis", type text}, {"miss_ft", type number}, {"above_target", Int64.Type}}, "en-US")
+				in
+				    Typed

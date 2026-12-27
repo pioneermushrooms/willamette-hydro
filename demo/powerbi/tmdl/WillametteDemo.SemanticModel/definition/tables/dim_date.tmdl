@@ -1,0 +1,63 @@
+table dim_date
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column year
+		dataType: int64
+		sourceColumn: year
+		summarizeBy: none
+
+	column month
+		dataType: int64
+		sourceColumn: month
+		summarizeBy: none
+
+	column month_name
+		dataType: string
+		sortByColumn: month
+		sourceColumn: month_name
+		summarizeBy: none
+
+	column year_month
+		dataType: string
+		sourceColumn: year_month
+		summarizeBy: none
+
+	column water_year
+		dataType: int64
+		sourceColumn: water_year
+		summarizeBy: none
+
+	column operating_season
+		dataType: string
+		sourceColumn: operating_season
+		summarizeBy: none
+
+	column season_order
+		dataType: int64
+		sourceColumn: season_order
+		summarizeBy: none
+
+	column wet_season
+		dataType: string
+		sourceColumn: wet_season
+		summarizeBy: none
+
+	column storage_year_designation
+		dataType: string
+		sourceColumn: storage_year_designation
+		summarizeBy: none
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvFolder & "dim_date.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"year", Int64.Type}, {"month", Int64.Type}, {"month_name", type text}, {"year_month", type text}, {"water_year", Int64.Type}, {"operating_season", type text}, {"season_order", Int64.Type}, {"wet_season", type text}, {"storage_year_designation", type text}}, "en-US")
+				in
+				    Typed

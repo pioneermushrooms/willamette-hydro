@@ -1,0 +1,51 @@
+table dim_location
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column name
+		dataType: string
+		sourceColumn: name
+		summarizeBy: none
+
+	column location_type
+		dataType: string
+		sourceColumn: location_type
+		summarizeBy: none
+
+	column subbasin
+		dataType: string
+		sourceColumn: subbasin
+		summarizeBy: none
+
+	column role
+		dataType: string
+		sourceColumn: role
+		summarizeBy: none
+
+	column action_cfs
+		dataType: double
+		sourceColumn: action_cfs
+		summarizeBy: sum
+
+	column minor_cfs
+		dataType: double
+		sourceColumn: minor_cfs
+		summarizeBy: sum
+
+	column sort_order
+		dataType: int64
+		sourceColumn: sort_order
+		summarizeBy: none
+
+	partition dim_location = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvFolder & "dim_location.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"location_id", type text}, {"name", type text}, {"location_type", type text}, {"subbasin", type text}, {"role", type text}, {"action_cfs", type number}, {"minor_cfs", type number}, {"sort_order", Int64.Type}}, "en-US")
+				in
+				    Typed

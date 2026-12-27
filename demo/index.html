@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Willamette schedule: what the evidence shows</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--card:light-dark(#f6f8fa,#161b21);--ink:light-dark(#101418,#e9edf1);--soft:light-dark(#4a5563,#a9b3bf);--line:light-dark(#e3e7ec,#262d35);
+  --us:light-dark(#8a95a3,#6f7a87);--eng:light-dark(#257de0,#338ced);--bad:light-dark(#b42318,#ff7a63);--good:light-dark(#0a7a2f,#4cc26a);--slab:#ffd84a;--onslab:#101418}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:28px max(4vw,16px) 48px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:6px 0 8px;font-weight:800}
+h2{font-size:21px;margin:34px 0 4px;font-weight:800}
+h3{font-size:15px;margin:18px 0 6px}
+p{max-width:78ch;margin:6px 0}
+.soft{color:var(--soft)}.note{font-size:13px;color:var(--soft)}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--soft);margin-right:6px}
+.tag.proto{background:var(--slab);color:var(--onslab);border-color:transparent}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,176px),1fr));gap:12px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:4px;align-content:start}
+.tile .k{font-size:13px;color:var(--soft)}
+.tile .v{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:15px;font-weight:600;color:var(--soft)}
+.tile .d{font-size:13px}
+.tile.con{border-color:var(--bad)}
+.badge{font-size:12px;font-weight:700}.badge.up{color:var(--good)}.badge.down{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:12px 28px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin:6px 0 4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.sw.us{background:var(--us)}.sw.eng{background:var(--eng)}.sw.hind{background:none;border:2px dashed var(--soft);border-radius:2px}
+.chart{display:grid;gap:3px;margin:6px 0}
+.row{display:grid;grid-template-columns:9.5em 1fr;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+.row .lab{font-size:13px}
+.bars{display:grid;gap:2px}
+.bar{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);cursor:default}
+.bar i{display:block;height:9px;border-radius:0 4px 4px 0;min-width:2px}
+.bar.us i{background:var(--us)}.bar.eng i{background:var(--eng)}
+.bar .x{color:var(--soft)}
+.win{color:var(--good);font-weight:700}.lose{color:var(--bad);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:600}
+details{margin:6px 0}summary{cursor:pointer;font-size:13px;color:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.card h3{margin-top:2px}
+ul{padding-left:20px;margin:6px 0}li{margin:3px 0;max-width:78ch}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:5px 8px;border-radius:5px;max-width:280px;display:none;z-index:9}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:560px){.row{grid-template-columns:7.2em 1fr}.bar .x{display:none}table{font-size:12px}th,td{padding:4px 5px}}
+@media print{#tip{display:none!important}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><span class="tag proto">Prototype — not validated</span><span class="tag">Simulated backtest + hindcasts</span><span class="tag">Not official USACE data</span></div>
+  <h1>Willamette reservoir schedule: what the evidence shows</h1>
+  <p class="soft">Each day of 12 water years (2015–2026), our schedule planned the next 7 days for all 13 dams using only what was known that morning, in the <b>operable mode</b> operators could carry out (release changes at 08:00 and 16:00, in gate steps, each held at least 8 hours). The pools are simulated with the inflow that actually came and compared with what USACE recorded. The results below are <b>findings to check with operators</b>, not a judgement of USACE: their record reflects constraints and information this model does not have.</p>
+  <p class="note" id="gen"></p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Where the simulation scored higher</h2>
+  <p class="soft">USACE recorded vs the schedule (operable, forecasts as issued), WY2015–2026.</p>
+  <div class="legend"><span><span class="sw us"></span>USACE recorded</span><span><span class="sw eng"></span>Schedule (simulated)</span></div>
+  <div class="grid2">
+    <div><h3>BiOp minimum flow met <span class="note">share of days · higher is better</span></h3><div id="c-min"></div></div>
+    <div><h3>Feet below the rule curve on 15 May <span class="note">spring refill · lower is better</span></h3><div id="c-may"></div></div>
+  </div>
+  <div class="grid2">
+    <div><h3>Deep-drawdown days held <span class="note">Oct–Jan, of eligible days · higher is better</span></h3><div id="c-dd"></div></div>
+    <div><h3>Mainstem minimum flow met <span class="note">share of days</span></h3><div id="c-main"></div>
+      <h3>Could operators carry it out? <span class="note" id="ops-win"></span></h3><div id="c-ops"></div></div>
+  </div>
+
+  <h2>Where USACE did better</h2>
+  <p class="soft">Shown with equal weight. The main cause: the schedule had <b>no river forecast</b> at the flood control points; USACE does. A perfect-forecast run (hindsight, not achievable) shows what a real forecast archive could unlock.</p>
+  <div class="grid2">
+    <div><h3>Days at or above NWS action flow <span class="note">8 control points, 12 years · lower is better</span></h3><div id="c-flood"></div></div>
+    <div><h3>Days more than 1 ft over full pool <span class="note">dam-safety margin · lower is better</span></h3><div id="c-full"></div>
+      <h3>Summer pool below the rule curve, Jun–Sep <span class="note">ft · lower is better</span></h3><div id="c-sum"></div></div>
+  </div>
+
+  <h2>Daily: pool within <span class="tol">2</span> ft of the governing target</h2>
+  <p class="soft">Share of days; governing target = the lower of the rule curve and the injunction / IRRM target (Dexter, Big Cliff: their power pool). Mixed result: closer at the storage dams, further at the two re-regulating dams and at Cottage Grove, Dorena and Fern Ridge.</p>
+  <div class="legend"><span><span class="sw us"></span>USACE recorded</span><span><span class="sw eng"></span>Schedule (simulated)</span></div>
+  <div id="c-band"></div>
+
+  <h2>Forecast skill</h2>
+  <div class="grid2">
+    <div><h3>Pool-elevation forecast error by lead time <span class="note" id="fc-win"></span></h3>
+      <p class="note">Mean absolute error (ft), 13 dams, every 6 h. Persistence = assume the pool does not change.</p>
+      <div id="c-fc"></div></div>
+    <div><h3>Phone alert before a pool crosses its target <span class="note" id="al-win"></span></h3>
+      <div id="c-al"></div>
+      <p class="note">Today there is no automatic alert for this; the baseline is noticing it on the day.</p></div>
+  </div>
+
+  <h2>Next steps and what is not in yet</h2>
+  <div class="cards">
+    <div class="card"><h3>Shadow season, winter 2026–27</h3><p>Score the live schedule against what happens, with no hindsight. NWS control-point forecasts and NWRFC inflow forecasts are archived every 15 minutes since December 2026.</p></div>
+    <div class="card"><h3>Flood control needs a river forecast</h3><p>Request NWRFC's archived forecasts for 2015–2026 so the backtest can use what USACE saw. Consider the flood logic only if a forecast-honest season shows fewer flood days.</p></div>
+    <div class="card"><h3>Upcoming: rain-driven trend forecast</h3><p id="trend">In progress. Its backtest has not landed, so it is not counted anywhere on this page.</p></div>
+  </div>
+
+  <h2>Caveats</h2>
+  <ul>
+    <li><b>Simulated pools.</b> After a few days the schedule runs a different pool than USACE did; each side is scored on its own trajectory.</li>
+    <li><b>Today's rules on every year.</b> Targets and minimum flows are today's published ones (2024 BiOp); USACE operated to the rules of each year (2008 BiOp, the injunction from 2021).</li>
+    <li><b>Missing constraints.</b> USACE operations include maintenance, dam-safety work, hydropower peaking and coordination the model does not know. Steadier releases partly reflect giving up peaking value.</li>
+    <li><b>Flood comparison favours USACE.</b> The schedule used our inflow model on GEFS rain only; control-point flows are estimated, not routed.</li>
+    <li><b>Forecast and alert results</b> are one-year hindcasts (Nov 2025 – Nov 2026), calibrated partly in-sample. Live grading of the issued schedule covers only the last few weeks.</li>
+  </ul>
+
+  <footer class="note">Same numbers as the Power BI dataset in <code>demo/powerbi/</code> (generated by <code>scripts/demo-export.js</code> from the files listed in <code>dim_metric.csv</code>). Full method: <code>docs/reports/schedule-vs-usace.html</code>.</footer>
+</div>
+<div id="tip" role="tooltip"></div>
+<script id="demo-data" type="application/json">{"generated":"2026-12-27","trendForecast":"upcoming","dams":[{"code":"HCR","name":"Hills Creek","min_flow_met":[0.966,1,1],"may15_below_rule_ft":[25.2,15.7,16.3],"summer_shortfall_ft":[40.8,13.4,13.7],"over_full_days":[0,4,0],"drawdown_days_held":[4,4,4],"release_changes_per_day":[0.3,0.3,0.15],"drawdown_eligible":4},{"code":"LOP","name":"Lookout Point","min_flow_met":[0.826,1,1],"may15_below_rule_ft":[24.2,21.2,19.5],"summer_shortfall_ft":[52.5,28.5,26.3],"over_full_days":[2,10,1],"drawdown_days_held":[251,242,266],"release_changes_per_day":[2.94,0.42,0.35],"drawdown_eligible":302},{"code":"DEX","name":"Dexter","min_flow_met":[0.784,0.873,0.859],"may15_below_rule_ft":[0,0,0.2],"summer_shortfall_ft":[0,0,0],"over_full_days":[0,0,0],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.31,0.33,0.29],"drawdown_eligible":null},{"code":"FAL","name":"Fall Creek","min_flow_met":[0.942,0.998,0.998],"may15_below_rule_ft":[17.9,10.4,10.1],"summer_shortfall_ft":[25.9,20.6,19],"over_full_days":[6,7,0],"drawdown_days_held":[168,179,173],"release_changes_per_day":[0.31,0.32,0.28],"drawdown_eligible":345},{"code":"COT","name":"Cottage Grove","min_flow_met":[0.874,0.999,1],"may15_below_rule_ft":[3.5,3.8,3.2],"summer_shortfall_ft":[8.5,9.3,8],"over_full_days":[1,8,1],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.15,0.14,0.15],"drawdown_eligible":null},{"code":"DOR","name":"Dorena","min_flow_met":[0.929,1,1],"may15_below_rule_ft":[4,3.6,3],"summer_shortfall_ft":[10.7,14.1,12.1],"over_full_days":[20,28,2],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.38,0.38,0.34],"drawdown_eligible":null},{"code":"CGR","name":"Cougar","min_flow_met":[0.67,0.667,0.662],"may15_below_rule_ft":[79.7,66.8,83.1],"summer_shortfall_ft":[86.1,90,97],"over_full_days":[2,0,0],"drawdown_days_held":[340,363,363],"release_changes_per_day":[0.27,0.32,0.25],"drawdown_eligible":402},{"code":"BLU","name":"Blue River","min_flow_met":[0.991,1,1],"may15_below_rule_ft":[8.8,9.6,9.2],"summer_shortfall_ft":[36.7,9,9],"over_full_days":[2,5,0],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.29,0.3,0.21],"drawdown_eligible":null},{"code":"FRN","name":"Fern Ridge","min_flow_met":[0.883,1,1],"may15_below_rule_ft":[1,1.4,1.4],"summer_shortfall_ft":[2.2,5.8,5.5],"over_full_days":[0,3,0],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.24,0.3,0.26],"drawdown_eligible":null},{"code":"GPR","name":"Green Peter","min_flow_met":[1,1,1],"may15_below_rule_ft":[12.7,10,9.4],"summer_shortfall_ft":[40.3,44.9,46.8],"over_full_days":[22,10,2],"drawdown_days_held":[170,240,248],"release_changes_per_day":[2.37,0.5,0.41],"drawdown_eligible":293},{"code":"FOS","name":"Foster","min_flow_met":[0.606,0.838,0.883],"may15_below_rule_ft":[10.2,3.8,3.9],"summer_shortfall_ft":[1.5,1.3,2.7],"over_full_days":[3,16,0],"drawdown_days_held":[110,96,100],"release_changes_per_day":[0.6,0.48,0.32],"drawdown_eligible":110},{"code":"DET","name":"Detroit","min_flow_met":[1,1,1],"may15_below_rule_ft":[10.3,8.6,7.9],"summer_shortfall_ft":[20.1,22.3,21.6],"over_full_days":[9,9,3],"drawdown_days_held":[0,19,19],"release_changes_per_day":[3.33,0.58,0.33],"drawdown_eligible":19},{"code":"BCL","name":"Big Cliff","min_flow_met":[0.705,0.776,0.8],"may15_below_rule_ft":[0.1,4.8,2.5],"summer_shortfall_ft":[0.2,6.7,1.8],"over_full_days":[0,0,0],"drawdown_days_held":[null,null,null],"release_changes_per_day":[0.34,0.5,0.28],"drawdown_eligible":null}],"mainstem":{"albany":[0.854,0.925,0.923],"salem":[0.981,0.989,0.991]},"flood":[{"id":"jasper","name":"Jasper (Middle Fork)","action":[7,18,23,5],"minor":[4,15,13,1]},{"id":"goshen","name":"Goshen (Coast Fork)","action":[8,17,19,8],"minor":[6,9,11,5]},{"id":"vida","name":"Vida (McKenzie)","action":[3,4,7,3],"minor":[0,0,0,0]},{"id":"harrisburg","name":"Harrisburg (Willamette)","action":[65,82,82,23],"minor":[4,5,8,3]},{"id":"albany","name":"Albany (Willamette)","action":[9,19,22,5],"minor":[3,5,7,3]},{"id":"mehama","name":"Mehama (N. Santiam)","action":[25,50,57,25],"minor":[2,2,2,2]},{"id":"jefferson","name":"Jefferson (Santiam)","action":[16,31,34,11],"minor":[5,6,9,6]},{"id":"salem","name":"Salem (Willamette)","action":[44,68,68,16],"minor":[0,0,3,0]}],"floodTotals":{"action":[177,289,312,96],"minor":[24,42,53,20]},"ops":{"window":"2023-2026","reversals":[[0.168,5.476],[0,0.98]],"offHours":[[0.101,0.33],[0,0.195]],"shortHold":[[0.086,0.238],[0,0.125]]},"daily":{"years":"2015–2026","tolFt":2,"withinBand":{"usace":0.406,"engine_operable":0.429},"minMet":{"usace":0.848,"engine_operable":0.929},"rows":221812,"perDam":[{"code":"HCR","usace":0.118,"engine":0.521},{"code":"LOP","usace":0.131,"engine":0.266},{"code":"DEX","usace":1,"engine":0.852},{"code":"FAL","usace":0.14,"engine":0.227},{"code":"COT","usace":0.431,"engine":0.294},{"code":"DOR","usace":0.34,"engine":0.227},{"code":"CGR","usace":0.465,"engine":0.539},{"code":"BLU","usace":0.17,"engine":0.422},{"code":"FRN","usace":0.659,"engine":0.466},{"code":"GPR","usace":0.127,"engine":0.145},{"code":"FOS","usace":0.562,"engine":0.708},{"code":"DET","usace":0.137,"engine":0.154},{"code":"BCL","usace":0.996,"engine":0.761}]},"fc":[{"lead":6,"ours":0.29,"persistence":0.38,"perfect":0.11,"oursStorm":0.43,"persistenceStorm":0.59},{"lead":24,"ours":0.38,"persistence":0.74,"perfect":0.4,"oursStorm":1.33,"persistenceStorm":1.97},{"lead":72,"ours":1.22,"persistence":2.01,"perfect":1.44,"oursStorm":4.16,"persistenceStorm":5.87},{"lead":120,"ours":2.27,"persistence":3.15,"perfect":2.83,"oursStorm":7.16,"persistenceStorm":9.11}],"fcWindow":"2025-11-26 to 2026-11-25","alerts":{"window":"2025-11-26 to 2026-11-25","hours":36,"alerts":97,"confirmed":69,"crossings":131,"warned":58,"medianLeadH":25}}</script>
+<script>
+(function () {
+  var S = JSON.parse(document.getElementById('demo-data').textContent || '{}');
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pct(v, d) { return v == null ? '—' : (v * 100).toFixed(d == null ? 1 : d) + ' %'; }
+  function num(v, d) { return v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
+  if (!S.dams) { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px">No data: run node scripts/demo-export.js</p>'); return; }
+  $('gen').textContent = 'Generated ' + S.generated + ' from the project\u2019s backtest files.';
+
+  // Paired bars: rows [{label, a (USACE), b (schedule), h (hindsight, optional)}]; better 'higher' | 'lower'.
+  function paired(el, rows, o) {
+    var max = o.max || Math.max.apply(null, rows.map(function (r) { return Math.max(r.a || 0, r.b || 0); })) || 1;
+    var fmt = o.fmt, html = '<div class="chart">';
+    rows.forEach(function (r) {
+      if (r.a == null && r.b == null) return;
+      var w = function (v) { return v == null ? 0 : Math.max(0.5, 72 * v / max); };
+      var better = r.a == null || r.b == null || r.a === r.b ? '' : (o.better === 'higher') === (r.b > r.a) ? 'win' : 'lose';
+      var mark = better === 'win' ? '<span class="win" aria-label="schedule better">▲</span>' : better === 'lose' ? '<span class="lose" aria-label="USACE better">▼</span>' : '';
+      var tipA = esc(r.label) + ' · USACE recorded: ' + fmt(r.a), tipB = esc(r.label) + ' · Schedule (simulated): ' + fmt(r.b) + (r.h != null ? ' · with perfect forecast: ' + fmt(r.h) : '');
+      html += '<div class="row"><div class="lab">' + esc(r.label) + ' ' + mark + '</div><div class="bars">' +
+        '<div class="bar us" data-tip="' + tipA + '"><i style="width:' + w(r.a) + '%"></i>' + fmt(r.a) + '</div>' +
+        '<div class="bar eng" data-tip="' + tipB + '"><i style="width:' + w(r.b) + '%"></i>' + fmt(r.b) + (r.h != null ? ' <span class="x">(perfect forecast ' + fmt(r.h) + ')</span>' : '') + '</div></div></div>';
+    });
+    html += '</div>';
+    // table view
+    html += '<details><summary>Table</summary><table><tr><th>' + esc(o.what || '') + '</th><th>USACE</th><th>Schedule</th>' + (rows.some(function (r) { return r.h != null; }) ? '<th>Perfect forecast</th>' : '') + '</tr>' +
+      rows.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td>' + fmt(r.a) + '</td><td>' + fmt(r.b) + '</td>' + (r.h != null ? '<td>' + fmt(r.h) + '</td>' : '') + '</tr>'; }).join('') + '</table></details>';
+    el.innerHTML = html;
+  }
+  var D = S.dams, byDam = function (k, filt) { return D.filter(filt || function (d) { return d[k] && (d[k][0] != null || d[k][1] != null); }).map(function (d) { return { label: d.name, a: d[k][0], b: d[k][1] }; }); };
+
+  // Tiles
+  var T = [], fc24 = (S.fc || []).filter(function (x) { return x.lead === 24; })[0], al = S.alerts, dl = S.daily;
+  if (dl) T.push({ k: 'BiOp minimum flow met, all dams, daily', v: pct(dl.minMet.engine_operable), d: 'USACE recorded ' + pct(dl.minMet.usace), up: true });
+  T.push({ k: 'Albany mainstem minimum met', v: pct(S.mainstem.albany[1]), d: 'USACE recorded ' + pct(S.mainstem.albany[0]), up: true });
+  if (fc24) T.push({ k: 'Pool forecast error, 24 h ahead', v: num(fc24.ours, 2) + ' <small>ft</small>', d: 'Assume-no-change ' + num(fc24.persistence, 2) + ' ft (' + Math.round(100 * (1 - fc24.ours / fc24.persistence)) + ' % less error)', up: true });
+  if (al) T.push({ k: 'Pool crossings warned ≥ 6 h ahead', v: Math.round(100 * al.warned / al.crossings) + ' %', d: al.warned + ' of ' + al.crossings + ', median ' + al.medianLeadH + ' h ahead; ' + Math.round(100 * (1 - al.confirmed / al.alerts)) + ' % false alarms', up: true });
+  T.push({ k: 'Flood action-flow days, 12 years', v: num(S.floodTotals.action[1]), d: 'USACE recorded ' + num(S.floodTotals.action[0]) + ' · worse without a river forecast', up: false, con: true });
+  $('tiles').innerHTML = T.map(function (t) { return '<div class="tile' + (t.con ? ' con' : '') + '"><div class="k">' + t.k + '</div><div class="v">' + t.v + '</div><div class="d"><span class="badge ' + (t.up ? 'up">▲ Schedule better' : 'down">▼ USACE better') + '</span><br>' + t.d + '</div></div>'; }).join('');
+
+  paired($('c-min'), byDam('min_flow_met', function (d) { return d.min_flow_met[0] != null; }), { better: 'higher', max: 1, fmt: function (v) { return pct(v); }, what: 'Dam' });
+  paired($('c-may'), byDam('may15_below_rule_ft', function (d) { return d.may15_below_rule_ft[0] > 0.5; }), { better: 'lower', fmt: function (v) { return v == null ? '—' : num(v, 1) + ' ft'; }, what: 'Dam' });
+  paired($('c-dd'), D.filter(function (d) { return d.drawdown_eligible > 10; }).map(function (d) { return { label: d.name + ' (' + d.drawdown_eligible + ')', a: d.drawdown_days_held[0], b: d.drawdown_days_held[1] }; }), { better: 'higher', fmt: function (v) { return num(v); }, what: 'Dam (eligible days)' });
+  paired($('c-main'), [{ label: 'Albany', a: S.mainstem.albany[0], b: S.mainstem.albany[1] }, { label: 'Salem', a: S.mainstem.salem[0], b: S.mainstem.salem[1] }], { better: 'higher', max: 1, fmt: function (v) { return pct(v); }, what: 'Gauge' });
+  if (S.ops) {
+    $('ops-win').textContent = 'dams releasing to the river, ' + S.ops.window + ', range over dams';
+    var rg = function (r, f) { return r ? f(r[0]) + '–' + f(r[1]) : '—'; }, p0 = function (v) { return Math.round(v * 100) + ' %'; }, n1 = function (v) { return num(v, 1); };
+    $('c-ops').innerHTML = '<table><tr><th>Measure</th><th>USACE recorded</th><th>Schedule, operable</th></tr>' +
+      '<tr><td>Reversals within 24 h, per 30 days</td><td>' + rg(S.ops.reversals[0], n1) + '</td><td>' + rg(S.ops.reversals[1], n1) + '</td></tr>' +
+      '<tr><td>Changes starting outside 06:00–20:00</td><td>' + rg(S.ops.offHours[0], p0) + '</td><td>' + rg(S.ops.offHours[1], p0) + '</td></tr>' +
+      '<tr><td>Levels held under 8 hours</td><td>' + rg(S.ops.shortHold[0], p0) + '</td><td>' + rg(S.ops.shortHold[1], p0) + '</td></tr></table>';
+  }
+  paired($('c-flood'), S.flood.map(function (p) { return { label: p.name.replace(/ \(.*/, ''), a: p.action[0], b: p.action[1], h: p.action[3] }; }), { better: 'lower', fmt: function (v) { return num(v); }, what: 'Control point' });
+  paired($('c-full'), byDam('over_full_days', function (d) { return d.over_full_days[0] + d.over_full_days[1] > 2; }), { better: 'lower', fmt: function (v) { return num(v); }, what: 'Dam' });
+  paired($('c-sum'), byDam('summer_shortfall_ft', function (d) { return d.summer_shortfall_ft[1] > d.summer_shortfall_ft[0]; }), { better: 'lower', fmt: function (v) { return v == null ? '—' : num(v, 1) + ' ft'; }, what: 'Dam' });
+  if (dl) {
+    [].forEach.call(document.querySelectorAll('.tol'), function (e) { e.textContent = dl.tolFt; });
+    var rows = dl.perDam.map(function (x) { return { label: D.filter(function (d) { return d.code === x.code; })[0].name, a: x.usace, b: x.engine }; });
+    rows.push({ label: 'All dams', a: dl.withinBand.usace, b: dl.withinBand.engine_operable });
+    paired($('c-band'), rows, { better: 'higher', max: 1, fmt: function (v) { return pct(v, 0); }, what: 'Dam' });
+  }
+  if (S.fc) {
+    $('fc-win').textContent = S.fcWindow;
+    var mx = Math.max.apply(null, S.fc.map(function (x) { return x.persistence; }));
+    $('c-fc').innerHTML = '<div class="legend"><span><span class="sw us"></span>Assume no change</span><span><span class="sw eng"></span>Our forecast</span></div><div class="chart">' + S.fc.map(function (x) {
+      return '<div class="row"><div class="lab">' + x.lead + ' h ahead <span class="win">−' + Math.round(100 * (1 - x.ours / x.persistence)) + ' %</span></div><div class="bars">' +
+        '<div class="bar us" data-tip="' + x.lead + ' h · assume no change: ' + x.persistence + ' ft (storms ' + x.persistenceStorm + ' ft)"><i style="width:' + 72 * x.persistence / mx + '%"></i>' + num(x.persistence, 2) + ' ft</div>' +
+        '<div class="bar eng" data-tip="' + x.lead + ' h · our forecast: ' + x.ours + ' ft (storms ' + x.oursStorm + ' ft)"><i style="width:' + 72 * x.ours / mx + '%"></i>' + num(x.ours, 2) + ' ft <span class="x">(storms ' + num(x.oursStorm, 1) + ' vs ' + num(x.persistenceStorm, 1) + ')</span></div></div></div>';
+    }).join('') + '</div><details><summary>Table</summary><table><tr><th>Lead</th><th>Assume no change</th><th>Ours</th><th>Ours, rain that fell (hindsight)</th><th>Storms: no change / ours</th></tr>' +
+      S.fc.map(function (x) { return '<tr><td>' + x.lead + ' h</td><td>' + x.persistence + '</td><td>' + x.ours + '</td><td>' + x.perfect + '</td><td>' + x.persistenceStorm + ' / ' + x.oursStorm + '</td></tr>'; }).join('') + '</table></details>';
+  }
+  if (al) {
+    $('al-win').textContent = al.window + ', ' + al.hours + '-h window';
+    $('c-al').innerHTML = '<table><tr><th>Measure</th><th>Value</th></tr>' +
+      '<tr><td>Target crossings in the record (held ≥ 12 h)</td><td>' + al.crossings + '</td></tr>' +
+      '<tr><td>Warned at least 6 h before</td><td>' + al.warned + ' (' + Math.round(100 * al.warned / al.crossings) + ' %)</td></tr>' +
+      '<tr><td>Median warning lead</td><td>' + al.medianLeadH + ' h</td></tr>' +
+      '<tr><td>Alerts sent</td><td>' + al.alerts + '</td></tr>' +
+      '<tr><td>False alarms</td><td class="lose">' + (al.alerts - al.confirmed) + ' (' + Math.round(100 * (1 - al.confirmed / al.alerts)) + ' %)</td></tr></table>' +
+      '<p class="note">More than half of the crossings got no warning (many at Foster, whose pool moves fast).</p>';
+  }
+  if (S.trendForecast !== 'upcoming') $('trend').textContent = S.trendForecast;
+
+  // Hover layer
+  var tip = $('tip');
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+    var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+  });
+})();
+</script>
+</body>
+</html>

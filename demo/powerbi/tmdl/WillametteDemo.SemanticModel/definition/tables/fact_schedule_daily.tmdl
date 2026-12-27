@@ -1,0 +1,77 @@
+table fact_schedule_daily
+
+	measure 'Min Flow Days' =
+			CALCULATE ( COUNTROWS ( fact_schedule_daily ), fact_schedule_daily[min_applies] = 1 )
+		formatString: #,0
+		displayFolder: Minimum flows
+
+	measure '% Min Flow Met' =
+			DIVIDE ( CALCULATE ( COUNTROWS ( fact_schedule_daily ), fact_schedule_daily[min_met] = 1 ), [Min Flow Days] )
+		formatString: 0.0%
+		displayFolder: Minimum flows
+
+	measure '% Min Flow Met (USACE)' =
+			CALCULATE ( [% Min Flow Met], dim_source[source_id] = "usace" )
+		formatString: 0.0%
+		displayFolder: Minimum flows
+
+	measure '% Min Flow Met (Schedule)' =
+			CALCULATE ( [% Min Flow Met], dim_source[source_id] = "engine_operable" )
+		formatString: 0.0%
+		displayFolder: Minimum flows
+
+	measure 'Min Flow Shortfall (acre-ft)' =
+			SUM ( fact_schedule_daily[shortfall_cfs] ) * 1.9835
+		formatString: #,0
+		displayFolder: Minimum flows
+
+	column date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		sourceColumn: date
+		summarizeBy: none
+
+	column location_id
+		dataType: string
+		sourceColumn: location_id
+		summarizeBy: none
+
+	column source_id
+		dataType: string
+		sourceColumn: source_id
+		summarizeBy: none
+
+	column release_cfs
+		dataType: double
+		sourceColumn: release_cfs
+		summarizeBy: sum
+
+	column min_flow_cfs
+		dataType: double
+		sourceColumn: min_flow_cfs
+		summarizeBy: sum
+
+	column min_applies
+		dataType: int64
+		sourceColumn: min_applies
+		summarizeBy: none
+
+	column min_met
+		dataType: int64
+		sourceColumn: min_met
+		summarizeBy: none
+
+	column shortfall_cfs
+		dataType: double
+		sourceColumn: shortfall_cfs
+		summarizeBy: sum
+
+	partition fact_schedule_daily = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvFolder & "fact_schedule_daily.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Promoted, {{"date", type date}, {"location_id", type text}, {"source_id", type text}, {"release_cfs", type number}, {"min_flow_cfs", type number}, {"min_applies", Int64.Type}, {"min_met", Int64.Type}, {"shortfall_cfs", type number}}, "en-US")
+				in
+				    Typed
