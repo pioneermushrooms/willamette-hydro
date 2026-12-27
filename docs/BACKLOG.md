@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Compare controls (`claude/ui-compare-controls`): Fit window always on; Shared cfs dropped; NWRFC inflow always on, faint, tagged at its end (owner to confirm from the previews).
 - Compare vs tgt colour (`claude/ui-compare-tgt`): amber at > 2 ft above / > 10 ft below (as the board), reason on hover; trend card too.
 - Tools page tidy (`claude/ui-tools-tidy`): pill-group picker, one summary card, Storage / Releases · gates / Downstream groups, every card folded to a one-line header with its key result (open state remembered).
 - Calculator net row (`claude/ui-calc-net`): [ your reading ] ± net = total under the main equation.

@@ -4201,8 +4201,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(pk && pk.q === 21000 && pk.lv === 1 && pk.h === 10.2 && peak({ t: [now - DAY], flow: [5] }, 5) === null &&
     /return d && d\.points \? d\.points\[site\] \|\| null : null;/.test(app) && />Peak 5 d</.test(html) && /function cpSpark\(pt, pk\)/.test(app) && /extra: cpSpark\(cpFor\(k\), pk\)/.test(app) &&
     /NWRFC forecast <span class="st-at">issued /.test(app) && /NWRFC 7 d mean/.test(app) && /Drawn as the continuation of the observed inflow/.test(lay) &&
-    /data-cp-fcin/.test(cmp) && /function fcInflow\(code, obs, now, b\)/.test(cmp) && /q\.fi === '1'/.test(cmp) && /class="cp-fcin"/.test(cmp),
-    'forecast mockups: River gauges "Peak 5 d" (NWS control-point forecast, tinted by the level it reaches) and a tooltip hydrograph; Trend Recorder NWRFC inflow dashed from the last observed inflow with its issue time and 7-day mean; Compare "NWRFC inflow" overlay');
+    !/data-cp-fcin/.test(cmp) && /function fcInflow\(code, obs, now, b\)/.test(cmp) && /o\.fcIn = true;/.test(cmp) && /class="cp-fcin"/.test(cmp) && />NWRFC<\/text>/.test(cmp),
+    'forecast mockups: River gauges "Peak 5 d" (NWS control-point forecast, tinted by the level it reaches) and a tooltip hydrograph; Trend Recorder NWRFC inflow dashed from the last observed inflow with its issue time and 7-day mean; Compare: the NWRFC inflow continuation always on, faint, tagged "NWRFC" at the join');
 }
 
 // ---- Merge hygiene: no conflict markers in tracked text files; each script loaded once ----
@@ -4359,9 +4359,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   }
   {
     const o1 = C._readOpts('#/compare?s=LOP&r=7d&sc=fit&cfs=1&fit=0&k=1', '{"range":"24h","fit":true}'), o2 = C._readOpts('#/compare?s=LOP', '{"range":"24h","scale":"fit","fit":false}'), o3 = C._readOpts('#/compare?r=9y&sc=x', null);
-    check(o1.range === '7d' && o1.scale === 'fit' && o1.flowShared && !o1.fit && o1.kiosk && o2.range === '24h' && o2.scale === 'fit' && !o2.fit && !o2.kiosk && o3.range === '3d' && o3.scale === 'fit' && o3.fit &&
-      /'&r=' \+ st\.range \+ '&sc=' \+ st\.scale/.test(src) && /root\.sessionStorage/.test(src),
-      'compare: range, scale, shared cfs, fit and kiosk come from the URL first (each window bookmarkable), then this tab, then localStorage; bad values fall back');
+    check(o1.range === '7d' && o1.scale === 'fit' && !o1.flowShared && o1.fit && o1.fcIn && o1.kiosk && o2.range === '24h' && o2.scale === 'fit' && o2.fit && !o2.kiosk && o3.range === '3d' && o3.scale === 'fit' && o3.fit &&
+      /'&r=' \+ st\.range \+ '&sc=' \+ st\.scale \+ \(st\.kiosk \? '&k=1' : ''\);/.test(src) && !/data-cp-flow|data-cp-fit|Shared cfs|Fit window/.test(src) && /root\.sessionStorage/.test(src),
+      'compare: range, scale and kiosk come from the URL first (old cfs= / fit=0 / fi= links still open: always fitted, own flow scales, NWRFC on) (each window bookmarkable), then this tab, then localStorage; bad values fall back');
     const L = C._fitLayout;
     const one = L([1], 1850, 750), wide = L([1, 1], 1850, 770), tall = L([1, 1], 900, 1500), four = L([2, 2], 1850, 760), six = L([3, 3], 1850, 760), many = L([9, 4, 7], 1850, 760);
     check(one && one.cols === 1 && one.rows === 1 && one.ph > 700 && wide && wide.cols === 2 && wide.rows === 1 && tall && tall.cols === 1 && tall.rows === 2 &&
@@ -4390,8 +4390,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
       'compare fit: text and margins scale with the panel, 1 to 1.6');
     const css2 = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
     check(/body\.cp-kiosk \.site-header, body\.cp-kiosk \.topbar, body\.cp-kiosk \.site-footer, body\.cp-kiosk \.cp-bar \{ display: none; \}/.test(css2) && /body\.cp-fit main \{ max-width: none;/.test(css2) &&
-      /\.cp-ax \{ font: calc\(9px \* var\(--k, 1\)\)/.test(css2) && /data-cp-kiosk/.test(src) && /F11 also works/.test(src) && /requestFullscreen/.test(src) && /'fullscreenchange'/.test(src) && /data-cp-fit/.test(src),
-      'compare: "Fit window" toggle; ⛶ kiosk hides the page header, nav and controls and asks for full screen (Esc or ⛶ brings them back); text sizes follow the panel');
+      /\.cp-ax \{ font: calc\(9px \* var\(--k, 1\)\)/.test(css2) && /data-cp-kiosk/.test(src) && /F11 also works/.test(src) && /requestFullscreen/.test(src) && /'fullscreenchange'/.test(src) && !/data-cp-fit/.test(src),
+      'compare: charts always fit the window (no toggle); ⛶ kiosk hides the page header, nav and controls and asks for full screen (Esc or ⛶ brings them back); text sizes follow the panel');
   }
   const s1 = C._scale([768.3, 768.5], [819.6], 1), s2 = C._scale([355.2, 355.25], [353.5], 1);
   check(s1.hi - s1.lo < 1.3 && !s1.inRef && s2.inRef && s2.lo < 353.5, 'compare: panel scale as the trend chart — data first (1 ft minimum), the rule curve only within 3× the data span');
