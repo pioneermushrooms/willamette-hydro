@@ -4893,6 +4893,22 @@ console.log('trend forecast');
   }
 }
 
+// ---- Trend line (js/trendfc.js): trend card pool + inflow strip, Compare dam panels ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const tfp = new Function('esc', app.slice(app.indexOf('  function tfPath(f, x, y, tag) {'), app.indexOf('  // Legend text from the model\'s basis')) + 'return tfPath;')((x) => x);
+  const svg = tfp({ t: [0, 1, 2], v: [10, 12, 14], lo: [10, 11, 12], hi: [10, 13, 16] }, (t) => t * 10, (v) => 100 - v, 'trend');
+  check(/<path class="tf-band" d="M0\.0 90\.0L10\.0 87\.0L20\.0 84\.0L20\.0 88\.0L10\.0 89\.0L0\.0 90\.0Z"\/><path class="tf-line" d="M0\.0 90\.0L10\.0 88\.0L20\.0 86\.0"\/><text class="tf-tag" x="23\.0" y="89\.0">trend<\/text>/.test(svg) &&
+    idx.indexOf('js/trendfc.js') > idx.indexOf('js/poolfc.js') && idx.indexOf('js/trendfc.js') < idx.indexOf('js/app.js') &&
+    /H\.basinDir\(\) \+ 'trendfc\/params\.json/.test(app) && /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\)\)/.test(app) && /H\.trendfc\.pool\(inp\.rating, el\.v, f\.release, f\)/.test(app) && /o\.t\[j\] > now - DAY/.test(app) &&
+    /tf: res && fz && !long \? trendFor\(e, projData\(e\)\) : null/.test(app) && /if \(M\.tf && M\.tf\.pool && M\.tf\.pool\.t\.length > 1\) s \+= tfPath\(M\.tf\.pool, x, y, 'trend'\);/.test(app) &&
+    /label: 'Trend inflow', t: M\.tf\.t, v: M\.tf\.v, lo: M\.tf\.lo, hi: M\.tf\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
+    /'Trend: recent rise \+ rain fallen, to \+' \+ M\.tf\.horizon \+ ' h; ' \+ TF_TIP/.test(app) && /TF_TIP = 'rain \+ slope model, tested 2023–26'/.test(app) && /trendForecast: function \(id\)/.test(app) &&
+    /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? H\.trend\.trendForecast\(site\.e\.id\) : null/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
+    /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
+    'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

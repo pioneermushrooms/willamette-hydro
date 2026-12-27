@@ -1147,3 +1147,13 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 - **NWRFC inflow:** always on, button removed. Recommended because it is the one forward look at inflow, costs no space and is drawn faintly. It is the dashed continuation of the inflow line with a tiny "NWRFC" at its end; the issue time and mean are in its hover title. Not on 30 d.
 
 ![Shared cfs: off / on](compare-shared-cfs-off-on.png) ![NWRFC inflow: off / on / branch](compare-nwrfc-off-on-after.png)
+
+## Trend line (claude/ui-trend-line)
+- **What it is:** js/trendfc.js's short-range trend: where the inflow goes over the next 12–24 h from its recent slope and the rain already fallen.
+- **Trend card:** the matching pool line on the main chart, holding the same release as the pool forecast (24-h mean outflow), and the trend inflow on the inflow / outflow strip.
+- **Compare:** the trend inflow on each modelled dam's flow strip.
+- **Style:** one muted lilac short-dashed line with a faint p10–p90 band and a tiny "trend" tag at its end. It stops at each dam's tested horizon. Legend "trend, to +N h", with "rain + slope model, tested 2023–26" on hover.
+- **Where:** none at Fall Creek, Detroit or Green Peter (and the unmodelled re-regulating dams), nor when the inflow is stale.
+- **Preview data:** real anchors from the data branch (glance.json at 06:15 UTC Dec 27: pools, inflow, outflow; observed 6-h inflow and rain blocks; the latest logged rain forecast; real storage ratings; the real NWRFC inflow forecast; the fitted params). Only the hourly inflow between the 6-h blocks is interpolated. The live APIs are blocked from the build sandbox. The jump to ~3,200 cfs at "now" in the outflow strips is the preview's mocked USGS gauge, not real.
+
+![Lookout Point](trend-line-lookout-point.png) ![Cougar, Dorena, Blue River](trend-line-cgr-dor-blu.png) ![Compare](trend-line-compare.png) ![Detroit: none](trend-line-detroit-none.png)
