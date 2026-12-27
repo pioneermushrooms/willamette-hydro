@@ -4901,6 +4901,9 @@ console.log('trend forecast');
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
   const beta = FT.ridge([[1, 2], [2, 1], [3, 4], [4, 3], [5, 6]], [5, 4, 11, 10, 17], 1e-9);
   check(Math.abs(beta[0] - 0) < 1e-6 && Math.abs(beta[1] - 1) < 1e-6 && Math.abs(beta[2] - 2) < 1e-6, 'trend forecast: the fit\'s ridge regression recovers y = x1 + 2 x2');
+  const sbt = fs.readFileSync(path.join(__dirname, 'scripts', 'schedule-backtest.js'), 'utf8'), ssc = fs.readFileSync(path.join(__dirname, 'scripts', 'schedule-scorecard.js'), 'utf8');
+  check(/opts\.fcHist === 'trend' && !EN\.FEEDS\[c\]\) fcH = trendSeries\(c, t0, x\.inflow\)/.test(sbt) && /if \(l\.coefTrain\) \{ l\.coef = l\.coefTrain;/.test(sbt) && /trendop: \{ fcHist: 'trend', operable: true \}, persop: \{ operable: true \}/.test(ssc),
+    'trend forecast: the schedule replay can run on the simulated trend forecast (fitted on 2014–2022 only), with a no-forecast run beside it');
   const pf = path.join(__dirname, 'data', 'trendfc', 'params.json');
   if (fs.existsSync(pf)) {
     const P = JSON.parse(fs.readFileSync(pf, 'utf8')), codes = Object.keys(P.projects);

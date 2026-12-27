@@ -8,7 +8,8 @@
  * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped), the rain forecast for the next
  * L h, and for the dams below another (TF.UP) the upstream release's recent and coming change (the release that came
  * stands in for the issued schedule; scored like the rain forecast, fullNoFc holds it). Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
- * live parameters). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
+ * live parameters; coefTrain / limTrain keep the fit on the years before the split, for replays that must not see the
+ * scored years). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
  * without the forecast rain, and the NWRFC forecast as issued (data/inflowfc-archive, Nov 2026 on).
  * Rising limb = at t0 rain ≥ 0.25 in over 12 h and the 3-h mean inflow rising faster than 3 h before (known at t0).
  * Per dam: the smoothing window W (3, 6, 12 h) and the feature set (full, or rain-only where the trajectory terms
@@ -148,7 +149,8 @@ function main() {
       // live parameters: refit on all years
       const X = tr.X.concat(te.map((s) => s.x.v)), y = tr.y.concat(wins(te.map((s) => s.truth - s.x.q0)));
       const cs = ridge(X.map((r) => pick(r, SETS[set])), y, lambda), coef = [cs[0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? cs[k + 1] : 0; }));
-      pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
+      const ct = [fit[set][0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? fit[set][k + 1] : 0; }));   // fitted on the years before SPLIT only (replays of those years)
+      pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), coefTrain: ct.map((v) => +v.toPrecision(5)), limTrain: lim.map((v) => +v.toFixed(3)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
         band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)],
         ratio: [+pct(rat, 0.1).toFixed(3), +pct(rat, 0.9).toFixed(3)], ratioStorm: [+pct(ratS, 0.1).toFixed(3), +pct(ratS, 0.9).toFixed(3)], floor: +pct(fall, 0.02).toFixed(3) };
     });
