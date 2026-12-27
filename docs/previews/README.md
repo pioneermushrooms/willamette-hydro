@@ -1169,7 +1169,7 @@ The previews use a mock endpoint for the conversation and the rate-limit state.
 
 ![real rises: observed, what happened, the drawn trend, the model alone](trend-anchor-real-rises.png) ![live state](trend-anchor-live.png) ![Compare](trend-anchor-compare.png)
 
-With data's fixes (`claude/data-trend-fixes` + params from `data-claude-data-trend-fixes`, not merged), same five rises and a live
+With data's fixes (`claude/data-trend-fixes` @ 98ddd31 + params from `data-claude-data-trend-fixes` @ a2b92ef, not merged), same five rises and a live
 board where LOP inflow jumped 1,500 cfs in the last 2 h. The band no longer drops to 0 (DOR) and scales with the line; the
 newest partial hour now counts (model start 4,244 instead of 3,744 cfs). LOP Feb 25 still levels off: HCR was releasing
 stored water, which the model cannot see.
