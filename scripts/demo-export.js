@@ -83,6 +83,7 @@ const SOURCES = [
   ['nwps', 'NWS river forecast (NWPS)', 'external', 'External forecast (verification)', 'National Water Prediction Service river-flow forecast at the control points, archived by this project.'],
   ['openmeteo', 'Weather-model rain (Open-Meteo)', 'external', 'External forecast (verification)', 'Median of six weather models, basin rain.'],
   ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · not yet live', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
+  ['fc_trendfc_sched', 'Trend forecast with our issued schedule upstream', 'forecast', 'Validated prototype · not yet live', "Re-regulating dams (Dexter, Big Cliff, Foster): the trend model with the upstream dam's release taken from our issued schedule. The schedule is our suggestion, not USACE's plan."],
   ['fc_trendfc_perfect', 'Trend forecast with the rain that fell', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same model given the rain that actually fell in the coming hours (a perfect rain forecast).'],
   ['alert_poolfc', 'Pool-forecast alert', 'alert', 'Prototype · hindcast', 'Phone alert when the pool forecast crosses the governing target within 36 h (band confidence).']
 ];
@@ -214,11 +215,12 @@ function forecastRows() {
   // wet season; 3-h mean inflow; only the dams and leads where it is switched on (lead <= horizon).
   if (has('trendfc/params.json')) {
     const T = readJ('trendfc/params.json'), win = 'test ' + T.split.slice(0, 4) + '–' + T.period[1].slice(0, 4) + ', wet season';
+    const REREG = { DEX: 1, BCL: 1, FOS: 1 };   // fed by an upstream dam: full = with our schedule upstream, fullNoFc = upstream release held
     Object.keys(T.projects).forEach((c) => { const p = T.projects[c];
       Object.keys(p.score || {}).forEach((l) => { if (+l > (p.horizon || 0)) return; const sc = p.score[l];
         [['all', sc.all], ['rising limb', sc.rising]].forEach(([cond, x]) => { if (!x) return;
-          [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
-        const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
+          [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], [REREG[c] ? 'fc_trendfc_sched' : 'fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
+        const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], [REREG[c] ? 'fc_trendfc_sched' : 'fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
   }
   // Inflow the schedule replay planned with (data/schedule/trend-replay.json): next-72-h mean, 7 dams (HCR LOP CGR BLU FRN COT DOR).
   if (has('schedule/trend-replay.json')) {
