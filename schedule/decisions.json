@@ -1,6 +1,6 @@
 {
  "note": "Decision log of the live schedule (scripts/schedule-decisions.js): per issue / revision and project, what drove the release decision (inflow assumed and its source, rain forecast) and, once 72 h have passed, how the assumed inflow compared with what came and the release that would have ended at the planned pool with it (mass balance, not a re-plan). Rolling 120 days.",
- "updated": "2026-12-27T20:04:11.577Z",
+ "updated": "2026-12-28T08:05:30.039Z",
  "entries": [
   {
    "id": "2026-12-24:issue:HCR:1798099200000",
@@ -624,6 +624,446 @@
     "cycle": null,
     "mean72": 1209,
     "vol72af": 7194
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:HCR:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "HCR",
+   "name": "Hills Creek",
+   "decision": {
+    "Q0": 1182,
+    "release24": 1300,
+    "change24": 118,
+    "release72": 1287,
+    "target": 1448,
+    "targetWhy": "rule curve",
+    "pool": 1449.1,
+    "reasons": []
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 1255,
+    "vol72af": 7468
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.556Z",
+    "cycle": 1798416000000,
+    "next72in": 0.77
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:LOP:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "LOP",
+   "name": "Lookout Point",
+   "decision": {
+    "Q0": 1200,
+    "release24": 1200,
+    "change24": 0,
+    "release72": 1200,
+    "target": 825,
+    "targetWhy": "rule curve",
+    "pool": 814.4,
+    "reasons": [
+     "Ends 0.4 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "rain outlook (inflow model)",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 2765,
+    "vol72af": 16453
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.555Z",
+    "cycle": 1798416000000,
+    "next72in": 0.84
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:DEX:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "DEX",
+   "name": "Dexter",
+   "decision": {
+    "Q0": 1203,
+    "release24": 1200,
+    "change24": -3,
+    "release72": 1203,
+    "target": 693.9,
+    "targetWhy": "power pool 690–695 ft (re-regulating)",
+    "pool": 693.9,
+    "reasons": [
+     "Held at yesterday’s planned 1,216 cfs (today’s plan 1,214 cfs is within 122 cfs; recent changes are still taking effect).",
+     "Ends 0.5 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "Lookout Point’s schedule + 0 cfs local",
+    "nwrfcIssued": null,
+    "cycle": null,
+    "mean72": 1200,
+    "vol72af": 7140
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:FAL:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "FAL",
+   "name": "Fall Creek",
+   "decision": {
+    "Q0": 816,
+    "release24": 750,
+    "change24": -66,
+    "release72": 757,
+    "target": 728,
+    "targetWhy": "rule curve",
+    "pool": 729,
+    "reasons": [
+     "Ends 0.4 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 788,
+    "vol72af": 4689
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.560Z",
+    "cycle": 1798416000000,
+    "next72in": 0.76
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:COT:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "COT",
+   "name": "Cottage Grove",
+   "decision": {
+    "Q0": 773,
+    "release24": 770,
+    "change24": -3,
+    "release72": 773,
+    "target": 750,
+    "targetWhy": "rule curve",
+    "pool": 753.1,
+    "reasons": [
+     "Ends 0.5 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 730,
+    "vol72af": 4344
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.544Z",
+    "cycle": 1798416000000,
+    "next72in": 1.25
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:DOR:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "DOR",
+   "name": "Dorena",
+   "decision": {
+    "Q0": 1430,
+    "release24": 1430,
+    "change24": 0,
+    "release72": 1430,
+    "target": 770.5,
+    "targetWhy": "rule curve",
+    "pool": 775.4,
+    "reasons": [
+     "Ends 2.7 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 1256,
+    "vol72af": 7474
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.676Z",
+    "cycle": 1798416000000,
+    "next72in": 0.92
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:CGR:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "CGR",
+   "name": "Cougar",
+   "decision": {
+    "Q0": 717,
+    "release24": 850,
+    "change24": 133,
+    "release72": 835,
+    "target": 1532,
+    "targetWhy": "rule curve",
+    "pool": 1532.1,
+    "reasons": [
+     "Ends 0.4 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 877,
+    "vol72af": 5219
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.696Z",
+    "cycle": 1798416000000,
+    "next72in": 0.48
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:BLU:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "BLU",
+   "name": "Blue River",
+   "decision": {
+    "Q0": 802,
+    "release24": 700,
+    "change24": -102,
+    "release72": 711,
+    "target": 1180,
+    "targetWhy": "rule curve",
+    "pool": 1182.4,
+    "reasons": [
+     "Ends 0.9 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 716,
+    "vol72af": 4260
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.707Z",
+    "cycle": 1798416000000,
+    "next72in": 0.55
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:FRN:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "FRN",
+   "name": "Fern Ridge",
+   "decision": {
+    "Q0": 1406,
+    "release24": 1200,
+    "change24": -206,
+    "release72": 1251,
+    "target": 353,
+    "targetWhy": "rule curve",
+    "pool": 354.4,
+    "reasons": [
+     "Ends 0.6 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:28:00.000Z",
+    "cycle": 1798414080000,
+    "mean72": 1098,
+    "vol72af": 6534
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.704Z",
+    "cycle": 1798416000000,
+    "next72in": 1.75
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:GPR:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "GPR",
+   "name": "Green Peter",
+   "decision": {
+    "Q0": 50,
+    "release24": 50,
+    "change24": 0,
+    "release72": 50,
+    "target": 922,
+    "targetWhy": "rule curve",
+    "pool": 882.1,
+    "reasons": [
+     "Held at yesterday’s planned 50 cfs (today’s plan 50 cfs is within 100 cfs; recent changes are still taking effect).",
+     "Ends 22.4 ft below target: already at the minimum release (50 cfs), inflow too low to fill."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:29:00.000Z",
+    "cycle": 1798414140000,
+    "mean72": 2163,
+    "vol72af": 12871
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.725Z",
+    "cycle": 1798416000000,
+    "next72in": 1.2
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:FOS:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "FOS",
+   "name": "Foster",
+   "decision": {
+    "Q0": 1765,
+    "release24": 2300,
+    "change24": 535,
+    "release72": 2238,
+    "target": 613,
+    "targetWhy": "rule curve",
+    "pool": 616.4,
+    "reasons": [
+     "Ends 0.4 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "Green Peter’s schedule + 2,032 cfs local",
+    "nwrfcIssued": "2026-12-27T23:29:00.000Z",
+    "cycle": 1798414140000,
+    "mean72": 2082,
+    "vol72af": 12389
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:DET:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "DET",
+   "name": "Detroit",
+   "decision": {
+    "Q0": 2200,
+    "release24": 2200,
+    "change24": 0,
+    "release72": 2312,
+    "target": 1450,
+    "targetWhy": "rule curve",
+    "pool": 1450.5,
+    "reasons": [
+     "Ends 0.4 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-27T23:29:00.000Z",
+    "cycle": 1798414140000,
+    "mean72": 2558,
+    "vol72af": 15221
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2026-12-28T08:05:29.728Z",
+    "cycle": 1798416000000,
+    "next72in": 1.04
+   },
+   "score": null
+  },
+  {
+   "id": "2026-12-28:issue:BCL:1798444800000",
+   "kind": "issue",
+   "date": "2026-12-28",
+   "at": "2026-12-28T08:03:10.163Z",
+   "t0": 1798444800000,
+   "code": "BCL",
+   "name": "Big Cliff",
+   "decision": {
+    "Q0": 3650,
+    "release24": 2700,
+    "change24": -950,
+    "release72": 2807,
+    "target": 1200.7,
+    "targetWhy": "power pool 1182–1206 ft (re-regulating)",
+    "pool": 1200.7,
+    "reasons": [
+     "Ends 5.9 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "Detroit’s schedule + 330 cfs local",
+    "nwrfcIssued": null,
+    "cycle": null,
+    "mean72": 2642,
+    "vol72af": 15721
    },
    "rain": null,
    "score": null
