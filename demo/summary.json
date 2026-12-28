@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-27",
+ "generated": "2026-12-28",
  "trendForecast": "validated prototype, live on the site since 2026-12-27",
  "dams": [
   {
@@ -647,6 +647,50 @@
    ]
   ]
  },
+ "fc": [
+  {
+   "lead": 6,
+   "ours": 0.29,
+   "persistence": 0.38,
+   "perfect": 0.11,
+   "oursStorm": 0.43,
+   "persistenceStorm": 0.59
+  },
+  {
+   "lead": 24,
+   "ours": 0.38,
+   "persistence": 0.74,
+   "perfect": 0.4,
+   "oursStorm": 1.33,
+   "persistenceStorm": 1.97
+  },
+  {
+   "lead": 72,
+   "ours": 1.22,
+   "persistence": 2.01,
+   "perfect": 1.44,
+   "oursStorm": 4.16,
+   "persistenceStorm": 5.87
+  },
+  {
+   "lead": 120,
+   "ours": 2.27,
+   "persistence": 3.15,
+   "perfect": 2.83,
+   "oursStorm": 7.16,
+   "persistenceStorm": 9.11
+  }
+ ],
+ "fcWindow": "2025-11-26 to 2026-11-25",
+ "alerts": {
+  "window": "2025-11-26 to 2026-11-25",
+  "hours": 36,
+  "alerts": 97,
+  "confirmed": 69,
+  "crossings": 131,
+  "warned": 58,
+  "medianLeadH": 25
+ },
  "daily": {
   "years": "2015–2026",
   "tolFt": 2,
@@ -726,50 +770,6 @@
     "engine": 0.761
    }
   ]
- },
- "fc": [
-  {
-   "lead": 6,
-   "ours": 0.29,
-   "persistence": 0.38,
-   "perfect": 0.11,
-   "oursStorm": 0.43,
-   "persistenceStorm": 0.59
-  },
-  {
-   "lead": 24,
-   "ours": 0.38,
-   "persistence": 0.74,
-   "perfect": 0.4,
-   "oursStorm": 1.33,
-   "persistenceStorm": 1.97
-  },
-  {
-   "lead": 72,
-   "ours": 1.22,
-   "persistence": 2.01,
-   "perfect": 1.44,
-   "oursStorm": 4.16,
-   "persistenceStorm": 5.87
-  },
-  {
-   "lead": 120,
-   "ours": 2.27,
-   "persistence": 3.15,
-   "perfect": 2.83,
-   "oursStorm": 7.16,
-   "persistenceStorm": 9.11
-  }
- ],
- "fcWindow": "2025-11-26 to 2026-11-25",
- "alerts": {
-  "window": "2025-11-26 to 2026-11-25",
-  "hours": 36,
-  "alerts": 97,
-  "confirmed": 69,
-  "crossings": 131,
-  "warned": 58,
-  "medianLeadH": 25
  },
  "features": [
   {
@@ -1053,13 +1053,13 @@
     {
      "feature_id": "F03",
      "metric": "Live: pool ended within band of the issued plan",
-     "value": 0.821,
+     "value": 0.8,
      "baseline": null,
      "baseline_label": null,
      "unit": "share of dam-days",
      "better": "higher",
      "kind": "live",
-     "period": "2026-11-19 to 2026-12-25",
+     "period": "2026-11-21 to 2026-12-27",
      "evidence": "data/schedule/scores.json",
      "note": "386 graded dam-days; short record."
     }
@@ -1240,26 +1240,26 @@
     {
      "feature_id": "F07",
      "metric": "NWRFC inflow forecast error, 24 h ahead",
-     "value": 0.324,
+     "value": 0.315,
      "baseline": null,
      "baseline_label": null,
      "unit": "mean abs. % error",
      "better": "lower",
      "kind": "live verification",
-     "period": "2026-11-26 to 2026-12-26",
+     "period": "2026-11-27 to 2026-12-27",
      "evidence": "data/fcst-log/verify.json",
      "note": "External forecast, verified by this project. One month."
     },
     {
      "feature_id": "F07",
      "metric": "NWS river forecast error at control points, 24 h ahead",
-     "value": 0.195,
+     "value": 0.189,
      "baseline": null,
      "baseline_label": null,
      "unit": "mean abs. % error",
      "better": "lower",
      "kind": "live verification",
-     "period": "2026-11-26 to 2026-12-26",
+     "period": "2026-11-27 to 2026-12-27",
      "evidence": "data/fcst-log/verify.json",
      "note": "External forecast, verified by this project. One month."
     }
@@ -1436,13 +1436,13 @@
     {
      "feature_id": "F13",
      "metric": "Water year 2027 basin index (% of normal)",
-     "value": 70,
+     "value": 74,
      "baseline": 100,
      "baseline_label": "normal (WY1991–2020)",
      "unit": "% of normal",
      "better": "context",
      "kind": "live",
-     "period": "as of 2026-12-26",
+     "period": "as of 2026-12-27",
      "evidence": "data/wetdry/latest.json",
      "note": "Verdict: dry."
     }

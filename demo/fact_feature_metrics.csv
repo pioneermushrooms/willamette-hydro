@@ -18,7 +18,7 @@ F03,"Pool within 2 ft of governing target, daily",0.429,0.406,USACE recorded,sha
 F03,Albany mainstem minimum met,0.925,0.854,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
 F03,"Days at or above NWS action flow, 8 control points",289,177,USACE recorded,days,lower,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,"WORSE than USACE: no river forecast in the schedule. Perfect forecast: 96 (hindsight, not achievable)."
 F03,Deep-drawdown days held (Oct–Jan),1143,1043,USACE recorded,days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
-F03,Live: pool ended within band of the issued plan,0.821,,,share of dam-days,higher,live,2026-11-19 to 2026-12-25,data/schedule/scores.json,386 graded dam-days; short record.
+F03,Live: pool ended within band of the issued plan,0.8,,,share of dam-days,higher,live,2026-11-21 to 2026-12-27,data/schedule/scores.json,386 graded dam-days; short record.
 F04,Hours flagged above the published ramp limit in the record (2025),242,,,hours,context,record,2025,data/scorecards/2025.json,"Across 10 dams. Hours to look at with operators, not violations: USACE may have had reasons."
 F04,Lookout Point minimum met: schedule vs record,1,0.826,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
 F04,Foster minimum met: schedule vs record,0.838,0.606,USACE recorded,share of days,higher,backtest (simulated),WY2015–2026,data/schedule/scorecard-operable.json,
@@ -29,8 +29,8 @@ F05,"Wet-season inflow error, next 72 h",307,499,persistence (last 24 h),cfs (MA
 F06,Heavy-rain days (≥ 1 in) called 1 day ahead,0.76,,,share,higher,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,110 of 144 basin-days; 75 false alarms.
 F06,Heavy-rain days (≥ 1 in) called 2 days ahead,0.63,,,share,higher,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,90 of 144 basin-days; 48 false alarms.
 F06,"Daily basin rain error, 1 day ahead",0.07,,,in (MAE),lower,hindcast,2025-11-15 to 2026-12-03,data/weather/verify.json,"Against ERA5 reanalysis, not rain gauges."
-F07,"NWRFC inflow forecast error, 24 h ahead",0.324,,,mean abs. % error,lower,live verification,2026-11-26 to 2026-12-26,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
-F07,"NWS river forecast error at control points, 24 h ahead",0.195,,,mean abs. % error,lower,live verification,2026-11-26 to 2026-12-26,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
+F07,"NWRFC inflow forecast error, 24 h ahead",0.315,,,mean abs. % error,lower,live verification,2026-11-27 to 2026-12-27,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
+F07,"NWS river forecast error at control points, 24 h ahead",0.189,,,mean abs. % error,lower,live verification,2026-11-27 to 2026-12-27,data/fcst-log/verify.json,"External forecast, verified by this project. One month."
 F08,Albany flow error 24 h after a release change,408,860,persistence,cfs (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,
 F08,"Flow error 24 h ahead, mean of 12 gauges",334,559,persistence,cfs (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,
 F08,"Travel-time error, Dexter → Jasper",0.25,,,hours (MAE),lower,held-out validation,from 2025-12-01,data/routing/validation.json,Observed travel 1.7 h.
@@ -39,7 +39,7 @@ F09,"Hours of negative computed inflow, worst dam (FRN)",0.299,,,share of hours,
 F10,"Published ratings, levels and rule curves saved for offline use",117,,,tables,context,count,current,data/ref/,
 F11,Years of per-dam scorecards,12,,,years,context,count,current,data/scorecards/index.json,
 F12,Dams comparable side by side,13,,,dams,context,count,current,js/views/compare.js,No outcome metric.
-F13,Water year 2027 basin index (% of normal),70,100,normal (WY1991–2020),% of normal,context,live,as of 2026-12-26,data/wetdry/latest.json,Verdict: dry.
+F13,Water year 2027 basin index (% of normal),74,100,normal (WY1991–2020),% of normal,context,live,as of 2026-12-27,data/wetdry/latest.json,Verdict: dry.
 F14,Years of daily Willamette Falls counts on the site,27,,,years,context,count,current,data/fish/wff-YYYY.json,Annual totals go back further (data/fish/wf-annual.json).
 F15,Read-only tools the assistant can call,12,,,tools,context,count,current,mcp/tools.js,Same tools as the MCP server. No outcome metric.
 F16,Published data contracts (JSON Schema),6,,,contracts,context,count,current,api/v0/schemas,Checked by the test suite on every push.
