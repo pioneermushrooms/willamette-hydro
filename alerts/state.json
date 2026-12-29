@@ -1,7 +1,7 @@
 {
  "brief": {
-  "day": "2026-12-28",
-  "at": 1798466439220
+  "day": "2026-12-29",
+  "at": 1798553474808
  },
  "diverge:DOR": {
   "active": false,
@@ -56,6 +56,11 @@
   "at": 1798290034987,
   "level": "alert",
   "kind": "wind"
+ },
+ "feed:cwms": {
+  "down": true,
+  "since": 1798527600000,
+  "at": 1798553474808
  },
  "gage:BLU": {
   "inflow": {
