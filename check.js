@@ -4903,12 +4903,16 @@ OFFLINE_ASYNC.push((async () => {
   const st = hh.status();
   check(e0 === 'timeout' && msgs[0] === 'timeout' && msgs.slice(1).every((m) => /not responding/.test(m)) && calls === 2 && st.down && st.fails === 2 && !H.http.status().down,
     'cwms outage: a stalled body times out; after 2 timeouts the CWMS breaker fails every further request at once (2 network calls for 4 requests) — got ' + e0 + ' / ' + msgs.join(', ') + ' / calls ' + calls);
-  const t0 = Date.UTC(2026, 11, 29, 15), d1 = AL.cwmsFeed(undefined, true, t0, t0 - 6 * 3600e3, 'S'), d2 = AL.cwmsFeed(d1.state, true, t0 + 9e5, null, 'S'), d3 = AL.cwmsFeed(d2.state, false, t0 + 3 * 3600e3, null, 'S'), d4 = AL.cwmsFeed(d3.state, false, t0 + 4 * 3600e3, null, 'S');
-  check(d1.msg && d1.msg.title === 'USACE data · feed down' && /^USACE data feed down since 01:00 PT\nRiver gauges \(USGS\) still live/.test(d1.msg.message) && !d2.msg && d2.state.since === t0 - 6 * 3600e3 &&
-    d3.msg && d3.msg.title === 'USACE data · back' && /Down 9 h/.test(d3.msg.message) && !d4.msg && AL.cwmsFeed(undefined, false, t0).msg === null,
-    'cwms outage: one phone note when USACE CWMS stops answering (since its newest reading), none while it stays down, one when it is back — got ' + (d1.msg && d1.msg.message) + ' / ' + (d3.msg && d3.msg.message));
+  const t0 = Date.UTC(2026, 11, 29, 15), Q = 9e5, d1 = AL.cwmsFeed(undefined, true, t0, t0 - 8 * 3600e3, 'S'), d2 = AL.cwmsFeed(d1.state, true, t0 + Q, t0 + Q - 1800e3, 'S');
+  const u1 = AL.cwmsFeed(d2.state, false, t0 + 2 * Q, null, 'S'), f1 = AL.cwmsFeed(u1.state, true, t0 + 3 * Q, t0 + 2 * Q, 'S');   // one good run between hangs: still the same outage
+  const u2 = AL.cwmsFeed(f1.state, false, t0 + 4 * Q, null, 'S'), u3 = AL.cwmsFeed(u2.state, false, t0 + 5 * Q, null, 'S'), u4 = AL.cwmsFeed(u3.state, false, t0 + 6 * Q, null, 'S');
+  const r1 = AL.cwmsFeed(u4.state, true, t0 + 7 * Q, t0 + 6 * Q, 'S'), late = AL.cwmsFeed(u4.state, true, t0 + 8 * 3600e3, t0 + 7 * 3600e3, 'S');
+  check(d1.msg && d1.msg.title === 'USACE data · feed down' && /^USACE data feed down since 23:00 PT\nRiver gauges \(USGS\) still live/.test(d1.msg.message) && !d2.msg && d2.state.since === t0 - 8 * 3600e3 &&
+    !u1.msg && u1.state.down && !f1.msg && f1.state.since === t0 - 8 * 3600e3 && !u2.msg && u3.msg && u3.msg.title === 'USACE data · back' && /Down 9\.3 h/.test(u3.msg.message) && !u4.msg &&
+    !r1.msg && r1.state.down && r1.state.since === t0 - 8 * 3600e3 && late.msg && late.state.since === t0 + 7 * 3600e3 && AL.cwmsFeed(undefined, false, t0).msg === null,
+    'cwms outage: one note when USACE stops answering, with since = its newest reading kept for the whole outage; "back" only after 2 good runs; a failure again within 6 h resumes the same outage (no new note) — got ' + JSON.stringify([d1.msg && d1.msg.message, u3.msg && u3.msg.message]));
   const asrc = fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8'), V = require('./js/schema.js'), gs = JSON.parse(fs.readFileSync(path.join(__dirname, 'api', 'v0', 'schemas', 'glance.schema.json'), 'utf8'));
-  check(/r\.msgs = r\.msgs\.filter\(\(m\) => m\.key !== 'gap' && m\.key !== 'gapback'\)/.test(asrc) && /H\.LAKE_GAGE\[p\.code\]/.test(asrc) && /g\.feeds = \{ usace:/.test(asrc) &&
+  check(/r\.msgs = r\.msgs\.filter\(\(m\) => m\.key !== 'gap' && m\.key !== 'gapback'\)/.test(asrc) && /H\.LAKE_GAGE\[p\.code\]/.test(asrc) && /g\.feeds = \{ usace: \{ ok: !fst\.down/.test(asrc) && /d\.outflowT \|\| ''/.test(asrc) &&
     V.validate(gs.properties.feeds, { usace: { ok: false, since: '2026-12-29T07:15:00Z', pools: 'usgs lake gages' } }).length === 0,
     'cwms outage: the alerts run holds the per-dam gap alerts, takes pools from the USGS lake gages and reports feeds.usace in glance.json (schema)');
 })());
