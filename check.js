@@ -3724,6 +3724,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Salem 10,300 cfs · min 6,500', 'Albany 4,840 cfs, BELOW min 5,000', 'Alerts', 'Heavy rain LT, McK', 'HCR gage suspect', 'No inflow: DOR', 'Albany fcst below min', 'BLU net −112', 'GPR pool fcst below tgt', 'DET release 2,242 → 1,380', 'CGR surge 1,618 → 2,227'];
   check(m.title === 'Willamette · brief Thu, Dec 10' && L.length === want.length && L.every((l, i) => (want[i] === 'RAIN' ? /^McK 0\.\d \/ 1\.\d$/.test(l) : l === want[i]) && l.length <= 40) && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
     'brief: a short header per section and one item per line (≤ 40 characters) — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
+  const mOut = B.build(Object.assign({}, d, { out: {} }), cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea });
+  check(mOut.message.split('\n')[0] === 'Releases: no USACE data' && L[0] === 'Releases overnight',
+    'brief: with no USACE release data at all (feed down) it says so, not "no big changes" — got ' + mOut.message.split('\n')[0]);
 }
 
 // ---- Small-pool inflow (js/inflowsmooth.js, scripts/inflow-smooth-eval.js) ----
