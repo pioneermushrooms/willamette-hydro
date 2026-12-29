@@ -26,6 +26,7 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'data', 'schedule');
 const H = require('../js/data.js');
+H.ref = require('../js/ref.js');   // CWMS down or slow: ratings, levels and rule curves from the copies bundled in data/ref (2026-12-29: every project failed with 'No elevation–storage table')
 H.ratings = require('../js/ratings.js');
 H.levels = require('../js/cwms-levels.js');
 H.layers = require('../js/layers.js');
@@ -106,7 +107,8 @@ function dayFromIssue(issue, s) {
  * with none in force keeps the error with pool / target null and no changes (the v0 contract holds either way).
  */
 function cwmsDown(snap) { const c = snap && snap.sources && snap.sources.cwms; return !c || c.ok === 0; }
-function staleWhy(snap, since) { return cwmsDown(snap) ? 'USACE data unavailable since ' + since : 'inputs incomplete'; }
+// all: every project failed (no live readings anywhere) — reported as the outage too.
+function staleWhy(snap, since, err, all) { return cwmsDown(snap) || all ? 'USACE data unavailable since ' + since : 'inputs incomplete' + (err ? ': ' + err : ''); }
 // The release plan of project p (planned from srcT0, or its own t0) from t0 on, as a day-file project; null if it has ended.
 function carry(p, srcT0, t0, why, from) {
   const q = issuedFrom(p, t0, srcT0);
@@ -132,10 +134,11 @@ function lastPlan(code, date) {
 }
 // Fill the projects of a day schedule s that have no plan (see above). -> { s, stale: [codes] }
 function fillGaps(s, iss, snap, date, since) {
-  const why = staleWhy(snap, since), stale = [], byCode = {};
+  const all = s.projects.every((p) => p.error), stale = [], byCode = {};
   if (iss) iss.schedule.projects.forEach((p) => { if (!p.error) byCode[p.code] = p; });
   const projects = s.projects.map((p) => {
     if (!p.error) return p;
+    const why = staleWhy(snap, since, p.error, all);
     let c = byCode[p.code] ? carry(byCode[p.code], iss.schedule.t0, s.t0, why, 'the issue of ' + iss.date) : null;
     if (!c) { const lp = lastPlan(p.code, date); if (lp) c = carry(lp.p, lp.t0, s.t0, why, 'the schedule of ' + lp.date); }
     stale.push(p.code);
@@ -235,14 +238,14 @@ async function issue(stdout) {
   const bad = s.projects.filter((p) => p.error).map((p) => p.code);
   // USACE down / inputs incomplete: keep the issue in force while it covers tomorrow (today's file carries it forward).
   if (bad.length && old && old.cover && old.cover.to >= t0 + DAY && (cwmsDown(snap) || bad.length * 2 >= s.projects.length)) {
-    console.log('issue postponed (' + staleWhy(snap, 'now') + '; no plan for ' + bad.join(', ') + '): the issue of ' + old.date + ' stays in force');
+    console.log('issue postponed (' + staleWhy(snap, 'now', null, bad.length === s.projects.length) + '; no plan for ' + bad.join(', ') + '): the issue of ' + old.date + ' stays in force');
     return day(stdout, true, { snap, inp });
   }
   // Otherwise projects without a plan keep the previous issue's releases (flagged stale).
   let staleInfo = null;
   if (bad.length) {
     const since = staleSince(date, now), f = fillGaps(s, old, snap, date, since);
-    s = f.s; staleInfo = { since, why: staleWhy(snap, since), codes: f.stale };
+    s = f.s; staleInfo = { since, why: staleWhy(snap, since, null, f.stale.length === s.projects.length), codes: f.stale };
   }
   const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
     changesByDay: changesByDay(s), sources: sources(snap, inp), stale: staleInfo };
@@ -265,8 +268,9 @@ async function day(stdout, keepIssue, pre) {
   inp.t0 = t0; inp.holdProfile = hp;
   let s = dayFromIssue(iss, H.scheduleEngine.build(inp)), staleInfo = null;
   if (s.projects.some((p) => p.error)) {
-    const since = staleSince(date, now), f = fillGaps(s, iss, snap, date, since);
-    s = f.s; staleInfo = { since, why: staleWhy(snap, since), codes: f.stale };
+    const since = staleSince(date, now), errs = Array.from(new Set(s.projects.filter((p) => p.error).map((p) => p.error))), f = fillGaps(s, iss, snap, date, since);
+    s = f.s; staleInfo = { since, why: staleWhy(snap, since, null, f.stale.length === s.projects.length), codes: f.stale };
+    console.log('no plan from live data for ' + f.stale.join(', ') + ': ' + errs.join(' | ') + ' (CWMS ' + sources(snap, inp).cwms + ')');
     if (f.stale.length === s.projects.length) {
       // Nothing planned from live data: today's file is the issue in force, unchanged, if one was already written.
       const cur = read(date);
@@ -282,7 +286,7 @@ async function check(stdout) {
   if (!doc) { console.log('no schedule issued for ' + date + '; nothing to check'); return; }
   const snap = await live();
   // USACE down: no check (nothing to compare with, and no revision from guesses); a later slot retries.
-  if (cwmsDown(snap)) { console.log('check skipped: USACE data unavailable'); return; }
+  if (cwmsDown(snap) || doc.schedule.projects.every((p) => p.stale)) { console.log('check skipped: USACE data unavailable'); return; }
   const liveBy = {};
   H.projects.forEach((p) => {
     const d = snap.projects[p.id] || {};

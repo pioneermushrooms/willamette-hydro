@@ -1778,6 +1778,9 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   check(!SC.enoughActuals(plan, g2) && SC.enoughActuals({ projects: plan.projects.slice(0, 2) }, g2) && !SC.enoughActuals({ projects: [h] }, { projects: {} }) &&
     SC.dropEmpty([{ date: 'a', src: 'live', projects: {} }, { date: 'b', src: 'live', projects: { HCR: {} } }, { date: 'c', src: 'backfill', projects: {} }]).map((d) => d.date).join() === 'b,c',
     'USACE outage: a day is graded only when at least half of its planned dams have actuals; days stored with no grade are dropped and graded again; stale dams are not graded');
+  const sjs = fs.readFileSync(path.join(__dirname, 'scripts/schedule.js'), 'utf8');
+  check(/\nH\.ref = require\('\.\.\/js\/ref\.js'\);/.test(sjs) && /cwmsDown\(snap\) \|\| doc\.schedule\.projects\.every\(\(p\) => p\.stale\)\) \{ console\.log\('check skipped/.test(sjs),
+    'USACE outage: the schedule job reads ratings / levels / rule curves from data/ref when CWMS fails (H.ref), and skips the noon check while USACE is down');
 }
 
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----

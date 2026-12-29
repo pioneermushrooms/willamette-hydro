@@ -235,6 +235,7 @@ function enoughActuals(s, g) {
 function dropEmpty(days) { return days.filter((d) => d.src !== 'live' || Object.keys(d.projects || {}).length > 0); }
 async function gradeLive(stdout) {
   const H = require('../js/data.js'), now = Date.now(), sc = readScores(), have = {};
+  H.ref = H.ref || require('../js/ref.js');   // ratings from data/ref when CWMS is down (model skill)
   dropEmpty(sc.days).forEach((d) => { have[d.date] = d; });
   const files = fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
   const todo = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))).filter((doc) => {
