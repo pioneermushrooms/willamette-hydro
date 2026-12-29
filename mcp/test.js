@@ -58,6 +58,13 @@ async function run(check) {
   const tg = await call('time_to_target', { project: 'LOP' });
   check(envelope(tg) && tg.target.kind === 'governing' && isNum(tg.target.nowFt), 'mcp time_to_target: defaults to the governing target and the reported flows');
 
+  // After a storm (inflow > 2 × typical): also the answer with the inflow receding — later than the held-flow one.
+  const ctxS = Object.assign({}, ctx, { dam: async (c, b) => Object.assign(await ctx.dam(c, b), { inflow: 9000, outflow: 1200, netTypical: 1500 }) });
+  const lopNow = await ctx.dam('LOP'), ts = await T.call('time_to_target', { project: 'LOP', target: String(Math.round(lopNow.pool) + 10) }, ctxS).catch((e) => ({ error: e.message }));
+  const tq = await T.call('time_to_target', { project: 'LOP', target: String(Math.round(lopNow.pool) + 10), inflow_cfs: 9000, outflow_cfs: 1200 }, ctxS).catch((e) => ({ error: e.message }));
+  check(ts && ts.crossing && ts.receding && ts.receding.crossing && ts.receding.crossing.hours > ts.crossing.hours && ts.receding.towardCfs === 1500 && /After the storm the inflow is falling/.test(ts.summary) && tq && tq.receding === null,
+    'mcp time_to_target: after a storm it also gives the answer with the inflow receding toward the typical value (later than held flows); not with a given inflow — got ' + (ts && ts.crossing ? ts.crossing.hours : ts && ts.error) + ' vs ' + (ts && ts.receding && ts.receding.crossing ? ts.receding.crossing.hours : '-'));
+
   // required_outflow: agrees with js/drawdown.js convert (Calculator 1).
   const ro = await call('required_outflow', { project: 'DET', target: String(Math.round(sd.pool) - 5), hours: 48, inflow_cfs: 2000 });
   const net = (rt.stor(sd.pool) - rt.stor(Math.round(sd.pool) - 5)) * 43560 / (48 * 3600);

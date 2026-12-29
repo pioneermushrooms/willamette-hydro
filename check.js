@@ -4856,6 +4856,19 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
 }
 
+// ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
+console.log('mass balance');
+{
+  const MB = require('./js/massbal.js'), HR = 3600e3, T0 = Date.UTC(2026, 11, 1), AFH = 3600 / 43560;
+  // pool rising by (reported net + 100 cfs) worth of storage, 1 ac-ft per 0.001 ft (linear rating)
+  const pool = { t: [], v: [] }, inQ = { t: [], v: [] }, outQ = { t: [], v: [] };
+  for (let h = 0; h <= 10 * 24; h++) { const t = T0 + h * HR; pool.t.push(t); pool.v.push(700 + 0.001 * (1100 * AFH) * h); inQ.t.push(t); inQ.v.push(2000); outQ.t.push(t); outQ.v.push(1000); }
+  const c = MB.calibrate({ pool, inflow: inQ, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  const noisy = MB.calibrate({ pool, inflow: { t: inQ.t, v: inQ.v.map((v, i) => v + (Math.floor(i / 24) % 2 ? 900 : -900)) }, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  check(c && c.rawOffsetCfs === 100 && c.offsetCfs === 100 && c.observedNetCfs === 1100 && c.reportedNetCfs === 1000 && MB.apply(1000, c) === 1100 && noisy && Math.abs(noisy.offsetCfs) < Math.abs(noisy.rawOffsetCfs) + 1 && noisy.shrink < 0.5,
+    'mass balance: the gap between the pool\'s storage change and the reported net (cfs), shrunk toward 0 when the days disagree — got ' + JSON.stringify(c) + ' / ' + JSON.stringify(noisy));
+}
+
 // ---- Trend inflow / pool forecast (js/trendfc.js, scripts/trendfc-fit.js -> data/trendfc/params.json) ----
 console.log('trend forecast');
 {
