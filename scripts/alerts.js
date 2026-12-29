@@ -506,19 +506,27 @@ async function gather(H, cfg, now) {
 }
 
 /*
- * USACE feed status for the phone: one note when CWMS stops answering (since = the newest USACE reading we had), one
- * when it is back. st0 = state['feed:cwms']. Returns { msg | null, state }. Pure (check.js).
+ * USACE feed status for the phone: one note when CWMS stops answering, one when it is back. st0 = state['feed:cwms'].
+ *   since = the newest USACE reading we had when it went down, kept until 'back' (never moves forward).
+ *   'back' only after BACK_RUNS healthy runs in a row (CWMS flapped on 2026-12-29: one good run at 15:45 UTC between
+ *   hangs); a failure again within RESUME_H of a 'back' resumes that outage (same since, no new note).
+ * Returns { msg | null, state }. Pure (check.js).
  */
+const BACK_RUNS = 2, RESUME_H = 6;
 function cwmsFeed(st0, down, now, since, site) {
   const st = st0 || {};
-  if (down && !st.down) {
+  if (down) {
+    if (st.down) return { msg: null, state: st.ok ? Object.assign({}, st, { ok: 0 }) : st };
+    if (st.wasSince && st.at && now - st.at < RESUME_H * HOUR) return { msg: null, state: { down: true, since: st.wasSince, at: now } };
     const s = since || now;
     return { msg: { key: 'feed:cwms', title: 'USACE data · feed down', message: F.body(['USACE data feed down since ' + F.time(s), 'River gauges (USGS) still live', 'Dam alerts paused until it returns', F.time(now)]), click: site || '', tags: ['warning'], priority: 3 },
       state: { down: true, since: s, at: now } };
   }
-  if (!down && st.down) {
+  if (st.down) {
+    const ok = (st.ok || 0) + 1;
+    if (ok < BACK_RUNS) return { msg: null, state: Object.assign({}, st, { ok: ok }) };
     return { msg: { key: 'feed:cwms', title: 'USACE data · back', message: F.body(['USACE data back', 'Down ' + F.dur(now - (st.since || st.at || now)), F.time(now)]), click: site || '', tags: ['white_check_mark'], priority: 2 },
-      state: { down: false, at: now } };
+      state: { down: false, at: now, wasSince: st.since || null } };
   }
   return { msg: null, state: st0 ? st : undefined };
 }
@@ -577,7 +585,8 @@ async function main() {
   // (their state kept, so no false 'data back'); one note when it returns.
   const cwDown = !fixture && (H.http.status().down || cnt(inputs.release) === 0);
   const prevG = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'glance.json'), 'utf8')); } catch (e) { return null; } })();
-  const lastUsace = prevG && prevG.dams ? Math.max.apply(null, prevG.dams.map((d) => Date.parse(d.outflowT || d.t || '') || 0)) || null : null;
+  // newest USACE reading in the last snapshot: release times only (pools may come from the USGS lake gages)
+  const lastUsace = prevG && prevG.dams ? Math.max.apply(null, prevG.dams.map((d) => Date.parse(d.outflowT || '') || 0)) || null : null;
   const fd = cwmsFeed(state['feed:cwms'], cwDown, now, (state['feed:cwms'] && state['feed:cwms'].since) || lastUsace, cfg.site);
   if (fd.state) r.state['feed:cwms'] = fd.state;
   if (cwDown) { r.msgs = r.msgs.filter((m) => m.key !== 'gap' && m.key !== 'gapback'); if (state.gap) r.state.gap = state.gap; else delete r.state.gap; if (state.gapback) r.state.gapback = state.gapback; }
@@ -634,7 +643,8 @@ async function main() {
       const g = G.build({ ratings, now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
         nws: await require('../js/hazards.js').load().then((h) => h.alerts || [], () => []),   // cached from the events bridge's load this run
         targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched, wetdry: rd(path.join(ROOT, 'data', 'wetdry', 'latest.json')) });
-      g.feeds = { usace: { ok: !cwDown, since: cwDown && r.state['feed:cwms'] ? new Date(r.state['feed:cwms'].since).toISOString() : null, pools: inputs.elevSrc && Object.keys(inputs.elevSrc).length ? 'usgs lake gages' : 'usace' } };
+      const fst = r.state['feed:cwms'] || {};
+      g.feeds = { usace: { ok: !fst.down, since: fst.down && fst.since ? new Date(fst.since).toISOString() : null, pools: inputs.elevSrc && Object.keys(inputs.elevSrc).length ? 'usgs lake gages' : 'usace' } };
       const out = JSON.stringify(g);
       console.log('glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));
       if (!dry && !G.same(g, prev)) fs.writeFileSync(GF, out + '\n');
