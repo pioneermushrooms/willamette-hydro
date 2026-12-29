@@ -79,7 +79,8 @@ function build(d, cfg, now, names, A) {
       const dd = Math.abs(z - a);
       if (dd >= e.cfs && dd >= e.pct * Math.abs(a)) ch.push(c + (e.meanHours > 1 ? ' mean ' : ' ') + fmt(a) + ' → ' + fmt(z) + ' cfs');
     });
-    if (ch.length) lines.push('Releases overnight', ...ch); else lines.push('Releases: no big changes');
+    const anyOut = ALL_DAMS.some((c) => d.out && d.out[c] && d.out[c].t && d.out[c].t.length);
+    if (ch.length) lines.push('Releases overnight', ...ch); else lines.push(anyOut ? 'Releases: no big changes' : 'Releases: no USACE data');   // feed down: say so, not "no changes"
   }
   if (has('pools')) {
     const off = [];

@@ -4,6 +4,7 @@
  * backtest (which otherwise has daily means only). Needs USGS (blocked in cloud sessions): run from GitHub Actions
  * (.github/workflows/usgs-hourly-history.yml).
  *   node scripts/usgs-hourly-history.js <year> [fromISO]   -> data/usgs-hourly/cp-<year>.json.gz
+ *   USGS_SITES=a,b USGS_PREFIX=up node …                    other gauges (e.g. above the reservoirs) -> up-<year>.json.gz
  * Shape (as data/routing/hourly.json.gz): { from, hours, note, sites: { site: { q: [cfs|null …], h: [ft|null …] } } }
  * slot k = hour [from + k h, + 1 h); hourly means of the instantaneous values; the year runs Jan 1 to Jan 1 Pacific
  * standard time (08:00Z), or to the current hour for the current year.
@@ -12,7 +13,8 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const HOUR = 3600e3, DAY = 864e5, DIR = path.join(__dirname, '..', 'data', 'usgs-hourly');
 // Jasper, Goshen, Vida, Harrisburg, Albany, Salem, Jefferson, Mehama.
-const SITES = ['14152000', '14157500', '14162500', '14166000', '14174000', '14191000', '14189000', '14183000'];
+const SITES = process.env.USGS_SITES ? process.env.USGS_SITES.split(',') : ['14152000', '14157500', '14162500', '14166000', '14174000', '14191000', '14189000', '14183000'];
+const PREFIX = process.env.USGS_PREFIX || 'cp';   // other site sets (USGS_SITES) write <prefix>-<year>.json.gz
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function yearSpan(year, fromISO, now) {
@@ -61,7 +63,7 @@ async function main() {
     ['q', 'h'].forEach((p) => console.log(year, site, p, out.sites[site][p].filter((v) => v != null).length + ' / ' + n + ' hours'));
   }
   fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(path.join(DIR, 'cp-' + year + '.json.gz'), zlib.gzipSync(JSON.stringify(out), { level: 9 }));
+  fs.writeFileSync(path.join(DIR, PREFIX + '-' + year + '.json.gz'), zlib.gzipSync(JSON.stringify(out), { level: 9 }));
   if (failed) console.log(failed + ' chunk(s) failed');
 }
 

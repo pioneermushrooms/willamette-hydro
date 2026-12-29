@@ -13,9 +13,10 @@ const X = require('./lib/hydro.js');
 const { createSource } = require('./lib/source.js');
 
 async function run(check) {
-  const glance = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'glance.json'), 'utf8'));
+  // live snapshot, or the pinned healthy one while USACE is down (test/glance-fixture.js): same assertions either way
+  const GF = require('../test/glance-fixture.js'), glance = GF.glance('data/glance.json');
   const now = Date.parse(glance.generated);
-  const ctx = T.createContext(createSource({ mode: 'local' }), { now: now });
+  const ctx = T.createContext(createSource({ mode: 'local', readLocal: GF.readLocal }), { now: now });
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
   const call = async (name, args) => { try { return await T.call(name, args, ctx); } catch (e) { return { error: e.message }; } };
   const envelope = (r) => r && !r.error && typeof r.summary === 'string' && r.summary.length > 10 && /not official/.test(r.provisional) && r.units && Array.isArray(r.sources) && r.asOf === new Date(now).toISOString();

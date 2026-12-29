@@ -16,15 +16,17 @@ import { openaiTools, checkArgs, compact, toolContext } from './src/tools.js';
 import { config } from './src/config.js';
 import { _resetDropped } from './src/llm.js';
 import srcMod from '../mcp/lib/source.js';
+import GF from '../test/glance-fixture.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'https://pioneermushrooms.github.io';
 
 export async function run(check) {
-  const glance = JSON.parse(fs.readFileSync(path.join(DIR, '..', 'data', 'glance.json'), 'utf8'));
+  // live snapshot, or the pinned healthy one while USACE is down (test/glance-fixture.js): same assertions either way
+  const glance = GF.glance('data/glance.json');
   const NOW = Date.parse(glance.generated);
   const env = { OPENAI_API_KEY: 'sk-test', SESSION_SECRET: 'test-secret-0123456789', TURNSTILE_SECRET: 'ts-secret', TURNSTILE_SITE_KEY: 'site-key' };
-  const ctx = toolContext({ source: srcMod.createSource({ mode: 'local' }), now: NOW });
+  const ctx = toolContext({ source: srcMod.createSource({ mode: 'local', readLocal: GF.readLocal }), now: NOW });
 
   // A scripted world: model replies come from `script` (one per model call); every outside request is recorded.
   function world(script, opts) {
