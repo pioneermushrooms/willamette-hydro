@@ -4989,7 +4989,7 @@ console.log('trend forecast');
   const a = mk([700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 1500, 1500], out)('LOP'), b = mk(null, out)('LOP');
   check(a && a.t[0] === NOW - 2 * HR && a.v[0] === 800 && a.v[1] === 850 && a.t[2] > NOW - HR && a.t[2] === T0 + 24 * HR && a.v[a.v.length - 1] === 1500 &&
     b && b.t.length === 2 && mk(null, out)('CGR') === null && mk(null, { t: [], v: [] })('LOP') === null &&
-    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \? \{ upstream: up \} : undefined\)/.test(app) &&
+    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \|\| gg \? \{ upstream: up \|\| undefined, gauge: gg \|\| undefined \} : undefined\)/.test(app) &&
     /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /<b>Trend line\.<\/b>.*suggested schedule, which is not the USACE plan/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
     'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line; the Docs page says the schedule ahead is this site\'s suggestion, not the USACE plan');
 }
@@ -5041,6 +5041,18 @@ console.log('power bi demo');
         'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
     }
   }
+}
+
+// ---- Trend line: Fall Creek's measured inflow gauge (USGS 14150800 Winberry Creek) in the USGS batch and to js/trendfc.js ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), dsrc = fs.readFileSync(path.join(__dirname, 'js', 'data.js'), 'utf8');
+  const D = require('./js/data.js'), fal = D.projects.filter((p) => p.code === 'FAL')[0];
+  const g = new Function(app.slice(app.indexOf('  function tfGauge(p, d) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfGauge;')();
+  const one = g({ inGages: ['a'] }, { inGages: { a: { t: [1, 2, 3], v: [10, null, 30] } } }), two = g({ inGages: ['a', 'b'] }, { inGages: { a: { t: [1, 2, 3], v: [10, 20, 30] }, b: { t: [2, 3], v: [5, 6] } } });
+  check(JSON.stringify(D.INFLOW_GAGES) === '{"FAL":["14150800"]}' && fal.inGages[0] === '14150800' && D.usgsSites().indexOf('14150800') >= 0 &&
+    JSON.stringify(one) === '{"t":[1,3],"v":[10,30]}' && JSON.stringify(two) === '{"t":[2,3],"v":[25,36]}' && g({}, {}) === null && g({ inGages: ['a'] }, { inGages: { a: null } }) === null &&
+    /snap\.projects\[p\.id\]\.inGages = p\.inGages\.reduce/.test(dsrc) && /if \(!p\.gage && !p\.lake && !p\.inGages\) return;/.test(app) && /bi\[g\] = H\.spliceSeries\(ai\[g\], bi\[g\], keepFrom\)/.test(app),
+    'trend line: Fall Creek\'s inflow gauge (USGS 14150800, Winberry Creek near Lowell) is fetched with the other USGS gauges, kept across refreshes, summed on shared readings and passed to js/trendfc.js as opts.gauge (FAL draws a trend only with it)');
 }
 
 // ---- Feed banner: USACE not responding (no forebay reading at all) vs USACE delayed ----
