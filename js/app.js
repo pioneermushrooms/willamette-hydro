@@ -306,12 +306,15 @@
       });
     });
     H.projects.forEach(function (p) {
-      if (!p.gage && !p.lake) return;
+      if (!p.gage && !p.lake && !p.inGages) return;
       var a = prev.projects[p.id] || {}, b = next.projects[p.id] || (next.projects[p.id] = {});
       ['gage', 'gageHt', 'gageTempC', 'lake'].forEach(function (k) {
         if (!next.sources.usgs.ok || b[k] == null) { if (a[k]) b[k] = a[k]; }
         else if (next.since) b[k] = H.spliceSeries(a[k], b[k], keepFrom);
       });
+      // inflow gauges above the pool (FAL: Winberry Creek), one series per site
+      if (p.inGages) { var ai = a.inGages || {}, bi = b.inGages || (b.inGages = {});
+        p.inGages.forEach(function (g) { if (!next.sources.usgs.ok || bi[g] == null) bi[g] = ai[g] || null; else if (next.since) bi[g] = H.spliceSeries(ai[g], bi[g], keepFrom); }); }
     });
     if (!next.sources.usgs.ok) next.stations = prev.stations;
     else if (next.since) H.stations.forEach(function (st) {
@@ -2905,15 +2908,29 @@
     if (sc && x && x.profile) for (i = 0; i < x.profile.length; i++) { var ti = sc.t0 + i * HOUR; if (ti > last && x.profile[i] != null) { t.push(ti); v.push(x.profile[i]); } }
     return { t: t, v: v };
   }
+  // The measured inflow gauges above the pool (data.js INFLOW_GAGES, FAL: Winberry Creek), summed on their shared
+  // readings: opts.gauge for js/trendfc.js, which scales it to the basin. Null without them.
+  function tfGauge(p, d) {
+    var gs = p.inGages, m = d && d.inGages, out = { t: [], v: [] }, i, k;
+    if (!gs || !gs.length || !m) return null;
+    var first = m[gs[0]];
+    if (!first || !first.t || !first.t.length) return null;
+    for (i = 0; i < first.t.length; i++) {
+      var t = first.t[i], sum = first.v[i];
+      for (k = 1; k < gs.length && sum != null; k++) { var s2 = m[gs[k]], j = s2 && s2.t ? s2.t.indexOf(t) : -1; sum = j >= 0 && s2.v[j] != null ? sum + s2.v[j] : null; }
+      if (sum != null) { out.t.push(t); out.v.push(sum); }
+    }
+    return out.t.length ? out : null;
+  }
   function trendFor(p, d) {
     var pr = tfParams(), inp = d && pfLoad(p.code), li = d && d.inflow && H.latest(d.inflow);
     if (!pr || !inp || !inp.rain || !li) return null;
-    var up = tfUpstream(p.code);
+    var up = tfUpstream(p.code), gg = tfGauge(p, d);
     if (!up && /^(DEX|BCL|FOS)$/.test(p.code)) return null;   // re-regulating pools: a line only with the release above
-    var key = p.code + '|' + li.t + '|' + inp.at + '|' + (up ? up.t.length + ':' + up.t[up.t.length - 1] : '');
+    var key = p.code + '|' + li.t + '|' + inp.at + '|' + (up ? up.t.length + ':' + up.t[up.t.length - 1] : '') + '|' + (gg ? gg.t[gg.t.length - 1] : '');
     if (TF.memo[key] !== undefined) return TF.memo[key];
     var f = null;
-    try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now(), up ? { upstream: up } : undefined); } catch (e) { f = null; }
+    try { f = H.trendfc.forecast(pr, p.code, d.inflow, inp.rain, Date.now(), up || gg ? { upstream: up || undefined, gauge: gg || undefined } : undefined); } catch (e) { f = null; }
     if (f) f = tfAnchor(f, li);   // from the latest inflow reading (the pool line follows from it, no kink at now)
     // the pool line holds the release the pool forecast holds: the mean outflow of the last 24 h (js/poolfc.js)
     if (f) { var el = H.latest(poolOf(d)), o = outOf(d), now = Date.now(), sum = 0, k = 0;
@@ -4187,6 +4204,7 @@
     trendForecast: function (id) { var p = byId[id]; return p && p.kind === 'reservoir' ? trendFor(p, projData(p)) : null; },
     trendAnchor: tfAnchor,
     trendUpstream: tfUpstream,
+    trendGauge: tfGauge,
     open: function (id, range) {
       if (!byId[id]) return;
       if (range) setRange(range);

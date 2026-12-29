@@ -187,6 +187,10 @@
     FOS: { site: '14187200', short: 'FOSO', name: 'South Santiam River nr Foster' }
   };
 
+  // Measured inflow gauges above a pool (discharge, 00060), for the trend line (js/trendfc.js GAUGES): Fall Creek has
+  // Winberry Creek near Lowell next to its lake gage.
+  var INFLOW_GAGES = { FAL: ['14150800'] };
+
   // Water temperature only (00010) where the dam has no below-dam discharge gage in BELOW_GAGE: Green Peter releases
   // into Foster, and its outlet gauge reports temperature (js/temptargets.js DAMS.GPR.gauge).
   var TEMP_GAGE = { GPR: { site: '14186200', short: 'GPRO', name: 'Middle Santiam blw Green Peter Dam' } };
@@ -206,6 +210,7 @@
     p.tempGage = o.tempGage || p.gage;
     p.tail = o.tail || null;
     p.lake = o.lake || null;
+    p.inGages = o.inGages || null;
     // Only series verified to return public data are listed.
     p.series = {
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
@@ -222,7 +227,7 @@
   }
   projects.forEach(function (p) {
     var c = p.code;
-    decorateProject(p, { gage: BELOW_GAGE[c], tempGage: TEMP_GAGE[c], tail: TAILWATER[c], lake: LAKE_GAGE[c] });
+    decorateProject(p, { gage: BELOW_GAGE[c], tempGage: TEMP_GAGE[c], tail: TAILWATER[c], lake: LAKE_GAGE[c], inGages: INFLOW_GAGES[c] });
   });
   function decorateStation(s) {
     s.kind = 'river';
@@ -517,6 +522,7 @@
     return sts.map(function (s) { return s.site; }).concat(prj.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
       .concat(prj.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
       .concat(prj.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }))
+      .concat(prj.reduce(function (a, p) { return a.concat(p.inGages || []); }, []))
       .reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, [])
       .concat(TEMP_SITES).reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, []);
   }
@@ -710,6 +716,7 @@
       // Below-dam gage discharge on each project (same request).
       projects.forEach(function (p) {
         if (p.lake && snap.projects[p.id]) snap.projects[p.id].lake = (parsed[p.lake] || {}).lake || null;   // USGS lake elevation
+        if (p.inGages && snap.projects[p.id]) snap.projects[p.id].inGages = p.inGages.reduce(function (o, g) { o[g] = (parsed[g] || {}).flow || null; return o; }, {});   // inflow gauges (cfs)
         if (p.tempGage && snap.projects[p.id]) snap.projects[p.id].gageTempC = (parsed[p.tempGage.site] || {}).tempC || null;   // water temperature (°C)
         if (!p.gage || !snap.projects[p.id]) return;
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
@@ -929,7 +936,7 @@
     basins: basins, basin: basin, registerBasin: registerBasin, decorateProject: decorateProject, usgsSites: usgsSites,
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
-    spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,
+    spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE, INFLOW_GAGES: INFLOW_GAGES,
     usgsFetch: usgsFetch, usgsState: usgsState, setUsgsSource: setUsgsSource, USGS_SOURCES: USGS_SOURCES, usgsApiUrl: apiUrl, usgsLegacyUrl: legacyUrl, usgsApiToLegacy: apiToLegacy, usgsCsvFeatures: csvFeatures,
     cwmsSeriesPage: cwmsSeriesPage,
     usgsSitePage: usgsSitePage,

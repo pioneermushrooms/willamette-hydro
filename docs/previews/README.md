@@ -1183,6 +1183,12 @@ last 72 h, then the issued schedule ahead. Dexter, Big Cliff and Foster get a tr
 
 ![Foster with the Green Peter release](trend-upstream-foster.png) ![Dexter: inflow trend only](trend-upstream-dexter.png)
 
+Fall Creek (`claude/data-trend-fal` @ 08bb9a9 + params `data-claude-data-trend-fal` @ 506fa4e, not merged): the site now
+fetches USGS 14150800 (Winberry Creek near Lowell) with the other gauges and passes it to the model, which needs it for
+FAL (12-h horizon). Mock data, time-shifted to now:
+
+![Fall Creek trend with the Winberry Creek gauge](trend-fall-creek.png)
+
 ## USACE not responding banner (claude/ui-cwms-down)
 
 When CWMS hangs or fails and no forebay reading arrives at all, the delayed banner (which ages the newest USACE
