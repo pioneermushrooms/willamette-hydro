@@ -1,9 +1,21 @@
 {
- "fetchedAt": "2026-12-29T10:43:23.204Z",
+ "fetchedAt": "2026-12-29T18:41:49.161Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 246,
+ "rowsParsed": 193,
  "errors": [],
  "items": [
+  {
+   "table": "Transmission Line Interruptions",
+   "name": "Delta-Oakway 115kV line",
+   "kv": 115,
+   "out": "2026-12-28T16:16:00.000Z",
+   "in": null,
+   "stillOut": true,
+   "type": "Plan",
+   "cause": "Maintenance",
+   "district": "EUG",
+   "id": "236607"
+  },
   {
    "table": "Customer Service Interruptions",
    "name": "Fairview: PacifiCorp (PACW) 115kV Feeder 1",
@@ -17,30 +29,6 @@
    "id": "236605"
   },
   {
-   "table": "Customer Service Interruptions",
-   "name": "Berrydale CLP: Central Linc PUD 115kV Feeder 1",
-   "kv": 115,
-   "out": "2026-12-21T03:26:00.000Z",
-   "in": "2026-12-22T00:57:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Weather",
-   "district": "EUG",
-   "id": "236486"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Wendson-Tahkenitch No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-21T03:26:00.000Z",
-   "in": "2026-12-22T00:57:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Weather",
-   "district": "EUG",
-   "id": "236487"
-  },
-  {
    "table": "Transmission Line Interruptions",
    "name": "Martin Creek-Drain No 1 115kV line",
    "kv": 115,
@@ -51,54 +39,6 @@
    "cause": "Unknown",
    "district": "EUG",
    "id": "236475"
-  },
-  {
-   "table": "Customer Service Interruptions",
-   "name": "Blue River: Lane Elec Coop 115kV Feeder 1",
-   "kv": 115,
-   "out": "2026-12-21T01:33:00.000Z",
-   "in": "2026-12-22T04:39:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236547"
-  },
-  {
-   "table": "Customer Service Interruptions",
-   "name": "Carmen PH: EWEB (Eugene OR) 115kV Feeder 1",
-   "kv": 115,
-   "out": "2026-12-21T01:33:00.000Z",
-   "in": "2026-12-22T04:39:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236548"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Cougar-Carmen Smith section of Cougar-Holden Creek No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-21T01:33:00.000Z",
-   "in": "2026-12-22T05:17:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236549"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Holden Creek-Thurston No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-21T01:33:00.000Z",
-   "in": "2026-12-22T04:14:00.000Z",
-   "stillOut": false,
-   "type": "Auto",
-   "cause": "Unknown",
-   "district": "EUG",
-   "id": "236550"
   },
   {
    "table": "Customer Service Interruptions",
@@ -147,18 +87,6 @@
    "cause": "Unknown",
    "district": "EUG",
    "id": "236468"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Dorena tap to Alvey-Martin Creek No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-21T00:54:00.000Z",
-   "in": "2026-12-21T17:46:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Urgent",
-   "district": "EUG",
-   "id": "236546"
   },
   {
    "table": "Transmission Line Interruptions",
