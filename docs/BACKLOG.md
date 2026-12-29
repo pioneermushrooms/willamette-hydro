@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Level at a time: receding-inflow line after storms (`claude/ui-calc-recede`): inflow > 2 × typical → extra line, inflow receding toward the typical value (7-day time constant), as time_to_target.
 - USACE not responding banner (`claude/ui-cwms-down`): the feed banner shows when CWMS gives no forebay reading at all (time from H.http.status() with data's circuit breaker).
 - Trend line anchor (`claude/ui-trend-anchor`): starts at the latest inflow reading, offset eased out linearly over the horizon (band and pool too). Model questions with data: newest partial hour dropped (hEnd floored), levels off on slow sustained rises, lopsided storm band. Re-previewed with data's fixes (claude/data-trend-fixes): partial hour and band fixed; LOP slow rise needs the HCR release as an input. Upstream release wired (opts.upstream: outflow of the dam above + issued schedule); DEX / BCL / FOS trend only with it, DEX / BCL inflow trend only.
 - Trend line (`claude/ui-trend-line`): js/trendfc.js drawn on the trend card (pool + inflow strip) and Compare dam strips; lilac short dashes + faint band to each dam's horizon; params need data/trendfc/params.json on `data`.
