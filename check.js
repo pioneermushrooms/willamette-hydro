@@ -3210,7 +3210,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Rogue feeds: forecast points and glance every alerts run (own 4-min limit, a failure never blocks the Willamette commit), wet / dry daily, committed under data/rogue');
   const RD = path.join(__dirname, 'data', 'rogue');
   if (fs.existsSync(path.join(RD, 'glance.json'))) {
-    const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
+    const g = require('./test/glance-fixture.js').glance('data/rogue/glance.json'), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
     const wd = JSON.parse(fs.readFileSync(path.join(RD, 'wetdry', 'latest.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'rivers.json'), 'utf8')), bs = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'basin.json'), 'utf8'));
     check(Object.keys(g).filter((k) => ['rainAt', 'provenance', 'disclaimer'].indexOf(k) < 0).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && Object.keys(g.rain).length === 3 && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
       Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
@@ -4882,6 +4882,16 @@ OFFLINE_ASYNC.push((async () => {
     V.validate(gs.properties.feeds, { usace: { ok: false, since: '2026-12-29T07:15:00Z', pools: 'usgs lake gages' } }).length === 0,
     'cwms outage: the alerts run holds the per-dam gap alerts, takes pools from the USGS lake gages and reports feeds.usace in glance.json (schema)');
 })());
+// ---- Test snapshots during a USACE outage (test/glance-fixture.js) ----
+console.log('glance fixture');
+{
+  const GF = require('./test/glance-fixture.js'), fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'test', 'fixtures', 'glance.json'), 'utf8')), rfx = JSON.parse(fs.readFileSync(path.join(__dirname, 'test', 'fixtures', 'rogue-glance.json'), 'utf8'));
+  const down = Object.assign({}, fx, { dams: fx.dams.map((d) => Object.assign({}, d, { inflow: null, outflow: null })) });
+  check(GF.healthy(fx) && GF.healthy(rfx) && fx.dams.length === 13 && rfx.dams.length === 2 && !GF.healthy(down) && !GF.healthy(null) &&
+    (GF.healthy(GF.glance('data/glance.json'))) && (GF.healthy(GF.glance('data/rogue/glance.json'))),
+    'test snapshots: the checks reading glance.json use the live copy when it has USACE flows, else the pinned healthy copy (now: ' + (GF.usedFixture().join(', ') || 'live') + ')');
+}
+
 // ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
 console.log('mass balance');
 {
