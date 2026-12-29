@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Dock calculator ramp (`claude/ui-calc-ramp`): "Ramp ≥ N h · N steps" from current to desired flow within js/ramps.js, steps on click, rule on hover; trend band a bit stronger.
 - Schedule outage handling (`claude/schedule-outage`): when CWMS is down or a dam has no plan, scripts/schedule.js carries the releases in force forward (the issue, else the newest day file) re-timed to today, per dam `stale: true` + `staleWhy`, file-level `stale: { since, why, codes }`; dams with nothing in force keep pool / target null, no changes (v0 contract holds). Issue days postpone the issue while the old one covers tomorrow. The noon check is skipped while CWMS is down; a file with stale dams is rebuilt at every slot until data return. Grading skips days with actuals for fewer than half the planned dams and drops days stored with no grades (12-22, 12-28 get re-graded). Awaiting review (schedule).
 - Level at a time: receding-inflow line after storms (`claude/ui-calc-recede`): inflow > 2 × typical → extra line, inflow receding toward the typical value (7-day time constant), as time_to_target.
 - USACE not responding banner (`claude/ui-cwms-down`): the feed banner shows when CWMS gives no forebay reading at all (time from H.http.status() with data's circuit breaker).

@@ -5023,7 +5023,7 @@ console.log('trend forecast');
     /label: 'Trend inflow', t: tfs\.t, v: tfs\.v, lo: tfs\.lo, hi: tfs\.hi, cls: 'st-trend', fc: true, trend: true/.test(app) && /if \(l\.trend\) \{ svg \+= tfPath\(l, x, y, 'trend'\); return; \}/.test(app) &&
     /'Trend: recent rise \+ rain fallen, to \+' \+ M\.tf\.horizon \+ ' h; ' \+ TF_TIP/.test(app) && /TF_TIP = 'rain \+ slope model, tested 2023–26'/.test(app) && /trendForecast: function \(id\)/.test(app) &&
     /flowsTf: st\.range !== '30d' && H\.trend && H\.trend\.trendForecast \? tfOn\(/.test(cmp) && /<g class="cp-tf"><title>Trend inflow/.test(cmp) &&
-    /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: rgba\(183, 163, 220, 0\.13\);/.test(css),
+    /\.tf-line \{ fill: none; stroke: #b7a3dc; stroke-width: 1\.4; stroke-dasharray: 2 3;/.test(css) && /\.tf-band \{ fill: #b7a3dc; opacity: 0\.22;/.test(css),
     'trend line: js/trendfc.js on the trend card (the pool line with its band, release held at the 24-h mean outflow as the pool forecast; the inflow strip\'s trend inflow) and on Compare\'s dam flow strips; lilac short dashes, a faint band, a tiny "trend" tag at the end; legend "trend, to +N h" with the model on hover; none where js/trendfc.js gives none (FAL / DET / GPR, unmodelled or stale)');
 }
 
@@ -5135,6 +5135,21 @@ console.log('power bi demo');
   check(mk({ usace: { ok: false, since: rec } }, pd) === Date.parse(rec) && mk({ usace: { ok: true, since: null } }, pd) === NOW - 9 * 3600e3 && mk(null, pd) === NOW - 9 * 3600e3 &&
     mk(null, { rule: { t: [NOW + 864e5], v: [1] } }) === null && /H\.basinDir\(\) \+ 'glance\.json/.test(src),
     'outage banner: "since" is glance.json feeds.usace.since (the alerts run), else the newest USACE reading the page holds (not the rule curve), else no time — never the browser\'s first failure');
+}
+
+// ---- Dock calculator: ramp from the current to the desired flow within the published limits (js/ramps.js) ----
+{
+  const RA = require('./js/ramps.js'), A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const st = RA.stage({ xs: [1, 2, 3, 4, 5, 6, 8, 10], ys: [100, 400, 900, 1600, 2500, 3600, 6400, 10000] }, 0), t0 = Date.UTC(2026, 6, 10, 15);
+  const cgr = A.rampPlan(RA, 'CGR', 1100, 300, t0, st), hcr = A.rampPlan(RA, 'HCR', 400, 1400, t0, st), dexHi = A.rampPlan(RA, 'DEX', 5000, 3000, t0, st);
+  const over = cgr.steps.some((s, i) => { const prev = i ? cgr.steps[i - 1] : { t: t0, q: 1100 }; return prev.q - s.q > RA.limit('CGR', prev.q, 'down', s.t - 3600e3, st).cfs + 1; });
+  check(Math.abs(cgr.hours - RA.timed('CGR', st, 100, t0).time(1100, 300, 0)) < 1e-9 && cgr.steps[cgr.steps.length - 1].q === 300 && !over && /^down 0\.2 ft\/hr day · ≤ 1 ft \/ 50% per 24 h · day \/ night by the clock · WFOP 2026 MCK-2$/.test(cgr.rule) &&
+    hcr.hours === 5 && hcr.steps.map((s) => s.q).join() === '600,800,1000,1200,1400' && /^up 200 cfs\/hr · WFOP 2026 MFW-2/.test(hcr.rule) &&
+    /flood season/.test(dexHi.rule) && dexHi.steps.length === 1 &&
+    A.rampPlan(RA, 'LOP', 400, 1400, t0, st).unrestricted && A.rampPlan(RA, 'LOP', 400, 1400, t0, st).below === 'DEX' && A.rampPlan(RA, 'GPR', 400, 1400, t0, st).below === 'FOS' && A.rampPlan(RA, 'DET', 400, 1400, t0, st).below === 'BCL' &&
+    A.rampPlan(RA, 'COT', 400, 1400, t0, st).noLimit && A.rampPlan(RA, 'DEX', 1000, 800, t0, null).needRating && A.rampPlan(RA, 'DEX', 900, 900, t0, st).same && A.rampPlan(RA, 'DEX', '', 900, t0, st) === null &&
+    /'<div class="as-ramp" data-c="ramp" hidden><\/div>'/.test(asrc) && /Ramp <b>' \+ \(r\.capped \? '&gt; ' \+ RAMP_DAYS \+ ' d' : '≥ ' \+ hrs\(r\.hours\) \+ ' h'\) \+ '<\/b> · ' \+ r\.steps\.length \+ ' step'/.test(asrc) && /'Ramp <b>no limit here<\/b>' \+ \(r\.below \? ' · set at '/.test(asrc),
+    'dock calculator ramp: current → desired flow within the published limits, from now (clock day / night, flood-season bands, 24-h limits), as ramps.timed (Cougar 1,100 → 300 cfs ' + cgr.hours.toFixed(1) + ' h; Hills Creek 400 → 1,400 cfs 5 h in 5 steps); the rule on hover; re-regulated dams "no limit here · set at" the next dam; no published limit said so');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

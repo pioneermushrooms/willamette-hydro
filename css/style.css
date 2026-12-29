@@ -3247,8 +3247,19 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .cp-fcl { font-size: calc(7.5px * var(--k, 1)); opacity: 0.8; letter-spacing: 0.06em; }
 /* Trend forecast (js/trendfc.js): one muted lilac short-dashed line and a faint band, a tiny "trend" tag at its end */
 .tf-line { fill: none; stroke: #b7a3dc; stroke-width: 1.4; stroke-dasharray: 2 3; stroke-linecap: round; opacity: 0.9; }
-.tf-band { fill: rgba(183, 163, 220, 0.13); stroke: none; }
+.tf-band { fill: #b7a3dc; opacity: 0.22; stroke: none; }   /* as the pool-forecast band (fill + opacity), a little stronger: the lilac is paler than the cyan */
 .tf-tag { font: 600 9px var(--mono); fill: #b7a3dc; letter-spacing: 0.04em; paint-order: stroke; stroke: #0a0d0f; stroke-width: 2.5px; }
 .cp-tf .tf-tag { font-size: calc(7.5px * var(--k, 1)); }
 .lg-tf { display: inline-block; width: 16px; height: 0; border-top: 2px dotted #b7a3dc; vertical-align: middle; margin-right: 4px; }
 .chart-legend i.lg-tf, .st-key i.st-trend { border-top: 2px dotted #b7a3dc; width: 16px; }
+/* Calculator: the ramp from the current to the desired flow (published limits), its hourly steps on click */
+.as-ramp { padding: 5px 0 2px; }
+.as-ramp[hidden] { display: none; }
+.as-calc .as-rp { min-height: 0; height: auto; padding: 0; border: 0; background: none; color: var(--text-2); font: 12px var(--mono); cursor: pointer; text-align: left; }
+.as-calc .as-rp b { color: var(--text); font-weight: 600; }
+.as-calc .as-rp:disabled { cursor: default; }
+.as-calc .as-rp:hover:not(:disabled), .as-calc .as-rp:focus-visible { color: var(--cyan); outline: none; }
+.as-rp-c { font-style: normal; color: #7f9aa0; font-size: 10px; }
+.as-rps { display: grid; grid-template-columns: repeat(2, max-content); gap: 1px 14px; max-height: 132px; overflow: auto; margin-top: 4px; font-size: 11.5px; color: var(--text-2); }
+.as-rps span { color: #8fc9c5; }
+.as-rps b { color: var(--text); font-weight: 600; }

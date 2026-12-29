@@ -1214,3 +1214,17 @@ time_to_target does. On by default, one checkbox under More inputs → Inflow; n
 with the NWRFC option. Lookout Point, 6,000 in / 3,000 out for 7 days (mock pool):
 
 ![receding inflow line](calc-receding-inflow.png)
+
+## Dock calculator: ramp time within the published limits (claude/ui-calc-ramp)
+
+With the current and desired flow in the boxes, one line: "Ramp ≥ N h · N steps", the shortest ramp from now within
+js/ramps.js (BiOp / WFOP / SEIS: day / night by the clock, flood-season bands, the 24-h limits). Click for the hourly
+steps; hover for the rule. Peaking dams say "no limit here · set at" the re-regulating dam. Cougar 1,100 → 300 cfs
+(the 24-h limit holds it overnight), Lookout Point:
+
+![Cougar ramp](calc-ramp-cougar.png) ![Lookout Point](calc-ramp-lookout.png)
+
+Trend band a little stronger (fill + opacity like the pool-forecast band). It stays narrow next to the blue band: it
+runs only to the trend's horizon (here 24 h), and the inflow spread moves a large pool little in that time.
+
+![trend band](trend-band-stronger.png)

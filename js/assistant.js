@@ -180,7 +180,32 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  // Ramping from the current to the desired flow within the published limits (js/ramps.js: BiOp / WFOP / SEIS), from t0:
+  // the hourly limit by the clock (day / night), the flood-season bands, the 24-h limits. stage: the gage's stage model
+  // (ramps.stage) where a limit is in ft/hr. -> null (not enough input) | { same } | { unrestricted, below } |
+  // { noLimit, dir } | { needRating } | { hours, steps: [{ t, q }], capped, rule, dir }.
+  var RAMP_DAYS = 14, HR = 3600e3;
+  function rampPlan(RA, code, q0, qd, t0, stage) {
+    var a = parseFloat(q0), b = parseFloat(qd);
+    if (!RA || !code || !isFinite(a) || !isFinite(b) || a < 0 || b < 0) return null;
+    if (Math.abs(a - b) < 0.5) return { same: true };
+    var r = RA.ruleAt(code, t0);
+    if (!r) return null;
+    if (r.unrestricted) return { unrestricted: true, below: r.below || null, note: r.note || '' };
+    var dir = b > a ? 'up' : 'down', lim = RA.limit(code, a, dir, t0, stage);
+    if (lim.noRating) return { needRating: true, dir: dir };
+    if (lim.cfs == null) return { noLimit: true, dir: dir };
+    var n = RAMP_DAYS * 24, p = RA.profile(code, a, b, t0, n, stage, RA.UNRESTRICTED), i = p.indexOf(b), steps = [];
+    var unit = function (l) { return l.unit === 'ft' ? l.value + ' ft/hr' : l.unit === 'frac' ? Math.round(l.value * 100) + '%/hr' : Math.round(l.value).toLocaleString('en-US') + ' cfs/hr'; };
+    var low = r.low || {}, day24 = dir === 'down' ? [low.downDayFt ? low.downDayFt + ' ft' : '', low.downDayFrac ? Math.round(low.downDayFrac * 100) + '%' : ''].filter(Boolean).join(' / ') : low.upDayFt ? low.upDayFt + ' ft' : '';
+    var rule = dir + ' ' + unit(lim) + (dir === 'down' ? (lim.night ? ' night' : ' day') : '') + (lim.regime === 'high' ? ' · flood season' : '') + (lim.regime === 'low' && day24 ? ' · ≤ ' + day24 + ' per 24 h' : '') + (dir === 'down' && lim.regime === 'low' ? ' · day / night by the clock' : '') + ' · ' + r.cite;
+    for (var h = 1; h < p.length && (i < 0 || h <= i); h++) if (p[h] !== p[h - 1]) steps.push({ t: t0 + h * HR, q: Math.round(p[h]) });
+    if (i < 0) return { capped: true, hours: n, steps: steps, rule: rule, dir: dir };
+    var prev = p[i - 1], l2 = RA.limit(code, prev, dir, t0 + (i - 1) * HR, stage), full = l2.cfs == null ? RA.UNRESTRICTED : l2.cfs;
+    return { hours: i - 1 + Math.min(1, full > 0 ? Math.abs(b - prev) / full : 1), steps: steps, rule: rule, dir: dir };
+  }
+
+  var api = { rampPlan: rampPlan, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -209,6 +234,8 @@
       '<div class="as-eq as-net"><div class="as-col"><i class="as-ml">&#8203;</i><span class="as-in as-in-b"><input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading" title="Your gate reading"></span></div>' +
         '<div class="as-col as-netv" title="Change in gate height"><i class="as-ml">net</i><b class="mono" data-c="net">—</b></div>' +
         '<span class="as-op">=</span><div class="as-col as-res as-tot" title="Your reading plus the change"><i class="as-ml">total</i><b class="mono" data-c="tot">—</b></div></div>' +
+      // the ramp from the current to the desired flow (published limits), its hourly steps on click
+      '<div class="as-ramp" data-c="ramp" hidden></div>' +
       // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
       '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
       '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
@@ -232,6 +259,7 @@
       Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { i.value = ''; });
       fillFlow(); bookOpen(false); calcNow();
     });
+    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { var b = e.target.closest('.as-rp'); if (!b || b.disabled) return; st.rampOpen = !st.rampOpen; calcNow(); });
     // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
     calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
@@ -292,6 +320,7 @@
     var nt = netCalc(get('h'), r, get('b'));
     p.querySelector('[data-c="net"]').textContent = nt.net == null ? '—' : (nt.net > 0 ? '+' : nt.net < 0 ? '−' : '±') + Math.abs(nt.net).toFixed(2);
     p.querySelector('[data-c="tot"]').textContent = nt.total == null ? '—' : nt.total.toFixed(2);
+    rampNow(p, get('site'), get('q'), get('qd'));
     var box = p.querySelector('[data-c="rt"]'), code = get('site');
     box.hidden = !st.book;
     if (st.book) {
@@ -306,6 +335,38 @@
       }
     }
     save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), b: get('b'), open: st.pick });
+  }
+  // The gage's stage model for ft/hr limits (USGS rating, js/ratings.js), loaded once per site.
+  var rstage = {};
+  function rampStage(code) {
+    var RA = H.ramps, r = RA && RA.ruleAt(code, Date.now());
+    if (!r || !r.gage || !H.ratings) return null;
+    if (rstage[code] === undefined) {
+      rstage[code] = 'busy';
+      H.ratings.load(H.ratings.usgsDef(r.gage)).then(function (e) { rstage[code] = e && e.data && e.data.xs ? RA.stage({ xs: e.data.xs, ys: e.data.ys }, 0) : null; calcNow(); }, function () { rstage[code] = null; calcNow(); });
+    }
+    return rstage[code] === 'busy' ? undefined : rstage[code];
+  }
+  var fRamp = root && root.Intl ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : null;
+  function rampNow(p, code, q, qd) {
+    var box = p.querySelector('[data-c="ramp"]'), RA = H && H.ramps, name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
+    if (!RA || !code || q === '' || qd === '') { box.hidden = true; box.innerHTML = ''; return; }
+    var sg = rampStage(code), r = rampPlan(RA, code, q, qd, Date.now(), sg || null);
+    box.hidden = !r || r.same;
+    if (!r || r.same) { box.innerHTML = ''; return; }
+    if (r.needRating && sg === undefined) { box.innerHTML = '<span class="as-rp">Ramp <b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b></span>'; return; }
+    var hrs = function (h) { return h < 10 ? (Math.round(h * 10) / 10).toString() : Math.round(h).toString(); };
+    var line, tip, list = '';
+    if (r.unrestricted) { line = 'Ramp <b>no limit here</b>' + (r.below ? ' · set at ' + esc(name(r.below)) : ''); tip = r.note; }
+    else if (r.noLimit) { line = 'Ramp <b>no published ' + r.dir + ' limit</b>'; tip = 'No published ' + r.dir + '-ramp limit at ' + name(code); }
+    else if (r.needRating) { line = 'Ramp <b>—</b>'; tip = 'The gage rating below the dam did not load'; }
+    else {
+      line = 'Ramp <b>' + (r.capped ? '&gt; ' + RAMP_DAYS + ' d' : '≥ ' + hrs(r.hours) + ' h') + '</b> · ' + r.steps.length + ' step' + (r.steps.length === 1 ? '' : 's');
+      tip = r.rule;
+      if (st.rampOpen) list = '<div class="as-rps mono">' + r.steps.map(function (s) { return '<div><span>' + esc(fRamp ? fRamp.format(new Date(s.t)) : new Date(s.t).toISOString().slice(11, 16)) + '</span> <b>' + s.q.toLocaleString('en-US') + '</b></div>'; }).join('') + '</div>';
+    }
+    var open = list !== '';
+    box.innerHTML = '<button type="button" class="as-rp" aria-expanded="' + open + '" title="' + esc(tip || '') + '"' + (r.steps ? '' : ' disabled') + '>' + line + (r.steps ? ' <i class="as-rp-c" aria-hidden="true">' + (open ? '▴' : '▾') + '</i>' : '') + '</button>' + list;
   }
   // "RO 2.10 ft ×2": the ×n is a menu of the possible counts when there is a choice; loading shows moving dots
   function rtLine(l) {
