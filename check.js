@@ -1758,6 +1758,28 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'decision log: each entry carries the forecast join keys (inflow.cycle = NWRFC issue time in ms, rain.cycle = weather models.json latestRun)');
 }
 
+// ---- USACE outage: the schedule carries the releases in force forward, contract-valid; no grades without actuals ----
+{
+  const SJ = require('./scripts/schedule.js'), SC = require('./scripts/schedule-score.js'), V = require('./js/schema.js');
+  const sch = JSON.parse(fs.readFileSync(path.join(__dirname, 'api/v0/schemas/schedule.schema.json'), 'utf8'));
+  const HR = 3600e3, ti = Date.UTC(2026, 11, 28, 8), t0 = ti + 24 * HR, prof = [], E = [];
+  for (let h = 0; h < 120; h++) { prof.push(h < 30 ? 1300 : h === 30 ? 1400 : 1500); E.push(1449 - h * 0.01); }
+  const iss = { date: '2026-12-28', schedule: { t0: ti, projects: [{ code: 'HCR', name: 'Hills Creek', pool: 1449, target: 1448, profile: prof, expect: { E, O: prof.slice(0, 25) }, changes: [] }] } };
+  const err = (code, name) => ({ code, name, error: 'No elevation–storage table.' });
+  const s = { t0, t1: t0 + 168 * HR, hours: 168, projects: [err('HCR', 'Hills Creek'), err('LOP', 'Lookout Point')] };
+  const f = SJ.fillGaps(s, iss, { sources: { cwms: { ok: 0, failed: 66, empty: 0 } } }, '2000-01-10', '2026-12-29T07:15:00Z');
+  const h = f.s.projects[0], l = f.s.projects[1], doc = { date: '2026-12-29', issuedAt: '2026-12-28T08:03:10Z', schedule: f.s };
+  check(V.validate(sch, doc).length === 0 && h.stale && !h.error && h.profile.length === 96 && h.profile[0] === 1300 && h.release24 === 1500 &&
+    h.changes.length === 1 && h.changes[0].from === t0 + 6 * HR && Math.abs(h.pool - E[24]) < 0.01 && h.target === 1448 && /USACE data unavailable since 2026-12-29T07:15/.test(h.staleWhy) &&
+    l.stale && l.pool === null && l.target === null && l.changes.length === 0 && f.stale.join() === 'HCR,LOP' &&
+    SJ.needsRebuild(doc) && !SJ.needsRebuild({ schedule: { projects: [{ code: 'HCR' }] } }) && SJ.cwmsDown({ sources: { cwms: { ok: 0 } } }) && !SJ.cwmsDown({ sources: { cwms: { ok: 5 } } }),
+    'USACE outage: a dam with no plan keeps the issued releases re-timed to today (stale, with why); one with none in force keeps pool / target null, no changes; the day file stays v0-contract valid and is rebuilt by the next run');
+  const g2 = { projects: { HCR: { g: 'hit' } } }, plan = { projects: [{ code: 'HCR', expect: { E: [1] } }, { code: 'LOP', expect: { E: [1] } }, { code: 'DEX', expect: { E: [1] } }] };
+  check(!SC.enoughActuals(plan, g2) && SC.enoughActuals({ projects: plan.projects.slice(0, 2) }, g2) && !SC.enoughActuals({ projects: [h] }, { projects: {} }) &&
+    SC.dropEmpty([{ date: 'a', src: 'live', projects: {} }, { date: 'b', src: 'live', projects: { HCR: {} } }, { date: 'c', src: 'backfill', projects: {} }]).map((d) => d.date).join() === 'b,c',
+    'USACE outage: a day is graded only when at least half of its planned dams have actuals; days stored with no grade are dropped and graded again; stale dams are not graded');
+}
+
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----
 {
   const RA = require('./js/ramps.js'), pr = RA.profile('FAL', 1700, 696, Date.UTC(2024, 10, 23, 8), 24, null, 100);

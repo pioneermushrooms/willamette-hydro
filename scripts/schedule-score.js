@@ -36,7 +36,7 @@ const mean = (a) => { const v = a.filter((x) => x != null && isFinite(x)); retur
 function gradeSchedule(s, A, now) {
   const t0 = s.t0, t24 = t0 + DAY, projects = {}, points = {};
   s.projects.forEach((p) => {
-    if (p.error || !p.expect || !p.expect.E) return;
+    if (p.error || p.stale || !p.expect || !p.expect.E) return;
     const rt = A.rt(p.code), band = p.band || SS.bands(p.code, { rt, pool: p.pool, release: p.release24 });
     const sugMean = mean((p.profile || p.expect.O || []).slice(0, 24));   // schedules issued before 2026-12-04: expect.O only
     // Model skill: the schedule's own inflow (for a re-regulating dam: the actual upstream release + the schedule's
@@ -225,19 +225,34 @@ async function liveActuals(H, from, to) {
     temp
   };
 }
+// A day is graded only when at least half of the projects it planned (not stale) got a grade: fewer means the USACE
+// pools / releases were missing.
+function enoughActuals(s, g) {
+  const planned = s.projects.filter((p) => !p.error && !p.stale && p.expect && p.expect.E).length;
+  return planned > 0 && Object.keys(g.projects).length * 2 >= planned;
+}
+// Days written with no project grade (graded during a USACE outage before this rule): dropped so they are graded again.
+function dropEmpty(days) { return days.filter((d) => d.src !== 'live' || Object.keys(d.projects || {}).length > 0); }
 async function gradeLive(stdout) {
   const H = require('../js/data.js'), now = Date.now(), sc = readScores(), have = {};
-  sc.days.forEach((d) => { have[d.date] = d; });
+  dropEmpty(sc.days).forEach((d) => { have[d.date] = d; });
   const files = fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
   const todo = files.map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))).filter((doc) => {
     const s = doc.schedule; if (!s || s.t0 + DAY + 2 * HOUR > now) return false;
+    if (!s.projects.some((p) => !p.error && !p.stale)) return false;   // nothing planned from live data (USACE outage)
     const g = have[pdate(s.t0)];
     return !g || g.src === 'backfill' || (s.t1 + 2 * HOUR <= now && Object.keys(g.projects).some((c) => g.projects[c].tg == null && g.projects[c].b != null));
   });
   if (!todo.length) { console.log('nothing to grade'); return; }
   const from = Math.min.apply(null, todo.map((d) => d.schedule.t0)), to = Math.min(now, Math.max.apply(null, todo.map((d) => Math.max(d.schedule.t1, d.schedule.t0 + DAY))));
   const A = await liveActuals(H, from, to);
-  todo.forEach((doc) => { const g = gradeSchedule(doc.schedule, A, now); g.src = 'live'; have[g.date] = g; console.log('graded ' + doc.date + ': ' + Object.keys(g.projects).map((c) => c + ' ' + g.projects[c].g).join(' · ')); });
+  todo.forEach((doc) => {
+    const g = gradeSchedule(doc.schedule, A, now);
+    // No USACE actuals (CWMS outage): no grade for the day, a later run grades it; an earlier grade stands.
+    if (!enoughActuals(doc.schedule, g)) { console.log('not graded ' + doc.date + ': USACE actuals missing'); return; }
+    g.src = 'live'; have[g.date] = g;
+    console.log('graded ' + doc.date + ': ' + Object.keys(g.projects).map((c) => c + ' ' + g.projects[c].g).join(' · '));
+  });
   writeScores(Object.keys(have).map((k) => have[k]), stdout);
 }
 
@@ -254,4 +269,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { writeScores, readScores, gradeSchedule, fixtureActuals, fixtureTemp, tempAccessor, backfill, summaries, METHOD, liveActuals };
+module.exports = { writeScores, readScores, gradeSchedule, enoughActuals, dropEmpty, fixtureActuals, fixtureTemp, tempAccessor, backfill, summaries, METHOD, liveActuals };

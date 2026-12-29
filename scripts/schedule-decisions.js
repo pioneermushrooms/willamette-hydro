@@ -44,7 +44,7 @@ const iso = (t) => (t == null || !isFinite(t) ? null : new Date(t).toISOString()
 function record(kind, sched, inp, now, codes, file) {
   const doc = load(file), date = new Date(now - 8 * HOUR).toISOString().slice(0, 10), cycle = rainCycle();
   (sched.projects || []).forEach((p) => {
-    if (p.error || (codes && codes.indexOf(p.code) < 0)) return;
+    if (p.error || p.stale || (codes && codes.indexOf(p.code) < 0)) return;
     const ip = (inp && inp.projects && inp.projects[p.code]) || {}, t0 = p.t0 != null ? p.t0 : sched.t0;
     const id = date + ':' + kind + ':' + p.code + ':' + t0;
     if (doc.entries.some((e) => e.id === id)) return;

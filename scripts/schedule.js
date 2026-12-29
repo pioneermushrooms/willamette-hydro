@@ -100,6 +100,62 @@ function dayFromIssue(issue, s) {
   return Object.assign({}, s, { projects, basin: issue.schedule.basin, issue: { date: issue.date, revised: issue.revised || null, next: issue.nextIssue } });
 }
 
+/*
+ * USACE outage / incomplete inputs. A project the build could not plan (no rating, no pool: CWMS down) keeps the releases
+ * in force — the issue's, else the newest earlier day file's — re-timed to t0 and flagged stale: true with staleWhy; one
+ * with none in force keeps the error with pool / target null and no changes (the v0 contract holds either way).
+ */
+function cwmsDown(snap) { const c = snap && snap.sources && snap.sources.cwms; return !c || c.ok === 0; }
+function staleWhy(snap, since) { return cwmsDown(snap) ? 'USACE data unavailable since ' + since : 'inputs incomplete'; }
+// The release plan of project p (planned from srcT0, or its own t0) from t0 on, as a day-file project; null if it has ended.
+function carry(p, srcT0, t0, why, from) {
+  const q = issuedFrom(p, t0, srcT0);
+  if (!q || q.length < 25) return null;
+  const off = Math.round((t0 - (p.t0 != null ? p.t0 : srcT0)) / HOUR), x = p.expect || {}, row = { out: q };
+  const sl = (a) => (Array.isArray(a) ? a.slice(off, off + 25) : a);
+  const E = sl(x.E), steps = H.scheduleEngine.table(row, t0, 24);
+  return Object.assign({}, p, {
+    t0: undefined, profile: q, release24: H.scheduleCore.roundFlow(q[24]), keep: undefined, keepE: undefined,
+    pool: E && E[0] != null ? Math.round(E[0] * 100) / 100 : p.pool != null ? p.pool : null, target: p.target != null ? p.target : null,
+    expect: Object.assign({}, x, { E, I: sl(x.I), O: q.slice(0, 25).map(Math.round) }),
+    steps, changes: steps.filter((c) => c.q0 !== c.q1), stale: true, staleWhy: why,
+    reasons: ['Carried forward from ' + from + ' (' + why + ').']
+  });
+}
+// The newest earlier day file (within 7 days) that has a plan for `code`: { p, t0, date } or null.
+function lastPlan(code, date) {
+  for (let k = 1; k <= 7; k++) {
+    const d = read(addDays(date, k * -1)), q = d && d.schedule && d.schedule.projects.filter((x) => x.code === code && !x.error)[0];
+    if (q) return { p: q, t0: d.schedule.t0, date: d.date };
+  }
+  return null;
+}
+// Fill the projects of a day schedule s that have no plan (see above). -> { s, stale: [codes] }
+function fillGaps(s, iss, snap, date, since) {
+  const why = staleWhy(snap, since), stale = [], byCode = {};
+  if (iss) iss.schedule.projects.forEach((p) => { if (!p.error) byCode[p.code] = p; });
+  const projects = s.projects.map((p) => {
+    if (!p.error) return p;
+    let c = byCode[p.code] ? carry(byCode[p.code], iss.schedule.t0, s.t0, why, 'the issue of ' + iss.date) : null;
+    if (!c) { const lp = lastPlan(p.code, date); if (lp) c = carry(lp.p, lp.t0, s.t0, why, 'the schedule of ' + lp.date); }
+    stale.push(p.code);
+    return c || Object.assign({}, p, { pool: p.pool != null ? p.pool : null, target: p.target != null ? p.target : null, changes: p.changes || [], stale: true, staleWhy: why });
+  });
+  return { s: Object.assign({}, s, { projects }), stale };
+}
+// When the outage began: kept from yesterday's file while it lasts.
+// Today's file counts too: a stale one, or one written with no CWMS series at all (before this handling: its run time).
+function staleSince(date, now) {
+  for (const d of [read(date), read(addDays(date, -1))]) {
+    if (d && d.stale && d.stale.since) return d.stale.since;
+    if (d && d.date === date && d.sources && /^0\//.test(d.sources.cwms || '')) return d.dayAt || d.issuedAt;
+  }
+  return new Date(now).toISOString();
+}
+// A day file written with projects that have neither a plan nor the stale flag (before the outage handling), or with
+// stale projects: rebuilt by the next run.
+function needsRebuild(doc) { return !!(doc && doc.schedule && doc.schedule.projects.some((p) => p.error || p.stale)); }
+
 function live() {
   return H.loadAll({}).then((snap) => {
     H.projects.forEach((p) => {
@@ -175,34 +231,58 @@ async function issue(stdout) {
   if (old) old.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, old.schedule.t0); if (q && q.length > 24) prev[p.code] = q[24]; });
   const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc(), prev: Object.keys(prev).length ? prev : prevPlan(t0), deadband: 100 }, CFG));
   inp.t0 = t0; inp.expectHours = Math.round((coverTo - t0) / HOUR);
-  const s = H.scheduleEngine.build(inp);
+  let s = H.scheduleEngine.build(inp);
+  const bad = s.projects.filter((p) => p.error).map((p) => p.code);
+  // USACE down / inputs incomplete: keep the issue in force while it covers tomorrow (today's file carries it forward).
+  if (bad.length && old && old.cover && old.cover.to >= t0 + DAY && (cwmsDown(snap) || bad.length * 2 >= s.projects.length)) {
+    console.log('issue postponed (' + staleWhy(snap, 'now') + '; no plan for ' + bad.join(', ') + '): the issue of ' + old.date + ' stays in force');
+    return day(stdout, true, { snap, inp });
+  }
+  // Otherwise projects without a plan keep the previous issue's releases (flagged stale).
+  let staleInfo = null;
+  if (bad.length) {
+    const since = staleSince(date, now), f = fillGaps(s, old, snap, date, since);
+    s = f.s; staleInfo = { since, why: staleWhy(snap, since), codes: f.stale };
+  }
   const doc = { date, kind: 'issue', issuedAt: new Date(now).toISOString(), nextIssue: next, cover: { from: t0, to: coverTo }, revised: null, revisions: [], cfg: CFG, schedule: s,
-    changesByDay: changesByDay(s), sources: sources(snap, inp) };
+    changesByDay: changesByDay(s), sources: sources(snap, inp), stale: staleInfo };
   writeIssue(doc, stdout);
   // Decision log (data/schedule/decisions.json): what drove each release; earlier entries scored once 72 h have passed.
   if (!stdout) { try { DEC.record('issue', s, inp, now, null); DEC.score(snap, H, now); } catch (e) { console.log('decision log: ' + e.message); } }
   // Today's file: the issue's first day.
-  write({ date, issuedAt: doc.issuedAt, cfg: CFG, schedule: Object.assign({}, s, { issue: { date, revised: null, next } }), check: null, sources: doc.sources }, stdout);
+  write({ date, issuedAt: doc.issuedAt, cfg: CFG, schedule: Object.assign({}, s, { issue: { date, revised: null, next } }), check: null, sources: doc.sources, stale: staleInfo }, stdout);
   console.log('issued ' + date + ' (next ' + next + '): ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR ' + p.error : p.release24 + ' (' + (p.changes || []).length + ' changes)')).join(' · '));
 }
 
 // Day file from the issue in force (a new issue if none covers today).
-async function day(stdout) {
+// keepIssue: the issue was postponed (USACE down), so no new issue is attempted; pre: its { snap, inp }.
+async function day(stdout, keepIssue, pre) {
   const now = Date.now(), date = pacific(now).date, t0 = startOf(now), iss = readIssue();
-  if (!iss || !iss.cover || iss.cover.to < t0 + DAY || isIssueDay(date) && iss.date !== date) return issue(stdout);
-  const snap = await live(), hp = {};
+  if (!keepIssue && (!iss || !iss.cover || iss.cover.to < t0 + DAY || isIssueDay(date) && iss.date !== date)) return issue(stdout);
+  const snap = pre ? pre.snap : await live(), hp = {};
   iss.schedule.projects.forEach((p) => { const q = issuedFrom(p, t0, iss.schedule.t0); if (q) hp[p.code] = q; });
-  const inp = await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc() }, CFG));
+  const inp = pre ? pre.inp : await IN.gather(H, Object.assign({ now: now, snap: snap, fc: forecasts(), cpFc: cpFc() }, CFG));
   inp.t0 = t0; inp.holdProfile = hp;
-  const s = dayFromIssue(iss, H.scheduleEngine.build(inp));
-  write({ date, issuedAt: iss.issuedAt, dayAt: new Date(now).toISOString(), cfg: CFG, schedule: s, check: null, sources: sources(snap, inp) }, stdout);
-  console.log('day ' + date + ' from issue ' + iss.date + (iss.revised ? ' (revised ' + iss.revised.day + ')' : '') + ': ' + s.projects.map((p) => p.code + ' ' + (p.error ? 'ERR' : p.release24)).join(' · '));
+  let s = dayFromIssue(iss, H.scheduleEngine.build(inp)), staleInfo = null;
+  if (s.projects.some((p) => p.error)) {
+    const since = staleSince(date, now), f = fillGaps(s, iss, snap, date, since);
+    s = f.s; staleInfo = { since, why: staleWhy(snap, since), codes: f.stale };
+    if (f.stale.length === s.projects.length) {
+      // Nothing planned from live data: today's file is the issue in force, unchanged, if one was already written.
+      const cur = read(date);
+      if (cur && !needsRebuild(cur)) { console.log('USACE data unavailable: today\'s file kept as written'); return; }
+    }
+  }
+  write({ date, issuedAt: iss.issuedAt, dayAt: new Date(now).toISOString(), cfg: CFG, schedule: s, check: null, sources: sources(snap, inp), stale: staleInfo }, stdout);
+  console.log('day ' + date + ' from issue ' + iss.date + (iss.revised ? ' (revised ' + iss.revised.day + ')' : '') + ': ' + s.projects.map((p) => p.code + ' ' + (p.stale ? 'stale ' : '') + (p.error && !p.profile ? 'ERR' : p.release24)).join(' · ') + (staleInfo ? ' — ' + staleInfo.why : ''));
 }
 
 async function check(stdout) {
   const now = Date.now(), date = pacific(now).date, doc = read(date);
   if (!doc) { console.log('no schedule issued for ' + date + '; nothing to check'); return; }
   const snap = await live();
+  // USACE down: no check (nothing to compare with, and no revision from guesses); a later slot retries.
+  if (cwmsDown(snap)) { console.log('check skipped: USACE data unavailable'); return; }
   const liveBy = {};
   H.projects.forEach((p) => {
     const d = snap.projects[p.id] || {};
@@ -236,7 +316,8 @@ async function check(stdout) {
   H.scheduleEngine.decide(c, replan, 100);
   const flag = {};
   const watchWhy = {};
-  if (iss) re.projects.forEach((p) => { if (!hp[p.code]) return; const r = H.scheduleEngine.reissueCheck(hp[p.code], p, exp[p.code]); if (r.need) flag[p.code] = r.why; else if (r.watch) watchWhy[p.code] = r.watch; });
+  const staleCode = {}; doc.schedule.projects.forEach((p) => { if (p.stale) staleCode[p.code] = true; });
+  if (iss) re.projects.forEach((p) => { if (!hp[p.code] || p.error || staleCode[p.code]) return; const r = H.scheduleEngine.reissueCheck(hp[p.code], p, exp[p.code]); if (r.need) flag[p.code] = r.why; else if (r.watch) watchWhy[p.code] = r.watch; });
   const E = H.scheduleEngine;
   Object.keys(flag).forEach((k) => { [E.FEEDS[k], E.FEEDS_INTO[k]].forEach((c2) => { if (c2 && hp[c2] && !flag[c2]) flag[c2] = 'with ' + (E.NAMES[k] || k) + ' (pass-through)'; }); });
   // Monitoring only: 'change' becomes 'watch' (off its band, within the re-issue rule); 'revised' where the issue is revised.
@@ -268,11 +349,13 @@ async function main() {
   if (mode === 'day') return day(stdout);
   if (mode === 'check') return check(stdout);
   const p = pacific(Date.now()), doc = read(p.date);
-  if (p.hour < 12) { if (!doc) return isIssueDay(p.date) ? issue(stdout) : day(stdout); console.log('already written for ' + p.date); return; }
-  if (!doc) return (isIssueDay(p.date) ? issue(stdout) : day(stdout)).then(() => check(stdout));
+  // A file with unplanned or stale projects (USACE outage) is rebuilt at each slot until the data are back.
+  const redo = needsRebuild(doc);
+  if (p.hour < 12) { if (!doc || redo) return isIssueDay(p.date) ? issue(stdout) : day(stdout); console.log('already written for ' + p.date); return; }
+  if (!doc || redo) return (isIssueDay(p.date) ? issue(stdout) : day(stdout)).then(() => check(stdout));
   if (!doc.check) return check(stdout);
   console.log('issued and checked for ' + p.date);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { pacific, pacificMidnight, ISSUE_DAYS, isIssueDay, nextIssue, issuedFrom, dayFromIssue, changesByDay };
+module.exports = { pacific, pacificMidnight, ISSUE_DAYS, isIssueDay, nextIssue, issuedFrom, dayFromIssue, changesByDay, carry, fillGaps, needsRebuild, cwmsDown };
