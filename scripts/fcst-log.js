@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Forecast vs reality log (js/fcstlog.js) -> data/fcst-log/. Kept for good (one file per month), both basins.
- *   node scripts/fcst-log.js rain     after weather-fetch (weather.yml): each new model cycle's basin rain per area
+ *   node scripts/fcst-log.js rain     after weather-fetch (weather.yml): each new model cycle's basin rain per area, and the
+ *                                     atmospheric-river proxy (ar/)
  *   node scripts/fcst-log.js nwps     after controlpoints (alerts.yml): each new NWPS issuance at the control points
  *   node scripts/fcst-log.js daily    (fcst-log.yml): our schedule's pool / inflow forecast, the observed rain / inflow /
  *                                     river flow of the last 10 days (re-fetched: later data replaces provisional), verify
@@ -9,6 +10,10 @@
  *   rain/YYYY-MM.jsonl.gz   { b (basin), c (area code), cycle (newest model init, ms), at (fetched, ms), start (first 6-h
  *                           block, ms), med: [28 × 6-h median of the six models, in], ens: { p10, p50, p90 } (ensemble
  *                           percentile curves differenced on the same blocks; Willamette only) | null }
+ *   ar/YYYY-MM.jsonl.gz     { b, cycle (models.json latestRun, as rain), at (ar.json generated, ms), t0 (first hour, ms),
+ *                           h: { ecmwf: [cfs-like proxy, integer per hour], gfs: [...] }, ens: { model, share: [per 6-h
+ *                           block from t0: share of members ≥ 250] } | null }: the atmospheric-river proxy
+ *                           (data/weather/ar.json, Willamette), one line per model cycle (the first fetch of it)
  *   nwps/YYYY-MM.jsonl.gz   { b, site, lid, issued, t: [ms], flow: [cfs], stage: [ft] }
  *   pool/YYYY-MM.jsonl.gz   { c, issued, t0, E: [ft hourly], O: [cfs hourly], inflowMean (cfs), inflowSrc, target, targetWhy,
  *                           release24, inflow72, release72 (null when the schedule file lacks them) }; joins
@@ -98,6 +103,18 @@ function logRain() {
     n += append('rain', rainRecords(B.id, m, e), (r) => r.cycle, (r) => r.b + '|' + r.c + '|' + r.cycle);
   });
   console.log('fcst-log rain: +' + n);
+}
+// ---- atmospheric-river proxy: each new model cycle (data/weather/ar.json) -------------------------------------------
+// One record from ar.json (cycle = the rain log's, from models.json). Pure (check.js).
+function arRecord(b, ar, models) {
+  if (!ar || !ar.hourly || !ar.t0) return null;
+  const ints = (a) => (a || []).map((v) => (v == null || !isFinite(v) ? null : Math.round(v)));
+  const ens = ar.ens && ar.blocks ? { model: ar.ens.model, share: ar.blocks.map((x) => (x.ensShare == null ? null : Math.round(x.ensShare * 100) / 100)) } : null;
+  return { b, cycle: (models && (models.latestRun || models.t0)) || ar.t0, at: Date.parse(ar.generated) || Date.now(), t0: ar.t0, h: { ecmwf: ints(ar.hourly.ecmwf), gfs: ints(ar.hourly.gfs) }, ens };
+}
+function logAr() {
+  const r = arRecord('willamette', rd(path.join(ROOT, 'data', 'weather', 'ar.json')), rd(path.join(ROOT, 'data', 'weather', 'models.json')));
+  console.log('fcst-log ar: +' + (r ? append('ar', [r], (x) => x.cycle, (x) => x.b + '|' + x.cycle) : 0));
 }
 // ---- NWPS: each new issuance -----------------------------------------------------------------------------------------
 function logNwps() {
@@ -220,7 +237,7 @@ function backfill() {
 async function main(what) {
   const now = Date.now();
   if (what === 'backfill') return backfill();
-  if (what === 'rain') return logRain();
+  if (what === 'rain') { logRain(); try { logAr(); } catch (e) { console.log('warning: fcst-log ar: ' + e.message); } return; }
   if (what === 'nwps') return logNwps();
   if (what === 'daily') {
     console.log('fcst-log pool: +' + append('pool', poolRecords(rd(path.join(ROOT, 'data', 'schedule', 'latest.json'))), (r) => r.issued, (r) => r.c + '|' + r.issued));
@@ -235,4 +252,4 @@ function cycleAt(fetchedAt, basin) {
   const t = typeof fetchedAt === 'number' ? fetchedAt : Date.parse(fetchedAt), ms = [F.monthOf(t - 32 * DAY), F.monthOf(t)];
   return F.cycleAt([].concat.apply([], ms.map((m) => readLines('rain', m))).filter((r) => r.b === (basin || 'willamette')), t);
 }
-module.exports = { cycleAt, rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };
+module.exports = { arRecord, cycleAt, rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };

@@ -4930,6 +4930,16 @@ console.log('glance fixture');
     'test snapshots: the checks reading glance.json use the live copy when it has USACE flows, else the pinned healthy copy (now: ' + (GF.usedFixture().join(', ') || 'live') + ')');
 }
 
+// ---- Forecast log: the atmospheric-river proxy per model cycle (scripts/fcst-log.js ar/) ----
+{
+  const FL = require('./scripts/fcst-log.js'), ar = { generated: '2026-12-29T22:12:32.209Z', t0: 1798581600000, ens: { model: 'ecmwf_ifs025', members: 51 },
+    hourly: { ecmwf: [310.4, 312.6, null], gfs: [272, 271.5, 260] }, blocks: [{ t: 1798581600000, ensShare: 0.9804 }, { t: 1798603200000, ensShare: 0 }] };
+  const r = FL.arRecord('willamette', ar, { latestRun: 1798567200000 }), fsrc = fs.readFileSync(path.join(__dirname, 'scripts', 'fcst-log.js'), 'utf8');
+  check(r && r.b === 'willamette' && r.cycle === 1798567200000 && r.at === Date.parse(ar.generated) && r.t0 === ar.t0 && r.h.ecmwf.join() === '310,313,' && r.h.gfs.join() === '272,272,260' &&
+    r.ens.model === 'ecmwf_ifs025' && r.ens.share.join() === '0.98,0' && FL.arRecord('willamette', null, {}) === null && /append\('ar', \[r\], \(x\) => x\.cycle, \(x\) => x\.b \+ '\|' \+ x\.cycle\)/.test(fsrc) && /logRain\(\); try \{ logAr\(\);/.test(fsrc),
+    'forecast log: the atmospheric-river proxy is kept per model cycle (data/fcst-log/ar/, hourly ECMWF / GFS integers from t0, ensemble share per 6-h block), logged with the rain');
+}
+
 // ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
 console.log('mass balance');
 {
