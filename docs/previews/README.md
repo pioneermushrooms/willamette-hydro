@@ -1214,3 +1214,13 @@ time_to_target does. On by default, one checkbox under More inputs → Inflow; n
 with the NWRFC option. Lookout Point, 6,000 in / 3,000 out for 7 days (mock pool):
 
 ![receding inflow line](calc-receding-inflow.png)
+
+## Dock calculator: gage ⇄ cfs, ramp rate, auto ramp (claude/ui-calc-ramp2)
+
+Replaces the ramp-time line (claude/ui-calc-ramp, not merged). Three small things under the net row:
+`[ gage ft ] ⇄ [ cfs ]` for the gage below the dam (USGS rating; typing either fills the other); "Ramp 0.2 ft/hr ≈ 241
+cfs", the limit in force now for that direction (day / night by the clock, rule on hover) with its cfs at the current
+stage; "Auto ramp −" takes one step off Current flow (and the gage row), not past the desired flow. Peaking dams:
+"Ramp set at Dexter". Dexter after two clicks from 1,200 cfs; Lookout Point:
+
+![Dexter](calc-ramp2-dexter.png) ![Lookout Point](calc-ramp2-lookout.png)

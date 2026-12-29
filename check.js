@@ -4817,7 +4817,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     labs.every((l) => new Set(l).size === l.length) && all.every((gs) => gs.every((g) => !Rt.gateInfo(g.defs[0].key, '').total || g.defs.length === 1)) &&
     Lp.length === 1 && Lp[0].id === id('roCgr') && Lp[0].n === 2 && Lp[0].opts.length >= 1 && / ×2$/.test(Lp[0].text) && Lf.length === 1 && Lf[0].id === id('ro2') && Lf[0].opts.join() === '1' && Lw.length === 1 && Lw[0].text === '…',
     'calculator: one row per physical structure at every dam (CGR\'s three regulating-outlet ratings and BLU\'s two are one "RO" row: the per-gate rating with the openings menu, the all-gates rating only when no per-gate one loads; DET\'s upper ROs and FRN\'s sluice stay their own rows)');
-  check(/i\.value = ''; \}\);\n      fillFlow\(\); bookOpen\(false\); calcNow\(\);/.test(src) && /p\.querySelector\('\[data-c="q"\]'\)\.value = Math\.round\(L\.out\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
+  check(/i\.value = ''; \}\);\n      (st\.rampN = 0; )?fillFlow\(\); bookOpen\(false\); calcNow\(\);/.test(src) && /p\.querySelector\('\[data-c="q"\]'\)\.value = Math\.round\(L\.out\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
     /if \(allEmpty\(\)\) bookOpen\(false\);/.test(src) && /'Refresh the rating tables' : 'Check the rating tables'/.test(src),
     'calculator: a new site clears gate height, desired flow, the result and the tables (no auto-run) and fills Current flow with its latest outflow; the book opens the tables and, with them showing, refreshes them (dots, then lines); the label returns only when the numbers are cleared');
 }
@@ -4862,7 +4862,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const n1 = A.netCalc('2', 3.05, ''), n2 = A.netCalc('2', 1.6, '12.5'), n3 = A.netCalc('', 3, '10'), n4 = A.netCalc('2', null, '10'), n5 = A.netCalc('2.004', 2.004, '7');
   check(n1.net === 1.05 && n1.total === null && n2.net === -0.4 && n2.total === 12.1 && n3.net === null && n3.total === null && n4.net === null && n5.net === 0 && n5.total === 7 &&
     /<input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading"/.test(src) && /<i class="as-ml">net<\/i><b class="mono" data-c="net">—<\/b>/.test(src) && /<i class="as-ml">total<\/i><b class="mono" data-c="tot">—<\/b>/.test(src) &&
-    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      fillFlow\(\);/.test(src),
+    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      (st\.rampN = 0; )?fillFlow\(\);/.test(src),
     'calculator: a second row [ your reading ] ± net = total: net = required − current gate height, signed, 2 decimals; total = the reading plus the net (— with the box empty); the box is kept with the other inputs and cleared on a site change');
 }
 
@@ -5135,6 +5135,20 @@ console.log('power bi demo');
   check(mk({ usace: { ok: false, since: rec } }, pd) === Date.parse(rec) && mk({ usace: { ok: true, since: null } }, pd) === NOW - 9 * 3600e3 && mk(null, pd) === NOW - 9 * 3600e3 &&
     mk(null, { rule: { t: [NOW + 864e5], v: [1] } }) === null && /H\.basinDir\(\) \+ 'glance\.json/.test(src),
     'outage banner: "since" is glance.json feeds.usace.since (the alerts run), else the newest USACE reading the page holds (not the rule curve), else no time — never the browser\'s first failure');
+}
+
+// ---- Dock calculator: gage height ⇄ flow, the ramp rate in force now (with its cfs at the current stage), auto ramp ----
+{
+  const RA = require('./js/ramps.js'), A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const sm = RA.stage({ xs: [1, 2, 3, 4, 5, 6, 8, 10], ys: [100, 400, 900, 1600, 2500, 3600, 6400, 10000] }, 0), day = Date.UTC(2026, 6, 10, 19), night = Date.UTC(2026, 6, 10, 8);
+  const dexD = A.rampNowFor(RA, 'DEX', 1200, 'down', day, sm), dexN = A.rampNowFor(RA, 'DEX', 1200, 'down', night, sm), want = Math.round(1200 - sm.flow(sm.stage(1200) - 0.2)), wantN = Math.round(1200 - sm.flow(sm.stage(1200) - 0.1));
+  const hcrU = A.rampNowFor(RA, 'HCR', 400, 'up', day, sm), lop = A.rampNowFor(RA, 'LOP', 1200, 'down', day, sm);
+  check(dexD.text === '0.2 ft/hr' && dexD.cfs === want && dexN.text === '0.1 ft/hr' && dexN.cfs === wantN && /night rate/.test(dexN.tip) && /WFOP 2026 MFW-4/.test(dexD.tip) &&
+    hcrU.text === '200 cfs/hr' && hcrU.cfs === 200 && lop.unrestricted && lop.below === 'DEX' && A.rampNowFor(RA, 'COT', 400, 'up', day, sm).none && A.rampNowFor(RA, 'DEX', 1200, 'down', day, null).needRating && A.rampNowFor(RA, 'DEX', '', 'down', day, sm) === null &&
+    A.rampStep(1100, '', 80, 'down') === 1020 && A.rampStep(1100, 1050, 80, 'down') === 1050 && A.rampStep(400, 500, 200, 'up') === 500 && A.rampStep(400, '', 200, 'up') === 600 && A.rampStep(50, '', 80, 'down') === 0 &&
+    /data-c="gh" aria-label="Gage height"/.test(asrc) && /data-c="gq" aria-label="Flow at the gage"/.test(asrc) && /if \(from === 'gh'\) b\.value = Math\.round\(sm\.flow\(v\)\); else a\.value = /.test(asrc) &&
+    /h = 'Ramp set at ' \+ esc\(name\(r\.below\)\)/.test(asrc) && !/as-rps/.test(asrc),
+    'dock calculator: gage height ⇄ flow through the below-dam USGS rating; "Ramp 0.2 ft/hr ≈ ' + want + ' cfs" — the ft limit\'s cfs equivalent at the current stage from the rating (day / night by the clock, rule on hover); Auto ramp steps Current flow by it, not past the desired flow; peaking dams "Ramp set at" the re-regulating dam');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

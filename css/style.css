@@ -3252,3 +3252,13 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .cp-tf .tf-tag { font-size: calc(7.5px * var(--k, 1)); }
 .lg-tf { display: inline-block; width: 16px; height: 0; border-top: 2px dotted #b7a3dc; vertical-align: middle; margin-right: 4px; }
 .chart-legend i.lg-tf, .st-key i.st-trend { border-top: 2px dotted #b7a3dc; width: 16px; }
+/* Calculator: below-dam gage height ⇄ flow, the ramp rate in force now and one auto-ramp step per click */
+.as-gq { display: flex; align-items: center; gap: 6px; padding: 6px 0 0; }
+.as-gq[hidden] { display: none; }
+.as-gq .as-op { line-height: 1; }
+.as-gn { font: 600 10px var(--mono); font-style: normal; letter-spacing: 0.04em; color: #8fc9c5; margin-left: 2px; }
+.as-ramp { padding: 5px 0 2px; font: 12px var(--mono); color: var(--text-2); }
+.as-ramp[hidden] { display: none; }
+.as-ramp b { color: var(--text); font-weight: 600; }
+.as-calc .as-auto { min-height: 0; height: 20px; margin-left: 6px; padding: 0 7px; border: 1px solid #2b3a3f; border-radius: 4px; background: #0b0e10; color: #8fc9c5; font: 600 11px var(--mono); cursor: pointer; }
+.as-calc .as-auto:hover, .as-calc .as-auto:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }

@@ -180,7 +180,30 @@
   var CALC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7" y="5.5" width="10" height="4" rx="0.8" fill="currentColor" opacity="0.55"/>' +
     '<path d="M8 13h2M8 17h2M14 13h2M14 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-  var api = { netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  // The ramp rate in force now for a site and direction (js/ramps.js: BiOp / WFOP / SEIS) at the flow q, with its cfs
+  // equivalent at the gage's current stage (stage: ramps.stage model of the USGS rating). -> null | { unrestricted, below }
+  // | { none } (no published limit) | { needRating } | { text: '0.2 ft/hr', cfs, tip, unit }.
+  function rampNowFor(RA, code, q, dir, t, stage) {
+    var a = parseFloat(q);
+    if (!RA || !code || !isFinite(a) || a < 0) return null;
+    var r = RA.ruleAt(code, t);
+    if (!r) return null;
+    if (r.unrestricted) return { unrestricted: true, below: r.below || null, tip: r.note || '' };
+    var l = RA.limit(code, a, dir, t, stage);
+    if (l.noRating) return { needRating: true };
+    if (l.cfs == null) return { none: true, dir: dir };
+    var text = l.unit === 'ft' ? l.value + ' ft/hr' : l.unit === 'frac' ? Math.round(l.value * 100) + '%/hr' : Math.round(l.value).toLocaleString('en-US') + ' cfs/hr';
+    return { text: text, unit: l.unit, cfs: Math.round(l.cfs), dir: dir,
+      tip: dir + (dir === 'down' ? (l.night ? ', night rate' : ', day rate') : '') + (l.regime === 'high' ? ', flood season' : '') + ' · ' + r.cite };
+  }
+  // One auto-ramp step from q toward the desired flow qd (or down without one): q ∓ the hour's limit, not past qd.
+  function rampStep(q, qd, cfs, dir) {
+    var a = parseFloat(q), b = parseFloat(qd), n = dir === 'up' ? a + cfs : a - cfs;
+    if (isFinite(b)) n = dir === 'up' ? Math.min(n, b) : Math.max(n, b);
+    return Math.max(0, Math.round(n));
+  }
+
+  var api = { rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -209,6 +232,10 @@
       '<div class="as-eq as-net"><div class="as-col"><i class="as-ml">&#8203;</i><span class="as-in as-in-b"><input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading" title="Your gate reading"></span></div>' +
         '<div class="as-col as-netv" title="Change in gate height"><i class="as-ml">net</i><b class="mono" data-c="net">—</b></div>' +
         '<span class="as-op">=</span><div class="as-col as-res as-tot" title="Your reading plus the change"><i class="as-ml">total</i><b class="mono" data-c="tot">—</b></div></div>' +
+      // the gage below the dam: height ⇄ flow (USGS rating), the ramp rate in force now, one auto-ramp step per click
+      '<div class="as-gq" data-c="gqrow" hidden><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gh" aria-label="Gage height" title="Gage height"><i>ft</i></span>' +
+        '<span class="as-op" aria-hidden="true">⇄</span><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gq" aria-label="Flow at the gage" title="Flow at the gage"><i>cfs</i></span><i class="as-gn" data-c="gn"></i></div>' +
+      '<div class="as-ramp" data-c="ramp" hidden></div>' +
       // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
       '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
       '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
@@ -230,8 +257,13 @@
     // a new site: the old numbers are cleared and the tables close; Current flow gets the new site's latest outflow
     sel.addEventListener('change', function () {
       Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { i.value = ''; });
-      fillFlow(); bookOpen(false); calcNow();
+      st.rampN = 0; fillFlow(); bookOpen(false); calcNow();
     });
+    // gage height ⇄ flow: typing either fills the other through the rating; auto ramp steps Current flow by the hour's limit
+    calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
+    calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
+    calc.querySelector('[data-c="q"]').addEventListener('input', function () { st.rampN = 0; });
+    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { if (e.target.closest('[data-c="auto"]')) autoRamp(); });
     // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
     calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
@@ -292,6 +324,7 @@
     var nt = netCalc(get('h'), r, get('b'));
     p.querySelector('[data-c="net"]').textContent = nt.net == null ? '—' : (nt.net > 0 ? '+' : nt.net < 0 ? '−' : '±') + Math.abs(nt.net).toFixed(2);
     p.querySelector('[data-c="tot"]').textContent = nt.total == null ? '—' : nt.total.toFixed(2);
+    rampLine(p, get('site'), get('q'), get('qd'));
     var box = p.querySelector('[data-c="rt"]'), code = get('site');
     box.hidden = !st.book;
     if (st.book) {
@@ -306,6 +339,60 @@
       }
     }
     save('localStorage', CALC, { site: code, h: get('h'), q: get('q'), qd: get('qd'), b: get('b'), open: st.pick });
+  }
+  // The below-dam gage's stage model (USGS rating, js/ratings.js), loaded once per site; undefined while loading.
+  var rstage = {};
+  function gageOf(code) { var RA = H && H.ramps, r = RA && RA.ruleAt(code, Date.now()), p = (H.projects || []).filter(function (x) { return x.code === code; })[0]; return (r && r.gage) || (p && p.gage && p.gage.site) || null; }
+  function rampStage(code) {
+    var g = code && gageOf(code);
+    if (!g || !H.ratings || !H.ramps) return null;
+    if (rstage[code] === undefined) {
+      rstage[code] = 'busy';
+      H.ratings.load(H.ratings.usgsDef(g)).then(function (e) { rstage[code] = e && e.data && e.data.xs ? H.ramps.stage({ xs: e.data.xs, ys: e.data.ys }, 0) : null; calcNow(); }, function () { rstage[code] = null; calcNow(); });
+    }
+    return rstage[code] === 'busy' ? undefined : rstage[code];
+  }
+  function gqSync(from) {
+    var p = doc.getElementById('as-calc'), sm = rampStage(p.querySelector('[data-c="site"]').value), a = p.querySelector('[data-c="gh"]'), b = p.querySelector('[data-c="gq"]');
+    if (!sm) return;
+    var v = parseFloat((from === 'gh' ? a : b).value);
+    if (!isFinite(v)) { (from === 'gh' ? b : a).value = ''; return; }
+    if (from === 'gh') b.value = Math.round(sm.flow(v)); else a.value = (Math.round(sm.stage(v) * 100) / 100).toFixed(2);
+  }
+  function rampDir(q, qd) { var a = parseFloat(q), b = parseFloat(qd); return isFinite(a) && isFinite(b) && b > a ? 'up' : 'down'; }
+  function rampLine(p, code, q, qd) {
+    var row = p.querySelector('[data-c="gqrow"]'), box = p.querySelector('[data-c="ramp"]'), RA = H && H.ramps;
+    var g = code ? gageOf(code) : null, sm = code ? rampStage(code) : null;
+    row.hidden = !g;
+    // with the rating in: an empty gage row takes Current flow; a flow typed before the rating loaded gets its height
+    if (sm) { var eh = p.querySelector('[data-c="gh"]'), eq = p.querySelector('[data-c="gq"]');
+      if (eq.value === '' && eh.value === '' && q !== '' && isFinite(parseFloat(q))) eq.value = Math.round(parseFloat(q));
+      if (eq.value !== '' && eh.value === '') gqSync('gq'); }
+    if (g) { var gt = (H.projects || []).filter(function (x) { return x.code === code; })[0]; p.querySelector('[data-c="gn"]').textContent = gt && gt.gage && gt.gage.short ? gt.gage.short : g; }
+    var r = RA && code && q !== '' ? rampNowFor(RA, code, q, rampDir(q, qd), Date.now() + (st.rampN || 0) * 3600e3, sm || null) : null;
+    box.hidden = !r;
+    if (!r) { box.innerHTML = ''; return; }
+    var name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
+    var tip = '', h;
+    if (r.unrestricted) { h = 'Ramp set at ' + esc(name(r.below)); tip = r.tip; }
+    else if (r.none) h = 'Ramp: no published ' + r.dir + ' limit';
+    else if (r.needRating) h = sm === undefined ? 'Ramp <b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b>' : 'Ramp: gage rating unavailable';
+    else {
+      tip = r.tip;
+      h = 'Ramp <b>' + esc(r.text) + '</b>' + (r.unit !== 'cfs' ? ' ≈ ' + r.cfs.toLocaleString('en-US') + ' cfs' : '') +
+        ' <button type="button" class="as-auto" data-c="auto" title="One step: ' + (r.dir === 'up' ? '+' : '−') + r.cfs.toLocaleString('en-US') + ' cfs">Auto ramp ' + (r.dir === 'up' ? '+' : '−') + '</button>';
+    }
+    box.innerHTML = '<span title="' + esc(tip) + '">' + h + '</span>';
+  }
+  function autoRamp() {
+    var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; }, code = get('site'), sm = rampStage(code), dir = rampDir(get('q'), get('qd'));
+    var r = rampNowFor(H.ramps, code, get('q'), dir, Date.now() + (st.rampN || 0) * 3600e3, sm || null);
+    if (!r || r.cfs == null) return;
+    var n = rampStep(get('q'), get('qd'), r.cfs, dir);
+    p.querySelector('[data-c="q"]').value = n;
+    st.rampN = (st.rampN || 0) + 1;
+    if (sm) { p.querySelector('[data-c="gq"]').value = n; p.querySelector('[data-c="gh"]').value = (Math.round(sm.stage(n) * 100) / 100).toFixed(2); }
+    calcNow();
   }
   // "RO 2.10 ft ×2": the ×n is a menu of the possible counts when there is a choice; loading shows moving dots
   function rtLine(l) {
