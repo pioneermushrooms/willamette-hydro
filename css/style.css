@@ -3262,3 +3262,6 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-ramp b { color: var(--text); font-weight: 600; }
 .as-calc .as-auto { min-height: 0; height: 20px; margin-left: 6px; padding: 0 7px; border: 1px solid #2b3a3f; border-radius: 4px; background: #0b0e10; color: #8fc9c5; font: 600 11px var(--mono); cursor: pointer; }
 .as-calc .as-auto:hover, .as-calc .as-auto:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }
+/* Compare: USACE history missing at the start of the window (CWMS not responding) */
+.cp-gap rect { fill: rgba(185, 162, 255, 0.07); }
+.cp-gap text { font: calc(9px * var(--k, 1)) var(--mono); fill: var(--stale, #b9a2ff); }
