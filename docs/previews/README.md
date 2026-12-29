@@ -1214,3 +1214,15 @@ time_to_target does. On by default, one checkbox under More inputs → Inflow; n
 with the NWRFC option. Lookout Point, 6,000 in / 3,000 out for 7 days (mock pool):
 
 ![receding inflow line](calc-receding-inflow.png)
+
+## Compare during a USACE outage: history kept, gaps marked (claude/ui-compare-history)
+
+Cause of the short lines: the browser's saved copy kept only the last 24 h, so a page opened while CWMS was down
+had one day of USACE history for every dam (not only HCR / LOP / DEX). Now the saved copy keeps the full 7-day window
+(24 h only if it is too big for storage); pool and outflow before the first USACE reading are filled from the USGS
+lake / below-dam gages; and where USACE history is still missing while CWMS fails, the panel shades it "USACE history
+unavailable". Mocks: a visit with CWMS up, then a reload with every CWMS request failing.
+
+7-day copy (new visitors): ![full week](compare-outage-7d.png)
+
+A 24-h copy from before this change: ![gap marked](compare-outage-gap.png)

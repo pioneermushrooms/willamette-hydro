@@ -266,7 +266,8 @@
   // its timestamp keeps ageing so it turns STALE honestly.
   // An incremental poll (next.since set) only holds the last few hours: splice it onto prev.
   // ---- Last good snapshot kept in the browser, so a page opened during an outage shows the last readings (marked
-  // stale by their age) instead of an empty board. Only the last 24 h of each series is kept (~100–300 KB).
+  // stale by their age) instead of an empty board. The full history window is kept (~0.5–1 MB), so the 7-day charts and
+  // Compare still have it when USACE is down at the next visit; the last 24 h when that is too big for storage.
   var SNAP_KEY = 'wvhd:snap:v1', SNAP_KEEP = 24 * HOUR, SNAP_MAX_AGE = 7 * DAY;
   function trimSnap(o, from) {
     if (!o || typeof o !== 'object') return o;
@@ -283,7 +284,8 @@
   }
   function saveSnap(snap) {
     try {
-      var s = JSON.stringify({ savedAt: Date.now(), snap: trimSnap(snap, Date.now() - SNAP_KEEP) });
+      var s = JSON.stringify({ savedAt: Date.now(), snap: trimSnap(snap, Date.now() - H.SETTINGS.historyDays * DAY) });
+      if (s.length >= 2e6) s = JSON.stringify({ savedAt: Date.now(), snap: trimSnap(snap, Date.now() - SNAP_KEEP) });
       if (s.length < 2e6) localStorage.setItem(SNAP_KEY, s);
     } catch (e) { /* storage full or blocked: the board just starts empty next time */ }
   }
@@ -334,13 +336,24 @@
   // Pool and outflow kept current from USGS when USACE's feed is behind: d.pool = CWMS forebay continued
   // with the USGS lake gage; d.outNow = CWMS outflow continued with the below-dam gage (which USACE's
   // outflow equals reading for reading). The raw CWMS series stay in d.elev / d.out.
+  // USGS readings older than the first USACE one (USACE history missing, e.g. only a short saved copy while CWMS is
+  // down), put in front; .usgsUntil = the first USACE time.
+  function usgsBefore(s, usgs) {
+    if (!s || !s.t || !s.t.length || !usgs || !usgs.t || !usgs.t.length) return s;
+    var first = s.t[0], n = 0;
+    while (n < usgs.t.length && usgs.t[n] < first - 20 * 60000) n++;
+    if (!n) return s;
+    var out = Object.assign({}, s, { t: usgs.t.slice(0, n).concat(s.t), v: usgs.v.slice(0, n).concat(s.v), q: null });
+    out.usgsUntil = first;
+    return out;
+  }
   function withUsgsFill(snap) {
     if (!snap) return snap;
     H.projects.forEach(function (p) {
       var d = snap.projects[p.id];
       if (!d) return;
-      d.pool = H.continueWith(d.elev, p.lake ? d.lake : null);
-      d.outNow = H.continueWith(d.out, p.gage ? d.gage : null);
+      d.pool = usgsBefore(H.continueWith(d.elev, p.lake ? d.lake : null), p.lake ? d.lake : null);
+      d.outNow = usgsBefore(H.continueWith(d.out, p.gage ? d.gage : null), p.gage ? d.gage : null);
     });
     return snap;
   }

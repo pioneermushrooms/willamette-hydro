@@ -5137,6 +5137,19 @@ console.log('power bi demo');
     'outage banner: "since" is glance.json feeds.usace.since (the alerts run), else the newest USACE reading the page holds (not the rule curve), else no time — never the browser\'s first failure');
 }
 
+// ---- History during a CWMS outage: 7-day saved snapshot, USGS fill before the first USACE reading, Compare note ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3;
+  const ub = new Function(app.slice(app.indexOf('  function usgsBefore(s, usgs) {'), app.indexOf('  function withUsgsFill(snap) {')) + 'return usgsBefore;')();
+  const cw = { t: [10 * HR, 11 * HR], v: [5, 6], usgsFrom: 11 * HR }, us = { t: [8 * HR, 9 * HR, 9.9 * HR, 10 * HR], v: [1, 2, 3, 4] }, f = ub(cw, us);
+  check(JSON.stringify(f.t) === JSON.stringify([8 * HR, 9 * HR, 10 * HR, 11 * HR]) && JSON.stringify(f.v) === '[1,2,5,6]' && f.usgsUntil === 10 * HR && f.usgsFrom === 11 * HR && cw.t.length === 2 &&
+    ub(cw, null) === cw && ub(cw, { t: [10 * HR], v: [1] }) === cw && ub(null, us) === null &&
+    /d\.pool = usgsBefore\(H\.continueWith\(d\.elev, p\.lake \? d\.lake : null\), p\.lake \? d\.lake : null\);/.test(app) &&
+    /trimSnap\(snap, Date\.now\(\) - H\.SETTINGS\.historyDays \* DAY\)/.test(app) && /if \(s\.length >= 2e6\) s = JSON\.stringify\(\{ savedAt: Date\.now\(\), snap: trimSnap\(snap, Date\.now\(\) - SNAP_KEEP\) \}\);/.test(app) &&
+    /var gapTo = !longR && cwf && \(el0 == null \|\| el0 > a \+ 2 \* HOUR\)/.test(cmp) && /USACE history unavailable<\/text>/.test(cmp) && /<g class="cp-gap"><title>USACE history unavailable before /.test(cmp),
+    'CWMS outage: the browser keeps the full 7-day window (24 h if too big), USGS lake / below-dam gage readings fill in before the first USACE reading, and Compare marks "USACE history unavailable" where USACE history is missing while CWMS is failing');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

@@ -185,7 +185,10 @@
       var gov = H.trend && H.trend.govSeries ? H.trend.govSeries(site.e.id, a, b) : null;
       var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
-      return { main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
+      // USACE history missing at the start of the window while CWMS is failing (only a short saved copy): say so.
+      var cwf = L.snap && L.snap.sources && L.snap.sources.cwms && L.snap.sources.cwms.failed > 0, el0 = d && d.elev && d.elev.t && d.elev.t.length ? d.elev.t[0] : null;
+      var gapTo = !longR && cwf && (el0 == null || el0 > a + 2 * HOUR) ? (el0 != null ? el0 : now) : null;
+      return { gapTo: gapTo, main: pool, ref: gov ? slice(gov, a, b) : null, gov: gov, unit: 'ft', mainDec: 2, fc: fc,
         flowsIn: slice(src.inflow, a, now), flowsOut: out, flowsFc: st.fcIn && st.range !== '30d' ? fcInflow(site.e.code, slice(src.inflow, a, now), now, b) : null, flowsTf: st.range !== '30d' && H.trend && H.trend.trendForecast ? tfOn(H.trend.trendForecast(site.e.id), slice(src.inflow, a, now)) : null, rain: rainSeries(src.rain, a, b), rainGhost: H.fcstGhost ? H.fcstGhost.rainGhost(site.e.code, now, b, now) : null,
         rainD: H.fcstGhost && src.rain ? H.fcstGhost.rainDelta([site.e.code], (function () { var o = {}; o[site.e.code] = src.rain; return o; })(), 24, null, now) : null, steps: releaseSteps(out, H.events && H.events.T),
         rate: pool && H.poolRate ? H.poolRate(pool) : null, typ: typicalRate(pool) };
@@ -280,6 +283,11 @@
     var svg = '<svg class="cp-svg" width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '">';
     ticks(a, b).forEach(function (k) { var xx = x(k.t).toFixed(1); svg += '<line class="cp-gl" x1="' + xx + '" x2="' + xx + '" y1="' + top + '" y2="' + bottom + '"/><text class="cp-ax" x="' + xx + '" y="' + (Ht - 3) + '" text-anchor="middle">' + k.lab + '</text>'; });
     if (now < b) svg += '<rect class="cp-future" x="' + x(now).toFixed(1) + '" y="' + top + '" width="' + (W - MR - x(now)).toFixed(1) + '" height="' + (bottom - top) + '"/>';
+    if (S.gapTo && S.gapTo > a) {
+      var gx = x(Math.min(S.gapTo, now)) - ML;
+      svg += '<g class="cp-gap"><title>USACE history unavailable before ' + esc(fT.format(new Date(S.gapTo))) + ' (USACE not responding)' + (S.main && S.main.usgsUntil ? '; pool from the USGS lake gage' : '') + '</title><rect x="' + ML + '" y="' + top + '" width="' + Math.max(0, gx).toFixed(1) + '" height="' + (bottom - top) + '"/>' +
+        (gx > 110 * K ? '<text x="' + (ML + 4 * K).toFixed(1) + '" y="' + (top + PH - 4 * K).toFixed(1) + '">USACE history unavailable</text>' : '') + '</g>';
+    }
     if (S.loading) svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">loading 30 days…</text>';
     else if (S.main) {
       var wl = !res && st.wiR ? wiLineFor(site, S) : null;
