@@ -134,6 +134,7 @@
     if (!opts.force && m && (m.then || now - m.fetchedAt < TTL_MS)) return m.then ? m : Promise.resolve(m);
     var meta = H.http.fetchJson(BASE + lid, {}, 20000, 3);
     var fc = H.http.fetchJson(BASE + lid + '/stageflow/forecast', {}, 20000, 3);
+    fc.catch(function () {});   // handled below once the gauge loads; a fast failure must not be an unhandled rejection
     var p = meta.then(function (j) {
       var g = parseGauge(j);
       g.lid = g.lid || lid;

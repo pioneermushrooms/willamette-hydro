@@ -455,7 +455,7 @@ async function gather(H, cfg, now) {
   const one = async (what, code, spec, hours) => {
     for (let k = 0; k < 2; k++) {
       try { const s = await H.fetchCwms(spec, now - hours * HOUR, now); inputs[what][code] = { t: s.t, v: s.v }; return; }
-      catch (e) { if (k) errors.push(what + ' ' + code + ': ' + e.message); else await new Promise((r) => setTimeout(r, 3000)); }
+      catch (e) { if (k || H.http.status().down) { errors.push(what + ' ' + code + ': ' + e.message); return; } await new Promise((r) => setTimeout(r, 3000)); }   // CWMS breaker open: no second try
     }
   };
   inputs.inflow = {}; inputs.elev = {}; inputs.upstream = {};
@@ -493,7 +493,34 @@ async function gather(H, cfg, now) {
       inputs.flood[id] = { name: x.gauge.name || id, units: x.gauge.stageUnits, peak: N.forecastPeak(x.gauge, now, cfg.flood.days), issued: x.gauge.forecast ? x.gauge.forecast.issued : null, thresholds: x.gauge.thresholds };
     });
   } catch (e) { errors.push('flood: ' + e.message); }
+  // Pools USACE did not deliver (feed down or late): the USGS lake gage at the dam (62614, the CWMS datum; no gage at BLU).
+  const lake = H.projects.filter((p) => H.LAKE_GAGE[p.code] && !(inputs.elev[p.code] && inputs.elev[p.code].t && inputs.elev[p.code].t.length));
+  if (lake.length) {
+    try {
+      const u = H.parseUsgs(await H.usgsFetch({ sites: lake.map((p) => H.LAKE_GAGE[p.code]), codes: ['62614'], period: 'PT8H' }, 45000));
+      inputs.elevSrc = {};
+      lake.forEach((p) => { const s = u[H.LAKE_GAGE[p.code]] && u[H.LAKE_GAGE[p.code]].lake; if (s && s.t.length) { inputs.elev[p.code] = { t: s.t, v: s.v }; inputs.elevSrc[p.code] = 'usgs'; } });
+    } catch (e) { errors.push('lake gages: ' + e.message); }
+  }
   return { inputs, errors };
+}
+
+/*
+ * USACE feed status for the phone: one note when CWMS stops answering (since = the newest USACE reading we had), one
+ * when it is back. st0 = state['feed:cwms']. Returns { msg | null, state }. Pure (check.js).
+ */
+function cwmsFeed(st0, down, now, since, site) {
+  const st = st0 || {};
+  if (down && !st.down) {
+    const s = since || now;
+    return { msg: { key: 'feed:cwms', title: 'USACE data · feed down', message: F.body(['USACE data feed down since ' + F.time(s), 'River gauges (USGS) still live', 'Dam alerts paused until it returns', F.time(now)]), click: site || '', tags: ['warning'], priority: 3 },
+      state: { down: true, since: s, at: now } };
+  }
+  if (!down && st.down) {
+    return { msg: { key: 'feed:cwms', title: 'USACE data · back', message: F.body(['USACE data back', 'Down ' + F.dur(now - (st.since || st.at || now)), F.time(now)]), click: site || '', tags: ['white_check_mark'], priority: 2 },
+      state: { down: false, at: now } };
+  }
+  return { msg: null, state: st0 ? st : undefined };
 }
 
 // The gauges of data/glance.json (USGS flow + stage, last 6 h) in one request; null when it fails.
@@ -546,6 +573,16 @@ async function main() {
     if (crestArc && crestNew) put('crests.json', { gauges: crestArc.gauges });
   }
   const r = evaluate(inputs, state, cfg, now, namesFrom(H), W.localArea);
+  // USACE CWMS not answering (breaker open, or no release at all): one 'feed down' note, the per-dam gap alerts held
+  // (their state kept, so no false 'data back'); one note when it returns.
+  const cwDown = !fixture && (H.http.status().down || cnt(inputs.release) === 0);
+  const prevG = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'glance.json'), 'utf8')); } catch (e) { return null; } })();
+  const lastUsace = prevG && prevG.dams ? Math.max.apply(null, prevG.dams.map((d) => Date.parse(d.outflowT || d.t || '') || 0)) || null : null;
+  const fd = cwmsFeed(state['feed:cwms'], cwDown, now, (state['feed:cwms'] && state['feed:cwms'].since) || lastUsace, cfg.site);
+  if (fd.state) r.state['feed:cwms'] = fd.state;
+  if (cwDown) { r.msgs = r.msgs.filter((m) => m.key !== 'gap' && m.key !== 'gapback'); if (state.gap) r.state.gap = state.gap; else delete r.state.gap; if (state.gapback) r.state.gapback = state.gapback; }
+  if (fd.msg) r.msgs.unshift(fd.msg);
+  if (cwDown) console.log('USACE CWMS not responding (since ' + new Date((r.state['feed:cwms'] || {}).since || now).toISOString() + ')');
   // Forecast alerts (off by default): pool forecast passing its target, NWS mainstem flow below the minimum.
   const AF = require('./alerts-forecast.js');
   if (!fixture && (cfg.mainstemFc.on || H.projects.some((p) => eff(cfg, 'poolfc', p.code).on))) {
@@ -597,6 +634,7 @@ async function main() {
       const g = G.build({ ratings, now, projects: H.projects, stations: H.stations, inputs, usgs: usgs.error ? {} : usgs, thresholds, flowrange: rd(path.join(ROOT, 'data', 'geo', 'flowrange.json')),
         nws: await require('../js/hazards.js').load().then((h) => h.alerts || [], () => []),   // cached from the events bridge's load this run
         targets, muted, basins: cfg.rain.basins, basinRain: (codes) => basinRain(codes, inputs.rain, W.localArea), state: r.state, sent: r.msgs, prev, sched, wetdry: rd(path.join(ROOT, 'data', 'wetdry', 'latest.json')) });
+      g.feeds = { usace: { ok: !cwDown, since: cwDown && r.state['feed:cwms'] ? new Date(r.state['feed:cwms'].since).toISOString() : null, pools: inputs.elevSrc && Object.keys(inputs.elevSrc).length ? 'usgs lake gages' : 'usace' } };
       const out = JSON.stringify(g);
       console.log('glance: ' + (out.length / 1024).toFixed(1) + ' KB, newest ' + g.newest + (G.same(g, prev) ? ' (unchanged)' : ''));
       if (!dry && !G.same(g, prev)) fs.writeFileSync(GF, out + '\n');
@@ -614,4 +652,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.log('alerts failed: ' + e.message); process.exitCode = 1; });
-module.exports = { PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, netFlipStep, divergeStep, poolRate, DEFAULTS, SPEC };
+module.exports = { cwmsFeed, PTYPES, hourly, grid, meanBack, rolling, releaseSteps, basinRain, evaluate, namesFrom, gather, RANK, normalize, eff, effRain, effFlood, netSeries, netFlipStep, divergeStep, poolRate, DEFAULTS, SPEC };

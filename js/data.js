@@ -299,36 +299,64 @@
 
   // ---- Fetch helpers -------------------------------------------------------
 
-  function fetchWithTimeout(url, opts, ms) {
-    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || SETTINGS.timeoutMs) : null;
-    var o = Object.assign({}, opts || {});
-    if (ctrl) o.signal = ctrl.signal;
-    return fetch(url, o).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res;
-    }, function (err) {
-      throw new Error(err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error');
-    }).finally(function () { if (timer) clearTimeout(timer); });
+  /*
+   * HTTP with timeouts and a per-host circuit breaker. createHttp(getFetch) builds one (check.js gets its own with a
+   * fake fetch); the module's own uses the global fetch.
+   *   fetchWithTimeout(url, opts, ms, read): read 'json' | 'text' reads the body inside the same timeout (a server that
+   *     sends headers and then stalls must not hang the caller; on 2026-12-29 CWMS accepted connections and never answered).
+   *   Breaker: after BREAK_AFTER consecutive timeouts / network errors / HTTP 5xx, requests to that host fail at once
+   *     ('<host> not responding') for BREAK_MS, then one is let through again; a success closes it. An outage then costs
+   *     one or two timeouts, not one per series (alerts run: 13 projects × 3 series × 2 tries × 30 s).
+   *   fetchJson(url, opts, ms, tries): `tries` attempts (default 2), pausing 1.5 s, 3 s, … between them; retries network
+   *     errors, timeouts and HTTP 5xx, never 4xx; fails at once while the host's breaker is open.
+   */
+  var BREAK_AFTER = 2, BREAK_MS = 10 * 60e3;
+  function hostOf(url) { var m = /^https?:\/\/([^\/]+)/.exec(url || ''); return m ? m[1] : ''; }
+  function createHttp(getFetch) {
+    var breakers = {};
+    function fetchWithTimeout(url, opts, ms, read) {
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || SETTINGS.timeoutMs) : null;
+      var o = Object.assign({}, opts || {});
+      if (ctrl) o.signal = ctrl.signal;
+      return getFetch()(url, o).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return read ? res[read]() : res;
+      }).then(null, function (err) {
+        throw new Error(err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error');
+      }).finally(function () { if (timer) clearTimeout(timer); });
+    }
+    function hostDown(host) { var b = breakers[host]; return b && b.until && b.until > Date.now() ? b : null; }
+    function noteResult(host, ok) {
+      if (ok) { delete breakers[host]; return; }
+      var b = breakers[host] || (breakers[host] = { fails: 0, since: Date.now() });
+      b.fails++;
+      if (b.fails >= BREAK_AFTER) b.until = Date.now() + BREAK_MS;
+    }
+    function fetchJson(url, opts, ms, tries) {
+      var max = tries || 2, n = 0, host = hostOf(url);
+      var attempt = function () {
+        n++;
+        if (hostDown(host)) return Promise.reject(new Error(host + ' not responding'));
+        return fetchWithTimeout(url, opts, ms, 'json').then(function (j) { noteResult(host, true); return j; }, function (err) {
+          if (/^HTTP 4/.test(err.message)) throw err;
+          noteResult(host, false);
+          if (n >= max || hostDown(host)) throw err;
+          return new Promise(function (res) { setTimeout(res, 1500 * n); }).then(attempt);
+        });
+      };
+      return attempt();
+    }
+    // { down, since (first failure of the current run of failures, ms), fails } for a host (default: CWMS).
+    function status(host) { var h = host || 'cwms-data.usace.army.mil', b = breakers[h]; return { down: !!hostDown(h), since: b ? b.since : null, fails: b ? b.fails : 0 }; }
+    return { fetchWithTimeout: fetchWithTimeout, fetchJson: fetchJson, status: status, reset: function () { breakers = {}; } };
   }
+  var HTTP = createHttp(function () { return fetch; });
+  var fetchWithTimeout = HTTP.fetchWithTimeout, fetchJson = HTTP.fetchJson;
 
-  // One retry after a short pause for network errors and HTTP 5xx (not for 4xx).
-  // `tries` attempts in total (default 2), pausing 1.5 s, 3 s, ... between them.
-  // Retries network errors, timeouts and HTTP 5xx; never retries 4xx.
-  function fetchJson(url, opts, ms, tries) {
-    var max = tries || 2, n = 0;
-    var attempt = function () {
-      n++;
-      return fetchWithTimeout(url, opts, ms).then(function (r) { return r.json(); }).catch(function (err) {
-        if (/^HTTP 4/.test(err.message) || n >= max) throw err;
-        return new Promise(function (res) { setTimeout(res, 1500 * n); }).then(attempt);
-      });
-    };
-    return attempt();
-  }
   // Shared HTTP helper, also exported for the other modules (js/cwms-levels.js, js/nwps.js). Calls go through
   // http.fetchJson so one replacement (tests, an outage) covers every fetch.
-  var http = { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/' };
+  var http = { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/', status: HTTP.status, hostOf: hostOf, create: createHttp };
 
   // ---- USGS: Water Data API (default) or the legacy WaterServices, one interface ---------------
   //
@@ -442,7 +470,7 @@
   // CSV is about a tenth of the JSON size (160 KB vs 1.4 MB gzipped for the 7-day load). Large queries are
   // split by site so each answer stays under the 50,000-row limit; one that reaches it is re-asked as JSON.
   function fetchApiCsv(q, ms) {
-    return fetchWithTimeout(apiUrl(q).replace('f=json', 'f=csv'), {}, ms || SETTINGS.timeoutMs).then(function (r) { return r.text(); }).then(function (t) {
+    return fetchWithTimeout(apiUrl(q).replace('f=json', 'f=csv'), {}, ms || SETTINGS.timeoutMs, 'text').then(function (t) {
       var f = csvFeatures(t);
       return f.length >= CSV_LIMIT ? fetchApiJson(q, ms) : f;
     });

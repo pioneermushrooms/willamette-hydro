@@ -4856,6 +4856,42 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
 }
 
+// ---- A hanging USACE CWMS (2026-12-29: connections accepted, never answered) ----
+console.log('cwms outage');
+OFFLINE_ASYNC.push((async () => {
+  const H = require('./js/data.js'), AL = require('./scripts/alerts.js');
+  let calls = 0;
+  const hang = (u, o) => { calls++; return new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); }); };
+  const stall = (u, o) => Promise.resolve({ ok: true, json: () => new Promise((res, rej) => { o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); }) });
+  const hs = H.http.create(() => stall), hh = H.http.create(() => hang);   // own instances: no global fetch swapped
+  const e0 = await hs.fetchJson('https://example.org/x', {}, 50, 1).then(() => 'ok', (e) => e.message);
+  const msgs = [];
+  for (let i = 0; i < 4; i++) msgs.push(await hh.fetchJson('https://cwms-data.usace.army.mil/cwms-data/timeseries?x', {}, 50, 2).then(() => 'ok', (e) => e.message));
+  const st = hh.status();
+  check(e0 === 'timeout' && msgs[0] === 'timeout' && msgs.slice(1).every((m) => /not responding/.test(m)) && calls === 2 && st.down && st.fails === 2 && !H.http.status().down,
+    'cwms outage: a stalled body times out; after 2 timeouts the CWMS breaker fails every further request at once (2 network calls for 4 requests) — got ' + e0 + ' / ' + msgs.join(', ') + ' / calls ' + calls);
+  const t0 = Date.UTC(2026, 11, 29, 15), d1 = AL.cwmsFeed(undefined, true, t0, t0 - 6 * 3600e3, 'S'), d2 = AL.cwmsFeed(d1.state, true, t0 + 9e5, null, 'S'), d3 = AL.cwmsFeed(d2.state, false, t0 + 3 * 3600e3, null, 'S'), d4 = AL.cwmsFeed(d3.state, false, t0 + 4 * 3600e3, null, 'S');
+  check(d1.msg && d1.msg.title === 'USACE data · feed down' && /^USACE data feed down since 01:00 PT\nRiver gauges \(USGS\) still live/.test(d1.msg.message) && !d2.msg && d2.state.since === t0 - 6 * 3600e3 &&
+    d3.msg && d3.msg.title === 'USACE data · back' && /Down 9 h/.test(d3.msg.message) && !d4.msg && AL.cwmsFeed(undefined, false, t0).msg === null,
+    'cwms outage: one phone note when USACE CWMS stops answering (since its newest reading), none while it stays down, one when it is back — got ' + (d1.msg && d1.msg.message) + ' / ' + (d3.msg && d3.msg.message));
+  const asrc = fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8'), V = require('./js/schema.js'), gs = JSON.parse(fs.readFileSync(path.join(__dirname, 'api', 'v0', 'schemas', 'glance.schema.json'), 'utf8'));
+  check(/r\.msgs = r\.msgs\.filter\(\(m\) => m\.key !== 'gap' && m\.key !== 'gapback'\)/.test(asrc) && /H\.LAKE_GAGE\[p\.code\]/.test(asrc) && /g\.feeds = \{ usace:/.test(asrc) &&
+    V.validate(gs.properties.feeds, { usace: { ok: false, since: '2026-12-29T07:15:00Z', pools: 'usgs lake gages' } }).length === 0,
+    'cwms outage: the alerts run holds the per-dam gap alerts, takes pools from the USGS lake gages and reports feeds.usace in glance.json (schema)');
+})());
+// ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
+console.log('mass balance');
+{
+  const MB = require('./js/massbal.js'), HR = 3600e3, T0 = Date.UTC(2026, 11, 1), AFH = 3600 / 43560;
+  // pool rising by (reported net + 100 cfs) worth of storage, 1 ac-ft per 0.001 ft (linear rating)
+  const pool = { t: [], v: [] }, inQ = { t: [], v: [] }, outQ = { t: [], v: [] };
+  for (let h = 0; h <= 10 * 24; h++) { const t = T0 + h * HR; pool.t.push(t); pool.v.push(700 + 0.001 * (1100 * AFH) * h); inQ.t.push(t); inQ.v.push(2000); outQ.t.push(t); outQ.v.push(1000); }
+  const c = MB.calibrate({ pool, inflow: inQ, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  const noisy = MB.calibrate({ pool, inflow: { t: inQ.t, v: inQ.v.map((v, i) => v + (Math.floor(i / 24) % 2 ? 900 : -900)) }, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  check(c && c.rawOffsetCfs === 100 && c.offsetCfs === 100 && c.observedNetCfs === 1100 && c.reportedNetCfs === 1000 && MB.apply(1000, c) === 1100 && noisy && Math.abs(noisy.offsetCfs) < Math.abs(noisy.rawOffsetCfs) + 1 && noisy.shrink < 0.5,
+    'mass balance: the gap between the pool\'s storage change and the reported net (cfs), shrunk toward 0 when the days disagree — got ' + JSON.stringify(c) + ' / ' + JSON.stringify(noisy));
+}
+
 // ---- Trend inflow / pool forecast (js/trendfc.js, scripts/trendfc-fit.js -> data/trendfc/params.json) ----
 console.log('trend forecast');
 {
@@ -5013,6 +5049,14 @@ console.log('power bi demo');
         'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
     }
   }
+}
+
+// ---- Feed banner: USACE not responding (no forebay reading at all) vs USACE delayed ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  check(/down = cwNew == null && \(cw\.failed > 0 \|\| !!\(hs && hs\.down\)\);/.test(app) && /var hs = H\.http && H\.http\.status \? H\.http\.status\(\) : null/.test(app) &&
+    /<b>USACE data not responding' \+ \(hs && hs\.since \? ' since ' \+ esc\(stamp\(hs\.since\)\) : ''\) \+ '<\/b>/.test(app) && /\} else if \(bn\) \{\n\s+bn\.hidden = !lag;/.test(app),
+    'feed banner: when USACE gives no forebay reading at all (its requests fail, or js/data.js\'s circuit breaker is open), "USACE data not responding since …" with pools from USGS lake gages; otherwise the delayed banner as before');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

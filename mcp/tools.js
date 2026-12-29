@@ -181,17 +181,34 @@ tool({
     const sc = w.scenarios[0];
     const cross = sc.cross ? { at: iso(sc.cross.t), atPT: fmtPT(sc.cross.t), hours: round((sc.cross.t - now) / HOUR, 1), elevation: round(sc.cross.E, 2), poolEnds: sc.cross.dir + ' the target' } : null;
     const out = sc.outOfTable && (!sc.cross || sc.outOfTable < sc.cross.t) ? { at: iso(sc.outOfTable), atPT: fmtPT(sc.outOfTable), note: 'Pool leaves the elevation–storage table (empty or above the top of the table) at these flows.' } : null;
+    // After a storm (inflow > 2 × the typical inflow for the date) held flows overstate the coming fill: the inflow is
+    // also projected receding toward the typical value (time constant RECEDE_K h; backtest 2015–2026 post-storm days,
+    // scripts/massbal-backtest.js: 7-day pool error LOP 8.7 → 7.7 ft, CGR 15.5 → 13.0, DET 14.4 → 11.7). Not where the
+    // inflow is another dam's release (DEX, BCL, FOS), nor with a given inflow.
+    let receding = null;
+    const base = d.netTypical, RECEDE_K = 168;
+    if (a.inflow_cfs == null && base != null && base > 0 && I > 2 * base && ['DEX', 'BCL', 'FOS'].indexOf(p.code) < 0) {
+      let S = S0, hit = null;
+      for (let h = 1; h <= days * 24 && !hit; h++) {
+        const ih = base + (I - base) * Math.exp(-h / RECEDE_K), Eh = tg.at(now + h * HOUR);
+        S += (ih - O) * D.AF_PER_CFS_HR;
+        let Ep; try { Ep = rt.elev(Math.max(rt.storMin, Math.min(rt.storMax, S))); } catch (e) { break; }
+        if (Eh != null && Math.sign(Ep - Eh) !== Math.sign(E0 - (Enow != null ? Enow : Eh))) hit = { at: iso(now + h * HOUR), atPT: fmtPT(now + h * HOUR), hours: h, elevation: round(Ep, 2) };
+      }
+      receding = { towardCfs: round(base), timeConstantH: RECEDE_K, crossing: hit, note: 'inflow receding from ' + num(I) + ' toward the typical ' + num(base) + ' cfs (time constant ' + RECEDE_K / 24 + ' days), outflow held' };
+    }
     let summary = p.name + ': pool ' + num(E0, 2) + ' ft (' + d.poolTime.pt + '), inflow ' + num(I) + ' − outflow ' + num(O) + ' = net ' + signed(net) + ' cfs. ';
     if (cross) summary += 'Reaches the ' + tg.label + ' (' + num(cross.elevation, 1) + ' ft) in ' + num(cross.hours, 1) + ' h, about ' + cross.atPT + '.';
     else if (fixed && fixed.hours === 0) summary += fixed.note;
     else summary += 'Does not reach the ' + tg.label + ' within ' + days + ' days at these flows' + (fixed && fixed.note ? ' — ' + fixed.note : '') + '.';
     if (out) summary += ' ' + out.note;
+    if (receding) summary += ' After the storm the inflow is falling: with it ' + receding.note.replace(/^inflow/, 'receding') + ', ' + (receding.crossing ? 'it reaches the ' + tg.label + ' about ' + receding.crossing.atPT + ' (' + num(receding.crossing.hours / 24, 1) + ' days)' : 'it does not reach the ' + tg.label + ' within ' + days + ' days') + ' — likelier than the held-flow answer.';
     if (tg.kind !== 'elevation' && tg.kind !== 'schedule' && fixed && fixed.hours != null && cross && Math.abs(fixed.hours - cross.hours) > 6) summary += ' (Against today\'s value held fixed: ' + num(fixed.hours, 1) + ' h; the target moves.)';
     return {
       summary: summary, project: p.code, pool: { ft: E0, time: d.poolTime, storage: round(S0) }, inflowCfs: I, outflowCfs: O, netCfs: net,
       flowsFrom: { inflow: a.inflow_cfs != null ? 'given' : 'latest reported (' + (d.inflowTime.pt || 'n/a') + ')', outflow: a.outflow_cfs != null ? 'given' : 'latest reported (' + (d.outflowTime.pt || 'n/a') + ')' },
       target: { kind: tg.kind, label: tg.label, nowFt: Enow != null ? round(Enow, 2) : null, detail: tg.describe(now) },
-      crossing: cross, fixedTargetEstimate: fixed, leavesTable: out, horizonDays: days, rating: id,
+      crossing: cross, fixedTargetEstimate: fixed, leavesTable: out, horizonDays: days, rating: id, receding: receding,
       method: 'Constant flows; storage from the CWMS elevation–storage table; target followed hour by hour (js/drawdown.js whatIf).'
     };
   }
