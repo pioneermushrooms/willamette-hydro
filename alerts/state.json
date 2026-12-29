@@ -57,8 +57,18 @@
   "level": "alert",
   "kind": "wind"
  },
+ "event:wind:COT:warning:83267": {
+  "at": 1798574436913,
+  "level": "alert",
+  "kind": "wind"
+ },
  "event:wind:FAL:warning:83254": {
   "at": 1798290034987,
+  "level": "alert",
+  "kind": "wind"
+ },
+ "event:wind:FAL:warning:83267": {
+  "at": 1798574436913,
   "level": "alert",
   "kind": "wind"
  },
