@@ -255,10 +255,8 @@
   "at": 1798238729567
  },
  "rain:Long Tom": {
-  "active": true,
-  "at": 1798517758426,
-  "next24": 0.75,
-  "next72": 2.08
+  "active": false,
+  "at": 1798517758426
  },
  "rain:McKenzie": {
   "active": false,
