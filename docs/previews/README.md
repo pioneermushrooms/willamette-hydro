@@ -1182,3 +1182,12 @@ last 72 h, then the issued schedule ahead. Dexter, Big Cliff and Foster get a tr
 (held in their power pool) draw only the inflow trend, no pool line. Mock data (Foster, Dexter):
 
 ![Foster with the Green Peter release](trend-upstream-foster.png) ![Dexter: inflow trend only](trend-upstream-dexter.png)
+
+## USACE not responding banner (claude/ui-cwms-down)
+
+When CWMS hangs or fails and no forebay reading arrives at all, the delayed banner (which ages the newest USACE
+reading) stayed hidden. Now the same banner says "USACE data not responding since …" (the time from
+`H.http.status()` once data's circuit breaker, `claude/data-cwms-timeout`, is merged; without it, no time). Mocks with
+every CWMS request failing, data's js/data.js routed in:
+
+![USACE not responding](cwms-down-banner.png)
