@@ -150,7 +150,8 @@
         row('Release', '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-ramp"> ramp from the current outflow at the published limits</span>' +
           '<span class="dd-hint" id="w-ramp-src">' + (rf ? esc(rf.cite) + ', night rate' : FEEDS_INTO[st.code] ? 'no limit of its own: step change' : 'no published rule: step change') + '</span></label>' +
           field('w-q0', 'Outflow now cfs', 'inputmode="decimal" value="' + (lv.out ? Math.round(lv.out.v) : '') + '"', '', 'n')) +
-        row('Inflow', '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-fc"> move toward the NWRFC forecast</span></label>')) +
+        row('Inflow', '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-fc"> move toward the NWRFC forecast</span></label>' +
+          '<label class="field dd-f dd-chk dd-fw"><span><input type="checkbox" id="w-rec" checked> after a storm, add a line with the inflow receding</span></label>')) +
       '<div class="dd-actions"><button type="button" class="btn" id="w-go">Project pool</button> <button type="button" class="tl-b" id="w-cur">Use now</button> <span class="dd-hint" id="w-cur-msg"></span></div>' +
       '<div class="dd-out" id="w-out-box" aria-live="polite"></div></section>' +
 
@@ -738,6 +739,18 @@
     return { label: fmt(I0) + ' → NWRFC', at: at };
   }
 
+  // After a storm (inflow > 2 × the dam's typical inflow, data/geo/flowrange.json p50) the inflow recedes toward the
+  // typical value with a 7-day time constant (as mcp/tools.js time_to_target); not where the inflow is another dam's release.
+  var RECEDE_K = 168, NO_RECEDE = { DEX: 1, BCL: 1, FOS: 1 }, FR = { p: null };
+  function typicalIn(code) {
+    if (!FR.p) FR.p = H.http ? H.http.fetchJson(H.basinDir() + 'geo/flowrange.json', {}, 15000, 1).then(function (j) { return j; }, function () { FR.p = null; return null; }) : Promise.resolve(null);
+    return FR.p.then(function (j) { var v = j && j.p50 && j.p50['in:' + code]; return v != null && v > 0 ? v : null; });
+  }
+  function recedingInflow(I0, B, t0, code) {
+    if (B == null || NO_RECEDE[code] || !(I0 > 2 * B)) return null;
+    return { label: fmt(I0) + ' receding', at: function (t) { return B + (I0 - B) * Math.exp(-Math.max(0, t - t0) / HOUR / RECEDE_K); } };
+  }
+
   function runWhatIf() {
     var box = st.el.querySelector('#w-out-box'), fail = function (m) { box.innerHTML = '<p class="dd-err">' + esc(m) + '</p>'; };
     if (!st.rating) return fail(st.ratingErr ? 'Elevation–storage table unavailable: ' + st.ratingErr : 'Elevation–storage table still loading.');
@@ -753,20 +766,23 @@
       if (outs.length * ins.length > 12) throw new Error('At most 12 combinations (outflows × inflows).');
       st.rating.stor(e0);
     } catch (err) { return fail(err.message); }
-    var code = st.code, ramp = st.el.querySelector('#w-ramp').checked, useFc = st.el.querySelector('#w-fc').checked;
+    var code = st.code, ramp = st.el.querySelector('#w-ramp').checked, useFc = st.el.querySelector('#w-fc').checked, recEl = st.el.querySelector('#w-rec'), useRec = !useFc && recEl && recEl.checked;
     box.innerHTML = '<p class="na loading">Working it out…</p>';
     var tok = st.wTok = (st.wTok || 0) + 1;
     var rmP = ramp && rulesFor(code) ? rulesModel(t0).then(function (m) { return m; }, function () { return null; }) : Promise.resolve(null);
     var fcP = useFc && H.inflowFc ? H.inflowFc.load().then(function (r) { return r && r.projects && r.projects[code] || null; }, function () { return null; }) : Promise.resolve(null);
     var ruleP = ruleFor(t0, t1).then(function (x) { return x && x.t && x.t.length ? x : null; }, function () { return null; });
-    Promise.all([rmP, fcP, ruleP]).then(function (res) {
+    var recP = useRec && !NO_RECEDE[code] ? typicalIn(code) : Promise.resolve(null);
+    Promise.all([rmP, fcP, ruleP, recP]).then(function (res) {
       if (tok !== st.wTok || code !== st.code) return;
-      var rm = res[0], fc = res[1], rule = res[2], notes = [];
+      var rm = res[0], fc = res[1], rule = res[2], typ = res[3], notes = [];
       if (ramp && !rm) notes.push(rulesFor(code) ? 'Published ramp rule unavailable; step change used.' : FEEDS_INTO[code] ? byCode[code].name + ' has no ramp limit of its own (re-regulated by ' + byCode[FEEDS_INTO[code]].name + '); step change used.' : 'No published ramp rule; step change used.');
       if (useFc && !fc) notes.push('No NWRFC inflow forecast for ' + byCode[code].name + '; constant inflow used.');
       var q0 = numv('w-q0');
       if (rm && q0 == null) { rm = null; notes.push('No current outflow Q0 to ramp from; step change used.'); }
-      var inflows = fc ? ins.map(function (I0) { return fcInflow(I0, fc, t0); }) : ins;
+      var inflows = fc ? ins.map(function (I0) { return fcInflow(I0, fc, t0); }) : ins, rec = [];
+      if (!fc && typ != null) ins.forEach(function (I0) { var ri = recedingInflow(I0, typ, t0, code); if (ri && (inflows.length + rec.length + 1) * outs.length <= 12) rec.push(ri); });
+      inflows = inflows.concat(rec);
       var tgtLabel = st.tgt && st.tgt.code === code && st.tgt.label ? st.tgt.label : null;
       var gov = function (t) {
         var rv = rule ? H.interpolate(rule, t) : null, pv = targetAt(t);
@@ -776,8 +792,8 @@
       try { r = D.whatIf({ rating: st.rating, S0: st.rating.stor(e0), t0: t0, t1: t1, outflows: outs, inflows: inflows, Q0: q0, rampModel: rm, targetAt: gov }); }
       catch (err) { return fail(err.message); }
       r.tgtName = rule && tgtLabel ? 'lower of rule curve and ' + tgtLabel.toLowerCase() : rule ? 'rule curve' : tgtLabel ? tgtLabel.toLowerCase() : null;
-      r.notes = notes; r.ramp = rm ? rulesFor(code).cite : null; r.fc = !!fc; r.gov = gov; r.t0 = t0; r.t1 = t1;
-      renderWhatIf(r, ins.length > 1 || !!fc);
+      r.notes = notes; r.ramp = rm ? rulesFor(code).cite : null; r.fc = !!fc; r.rec = rec.length ? typ : null; r.gov = gov; r.t0 = t0; r.t1 = t1;
+      renderWhatIf(r, ins.length > 1 || !!fc || rec.length > 0);
     });
   }
 
@@ -800,7 +816,7 @@
       }).join('') + '</tbody></table></div>';
     h += whatIfChart(r);
     h += '<p class="hint">Nothing is scheduled: each outflow is held' + (r.ramp ? ' after ramping from Q0 at the published limits (' + esc(r.ramp) + ', night rate)' : ' from the start (step change)') +
-      ', inflow ' + (r.fc ? 'moves to the NWRFC forecast over 12 h' : 'is constant') + '; storage through the CWMS elevation–storage table (' + (r.ramped || r.fc ? fmt(r.dtHr * 60) + '-min steps' : 'exact for constant flows') + '). ' +
+      ', inflow ' + (r.fc ? 'moves to the NWRFC forecast over 12 h' : 'is constant' + (r.rec != null ? ' (receding lines: inflow receding after the storm toward the typical ' + fmt(r.rec) + ' cfs, 7-day time constant)' : '')) + '; storage through the CWMS elevation–storage table (' + (r.ramped || r.fc || r.rec != null ? fmt(r.dtHr * 60) + '-min steps' : 'exact for constant flows') + '). ' +
       (r.tgtName ? 'Target: ' + esc(r.tgtName) + ' at each time.' : 'No rule curve or published target available for the window.') + '</p>' + labelLine();
     box.innerHTML = fold(h);
   }
@@ -986,6 +1002,7 @@
     _minSrcText: minSrcText,
     _rampDefaults: rampDefaults,
     _rulesFor: rulesFor,
-    _fcInflow: fcInflow
+    _fcInflow: fcInflow,
+    _recedingInflow: recedingInflow
   };
 })(typeof self !== 'undefined' ? self : this);

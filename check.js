@@ -1957,6 +1957,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const fcI = sb.views.calc._fcInflow(1000, { t: [tq, tq + 48 * 3600e3], v: [3000, 3000] }, tq);
   check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /cardHead\('Level at a time'/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
     'whatIf: inflow moves to the NWRFC forecast over 12 h; level-at-a-time card with the answer line first, empty fields auto-filled');
+  const RHR = 3600e3, R = sb.views.calc._recedingInflow, r = R(5000, 1000, tq, 'LOP');
+  check(r && r.at(tq) === 5000 && Math.abs(r.at(tq + 168 * RHR) - (1000 + 4000 / Math.E)) < 1e-6 && r.at(tq + 2000 * RHR) < 1001 && /5,000 receding/.test(r.label) &&
+    R(1900, 1000, tq, 'LOP') === null && R(5000, 1000, tq, 'DEX') === null && R(5000, 1000, tq, 'BCL') === null && R(5000, 1000, tq, 'FOS') === null && R(5000, null, tq, 'LOP') === null &&
+    /id="w-rec" checked/.test(gageSrc) && /useRec = !useFc && recEl && recEl\.checked/.test(gageSrc) && /j\.p50\['in:' \+ code\]/.test(gageSrc) && /\(inflows\.length \+ rec\.length \+ 1\) \* outs\.length <= 12/.test(gageSrc),
+    'whatIf: after a storm (inflow > 2 × the typical inflow, flowrange p50) an extra line with the inflow receding toward the typical value, 7-day time constant (not DEX / BCL / FOS, not with the NWRFC option, at most 12 lines)');
 }
 
 // ---- Lookout Point outflow check (js/outflowcheck.js; hidden route #/x-outflow) ----
