@@ -4882,6 +4882,10 @@ OFFLINE_ASYNC.push((async () => {
     V.validate(gs.properties.feeds, { usace: { ok: false, since: '2026-12-29T07:15:00Z', pools: 'usgs lake gages' } }).length === 0,
     'cwms outage: the alerts run holds the per-dam gap alerts, takes pools from the USGS lake gages and reports feeds.usace in glance.json (schema)');
 })());
+// ---- Scripts fall back to the bundled reference data (data/ref) when CWMS fails ----
+check(/^H\.ref = require\('\.\.\/js\/ref\.js'\);/m.test(fs.readFileSync(path.join(__dirname, 'scripts', 'schedule.js'), 'utf8')),
+  'schedule script: ratings, levels and rule curves fall back to the copies in data/ref when CWMS is down (H.ref set)');
+
 // ---- Test snapshots during a USACE outage (test/glance-fixture.js) ----
 console.log('glance fixture');
 {

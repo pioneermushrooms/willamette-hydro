@@ -26,6 +26,7 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'data', 'schedule');
 const H = require('../js/data.js');
+H.ref = require('../js/ref.js');   // CWMS down or slow: ratings, levels and rule curves from the copies bundled in data/ref (2026-12-29: every project failed with 'No elevation–storage table')
 H.ratings = require('../js/ratings.js');
 H.levels = require('../js/cwms-levels.js');
 H.layers = require('../js/layers.js');
