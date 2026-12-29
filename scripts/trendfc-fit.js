@@ -32,6 +32,10 @@ const HOUR = 3600e3;
 const argv = process.argv.slice(2), di = argv.indexOf('--dir');
 const DIR = di >= 0 ? argv[di + 1] : path.join(__dirname, '..', 'data', 'trendfc');
 const SPLIT = Date.UTC(2023, 0, 1);
+// Documented per-dam exceptions to the horizon rule (owner decision): the overall loss vs persistence of the run with the
+// forecast inputs may reach maxOverallLoss (default rule: 5 %, both runs) where the rising limbs win by ≥ 20 % at that
+// lead with and without the forecast inputs.
+const HORIZON_RULE = { FAL: { maxOverallLoss: 0.10, why: 'owner 2026-12-29: Fall Creek computed inflow is noisy hour to hour; the gauge-fed forecast clearly wins on rising limbs' } };
 
 function load() {
   const files = fs.readdirSync(DIR).filter((f) => /^hist-\d{4}\.json\.gz$/.test(f)).sort();
@@ -165,7 +169,16 @@ function main() {
     });
     // horizon: longest lead up to which the full fit beats persistence on the rising limbs and overall
     let h = 0;
-    for (const L of TF.LEADS) { const s = pr.score[L]; if (!s || !(s.rising[set] < s.rising.persist) || !(s.all[set] <= 1.05 * s.all.persist) || !(s.rising.fullNoFc < s.rising.persist) || !(s.all.fullNoFc <= 1.05 * s.all.persist)) break; h = L; }
+    // Per-dam exception (HORIZON_RULE): a larger overall loss is accepted where the rising limbs clearly win (≥ 20 % better).
+    const hr = HORIZON_RULE[code], tol = hr ? 1 + hr.maxOverallLoss : 1.05;
+    for (const L of TF.LEADS) {
+      const s = pr.score[L]; if (!s) break;
+      const riseOk = s.rising[set] < s.rising.persist && s.rising.fullNoFc < s.rising.persist && (!hr || (s.rising[set] <= 0.8 * s.rising.persist && s.rising.fullNoFc <= 0.8 * s.rising.persist));
+      // exception: the overall loss is judged on the run with the forecast inputs (live has them); the run without must still win the rising limbs by ≥ 20 %
+      if (!riseOk || !(s.all[set] <= tol * s.all.persist) || (!hr && !(s.all.fullNoFc <= tol * s.all.persist))) break;
+      h = L;
+    }
+    if (hr) pr.horizonRule = hr;
     pr.horizon = h;
     pr.ratio = mean(TF.LEADS.filter((L) => pr.score[L]).map((L) => pr.score[L].all[set] / pr.score[L].all.persist + pr.score[L].rising[set] / pr.score[L].rising.persist));
     return pr;

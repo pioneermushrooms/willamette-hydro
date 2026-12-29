@@ -4940,6 +4940,9 @@ console.log('trend forecast');
   const fg = TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3, { gauge: { t: gT, v: gV } });
   check(TF.GAUGES.FAL.sites[0] === '14150800' && fg && Math.abs(fg.v[6] - (1200 + 0.5 * 50)) <= 1 && TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3) === null,
     'trend forecast: a measured USGS gauge above the pool (Fall Creek: Winberry Creek, scaled to the basin) feeds the forecast; without it no line — got ' + (fg && fg.v[6]));
+  const fsrc = fs.readFileSync(path.join(__dirname, 'scripts', 'trendfc-fit.js'), 'utf8'), hrm = /const HORIZON_RULE = (\{[^\n]*\});/.exec(fsrc);
+  check(hrm && /^\{ FAL: \{ maxOverallLoss: 0\.10, why: '[^']+' \} \}$/.test(hrm[1]) && /\(!hr && !\(s\.all\.fullNoFc <= tol \* s\.all\.persist\)\)/.test(fsrc) && /s\.rising\.fullNoFc <= 0\.8 \* s\.rising\.persist/.test(fsrc),
+    'trend forecast: the horizon exception is per dam and documented (only Fall Creek: ≤ 10 % overall loss when rising limbs win by ≥ 20 %, also without forecast inputs)');
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
