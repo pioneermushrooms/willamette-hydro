@@ -37,6 +37,11 @@
   "level": "alert",
   "kind": "power"
  },
+ "event:pw:total:eweb:500:83267": {
+  "at": 1798571728635,
+  "level": "alert",
+  "kind": "power"
+ },
  "event:pw:total:lane:500:83253": {
   "at": 1798284631458,
   "level": "alert",
@@ -127,10 +132,10 @@
  },
  "gage:HCR": {
   "inflow": {
-   "t": 1798566300000
+   "t": 1798569900000
   },
   "release": {
-   "t": 1798567200000
+   "t": 1798570800000
   },
   "flat": false
  },
@@ -378,7 +383,7 @@
   "trigger": "baseline"
  },
  "surge:HCR": {
-  "t": 1798566300000,
+  "t": 1798569900000,
   "active": false,
   "at": 1797706800000,
   "onset": 1797696900000,
@@ -387,7 +392,7 @@
   "trigger": "baseline"
  },
  "surge:LOP": {
-  "t": 1798563600000,
+  "t": 1798567200000,
   "active": false,
   "at": 1798052400000,
   "onset": 1798048800000,
