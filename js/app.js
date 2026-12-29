@@ -462,8 +462,14 @@
     var cwNew = null;
     H.projects.forEach(function (p) { var l = H.latest((s.projects[p.id] || {}).elev); if (l && (cwNew == null || l.t > cwNew)) cwNew = l.t; });
     var behind = cwNew != null ? (Date.now() - cwNew) / HOUR : null, lag = behind != null && behind > H.SETTINGS.staleHours;
+    // USACE not answering (CWMS requests failing, or the circuit breaker in js/data.js open) and no forebay reading to age.
+    var hs = H.http && H.http.status ? H.http.status() : null, down = cwNew == null && (cw.failed > 0 || !!(hs && hs.down));
     var bn = $('#stale-banner');
-    if (bn) {
+    if (bn && down) {
+      bn.hidden = false;
+      setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data not responding' + (hs && hs.since ? ' since ' + esc(stamp(hs.since)) : '') + '</b> — ' +
+        'pool levels come from USGS lake gages (shown <u class="sb-u">dotted</u>); inflow, storage and % full are unavailable until USACE answers.</div>');
+    } else if (bn) {
       bn.hidden = !lag;
       if (lag) setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data delayed ' + ageText(cwNew) + '</b> — USACE\'s public feed has published nothing since ' + esc(stamp(cwNew)) + '. ' +
         'Pool levels (and outflow where a gage is below the dam) are carried on from USGS gages and shown <u class="sb-u">dotted</u>; values marked <span class="age-chip">old</span> are USACE\'s last readings (inflow, storage, % full, Lookout Point and Green Peter outflow, Blue River pool).</div>');

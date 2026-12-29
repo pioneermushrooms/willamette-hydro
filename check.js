@@ -5007,6 +5007,14 @@ console.log('power bi demo');
   }
 }
 
+// ---- Feed banner: USACE not responding (no forebay reading at all) vs USACE delayed ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  check(/down = cwNew == null && \(cw\.failed > 0 \|\| !!\(hs && hs\.down\)\);/.test(app) && /var hs = H\.http && H\.http\.status \? H\.http\.status\(\) : null/.test(app) &&
+    /<b>USACE data not responding' \+ \(hs && hs\.since \? ' since ' \+ esc\(stamp\(hs\.since\)\) : ''\) \+ '<\/b>/.test(app) && /\} else if \(bn\) \{\n\s+bn\.hidden = !lag;/.test(app),
+    'feed banner: when USACE gives no forebay reading at all (its requests fail, or js/data.js\'s circuit breaker is open), "USACE data not responding since …" with pools from USGS lake gages; otherwise the delayed banner as before');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));
