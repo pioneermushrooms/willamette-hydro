@@ -1191,3 +1191,11 @@ reading) stayed hidden. Now the same banner says "USACE data not responding sinc
 every CWMS request failing, data's js/data.js routed in:
 
 ![USACE not responding](cwms-down-banner.png)
+
+## USACE not responding: since when USACE went down (claude/ui-outage-since)
+
+The banner's time showed when the page was opened (the browser's first failure). Now it comes from data/glance.json
+feeds.usace.since (written by the alerts run), else the newest USACE reading the page holds, else no time. Mock with
+every CWMS request failing and feeds.usace.since = 2026-12-29 07:00 UTC:
+
+![since 11:00 PM PST](cwms-down-since.png)

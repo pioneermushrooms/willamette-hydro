@@ -433,6 +433,21 @@
 
   // ---- Feed status ---------------------------------------------------------
 
+  // When USACE stopped answering: data/glance.json feeds.usace.since (the alerts run's record of the outage), else the
+  // newest USACE reading this page holds, else null (no time shown). Never the browser's own first failure.
+  var FEEDS = { doc: null, at: 0 };
+  function outageSince(s) {
+    if (H.http && Date.now() - FEEDS.at > 10 * 60000) { FEEDS.at = Date.now(); H.http.fetchJson(H.basinDir() + 'glance.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (j) { FEEDS.doc = j && j.feeds || null; renderFeed(); }, function () { /* no record */ }); }
+    var u = FEEDS.doc && FEEDS.doc.usace, t = u && !u.ok && u.since ? Date.parse(u.since) : NaN;
+    if (isFinite(t)) return t;
+    var newest = null;
+    if (s && s.projects) H.projects.forEach(function (p) {
+      var d = s.projects[p.id] || {};
+      Object.keys(p.series || {}).forEach(function (k) { if (k === 'rule' || !p.series[k]) return; var l = H.latest(d[k]); if (l && l.t <= Date.now() && (newest == null || l.t > newest)) newest = l.t; });
+    });
+    return newest;
+  }
+
   function renderFeed() {
     var s = state.snap, dot = $('#live-dot'), label = $('#live-label'), btn = $('#refresh');
     btn.disabled = state.fetching;
@@ -466,8 +481,9 @@
     var hs = H.http && H.http.status ? H.http.status() : null, down = cwNew == null && (cw.failed > 0 || !!(hs && hs.down));
     var bn = $('#stale-banner');
     if (bn && down) {
+      var since = outageSince(s);
       bn.hidden = false;
-      setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data not responding' + (hs && hs.since ? ' since ' + esc(stamp(hs.since)) : '') + '</b> — ' +
+      setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data not responding' + (since != null ? ' since ' + esc(stamp(since)) : '') + '</b> — ' +
         'pool levels come from USGS lake gages (shown <u class="sb-u">dotted</u>); inflow, storage and % full are unavailable until USACE answers.</div>');
     } else if (bn) {
       bn.hidden = !lag;

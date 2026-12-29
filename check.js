@@ -5047,8 +5047,20 @@ console.log('power bi demo');
 {
   const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
   check(/down = cwNew == null && \(cw\.failed > 0 \|\| !!\(hs && hs\.down\)\);/.test(app) && /var hs = H\.http && H\.http\.status \? H\.http\.status\(\) : null/.test(app) &&
-    /<b>USACE data not responding' \+ \(hs && hs\.since \? ' since ' \+ esc\(stamp\(hs\.since\)\) : ''\) \+ '<\/b>/.test(app) && /\} else if \(bn\) \{\n\s+bn\.hidden = !lag;/.test(app),
+    /<b>USACE data not responding' \+ \(since != null \? ' since ' \+ esc\(stamp\(since\)\) : ''\) \+ '<\/b>/.test(app) && !/stamp\(hs\.since\)/.test(app) && /\} else if \(bn\) \{\n\s+bn\.hidden = !lag;/.test(app),
     'feed banner: when USACE gives no forebay reading at all (its requests fail, or js/data.js\'s circuit breaker is open), "USACE data not responding since …" with pools from USGS lake gages; otherwise the delayed banner as before');
+}
+
+// ---- Outage banner time: from the alerts run's record (glance.json feeds.usace.since), else the newest USACE reading ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), NOW = Date.now();
+  const src = app.slice(app.indexOf('  var FEEDS = { doc: null, at: 0 };'), app.indexOf('  function renderFeed() {'));
+  const mk = (doc, projData) => { const F = new Function('H', 'renderFeed', src + 'FEEDS.doc = arguments[2]; FEEDS.at = Date.now(); return outageSince;');
+    return F({ projects: [{ id: 'lop', series: { elev: {}, out: {}, rule: {} } }], latest: (x) => (x && x.t.length ? { t: x.t[x.t.length - 1], v: x.v[x.v.length - 1] } : null) }, () => {}, doc)({ projects: { lop: projData } }); };
+  const rec = '2026-12-29T07:00:00.000Z', pd = { out: { t: [NOW - 9 * 3600e3], v: [1] }, rule: { t: [NOW + 864e5], v: [1] } };
+  check(mk({ usace: { ok: false, since: rec } }, pd) === Date.parse(rec) && mk({ usace: { ok: true, since: null } }, pd) === NOW - 9 * 3600e3 && mk(null, pd) === NOW - 9 * 3600e3 &&
+    mk(null, { rule: { t: [NOW + 864e5], v: [1] } }) === null && /H\.basinDir\(\) \+ 'glance\.json/.test(src),
+    'outage banner: "since" is glance.json feeds.usace.since (the alerts run), else the newest USACE reading the page holds (not the rule curve), else no time — never the browser\'s first failure');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
