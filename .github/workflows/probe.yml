@@ -1,0 +1,12 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s https://pioneermushrooms.github.io/willamette-hydro/data/trendfc/params.json -o p.json -w "HTTP %{http_code} %{size_download} bytes\n"
+          node -e "const P=require('./p.json');console.log('FAL',P.projects.FAL.horizon,JSON.stringify(P.projects.FAL.gauge||null),'feats',P.feats.length)"
+          curl -s https://pioneermushrooms.github.io/willamette-hydro/js/data.js | grep -c "14150800"
