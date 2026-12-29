@@ -158,13 +158,16 @@ function features(ctx) {
   // F19 Trend forecast: validated prototype once data/trendfc/params.json exists (scripts/trendfc-fit.js), else upcoming.
   if (has('trendfc/params.json')) {
     const T = readJ('trendfc/params.json'), per = 'test ' + T.split.slice(0, 4) + '–' + T.period[1].slice(0, 4) + ', wet season', on = [], off = [];
-    Object.keys(T.projects).forEach((c) => { const p = T.projects[c], x = p.score && p.score['6']; if ((p.horizon || 0) >= 6 && x) on.push([c, x]); else off.push(c); });
+    const REREG = { DEX: 1, BCL: 1, FOS: 1 }, rr = [];   // re-regulating dams: scored with the upstream release as an input
+    Object.keys(T.projects).forEach((c) => { const p = T.projects[c], x = p.score && p.score['6']; if ((p.horizon || 0) >= 6 && x) (REREG[c] ? rr : on).push([c, x]); else off.push(c); });
     const w = (k, f) => { let n = 0, s = 0; on.forEach(([, x]) => { const y = x[k]; if (y && y.n && y[f] != null) { n += y.n; s += y[f] * y.n; } }); return n ? r(s / n, 0) : null; };
     add('F19', 'Rising-limb inflow error 6 h ahead, ' + on.length + ' dams, no rain forecast', w('rising', 'fullNoFc'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'backtest (validated prototype)', per, 'data/trendfc/params.json', 'Cautious bound: live, with a rain forecast, it sits between this and the perfect-rain figure.');
     add('F19', 'Same, with the rain that fell (perfect rain forecast)', w('rising', 'full'), w('rising', 'persist'), 'persistence', 'cfs (MAE)', 'lower', 'hindsight', per, 'data/trendfc/params.json', 'Upper bound, not achievable.');
-    const beat = on.filter(([, x]) => x.nwrfc && x.nwrfc.n && x.nwrfc.fullNoFc < x.nwrfc.nwrfc).length;
-    add('F19', 'Dams where it beat the NWRFC forecast as issued, 6 h ahead (of ' + on.length + ')', beat, null, null, 'dams', 'context', 'backtest (validated prototype)', 'Nov–Dec 2026 overlap', 'data/trendfc/params.json', 'Short overlap (about ' + ((on[0] && on[0][1].nwrfc && on[0][1].nwrfc.n) || '?') + ' forecasts a dam). Not yet live on the site.');
+    const cmp = on.filter(([, x]) => x.nwrfc && x.nwrfc.n), beat = cmp.filter(([, x]) => x.nwrfc.fullNoFc < x.nwrfc.nwrfc).length;
+    add('F19', 'Dams where it beat the NWRFC forecast as issued, 6 h ahead (of ' + cmp.length + ')', beat, null, null, 'dams', 'context', 'backtest (validated prototype)', 'Nov–Dec 2026 overlap', 'data/trendfc/params.json', 'Short overlap (about ' + ((on[0] && on[0][1].nwrfc && on[0][1].nwrfc.n) || '?') + ' forecasts a dam). Live on the site since 2026-12-27.');
     if (off.length) count('F19', 'Dams where it is switched off (did not beat persistence)', off.length, 'dams', 'data/trendfc/params.json', off.join(', ') + '.');
+    // Re-regulating dams: all hours, 6 h, with our issued schedule as the upstream input vs persistence (and with the upstream release held).
+    rr.forEach(([c, x]) => { const a = x.all; if (!a) return; add('F19', 'Re-regulating dam ' + c + ': inflow error 6 h ahead, with our schedule upstream', a.full, a.persist, 'persistence', 'cfs (MAE)', 'lower', 'backtest (validated prototype)', per, 'data/trendfc/params.json', 'Upstream release held instead: ' + a.fullNoFc + " cfs. The schedule ahead is our suggestion, not USACE's plan."); });
   }
   // Schedule replayed with the trend model as its inflow forecast (data/schedule/trend-replay.json), against no forecast.
   if (has('schedule/trend-replay.json')) {
@@ -177,6 +180,12 @@ function features(ctx) {
     row('damMinimumMet', 'dam minimum met', 'share of days', 'higher', a, null);
     row('may15BelowRuleFt', 'ft below rule curve on 15 May', 'ft', 'lower', a, null);
     row('daysOver1ftAboveFull', 'days > 1 ft over full', 'days', 'lower', a, null);
+    // Blend (trend line, then the GEFS-rain model), when the replay has it.
+    const brow = (k, lab, unit, better) => { const x = a && a[k]; if (!x || x.blend == null) return; cur = { unit }; add('F19', 'Schedule with the simulated forecast (blend: trend, then GEFS model): ' + lab, r(x.blend, 3), r(x.noForecast, 3), 'no inflow forecast', unit, better, 'backtest (simulated)', 'WY2015–2026', 'data/schedule/trend-replay.json', (x.usace != null ? 'USACE ' + fm(x.usace) + ', ' : '') + 'trend alone ' + fm(x.trend) + ', GEFS-driven ' + fm(x.gefsModel) + '.'); };
+    brow('actionDays', 'flood action days', 'days', 'lower');
+    brow('minorDays', 'minor-flood days', 'days', 'lower');
+    brow('daysOver1ftAboveFull', 'days > 1 ft over full', 'days', 'lower');
+    brow('inflowMae72Storm', 'inflow error in storms, next 72 h (7 dams)', 'cfs (MAE)', 'lower');
   }
   if (!has('trendfc/params.json')) add('F19', 'Backtest', null, null, null, null, 'context', 'upcoming', null, 'branch claude/data-trend-fcst', 'Listed only. Counted once its backtest is on the data branch.');
 

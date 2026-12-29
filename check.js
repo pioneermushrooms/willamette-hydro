@@ -1758,6 +1758,31 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'decision log: each entry carries the forecast join keys (inflow.cycle = NWRFC issue time in ms, rain.cycle = weather models.json latestRun)');
 }
 
+// ---- USACE outage: the schedule carries the releases in force forward, contract-valid; no grades without actuals ----
+{
+  const SJ = require('./scripts/schedule.js'), SC = require('./scripts/schedule-score.js'), V = require('./js/schema.js');
+  const sch = JSON.parse(fs.readFileSync(path.join(__dirname, 'api/v0/schemas/schedule.schema.json'), 'utf8'));
+  const HR = 3600e3, ti = Date.UTC(2026, 11, 28, 8), t0 = ti + 24 * HR, prof = [], E = [];
+  for (let h = 0; h < 120; h++) { prof.push(h < 30 ? 1300 : h === 30 ? 1400 : 1500); E.push(1449 - h * 0.01); }
+  const iss = { date: '2026-12-28', schedule: { t0: ti, projects: [{ code: 'HCR', name: 'Hills Creek', pool: 1449, target: 1448, profile: prof, expect: { E, O: prof.slice(0, 25) }, changes: [] }] } };
+  const err = (code, name) => ({ code, name, error: 'No elevation–storage table.' });
+  const s = { t0, t1: t0 + 168 * HR, hours: 168, projects: [err('HCR', 'Hills Creek'), err('LOP', 'Lookout Point')] };
+  const f = SJ.fillGaps(s, iss, { sources: { cwms: { ok: 0, failed: 66, empty: 0 } } }, '2000-01-10', '2026-12-29T07:15:00Z');
+  const h = f.s.projects[0], l = f.s.projects[1], doc = { date: '2026-12-29', issuedAt: '2026-12-28T08:03:10Z', schedule: f.s };
+  check(V.validate(sch, doc).length === 0 && h.stale && !h.error && h.profile.length === 96 && h.profile[0] === 1300 && h.release24 === 1500 &&
+    h.changes.length === 1 && h.changes[0].from === t0 + 6 * HR && Math.abs(h.pool - E[24]) < 0.01 && h.target === 1448 && /USACE data unavailable since 2026-12-29T07:15/.test(h.staleWhy) &&
+    l.stale && l.pool === null && l.target === null && l.changes.length === 0 && f.stale.join() === 'HCR,LOP' &&
+    SJ.needsRebuild(doc) && !SJ.needsRebuild({ schedule: { projects: [{ code: 'HCR' }] } }) && SJ.cwmsDown({ sources: { cwms: { ok: 0 } } }) && !SJ.cwmsDown({ sources: { cwms: { ok: 5 } } }),
+    'USACE outage: a dam with no plan keeps the issued releases re-timed to today (stale, with why); one with none in force keeps pool / target null, no changes; the day file stays v0-contract valid and is rebuilt by the next run');
+  const g2 = { projects: { HCR: { g: 'hit' } } }, plan = { projects: [{ code: 'HCR', expect: { E: [1] } }, { code: 'LOP', expect: { E: [1] } }, { code: 'DEX', expect: { E: [1] } }] };
+  check(!SC.enoughActuals(plan, g2) && SC.enoughActuals({ projects: plan.projects.slice(0, 2) }, g2) && !SC.enoughActuals({ projects: [h] }, { projects: {} }) &&
+    SC.dropEmpty([{ date: 'a', src: 'live', projects: {} }, { date: 'b', src: 'live', projects: { HCR: {} } }, { date: 'c', src: 'backfill', projects: {} }]).map((d) => d.date).join() === 'b,c',
+    'USACE outage: a day is graded only when at least half of its planned dams have actuals; days stored with no grade are dropped and graded again; stale dams are not graded');
+  const sjs = fs.readFileSync(path.join(__dirname, 'scripts/schedule.js'), 'utf8');
+  check(/\nH\.ref = require\('\.\.\/js\/ref\.js'\);/.test(sjs) && /cwmsDown\(snap\) \|\| doc\.schedule\.projects\.every\(\(p\) => p\.stale\)\) \{ console\.log\('check skipped/.test(sjs),
+    'USACE outage: the schedule job reads ratings / levels / rule curves from data/ref when CWMS fails (H.ref), and skips the noon check while USACE is down');
+}
+
 // ---- Ramps: a daily limit only slows a fall (js/ramps.js profile) ----
 {
   const RA = require('./js/ramps.js'), pr = RA.profile('FAL', 1700, 696, Date.UTC(2024, 10, 23, 8), 24, null, 100);
@@ -1932,6 +1957,11 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   const fcI = sb.views.calc._fcInflow(1000, { t: [tq, tq + 48 * 3600e3], v: [3000, 3000] }, tq);
   check(fcI.at(tq) === 1000 && fcI.at(tq + 6 * 3600e3) === 2000 && fcI.at(tq + 24 * 3600e3) === 3000 && /→ NWRFC/.test(fcI.label) && /cardHead\('Level at a time'/.test(gageSrc) && /ready\('w', runWhatIf\)/.test(gageSrc) && /class="dd-answer"/.test(gageSrc),
     'whatIf: inflow moves to the NWRFC forecast over 12 h; level-at-a-time card with the answer line first, empty fields auto-filled');
+  const RHR = 3600e3, R = sb.views.calc._recedingInflow, r = R(5000, 1000, tq, 'LOP');
+  check(r && r.at(tq) === 5000 && Math.abs(r.at(tq + 168 * RHR) - (1000 + 4000 / Math.E)) < 1e-6 && r.at(tq + 2000 * RHR) < 1001 && /5,000 receding/.test(r.label) &&
+    R(1900, 1000, tq, 'LOP') === null && R(5000, 1000, tq, 'DEX') === null && R(5000, 1000, tq, 'BCL') === null && R(5000, 1000, tq, 'FOS') === null && R(5000, null, tq, 'LOP') === null &&
+    /id="w-rec" checked/.test(gageSrc) && /useRec = !useFc && recEl && recEl\.checked/.test(gageSrc) && /j\.p50\['in:' \+ code\]/.test(gageSrc) && /\(inflows\.length \+ rec\.length \+ 1\) \* outs\.length <= 12/.test(gageSrc),
+    'whatIf: after a storm (inflow > 2 × the typical inflow, flowrange p50) an extra line with the inflow receding toward the typical value, 7-day time constant (not DEX / BCL / FOS, not with the NWRFC option, at most 12 lines)');
 }
 
 // ---- Lookout Point outflow check (js/outflowcheck.js; hidden route #/x-outflow) ----
@@ -3210,7 +3240,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Rogue feeds: forecast points and glance every alerts run (own 4-min limit, a failure never blocks the Willamette commit), wet / dry daily, committed under data/rogue');
   const RD = path.join(__dirname, 'data', 'rogue');
   if (fs.existsSync(path.join(RD, 'glance.json'))) {
-    const g = JSON.parse(fs.readFileSync(path.join(RD, 'glance.json'), 'utf8')), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
+    const g = require('./test/glance-fixture.js').glance('data/rogue/glance.json'), c = JSON.parse(fs.readFileSync(path.join(RD, 'forecast', 'controlpoints.json'), 'utf8'));
     const wd = JSON.parse(fs.readFileSync(path.join(RD, 'wetdry', 'latest.json'), 'utf8')), rv = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'rivers.json'), 'utf8')), bs = JSON.parse(fs.readFileSync(path.join(RD, 'geo', 'basin.json'), 'utf8'));
     check(Object.keys(g).filter((k) => ['rainAt', 'provenance', 'disclaimer'].indexOf(k) < 0).join() === 'generated,newest,dams,gauges,rain,alerts,schedule,nws,wetdry,basin' && Object.keys(g.rain).length === 3 && g.basin === 'rogue' && g.dams.map((d) => d.code).join() === 'LOS,APP' && g.gauges.length === 10 &&
       Object.keys(g.dams[0]).join() === 'code,name,pool,ftHr,target,vsTarget,inflow,inflowSrc,inflowT,outflow,outflowT,net,netTypical,t,muted' && g.dams.every((d) => d.pool > 1700 && d.target > 1800) &&
@@ -3724,6 +3754,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Salem 10,300 cfs · min 6,500', 'Albany 4,840 cfs, BELOW min 5,000', 'Alerts', 'Heavy rain LT, McK', 'HCR gage suspect', 'No inflow: DOR', 'Albany fcst below min', 'BLU net −112', 'GPR pool fcst below tgt', 'DET release 2,242 → 1,380', 'CGR surge 1,618 → 2,227'];
   check(m.title === 'Willamette · brief Thu, Dec 10' && L.length === want.length && L.every((l, i) => (want[i] === 'RAIN' ? /^McK 0\.\d \/ 1\.\d$/.test(l) : l === want[i]) && l.length <= 40) && /#\/compare\?s=HCR,LOP,.*FOS&r=3d$/.test(m.click),
     'brief: a short header per section and one item per line (≤ 40 characters) — releases, pools off target or fast, basin rain, NWS crests, Salem / Albany vs minimum, active alerts; click opens Compare with all dams — got ' + JSON.stringify(L));
+  const mOut = B.build(Object.assign({}, d, { out: {} }), cfg, six, AL.namesFrom(H), { eff: AL.eff, localArea: W.localArea });
+  check(mOut.message.split('\n')[0] === 'Releases: no USACE data' && L[0] === 'Releases overnight',
+    'brief: with no USACE release data at all (feed down) it says so, not "no big changes" — got ' + mOut.message.split('\n')[0]);
 }
 
 // ---- Small-pool inflow (js/inflowsmooth.js, scripts/inflow-smooth-eval.js) ----
@@ -4856,6 +4889,56 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'Compare "vs tgt": amber more than 2 ft above or 10 ft below the target (as the board), red when it crossed in the last 24 h, each with its reason on hover; the trend card\'s "vs target" uses the same thresholds');
 }
 
+// ---- A hanging USACE CWMS (2026-12-29: connections accepted, never answered) ----
+console.log('cwms outage');
+OFFLINE_ASYNC.push((async () => {
+  const H = require('./js/data.js'), AL = require('./scripts/alerts.js');
+  let calls = 0;
+  const hang = (u, o) => { calls++; return new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); }); };
+  const stall = (u, o) => Promise.resolve({ ok: true, json: () => new Promise((res, rej) => { o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); }) });
+  const hs = H.http.create(() => stall), hh = H.http.create(() => hang);   // own instances: no global fetch swapped
+  const e0 = await hs.fetchJson('https://example.org/x', {}, 50, 1).then(() => 'ok', (e) => e.message);
+  const msgs = [];
+  for (let i = 0; i < 4; i++) msgs.push(await hh.fetchJson('https://cwms-data.usace.army.mil/cwms-data/timeseries?x', {}, 50, 2).then(() => 'ok', (e) => e.message));
+  const st = hh.status();
+  check(e0 === 'timeout' && msgs[0] === 'timeout' && msgs.slice(1).every((m) => /not responding/.test(m)) && calls === 2 && st.down && st.fails === 2 && !H.http.status().down,
+    'cwms outage: a stalled body times out; after 2 timeouts the CWMS breaker fails every further request at once (2 network calls for 4 requests) — got ' + e0 + ' / ' + msgs.join(', ') + ' / calls ' + calls);
+  const t0 = Date.UTC(2026, 11, 29, 15), d1 = AL.cwmsFeed(undefined, true, t0, t0 - 6 * 3600e3, 'S'), d2 = AL.cwmsFeed(d1.state, true, t0 + 9e5, null, 'S'), d3 = AL.cwmsFeed(d2.state, false, t0 + 3 * 3600e3, null, 'S'), d4 = AL.cwmsFeed(d3.state, false, t0 + 4 * 3600e3, null, 'S');
+  check(d1.msg && d1.msg.title === 'USACE data · feed down' && /^USACE data feed down since 01:00 PT\nRiver gauges \(USGS\) still live/.test(d1.msg.message) && !d2.msg && d2.state.since === t0 - 6 * 3600e3 &&
+    d3.msg && d3.msg.title === 'USACE data · back' && /Down 9 h/.test(d3.msg.message) && !d4.msg && AL.cwmsFeed(undefined, false, t0).msg === null,
+    'cwms outage: one phone note when USACE CWMS stops answering (since its newest reading), none while it stays down, one when it is back — got ' + (d1.msg && d1.msg.message) + ' / ' + (d3.msg && d3.msg.message));
+  const asrc = fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8'), V = require('./js/schema.js'), gs = JSON.parse(fs.readFileSync(path.join(__dirname, 'api', 'v0', 'schemas', 'glance.schema.json'), 'utf8'));
+  check(/r\.msgs = r\.msgs\.filter\(\(m\) => m\.key !== 'gap' && m\.key !== 'gapback'\)/.test(asrc) && /H\.LAKE_GAGE\[p\.code\]/.test(asrc) && /g\.feeds = \{ usace:/.test(asrc) &&
+    V.validate(gs.properties.feeds, { usace: { ok: false, since: '2026-12-29T07:15:00Z', pools: 'usgs lake gages' } }).length === 0,
+    'cwms outage: the alerts run holds the per-dam gap alerts, takes pools from the USGS lake gages and reports feeds.usace in glance.json (schema)');
+})());
+// ---- Scripts fall back to the bundled reference data (data/ref) when CWMS fails ----
+check(/^H\.ref = require\('\.\.\/js\/ref\.js'\);/m.test(fs.readFileSync(path.join(__dirname, 'scripts', 'schedule.js'), 'utf8')),
+  'schedule script: ratings, levels and rule curves fall back to the copies in data/ref when CWMS is down (H.ref set)');
+
+// ---- Test snapshots during a USACE outage (test/glance-fixture.js) ----
+console.log('glance fixture');
+{
+  const GF = require('./test/glance-fixture.js'), fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'test', 'fixtures', 'glance.json'), 'utf8')), rfx = JSON.parse(fs.readFileSync(path.join(__dirname, 'test', 'fixtures', 'rogue-glance.json'), 'utf8'));
+  const down = Object.assign({}, fx, { dams: fx.dams.map((d) => Object.assign({}, d, { inflow: null, outflow: null })) });
+  check(GF.healthy(fx) && GF.healthy(rfx) && fx.dams.length === 13 && rfx.dams.length === 2 && !GF.healthy(down) && !GF.healthy(null) &&
+    (GF.healthy(GF.glance('data/glance.json'))) && (GF.healthy(GF.glance('data/rogue/glance.json'))),
+    'test snapshots: the checks reading glance.json use the live copy when it has USACE flows, else the pinned healthy copy (now: ' + (GF.usedFixture().join(', ') || 'live') + ')');
+}
+
+// ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
+console.log('mass balance');
+{
+  const MB = require('./js/massbal.js'), HR = 3600e3, T0 = Date.UTC(2026, 11, 1), AFH = 3600 / 43560;
+  // pool rising by (reported net + 100 cfs) worth of storage, 1 ac-ft per 0.001 ft (linear rating)
+  const pool = { t: [], v: [] }, inQ = { t: [], v: [] }, outQ = { t: [], v: [] };
+  for (let h = 0; h <= 10 * 24; h++) { const t = T0 + h * HR; pool.t.push(t); pool.v.push(700 + 0.001 * (1100 * AFH) * h); inQ.t.push(t); inQ.v.push(2000); outQ.t.push(t); outQ.v.push(1000); }
+  const c = MB.calibrate({ pool, inflow: inQ, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  const noisy = MB.calibrate({ pool, inflow: { t: inQ.t, v: inQ.v.map((v, i) => v + (Math.floor(i / 24) % 2 ? 900 : -900)) }, outflow: outQ, stor: (e) => (e - 700) * 1000, now: T0 + 10 * 24 * HR, days: 7 });
+  check(c && c.rawOffsetCfs === 100 && c.offsetCfs === 100 && c.observedNetCfs === 1100 && c.reportedNetCfs === 1000 && MB.apply(1000, c) === 1100 && noisy && Math.abs(noisy.offsetCfs) < Math.abs(noisy.rawOffsetCfs) + 1 && noisy.shrink < 0.5,
+    'mass balance: the gap between the pool\'s storage change and the reported net (cfs), shrunk toward 0 when the days disagree — got ' + JSON.stringify(c) + ' / ' + JSON.stringify(noisy));
+}
+
 // ---- Trend inflow / pool forecast (js/trendfc.js, scripts/trendfc-fit.js -> data/trendfc/params.json) ----
 console.log('trend forecast');
 {
@@ -4896,11 +4979,25 @@ console.log('trend forecast');
   const fu = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3, { upstream: { t: relT, v: relV } }), fn = TF.forecast(pU, 'LOP', inflow, rain, T0 + 60 * HR + 300e3);
   check(TF.UP.LOP === 'HCR' && fu && fn && fu.v[12] === fu.v[0] + 1000 && fn.v[12] === fn.v[0] && fu.v[3] === fu.v[0],
     'trend forecast: the upstream release (Hills Creek into Lookout Point) and its issued schedule feed the dam below; without it, no change is assumed — got ' + (fu && fu.v.join(',')));
+  // Gauge input (FAL: Winberry Creek, scaled 184 / 43.9 sq mi): gauge-implied inflow above the computed one pulls the line up; no gauge, no line.
+  const iG = TF.FEATS.findIndex((f) => f.id === 'gVsQ'), pG = JSON.parse(JSON.stringify(params));
+  TF.LEADS.forEach((L) => { const c = pG.projects.CGR.leads[L]; c.coef.fill(0); c.coef[iG + 1] = 0.5; delete c.ratioStorm; c.lim = [-1, 1]; });
+  pG.projects.FAL = Object.assign({}, pG.projects.CGR, { gauge: TF.GAUGES.FAL });
+  const gT = [], gV = []; for (let k = -60; k <= 0; k++) { gT.push(T0 + 60 * HR + k * HR); gV.push(1200 * 43.9 / 184 + 50 * 43.9 / 184); }   // implies 1,250 cfs
+  const fg = TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3, { gauge: { t: gT, v: gV } });
+  check(TF.GAUGES.FAL.sites[0] === '14150800' && fg && Math.abs(fg.v[6] - (1200 + 0.5 * 50)) <= 1 && TF.forecast(pG, 'FAL', inflow, rain, T0 + 60 * HR + 300e3) === null,
+    'trend forecast: a measured USGS gauge above the pool (Fall Creek: Winberry Creek, scaled to the basin) feeds the forecast; without it no line — got ' + (fg && fg.v[6]));
+  const fsrc = fs.readFileSync(path.join(__dirname, 'scripts', 'trendfc-fit.js'), 'utf8'), hrm = /const HORIZON_RULE = (\{[^\n]*\});/.exec(fsrc);
+  check(hrm && /^\{ FAL: \{ maxOverallLoss: 0\.10, why: '[^']+' \} \}$/.test(hrm[1]) && /\(!hr && !\(s\.all\.fullNoFc <= tol \* s\.all\.persist\)\)/.test(fsrc) && /s\.rising\.fullNoFc <= 0\.8 \* s\.rising\.persist/.test(fsrc),
+    'trend forecast: the horizon exception is per dam and documented (only Fall Creek: ≤ 10 % overall loss when rising limbs win by ≥ 20 %, also without forecast inputs)');
   const rating = { xs: [1000, 1010, 1020], ys: [0, 10000, 30000] }, flat = TF.pool(rating, 1005, 1200, { t: [0, HR], v: [1200, 1200], lo: [1200, 1200], hi: [1200, 1200] });
   const up = TF.pool(rating, 1005, 0, { t: [0, HR, 2 * HR], v: [12100, 12100, 12100], lo: [12100, 12100, 12100], hi: [12100, 12100, 12100] });
   check(flat.v[1] === 1005 && up.v[0] === 1005 && Math.abs(up.v[2] - (1005 + 2 * 12100 * 3600 / 43560 / 1000)) < 0.01, 'trend forecast: pool line by mass balance (inflow = release: flat; 12,100 cfs for 2 h into 1,000 ac-ft/ft: +2 ft)');
   const beta = FT.ridge([[1, 2], [2, 1], [3, 4], [4, 3], [5, 6]], [5, 4, 11, 10, 17], 1e-9);
   check(Math.abs(beta[0] - 0) < 1e-6 && Math.abs(beta[1] - 1) < 1e-6 && Math.abs(beta[2] - 2) < 1e-6, 'trend forecast: the fit\'s ridge regression recovers y = x1 + 2 x2');
+  const sbt = fs.readFileSync(path.join(__dirname, 'scripts', 'schedule-backtest.js'), 'utf8'), ssc = fs.readFileSync(path.join(__dirname, 'scripts', 'schedule-scorecard.js'), 'utf8');
+  check(/opts\.fcHist === 'trend' && !EN\.FEEDS\[c\]\) fcH = trendSeries\(c, t0, x\.inflow\)/.test(sbt) && /if \(l\.coefTrain\) \{ l\.coef = l\.coefTrain;/.test(sbt) && /trendop: \{ fcHist: 'trend', operable: true \}, persop: \{ operable: true \}/.test(ssc),
+    'trend forecast: the schedule replay can run on the simulated trend forecast (fitted on 2014–2022 only), with a no-forecast run beside it');
   const pf = path.join(__dirname, 'data', 'trendfc', 'params.json');
   if (fs.existsSync(pf)) {
     const P = JSON.parse(fs.readFileSync(pf, 'utf8')), codes = Object.keys(P.projects);
@@ -4950,7 +5047,7 @@ console.log('trend forecast');
   const a = mk([700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 700, 1500, 1500], out)('LOP'), b = mk(null, out)('LOP');
   check(a && a.t[0] === NOW - 2 * HR && a.v[0] === 800 && a.v[1] === 850 && a.t[2] > NOW - HR && a.t[2] === T0 + 24 * HR && a.v[a.v.length - 1] === 1500 &&
     b && b.t.length === 2 && mk(null, out)('CGR') === null && mk(null, { t: [], v: [] })('LOP') === null &&
-    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \? \{ upstream: up \} : undefined\)/.test(app) &&
+    /H\.trendfc\.forecast\(pr, p\.code, d\.inflow, inp\.rain, Date\.now\(\), up \|\| gg \? \{ upstream: up \|\| undefined, gauge: gg \|\| undefined \} : undefined\)/.test(app) &&
     /if \(!up && \/\^\(DEX\|BCL\|FOS\)\$\/\.test\(p\.code\)\) return null;/.test(app) && /trendUpstream: tfUpstream/.test(app) && /<b>Trend line\.<\/b>.*suggested schedule, which is not the USACE plan/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && /f\.release != null && !\/\^\(DEX\|BCL\)\$\/\.test\(p\.code\) \? H\.trendfc\.pool\(/.test(app),
     'trend line: the release of the dam above (H.trendfc.UP: LOP <- HCR, DEX <- LOP, BCL <- DET, FOS <- GPR) goes to js/trendfc.js as opts.upstream: its outflow over the last 72 h, then the issued schedule\'s hourly profile after the newest reading; the re-regulating pools (DEX / BCL / FOS) draw a trend only with it, and DEX / BCL (held in their power pool) only the inflow trend, no pool line; the Docs page says the schedule ahead is this site\'s suggestion, not the USACE plan');
 }
@@ -4987,7 +5084,9 @@ console.log('power bi demo');
       for (let i = 1; i < lines.length; i += step) { const cells = lines[i].match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '')); want.forEach((c, k) => { const v = cells[k], ty = DX.TABLES[t][c]; if (v === '' || v == null) return;
         if ((ty === 'num' && !/^-?\d+(\.\d+)?(e-?\d+)?$/.test(v)) || (ty === 'int' && !/^-?\d+$/.test(v)) || (ty === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v))) bad.push(t + '.' + c + '=' + v); }); } });
     const S = JSON.parse(rd(path.join(ddir, 'summary.json'))), fm = rd(path.join(ddir, 'fact_feature_metrics.csv'));
-    check(!bad.length && S.trendForecast === (fs.existsSync(path.join(__dirname, 'data', 'trendfc', 'params.json')) ? 'validated prototype, not yet live' : 'upcoming') && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
+    // summary.json may come from an earlier demo-export run than this code (published weekly): any label it has used is accepted.
+    const TF_LABELS = ['upcoming', 'validated prototype, not yet live', 'validated prototype, live on the site since 2026-12-27'];
+    check(!bad.length && TF_LABELS.indexOf(S.trendForecast) >= 0 && (S.trendForecast === 'upcoming' || fs.existsSync(path.join(__dirname, 'data', 'trendfc', 'params.json'))) && S.features.length === 19 && S.features.every((f) => f.metrics.length) && /,289,177,USACE recorded,days,lower,/.test(fm),
       'demo: every published CSV matches its header and Power Query types (sampled); every feature has evidence or counts; the flood con is in the feature table; the trend forecast counts only once its backtest is on the data branch' + (bad.length ? ' — ' + bad.slice(0, 5).join(', ') : ''));
     const O = JSON.parse(rd(path.join(__dirname, 'data', 'schedule', 'scorecard-operable.json'))).windows['WY2015-2026'], rows = DX.scorecardRows();
     const v = (loc, m, s) => (rows.filter((x) => x.window === 'WY2015-2026' && x.location_id === loc && x.metric_id === m && x.source_id === s)[0] || {}).value;
@@ -5000,6 +5099,26 @@ console.log('power bi demo');
         'demo: the trend-model schedule replay is in fact_scorecard, labelled "simulated forecast (trend model)" (a simulation, not hindsight)');
     }
   }
+}
+
+// ---- Trend line: Fall Creek's measured inflow gauge (USGS 14150800 Winberry Creek) in the USGS batch and to js/trendfc.js ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), dsrc = fs.readFileSync(path.join(__dirname, 'js', 'data.js'), 'utf8');
+  const D = require('./js/data.js'), fal = D.projects.filter((p) => p.code === 'FAL')[0];
+  const g = new Function(app.slice(app.indexOf('  function tfGauge(p, d) {'), app.indexOf('  function trendFor(p, d) {')) + 'return tfGauge;')();
+  const one = g({ inGages: ['a'] }, { inGages: { a: { t: [1, 2, 3], v: [10, null, 30] } } }), two = g({ inGages: ['a', 'b'] }, { inGages: { a: { t: [1, 2, 3], v: [10, 20, 30] }, b: { t: [2, 3], v: [5, 6] } } });
+  check(JSON.stringify(D.INFLOW_GAGES) === '{"FAL":["14150800"]}' && fal.inGages[0] === '14150800' && D.usgsSites().indexOf('14150800') >= 0 &&
+    JSON.stringify(one) === '{"t":[1,3],"v":[10,30]}' && JSON.stringify(two) === '{"t":[2,3],"v":[25,36]}' && g({}, {}) === null && g({ inGages: ['a'] }, { inGages: { a: null } }) === null &&
+    /snap\.projects\[p\.id\]\.inGages = p\.inGages\.reduce/.test(dsrc) && /if \(!p\.gage && !p\.lake && !p\.inGages\) return;/.test(app) && /bi\[g\] = H\.spliceSeries\(ai\[g\], bi\[g\], keepFrom\)/.test(app),
+    'trend line: Fall Creek\'s inflow gauge (USGS 14150800, Winberry Creek near Lowell) is fetched with the other USGS gauges, kept across refreshes, summed on shared readings and passed to js/trendfc.js as opts.gauge (FAL draws a trend only with it)');
+}
+
+// ---- Feed banner: USACE not responding (no forebay reading at all) vs USACE delayed ----
+{
+  const app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  check(/down = cwNew == null && \(cw\.failed > 0 \|\| !!\(hs && hs\.down\)\);/.test(app) && /var hs = H\.http && H\.http\.status \? H\.http\.status\(\) : null/.test(app) &&
+    /<b>USACE data not responding' \+ \(hs && hs\.since \? ' since ' \+ esc\(stamp\(hs\.since\)\) : ''\) \+ '<\/b>/.test(app) && /\} else if \(bn\) \{\n\s+bn\.hidden = !lag;/.test(app),
+    'feed banner: when USACE gives no forebay reading at all (its requests fail, or js/data.js\'s circuit breaker is open), "USACE data not responding since …" with pools from USGS lake gages; otherwise the delayed banner as before');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

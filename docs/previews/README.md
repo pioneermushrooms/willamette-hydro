@@ -1182,3 +1182,27 @@ last 72 h, then the issued schedule ahead. Dexter, Big Cliff and Foster get a tr
 (held in their power pool) draw only the inflow trend, no pool line. Mock data (Foster, Dexter):
 
 ![Foster with the Green Peter release](trend-upstream-foster.png) ![Dexter: inflow trend only](trend-upstream-dexter.png)
+
+Fall Creek (`claude/data-trend-fal` @ 08bb9a9 + params `data-claude-data-trend-fal` @ 506fa4e, not merged): the site now
+fetches USGS 14150800 (Winberry Creek near Lowell) with the other gauges and passes it to the model, which needs it for
+FAL (12-h horizon). Mock data, time-shifted to now:
+
+![Fall Creek trend with the Winberry Creek gauge](trend-fall-creek.png)
+
+## USACE not responding banner (claude/ui-cwms-down)
+
+When CWMS hangs or fails and no forebay reading arrives at all, the delayed banner (which ages the newest USACE
+reading) stayed hidden. Now the same banner says "USACE data not responding since …" (the time from
+`H.http.status()` once data's circuit breaker, `claude/data-cwms-timeout`, is merged; without it, no time). Mocks with
+every CWMS request failing, data's js/data.js routed in:
+
+![USACE not responding](cwms-down-banner.png)
+
+## Level at a time: inflow receding after a storm (claude/ui-calc-recede)
+
+When the entered inflow is more than twice the dam's typical inflow (data/geo/flowrange.json p50), the card adds a
+line with the inflow receding toward that typical value with a 7-day time constant (outflow held), as
+time_to_target does. On by default, one checkbox under More inputs → Inflow; not at Dexter, Big Cliff, Foster, nor
+with the NWRFC option. Lookout Point, 6,000 in / 3,000 out for 7 days (mock pool):
+
+![receding inflow line](calc-receding-inflow.png)

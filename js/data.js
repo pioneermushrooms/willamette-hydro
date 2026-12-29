@@ -187,6 +187,10 @@
     FOS: { site: '14187200', short: 'FOSO', name: 'South Santiam River nr Foster' }
   };
 
+  // Measured inflow gauges above a pool (discharge, 00060), for the trend line (js/trendfc.js GAUGES): Fall Creek has
+  // Winberry Creek near Lowell next to its lake gage.
+  var INFLOW_GAGES = { FAL: ['14150800'] };
+
   // Water temperature only (00010) where the dam has no below-dam discharge gage in BELOW_GAGE: Green Peter releases
   // into Foster, and its outlet gauge reports temperature (js/temptargets.js DAMS.GPR.gauge).
   var TEMP_GAGE = { GPR: { site: '14186200', short: 'GPRO', name: 'Middle Santiam blw Green Peter Dam' } };
@@ -206,6 +210,7 @@
     p.tempGage = o.tempGage || p.gage;
     p.tail = o.tail || null;
     p.lake = o.lake || null;
+    p.inGages = o.inGages || null;
     // Only series verified to return public data are listed.
     p.series = {
       elev: { name: c + '.Elev-Forebay.Inst.0.0.MIXED-REV', unit: 'ft' },
@@ -222,7 +227,7 @@
   }
   projects.forEach(function (p) {
     var c = p.code;
-    decorateProject(p, { gage: BELOW_GAGE[c], tempGage: TEMP_GAGE[c], tail: TAILWATER[c], lake: LAKE_GAGE[c] });
+    decorateProject(p, { gage: BELOW_GAGE[c], tempGage: TEMP_GAGE[c], tail: TAILWATER[c], lake: LAKE_GAGE[c], inGages: INFLOW_GAGES[c] });
   });
   function decorateStation(s) {
     s.kind = 'river';
@@ -299,36 +304,64 @@
 
   // ---- Fetch helpers -------------------------------------------------------
 
-  function fetchWithTimeout(url, opts, ms) {
-    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || SETTINGS.timeoutMs) : null;
-    var o = Object.assign({}, opts || {});
-    if (ctrl) o.signal = ctrl.signal;
-    return fetch(url, o).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res;
-    }, function (err) {
-      throw new Error(err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error');
-    }).finally(function () { if (timer) clearTimeout(timer); });
+  /*
+   * HTTP with timeouts and a per-host circuit breaker. createHttp(getFetch) builds one (check.js gets its own with a
+   * fake fetch); the module's own uses the global fetch.
+   *   fetchWithTimeout(url, opts, ms, read): read 'json' | 'text' reads the body inside the same timeout (a server that
+   *     sends headers and then stalls must not hang the caller; on 2026-12-29 CWMS accepted connections and never answered).
+   *   Breaker: after BREAK_AFTER consecutive timeouts / network errors / HTTP 5xx, requests to that host fail at once
+   *     ('<host> not responding') for BREAK_MS, then one is let through again; a success closes it. An outage then costs
+   *     one or two timeouts, not one per series (alerts run: 13 projects × 3 series × 2 tries × 30 s).
+   *   fetchJson(url, opts, ms, tries): `tries` attempts (default 2), pausing 1.5 s, 3 s, … between them; retries network
+   *     errors, timeouts and HTTP 5xx, never 4xx; fails at once while the host's breaker is open.
+   */
+  var BREAK_AFTER = 2, BREAK_MS = 10 * 60e3;
+  function hostOf(url) { var m = /^https?:\/\/([^\/]+)/.exec(url || ''); return m ? m[1] : ''; }
+  function createHttp(getFetch) {
+    var breakers = {};
+    function fetchWithTimeout(url, opts, ms, read) {
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || SETTINGS.timeoutMs) : null;
+      var o = Object.assign({}, opts || {});
+      if (ctrl) o.signal = ctrl.signal;
+      return getFetch()(url, o).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return read ? res[read]() : res;
+      }).then(null, function (err) {
+        throw new Error(err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error');
+      }).finally(function () { if (timer) clearTimeout(timer); });
+    }
+    function hostDown(host) { var b = breakers[host]; return b && b.until && b.until > Date.now() ? b : null; }
+    function noteResult(host, ok) {
+      if (ok) { delete breakers[host]; return; }
+      var b = breakers[host] || (breakers[host] = { fails: 0, since: Date.now() });
+      b.fails++;
+      if (b.fails >= BREAK_AFTER) b.until = Date.now() + BREAK_MS;
+    }
+    function fetchJson(url, opts, ms, tries) {
+      var max = tries || 2, n = 0, host = hostOf(url);
+      var attempt = function () {
+        n++;
+        if (hostDown(host)) return Promise.reject(new Error(host + ' not responding'));
+        return fetchWithTimeout(url, opts, ms, 'json').then(function (j) { noteResult(host, true); return j; }, function (err) {
+          if (/^HTTP 4/.test(err.message)) throw err;
+          noteResult(host, false);
+          if (n >= max || hostDown(host)) throw err;
+          return new Promise(function (res) { setTimeout(res, 1500 * n); }).then(attempt);
+        });
+      };
+      return attempt();
+    }
+    // { down, since (first failure of the current run of failures, ms), fails } for a host (default: CWMS).
+    function status(host) { var h = host || 'cwms-data.usace.army.mil', b = breakers[h]; return { down: !!hostDown(h), since: b ? b.since : null, fails: b ? b.fails : 0 }; }
+    return { fetchWithTimeout: fetchWithTimeout, fetchJson: fetchJson, status: status, reset: function () { breakers = {}; } };
   }
+  var HTTP = createHttp(function () { return fetch; });
+  var fetchWithTimeout = HTTP.fetchWithTimeout, fetchJson = HTTP.fetchJson;
 
-  // One retry after a short pause for network errors and HTTP 5xx (not for 4xx).
-  // `tries` attempts in total (default 2), pausing 1.5 s, 3 s, ... between them.
-  // Retries network errors, timeouts and HTTP 5xx; never retries 4xx.
-  function fetchJson(url, opts, ms, tries) {
-    var max = tries || 2, n = 0;
-    var attempt = function () {
-      n++;
-      return fetchWithTimeout(url, opts, ms).then(function (r) { return r.json(); }).catch(function (err) {
-        if (/^HTTP 4/.test(err.message) || n >= max) throw err;
-        return new Promise(function (res) { setTimeout(res, 1500 * n); }).then(attempt);
-      });
-    };
-    return attempt();
-  }
   // Shared HTTP helper, also exported for the other modules (js/cwms-levels.js, js/nwps.js). Calls go through
   // http.fetchJson so one replacement (tests, an outage) covers every fetch.
-  var http = { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/' };
+  var http = { fetchJson: fetchJson, cwmsAccept: CWMS_ACCEPT, cwmsBase: 'https://cwms-data.usace.army.mil/cwms-data/', status: HTTP.status, hostOf: hostOf, create: createHttp };
 
   // ---- USGS: Water Data API (default) or the legacy WaterServices, one interface ---------------
   //
@@ -442,7 +475,7 @@
   // CSV is about a tenth of the JSON size (160 KB vs 1.4 MB gzipped for the 7-day load). Large queries are
   // split by site so each answer stays under the 50,000-row limit; one that reaches it is re-asked as JSON.
   function fetchApiCsv(q, ms) {
-    return fetchWithTimeout(apiUrl(q).replace('f=json', 'f=csv'), {}, ms || SETTINGS.timeoutMs).then(function (r) { return r.text(); }).then(function (t) {
+    return fetchWithTimeout(apiUrl(q).replace('f=json', 'f=csv'), {}, ms || SETTINGS.timeoutMs, 'text').then(function (t) {
       var f = csvFeatures(t);
       return f.length >= CSV_LIMIT ? fetchApiJson(q, ms) : f;
     });
@@ -489,6 +522,7 @@
     return sts.map(function (s) { return s.site; }).concat(prj.filter(function (p) { return p.gage; }).map(function (p) { return p.gage.site; }))
       .concat(prj.filter(function (p) { return p.tempGage && p.tempGage !== p.gage; }).map(function (p) { return p.tempGage.site; }))
       .concat(prj.filter(function (p) { return p.lake; }).map(function (p) { return p.lake; }))
+      .concat(prj.reduce(function (a, p) { return a.concat(p.inGages || []); }, []))
       .reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, [])
       .concat(TEMP_SITES).reduce(function (a, s) { if (a.indexOf(s) < 0) a.push(s); return a; }, []);
   }
@@ -682,6 +716,7 @@
       // Below-dam gage discharge on each project (same request).
       projects.forEach(function (p) {
         if (p.lake && snap.projects[p.id]) snap.projects[p.id].lake = (parsed[p.lake] || {}).lake || null;   // USGS lake elevation
+        if (p.inGages && snap.projects[p.id]) snap.projects[p.id].inGages = p.inGages.reduce(function (o, g) { o[g] = (parsed[g] || {}).flow || null; return o; }, {});   // inflow gauges (cfs)
         if (p.tempGage && snap.projects[p.id]) snap.projects[p.id].gageTempC = (parsed[p.tempGage.site] || {}).tempC || null;   // water temperature (°C)
         if (!p.gage || !snap.projects[p.id]) return;
         snap.projects[p.id].gage = (parsed[p.gage.site] || {}).flow || null;
@@ -901,7 +936,7 @@
     basins: basins, basin: basin, registerBasin: registerBasin, decorateProject: decorateProject, usgsSites: usgsSites,
     usgsUrl: usgsUrl,
     cwmsUrl: cwmsUrl,
-    spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE,
+    spliceSeries: spliceSeries, continueWith: continueWith, LAKE_GAGE: LAKE_GAGE, INFLOW_GAGES: INFLOW_GAGES,
     usgsFetch: usgsFetch, usgsState: usgsState, setUsgsSource: setUsgsSource, USGS_SOURCES: USGS_SOURCES, usgsApiUrl: apiUrl, usgsLegacyUrl: legacyUrl, usgsApiToLegacy: apiToLegacy, usgsCsvFeatures: csvFeatures,
     cwmsSeriesPage: cwmsSeriesPage,
     usgsSitePage: usgsSitePage,

@@ -13,9 +13,10 @@ const X = require('./lib/hydro.js');
 const { createSource } = require('./lib/source.js');
 
 async function run(check) {
-  const glance = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'glance.json'), 'utf8'));
+  // live snapshot, or the pinned healthy one while USACE is down (test/glance-fixture.js): same assertions either way
+  const GF = require('../test/glance-fixture.js'), glance = GF.glance('data/glance.json');
   const now = Date.parse(glance.generated);
-  const ctx = T.createContext(createSource({ mode: 'local' }), { now: now });
+  const ctx = T.createContext(createSource({ mode: 'local', readLocal: GF.readLocal }), { now: now });
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
   const call = async (name, args) => { try { return await T.call(name, args, ctx); } catch (e) { return { error: e.message }; } };
   const envelope = (r) => r && !r.error && typeof r.summary === 'string' && r.summary.length > 10 && /not official/.test(r.provisional) && r.units && Array.isArray(r.sources) && r.asOf === new Date(now).toISOString();
@@ -57,6 +58,13 @@ async function run(check) {
   check(envelope(away) && away.crossing === null && away.fixedTargetEstimate.hours === null && /away from/.test(away.summary), 'mcp time_to_target: flows moving the pool away from the target say so');
   const tg = await call('time_to_target', { project: 'LOP' });
   check(envelope(tg) && tg.target.kind === 'governing' && isNum(tg.target.nowFt), 'mcp time_to_target: defaults to the governing target and the reported flows');
+
+  // After a storm (inflow > 2 × typical): also the answer with the inflow receding — later than the held-flow one.
+  const ctxS = Object.assign({}, ctx, { dam: async (c, b) => Object.assign(await ctx.dam(c, b), { inflow: 9000, outflow: 1200, netTypical: 1500 }) });
+  const lopNow = await ctx.dam('LOP'), ts = await T.call('time_to_target', { project: 'LOP', target: String(Math.round(lopNow.pool) + 10) }, ctxS).catch((e) => ({ error: e.message }));
+  const tq = await T.call('time_to_target', { project: 'LOP', target: String(Math.round(lopNow.pool) + 10), inflow_cfs: 9000, outflow_cfs: 1200 }, ctxS).catch((e) => ({ error: e.message }));
+  check(ts && ts.crossing && ts.receding && ts.receding.crossing && ts.receding.crossing.hours > ts.crossing.hours && ts.receding.towardCfs === 1500 && /After the storm the inflow is falling/.test(ts.summary) && tq && tq.receding === null,
+    'mcp time_to_target: after a storm it also gives the answer with the inflow receding toward the typical value (later than held flows); not with a given inflow — got ' + (ts && ts.crossing ? ts.crossing.hours : ts && ts.error) + ' vs ' + (ts && ts.receding && ts.receding.crossing ? ts.receding.crossing.hours : '-'));
 
   // required_outflow: agrees with js/drawdown.js convert (Calculator 1).
   const ro = await call('required_outflow', { project: 'DET', target: String(Math.round(sd.pool) - 5), hours: 48, inflow_cfs: 2000 });

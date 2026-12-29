@@ -8,7 +8,8 @@
  * rain already fallen (0–3, 3–6, 6–12, 12–24, 24–48 h back, also × the level, capped), the rain forecast for the next
  * L h, and for the dams below another (TF.UP) the upstream release's recent and coming change (the release that came
  * stands in for the issued schedule; scored like the rain forecast, fullNoFc holds it). Wet season (Oct–May) only. Fitted on 2014–2022, scored on 2023– (then refitted on all years for the
- * live parameters). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
+ * live parameters; coefTrain / limTrain keep the fit on the years before the split, for replays that must not see the
+ * scored years). Compared with persistence (Q(t0)), slope-only and rain-only fits of the same form, the full fit
  * without the forecast rain, and the NWRFC forecast as issued (data/inflowfc-archive, Nov 2026 on).
  * Rising limb = at t0 rain ≥ 0.25 in over 12 h and the 3-h mean inflow rising faster than 3 h before (known at t0).
  * Per dam: the smoothing window W (3, 6, 12 h) and the feature set (full, or rain-only where the trajectory terms
@@ -31,6 +32,10 @@ const HOUR = 3600e3;
 const argv = process.argv.slice(2), di = argv.indexOf('--dir');
 const DIR = di >= 0 ? argv[di + 1] : path.join(__dirname, '..', 'data', 'trendfc');
 const SPLIT = Date.UTC(2023, 0, 1);
+// Documented per-dam exceptions to the horizon rule (owner decision): the overall loss vs persistence of the run with the
+// forecast inputs may reach maxOverallLoss (default rule: 5 %, both runs) where the rising limbs win by ≥ 20 % at that
+// lead with and without the forecast inputs.
+const HORIZON_RULE = { FAL: { maxOverallLoss: 0.10, why: 'owner 2026-12-29: Fall Creek computed inflow is noisy hour to hour; the gauge-fed forecast clearly wins on rising limbs' } };
 
 function load() {
   const files = fs.readdirSync(DIR).filter((f) => /^hist-\d{4}\.json\.gz$/.test(f)).sort();
@@ -42,6 +47,14 @@ function load() {
     const q = new Array(n).fill(null), p = new Array(n).fill(null), u = new Array(n).fill(null);
     parts.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { if (d.inflow[c]) q[o + k] = d.inflow[c][k]; if (d.rain[c]) p[o + k] = d.rain[c][k]; if (d.outflow && d.outflow[c]) u[o + k] = d.outflow[c][k]; } });
     all[c] = { q: TF.clean(q), p, out: u.some((v) => v != null) ? u : null };
+  });
+  // USGS gauges above a pool (TF.GAUGES; data/usgs-hourly/up-<year>.json.gz in DIR, slots labelled by their start: +1)
+  const ups = fs.readdirSync(DIR).filter((f) => /^up-\d{4}\.json\.gz$/.test(f)).map((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, f)))));
+  Object.keys(TF.GAUGES).forEach((c) => {
+    if (!ups.length || !all[c]) return;
+    const G = TF.GAUGES[c], g = new Array(n).fill(null);
+    ups.forEach((d) => { const o = Math.round((d.from - t0) / HOUR); for (let k = 0; k < d.hours; k++) { let s = 0, ok = true; G.sites.forEach((si) => { const v = d.sites[si] && d.sites[si].q[k]; if (v == null) ok = false; else s += v; }); if (ok && o + k + 1 < n) g[o + k + 1] = s * G.basin / G.area; } });
+    all[c].gauge = g;
   });
   return { t0, n, all };
 }
@@ -116,12 +129,13 @@ function main() {
     const { q, p } = all[code], pr = { win: W, set, cap: capOf(all[code].q), leads: {}, score: {} }, cap = pr.cap;
     const upOut = TF.UP[code] && all[TF.UP[code]] ? all[TF.UP[code]].out : null;   // upstream release: the record ahead stands in for the issued schedule
     if (upOut) pr.up = TF.UP[code];
+    if (all[code].gauge) pr.gauge = TF.GAUGES[code];
     // samples: every 3rd wet-season hour with features and truth
     TF.LEADS.forEach((L) => {
       const tr = { X: [], y: [] }, te = [];
       for (let i = 60; i + L < n; i += 3) {
         const t = t0 + i * HOUR; if (!wet(t)) continue;
-        const x = TF.featuresAt(q, p, i, L, W, cap, upOut), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
+        const x = TF.featuresAt(q, p, i, L, W, cap, upOut, all[code].gauge || null), tq = truthAt(q, i + L, 3); if (!x || tq == null) continue;
         const dq = tq - x.q0;
         if (t < SPLIT) { tr.X.push(x.v); tr.y.push(dq); } else te.push({ t, x, truth: tq });
       }
@@ -148,13 +162,23 @@ function main() {
       // live parameters: refit on all years
       const X = tr.X.concat(te.map((s) => s.x.v)), y = tr.y.concat(wins(te.map((s) => s.truth - s.x.q0)));
       const cs = ridge(X.map((r) => pick(r, SETS[set])), y, lambda), coef = [cs[0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? cs[k + 1] : 0; }));
-      pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
+      const ct = [fit[set][0]].concat(TF.FEATS.map((f, j) => { const k = SETS[set].indexOf(j); return k >= 0 ? fit[set][k + 1] : 0; }));   // fitted on the years before SPLIT only (replays of those years)
+      pr.leads[L] = { coef: coef.map((v) => +v.toPrecision(5)), coefTrain: ct.map((v) => +v.toPrecision(5)), limTrain: lim.map((v) => +v.toFixed(3)), lim: TF.limits(y.map((v, k) => v / Math.max(TF.FLOOR, X[k][0]))).map((v) => +v.toFixed(3)),
         band: [+pct(rel, 0.1).toFixed(3), +pct(rel, 0.9).toFixed(3)], bandStorm: [+pct(relS, 0.1).toFixed(3), +pct(relS, 0.9).toFixed(3)],
         ratio: [+pct(rat, 0.1).toFixed(3), +pct(rat, 0.9).toFixed(3)], ratioStorm: [+pct(ratS, 0.1).toFixed(3), +pct(ratS, 0.9).toFixed(3)], floor: +pct(fall, 0.02).toFixed(3) };
     });
     // horizon: longest lead up to which the full fit beats persistence on the rising limbs and overall
     let h = 0;
-    for (const L of TF.LEADS) { const s = pr.score[L]; if (!s || !(s.rising[set] < s.rising.persist) || !(s.all[set] <= 1.05 * s.all.persist) || !(s.rising.fullNoFc < s.rising.persist) || !(s.all.fullNoFc <= 1.05 * s.all.persist)) break; h = L; }
+    // Per-dam exception (HORIZON_RULE): a larger overall loss is accepted where the rising limbs clearly win (≥ 20 % better).
+    const hr = HORIZON_RULE[code], tol = hr ? 1 + hr.maxOverallLoss : 1.05;
+    for (const L of TF.LEADS) {
+      const s = pr.score[L]; if (!s) break;
+      const riseOk = s.rising[set] < s.rising.persist && s.rising.fullNoFc < s.rising.persist && (!hr || (s.rising[set] <= 0.8 * s.rising.persist && s.rising.fullNoFc <= 0.8 * s.rising.persist));
+      // exception: the overall loss is judged on the run with the forecast inputs (live has them); the run without must still win the rising limbs by ≥ 20 %
+      if (!riseOk || !(s.all[set] <= tol * s.all.persist) || (!hr && !(s.all.fullNoFc <= tol * s.all.persist))) break;
+      h = L;
+    }
+    if (hr) pr.horizonRule = hr;
     pr.horizon = h;
     pr.ratio = mean(TF.LEADS.filter((L) => pr.score[L]).map((L) => pr.score[L].all[set] / pr.score[L].all.persist + pr.score[L].rising[set] / pr.score[L].rising.persist));
     return pr;

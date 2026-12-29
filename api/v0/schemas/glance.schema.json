@@ -198,6 +198,32 @@
   "disclaimer": {
    "type": "string",
    "minLength": 20
+  },
+  "feeds": {
+   "type": "object",
+   "description": "Upstream feed health. usace.ok false while USACE CWMS is not responding (since = the newest USACE reading before the outage); pools: where the pool elevations came from (usace, or the USGS lake gages as fallback).",
+   "properties": {
+    "usace": {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "type": "boolean"
+      },
+      "since": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "pools": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ok"
+     ]
+    }
+   }
   }
  },
  "$defs": {

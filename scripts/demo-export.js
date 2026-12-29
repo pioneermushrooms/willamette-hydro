@@ -70,6 +70,7 @@ const SOURCES = [
   ['engine_operable', 'Schedule (operable, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Our schedule, replayed each day with only the forecasts known then, release changes limited to what operators can carry out (08:00 / 16:00, gate steps, 8 h holds). The default schedule.'],
   ['engine_asissued', 'Schedule (unconstrained, forecasts as issued)', 'simulation', 'Prototype · simulated', 'Same schedule without the operability limits. Kept to show what those limits cost.'],
   ['engine_trend', 'Schedule, simulated forecast (trend model)', 'simulation', 'Prototype · simulated', 'Same operable schedule, with inflow from the trend model as of each 00:00 decision (inflow and basin rain up to then, no rain forecast; persistence at Fall Creek, Detroit, Green Peter). No river forecast.'],
+  ['engine_blend', 'Schedule, simulated forecast (blend: trend then GEFS model)', 'simulation', 'Prototype · simulated', 'Same operable schedule; inflow = the trend line for its 12–24 h horizon, joined to the GEFS-rain model for days 2–7 (GEFS model alone at Fall Creek, Detroit, Green Peter). No river forecast.'],
   ['engine_noforecast', 'Schedule, no inflow forecast', 'simulation', 'Prototype · simulated (baseline)', 'Same operable schedule with inflow held at its recent level (persistence / recession): what the schedule does with no forecast at all.'],
   ['hindsight', 'Schedule with perfect forecasts', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same schedule given the inflow and river flows that actually came. No real forecast can reach this.'],
   ['engine_live', 'Schedule, live (issued daily)', 'live', 'Prototype · live, short record', 'The schedule as issued each day on the site since late November 2026, graded the next day.'],
@@ -81,7 +82,8 @@ const SOURCES = [
   ['nwrfc', 'NWRFC inflow forecast', 'external', 'External forecast (verification)', 'NOAA Northwest River Forecast Center reservoir-inflow forecast, archived by this project.'],
   ['nwps', 'NWS river forecast (NWPS)', 'external', 'External forecast (verification)', 'National Water Prediction Service river-flow forecast at the control points, archived by this project.'],
   ['openmeteo', 'Weather-model rain (Open-Meteo)', 'external', 'External forecast (verification)', 'Median of six weather models, basin rain.'],
-  ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · not yet live', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
+  ['fc_trendfc', 'Trend forecast (slope + rain fallen), no rain forecast', 'forecast', 'Validated prototype · live on the site since 2026-12-27', 'Short-range inflow forecast from the recent trend and the basin rain already fallen, without any rain forecast: the cautious bound of what it does live.'],
+  ['fc_trendfc_sched', 'Trend forecast with our issued schedule upstream', 'forecast', 'Validated prototype · live on the site since 2026-12-27', "Re-regulating dams (Dexter, Big Cliff, Foster): the trend model with the upstream dam's release taken from our issued schedule. The schedule is our suggestion, not USACE's plan."],
   ['fc_trendfc_perfect', 'Trend forecast with the rain that fell', 'hindsight', 'Hindsight · upper bound, not achievable', 'Same model given the rain that actually fell in the coming hours (a perfect rain forecast).'],
   ['alert_poolfc', 'Pool-forecast alert', 'alert', 'Prototype · hindcast', 'Phone alert when the pool forecast crosses the governing target within 36 h (band confidence).']
 ];
@@ -169,7 +171,7 @@ function scorecardRows() {
   if (has('schedule/trend-replay.json')) {
     const TR = readJ('schedule/trend-replay.json'), MAP = { actionDays: ['flood_action_days', 'ALL_POINTS'], minorDays: ['flood_minor_days', 'ALL_POINTS'], damMinimumMet: ['dam_min_met_all', 'ALL_DAMS'], salemMinimumMet: ['mainstem_min_met', 'SALEM_MAIN'], albanyMinimumMet: ['mainstem_min_met', 'ALBANY_MAIN'], may15BelowRuleFt: ['may15_below_rule_ft', 'ALL_DAMS'], summerShortfallFt: ['summer_shortfall_ft', 'ALL_DAMS'], daysOver1ftAboveFull: ['over_full_days', 'ALL_DAMS'], releaseChangesPerDay6h: ['release_changes_per_day', 'ALL_DAMS'] };
     Object.keys(TR.windows || {}).forEach((wk) => Object.keys(TR.windows[wk]).forEach((k) => { const m = MAP[k], x = TR.windows[wk][k]; if (!m || !x) return;
-      [['usace', x.usace], ['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => add({ window: 'Trend replay ' + wk, location_id: m[1], metric_id: m[0], source_id: src, value: r(v, 3) })); }));
+      [['usace', x.usace], ['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_blend', x.blend], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => add({ window: 'Trend replay ' + wk, location_id: m[1], metric_id: m[0], source_id: src, value: r(v, 3) })); }));
   }
   if (has('schedule/operability.json')) {
     const P = readJ('schedule/operability.json').operability;
@@ -213,11 +215,18 @@ function forecastRows() {
   // wet season; 3-h mean inflow; only the dams and leads where it is switched on (lead <= horizon).
   if (has('trendfc/params.json')) {
     const T = readJ('trendfc/params.json'), win = 'test ' + T.split.slice(0, 4) + '–' + T.period[1].slice(0, 4) + ', wet season';
+    const REREG = { DEX: 1, BCL: 1, FOS: 1 };   // fed by an upstream dam: full = with our schedule upstream, fullNoFc = upstream release held
     Object.keys(T.projects).forEach((c) => { const p = T.projects[c];
       Object.keys(p.score || {}).forEach((l) => { if (+l > (p.horizon || 0)) return; const sc = p.score[l];
         [['all', sc.all], ['rising limb', sc.rising]].forEach(([cond, x]) => { if (!x) return;
-          [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
-        const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], ['fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
+          [['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], [REREG[c] ? 'fc_trendfc_sched' : 'fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: cond, source_id: src, n: x.n, mae: v, window: win })); });
+        const x = sc.nwrfc; if (x && x.n) [['nwrfc', x.nwrfc], ['fc_persistence', x.persist], ['fc_trendfc', x.fullNoFc], [REREG[c] ? 'fc_trendfc_sched' : 'fc_trendfc_perfect', x.full]].forEach(([src, v]) => rows.push({ forecast_of: 'Reservoir inflow, trend forecast (cfs)', location_id: c, lead_h: +l, conditions: 'overlap with NWRFC archive', source_id: src, n: x.n, mae: v, window: 'Nov–Dec 2026' })); }); });
+  }
+  // Inflow the schedule replay planned with (data/schedule/trend-replay.json): next-72-h mean, 7 dams (HCR LOP CGR BLU FRN COT DOR).
+  if (has('schedule/trend-replay.json')) {
+    const TR = readJ('schedule/trend-replay.json');
+    Object.keys(TR.windows || {}).forEach((wk) => [['inflowMae72', 'all'], ['inflowMae72Storm', 'storm']].forEach(([k, cond]) => { const x = TR.windows[wk][k]; if (!x) return;
+      [['engine_trend', x.trend], ['engine_operable', x.gefsModel], ['engine_blend', x.blend], ['engine_noforecast', x.noForecast]].forEach(([src, v]) => { if (v != null) rows.push({ forecast_of: 'Reservoir inflow the schedule planned with, next 72 h mean (cfs)', location_id: 'ALL_DAMS', lead_h: 72, conditions: cond, source_id: src, n: null, mae: v, window: 'Trend replay ' + wk }); }); }));
   }
   if (has('fcst-log/verify.json')) {
     const V = readJ('fcst-log/verify.json'), win = V.window.from.slice(0, 10) + ' to ' + V.window.to.slice(0, 10);
@@ -441,7 +450,7 @@ function writePowerQuery() {
 
 // ---- Summary for the one-pager -------------------------------------------------------------------------------------
 function summarize(sc, daily, fc, al) {
-  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: has('trendfc/params.json') ? 'validated prototype, not yet live' : 'upcoming' };
+  const S = { generated: new Date().toISOString().slice(0, 10), trendForecast: has('trendfc/params.json') ? 'validated prototype, live on the site since 2026-12-27' : 'upcoming' };
   const pick = (w, loc, m, s) => { const x = sc.filter((o) => o.window === w && o.location_id === loc && o.metric_id === m && o.source_id === s)[0]; return x ? x.value : null; };
   const W = 'WY2015-2026', SRC = ['usace', 'engine_operable', 'hindsight'];
   const dams = DAMS.map((d) => d[0]);
