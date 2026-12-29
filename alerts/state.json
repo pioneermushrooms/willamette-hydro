@@ -58,8 +58,9 @@
   "kind": "wind"
  },
  "feed:cwms": {
-  "down": false,
-  "at": 1798559127249
+  "down": true,
+  "since": 1798558200000,
+  "at": 1798560044328
  },
  "gage:BLU": {
   "inflow": {
