@@ -72,4 +72,4 @@ jobs:
 
       - name: Commit alert state if changed (data branch)
         run: |
-          bash scripts/commit-data.sh "Update alert state" data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log
+          bash scripts/commit-data.sh "Update alert state" data/alerts/state.json data/forecast-archive data/glance.json data/forecast data/rogue data/fcst-log data/brief

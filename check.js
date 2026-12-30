@@ -3777,6 +3777,24 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'inflow smoothing: the year evaluation backs the choices (BCL noise ' + P.BCL.methods.current.noise + ' → ' + P.BCL.methods.median12.noise + ' cfs/h; DOR daily MAE ' + P.DOR.methods.current.mae + ' → ' + P.DOR.methods.mb6.mae + ' cfs; FRN negatives persist under every method)');
 }
 
+// ---- Morning brief as a file for MCP (scripts/brief.js record / save -> data/brief/latest.json + archive) ----
+{
+  const BR = require('./scripts/brief.js'), AL = require('./scripts/alerts.js'), os = require('os'), now = Date.UTC(2026, 11, 30, 14, 5);
+  const cfg = AL.normalize({ brief: { sections: ['releases', 'crests', 'alerts'] } }).cfg;
+  const m = BR.build({ out: {}, crests: [], state: { 'release:HCR': { at: now - 3600e3, from: 800, to: 500 } } }, cfg, now, {}, { eff: AL.eff });
+  const rec = BR.record(m, now), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brief-'));
+  fs.mkdirSync(path.join(dir, 'archive')); fs.writeFileSync(path.join(dir, 'archive', '2026-10-01.json'), '{}'); fs.writeFileSync(path.join(dir, 'archive', '2026-12-20.json'), '{}');
+  BR.save(dir, rec, now, 30);
+  const arc = fs.readdirSync(path.join(dir, 'archive')).sort(), back = JSON.parse(fs.readFileSync(path.join(dir, 'latest.json'), 'utf8'));
+  const flat = rec.items.reduce((a, it) => a.concat([it.head], it.lines), []);
+  check(rec.generatedAt === '2026-12-30T14:05:00.000Z' && rec.day === '2026-12-30' && rec.text === m.message && flat.join('\n') === m.message &&
+    rec.items.map((i) => i.section).join() === 'releases,crests,alerts' && rec.items[2].lines[0] === 'HCR release 800 → 500' && back.text === m.message &&
+    arc.join() === '2026-12-20.json,2026-12-30.json' && /data\/brief/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8')) &&
+    /B\.save\(path\.join\(ROOT, 'data', 'brief'\)/.test(fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8')),
+    'morning brief file: { generatedAt, day, title, text, items[{ section, head, lines }], link }; items rebuild the text; latest.json + a daily archive copy, 30 days kept; written by the alerts run and committed');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // ---- Forecast alerts (scripts/alerts-forecast.js): pool forecast passing its target, NWS mainstem below minimum ----
 {
   const AF = require('./scripts/alerts-forecast.js'), AL = require('./scripts/alerts.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 10, 16);

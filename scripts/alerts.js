@@ -619,6 +619,8 @@ async function main() {
     if (inputs.crestPrev && !bd.crestPrev) bd.crestPrev = inputs.crestPrev;
     const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
+    // The brief as a file for the MCP tool get_morning_brief (data/brief/latest.json + a 30-day daily archive).
+    if (!dry) { try { B.save(path.join(ROOT, 'data', 'brief'), B.record(m, now), now, 30); } catch (e) { console.log('warning: brief file: ' + e.message); } }
   }
   // State of alert types now off (net / netAccel since 2026-12-11) is dropped, so a later switch-on starts fresh.
   Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|diverge|netFlip|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
