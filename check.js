@@ -5250,6 +5250,26 @@ console.log('power bi demo');
     'dock calculator: Auto ramp sets Desired flow to Current flow ∓ one allowed ramp step (always from Current flow, not stacked), so the gate result is for that step; Current flow stays as entered');
 }
 
+// ---- High / low flow period (js/ramps.js period()) and the dock calculator's period tag ----
+{
+  const RA = require('./js/ramps.js'), A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const jan = Date.UTC(2027, 0, 15, 20), jul = Date.UTC(2026, 6, 15, 20), oct31 = Date.UTC(2026, 10, 1, 6, 59), nov1 = Date.UTC(2026, 10, 1, 8, 1), apr30 = Date.UTC(2027, 4, 1, 6, 59), may1 = Date.UTC(2027, 4, 1, 8, 1);
+  const P = (code, i) => RA.period(code, i), base = { release: 800, inflow6h: 900, pool: 700, target: 700 };
+  const rel = P('DEX', Object.assign({}, base, { release: 3000, t: jul })), inf = P('DEX', Object.assign({}, base, { inflow6h: 3200, t: jul })), pool = P('DEX', Object.assign({}, base, { pool: 703.1, t: jan }));
+  const edge = (t) => P('HCR', { release: 500, inflow6h: 500, pool: 1450, target: 1448, t: t }).period;
+  check(RA.RULES.HCR.threshold === 2000 && rel.period === 'high' && rel.why === 'release' && inf.why === 'inflow' && Math.abs(inf.over - 3200) < 1e-9 && pool.why === 'pool' && Math.abs(pool.over - 3.1) < 1e-9 &&
+    P('DEX', Object.assign({}, base, { pool: 703.1, t: jul })).period === 'low' && P('DEX', Object.assign({}, base, { pool: 701, t: jan })).period === 'low' &&
+    edge(oct31) === 'low' && edge(nov1) === 'high' && edge(apr30) === 'high' && edge(may1) === 'low' &&
+    P('DEX', { release: 800, inflow6h: null, pool: 700, target: 700, t: jan }).unsure === true && P('DEX', { release: 800, inflow6h: null, pool: null, target: null, t: jan }).unsure === true &&
+    P('DEX', { release: null, inflow6h: 3500, pool: null, target: null, t: jan }).unsure === false && P('DEX', Object.assign({}, base, { t: jul })).unsure === false && P('DEX', { release: 800, inflow6h: 900, pool: null, target: null, t: jul }).unsure === false &&
+    P('LOP', base) === null && RA.POOL_OF.DEX === 'LOP' &&
+    RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).regime === 'high' && RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).cfs === 500 && RA.limit('DEX', 3500, 'down', jul, null, { period: 'low' }).regime === 'low' && RA.limit('DEX', 3500, 'down', jul, null).regime === 'high' &&
+    A.periodText(rel, null) === 'High-flow period · release 3,000 ≥ 3,000' && A.periodText(inf, null) === 'High-flow period · inflow 3,200 ≥ 3,000' && A.periodText(pool, null, 'Lookout Point') === 'High-flow period · Lookout Point pool +3.1 ft over target' &&
+    A.periodText(P('DEX', Object.assign({}, base, { t: jul })), null) === 'Low-flow period' && A.periodText(P('DEX', { release: 800, inflow6h: null, pool: 700, target: 700, t: jan }), null) === 'Low-flow period ?' && A.periodText(rel, 'low') === 'Low-flow period · set by hand' &&
+    /pc = byC\(RA\.POOL_OF\[code\] \|\| code\)/.test(asrc) && /rampNowFor\(RA, code, q, rampDir\(q, qd\), Date\.now\(\), sm \|\| null, per\)/.test(asrc) && /Working interpretation; WFOP \/ SEIS don\\'t define it exactly/.test(asrc) && /data-c="flip"/.test(asrc),
+    'ramp period: high if release or 6-h inflow ≥ the threshold (Hills Creek 2,000), or 1 Nov – 30 Apr with the pool > governing target + 1 ft (Dexter: Lookout Point); else low, unsure when inputs are missing; ramps.limit / profile follow it (high-flow bands below the threshold too); the calculator tags it above the ramp line with ⇄ to flip');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

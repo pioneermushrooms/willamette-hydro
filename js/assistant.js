@@ -14,7 +14,7 @@
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
 
-  var MAX = 500, KEEP = 10, HIST = 'hydro:chat', CALC = 'hydro:gatecalc';
+  var MAX = 500, KEEP = 10, HIST = 'hydro:chat', CALC = 'hydro:gatecalc', PER = 'hydro:rampperiod';
   var CHIPS = ['Net cfs at Detroit?', 'When will Lookout Point reach the rule curve?', 'Rain next 72 h McKenzie?'];
 
   // ---- pure helpers --------------------------------------------------------------------------------------------
@@ -183,18 +183,30 @@
   // The ramp rate in force now for a site and direction (js/ramps.js: BiOp / WFOP / SEIS) at the flow q, with its cfs
   // equivalent at the gage's current stage (stage: ramps.stage model of the USGS rating). -> null | { unrestricted, below }
   // | { none } (no published limit) | { needRating } | { text: '0.2 ft/hr', cfs, tip, unit }.
-  function rampNowFor(RA, code, q, dir, t, stage) {
+  function rampNowFor(RA, code, q, dir, t, stage, period) {
     var a = parseFloat(q);
     if (!RA || !code || !isFinite(a) || a < 0) return null;
     var r = RA.ruleAt(code, t);
     if (!r) return null;
     if (r.unrestricted) return { unrestricted: true, below: r.below || null, tip: r.note || '' };
-    var l = RA.limit(code, a, dir, t, stage);
+    var l = RA.limit(code, a, dir, t, stage, period ? { period: period } : null);
     if (l.noRating) return { needRating: true };
     if (l.cfs == null) return { none: true, dir: dir };
     var text = l.unit === 'ft' ? l.value + ' ft/hr' : l.unit === 'frac' ? Math.round(l.value * 100) + '%/hr' : Math.round(l.value).toLocaleString('en-US') + ' cfs/hr';
     return { text: text, unit: l.unit, cfs: Math.round(l.cfs), dir: dir,
       tip: dir + (dir === 'down' ? (l.night ? ', night rate' : ', day rate') : '') + (l.regime === 'high' ? ', flood season' : '') + ' · ' + r.cite };
+  }
+  // The period tag: "High-flow period · inflow 2,400 ≥ 2,000" / "· pool +3.1 ft over target" / "Low-flow period".
+  // pe: ramps.period() result; manual: the period picked by hand (or null); poolName: whose pool (Dexter: Lookout Point).
+  function periodText(pe, manual, poolName) {
+    if (!pe && !manual) return '';
+    var p = manual || pe.period, n = function (v) { return Math.round(v).toLocaleString('en-US'); };
+    var t = (p === 'high' ? 'High' : 'Low') + '-flow period';
+    if (manual) return t + ' · set by hand';
+    if (pe.why === 'release') return t + ' · release ' + n(pe.over) + ' ≥ ' + n(pe.threshold);
+    if (pe.why === 'inflow') return t + ' · inflow ' + n(pe.over) + ' ≥ ' + n(pe.threshold);
+    if (pe.why === 'pool') return t + ' · ' + (poolName ? poolName + ' pool' : 'pool') + ' +' + pe.over.toFixed(1) + ' ft over target';
+    return t + (pe.unsure ? ' ?' : '');
   }
   // One auto-ramp step from q toward the desired flow qd (or down without one): q ∓ the hour's limit, not past qd.
   function rampStep(q, qd, cfs, dir) {
@@ -203,7 +215,7 @@
     return Math.max(0, Math.round(n));
   }
 
-  var api = { rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { periodText: periodText, rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -235,6 +247,7 @@
       // the gage below the dam: height ⇄ flow (USGS rating), the ramp rate in force now, one auto-ramp step per click
       '<div class="as-gq" data-c="gqrow" hidden><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gh" aria-label="Gage height" title="Gage height"><i>ft</i></span>' +
         '<span class="as-op" aria-hidden="true">⇄</span><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gq" aria-label="Flow at the gage" title="Flow at the gage"><i>cfs</i></span><i class="as-gn" data-c="gn"></i></div>' +
+      '<div class="as-per" data-c="per" hidden></div>' +
       '<div class="as-ramp" data-c="ramp" hidden></div>' +
       // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
       '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
@@ -263,6 +276,14 @@
     calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
     calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
     calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { if (e.target.closest('[data-c="auto"]')) autoRamp(); });
+    // ⇄ flips the high / low flow period by hand (per site, this session); flipping back to the rule's own clears it
+    st.perOv = load('sessionStorage', PER, {});
+    calc.querySelector('[data-c="per"]').addEventListener('click', function (e) {
+      if (!e.target.closest('[data-c="flip"]')) return;
+      var code = sel.value, pe = periodNow(code), cur = st.perOv[code] || (pe && pe.period) || 'low', nx = cur === 'high' ? 'low' : 'high';
+      if (pe && nx === pe.period) delete st.perOv[code]; else st.perOv[code] = nx;
+      save('sessionStorage', PER, st.perOv); calcNow();
+    });
     // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
     calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
@@ -368,7 +389,12 @@
       if (eq.value === '' && eh.value === '' && q !== '' && isFinite(parseFloat(q))) eq.value = Math.round(parseFloat(q));
       if (eq.value !== '' && eh.value === '') gqSync('gq'); }
     if (g) { var gt = (H.projects || []).filter(function (x) { return x.code === code; })[0]; p.querySelector('[data-c="gn"]').textContent = gt && gt.gage && gt.gage.short ? gt.gage.short : g; }
-    var r = RA && code && q !== '' ? rampNowFor(RA, code, q, rampDir(q, qd), Date.now(), sm || null) : null;
+    var pe = code && q !== '' ? periodNow(code, q) : null, man = code && st.perOv ? st.perOv[code] || null : null, per = man || (pe && pe.period) || null;
+    var pb = p.querySelector('[data-c="per"]'), pn = RA && RA.POOL_OF[code] ? (function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; })(RA.POOL_OF[code]) : null;
+    pb.hidden = !pe && !man;
+    pb.innerHTML = pb.hidden ? '' : '<span title="' + esc('Working interpretation; WFOP / SEIS don\'t define it exactly' + (pe && pe.unsure && !man ? ' (some inputs missing)' : '')) + '">' + esc(periodText(pe, man, pn)) + '</span>' +
+      ' <button type="button" class="as-flip" data-c="flip" aria-label="Switch the high / low flow period" title="Switch high / low flow period">⇄</button>';
+    var r = RA && code && q !== '' ? rampNowFor(RA, code, q, rampDir(q, qd), Date.now(), sm || null, per) : null;
     box.hidden = !r;
     if (!r) { box.innerHTML = ''; return; }
     var name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
@@ -386,9 +412,22 @@
   }
   // Auto ramp: Desired flow (the target) = Current flow ∓ one allowed step, so the gate result is for that step; Current
   // flow stays as entered. Always one step from Current flow (clicks do not stack).
+  // The period now at a site (js/ramps.js period()): release = Current flow, the site's inflow (6-h mean), the pool and
+  // governing target (Dexter: Lookout Point's). Whatever is missing (USACE down) is left out: unsure.
+  function periodNow(code, q) {
+    var RA = H && H.ramps; if (!RA || !RA.period || !code) return null;
+    var now = Date.now(), byC = function (c) { return (H.projects || []).filter(function (x) { return x.code === c; })[0]; }, p = byC(code), pc = byC(RA.POOL_OF[code] || code);
+    var sn = H.live && H.live.snap && H.live.snap.projects, d = p && sn ? sn[p.id] : null, dp = pc && sn ? sn[pc.id] : null;
+    var inf = null, s = d && d.inflow;
+    if (s && s.t) { var sum = 0, k = 0; for (var i = s.t.length - 1; i >= 0 && s.t[i] > now - 6 * 3600e3; i--) if (s.v[i] != null) { sum += s.v[i]; k++; } inf = k ? sum / k : null; }
+    var pl = dp && H.latest ? H.latest(dp.pool || dp.elev) : null, g = pc && H.trend && H.trend.govSeries ? H.trend.govSeries(pc.id, now, now) : null;
+    var rel = parseFloat(q);
+    return RA.period(code, { release: isFinite(rel) ? rel : null, inflow6h: inf, pool: pl ? pl.v : null, target: g ? g.now : null, t: now });
+  }
   function autoRamp() {
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; }, code = get('site'), dir = rampDir(get('q'), get('qd'));
-    var r = rampNowFor(H.ramps, code, get('q'), dir, Date.now(), rampStage(code) || null);
+    var pe = periodNow(code, get('q')), per = (st.perOv && st.perOv[code]) || (pe && pe.period) || null;
+    var r = rampNowFor(H.ramps, code, get('q'), dir, Date.now(), rampStage(code) || null, per);
     if (!r || r.cfs == null) return;
     p.querySelector('[data-c="qd"]').value = rampStep(get('q'), '', r.cfs, dir);
     calcNow();

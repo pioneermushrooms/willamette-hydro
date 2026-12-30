@@ -59,10 +59,10 @@
   var HIGH_UP = [[0, 500, 'cfs'], [1000, 1000, 'cfs'], [3000, 1500, 'cfs']];
 
   var RULES = {
-    HCR: { cite: 'WFOP 2026 MFW-2; SEIS 2-15', gage: '14145500', gageName: 'HCRO · MF Willamette abv Salt Crk nr Oakridge', threshold: 1500,
+    HCR: { cite: 'WFOP 2026 MFW-2; SEIS 2-15', gage: '14145500', gageName: 'HCRO · MF Willamette abv Salt Crk nr Oakridge', threshold: 2000,
       high: { up: [[0, 300, 'cfs'], [1000, 500, 'cfs'], [5000, 800, 'cfs'], [8000, 1500, 'cfs']], down: [[0, 0.2, 'frac']] },
       low: { up: [[0, 200, 'cfs']], downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0 },
-      src: WFOP + ' Table MFW-2; ' + SEIS, note: 'WFOP Table MFW-2 splits high / low flow at 2,000 cfs; the SEIS sets 1,500 cfs for Hills Creek' },
+      src: WFOP + ' Table MFW-2; ' + SEIS, note: 'high / low flow split at 2,000 cfs (WFOP Table MFW-2); the SEIS’s 1,500 cfs is not used' },
     LOP: { unrestricted: true, below: 'DEX', src: WFOP + ' (Middle Fork, 3.1.1)', note: 'Lookout Point peaks into Dexter Reservoir (0–8,100 cfs); its outflows are referenced at Dexter' },
     DEX: { cite: 'WFOP 2026 MFW-4', gage: '14150000', gageName: 'DEXO · MF Willamette nr Dexter', threshold: 3000,
       high: { up: [[0, 500, 'cfs'], [1000, 1000, 'cfs'], [4000, 1500, 'cfs'], [15000, 2500, 'cfs']], down: [[0, 700, 'cfs'], [2000, 1500, 'cfs'], [5000, 2500, 'cfs'], [10000, 5000, 'cfs']] },
@@ -115,7 +115,7 @@
   });
   RULES_2025.HCR.high = { up: HIGH_UP.concat([[17000, 2000, 'cfs']]), down: [[0, 0.2, 'frac']] };
   RULES_2025.HCR.low = { up: [[0, 0.3, 'ft']], upDayFt: 0.5, downNight: LOW_FT.downNight, downDay: LOW_FT.downDay, downDayFt: 1.0 };
-  RULES_2025.HCR.note = 'WFOP 2025 Table MFW-2 repeats Big Cliff’s Table NS-3 (its high/low split is 2,000 cfs); the SEIS sets 1,500 cfs for Hills Creek';
+  RULES_2025.HCR.note = 'WFOP 2025 Table MFW-2 repeats Big Cliff’s Table NS-3 (its high/low split is 2,000 cfs, used here; the SEIS’s 1,500 cfs is not)';
   RULES_2025.CGR.high = { up: RULES.CGR.high.up, down: [[0, 0.2, 'frac']] };
   // The rules in force at time t (ms; null = now: the 2026 tables).
   /*
@@ -208,7 +208,8 @@
     var r = ruleAt(code, opts && opts.at != null ? opts.at : t);
     if (!r) return { cfs: null };
     if (r.unrestricted) return { cfs: UNRESTRICTED, unrestricted: true };
-    var regime = q >= r.threshold && r.high ? 'high' : 'low', set = r[regime] || {};
+    var hi = opts && opts.period ? opts.period === 'high' : q >= r.threshold;   // the high / low flow period (period()), else the release
+    var regime = hi && r.high ? 'high' : 'low', set = r[regime] || {};
     var night = (opts && opts.night) || t == null || frySeason(t) || !isDay(t);
     var list = dir === 'up' ? set.up : night ? set.downNight || set.down : set.downDay || set.down;
     if (!list) return { cfs: null, regime: regime };
@@ -224,13 +225,13 @@
    * rise at most upDayFt, the release may fall at most downDayFrac of its 24-h high). def: cfs/hr where no
    * limit is published.
    */
-  function profile(code, Q0, target, t0, n, stage, def) {
+  function profile(code, Q0, target, t0, n, stage, def, period) {
     var r = ruleAt(code, t0) || {}, o = [Q0], q = Q0, hs = [stage ? stage.stage(Q0) : null];
     for (var h = 1; h <= n; h++) {
       if (q !== target) {
-        var dir = target > q ? 'up' : 'down', lim = limit(code, q, dir, t0 + (h - 1) * HOUR, stage), d = lim.cfs == null ? def : lim.cfs;
+        var dir = target > q ? 'up' : 'down', lim = limit(code, q, dir, t0 + (h - 1) * HOUR, stage, period ? { period: period } : null), d = lim.cfs == null ? def : lim.cfs;
         var nq = dir === 'up' ? Math.min(target, q + d) : Math.max(target, q - d);
-        var low = !r.unrestricted && q < r.threshold, set = r.low || {};
+        var low = !r.unrestricted && (period ? period === 'low' : q < r.threshold), set = r.low || {};
         if (low) {
           var from = Math.max(0, h - 24), win = o.slice(from, h), hwin = hs.slice(from, h);
           if (dir === 'down') {
@@ -320,6 +321,28 @@
     };
   }
 
+  /*
+   * High / low flow period at a dam (working interpretation; the WFOP / SEIS do not define it exactly). High if any:
+   * (1) release >= the dam's threshold; (2) inflow, 6-h mean, >= the threshold; (3) 1 Nov – 30 Apr and the pool more
+   * than 1 ft over the governing target (Dexter: Lookout Point's pool and target, POOL_OF). Otherwise low. Missing
+   * inputs: decided on what is there, unsure = true when that leaves it low.
+   * i: { release, inflow6h, pool, target, t } (cfs, ft, ms). -> { period, why: 'release' | 'inflow' | 'pool' | null,
+   * unsure, threshold, over } (over: the amount past the trigger: cfs or ft) | null (no rule / re-regulated dam).
+   */
+  var POOL_OF = { DEX: 'LOP' };
+  function floodSeason(t) { var m = new Date(t - 8 * HOUR).getUTCMonth(); return m >= 10 || m <= 3; }
+  function period(code, i) {
+    var r = ruleAt(code, i && i.t), t = i && i.t != null ? i.t : Date.now(), ok = function (v) { return v != null && isFinite(v); };
+    if (!r || r.unrestricted) return null;
+    var thr = r.threshold, missing = false, out = function (p, why, over) { return { period: p, why: why, unsure: p === 'low' && missing, threshold: thr, over: over == null ? null : over }; };
+    if (ok(i.release)) { if (i.release >= thr) return out('high', 'release', i.release); } else missing = true;
+    if (ok(i.inflow6h)) { if (i.inflow6h >= thr) return out('high', 'inflow', i.inflow6h); } else missing = true;
+    if (floodSeason(t)) {
+      if (ok(i.pool) && ok(i.target)) { if (i.pool > i.target + 1) return out('high', 'pool', i.pool - i.target); } else missing = true;
+    }
+    return out('low', null, null);
+  }
+
   // Plain description of the limits at release q (for the schedule view): e.g.
   // "down ≤ 0.1 ft/hr night (≈ 95 cfs/hr), 0.2 ft/hr day (≈ 190) · up ≤ 0.3 ft/hr (≈ 290) at NIAO".
   function describe(code, q, stage, t) {
@@ -365,6 +388,6 @@
       daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null }, note: r.note || null };
   }
 
-  return { RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, timed: timed, describe: describe, get: get,
+  return { period: period, POOL_OF: POOL_OF, floodSeason: floodSeason, RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, timed: timed, describe: describe, get: get,
     stage: stageModel };
 });
