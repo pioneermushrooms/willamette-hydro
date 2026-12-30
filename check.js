@@ -4941,6 +4941,18 @@ console.log('glance fixture');
     'forecast log: the atmospheric-river proxy is kept per model cycle (data/fcst-log/ar/, hourly ECMWF / GFS integers from t0, ensemble share per 6-h block), logged with the rain');
 }
 
+// ---- Ramp-rate audit (scripts/ramp-audit.js) ----
+{
+  const RAu = require('./scripts/ramp-audit.js'), t0 = Date.UTC(2026, 6, 1, 7);   // July, release below thresholds
+  const sp = RAu.despike([500, 500, 900, 500, 500], 0.3);
+  // CGR low regime: up 200 cfs/hr; a +400 cfs step one hour, then steady
+  const P = { t0, out: [400, 400, 800, 800, 800], in: [500, 500, 500, 500, 500], elev: null };
+  const ev = RAu.events(RAu.audit('CGR', P, null, null));
+  check(sp[2] === null && sp[1] === 500 && ev.length === 1 && ev[0].dir === 'up' && ev[0].unit === 'cfs/hr' && ev[0].maxRate === 400 && ev[0].lim === 200 && ev[0].flood === false && ev[0].hours === 1 &&
+    RAu.events(RAu.audit('CGR', Object.assign({}, P, { out: [400, 400, 610, 820, 1030] }), null, null)).length === 0,
+    'ramp audit: one-hour spikes dropped; a release step beyond the cfs/hr limit is one event (limit × 1.1 + 10 cfs tolerance; 210 cfs/hr steps pass)');
+}
+
 // ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
 console.log('mass balance');
 {
