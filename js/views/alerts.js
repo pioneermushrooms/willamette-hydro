@@ -52,8 +52,8 @@
   function load() {
     st.busy = true; paint();
     Promise.all([loadConfig(), getJSON('data/alerts/state.json').catch(function () { return null; }), getJSON('data/alerts/backtest.json').catch(function () { return null; }),
-      getJSON('data/alerts/forecast-backtest.json').catch(function () { return null; }), getJSON('data/alerts/ramp-backtest.json').catch(function () { return null; })]).then(function (r) {
-      st.base = A.normalize(r[0].cfg); st.cfg = A.normalize(r[0].cfg); st.sha = r[0].sha; st.src = r[0].src; st.state = r[1]; st.bt = r[2]; st.fbt = r[3]; st.rbt = r[4]; st.busy = false;
+      getJSON('data/alerts/forecast-backtest.json').catch(function () { return null; })]).then(function (r) {
+      st.base = A.normalize(r[0].cfg); st.cfg = A.normalize(r[0].cfg); st.sha = r[0].sha; st.src = r[0].src; st.state = r[1]; st.bt = r[2]; st.fbt = r[3]; st.busy = false;
       render();
     }, function (e) { st.busy = false; st.msg = 'Couldn’t load the settings: ' + e.message; st.msgCls = 'bad'; render(); });
   }
@@ -117,8 +117,6 @@
   // Forecast-alert rate cell (painted from data/alerts/forecast-backtest.json).
   function fcRateHTML(key) { return st.fbt ? '<td class="al-rate mono" data-al-fc="' + key + '"></td>' : ''; }
   var RATE_TH = '<th title="Alerts a month at this setting, last year">~/mo</th>';
-  // Ramp-alert rate cell (data/alerts/ramp-backtest.json, scripts/alerts-ramp-backtest.js).
-  function rampRateHTML(code) { var p = st.rbt && code && st.rbt.projects && st.rbt.projects[code]; return st.rbt ? '<td class="al-rate mono"' + (p ? ' title="' + p.alerts + ' alerts in the backtest year">~' + fmt(p.perMonth, 1) : '>') + '</td>' : ''; }
   // Net flow / net-flow change are superseded by surge / gage: shown only on request (remembered) or when a project uses them.
   var NET_KEY = 'wvhd:alerts-net';
   function netShown() {
@@ -131,8 +129,8 @@
     var p = code === '*' ? null : proj(code), cells = '';
     shownTypes().forEach(function (t) {
       if (t === 'ramp') {
-        if (p && A.RAMP_DAMS.indexOf(code) < 0) { cells += '<td colspan="' + (1 + (st.rbt ? 1 : 0)) + '" class="al-na" title="' + (code === 'LOP' ? 'No ramp limit: releases into Dexter Lake' : 'Not covered by the ramp alert') + '">—</td>'; return; }
-        cells += '<td>' + inputHTML('project', code, t, 'on') + '</td>' + rampRateHTML(p ? code : null); return;
+        if (p && A.RAMP_DAMS.indexOf(code) < 0) { cells += '<td class="al-na" title="' + (code === 'LOP' ? 'No ramp limit: releases into Dexter Lake' : 'Not covered by the ramp alert') + '">—</td>'; return; }
+        cells += '<td>' + inputHTML('project', code, t, 'on') + '</td>'; return;
       }
       if (t === 'poolfc' && p && A.NO_POOLFC.indexOf(code) >= 0) { cells += '<td colspan="' + (COLS[t].length + (st.fbt ? 1 : 0)) + '" class="al-na" title="Power pool: no forecast alert">—</td>'; return; }
       COLS[t].forEach(function (f) { cells += '<td>' + inputHTML('project', code, t, f) + '</td>'; });
@@ -151,9 +149,9 @@
     var pr = A.hasRates(st.bt, 'project'), ncol = 1;
     var nets = netShown(), h = '<h3 class="al-h">Dams <button type="button" class="al-netsw" data-al-net aria-pressed="' + nets + '" title="Net flow and net-flow change (replaced by Inflow surge and Gage check)">' + (nets ? 'hide' : 'show') + ' net-flow columns</button></h3><div class="al-scroll"><table class="al-tbl"><thead><tr><th rowspan="2" class="al-site">Project</th>', h2 = '<tr>';
     shownTypes().forEach(function (t) {
-      var fc = t === 'poolfc', rp = t === 'ramp', n = COLS[t].length + ((fc ? st.fbt : rp ? st.rbt : pr) ? 1 : 0); ncol += n;
+      var fc = t === 'poolfc', rp = t === 'ramp', n = COLS[t].length + ((fc ? st.fbt : rp ? false : pr) ? 1 : 0); ncol += n;
       h += '<th colspan="' + n + '" title="' + TYPE_HEAD[t][1] + '">' + TYPE_HEAD[t][0] + '</th>';
-      h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] && !fc ? ' title="' + HTIP[f] + '"' : fc && f === 'hours' ? ' title="Forecast hours ahead"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : fc && f === 'hours' ? 'within h' : HEAD[f]) + '</th>'; }).join('') + (fc ? (st.fbt ? FC_TH : '') : rp ? (st.rbt ? RATE_TH : '') : pr ? RATE_TH : '');
+      h2 += COLS[t].map(function (f) { return '<th' + (HTIP[f] && !fc ? ' title="' + HTIP[f] + '"' : fc && f === 'hours' ? ' title="Forecast hours ahead"' : '') + '>' + (t === 'net' && f === 'cfs' ? '± cfs' : fc && f === 'hours' ? 'within h' : HEAD[f]) + '</th>'; }).join('') + (fc ? (st.fbt ? FC_TH : '') : rp ? '' : pr ? RATE_TH : '');
     });
     h += '</tr>' + h2 + '</tr></thead><tbody>' + projRow('*');
     GROUPS.forEach(function (g) {

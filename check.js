@@ -3927,8 +3927,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     AL.eff(AL.normalize({ projects: { FOS: { ramp: { on: true } } } }).cfg, 'ramp', 'FOS').on === false,
     'ramp alert settings: on by default at the 8 ramp dams, off at LOP and the Santiam; a muted dam stays muted (netFlip too); setup-page model and alerts.js agree');
   const view = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), AJ = fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8');
-  check(/ramp: \['on'\]/.test(view) && /ramp-backtest\.json/.test(view) && /Ramp limit/.test(view) && /\^ramp:/.test(AJ) && /alerts-ramp\.js'\)\.gather/.test(AJ),
-    'ramp alert wiring: setup-page column with backtest rate; held while the USACE feed is down; gauges gathered live');
+  check(/ramp: \['on'\]/.test(view) && !/ramp-backtest/.test(view) && /Ramp limit/.test(view) && /\^ramp:/.test(AJ) && /alerts-ramp\.js'\)\.gather/.test(AJ),
+    'ramp alert wiring: setup-page column (on only; the backtest stays private); held while the USACE feed is down; gauges gathered live');
   const B = require('./scripts/alerts-ramp-backtest.js'), w = { test: 'hourly', dir: 'down', unit: 'ft/hr' };
   const evs = [Object.assign({ code: 'HCR', start: 0, end: 2 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 2.5 * HR, end: 3 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 9 * HR, end: 9 * HR, worst: null, flood: false }, w), Object.assign({ code: 'HCR', start: 20 * HR, end: 20 * HR, worst: {}, flood: 'storm' }, w), Object.assign({ code: 'HCR', start: 30 * HR, end: 30 * HR, worst: {}, flood: false }, w)];
   const BR = require('./scripts/brief.js'), bcfg = AL.normalize({ brief: { sections: ['alerts'] } }).cfg;
