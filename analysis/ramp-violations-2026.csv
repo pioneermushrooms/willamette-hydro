@@ -1,191 +1,251 @@
-dam,test,direction,start_pt,end_pt,hours,from_cfs,to_cfs,worst_pt,worst_rate,limit,unit,ratio,day_night,regime,flood_risk,rule
-HCR,daily,up,2025-12-02 14:00,2025-12-02 14:00,10,471,870,2025-12-02 23:00,0.74,0.5,ft/24h,1.48,,low,no,WFOP 2025 MFW-2; SEIS 2-15 daily
-HCR,daily,up,2025-12-03 00:00,2025-12-03 00:00,12,453,870,2025-12-03 08:00,0.78,0.5,ft/24h,1.56,,low,no,WFOP 2025 MFW-2; SEIS 2-15 daily
-HCR,hourly,down,2025-12-06 18:00,2025-12-06 19:00,2,877,529,2025-12-06 18:00,0.37,0.1,ft/hr,3.7,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2025-12-07 23:00,2025-12-07 23:00,1,472,468,2025-12-07 23:00,0.14,0.1,ft/hr,1.4,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2025-12-22 22:00,2025-12-22 23:00,2,647,512,2025-12-22 23:00,0.13,0.1,ft/hr,1.3,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,up,2025-12-23 17:00,2025-12-23 17:00,1,507,1800,2025-12-23 17:00,1.02,0.3,ft/hr,3.4,night,low,storm,WFOP 2025 MFW-2; SEIS 2-15
-HCR,daily,up,2025-12-23 17:00,2025-12-23 17:00,7,531,1800,2025-12-23 23:00,1.68,0.5,ft/24h,3.36,,low,storm,WFOP 2025 MFW-2; SEIS 2-15 daily
-HCR,daily,up,2025-12-24 00:00,2025-12-24 00:00,17,517,1760,2025-12-24 11:00,2.17,0.5,ft/24h,4.34,,low,storm,WFOP 2025 MFW-2; SEIS 2-15 daily
-HCR,hourly,down,2026-01-09 18:00,2026-01-09 18:00,1,1238,1151,2026-01-09 18:00,0.12,0.1,ft/hr,1.2,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-01-11 11:00,2026-01-11 11:00,1,1069,908,2026-01-11 11:00,0.14,0.1,ft/hr,1.4,day,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-01-11 18:00,2026-01-11 19:00,2,900,636,2026-01-11 18:00,0.28,0.1,ft/hr,2.8,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-01-12 11:00,2026-01-12 12:00,2,879,598,2026-01-12 11:00,0.32,0.1,ft/hr,3.2,day,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,daily,up,2026-01-13 12:00,2026-01-13 12:00,2,598,1006,2026-01-13 12:00,0.62,0.5,ft/24h,1.24,,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15 daily
-HCR,hourly,down,2026-01-21 15:00,2026-01-21 15:00,1,625,619,2026-01-21 15:00,0.13,0.1,ft/hr,1.3,day,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-01 20:00,2026-02-01 20:00,1,692,625,2026-02-01 20:00,0.12,0.1,ft/hr,1.2,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-04 18:00,2026-02-04 18:00,1,647,577,2026-02-04 18:00,0.22,0.1,ft/hr,2.2,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-08 18:00,2026-02-08 18:00,1,658,562,2026-02-08 18:00,0.13,0.1,ft/hr,1.3,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-12 18:00,2026-02-12 18:00,1,669,625,2026-02-12 18:00,0.12,0.1,ft/hr,1.2,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-14 18:00,2026-02-14 18:00,1,847,752,2026-02-14 18:00,0.15,0.1,ft/hr,1.5,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-18 18:00,2026-02-18 18:00,1,860,752,2026-02-18 18:00,0.14,0.1,ft/hr,1.4,night,low,no,WFOP 2025 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-02-27 13:00,2026-02-27 14:00,2,814,498,2026-02-27 13:00,0.33,0.1,ft/hr,3.3,day,low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,up,2026-03-01 17:00,2026-03-01 17:00,1,488,977,2026-03-01 17:00,489,200,cfs/hr,2.44,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-03-06 14:00,2026-03-06 14:00,1,1216,1104,2026-03-06 14:00,0.12,0.1,ft/hr,1.2,day,low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-03-17 12:00,2026-03-17 14:00,3,1208,770,2026-03-17 13:00,0.32,0.1,ft/hr,3.2,day,low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-09-30 14:00,2026-09-30 14:00,1,776,577,2026-09-30 14:00,0.39,0.2,ft/hr,1.95,day,low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,up,2026-09-30 15:00,2026-09-30 15:00,1,577,921,2026-09-30 15:00,344,200,cfs/hr,1.72,day,low,no,WFOP 2026 MFW-2; SEIS 2-15
-HCR,hourly,down,2026-09-30 19:00,2026-09-30 19:00,1,647,582,2026-09-30 19:00,0.13,0.1,ft/hr,1.3,night,low,no,WFOP 2026 MFW-2; SEIS 2-15
-DEX,hourly,up,2025-12-05 10:00,2025-12-05 10:00,1,1720,1746,2025-12-05 10:00,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2025 MFW-4
-DEX,hourly,up,2025-12-10 02:00,2025-12-10 02:00,1,2364,2520,2025-12-10 02:00,0.34,0.2,ft/hr,1.7,night,low,no,WFOP 2025 MFW-4
-DEX,hourly,up,2025-12-29 10:00,2025-12-29 11:00,2,1935,2591,2025-12-29 10:00,0.28,0.2,ft/hr,1.4,day,low,no,WFOP 2025 MFW-4
-DEX,daily,up,2025-12-29 10:00,2025-12-29 10:00,14,1432,2548,2025-12-29 11:00,0.84,0.5,ft/24h,1.68,,low,no,WFOP 2025 MFW-4 daily
-DEX,daily,up,2025-12-30 00:00,2025-12-30 00:00,10,1800,2606,2025-12-30 07:00,0.61,0.5,ft/24h,1.22,,low,evacuation,WFOP 2025 MFW-4 daily
-DEX,hourly,down,2026-01-19 09:00,2026-01-19 09:00,1,2591,2534,2026-01-19 09:00,0.19,0.1,ft/hr,1.9,day,low,no,WFOP 2025 MFW-4
-DEX,hourly,down,2026-01-19 12:00,2026-01-19 12:00,1,2449,2266,2026-01-19 12:00,0.15,0.1,ft/hr,1.5,day,low,no,WFOP 2025 MFW-4
-DEX,hourly,up,2026-05-05 08:00,2026-05-05 08:00,1,1561,1680,2026-05-05 08:00,0.22,0.2,ft/hr,1.1,day,low,no,WFOP 2026 MFW-4
-DEX,hourly,up,2026-05-05 13:00,2026-05-05 13:00,1,1760,1962,2026-05-05 13:00,0.3,0.2,ft/hr,1.5,day,low,no,WFOP 2026 MFW-4
-DEX,daily,down,2026-06-17 12:00,2026-06-17 12:00,3,2793,1921,2026-06-17 13:00,0.58,0.5,ft/24h,1.16,,low,no,WFOP 2026 MFW-4 daily
-DEX,hourly,up,2026-07-13 07:00,2026-07-13 07:00,1,1949,2044,2026-07-13 07:00,0.22,0.2,ft/hr,1.1,day,low,no,WFOP 2026 MFW-4
-DEX,hourly,down,2026-08-14 01:00,2026-08-14 02:00,2,1908,1614,2026-08-14 02:00,0.22,0.1,ft/hr,2.2,night,low,no,WFOP 2026 MFW-4
-DEX,hourly,down,2026-10-01 01:00,2026-10-01 01:00,1,1444,1203,2026-10-01 01:00,0.2,0.1,ft/hr,2,night,low,no,WFOP 2026 MFW-4
-DEX,daily,up,2026-11-14 13:00,2026-11-14 13:00,1,1787,2606,2026-11-14 13:00,0.57,0.5,ft/24h,1.14,,low,no,WFOP 2026 MFW-4 daily
-DEX,daily,down,2026-11-16 16:00,2026-11-16 16:00,4,2606,1800,2026-11-16 18:00,0.6,0.5,ft/24h,1.2,,low,no,WFOP 2026 MFW-4 daily
-DEX,hourly,up,2026-11-26 14:00,2026-11-26 14:00,1,2350,2449,2026-11-26 14:00,0.27,0.2,ft/hr,1.35,day,low,no,WFOP 2026 MFW-4
-FAL,hourly,up,2025-12-17 17:00,2025-12-17 17:00,1,518,761,2025-12-17 17:00,243,200,cfs/hr,1.22,night,low,storm,WFOP 2025 MFW-3
-FAL,hourly,down,2025-12-24 12:00,2025-12-24 12:00,1,2726,1495,2025-12-24 12:00,1231,545,cfs/hr,2.26,day,high,storm,WFOP 2025 MFW-3 (20 %/hr)
-FAL,hourly,down,2025-12-24 16:00,2025-12-24 16:00,1,1503,1145,2025-12-24 16:00,358,301,cfs/hr,1.19,day,high,storm,WFOP 2025 MFW-3 (20 %/hr)
-FAL,hourly,down,2025-12-29 06:00,2025-12-29 06:00,1,625,620,2025-12-29 06:00,0.2,0.1,ft/hr,2,night,low,storm,WFOP 2025 MFW-3
-FAL,hourly,down,2025-12-29 19:00,2025-12-29 19:00,1,620,498,2025-12-29 19:00,0.16,0.1,ft/hr,1.6,night,low,storm,WFOP 2025 MFW-3
-FAL,hourly,up,2026-01-08 04:00,2026-01-08 04:00,1,588,847,2026-01-08 04:00,259,200,cfs/hr,1.3,night,low,storm,WFOP 2025 MFW-3
-FAL,hourly,down,2026-01-14 12:00,2026-01-14 12:00,1,675,675,2026-01-14 12:00,0.13,0.1,ft/hr,1.3,day,low,evacuation,WFOP 2025 MFW-3
-FAL,hourly,down,2026-01-14 16:00,2026-01-14 16:00,1,573,573,2026-01-14 16:00,0.12,0.1,ft/hr,1.2,day,low,evacuation,WFOP 2025 MFW-3
-FAL,hourly,down,2026-01-15 18:00,2026-01-15 18:00,1,455,378,2026-01-15 18:00,77,50,cfs/hr,1.54,night,low,no,WFOP 2025 MFW-3
-FAL,hourly,down,2026-01-31 06:00,2026-01-31 06:00,1,160,78,2026-01-31 06:00,82,50,cfs/hr,1.64,night,low,no,WFOP 2025 MFW-3
-FAL,daily,down,2026-01-31 18:00,2026-01-31 18:00,6,160,61,2026-01-31 19:00,67,50,%/24h,1.34,,low,no,WFOP 2025 MFW-3 daily
-FAL,daily,down,2026-02-01 00:00,2026-02-01 00:00,6,160,52,2026-02-01 00:00,68,50,%/24h,1.35,,low,no,WFOP 2025 MFW-3 daily
-FAL,hourly,down,2026-06-16 14:00,2026-06-16 14:00,1,445,351,2026-06-16 14:00,0.24,0.2,ft/hr,1.2,day,low,no,WFOP 2026 MFW-3
-FAL,daily,down,2026-06-17 10:00,2026-06-17 10:00,2,698,235,2026-06-17 10:00,1.06,1,ft/24h,1.06,,low,no,WFOP 2026 MFW-3 daily
-FAL,daily,down,2026-06-17 10:00,2026-06-17 10:00,3,698,235,2026-06-17 10:00,66,50,%/24h,1.33,,low,no,WFOP 2026 MFW-3 daily
-FAL,hourly,up,2026-11-05 04:00,2026-11-05 04:00,1,525,771,2026-11-05 04:00,246,200,cfs/hr,1.23,night,low,evacuation,WFOP 2026 MFW-3
-FAL,hourly,down,2026-11-11 08:00,2026-11-11 08:00,1,681,595,2026-11-11 08:00,0.27,0.2,ft/hr,1.35,day,low,no,WFOP 2026 MFW-3
-FAL,daily,down,2026-11-12 07:00,2026-11-12 07:00,2,681,185,2026-11-12 07:00,1.42,1,ft/24h,1.42,,low,no,WFOP 2026 MFW-3 daily
-FAL,daily,down,2026-11-12 07:00,2026-11-12 07:00,8,681,185,2026-11-12 23:00,78,50,%/24h,1.56,,low,no,WFOP 2026 MFW-3 daily
-FAL,daily,down,2026-11-13 00:00,2026-11-13 00:00,20,288,61,2026-11-13 00:00,79,50,%/24h,1.58,,low,no,WFOP 2026 MFW-3 daily
-FAL,daily,down,2026-11-17 11:00,2026-11-17 11:00,9,194,55,2026-11-17 16:00,74,50,%/24h,1.47,,low,no,WFOP 2026 MFW-3 daily
-COT,hourly,down,2025-12-20 05:00,2025-12-20 05:00,1,1380,1320,2025-12-20 05:00,0.28,0.1,ft/hr,2.8,night,low,storm,SEIS App. A 2-15–2-17
-COT,hourly,down,2025-12-20 19:00,2025-12-20 21:00,3,1110,731,2025-12-20 21:00,0.33,0.1,ft/hr,3.3,night,low,storm,SEIS App. A 2-15–2-17
-COT,daily,down,2025-12-20 20:00,2025-12-20 20:00,4,1560,731,2025-12-20 21:00,1.55,1,ft/24h,1.55,,low,storm,SEIS App. A 2-15–2-17 daily
-COT,daily,down,2025-12-21 00:00,2025-12-21 00:00,18,1490,727,2025-12-21 01:00,1.52,1,ft/24h,1.52,,low,storm,SEIS App. A 2-15–2-17 daily
-COT,hourly,down,2025-12-22 13:00,2025-12-22 13:00,1,455,443,2025-12-22 13:00,0.3,0.2,ft/hr,1.5,day,low,no,SEIS App. A 2-15–2-17
-COT,hourly,down,2025-12-29 06:00,2025-12-29 06:00,1,240,237,2025-12-29 06:00,0.16,0.1,ft/hr,1.6,night,low,no,SEIS App. A 2-15–2-17
-COT,hourly,down,2026-01-11 13:00,2026-01-11 13:00,1,526,378,2026-01-11 13:00,0.27,0.1,ft/hr,2.7,day,low,no,SEIS App. A 2-15–2-17
-COT,hourly,down,2026-03-09 08:00,2026-03-09 09:00,2,325,139,2026-03-09 09:00,0.3,0.1,ft/hr,3,day,low,evacuation,SEIS App. A 2-15–2-17
-COT,daily,down,2026-03-09 08:00,2026-03-09 08:00,16,325,143,2026-03-09 21:00,58,50,%/24h,1.16,,low,evacuation,SEIS App. A 2-15–2-17 daily
-COT,daily,down,2026-03-10 00:00,2026-03-10 00:00,8,325,139,2026-03-10 01:00,58,50,%/24h,1.15,,low,evacuation,SEIS App. A 2-15–2-17 daily
-COT,hourly,down,2026-03-11 15:00,2026-03-11 15:00,1,102,87,2026-03-11 15:00,0.21,0.1,ft/hr,2.1,day,low,evacuation,SEIS App. A 2-15–2-17
-COT,hourly,down,2026-03-17 13:00,2026-03-17 13:00,1,48,42,2026-03-17 13:00,0.17,0.1,ft/hr,1.7,day,low,evacuation,SEIS App. A 2-15–2-17
-COT,daily,down,2026-11-02 10:00,2026-11-02 10:00,1,108,47,2026-11-02 10:00,56,50,%/24h,1.13,,low,no,SEIS App. A 2-15–2-17 daily
-DOR,hourly,down,2025-12-24 13:00,2025-12-24 13:00,1,2099,2007,2025-12-24 13:00,0.68,0.2,ft/hr,3.4,day,low,storm,SEIS App. A 2-15–2-17
-DOR,daily,down,2025-12-24 15:00,2025-12-24 15:00,9,2835,1646,2025-12-24 19:00,2.76,1,ft/24h,2.76,,low,storm,SEIS App. A 2-15–2-17 daily
-DOR,hourly,down,2025-12-24 16:00,2025-12-24 18:00,3,1646,825,2025-12-24 18:00,0.65,0.1,ft/hr,6.5,night,low,storm,SEIS App. A 2-15–2-17
-DOR,daily,down,2025-12-24 17:00,2025-12-24 17:00,7,2809,924,2025-12-24 19:00,71,50,%/24h,1.42,,low,storm,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2025-12-25 00:00,2025-12-25 00:00,17,2766,819,2025-12-25 00:00,2.72,1,ft/24h,2.72,,low,storm,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2025-12-25 00:00,2025-12-25 00:00,15,2766,819,2025-12-25 00:00,70,50,%/24h,1.41,,low,storm,SEIS App. A 2-15–2-17 daily
-DOR,hourly,down,2025-12-29 20:00,2025-12-29 20:00,1,831,813,2025-12-29 20:00,0.22,0.1,ft/hr,2.2,night,low,evacuation,SEIS App. A 2-15–2-17
-DOR,hourly,down,2026-01-11 13:00,2026-01-11 14:00,2,1437,1062,2026-01-11 14:00,0.38,0.1,ft/hr,3.8,day,low,storm,SEIS App. A 2-15–2-17
-DOR,hourly,down,2026-01-12 09:00,2026-01-12 10:00,2,1049,796,2026-01-12 10:00,0.24,0.1,ft/hr,2.4,day,low,storm,SEIS App. A 2-15–2-17
-DOR,hourly,down,2026-03-11 15:00,2026-03-11 17:00,3,1703,989,2026-03-11 16:00,0.45,0.1,ft/hr,4.5,day,low,evacuation,SEIS App. A 2-15–2-17
-DOR,daily,down,2026-03-11 17:00,2026-03-11 17:00,7,1725,989,2026-03-11 22:00,1.14,1,ft/24h,1.14,,low,evacuation,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2026-03-12 00:00,2026-03-12 00:00,16,1725,971,2026-03-12 14:00,1.4,1,ft/24h,1.4,,low,evacuation,SEIS App. A 2-15–2-17 daily
-DOR,hourly,down,2026-03-12 13:00,2026-03-12 13:00,1,912,825,2026-03-12 13:00,0.19,0.1,ft/hr,1.9,day,low,evacuation,SEIS App. A 2-15–2-17
-DOR,daily,down,2026-03-18 22:00,2026-03-18 22:00,2,497,219,2026-03-18 23:00,61,50,%/24h,1.22,,low,evacuation,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2026-03-19 00:00,2026-03-19 00:00,11,497,190,2026-03-19 00:00,62,50,%/24h,1.24,,low,evacuation,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2026-11-01 11:00,2026-11-01 11:00,13,425,183,2026-11-01 14:00,65,50,%/24h,1.3,,low,no,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2026-11-02 00:00,2026-11-02 00:00,10,257,101,2026-11-02 05:00,61,50,%/24h,1.23,,low,no,SEIS App. A 2-15–2-17 daily
-DOR,daily,down,2026-11-03 16:00,2026-11-03 16:00,2,99,41,2026-11-03 16:00,59,50,%/24h,1.17,,low,no,SEIS App. A 2-15–2-17 daily
-CGR,hourly,up,2025-12-24 21:00,2025-12-24 21:00,1,916,1180,2025-12-24 21:00,264,200,cfs/hr,1.32,night,low,evacuation,WFOP 2025 MCK-2
-CGR,hourly,down,2026-01-09 13:00,2026-01-09 13:00,1,1182,990,2026-01-09 13:00,192,150,cfs/hr,1.28,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MCK-2
-CGR,hourly,up,2026-03-06 08:00,2026-03-06 08:00,1,919,1203,2026-03-06 08:00,284,200,cfs/hr,1.42,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MCK-2
-CGR,hourly,up,2026-03-06 10:00,2026-03-06 10:00,1,1430,2127,2026-03-06 10:00,697,500,cfs/hr,1.39,"day (night rate, 1 Jan – 31 Mar)",high,no,WFOP 2026 MCK-2
-CGR,hourly,down,2026-03-09 11:00,2026-03-09 11:00,1,4010,1362,2026-03-09 11:00,2648,500,cfs/hr,5.3,"day (night rate, 1 Jan – 31 Mar)",high,storm,WFOP 2026 MCK-2
-CGR,hourly,up,2026-03-09 12:00,2026-03-09 12:00,1,1362,3558,2026-03-09 12:00,2196,500,cfs/hr,4.39,"day (night rate, 1 Jan – 31 Mar)",high,storm,WFOP 2026 MCK-2
-CGR,hourly,up,2026-03-18 16:00,2026-03-18 16:00,1,1036,1297,2026-03-18 16:00,261,200,cfs/hr,1.31,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MCK-2
-CGR,hourly,down,2026-04-03 11:00,2026-04-03 11:00,1,508,427,2026-04-03 11:00,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2026 MCK-2
-CGR,hourly,up,2026-09-29 13:00,2026-09-29 13:00,1,360,597,2026-09-29 13:00,237,200,cfs/hr,1.19,day,low,no,WFOP 2026 MCK-2
-CGR,hourly,down,2026-09-29 16:00,2026-09-29 16:00,1,584,370,2026-09-29 16:00,0.35,0.2,ft/hr,1.75,day,low,no,WFOP 2026 MCK-2
-BLU,hourly,up,2025-12-05 15:00,2025-12-05 15:00,1,255,762,2025-12-05 15:00,507,200,cfs/hr,2.54,day,low,storm,WFOP 2025 MCK-3
-BLU,hourly,up,2025-12-17 17:00,2025-12-17 17:00,1,715,966,2025-12-17 17:00,251,200,cfs/hr,1.25,night,high,storm,WFOP 2025 MCK-3
-BLU,hourly,down,2025-12-19 03:00,2025-12-19 04:00,2,1370,730,2025-12-19 03:00,386,274,cfs/hr,1.41,night,high,storm,WFOP 2025 MCK-3 (20 %/hr)
-BLU,hourly,up,2025-12-20 16:00,2025-12-20 16:00,1,2190,2890,2025-12-20 16:00,700,600,cfs/hr,1.17,day,high,storm,WFOP 2025 MCK-3
-BLU,hourly,down,2025-12-25 15:00,2025-12-25 15:00,1,2350,1620,2025-12-25 15:00,730,470,cfs/hr,1.55,day,high,storm,WFOP 2025 MCK-3 (20 %/hr)
-BLU,hourly,down,2025-12-25 21:00,2025-12-25 21:00,1,1580,1200,2025-12-25 21:00,380,316,cfs/hr,1.2,night,high,storm,WFOP 2025 MCK-3 (20 %/hr)
-BLU,hourly,up,2025-12-26 09:00,2025-12-26 09:00,1,989,1240,2025-12-26 09:00,251,200,cfs/hr,1.25,day,high,storm,WFOP 2025 MCK-3
-BLU,hourly,down,2026-01-01 01:00,2026-01-01 01:00,1,781,390,2026-01-01 01:00,391,156,cfs/hr,2.5,night,high,evacuation,WFOP 2025 MCK-3 (20 %/hr)
-BLU,hourly,down,2026-01-20 14:00,2026-01-20 14:00,1,384,154,2026-01-20 14:00,230,100,cfs/hr,2.3,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MCK-3
-BLU,daily,down,2026-01-21 04:00,2026-01-21 04:00,4,387,154,2026-01-21 04:00,60,50,%/24h,1.2,,low,no,WFOP 2025 MCK-3 daily
-BLU,daily,down,2026-01-31 18:00,2026-01-31 18:00,6,164,58,2026-01-31 18:00,65,50,%/24h,1.29,,low,no,WFOP 2025 MCK-3 daily
-BLU,daily,down,2026-02-01 00:00,2026-02-01 00:00,5,164,58,2026-02-01 00:00,65,50,%/24h,1.29,,low,no,WFOP 2025 MCK-3 daily
-BLU,hourly,down,2026-03-18 09:00,2026-03-18 10:00,2,936,533,2026-03-18 10:00,162,100,cfs/hr,1.62,"day (night rate, 1 Jan – 31 Mar)",high,evacuation,WFOP 2026 MCK-3
-BLU,hourly,down,2026-03-19 14:00,2026-03-19 14:00,1,533,307,2026-03-19 14:00,226,100,cfs/hr,2.26,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2026 MCK-3
-BLU,hourly,down,2026-05-26 08:00,2026-05-26 09:00,2,389,265,2026-05-26 09:00,0.26,0.2,ft/hr,1.3,day,low,no,WFOP 2026 MCK-3
-BLU,hourly,down,2026-06-23 08:00,2026-06-23 08:00,1,80,73,2026-06-23 08:00,0.32,0.2,ft/hr,1.6,day,low,no,WFOP 2026 MCK-3
-BLU,daily,down,2026-06-23 08:00,2026-06-23 08:00,1,172,73,2026-06-23 08:00,58,50,%/24h,1.15,,low,no,WFOP 2026 MCK-3 daily
-BLU,hourly,down,2026-06-24 09:00,2026-06-24 10:00,2,88,11,2026-06-24 09:00,0.44,0.2,ft/hr,2.2,day,low,no,WFOP 2026 MCK-3
-BLU,daily,down,2026-06-24 09:00,2026-06-24 09:00,15,75,12,2026-06-24 16:00,90,50,%/24h,1.8,,low,no,WFOP 2026 MCK-3 daily
-BLU,daily,down,2026-06-25 00:00,2026-06-25 00:00,9,88,9,2026-06-25 02:00,91,50,%/24h,1.82,,low,no,WFOP 2026 MCK-3 daily
-BLU,hourly,down,2026-11-15 10:00,2026-11-15 10:00,1,140,127,2026-11-15 10:00,0.34,0.2,ft/hr,1.7,day,low,no,WFOP 2026 MCK-3
-BLU,daily,down,2026-11-15 17:00,2026-11-15 17:00,7,216,94,2026-11-15 18:00,57,50,%/24h,1.15,,low,no,WFOP 2026 MCK-3 daily
-BLU,daily,down,2026-11-16 00:00,2026-11-16 00:00,9,213,79,2026-11-16 04:00,71,50,%/24h,1.42,,low,no,WFOP 2026 MCK-3 daily
-BLU,hourly,down,2026-11-17 13:00,2026-11-17 15:00,3,223,59,2026-11-17 15:00,0.31,0.2,ft/hr,1.55,day,low,no,WFOP 2026 MCK-3
-BLU,daily,down,2026-11-17 14:00,2026-11-17 14:00,7,129,58,2026-11-17 18:00,56,50,%/24h,1.11,,low,no,WFOP 2026 MCK-3 daily
-BLU,daily,down,2026-11-18 02:00,2026-11-18 02:00,11,172,59,2026-11-18 04:00,74,50,%/24h,1.48,,low,no,WFOP 2026 MCK-3 daily
-BLU,hourly,up,2026-11-27 00:00,2026-11-27 00:00,1,625,912,2026-11-27 00:00,287,200,cfs/hr,1.44,night,low,storm,WFOP 2026 MCK-3
-BLU,hourly,up,2026-11-27 21:00,2026-11-27 21:00,1,967,1199,2026-11-27 21:00,232,200,cfs/hr,1.16,night,high,storm,WFOP 2026 MCK-3
-BLU,hourly,down,2026-11-28 15:00,2026-11-28 15:00,1,1130,813,2026-11-28 15:00,317,226,cfs/hr,1.4,day,high,storm,WFOP 2026 MCK-3 (20 %/hr)
-BLU,hourly,down,2026-11-29 05:00,2026-11-29 05:00,1,670,542,2026-11-29 05:00,128,100,cfs/hr,1.28,night,low,storm,WFOP 2026 MCK-3
-FRN,hourly,down,2025-12-06 07:00,2025-12-06 07:00,1,162,117,2025-12-06 07:00,45,30,cfs/hr,1.5,night,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-06 09:00,2025-12-06 09:00,1,112,44,2025-12-06 09:00,68,40,cfs/hr,1.7,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2025-12-06 18:00,2025-12-06 18:00,6,251,45,2025-12-06 18:00,82,50,%/24h,1.64,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,daily,down,2025-12-07 00:00,2025-12-07 00:00,9,188,44,2025-12-07 00:00,77,50,%/24h,1.53,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2025-12-14 16:00,2025-12-14 16:00,1,228,134,2025-12-14 16:00,94,60,cfs/hr,1.57,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-17 17:00,2025-12-17 17:00,1,231,179,2025-12-17 17:00,52,30,cfs/hr,1.73,night,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-19 18:00,2025-12-19 19:00,2,2596,1854,2025-12-19 19:00,443,40,cfs/hr,11.08,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-24 05:00,2025-12-24 05:00,1,1530,1245,2025-12-24 05:00,285,40,cfs/hr,7.13,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-24 11:00,2025-12-24 11:00,1,1194,837,2025-12-24 11:00,357,80,cfs/hr,4.46,day,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-24 16:00,2025-12-24 16:00,1,766,480,2025-12-24 16:00,286,80,cfs/hr,3.58,day,low,storm,SEIS App. A 2-15–2-17
-FRN,daily,down,2025-12-24 16:00,2025-12-24 16:00,8,1617,480,2025-12-24 17:00,70,50,%/24h,1.41,,low,storm,SEIS App. A 2-15–2-17 daily
-FRN,daily,down,2025-12-25 00:00,2025-12-25 00:00,11,1562,480,2025-12-25 00:00,69,50,%/24h,1.39,,low,storm,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2025-12-28 15:00,2025-12-28 15:00,1,552,430,2025-12-28 15:00,122,80,cfs/hr,1.53,day,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-29 05:00,2025-12-29 05:00,1,426,297,2025-12-29 05:00,129,40,cfs/hr,3.23,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-29 19:00,2025-12-29 19:00,1,293,228,2025-12-29 19:00,65,30,cfs/hr,2.17,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2025-12-30 19:00,2025-12-30 19:00,1,228,174,2025-12-30 19:00,54,30,cfs/hr,1.8,night,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-11 05:00,2026-01-11 05:00,1,1282,1086,2026-01-11 05:00,196,40,cfs/hr,4.9,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-11 20:00,2026-01-11 20:00,1,1061,893,2026-01-11 20:00,168,40,cfs/hr,4.2,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-12 04:00,2026-01-12 04:00,1,869,725,2026-01-12 04:00,144,40,cfs/hr,3.6,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-12 18:00,2026-01-12 18:00,1,725,666,2026-01-12 18:00,59,40,cfs/hr,1.48,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-12 22:00,2026-01-12 23:00,2,660,484,2026-01-12 23:00,115,40,cfs/hr,2.88,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-16 08:00,2026-01-16 08:00,1,349,251,2026-01-16 08:00,98,40,cfs/hr,2.45,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-01-31 05:00,2026-01-31 06:00,2,131,38,2026-01-31 05:00,51,20,cfs/hr,2.55,night,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-01-31 06:00,2026-01-31 06:00,18,126,38,2026-01-31 09:00,71,50,%/24h,1.43,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,daily,down,2026-02-01 00:00,2026-02-01 00:00,5,129,38,2026-02-01 01:00,71,50,%/24h,1.42,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-03-09 08:00,2026-03-09 08:00,1,954,488,2026-03-09 08:00,466,40,cfs/hr,11.65,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-03-18 09:00,2026-03-18 09:00,1,443,209,2026-03-18 09:00,234,40,cfs/hr,5.85,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-03-18 11:00,2026-03-18 11:00,1,203,107,2026-03-18 11:00,96,30,cfs/hr,3.2,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-03-18 11:00,2026-03-18 11:00,13,443,107,2026-03-18 15:00,76,50,%/24h,1.53,,low,storm,SEIS App. A 2-15–2-17 daily
-FRN,daily,down,2026-03-19 00:00,2026-03-19 00:00,9,448,107,2026-03-19 05:00,76,50,%/24h,1.53,,low,storm,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-03-19 14:00,2026-03-19 14:00,1,107,49,2026-03-19 14:00,58,20,cfs/hr,2.9,"day (night rate, 1 Jan – 31 Mar)",low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-10 08:00,2026-10-10 09:00,2,296,105,2026-10-10 08:00,114,60,cfs/hr,1.9,day,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-10 19:00,2026-10-10 19:00,1,393,318,2026-10-10 19:00,75,40,cfs/hr,1.88,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-11 11:00,2026-10-11 11:00,1,188,62,2026-10-11 11:00,126,60,cfs/hr,2.1,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-12 09:00,2026-10-12 09:00,1,225,107,2026-10-12 09:00,118,60,cfs/hr,1.97,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-10-12 10:00,2026-10-12 10:00,1,188,76,2026-10-12 10:00,60,50,%/24h,1.19,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-10-13 09:00,2026-10-13 09:00,1,222,82,2026-10-13 09:00,140,60,cfs/hr,2.33,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-14 09:00,2026-10-14 10:00,2,282,80,2026-10-14 09:00,122,60,cfs/hr,2.03,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-10-14 11:00,2026-10-14 11:00,2,296,82,2026-10-14 11:00,72,50,%/24h,1.45,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-10-16 16:00,2026-10-16 16:00,1,650,493,2026-10-16 16:00,157,80,cfs/hr,1.96,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-17 15:00,2026-10-17 15:00,1,604,470,2026-10-17 15:00,134,80,cfs/hr,1.68,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-10-19 17:00,2026-10-19 17:00,1,747,564,2026-10-19 17:00,183,80,cfs/hr,2.29,day,low,no,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-11-15 21:00,2026-11-15 21:00,1,1080,906,2026-11-15 21:00,174,40,cfs/hr,4.35,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-11-16 12:00,2026-11-16 12:00,1,764,660,2026-11-16 12:00,104,80,cfs/hr,1.3,day,low,evacuation,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-11-16 15:00,2026-11-16 15:00,1,660,525,2026-11-16 15:00,135,80,cfs/hr,1.69,day,low,evacuation,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-11-17 10:00,2026-11-17 10:00,1,507,333,2026-11-17 10:00,174,80,cfs/hr,2.17,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-11-17 10:00,2026-11-17 10:00,2,857,333,2026-11-17 10:00,61,50,%/24h,1.22,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-11-19 12:00,2026-11-19 12:00,1,144,84,2026-11-19 12:00,60,40,cfs/hr,1.5,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-11-19 12:00,2026-11-19 12:00,4,318,84,2026-11-19 12:00,74,50,%/24h,1.47,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,daily,down,2026-11-21 13:00,2026-11-21 13:00,4,90,38,2026-11-21 15:00,69,50,%/24h,1.38,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-11-22 09:00,2026-11-22 09:00,1,76,23,2026-11-22 09:00,53,38,cfs/hr,1.39,day,low,no,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-11-22 10:00,2026-11-22 10:00,1,50,16,2026-11-22 10:00,68,50,%/24h,1.36,,low,no,SEIS App. A 2-15–2-17 daily
-FRN,hourly,down,2026-11-28 05:00,2026-11-28 05:00,1,742,650,2026-11-28 05:00,92,40,cfs/hr,2.3,night,low,storm,SEIS App. A 2-15–2-17
-FRN,hourly,down,2026-11-28 20:00,2026-11-28 22:00,3,634,380,2026-11-28 20:00,94,40,cfs/hr,2.35,night,low,storm,SEIS App. A 2-15–2-17
-FRN,daily,down,2026-11-29 00:00,2026-11-29 00:00,12,759,311,2026-11-29 00:00,59,50,%/24h,1.18,,low,storm,SEIS App. A 2-15–2-17 daily
+dam,status,test,direction,start_pt,end_pt,from_cfs,to_cfs,worst_pt,worst_rate,usgs_rate,limit,unit,ratio,day_night,regime,flood_risk,rule,series
+HCR,verified,daily,up,2025-12-02 14:00,2025-12-03 11:00,471,884,2025-12-03 08:00,0.77,,0.5,ft/24h,1.55,,low,no,WFOP 2025 MFW-2; SEIS 2-15 daily,"USGS 14145500 gage height, hourly means"
+HCR,verified,hourly,down,2025-12-04 16:15,2025-12-04 17:30,877,798,2025-12-04 17:15,0.12,0.12,0.1,ft/hr,1.2,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2025-12-06 16:15,2025-12-06 18:15,884,534,2025-12-06 18:00,0.59,0.59,0.1,ft/hr,5.9,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2025-12-07 20:45,2025-12-07 22:30,549,468,2025-12-07 22:15,0.17,0.17,0.1,ft/hr,1.7,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2025-12-10 21:15,2025-12-10 22:30,534,468,2025-12-10 22:15,0.14,0.14,0.1,ft/hr,1.4,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2025-12-21 21:00,2025-12-21 22:15,592,531,2025-12-21 22:00,0.12,0.12,0.1,ft/hr,1.2,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2025-12-22 20:30,2025-12-22 22:15,647,522,2025-12-22 22:00,0.23,0.23,0.1,ft/hr,2.3,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2025-12-23 15:30,2025-12-23 17:15,512,1820,2025-12-23 17:00,1.73,1.73,0.3,ft/hr,5.77,night,low,storm,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,daily,up,2025-12-23 17:00,2025-12-24 17:00,532,2285,2025-12-24 11:00,2.17,,0.5,ft/24h,4.34,,low,storm,WFOP 2025 MFW-2; SEIS 2-15 daily,"USGS 14145500 gage height, hourly means"
+HCR,verified,hourly,down,2026-01-05 16:30,2026-01-05 18:15,1393,1246,2026-01-05 17:45,0.15,0.15,0.1,ft/hr,1.5,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-08 16:30,2026-01-08 18:00,1264,1143,2026-01-08 17:30,0.14,0.14,0.1,ft/hr,1.4,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-09 16:15,2026-01-09 17:30,1246,1134,2026-01-09 17:15,0.13,0.13,0.1,ft/hr,1.3,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-11 06:45,2026-01-11 08:15,1211,1061,2026-01-11 08:00,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-11 09:30,2026-01-11 11:00,1069,908,2026-01-11 10:45,0.21,0.21,0.1,ft/hr,2.1,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-11 16:15,2026-01-11 18:15,900,636,2026-01-11 18:00,0.41,0.41,0.1,ft/hr,4.1,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2026-01-11 20:30,2026-01-11 22:00,636,872,2026-01-11 21:45,0.37,0.37,0.3,ft/hr,1.23,night,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-12 09:15,2026-01-12 11:15,879,598,2026-01-12 10:45,0.44,0.44,0.1,ft/hr,4.4,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2026-01-12 12:45,2026-01-12 14:15,598,858,2026-01-12 14:00,0.42,0.42,0.3,ft/hr,1.4,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,daily,up,2026-01-13 11:00,2026-01-13 13:00,627,1006,2026-01-13 12:00,0.62,,0.5,ft/24h,1.24,,low,evacuation,WFOP 2025 MFW-2; SEIS 2-15 daily,"USGS 14145500 gage height, hourly means"
+HCR,verified,hourly,down,2026-01-21 08:45,2026-01-21 10:15,982,844,2026-01-21 10:00,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-21 11:30,2026-01-21 13:15,844,724,2026-01-21 12:45,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-21 12:45,2026-01-21 14:30,724,619,2026-01-21 14:15,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-29 16:15,2026-01-29 17:30,664,572,2026-01-29 17:15,0.17,0.17,0.1,ft/hr,1.7,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-30 16:15,2026-01-30 17:30,664,577,2026-01-30 17:15,0.16,0.16,0.1,ft/hr,1.6,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-01-31 16:15,2026-01-31 17:30,664,582,2026-01-31 17:15,0.15,0.15,0.1,ft/hr,1.5,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-01 18:30,2026-02-01 20:00,710,625,2026-02-01 19:45,0.15,0.15,0.1,ft/hr,1.5,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-04 16:15,2026-02-04 18:00,641,577,2026-02-04 17:45,0.27,0.27,0.1,ft/hr,2.7,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-08 16:15,2026-02-08 18:00,647,562,2026-02-08 17:45,0.18,0.18,0.1,ft/hr,1.8,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,excluded: rebound within 2 h,hourly,down,2026-02-10 08:45,2026-02-10 10:15,664,556,2026-02-10 10:00,0.2,0.2,0.1,ft/hr,2,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-10 16:15,2026-02-10 17:30,669,603,2026-02-10 17:15,0.12,0.12,0.1,ft/hr,1.2,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-11 16:30,2026-02-11 18:00,669,603,2026-02-11 17:30,0.12,0.12,0.1,ft/hr,1.2,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-12 16:15,2026-02-12 17:30,669,572,2026-02-12 17:15,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-14 16:15,2026-02-14 18:00,853,752,2026-02-14 17:15,0.19,0.19,0.1,ft/hr,1.9,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-18 16:15,2026-02-18 18:00,860,752,2026-02-18 17:15,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-19 16:30,2026-02-19 18:00,853,758,2026-02-19 17:45,0.15,0.15,0.1,ft/hr,1.5,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-21 16:30,2026-02-21 18:00,840,752,2026-02-21 17:45,0.15,0.15,0.1,ft/hr,1.5,night,low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-22 16:30,2026-02-22 18:00,853,758,2026-02-22 17:45,0.15,0.15,0.1,ft/hr,1.5,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-23 16:30,2026-02-23 18:00,853,740,2026-02-23 17:45,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-02-27 11:15,2026-02-27 13:30,814,502,2026-02-27 13:00,0.56,0.56,0.1,ft/hr,5.6,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2026-03-01 15:45,2026-03-01 17:30,488,999,2026-03-01 17:15,511,511,200,cfs/hr,2.55,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,CWMS HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14145500 flow
+HCR,verified,hourly,up,2026-03-03 18:45,2026-03-03 19:45,999,1334,2026-03-03 19:45,335,331,200,cfs/hr,1.68,night,low,no,WFOP 2026 MFW-2; SEIS 2-15,CWMS HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14145500 flow
+HCR,verified,hourly,down,2026-03-06 12:30,2026-03-06 14:00,1241,1104,2026-03-06 13:45,0.16,0.16,0.1,ft/hr,1.6,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-03-16 13:45,2026-03-16 15:30,1352,1216,2026-03-16 15:00,0.16,0.16,0.1,ft/hr,1.6,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-03-17 11:30,2026-03-17 14:15,1208,776,2026-03-17 13:15,0.33,0.33,0.1,ft/hr,3.3,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-04-08 08:30,2026-04-08 09:45,675,546,2026-04-08 09:45,0.24,0.24,0.2,ft/hr,1.2,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-04-08 13:45,2026-04-08 15:15,752,546,2026-04-08 15:15,0.35,0.35,0.2,ft/hr,1.75,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-06-16 15:30,2026-06-16 17:00,814,652,2026-06-16 17:00,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-09-10 13:00,2026-09-10 14:15,598,456,2026-09-10 14:15,0.29,0.29,0.2,ft/hr,1.45,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2026-09-30 08:30,2026-09-30 09:45,512,887,2026-09-30 09:30,283,274,200,cfs/hr,1.42,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,CWMS HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14145500 flow
+HCR,excluded: rebound within 2 h,hourly,down,2026-09-30 13:00,2026-09-30 15:00,907,577,2026-09-30 14:30,0.49,0.49,0.2,ft/hr,2.45,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,up,2026-09-30 14:30,2026-09-30 16:00,507,921,2026-09-30 16:00,344,342,200,cfs/hr,1.72,day,low,no,WFOP 2026 MFW-2; SEIS 2-15,CWMS HCR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14145500 flow
+HCR,verified,hourly,down,2026-09-30 18:15,2026-09-30 19:45,698,614,2026-09-30 19:45,0.14,0.14,0.1,ft/hr,1.4,night,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-09-30 19:15,2026-09-30 20:15,625,562,2026-09-30 20:15,0.12,0.12,0.1,ft/hr,1.2,night,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+HCR,verified,hourly,down,2026-09-30 20:45,2026-09-30 22:00,562,498,2026-09-30 22:00,0.13,0.13,0.1,ft/hr,1.3,night,low,no,WFOP 2026 MFW-2; SEIS 2-15,USGS 14145500 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2025-12-05 08:00,2025-12-05 09:30,1329,1733,2025-12-05 09:00,0.3,0.3,0.2,ft/hr,1.5,day,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2025-12-10 00:00,2025-12-10 01:45,1935,2506,2025-12-10 01:30,0.39,0.39,0.2,ft/hr,1.95,night,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2025-12-15 10:00,2025-12-15 11:00,2017,1706,2025-12-15 11:00,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2025-12-16 11:45,2025-12-16 12:45,1470,1178,2025-12-16 12:45,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2025-12-29 08:30,2025-12-29 10:30,1787,2577,2025-12-29 09:45,0.47,0.47,0.2,ft/hr,2.35,day,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,daily,up,2025-12-29 10:00,2025-12-30 09:00,1390,2616,2025-12-29 11:00,0.84,,0.5,ft/24h,1.67,,low,evacuation,WFOP 2025 MFW-4 daily,"USGS 14150000 gage height, hourly means"
+DEX,verified,hourly,down,2026-01-19 06:45,2026-01-19 08:45,2909,2534,2026-01-19 08:15,0.24,0.24,0.1,ft/hr,2.4,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-01-19 10:15,2026-01-19 12:00,2534,2266,2026-01-19 11:45,0.19,0.19,0.1,ft/hr,1.9,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-01-23 01:00,2026-01-23 02:30,1881,1693,2026-01-23 02:00,0.13,0.13,0.1,ft/hr,1.3,night,low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-01-27 16:00,2026-01-27 17:00,1548,1380,2026-01-27 17:00,0.13,0.13,0.1,ft/hr,1.3,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2026-05-05 07:15,2026-05-05 08:45,1355,1680,2026-05-05 08:30,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2026-05-05 12:15,2026-05-05 13:45,1535,1935,2026-05-05 13:45,0.39,0.39,0.2,ft/hr,1.95,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,daily,down,2026-06-17 13:00,2026-06-17 14:00,2771,1928,2026-06-17 13:00,0.59,,0.5,ft/24h,1.17,,low,no,WFOP 2026 MFW-4 daily,"USGS 14150000 gage height, hourly means"
+DEX,verified,hourly,up,2026-07-08 08:45,2026-07-08 10:30,1680,1962,2026-07-08 09:45,0.33,0.33,0.2,ft/hr,1.65,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-07-08 12:15,2026-07-08 13:15,1908,1601,2026-07-08 13:15,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2026-07-13 06:15,2026-07-13 07:45,1680,2044,2026-07-13 07:15,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-08-14 00:45,2026-08-14 02:30,1908,1406,2026-08-14 02:15,0.36,0.36,0.1,ft/hr,3.6,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2026-09-14 09:00,2026-09-14 10:30,1653,1990,2026-09-14 10:00,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-10-01 00:15,2026-10-01 02:00,1522,1203,2026-10-01 01:30,0.24,0.24,0.1,ft/hr,2.4,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,up,2026-10-01 05:45,2026-10-01 07:00,1191,1483,2026-10-01 07:00,0.23,0.23,0.2,ft/hr,1.15,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-11-12 15:45,2026-11-12 17:00,1733,1522,2026-11-12 16:45,0.16,0.16,0.1,ft/hr,1.6,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,daily,up,2026-11-14 13:00,2026-11-14 13:00,1803,2588,2026-11-14 13:00,0.56,,0.5,ft/24h,1.13,,low,no,WFOP 2026 MFW-4 daily,"USGS 14150000 gage height, hourly means"
+DEX,verified,hourly,down,2026-11-15 18:45,2026-11-15 19:45,2606,2435,2026-11-15 19:45,0.12,0.12,0.1,ft/hr,1.2,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,hourly,down,2026-11-15 19:45,2026-11-15 21:15,2435,2238,2026-11-15 21:00,0.14,0.14,0.1,ft/hr,1.4,night,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+DEX,verified,daily,down,2026-11-16 16:00,2026-11-16 19:00,2606,1797,2026-11-16 18:00,0.59,,0.5,ft/24h,1.18,,low,no,WFOP 2026 MFW-4 daily,"USGS 14150000 gage height, hourly means"
+DEX,verified,hourly,up,2026-11-26 12:00,2026-11-26 13:45,2017,2449,2026-11-26 13:30,0.3,0.3,0.2,ft/hr,1.5,day,low,no,WFOP 2026 MFW-4,USGS 14150000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,up,2025-12-17 16:00,2025-12-17 17:45,518,812,2025-12-17 17:30,294,294,200,cfs/hr,1.47,night,low,storm,WFOP 2025 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2025-12-24 10:15,2025-12-24 12:15,2716,1495,2025-12-24 11:45,1231,1230,545,cfs/hr,2.26,day,high,storm,WFOP 2025 MFW-3 (20 %/hr),CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2025-12-24 15:00,2025-12-24 16:30,1503,1126,2025-12-24 16:15,377,380,301,cfs/hr,1.26,day,high,storm,WFOP 2025 MFW-3 (20 %/hr),CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2025-12-29 17:30,2025-12-29 19:15,620,498,2025-12-29 18:45,0.24,0.24,0.1,ft/hr,2.4,night,low,storm,WFOP 2025 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,up,2026-01-08 03:00,2026-01-08 04:45,588,883,2026-01-08 04:30,295,295,200,cfs/hr,1.47,night,low,storm,WFOP 2025 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2026-01-14 13:45,2026-01-14 15:30,669,573,2026-01-14 15:00,0.18,0.18,0.1,ft/hr,1.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,down,2026-01-15 09:00,2026-01-15 10:45,568,455,2026-01-15 10:15,0.23,0.23,0.1,ft/hr,2.3,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,down,2026-01-15 16:30,2026-01-15 18:00,455,382,2026-01-15 17:45,73,72,50,cfs/hr,1.46,night,low,no,WFOP 2025 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2026-01-31 04:45,2026-01-31 06:00,160,78,2026-01-31 06:00,82,83,50,cfs/hr,1.65,night,low,no,WFOP 2025 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,daily,down,2026-01-31 18:00,2026-02-01 05:00,160,53,2026-01-31 23:00,67,,50,%/24h,1.35,,low,no,WFOP 2025 MFW-3 daily,"CWMS + USGS 14151000 flow, hourly means"
+FAL,verified,hourly,down,2026-06-16 12:45,2026-06-16 14:30,590,445,2026-06-16 14:00,0.3,0.3,0.2,ft/hr,1.5,day,low,no,WFOP 2026 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,down,2026-06-16 14:00,2026-06-16 15:30,445,343,2026-06-16 15:15,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,down,2026-06-16 15:00,2026-06-16 16:45,351,235,2026-06-16 16:30,0.31,0.31,0.2,ft/hr,1.55,day,low,no,WFOP 2026 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,daily,down,2026-06-17 12:00,2026-06-17 12:00,698,235,2026-06-17 12:00,1.06,,1,ft/24h,1.06,,low,no,WFOP 2026 MFW-3 daily,"USGS 14151000 gage height, hourly means"
+FAL,verified,daily,down,2026-06-17 12:00,2026-06-17 13:00,698,233,2026-06-17 12:00,66,,50,%/24h,1.33,,low,no,WFOP 2026 MFW-3 daily,"CWMS + USGS 14151000 flow, hourly means"
+FAL,verified,hourly,down,2026-09-15 10:15,2026-09-15 11:30,382,295,2026-09-15 11:15,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2026 MFW-3,USGS 14151000 gage height; release CWMS + USGS flow
+FAL,verified,hourly,down,2026-09-15 11:15,2026-09-15 12:45,295,215,2026-09-15 12:30,79,80,50,cfs/hr,1.59,day,low,no,WFOP 2026 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,up,2026-11-05 02:45,2026-11-05 04:15,525,771,2026-11-05 03:45,245,246,200,cfs/hr,1.23,night,low,evacuation,WFOP 2026 MFW-3,CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,hourly,down,2026-11-10 11:30,2026-11-10 12:30,1269,978,2026-11-10 12:30,291,292,254,cfs/hr,1.15,day,high,no,WFOP 2026 MFW-3 (20 %/hr),CWMS FAL.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14151000 flow
+FAL,verified,daily,down,2026-11-12 08:00,2026-11-12 08:00,647,185,2026-11-12 08:00,1.13,,1,ft/24h,1.13,,low,no,WFOP 2026 MFW-3 daily,"USGS 14151000 gage height, hourly means"
+FAL,verified,daily,down,2026-11-12 08:00,2026-11-12 10:00,647,185,2026-11-12 08:00,71,,50,%/24h,1.43,,low,no,WFOP 2026 MFW-3 daily,"CWMS + USGS 14151000 flow, hourly means"
+FAL,verified,daily,down,2026-11-12 20:00,2026-11-13 19:00,291,61,2026-11-13 00:00,79,,50,%/24h,1.57,,low,no,WFOP 2026 MFW-3 daily,"CWMS + USGS 14151000 flow, hourly means"
+FAL,verified,daily,down,2026-11-17 11:00,2026-11-17 20:00,196,52,2026-11-17 14:00,74,,50,%/24h,1.47,,low,no,WFOP 2026 MFW-3 daily,"CWMS + USGS 14151000 flow, hourly means"
+COT,verified,hourly,down,2025-12-20 03:00,2025-12-20 04:45,1500,1320,2025-12-20 04:15,0.28,0.28,0.1,ft/hr,2.8,night,low,storm,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2025-12-20 16:45,2025-12-20 20:45,1250,718,2025-12-20 20:30,0.43,0.43,0.1,ft/hr,4.3,night,low,storm,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,daily,down,2025-12-20 20:00,2025-12-21 17:00,1538,709,2025-12-20 21:00,1.56,,1,ft/24h,1.56,,low,storm,SEIS App. A 2-15–2-17 daily,"USGS 14153500 gage height, hourly means"
+COT,verified,hourly,down,2025-12-21 21:00,2025-12-21 22:00,708,655,2025-12-21 22:00,0.12,0.12,0.1,ft/hr,1.2,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2025-12-22 10:45,2025-12-22 12:30,616,443,2025-12-22 12:30,0.41,0.41,0.2,ft/hr,2.05,day,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2025-12-29 03:45,2025-12-29 05:30,326,237,2025-12-29 05:00,0.23,0.23,0.1,ft/hr,2.3,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2025-12-29 17:30,2025-12-29 19:00,237,195,2025-12-29 18:45,0.13,0.13,0.1,ft/hr,1.3,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-01 00:00,2026-01-01 01:15,192,158,2026-01-01 01:00,0.12,0.12,0.1,ft/hr,1.2,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-11 11:15,2026-01-11 13:00,526,378,2026-01-11 12:45,0.36,0.36,0.1,ft/hr,3.6,"day (night rate, 1 Jan – 31 Mar)",low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-12 03:15,2026-01-12 04:15,374,327,2026-01-12 04:15,0.12,0.12,0.1,ft/hr,1.2,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-12 17:00,2026-01-12 18:15,327,282,2026-01-12 18:00,0.12,0.12,0.1,ft/hr,1.2,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-13 17:15,2026-01-13 18:15,244,205,2026-01-13 18:15,0.12,0.12,0.1,ft/hr,1.2,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-01-14 23:30,2026-01-15 00:45,204,166,2026-01-15 00:30,0.13,0.13,0.1,ft/hr,1.3,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-03-06 17:30,2026-03-06 19:15,528,419,2026-03-06 19:15,0.17,0.17,0.1,ft/hr,1.7,night,low,evacuation,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-03-07 01:30,2026-03-07 03:00,376,325,2026-03-07 02:30,0.13,0.13,0.1,ft/hr,1.3,night,low,evacuation,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-03-09 07:30,2026-03-09 09:30,325,139,2026-03-09 09:15,0.58,0.58,0.1,ft/hr,5.8,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,daily,down,2026-03-09 10:00,2026-03-10 08:00,325,139,2026-03-09 16:00,58,,50,%/24h,1.15,,low,evacuation,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14153500 flow, hourly means"
+COT,verified,hourly,down,2026-03-11 14:00,2026-03-11 15:45,139,87,2026-03-11 15:30,0.24,0.24,0.1,ft/hr,2.4,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-03-17 11:30,2026-03-17 13:30,91,44,2026-03-17 13:15,0.26,0.26,0.1,ft/hr,2.6,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+COT,verified,hourly,down,2026-11-30 22:15,2026-11-30 23:45,340,256,2026-11-30 23:30,0.16,0.16,0.1,ft/hr,1.6,night,low,no,SEIS App. A 2-15–2-17,USGS 14153500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2025-12-24 10:45,2025-12-24 12:45,2706,2014,2025-12-24 12:15,0.83,0.83,0.2,ft/hr,4.15,day,low,storm,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2025-12-24 13:45,2025-12-24 15:45,2007,1561,2025-12-24 15:15,0.55,0.55,0.2,ft/hr,2.75,day,low,storm,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,daily,down,2025-12-24 15:00,2025-12-25 16:00,2835,819,2025-12-24 19:00,2.76,,1,ft/24h,2.76,,low,storm,SEIS App. A 2-15–2-17 daily,"USGS 14155500 gage height, hourly means"
+DOR,verified,hourly,down,2025-12-24 15:15,2025-12-24 18:00,1575,825,2025-12-24 17:00,0.92,0.92,0.1,ft/hr,9.2,night,low,storm,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,daily,down,2025-12-24 17:00,2025-12-25 15:00,2820,819,2025-12-24 19:00,71,,50,%/24h,1.42,,low,storm,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14155500 flow, hourly means"
+DOR,verified,hourly,down,2025-12-29 09:45,2025-12-29 11:30,1200,1007,2025-12-29 11:15,0.3,0.3,0.2,ft/hr,1.5,day,low,evacuation,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2025-12-29 17:45,2025-12-29 19:30,1001,813,2025-12-29 19:15,0.31,0.31,0.1,ft/hr,3.1,night,low,evacuation,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2026-01-11 11:30,2026-01-11 13:45,1437,1062,2026-01-11 13:15,0.56,0.56,0.1,ft/hr,5.6,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2026-01-12 07:30,2026-01-12 09:30,1049,796,2026-01-12 09:00,0.4,0.4,0.1,ft/hr,4,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2026-03-11 14:15,2026-03-11 17:30,1732,989,2026-03-11 17:00,0.6,0.6,0.1,ft/hr,6,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,daily,down,2026-03-11 18:00,2026-03-12 15:00,1732,825,2026-03-12 15:00,1.39,,1,ft/24h,1.39,,low,evacuation,SEIS App. A 2-15–2-17 daily,"USGS 14155500 gage height, hourly means"
+DOR,verified,hourly,down,2026-03-12 12:15,2026-03-12 14:00,971,825,2026-03-12 13:30,0.24,0.24,0.1,ft/hr,2.4,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,hourly,down,2026-03-18 22:30,2026-03-18 23:30,237,193,2026-03-18 23:30,0.12,0.12,0.1,ft/hr,1.2,night,low,evacuation,SEIS App. A 2-15–2-17,USGS 14155500 gage height; release CWMS + USGS flow
+DOR,verified,daily,down,2026-03-19 00:00,2026-03-19 11:00,497,190,2026-03-19 01:00,62,,50,%/24h,1.24,,low,evacuation,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14155500 flow, hourly means"
+DOR,verified,daily,down,2026-11-01 11:00,2026-11-02 09:00,433,101,2026-11-01 14:00,65,,50,%/24h,1.3,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14155500 flow, hourly means"
+DOR,unverified: not in USGS,daily,down,2026-11-03 16:00,2026-11-03 16:00,99,43,2026-11-03 16:00,57,,50,%/24h,1.14,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14155500 flow, hourly means"
+CGR,verified,hourly,up,2025-12-06 08:15,2025-12-06 09:15,327,604,2025-12-06 09:15,277,277,200,cfs/hr,1.38,day,low,no,WFOP 2025 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,down,2025-12-14 11:45,2025-12-14 13:30,704,516,2025-12-14 13:15,0.28,0.28,0.2,ft/hr,1.4,day,low,no,WFOP 2025 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+CGR,verified,hourly,up,2025-12-24 19:30,2025-12-24 21:15,916,1190,2025-12-24 20:30,264,264,200,cfs/hr,1.32,night,low,evacuation,WFOP 2025 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,unverified: not in USGS,hourly,down,2026-01-09 11:30,2026-01-09 13:00,1193,990,2026-01-09 12:30,193,210,150,cfs/hr,1.29,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2025 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,up,2026-03-02 12:15,2026-03-02 13:45,526,771,2026-03-02 13:15,244,262,200,cfs/hr,1.22,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,up,2026-03-06 06:30,2026-03-06 08:15,919,1203,2026-03-06 07:45,284,300,200,cfs/hr,1.42,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2026 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,up,2026-03-06 08:15,2026-03-06 10:00,1203,2127,2026-03-06 09:15,727,760,500,cfs/hr,1.45,"day (night rate, 1 Jan – 31 Mar)",high,no,WFOP 2026 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,down,2026-04-03 07:15,2026-04-03 08:30,732,571,2026-04-03 08:15,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2026 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+CGR,verified,hourly,down,2026-04-03 10:15,2026-04-03 11:45,577,427,2026-04-03 11:45,0.25,0.25,0.2,ft/hr,1.25,day,low,no,WFOP 2026 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+CGR,excluded: rebound within 2 h,hourly,up,2026-05-07 07:30,2026-05-07 08:45,350,604,2026-05-07 08:30,253,238,200,cfs/hr,1.27,day,low,no,WFOP 2026 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,down,2026-05-07 08:15,2026-05-07 09:45,496,331,2026-05-07 09:45,0.48,0.48,0.2,ft/hr,2.4,day,low,no,WFOP 2026 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+CGR,verified,hourly,down,2026-08-10 19:15,2026-08-10 20:15,472,350,2026-08-10 20:15,0.23,0.23,0.2,ft/hr,1.15,day,low,no,WFOP 2026 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+CGR,verified,hourly,up,2026-09-29 12:45,2026-09-29 14:15,360,597,2026-09-29 13:45,237,239,200,cfs/hr,1.18,day,low,no,WFOP 2026 MCK-2,CWMS CGR.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14159500 flow
+CGR,verified,hourly,down,2026-09-29 15:15,2026-09-29 17:00,597,365,2026-09-29 16:30,0.4,0.4,0.2,ft/hr,2,day,low,no,WFOP 2026 MCK-2,USGS 14159500 gage height; release CWMS + USGS flow
+BLU,verified,hourly,up,2025-12-05 13:15,2025-12-05 15:00,156,762,2025-12-05 14:15,600,600,200,cfs/hr,3,day,low,storm,WFOP 2025 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-12 09:15,2025-12-12 10:45,1230,912,2025-12-12 10:15,318,318,246,cfs/hr,1.29,day,high,storm,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-14 15:00,2025-12-14 16:30,583,343,2025-12-14 16:15,0.6,0.6,0.2,ft/hr,3,day,low,evacuation,WFOP 2025 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2025-12-14 15:45,2025-12-14 16:45,578,343,2025-12-14 16:45,235,235,100,cfs/hr,2.35,night,low,evacuation,WFOP 2025 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,up,2025-12-17 15:45,2025-12-17 17:30,720,972,2025-12-17 17:15,257,257,200,cfs/hr,1.29,night,high,storm,WFOP 2025 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-19 01:30,2025-12-19 03:15,1630,984,2025-12-19 02:30,646,646,326,cfs/hr,1.98,night,high,storm,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-19 02:45,2025-12-19 04:30,984,735,2025-12-19 03:45,254,254,197,cfs/hr,1.29,night,high,storm,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-25 14:00,2025-12-25 15:45,2380,1600,2025-12-25 15:15,770,770,474,cfs/hr,1.62,day,high,storm,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-25 19:30,2025-12-25 21:15,1580,995,2025-12-25 21:15,435,435,286,cfs/hr,1.52,night,high,storm,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,up,2025-12-26 07:45,2025-12-26 09:15,982,1240,2025-12-26 09:00,261,261,200,cfs/hr,1.31,day,high,storm,WFOP 2025 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2025-12-31 23:30,2026-01-01 01:15,781,390,2026-01-01 00:45,391,391,156,cfs/hr,2.5,night,high,evacuation,WFOP 2025 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-01-20 12:15,2026-01-20 14:00,384,154,2026-01-20 13:30,226,226,100,cfs/hr,2.26,"day (night rate, 1 Jan – 31 Mar)",low,no,WFOP 2025 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,daily,down,2026-01-21 05:00,2026-01-21 08:00,387,172,2026-01-21 05:00,60,,50,%/24h,1.2,,low,no,WFOP 2025 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,daily,down,2026-01-31 18:00,2026-02-01 05:00,164,58,2026-01-31 19:00,65,,50,%/24h,1.29,,low,no,WFOP 2025 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,hourly,down,2026-03-18 09:00,2026-03-18 11:00,936,533,2026-03-18 10:15,409,409,188,cfs/hr,2.17,"day (night rate, 1 Jan – 31 Mar)",high,evacuation,WFOP 2026 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-03-19 14:00,2026-03-19 15:45,538,307,2026-03-19 15:00,231,231,100,cfs/hr,2.31,"day (night rate, 1 Jan – 31 Mar)",low,evacuation,WFOP 2026 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-05-26 07:15,2026-05-26 08:45,462,361,2026-05-26 08:15,0.27,0.27,0.2,ft/hr,1.35,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2026-05-26 08:15,2026-05-26 10:00,361,265,2026-05-26 09:15,0.3,0.3,0.2,ft/hr,1.5,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2026-06-22 06:45,2026-06-22 08:30,240,170,2026-06-22 08:00,0.28,0.28,0.2,ft/hr,1.4,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2026-06-23 07:00,2026-06-23 08:45,127,73,2026-06-23 08:15,0.33,0.33,0.2,ft/hr,1.65,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,daily,down,2026-06-23 09:00,2026-06-23 09:00,171,73,2026-06-23 09:00,57,,50,%/24h,1.14,,low,no,WFOP 2026 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,hourly,down,2026-06-24 08:15,2026-06-24 10:15,86,11,2026-06-24 10:00,0.79,0.79,0.2,ft/hr,3.95,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,daily,down,2026-06-24 10:00,2026-06-25 10:00,75,9,2026-06-25 03:00,91,,50,%/24h,1.81,,low,no,WFOP 2026 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,hourly,down,2026-09-02 11:30,2026-09-02 13:00,205,155,2026-09-02 12:30,0.22,0.22,0.2,ft/hr,1.1,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2026-11-15 08:00,2026-11-15 09:45,208,129,2026-11-15 09:30,0.37,0.37,0.2,ft/hr,1.85,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,daily,down,2026-11-15 18:00,2026-11-16 08:00,216,80,2026-11-16 05:00,71,,50,%/24h,1.43,,low,no,WFOP 2026 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,hourly,down,2026-11-17 11:15,2026-11-17 13:00,223,131,2026-11-17 12:30,0.41,0.41,0.2,ft/hr,2.05,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,hourly,down,2026-11-17 12:45,2026-11-17 14:30,131,59,2026-11-17 14:00,0.46,0.46,0.2,ft/hr,2.3,day,low,no,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+BLU,verified,daily,down,2026-11-17 18:00,2026-11-17 23:00,131,58,2026-11-17 20:00,56,,50,%/24h,1.11,,low,no,WFOP 2026 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,daily,down,2026-11-18 02:00,2026-11-18 13:00,151,59,2026-11-18 05:00,74,,50,%/24h,1.48,,low,no,WFOP 2026 MCK-3 daily,"CWMS + USGS 14162200 flow, hourly means"
+BLU,verified,hourly,up,2026-11-26 23:00,2026-11-27 00:00,625,912,2026-11-27 00:00,287,287,200,cfs/hr,1.43,night,low,storm,WFOP 2026 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,up,2026-11-27 20:15,2026-11-27 21:15,967,1206,2026-11-27 21:15,240,243,200,cfs/hr,1.2,night,high,storm,WFOP 2026 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-11-28 13:45,2026-11-28 15:30,1150,813,2026-11-28 15:00,317,317,226,cfs/hr,1.4,day,high,storm,WFOP 2026 MCK-3 (20 %/hr),CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-11-29 04:00,2026-11-29 05:15,670,542,2026-11-29 05:00,127,128,100,cfs/hr,1.27,night,low,storm,WFOP 2026 MCK-3,CWMS BLU.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14162200 flow
+BLU,verified,hourly,down,2026-11-29 12:00,2026-11-29 13:00,542,450,2026-11-29 13:00,0.22,0.22,0.2,ft/hr,1.1,day,low,storm,WFOP 2026 MCK-3,USGS 14162200 gage height; release CWMS + USGS flow
+FRN,verified,hourly,down,2025-12-06 06:00,2025-12-06 07:30,162,112,2025-12-06 07:15,37,37,20,cfs/hr,1.85,night,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-06 07:15,2025-12-06 09:00,112,44,2025-12-06 08:30,69,70,40,cfs/hr,1.74,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2025-12-06 18:00,2025-12-07 08:00,156,44,2025-12-06 19:00,82,,50,%/24h,1.64,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2025-12-14 15:00,2025-12-14 16:45,225,129,2025-12-14 16:45,96,96,30,cfs/hr,3.21,night,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-17 15:45,2025-12-17 17:15,231,179,2025-12-17 16:45,52,52,30,cfs/hr,1.73,night,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-19 16:45,2025-12-19 19:45,2601,1810,2025-12-19 18:30,624,620,40,cfs/hr,15.59,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-24 03:15,2025-12-24 05:15,1535,1232,2025-12-24 05:00,285,290,40,cfs/hr,7.12,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-24 10:00,2025-12-24 11:45,1207,766,2025-12-24 11:30,436,438,80,cfs/hr,5.44,day,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-24 14:30,2025-12-24 16:15,760,484,2025-12-24 16:00,286,286,80,cfs/hr,3.57,day,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2025-12-24 16:00,2025-12-25 11:00,1627,488,2025-12-24 17:00,70,,50,%/24h,1.41,,low,storm,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2025-12-28 13:15,2025-12-28 15:00,587,430,2025-12-28 14:30,156,157,80,cfs/hr,1.95,day,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-29 03:30,2025-12-29 05:15,426,297,2025-12-29 04:45,129,129,40,cfs/hr,3.22,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-29 17:15,2025-12-29 19:00,293,228,2025-12-29 18:30,65,65,30,cfs/hr,2.18,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2025-12-30 17:30,2025-12-30 19:15,228,174,2025-12-30 18:30,54,54,30,cfs/hr,1.82,night,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-11 03:45,2026-01-11 05:30,1282,1073,2026-01-11 05:15,203,200,40,cfs/hr,5.07,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-11 18:45,2026-01-11 20:30,1061,893,2026-01-11 20:00,167,167,40,cfs/hr,4.19,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-12 02:45,2026-01-12 04:30,875,736,2026-01-12 04:00,145,147,40,cfs/hr,3.61,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-12 16:30,2026-01-12 18:15,725,666,2026-01-12 17:30,59,60,40,cfs/hr,1.49,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-12 20:30,2026-01-12 22:15,660,599,2026-01-12 21:30,62,62,40,cfs/hr,1.55,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-12 22:00,2026-01-12 23:45,599,484,2026-01-12 23:00,115,116,40,cfs/hr,2.87,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-14 08:30,2026-01-14 09:30,466,409,2026-01-14 09:30,56,57,40,cfs/hr,1.41,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-14 10:15,2026-01-14 11:45,409,352,2026-01-14 11:15,57,57,40,cfs/hr,1.42,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-16 07:00,2026-01-16 08:45,349,251,2026-01-16 08:00,97,98,40,cfs/hr,2.44,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: not in USGS,hourly,down,2026-01-23 15:00,2026-01-23 16:15,162,119,2026-01-23 16:00,43,42,30,cfs/hr,1.45,"day (night rate, 1 Jan – 31 Mar)",low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-01-31 04:00,2026-01-31 06:00,129,38,2026-01-31 05:30,89,87,20,cfs/hr,4.45,night,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2026-01-31 06:00,2026-02-01 05:00,127,38,2026-01-31 23:00,71,,50,%/24h,1.42,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2026-03-09 07:30,2026-03-09 09:15,948,488,2026-03-09 09:00,466,466,40,cfs/hr,11.66,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-03-18 09:00,2026-03-18 10:45,443,203,2026-03-18 10:15,241,240,40,cfs/hr,6.01,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-03-18 10:15,2026-03-18 12:00,203,107,2026-03-18 11:30,95,96,30,cfs/hr,3.18,"day (night rate, 1 Jan – 31 Mar)",low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2026-03-18 12:00,2026-03-19 10:00,443,105,2026-03-19 08:00,76,,50,%/24h,1.53,,low,storm,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2026-03-19 14:00,2026-03-19 15:45,107,50,2026-03-19 15:00,59,59,20,cfs/hr,2.95,"day (night rate, 1 Jan – 31 Mar)",low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-01 11:45,2026-10-01 12:45,671,67,2026-10-01 12:45,604,,80,cfs/hr,7.55,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,daily,down,2026-10-02 12:00,2026-10-02 12:00,370,67,2026-10-02 12:00,82,,50,%/24h,1.64,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,unverified: no USGS data,hourly,down,2026-10-09 09:00,2026-10-09 10:30,218,96,2026-10-09 10:30,103,,60,cfs/hr,1.72,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-10 08:00,2026-10-10 10:15,296,92,2026-10-10 09:30,150,,60,cfs/hr,2.5,day,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-10 18:45,2026-10-10 20:00,397,329,2026-10-10 19:45,67,,40,cfs/hr,1.68,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-11 07:00,2026-10-11 08:00,300,222,2026-10-11 08:00,78,,60,cfs/hr,1.3,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,excluded: rebound within 2 h,hourly,down,2026-10-11 10:45,2026-10-11 12:15,188,86,2026-10-11 12:00,102,,60,cfs/hr,1.7,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-12 08:15,2026-10-12 10:15,268,94,2026-10-12 09:45,128,,60,cfs/hr,2.13,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,daily,down,2026-10-12 11:00,2026-10-12 11:00,186,82,2026-10-12 11:00,56,,50,%/24h,1.12,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,unverified: no USGS data,hourly,down,2026-10-13 08:00,2026-10-13 10:15,300,82,2026-10-13 09:30,154,,60,cfs/hr,2.56,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-14 08:15,2026-10-14 10:45,341,69,2026-10-14 10:00,158,,60,cfs/hr,2.64,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,daily,down,2026-10-14 12:00,2026-10-14 13:00,216,106,2026-10-14 13:00,65,,50,%/24h,1.3,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,excluded: rebound within 2 h,hourly,down,2026-10-15 08:30,2026-10-15 10:00,296,119,2026-10-15 09:45,170,,60,cfs/hr,2.83,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-16 15:45,2026-10-16 17:15,650,479,2026-10-16 17:00,157,,80,cfs/hr,1.96,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-17 14:30,2026-10-17 16:30,650,439,2026-10-17 16:00,134,,80,cfs/hr,1.67,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,unverified: no USGS data,hourly,down,2026-10-19 16:15,2026-10-19 18:00,804,564,2026-10-19 17:15,236,,80,cfs/hr,2.94,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-15 19:15,2026-11-15 21:00,1073,899,2026-11-15 21:00,174,171,40,cfs/hr,4.35,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-16 10:15,2026-11-16 12:00,857,660,2026-11-16 11:15,192,191,80,cfs/hr,2.39,day,low,evacuation,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-16 13:15,2026-11-16 15:00,660,525,2026-11-16 14:15,140,139,80,cfs/hr,1.75,day,low,evacuation,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-17 09:00,2026-11-17 10:45,507,318,2026-11-17 10:45,188,189,80,cfs/hr,2.36,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2026-11-17 11:00,2026-11-17 11:00,832,325,2026-11-17 11:00,61,,50,%/24h,1.22,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2026-11-18 13:15,2026-11-18 14:45,314,209,2026-11-18 14:15,105,105,80,cfs/hr,1.32,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-19 11:00,2026-11-19 12:30,146,86,2026-11-19 12:15,62,62,40,cfs/hr,1.56,day,low,no,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2026-11-19 12:00,2026-11-19 15:00,317,84,2026-11-19 13:00,73,,50,%/24h,1.46,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,unverified: no USGS data,daily,down,2026-11-21 14:00,2026-11-21 17:00,108,69,2026-11-21 15:00,67,,50,%/24h,1.34,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,unverified: no USGS data,daily,down,2026-11-22 10:00,2026-11-22 10:00,50,20,2026-11-22 10:00,60,,50,%/24h,1.2,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,hourly,down,2026-11-28 03:30,2026-11-28 05:15,742,650,2026-11-28 05:00,97,97,40,cfs/hr,2.44,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-28 18:45,2026-11-28 22:15,634,384,2026-11-28 20:30,140,140,40,cfs/hr,3.51,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,hourly,down,2026-11-28 22:15,2026-11-28 23:45,384,314,2026-11-28 23:15,70,70,40,cfs/hr,1.75,night,low,storm,SEIS App. A 2-15–2-17,CWMS FRN.Flow-Out.Inst.0.0.MIXED-COMPUTED-REV + USGS 14169000 flow
+FRN,verified,daily,down,2026-11-29 00:00,2026-11-29 04:00,759,311,2026-11-29 01:00,59,,50,%/24h,1.18,,low,storm,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
+FRN,verified,daily,down,2026-11-29 13:00,2026-11-29 19:00,639,271,2026-11-29 14:00,57,,50,%/24h,1.15,,low,no,SEIS App. A 2-15–2-17 daily,"CWMS + USGS 14169000 flow, hourly means"
