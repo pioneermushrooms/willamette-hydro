@@ -449,21 +449,30 @@ tool({
 tool({
   name: 'get_morning_brief',
   basins: ['willamette'],
-  title: 'The latest morning brief',
-  description: 'The site\'s latest morning brief for the Willamette reservoirs and rivers: a short plain-text summary of the night\'s changes, the day ahead and items to watch, with when it was written. Use it for "what\'s happening today?" or "give me the morning brief".',
-  input: {},
+  title: 'The morning brief',
+  description: 'The site\'s morning brief for the Willamette reservoirs and rivers, written once a day at about 6 AM Pacific: overnight release changes, pools, rain, crests at or above action, mainstem flows (Salem, Albany) and alerts. Latest by default; pass day (YYYY-MM-DD, last 30 days) for an earlier one.',
+  input: { day: { type: 'string', optional: true, description: 'YYYY-MM-DD (Pacific) for an earlier brief; omit for the latest.' } },
   units: {},
   async run(a, ctx) {
-    const now = ctx.now(), v = await ctx.source.tryGet('data/brief/latest.json');
+    const now = ctx.now();
+    if (a.day != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(a.day))) throw new Error('day must be YYYY-MM-DD.');
+    const file = a.day ? 'data/brief/archive/' + a.day + '.json' : 'data/brief/latest.json';
+    const v = await ctx.source.tryGet(file);
     const b = v && v.data;
-    if (!b || typeof b.text !== 'string' || !b.text.trim()) throw new Error('No morning brief has been published yet. Try get_reservoir_status, get_alerts or get_rain_outlook instead.');
-    ctx.note(v, 'Willamette Hydro morning brief (data/brief/latest.json)');
-    const at = ms(b.generatedAt), age = X.ageH(b.generatedAt, now);
-    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 20).map((x) => (x && typeof x === 'object' ? { title: x.title || null, text: String(x.text || '').slice(0, 400), kind: x.kind || null, project: x.project || null, at: x.at || null } : { text: String(x).slice(0, 400) }));
+    if (!b || typeof b.text !== 'string' || !b.text.trim()) {
+      throw new Error(a.day ? 'No morning brief for ' + a.day + ' (the archive keeps the last 30 days).' : 'No morning brief has been published yet. Try get_reservoir_status, get_alerts or get_rain_outlook instead.');
+    }
+    ctx.note(v, 'Willamette Hydro morning brief (' + file + ')');
+    const at = ms(b.generatedAt), age = X.ageH(b.generatedAt, now), stale = !a.day && age != null && age > 26;
+    // items: [{ section: releases|pools|rain|crests|mainstem|alerts, head, lines[] }] (flatten to text exactly)
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).filter((x) => x && typeof x === 'object').map((x) => ({
+      section: x.section || null, head: String(x.head || '').slice(0, 200), lines: (Array.isArray(x.lines) ? x.lines : []).slice(0, 30).map((l) => String(l).slice(0, 300))
+    }));
     const text = b.text.length > 3000 ? b.text.slice(0, 2999) + '…' : b.text;
     return {
-      summary: 'Morning brief' + (b.day ? ' for ' + b.day : '') + ' (written ' + (fmtPT(at) || 'time unknown') + (age != null ? ', ' + age + ' h ago' : '') + (age != null && age > 30 ? '; it is more than a day old' : '') + '):\n' + text,
-      generatedAt: b.generatedAt || null, day: b.day || null, ageHours: age, stale: age != null && age > 30, text: text, items: items
+      summary: (b.title || 'Morning brief' + (b.day ? ' for ' + b.day : '')) + ' (written ' + (fmtPT(at) || 'time unknown') + (age != null ? ', ' + age + ' h ago' : '') + (stale ? '; more than a day old: today\'s brief has not been written yet' : '') + '):\n' + text,
+      title: b.title || null, generatedAt: b.generatedAt || null, day: b.day || null, ageHours: age, stale: stale, text: text, items: items,
+      link: typeof b.link === 'string' && b.link.indexOf(X.SITE) === 0 ? b.link : null
     };
   }
 });

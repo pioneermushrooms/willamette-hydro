@@ -111,7 +111,7 @@ Notes:
 | `get_inflow_forecast` | NWRFC reservoir inflow forecast: 24 / 72 h means, peak | data/inflow-fcst.json |
 | `get_alerts` | Active alert count, latest alerts, NWS river warnings | glance.json |
 | `get_tdg` | Total dissolved gas below Dexter and Cougar (live CWMS) | `js/tdg.js` |
-| `get_morning_brief` | The latest morning brief (text, items, when written; flagged if over 30 h old) | data/brief/latest.json |
+| `get_morning_brief` | The morning brief (about 6 AM Pacific daily): text, sections, when written; flagged if over 26 h old. Pass `day` for the last 30 days | data/brief/latest.json, archive/ |
 | `list_projects` | The 13 projects and their codes | `js/data.js` |
 
 Projects can be given by code (`DET`) or name (`Detroit`, `Detroit Lake`). Times come back as UTC ISO plus
