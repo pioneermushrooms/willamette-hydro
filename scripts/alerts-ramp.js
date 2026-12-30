@@ -9,8 +9,9 @@
  *     24-h caps on hourly means 24 h apart (gage fall > cap + 0.05 ft, release fall > 55 %, published up-caps);
  *   - confirmed: the USGS gage below the dam (flow or gage height) shows the same exceedance; and sustained: the change
  *     did not come back within 2 h (so an alert arrives 2 h after the ramp, once that is known);
- *   - not during flood-risk operations: release and inflow at or above the rule's high-flow threshold in the last 24 h
- *     (storm), or the pool more than 1 ft above its rule curve (evacuation; Dexter: Lookout Point's pool and curve).
+ *   - only in the low-flow period (js/ramps.js period(): release or 6-h mean inflow below the dam's threshold, and from
+ *     1 Nov to 30 Apr the pool no more than 1 ft over the governing target; Dexter: Lookout Point's pool and target).
+ *     The message says the period, and "(unsure)" when an input was missing.
  * Once per event (state ramp:CODE: the end of the last event seen, per test and direction; the first run at a dam only
  * records what it sees). Held while USACE data is
  * stale (last release reading > 45 min old) or the CWMS feed is down (scripts/alerts.js).
@@ -22,7 +23,6 @@ const F = require('./ntfy-format.js');
 
 const MIN = 60e3, STEP = 15 * MIN, HOUR = 3600e3, W = 4;   // grid steps per hour
 const DAMS = ['HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'];
-const STORE = { DEX: 'LOP' };   // the storage pool behind a re-regulating dam (evacuation label)
 const TOL = { frac: 1.10, cfsAbs: 10, ft: 0.02, dayFt: 0.05, dayFrac: 0.55, moveFrac: 0.05, moveCfs: 20, rebound: 0.25, reboundH: 2 };
 const SPAN_H = 28;      // hours of release fetched: 24-h caps + the 60-min window + the 2-h confirmation
 const STALE_MIN = 45;   // newest release reading older than this: no ramp alerts
@@ -62,10 +62,10 @@ function rebounds(X, k, dir) {
   return false;
 }
 // Hourly test at step k on one flow series Q (and, for ft limits, the gage height G). Pure.
-function stepTest(code, Q, G, k, dir, t) {
+function stepTest(code, Q, G, k, dir, t, period) {
   const q0 = Q[k - W], q1 = Q[k];
   if (q0 == null || q1 == null) return null;
-  const L = RA.limit(code, q0, dir, t, null);
+  const L = RA.limit(code, q0, dir, t, null, period ? { period } : null);
   if (!L || !L.band || L.unrestricted) return null;
   const unit = L.band[2], val = L.band[1], dq = q1 - q0;
   if (dir === 'up' ? dq <= 0 : dq >= 0) return { over: false };
@@ -88,28 +88,30 @@ function dayNight(t) { return !RA.isDay(t) ? 'night' : +F.pac(t, { month: 'numer
 
 /*
  * Exceedances at steps kFrom..kTo of one dam. D = { from, n, Qc (USACE release), Qu (USGS flow), Hu (USGS gage height) }:
- * 15-min grids, median-filtered. flood(t) -> false | 'storm' | 'evacuation'. Steps whose 2-h confirmation window runs
+ * 15-min grids, median-filtered. periodAt(t) -> ramps.period() result | null (null: by the release, as ramps.limit);
+ * a high-flow step is kept with flood = 'high (release | inflow | pool)' and judged on the high-period limits. Steps whose 2-h confirmation window runs
  * past the data are left out (judged on a later run). Returns hits { code, k, t, test, dir, unit, rate, lim, from, to,
  * night, rule, flood, status }; status 'verified' | 'unverified: no USGS data' | 'unverified: not in USGS' |
  * 'excluded: rebound within 2 h'. Pure.
  */
-function scan(code, D, flood, kFrom, kTo) {
-  const hits = [], fl = flood || (() => false), last = Math.min(kTo == null ? D.n - 1 : kTo, D.n - 1 - TOL.reboundH * W);
+function scan(code, D, periodAt, kFrom, kTo) {
+  const hits = [], last = Math.min(kTo == null ? D.n - 1 : kTo, D.n - 1 - TOL.reboundH * W);
   for (let k = Math.max(W, kFrom || 0); k <= last; k++) {
     const t = D.from + k * STEP, r = RA.ruleAt(code, t);
     if (!r || r.unrestricted) continue;
+    const pe = periodAt ? periodAt(t) : null, pp = pe ? pe.period : null, fl = pe && pe.period === 'high' ? 'high (' + pe.why + ')' : false, unsure = !!(pe && pe.unsure);
     ['up', 'down'].forEach((dir) => {
-      const c = stepTest(code, D.Qc, D.Hu, k, dir, t);
+      const c = stepTest(code, D.Qc, D.Hu, k, dir, t, pp);
       if (!c || !c.over) return;
-      const u = stepTest(code, D.Qu, D.Hu, k, dir, t);
+      const u = stepTest(code, D.Qu, D.Hu, k, dir, t, pp);
       const status = c.rebound ? 'excluded: rebound within 2 h' : !u || (u.missing && c.unit !== 'ft') ? 'unverified: no USGS data' : !u.over ? 'unverified: not in USGS' : u.rebound ? 'excluded: rebound within 2 h' : 'verified';
-      hits.push({ code, k, t, test: 'hourly', dir, unit: c.unit === 'ft' ? 'ft/hr' : c.unit === 'frac' ? 'cfs/hr (%)' : 'cfs/hr', rate: c.rate, lim: c.lim, from: c.q0, to: c.q1, night: dayNight(t), rule: r.cite || '', flood: fl(t), status });
+      hits.push({ code, k, t, test: 'hourly', dir, unit: c.unit === 'ft' ? 'ft/hr' : c.unit === 'frac' ? 'cfs/hr (%)' : 'cfs/hr', rate: c.rate, lim: c.lim, from: c.q0, to: c.q1, night: dayNight(t), rule: r.cite || '', flood: fl, unsure, status });
     });
     if (k % W !== 0 || k < 24 * W) continue;
     const low = r.low || {}, ca = hourMean(D.Qc, k - 24 * W), cb = hourMean(D.Qc, k), ua = hourMean(D.Qu, k - 24 * W), ub = hourMean(D.Qu, k), ga = hourMean(D.Hu, k - 24 * W), gb = hourMean(D.Hu, k);
-    if (ca == null || cb == null || (r.high && ca >= r.threshold)) continue;
+    if (ca == null || cb == null || fl || (!pe && r.high && ca >= r.threshold)) continue;   // the 24-h caps are low-period limits
     const holds = (X, a, b) => { const later = hourMean(X, Math.min(D.n - 1, k + TOL.reboundH * W)); return later == null || Math.abs(later - a) > Math.abs(b - a) * TOL.rebound; };
-    const push = (dir, unit, rate, lim, okU, okHold) => hits.push({ code, k, t, test: 'daily', dir, unit, rate, lim, from: ca, to: cb, night: null, rule: (r.cite || '') + ' (24 h)', flood: fl(t),
+    const push = (dir, unit, rate, lim, okU, okHold) => hits.push({ code, k, t, test: 'daily', dir, unit, rate, lim, from: ca, to: cb, night: null, rule: (r.cite || '') + ' (24 h)', flood: fl, unsure,
       status: !okHold ? 'excluded: rebound within 2 h' : okU == null ? 'unverified: no USGS data' : okU ? 'verified' : 'unverified: not in USGS' });
     if (low.downDayFt != null && ga != null && gb != null && cb < ca) {
       const cap = code === 'DEX' ? Math.min(0.5, low.downDayFt) : low.downDayFt;
@@ -122,7 +124,7 @@ function scan(code, D, flood, kFrom, kTo) {
 }
 
 // Hits -> events: consecutive steps (15 min; 24-h caps: hourly) of the same dam / test / direction / unit. An event is
-// alertable when one of its steps is verified outside a flood-risk period; its worst such step is reported. Pure.
+// alertable when one of its steps is verified in the low-flow period; its worst such step is reported. Pure.
 function events(hits) {
   const ev = [], open = {};
   hits.forEach((h) => {
@@ -151,29 +153,29 @@ function message(name, e) {
   else if (w.unit === '%/24h') what = D + ' ' + Math.round(w.rate) + ' % in 24 h (limit ' + Math.round(w.lim) + ' %)';
   else what = D + ' ' + F.fmt(w.rate) + ' cfs/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' (limit ' + F.fmt(w.lim) + ')';
   const when = w.test === 'daily' ? 'Over the 24 h to ' + F.pac(w.t, { hour: 'numeric', minute: '2-digit', hour12: true }) : span(w.t - HOUR, w.t);
-  return { title: F.title(name, 'ramp limit'), message: F.body([what, F.fmt(w.from) + ' → ' + F.fmt(w.to) + ' cfs', when]) };
+  return { title: F.title(name, 'ramp limit'), message: F.body([what, F.fmt(w.from) + ' → ' + F.fmt(w.to) + ' cfs', when + ' · low-flow period' + (w.unsure ? ' (unsure)' : '')]) };
 }
 
-// Flood-risk label from live series over [from, from + n steps): storm (release and hourly-mean inflow both ≥ the
-// threshold within the 24 h before) or evacuation (pool > rule curve + 1 ft; rc = { t, v } daily). Pure.
-function floodFn(code, D, Qin, elev, rc) {
-  const thrAt = (t) => { const r = RA.ruleAt(code, t); return r && r.threshold; };
+// ramps.period() at time t from live series: release (USACE, the grid D.Qc), 6-h mean inflow (Qin grid), the pool
+// (elev, latest reading at or before t, within 12 h) and the governing target (a number, or { t, v } daily). For Dexter
+// pass Lookout Point's pool and target (ramps.POOL_OF). Pure.
+function periodFn(code, D, Qin, elev, target) {
+  const tgt = typeof target === 'number' ? () => target : target && target.t ? (t) => {
+    for (let i = 1; i < target.t.length; i++) if (target.t[i] >= t) return target.v[i - 1] + (t - target.t[i - 1]) / (target.t[i] - target.t[i - 1]) * (target.v[i] - target.v[i - 1]);
+    return null;
+  } : () => null;
   return (t) => {
-    const k = Math.round((t - D.from) / STEP), thr = thrAt(t);
-    if (thr) for (let j = Math.max(0, k - 24 * W); j <= k && j < D.n; j++) { const q = D.Qc[j], i = Qin ? hourMean(Qin, j) : null; if (q != null && i != null && q >= thr && i >= thr) return 'storm'; }
-    if (rc && rc.t && elev && elev.t && elev.t.length) {
-      let e = null; for (let i = elev.t.length - 1; i >= 0; i--) if (elev.t[i] <= t + 30 * MIN) { e = elev.v[i]; break; }
-      if (e == null) e = elev.v[0];
-      let rv = null; for (let i = 1; i < rc.t.length; i++) if (rc.t[i] >= t) { rv = rc.v[i - 1] + (t - rc.t[i - 1]) / (rc.t[i] - rc.t[i - 1]) * (rc.v[i] - rc.v[i - 1]); break; }
-      if (e != null && rv != null && e > rv + 1) return 'evacuation';
-    }
-    return false;
+    const k = Math.round((t - D.from) / STEP);
+    let s = 0, m = 0; if (Qin) for (let j = Math.max(0, k - 6 * W + 1); j <= k && j < D.n; j++) if (Qin[j] != null) { s += Qin[j]; m++; }
+    let pool = null;
+    if (elev && elev.t) for (let i = elev.t.length - 1; i >= 0; i--) if (elev.t[i] <= t + 30 * MIN) { if (t - elev.t[i] <= 12 * HOUR) pool = elev.v[i]; break; }
+    return RA.period(code, { release: k >= 0 && k < D.n ? D.Qc[k] : null, inflow6h: m >= 4 ? s / m : null, pool, target: tgt(t), t });
   };
 }
 
 /*
  * Alerts due now. inputs: release / inflow / elev { CODE: { t, v } } (USACE), rampGauge { CODE: { q: {t, v}, h: {t, v} } }
- * (USGS below the dam), ruleCurve { CODE: { t, v } }. eff(type, code) -> settings. Returns { msgs, state, log }. Pure.
+ * (USGS below the dam), target { CODE: ft } (governing target, data/schedule/latest.json), ruleCurve { CODE: { t, v } } (fallback). eff(type, code) -> settings. Returns { msgs, state, log }. Pure.
  */
 function evaluate(inputs, state0, now, eff, nm, link) {
   const state = JSON.parse(JSON.stringify(state0 || {})), msgs = [], log = [];
@@ -185,7 +187,8 @@ function evaluate(inputs, state0, now, eff, nm, link) {
     if (newest == null || now - newest > STALE_MIN * MIN) { log.push(code + ' stale'); return; }
     const g = (inputs.rampGauge && inputs.rampGauge[code]) || {};
     const D = { from, n, Qc: median3(grid(rel, from, n)), Qu: median3(grid(g.q, from, n)), Hu: median3(grid(g.h, from, n)) };
-    const sc = STORE[code] || code, fl = floodFn(code, D, inputs.inflow && inputs.inflow[code] ? median3(grid(inputs.inflow[code], from, n)) : null, inputs.elev && inputs.elev[sc], inputs.ruleCurve && inputs.ruleCurve[sc]);
+    const sc = RA.POOL_OF[code] || code, tg = inputs.target && inputs.target[sc] != null ? inputs.target[sc] : inputs.ruleCurve && inputs.ruleCurve[sc];
+    const fl = periodFn(code, D, inputs.inflow && inputs.inflow[code] ? median3(grid(inputs.inflow[code], from, n)) : null, inputs.elev && inputs.elev[sc], tg);
     const key = 'ramp:' + code, seed = !state[key], st = state[key] || {}, seen = Object.assign({}, st.seen || {});   // first run at a dam: events seen, none sent
     const evs = events(scan(code, D, fl));
     evs.forEach((e) => {
@@ -196,6 +199,7 @@ function evaluate(inputs, state0, now, eff, nm, link) {
       const m = message(nm(code), e);
       msgs.push({ key, title: m.title, message: m.message, click: link(code), tags: ['warning'], priority: 3 });
       st.at = now; st.last = m.message.split('\n')[0] + ' · ' + m.message.split('\n')[1];   // for the setup page's last-alerts list
+      st.period = 'low' + (e.worst.unsure ? ' (unsure)' : '');
     });
     Object.keys(seen).forEach((s) => { if (seen[s] < now - 48 * HOUR) delete seen[s]; });
     state[key] = Object.assign({}, st, { seen });
@@ -205,7 +209,7 @@ function evaluate(inputs, state0, now, eff, nm, link) {
 
 // Live extras for the ramp alert: the USGS gages below the dams (flow + gage height, 28 h) and the rule curves.
 async function gather(H, cfg, eff) {
-  const out = { rampGauge: {}, ruleCurve: {} }, errors = [], on = DAMS.filter((c) => eff(cfg, 'ramp', c).on);
+  const out = { rampGauge: {}, ruleCurve: {}, target: {} }, errors = [], on = DAMS.filter((c) => eff(cfg, 'ramp', c).on);
   if (!on.length) return { inputs: out, errors };
   const site = (c) => { const p = H.projects.find((x) => x.code === c); return p && p.gage && p.gage.site; };
   try {
@@ -213,10 +217,12 @@ async function gather(H, cfg, eff) {
     on.forEach((c) => { const s = u[site(c)]; if (s) out.rampGauge[c] = { q: s.flow ? { t: s.flow.t, v: s.flow.v } : null, h: s.stage ? { t: s.stage.t, v: s.stage.v } : null }; });
   } catch (e) { errors.push('ramp gauges: ' + e.message); }
   const fs = require('fs'), path = require('path'), REF = require('../js/ref.js'), now = Date.now();
+  // Governing target for the period's pool test: today's issued schedule (lower of rule curve and published target).
+  try { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'schedule', 'latest.json'), 'utf8')).schedule.projects.forEach((p) => { if (p.target != null) out.target[p.code] = p.target; }); } catch (e) { errors.push('ramp: no issued schedule (rule curve used as the target)'); }
   on.concat(['LOP']).forEach((c) => {
-    try { out.ruleCurve[c] = REF.ruleWindow(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'ref', 'rule', c + '.json'), 'utf8')).data, now - 2 * 864e5, now + 864e5); } catch (e) { /* no rule curve: no evacuation label */ }
+    try { out.ruleCurve[c] = REF.ruleWindow(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'ref', 'rule', c + '.json'), 'utf8')).data, now - 2 * 864e5, now + 864e5); } catch (e) { /* no rule curve: no fallback target */ }
   });
   return { inputs: out, errors };
 }
 
-module.exports = { DAMS, TOL, SPAN_H, STALE_MIN, grid, median3, rebounds, stepTest, scan, events, message, floodFn, evaluate, gather, dayNight };
+module.exports = { DAMS, TOL, SPAN_H, STALE_MIN, grid, median3, rebounds, stepTest, scan, events, message, periodFn, evaluate, gather, dayNight };

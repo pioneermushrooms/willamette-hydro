@@ -3928,13 +3928,23 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const a = run(step, step, seeded), m = a.msgs[0] || {};
   const stale = run({ t: step.t.filter((t) => t < now - HR), v: step.v.slice(0, step.t.filter((t) => t < now - HR).length) }, step, seeded);
   const storm = run(series((x) => (x < now - 4 * HR ? 1300 : 1700)), series((x) => (x < now - 4 * HR ? 1300 : 1700)), seeded, { inflow: { CGR: series(() => 2000) } });
-  check(run(step, step, {}).msgs.length === 0 && a.msgs.length === 1 && m.key === 'ramp:CGR' && m.title === 'Cougar · ramp limit' && m.message === 'Up 400 cfs/hr in daytime (limit 200)\n400 → 800 cfs\n8:00–9:00 AM' &&
+  check(run(step, step, {}).msgs.length === 0 && a.msgs.length === 1 && m.key === 'ramp:CGR' && m.title === 'Cougar · ramp limit' && m.message === 'Up 400 cfs/hr in daytime (limit 200)\n400 → 800 cfs\n8:00–9:00 AM · low-flow period (unsure)' &&
     run(step, step, a.state).msgs.length === 0 && run(step, null, seeded).msgs.length === 0 && run(step, series(() => 400), seeded).msgs.length === 0 &&
     run(dip, dip, seeded).msgs.length === 0 && run(slow, slow, seeded).msgs.length === 0 && stale.msgs.length === 0 && storm.msgs.length === 0,
-    'ramp alert: a held step past the limit, confirmed by the USGS gage, sends one message (Dam · ramp limit / rate vs limit / from → to / time span); first run records only; not again for the same event; nothing without USGS confirmation, for a dip that comes back within 2 h, a ramp within the limit, stale USACE data or a storm release');
+    'ramp alert: a held step past the limit, confirmed by the USGS gage, sends one message (Dam · ramp limit / rate vs limit / from → to / time span); first run records only; not again for the same event; nothing without USGS confirmation, for a dip that comes back within 2 h, a ramp within the limit, stale USACE data or a high-flow release');
+  // ramps.period(): inflow (6-h mean) over the threshold, or (1 Nov – 30 Apr) the pool > 1 ft over the target, is the high period: no alert
+  const withIn = run(step, step, seeded, { inflow: { CGR: series(() => 600) } }), mIn = (withIn.msgs[0] || {}).message || '';
+  const hiIn = run(step, step, seeded, { inflow: { CGR: series(() => 1500) } });
+  const wNow = Date.UTC(2026, 0, 15, 20), wser = (f) => { const t = [], v = []; for (let x = wNow - 28 * HR; x <= wNow; x += 900e3) { t.push(x); v.push(f(x)); } return { t, v }; };
+  const wstep = wser((x) => (x < wNow - 4 * HR ? 400 : 800)), wrun = (pool) => AR.evaluate({ release: { CGR: wstep }, rampGauge: { CGR: { q: wstep, h: null } }, inflow: { CGR: wser(() => 500) }, elev: { CGR: wser(() => pool) }, target: { CGR: 1550 }, ruleCurve: {} }, seeded, wNow, eff, nm, link);
+  const pe = AR.periodFn('CGR', { from: now - 2 * HR, n: 9, Qc: new Array(9).fill(900) }, new Array(9).fill(500), { t: [now - HR], v: [1600] }, 1550)(now);
+  check(withIn.msgs.length === 1 && /low-flow period$/.test(mIn) && withIn.state['ramp:CGR'].period === 'low' && hiIn.msgs.length === 0 &&
+    wrun(1550.5).msgs.length === 1 && wrun(1552).msgs.length === 0 && pe.period === 'low' && !pe.unsure &&
+    AR.periodFn('CGR', { from: now - 2 * HR, n: 9, Qc: new Array(9).fill(1300) }, null, null, null)(now).period === 'high',
+    'ramp alert uses ramps.period(): alerts only in the low-flow period (high when the release or 6-h inflow reaches the threshold, or Nov–Apr the pool is > 1 ft over the target); the message and state say the period, "(unsure)" with inputs missing');
   const msg = AR.message('Dam X', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.25, lim: 0.1, night: 'night', from: 1000, to: 700, t: Date.UTC(2025, 11, 7, 3, 15) } });
-  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM' &&
-    AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM',
+  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM · low-flow period' &&
+    AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM · low-flow period',
     'ramp alert message: ft/hr at night with its limit, and a 24-h cap');
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), cfg = AL.normalize(raw).cfg, c2 = AC.normalize(raw);
   const muted = AL.normalize({ projects: { HCR: { release: { on: false }, gage: { on: false } } }, defaults: { gage: { on: false } } }).cfg;
