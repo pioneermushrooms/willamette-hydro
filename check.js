@@ -1106,6 +1106,7 @@ check(!/illustrative/i.test(html), 'no "illustrative" wording left in page');
 });
 check(html.indexOf('js/teacup-core.js') > html.indexOf('js/cwms-levels.js') && html.indexOf('js/teacup-core.js') < html.indexOf('js/app.js'), 'script order: teacup-core after levels, before app');
 check(!/biological-opinion-upper-willamette-valley/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')), 'docs: 404 BiOp URL not linked');
+check(/'docs\/reports\/willamette-ramping-limits\.pdf'/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8')) && fs.existsSync(path.join(__dirname, 'docs', 'reports', 'willamette-ramping-limits.pdf')) && fs.existsSync(path.join(__dirname, 'docs', 'reports', 'willamette-ramping-limits.html')), 'docs: the printable ramping-limits sheet (PDF, with its HTML source) is linked from the Docs page');
 check((fs.readFileSync(path.join(__dirname, 'js', 'views', 'docs.js'), 'utf8').match(/target="_blank" rel="noopener"/g) || []).length >= 1, 'docs: external links open in new tab with rel=noopener');
 check(/Published targets, not a statement of current operations\./.test(fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8')), 'levels and targets carry the published-target disclaimer');
 {

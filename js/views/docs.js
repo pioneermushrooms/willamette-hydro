@@ -37,6 +37,13 @@
       ]
     },
     {
+      id: 'ops', title: 'Operating references (this site)',
+      links: [
+        ['Ramping limits: printable one-page table (PDF)', 'docs/reports/willamette-ramping-limits.pdf',
+          'Up and down ramp limits by dam (Middle Fork, Coast Fork / Row, McKenzie, Long Tom), high / low flow, day / night and daily caps, with the source table for each: 2026 WFOP, NMFS 2024 BiOp, WVS SEIS 2025. Planning aid; confirm against the official documents.']
+      ]
+    },
+    {
       id: 'court', title: 'Court & consultation',
       links: [
         ['Willamette injunction (USACE Portland District)', INJ,
