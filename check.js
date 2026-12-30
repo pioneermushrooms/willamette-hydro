@@ -4949,8 +4949,9 @@ console.log('glance fixture');
   const P = { t0, out: [400, 400, 800, 800, 800], in: [500, 500, 500, 500, 500], elev: null };
   const ev = RAu.events(RAu.audit('CGR', P, null, null));
   check(sp[2] === null && sp[1] === 500 && ev.length === 1 && ev[0].dir === 'up' && ev[0].unit === 'cfs/hr' && ev[0].maxRate === 400 && ev[0].lim === 200 && ev[0].flood === false && ev[0].hours === 1 &&
-    RAu.events(RAu.audit('CGR', Object.assign({}, P, { out: [400, 400, 610, 820, 1030] }), null, null)).length === 0,
-    'ramp audit: one-hour spikes dropped; a release step beyond the cfs/hr limit is one event (limit × 1.1 + 10 cfs tolerance; 210 cfs/hr steps pass)');
+    RAu.events(RAu.audit('CGR', Object.assign({}, P, { out: [400, 400, 610, 820, 1030] }), null, null)).length === 0 &&
+    RAu.csvField('day (night rate, 1 Jan – 31 Mar)') === '"day (night rate, 1 Jan – 31 Mar)"' && RAu.csvField('a "b"') === '"a ""b"""' && RAu.csvField('night') === 'night' && RAu.csvField(null) === '',
+    'ramp audit: CSV fields with commas or quotes are quoted; one-hour spikes dropped; a release step beyond the cfs/hr limit is one event (limit × 1.1 + 10 cfs tolerance; 210 cfs/hr steps pass)');
 }
 
 // ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----

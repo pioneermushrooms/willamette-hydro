@@ -31,6 +31,8 @@ const HOUR = 3600e3, ROOT = path.join(__dirname, '..');
 const argv = process.argv.slice(2), ci = argv.indexOf('--codes');
 const CODES = ci >= 0 ? argv[ci + 1].split(',') : ['HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'];
 const STORE = { DEX: 'LOP' };   // the storage pool behind a re-regulating dam (flood-evacuation label)
+// RFC 4180: quote a field holding a comma, quote or line break; double inner quotes
+function csvField(v) { const t = v == null ? '' : String(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
 const TOL = { frac: 1.10, cfsAbs: 10, ft: 0.02, dayFt: 0.05, dayFrac: 0.55, moveFrac: 0.05, moveCfs: 20 };
 
 const pt = (t) => new Date(t - 8 * HOUR).toISOString().slice(0, 16).replace('T', ' ');
@@ -146,7 +148,7 @@ function main() {
   const r1 = (v, d) => (v == null ? '' : (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toString());
   const head = 'dam,test,direction,start_pt,end_pt,hours,from_cfs,to_cfs,worst_pt,worst_rate,limit,unit,ratio,day_night,regime,flood_risk,rule';
   const rows = all.map((e) => [e.code, e.test, e.dir, pt(e.start), pt(e.end), e.hours, Math.round(e.from), Math.round(e.to), pt(e.worstT), r1(e.maxRate, e.unit.indexOf('ft') === 0 ? 2 : 0), r1(e.lim, e.unit.indexOf('ft') === 0 ? 2 : 0), e.unit, r1(e.maxRate / e.lim, 2),
-    e.night == null ? '' : e.night, e.regime, e.flood || 'no', '"' + e.rule.replace(/"/g, "'") + '"'].join(','));
+    e.night == null ? '' : e.night, e.regime, e.flood || 'no', e.rule].map(csvField).join(','));
   const dir = path.join(ROOT, 'data', 'analysis'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'ramp-violations-2026.csv'), head + '\n' + rows.join('\n') + '\n');
   CODES.forEach((c) => {
@@ -157,4 +159,4 @@ function main() {
   });
 }
 if (require.main === module) main();
-module.exports = { despike, audit, events, gageOn, ruleAtT, TOL };
+module.exports = { csvField, despike, audit, events, gageOn, ruleAtT, TOL };
