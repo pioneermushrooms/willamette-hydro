@@ -3914,9 +3914,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     run(step, step, a.state).msgs.length === 0 && run(step, null, seeded).msgs.length === 0 && run(step, series(() => 400), seeded).msgs.length === 0 &&
     run(dip, dip, seeded).msgs.length === 0 && run(slow, slow, seeded).msgs.length === 0 && stale.msgs.length === 0 && storm.msgs.length === 0,
     'ramp alert: a held step past the limit, confirmed by the USGS gage, sends one message (Dam · ramp limit / rate vs limit / from → to / time span); first run records only; not again for the same event; nothing without USGS confirmation, for a dip that comes back within 2 h, a ramp within the limit, stale USACE data or a storm release');
-  const msg = AR.message('Hills Creek', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.37, lim: 0.1, night: 'night', from: 877, to: 529, t: Date.UTC(2025, 11, 7, 3, 15) } });
-  check(msg.message === 'Down 0.37 ft/hr at night (limit 0.1)\n877 → 529 cfs\n6:15–7:15 PM' &&
-    AR.message('Dorena', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 65.2, lim: 50, from: 348, to: 121, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 65 % in 24 h (limit 50 %)\n348 → 121 cfs\nOver the 24 h to 2:00 PM',
+  const msg = AR.message('Dam X', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.25, lim: 0.1, night: 'night', from: 1000, to: 700, t: Date.UTC(2025, 11, 7, 3, 15) } });
+  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM' &&
+    AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM',
     'ramp alert message: ft/hr at night with its limit, and a 24-h cap');
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), cfg = AL.normalize(raw).cfg, c2 = AC.normalize(raw);
   const muted = AL.normalize({ projects: { HCR: { release: { on: false }, gage: { on: false } } }, defaults: { gage: { on: false } } }).cfg;
@@ -3932,8 +3932,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const B = require('./scripts/alerts-ramp-backtest.js'), w = { test: 'hourly', dir: 'down', unit: 'ft/hr' };
   const evs = [Object.assign({ code: 'HCR', start: 0, end: 2 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 2.5 * HR, end: 3 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 9 * HR, end: 9 * HR, worst: null, flood: false }, w), Object.assign({ code: 'HCR', start: 20 * HR, end: 20 * HR, worst: {}, flood: 'storm' }, w), Object.assign({ code: 'HCR', start: 30 * HR, end: 30 * HR, worst: {}, flood: false }, w)];
   const BR = require('./scripts/brief.js'), bcfg = AL.normalize({ brief: { sections: ['alerts'] } }).cfg;
-  const bm = BR.build({ state: { 'ramp:HCR': { at: now - HR, last: 'Down 0.37 ft/hr at night (limit 0.1) · 877 → 529 cfs', seen: {} } } }, bcfg, now, {}, { eff: AL.eff });
-  check(/HCR ramp limit \(down 0\.37 ft\/hr at night\)/.test(bm.message), 'morning brief lists a ramp-limit alert of the last 24 h');
+  const bm = BR.build({ state: { 'ramp:HCR': { at: now - HR, last: 'Down 0.25 ft/hr at night (limit 0.1) · 1,000 → 700 cfs', seen: {} } } }, bcfg, now, {}, { eff: AL.eff });
+  check(/HCR ramp limit \(down 0\.25 ft\/hr at night\)/.test(bm.message), 'morning brief lists a ramp-limit alert of the last 24 h');
   check(B.alerts(evs).length === 2, 'ramp alert backtest: once per event (a follow-on within 1 h joins it); unconfirmed and flood-labelled events not sent');
 }
 

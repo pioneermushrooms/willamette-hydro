@@ -140,7 +140,7 @@ function events(hits) {
   return ev;
 }
 
-// "Hills Creek · ramp limit" / "Down 0.37 ft/hr at night (limit 0.1)" / "877 → 529 cfs" / "6:15–7:15 PM". Pure.
+// "Dam · ramp limit" / "Down 0.25 ft/hr at night (limit 0.1)" / "1,000 → 700 cfs" / "6:15–7:15 PM". Pure.
 function message(name, e) {
   const w = e.worst, f2 = (v) => (Math.round(v * 100) / 100).toString(), t12 = (t, ap) => F.pac(t, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(ap ? /$/ : /\s?[AP]M$/, '');
   const span = (a, b) => { const am = F.pac(a, { hour: 'numeric', hour12: true }).slice(-2), bm = F.pac(b, { hour: 'numeric', hour12: true }).slice(-2); return t12(a, am !== bm) + '–' + t12(b, true); };
