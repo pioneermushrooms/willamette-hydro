@@ -3931,6 +3931,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'ramp alert wiring: setup-page column with backtest rate; held while the USACE feed is down; gauges gathered live');
   const B = require('./scripts/alerts-ramp-backtest.js'), w = { test: 'hourly', dir: 'down', unit: 'ft/hr' };
   const evs = [Object.assign({ code: 'HCR', start: 0, end: 2 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 2.5 * HR, end: 3 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 9 * HR, end: 9 * HR, worst: null, flood: false }, w), Object.assign({ code: 'HCR', start: 20 * HR, end: 20 * HR, worst: {}, flood: 'storm' }, w), Object.assign({ code: 'HCR', start: 30 * HR, end: 30 * HR, worst: {}, flood: false }, w)];
+  const BR = require('./scripts/brief.js'), bcfg = AL.normalize({ brief: { sections: ['alerts'] } }).cfg;
+  const bm = BR.build({ state: { 'ramp:HCR': { at: now - HR, last: 'Down 0.37 ft/hr at night (limit 0.1) · 877 → 529 cfs', seen: {} } } }, bcfg, now, {}, { eff: AL.eff });
+  check(/HCR ramp limit \(down 0\.37 ft\/hr at night\)/.test(bm.message), 'morning brief lists a ramp-limit alert of the last 24 h');
   check(B.alerts(evs).length === 2, 'ramp alert backtest: once per event (a follow-on within 1 h joins it); unconfirmed and flood-labelled events not sent');
 }
 

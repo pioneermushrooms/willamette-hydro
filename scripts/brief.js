@@ -131,6 +131,7 @@ function build(d, cfg, now, names, A) {
       else if (type === 'gage' && ((x.inflow && x.inflow.active) || (x.release && x.release.active) || x.flat)) act.push(id + ' gage suspect');
       else if (type === 'gap' && x.codes && x.codes.length) act.push('No inflow: ' + (x.codes.length >= 3 ? x.codes.length + ' dams' : x.codes.join(', ')));
       else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + ' → ' + fmt(x.to));
+      else if (type === 'ramp' && x.at > now - DAY) act.push(id + ' ramp limit' + (x.last ? ' (' + x.last.split(' (')[0].toLowerCase() + ')' : ''));
       else if (type === 'poolfc' && x.active) act.push(id + ' pool fcst ' + x.dir + ' tgt');
       else if (type === 'mainstemFc' && x.active) act.push((id === 'salem' ? 'Salem' : 'Albany') + ' fcst below min');
     });
