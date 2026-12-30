@@ -3777,6 +3777,24 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'inflow smoothing: the year evaluation backs the choices (BCL noise ' + P.BCL.methods.current.noise + ' → ' + P.BCL.methods.median12.noise + ' cfs/h; DOR daily MAE ' + P.DOR.methods.current.mae + ' → ' + P.DOR.methods.mb6.mae + ' cfs; FRN negatives persist under every method)');
 }
 
+// ---- Morning brief as a file for MCP (scripts/brief.js record / save -> data/brief/latest.json + archive) ----
+{
+  const BR = require('./scripts/brief.js'), AL = require('./scripts/alerts.js'), os = require('os'), now = Date.UTC(2026, 11, 30, 14, 5);
+  const cfg = AL.normalize({ brief: { sections: ['releases', 'crests', 'alerts'] } }).cfg;
+  const m = BR.build({ out: {}, crests: [], state: { 'release:HCR': { at: now - 3600e3, from: 800, to: 500 } } }, cfg, now, {}, { eff: AL.eff });
+  const rec = BR.record(m, now), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brief-'));
+  fs.mkdirSync(path.join(dir, 'archive')); fs.writeFileSync(path.join(dir, 'archive', '2026-10-01.json'), '{}'); fs.writeFileSync(path.join(dir, 'archive', '2026-12-20.json'), '{}');
+  BR.save(dir, rec, now, 30);
+  const arc = fs.readdirSync(path.join(dir, 'archive')).sort(), back = JSON.parse(fs.readFileSync(path.join(dir, 'latest.json'), 'utf8'));
+  const flat = rec.items.reduce((a, it) => a.concat([it.head], it.lines), []);
+  check(rec.generatedAt === '2026-12-30T14:05:00.000Z' && rec.day === '2026-12-30' && rec.text === m.message && flat.join('\n') === m.message &&
+    rec.items.map((i) => i.section).join() === 'releases,crests,alerts' && rec.items[2].lines[0] === 'HCR release 800 → 500' && back.text === m.message &&
+    arc.join() === '2026-12-20.json,2026-12-30.json' && /data\/brief/.test(fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'alerts.yml'), 'utf8')) &&
+    /B\.save\(path\.join\(ROOT, 'data', 'brief'\)/.test(fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8')),
+    'morning brief file: { generatedAt, day, title, text, items[{ section, head, lines }], link }; items rebuild the text; latest.json + a daily archive copy, 30 days kept; written by the alerts run and committed');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // ---- Forecast alerts (scripts/alerts-forecast.js): pool forecast passing its target, NWS mainstem below minimum ----
 {
   const AF = require('./scripts/alerts-forecast.js'), AL = require('./scripts/alerts.js'), HR = 3600e3, t0 = Date.UTC(2026, 11, 10, 16);
@@ -3897,6 +3915,44 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(/'compare', 'weather', 'forecasts', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
     /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /atmospheric river \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
+}
+
+// ---- Ramp-limit alert (scripts/alerts-ramp.js; alerts.js; alerts-config.js; setup page; scripts/alerts-ramp-backtest.js) ----
+{
+  const AR = require('./scripts/alerts-ramp.js'), AL = require('./scripts/alerts.js'), AC = require('./js/alerts-config.js'), HR = 3600e3;
+  const now = Date.UTC(2026, 6, 1, 20);   // July: Cougar below its threshold, up limit 200 cfs/hr
+  const series = (f) => { const t = [], v = []; for (let x = now - 28 * HR; x <= now; x += 900e3) { t.push(x); v.push(f(x)); } return { t, v }; };
+  const step = series((x) => (x < now - 4 * HR ? 400 : 800)), dip = series((x) => (x >= now - 4 * HR && x < now - 3 * HR ? 800 : 400)), slow = series((x) => Math.min(800, 400 + Math.max(0, x - (now - 6 * HR)) / HR * 200));
+  const eff = (t, c) => ({ on: c === 'CGR' }), nm = () => 'Cougar', link = () => 'x', seeded = { 'ramp:CGR': { seen: {} } };
+  const run = (rel, q, st, extra) => AR.evaluate(Object.assign({ release: { CGR: rel }, rampGauge: { CGR: { q, h: null } }, inflow: {}, elev: {}, ruleCurve: {} }, extra || {}), st, now, eff, nm, link);
+  const a = run(step, step, seeded), m = a.msgs[0] || {};
+  const stale = run({ t: step.t.filter((t) => t < now - HR), v: step.v.slice(0, step.t.filter((t) => t < now - HR).length) }, step, seeded);
+  const storm = run(series((x) => (x < now - 4 * HR ? 1300 : 1700)), series((x) => (x < now - 4 * HR ? 1300 : 1700)), seeded, { inflow: { CGR: series(() => 2000) } });
+  check(run(step, step, {}).msgs.length === 0 && a.msgs.length === 1 && m.key === 'ramp:CGR' && m.title === 'Cougar · ramp limit' && m.message === 'Up 400 cfs/hr in daytime (limit 200)\n400 → 800 cfs\n8:00–9:00 AM' &&
+    run(step, step, a.state).msgs.length === 0 && run(step, null, seeded).msgs.length === 0 && run(step, series(() => 400), seeded).msgs.length === 0 &&
+    run(dip, dip, seeded).msgs.length === 0 && run(slow, slow, seeded).msgs.length === 0 && stale.msgs.length === 0 && storm.msgs.length === 0,
+    'ramp alert: a held step past the limit, confirmed by the USGS gage, sends one message (Dam · ramp limit / rate vs limit / from → to / time span); first run records only; not again for the same event; nothing without USGS confirmation, for a dip that comes back within 2 h, a ramp within the limit, stale USACE data or a storm release');
+  const msg = AR.message('Dam X', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.25, lim: 0.1, night: 'night', from: 1000, to: 700, t: Date.UTC(2025, 11, 7, 3, 15) } });
+  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM' &&
+    AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM',
+    'ramp alert message: ft/hr at night with its limit, and a 24-h cap');
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), cfg = AL.normalize(raw).cfg, c2 = AC.normalize(raw);
+  const muted = AL.normalize({ projects: { HCR: { release: { on: false }, gage: { on: false } } }, defaults: { gage: { on: false } } }).cfg;
+  const codes = ['HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN', 'LOP', 'GPR', 'DET', 'BCL', 'FOS'];
+  check(AL.PTYPES.indexOf('ramp') >= 0 && AC.PROJECT_TYPES.indexOf('ramp') >= 0 && AL.DEFAULTS.defaults.ramp.on === true &&
+    codes.every((c) => AL.eff(cfg, 'ramp', c).on === (AR.DAMS.indexOf(c) >= 0) && AC.effective(c2, 'project', c, 'ramp').on === AL.eff(cfg, 'ramp', c).on) &&
+    AR.DAMS.join() === AC.RAMP_DAMS.join() && AL.eff(muted, 'ramp', 'HCR').on === false && AL.eff(muted, 'netFlip', 'HCR').on === false && AL.eff(muted, 'ramp', 'CGR').on === true &&
+    AL.eff(AL.normalize({ projects: { FOS: { ramp: { on: true } } } }).cfg, 'ramp', 'FOS').on === false,
+    'ramp alert settings: on by default at the 8 ramp dams, off at LOP and the Santiam; a muted dam stays muted (netFlip too); setup-page model and alerts.js agree');
+  const view = fs.readFileSync(path.join(__dirname, 'js', 'views', 'alerts.js'), 'utf8'), AJ = fs.readFileSync(path.join(__dirname, 'scripts', 'alerts.js'), 'utf8');
+  check(/ramp: \['on'\]/.test(view) && !/ramp-backtest/.test(view) && /Ramp limit/.test(view) && /\^ramp:/.test(AJ) && /alerts-ramp\.js'\)\.gather/.test(AJ),
+    'ramp alert wiring: setup-page column (on only; the backtest stays private); held while the USACE feed is down; gauges gathered live');
+  const B = require('./scripts/alerts-ramp-backtest.js'), w = { test: 'hourly', dir: 'down', unit: 'ft/hr' };
+  const evs = [Object.assign({ code: 'HCR', start: 0, end: 2 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 2.5 * HR, end: 3 * HR, worst: {}, flood: false }, w), Object.assign({ code: 'HCR', start: 9 * HR, end: 9 * HR, worst: null, flood: false }, w), Object.assign({ code: 'HCR', start: 20 * HR, end: 20 * HR, worst: {}, flood: 'storm' }, w), Object.assign({ code: 'HCR', start: 30 * HR, end: 30 * HR, worst: {}, flood: false }, w)];
+  const BR = require('./scripts/brief.js'), bcfg = AL.normalize({ brief: { sections: ['alerts'] } }).cfg;
+  const bm = BR.build({ state: { 'ramp:HCR': { at: now - HR, last: 'Down 0.25 ft/hr at night (limit 0.1) · 1,000 → 700 cfs', seen: {} } } }, bcfg, now, {}, { eff: AL.eff });
+  check(/HCR ramp limit \(down 0\.25 ft\/hr at night\)/.test(bm.message), 'morning brief lists a ramp-limit alert of the last 24 h');
+  check(B.alerts(evs).length === 2, 'ramp alert backtest: once per event (a follow-on within 1 h joins it); unconfirmed and flood-labelled events not sent');
 }
 
 // ---- Alert settings: forecast updates during an active alert (rain riseIn / riseFrac / downgrade, flood riseFt) ----
@@ -5203,6 +5259,33 @@ console.log('power bi demo');
     /F\.getGz\('data\/fcst-log\/ar\/' \+ mo \+ '\.jsonl\.gz'\)\.then\(null, function \(\) \{ return \[\]; \}\)/.test(wx) && /'<path class="wx-arrun" d="'/.test(wx) &&
     /arPast \? '<tspan class="wx-arrl"> · outline: ' \+ esc\(rk\.name\) \+ ' forecast<\/tspan>' : '<tspan class="wx-arna"> · past AR not archived yet/.test(wx),
     'rain card: a picked earlier forecast draws that model cycle\'s AR proxy (data/fcst-log/ar, this basin) as an amber outline over today\'s; "past AR not archived yet" only for cycles the archive lacks');
+}
+
+// ---- Dock calculator: Auto ramp sets the target (Desired flow) to one step from Current flow ----
+{
+  const asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), ar = asrc.slice(asrc.indexOf('  function autoRamp() {'), asrc.indexOf('  // "RO 2.10 ft ×2"'));
+  check(!/data-c="q"\]'\)\.value = /.test(ar) && /p\.querySelector\('\[data-c="qd"\]'\)\.value = rampStep\(get\('q'\), '', r\.cfs, dir\);/.test(ar) && /calcNow\(\);/.test(ar) && !/st\.rampQ|st\.rampN/.test(asrc) && !/ · next <b>/.test(asrc),
+    'dock calculator: Auto ramp sets Desired flow to Current flow ∓ one allowed ramp step (always from Current flow, not stacked), so the gate result is for that step; Current flow stays as entered');
+}
+
+// ---- High / low flow period (js/ramps.js period()) and the dock calculator's period tag ----
+{
+  const RA = require('./js/ramps.js'), A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const jan = Date.UTC(2027, 0, 15, 20), jul = Date.UTC(2026, 6, 15, 20), oct31 = Date.UTC(2026, 10, 1, 6, 59), nov1 = Date.UTC(2026, 10, 1, 8, 1), apr30 = Date.UTC(2027, 4, 1, 6, 59), may1 = Date.UTC(2027, 4, 1, 8, 1);
+  const P = (code, i) => RA.period(code, i), base = { release: 800, inflow6h: 900, pool: 700, target: 700 };
+  const rel = P('DEX', Object.assign({}, base, { release: 3000, t: jul })), inf = P('DEX', Object.assign({}, base, { inflow6h: 3200, t: jul })), pool = P('DEX', Object.assign({}, base, { pool: 703.1, t: jan }));
+  const edge = (t) => P('HCR', { release: 500, inflow6h: 500, pool: 1450, target: 1448, t: t }).period;
+  check(RA.RULES.HCR.threshold === 2000 && rel.period === 'high' && rel.why === 'release' && inf.why === 'inflow' && Math.abs(inf.over - 3200) < 1e-9 && pool.why === 'pool' && Math.abs(pool.over - 3.1) < 1e-9 &&
+    P('DEX', Object.assign({}, base, { pool: 703.1, t: jul })).period === 'low' && P('DEX', Object.assign({}, base, { pool: 701, t: jan })).period === 'low' &&
+    edge(oct31) === 'low' && edge(nov1) === 'high' && edge(apr30) === 'high' && edge(may1) === 'low' &&
+    P('DEX', { release: 800, inflow6h: null, pool: 700, target: 700, t: jan }).unsure === true && P('DEX', { release: 800, inflow6h: null, pool: null, target: null, t: jan }).unsure === true &&
+    P('DEX', { release: null, inflow6h: 3500, pool: null, target: null, t: jan }).unsure === false && P('DEX', Object.assign({}, base, { t: jul })).unsure === false && P('DEX', { release: 800, inflow6h: 900, pool: null, target: null, t: jul }).unsure === false &&
+    P('LOP', base) === null && RA.POOL_OF.DEX === 'LOP' &&
+    RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).regime === 'high' && RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).cfs === 500 && RA.limit('DEX', 3500, 'down', jul, null, { period: 'low' }).regime === 'low' && RA.limit('DEX', 3500, 'down', jul, null).regime === 'high' &&
+    A.periodText(rel, null) === 'High-flow period · release 3,000 ≥ 3,000' && A.periodText(inf, null) === 'High-flow period · inflow 3,200 ≥ 3,000' && A.periodText(pool, null, 'Lookout Point') === 'High-flow period · Lookout Point pool +3.1 ft over target' &&
+    A.periodText(P('DEX', Object.assign({}, base, { t: jul })), null) === 'Low-flow period' && A.periodText(P('DEX', { release: 800, inflow6h: null, pool: 700, target: 700, t: jan }), null) === 'Low-flow period ?' && A.periodText(rel, 'low') === 'Low-flow period · set by hand' &&
+    /pc = byC\(RA\.POOL_OF\[code\] \|\| code\)/.test(asrc) && /rampNowFor\(RA, code, q, rampDir\(q, qd\), Date\.now\(\), sm \|\| null, per\)/.test(asrc) && /Working interpretation; WFOP \/ SEIS don\\'t define it exactly/.test(asrc) && /data-c="flip"/.test(asrc),
+    'ramp period: high if release or 6-h inflow ≥ the threshold (Hills Creek 2,000), or 1 Nov – 30 Apr with the pool > governing target + 1 ft (Dexter: Lookout Point); else low, unsure when inputs are missing; ramps.limit / profile follow it (high-flow bands below the threshold too); the calculator tags it above the ramp line with ⇄ to flip');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

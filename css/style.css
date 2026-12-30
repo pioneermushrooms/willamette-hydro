@@ -3274,3 +3274,9 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 /* Rain card: an earlier forecast's AR as an amber outline over today's */
 .wx-arrun { fill: none; stroke: var(--amber); stroke-width: 1.2; opacity: 0.9; }
 .wx-arrl { fill: var(--amber); }
+.as-calc .as-auto[disabled] { opacity: 0.4; cursor: default; }
+/* Calculator: the high / low flow period above the ramp line, ⇄ to flip it by hand */
+.as-per { padding: 5px 0 0; font: 11px var(--mono); color: #8fc9c5; letter-spacing: 0.02em; }
+.as-per[hidden] { display: none; }
+.as-calc .as-flip { min-height: 0; height: 18px; padding: 0 5px; border: 0; background: none; color: #7f9aa0; font: 600 12px var(--mono); cursor: pointer; }
+.as-calc .as-flip:hover, .as-calc .as-flip:focus-visible { color: var(--cyan); outline: none; }

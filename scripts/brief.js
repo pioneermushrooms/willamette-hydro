@@ -68,7 +68,9 @@ function meanIn(s, a, b) {
  */
 function build(d, cfg, now, names, A) {
   // Phone layout (scripts/ntfy-format.js): a short header per section, then one item per line.
-  const b = cfg.brief, lines = [], has = (s) => b.sections.indexOf(s) >= 0;
+  const b = cfg.brief, lines = [], items = [], has = (s) => b.sections.indexOf(s) >= 0;
+  // items[]: the same content, structured (data/brief/latest.json, MCP get_morning_brief): { section, head, lines[] }.
+  const put = (section, head, rest) => { lines.push(head, ...(rest || [])); items.push({ section, head, lines: (rest || []).slice() }); };
   if (has('releases')) {
     const ch = [], since = now - 12 * HOUR;
     ALL_DAMS.forEach((c) => {
@@ -80,7 +82,7 @@ function build(d, cfg, now, names, A) {
       if (dd >= e.cfs && dd >= e.pct * Math.abs(a)) ch.push(c + (e.meanHours > 1 ? ' mean ' : ' ') + fmt(a) + ' → ' + fmt(z) + ' cfs');
     });
     const anyOut = ALL_DAMS.some((c) => d.out && d.out[c] && d.out[c].t && d.out[c].t.length);
-    if (ch.length) lines.push('Releases overnight', ...ch); else lines.push(anyOut ? 'Releases: no big changes' : 'Releases: no USACE data');   // feed down: say so, not "no changes"
+    if (ch.length) put('releases', 'Releases overnight', ch); else put('releases', anyOut ? 'Releases: no big changes' : 'Releases: no USACE data');   // feed down: say so, not "no changes"
   }
   if (has('pools')) {
     const off = [];
@@ -92,7 +94,7 @@ function build(d, cfg, now, names, A) {
         off.push(c + ' ' + (dv != null ? sgn(dv) + ' ft vs tgt' : p.toFixed(1) + ' ft') + (rate != null ? ', ' + sgn(rate) + ' ft/d' : ''));
       }
     });
-    if (off.length) lines.push('Pools', ...off);
+    if (off.length) put('pools', 'Pools', off);
   }
   if (has('rain')) {
     const parts = Object.keys(cfg.rain.basins).map((bn) => {
@@ -102,21 +104,21 @@ function build(d, cfg, now, names, A) {
       const ch = d.rainChange && d.rainChange[bn] && d.rainChange[bn].h24, dd = ch && ch.dDay != null && Math.abs(ch.dDay) >= 0.1 ? ' · fcst ' + (ch.dDay > 0 ? '+' : '−') + Math.abs(ch.dDay).toFixed(1) : '';
       return w ? (SHORT_BASIN[bn] || bn) + ' ' + (p / w).toFixed(1) + ' / ' + (n / w).toFixed(1) + dd : null;
     }).filter(Boolean);
-    if (parts.length) lines.push('Rain past / next 24h, in', ...parts);
+    if (parts.length) put('rain', 'Rain past / next 24h, in', parts);
   }
   if (has('crests')) {
     const c = (d.crests || []).filter((x) => x.category && x.category !== 'none');
     // the previous NWS issuance's crest (js/fcstvintage.js) when it differs by ≥ 0.1 ft
     const was = (x) => { const p = d.crestPrev && d.crestPrev[x.id]; return p && p.prevStage != null && Math.abs(x.stage - p.prevStage) >= 0.1 ? ' · was ' + p.prevStage.toFixed(1) : ''; };
     const short = (n) => String(n || '').replace(/^Willamette (River )?at /, '').replace(/ near .*$/, '').replace(/ River/, '');
-    if (c.length) lines.push('Crests ≥ action, 5 days', ...c.map((x) => short(x.name) + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' ' + x.category + was(x)));
-    else lines.push('Crests ≥ action: none');
+    if (c.length) put('crests', 'Crests ≥ action, 5 days', c.map((x) => short(x.name) + ' ' + x.stage.toFixed(1) + ' ' + (x.units || 'ft') + ' ' + pac(x.t, { weekday: 'short' }) + ' ' + x.category + was(x)));
+    else put('crests', 'Crests ≥ action: none');
   }
   if (has('mainstem') && d.mainstem) {
     ['salem', 'albany'].forEach((k) => {
       const x = d.mainstem[k];
       if (!x || x.now == null) return;
-      lines.push((k === 'salem' ? 'Salem ' : 'Albany ') + fmt(x.now) + ' cfs' + (x.min ? (x.now < x.min ? ', BELOW min ' : ' · min ') + fmt(x.min) : ''));
+      put('mainstem', (k === 'salem' ? 'Salem ' : 'Albany ') + fmt(x.now) + ' cfs' + (x.min ? (x.now < x.min ? ', BELOW min ' : ' · min ') + fmt(x.min) : ''));
     });
   }
   if (has('alerts')) {
@@ -131,16 +133,36 @@ function build(d, cfg, now, names, A) {
       else if (type === 'gage' && ((x.inflow && x.inflow.active) || (x.release && x.release.active) || x.flat)) act.push(id + ' gage suspect');
       else if (type === 'gap' && x.codes && x.codes.length) act.push('No inflow: ' + (x.codes.length >= 3 ? x.codes.length + ' dams' : x.codes.join(', ')));
       else if (type === 'release' && x.at > now - DAY) act.push(id + ' release ' + fmt(x.from) + ' → ' + fmt(x.to));
+      else if (type === 'ramp' && x.at > now - DAY) act.push(id + ' ramp limit' + (x.last ? ' (' + x.last.split(' (')[0].toLowerCase() + ')' : ''));
       else if (type === 'poolfc' && x.active) act.push(id + ' pool fcst ' + x.dir + ' tgt');
       else if (type === 'mainstemFc' && x.active) act.push((id === 'salem' ? 'Salem' : 'Albany') + ' fcst below min');
     });
     if (wet.length) act.unshift('Heavy rain ' + wet.join(', '));
-    if (act.length) lines.push('Alerts', ...act);
+    if (act.length) put('alerts', 'Alerts', act);
   }
   return {
     key: 'brief', title: 'Willamette · brief ' + pac(now, { weekday: 'short', month: 'short', day: 'numeric' }), message: lines.join('\n'),
-    click: (cfg.site || '') + '#/compare?s=' + ALL_DAMS.join(',') + '&r=3d', tags: ['sunrise'], priority: 2
+    click: (cfg.site || '') + '#/compare?s=' + ALL_DAMS.join(',') + '&r=3d', tags: ['sunrise'], priority: 2, items
   };
+}
+
+/*
+ * The brief as a file (data/brief/latest.json, one copy a day in data/brief/archive/YYYY-MM-DD.json, 30 days kept),
+ * read by the MCP tool get_morning_brief. Contract: { generatedAt (ISO), day (YYYY-MM-DD Pacific), title, text (the
+ * phone message), items: [{ section, head, lines[] }], link }. Pure.
+ */
+function record(m, now) {
+  return { generatedAt: new Date(now).toISOString(), day: pacDay(now), title: m.title, text: m.message, items: m.items || [], link: m.click };
+}
+// Writes latest.json and the day's archive copy; drops archive copies older than keepDays. Returns the paths written.
+function save(dir, rec, now, keepDays) {
+  const fs = require('fs'), path = require('path'), arc = path.join(dir, 'archive'), body = JSON.stringify(rec, null, 1) + '\n';
+  fs.mkdirSync(arc, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'latest.json'), body);
+  fs.writeFileSync(path.join(arc, rec.day + '.json'), body);
+  const cut = pacDay(now - (keepDays || 30) * DAY);
+  fs.readdirSync(arc).forEach((f) => { const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(f); if (m && m[1] < cut) fs.unlinkSync(path.join(arc, f)); });
+  return [path.join(dir, 'latest.json'), path.join(arc, rec.day + '.json')];
 }
 
 // Live data for the brief (only fetched when it is due). Never rejects; failures in errors.
@@ -168,4 +190,4 @@ async function gather(H, cfg, now, state, inputs) {
   return { d, errors };
 }
 
-module.exports = { SECTIONS, BRIEF_DEFAULTS, ALL_DAMS, normalizeBrief, due, build, gather, pacDay };
+module.exports = { SECTIONS, BRIEF_DEFAULTS, ALL_DAMS, normalizeBrief, due, build, gather, pacDay, record, save };

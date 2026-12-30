@@ -30,6 +30,9 @@
  *            least the release alert's (24 h at the peaking plants).
  *   surge    inflow jumps above its recent baseline; gage: impossible readings (negative where positive, stuck) and
  *            missing data. Once per event (scripts/alerts-sudden.js).
+ *   ramp     the release changed faster than the published ramp limit (js/ramps.js), confirmed by the USGS gage below
+ *            the dam and held for 2 h, outside flood-risk periods; once per event (scripts/alerts-ramp.js). On by default
+ *            at HCR DEX FAL COT DOR CGR BLU FRN; a muted dam stays muted.
  *   rain     Open-Meteo basin rain outlook (js/weather.js, area-weighted over the basin's projects) of ≥ in24 inches
  *            in the next 24 h or ≥ in72 in the next 72 h. Once per event: re-armed when both fall below rearmFrac
  *            of their thresholds.
@@ -122,12 +125,14 @@ const SPEC = {
   surge: { on: ['b'], cfs: ['n', 1, 1e6], frac: ['n', 0, 5], quietHours: ['i', 0, 72], rainIn: ['n', 0, 5], steep: ['b'], releaseFilter: ['b'] },
   gage: { on: ['b'], negCfs: ['n', 1, 1e6], flatHours: ['i', 2, 72], gapHours: ['i', 1, 48], gapHoursHourly: ['i', 1, 48] },
   poolfc: { on: ['b'], hours: ['i', 6, 120], confidence: ['c', ['line', 'band']] },
+  ramp: { on: ['b'] },
   mainstemFc: { on: ['b'], days: ['i', 1, 10] },
   rain: { on: ['b'], in24: ['n', 0.01, 50], in72: ['n', 0.01, 100] },
   flood: { on: ['b'], category: ['c', ['action', 'minor', 'moderate', 'major']] }
 };
 const NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools: no netFlip unless set on there
-const PTYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc'];   // per-project alert types
+const PTYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc', 'ramp'];   // per-project alert types
+const AUTO = ['netFlip', 'ramp'];   // on by default but following a dam's mute (every other type off)
 const DEFAULTS = {
   site: 'https://pioneermushrooms.github.io/willamette-hydro/', maxPerRun: 8,
   release: { lookbackHours: 3, quietHours: 3 },
@@ -135,7 +140,7 @@ const DEFAULTS = {
     diverge: { on: false, cfsPerHour: 100, ratio: 2, hours: 3, meanHours: 1, direction: 'fill' },
     netFlip: { on: true, minCfs: 200, pct: 0.1, holdHours: 2, meanHours: 1, quietHours: 6 },
     surge: { on: false, cfs: 500, frac: 0.2, quietHours: 6, rainIn: 0.05, steep: false, releaseFilter: false }, gage: { on: false, negCfs: 100, flatHours: 12, gapHours: 4, gapHoursHourly: 6 },
-    poolfc: { on: false, hours: 36, confidence: 'line' } },
+    poolfc: { on: false, hours: 36, confidence: 'line' }, ramp: { on: true } },
   projects: {},
   rain: { on: true, in24: 1.0, in72: 2.0, rearmFrac: 0.5, riseFrac: 0.5, riseIn: 0.5, downgrade: true, overrides: {},
     basins: { 'Middle Fork Willamette': ['HCR', 'LOP', 'FAL'], 'Coast Fork / Row River': ['COT', 'DOR'], McKenzie: ['CGR', 'BLU'], 'Long Tom': ['FRN'], 'North Santiam': ['DET'], 'South Santiam': ['GPR', 'FOS'] } },
@@ -206,9 +211,14 @@ function eff(cfg, type, code) {
     const pc = cfg.projects[code], own = (pc && pc.netFlip) || {};
     // On by default, but a muted dam (its own settings leave every other type off) stays muted, and the re-regulating
     // pools (NO_FLIP: their net follows the parent's peaking) are skipped, unless set on there.
-    if (e.on && own.on !== true && (NO_FLIP.indexOf(code) >= 0 || (pc && PTYPES.every((t) => t === 'netFlip' || !eff(cfg, t, code).on)))) e.on = false;
+    if (e.on && own.on !== true && (NO_FLIP.indexOf(code) >= 0 || (pc && PTYPES.every((t) => AUTO.indexOf(t) >= 0 || !eff(cfg, t, code).on)))) e.on = false;
     // Never averaged over fewer hours than the release alert (24-h means at the peaking plants).
     if (own.meanHours == null) e.meanHours = Math.max(e.meanHours || 1, eff(cfg, 'release', code).meanHours || 1);
+  }
+  if (type === 'ramp') {
+    // The ramp dams only (scripts/alerts-ramp.js DAMS); on by default there, but a muted dam stays muted.
+    const pc = cfg.projects[code], own = (pc && pc.ramp) || {}, dams = require('./alerts-ramp.js').DAMS;
+    if (dams.indexOf(code) < 0 || (e.on && own.on !== true && pc && PTYPES.every((t) => AUTO.indexOf(t) >= 0 || !eff(cfg, t, code).on))) e.on = false;
   }
   return e;
 }
@@ -323,6 +333,10 @@ function evaluate(inputs, state0, cfg0, now, names, area) {
 
   // Sudden changes: inflow surges and impossible / missing readings (scripts/alerts-sudden.js).
   msgs.push(...require('./alerts-sudden.js').evaluate(inputs || {}, state, now, (t, c) => eff(cfg, t, c), nm, link, hhmm));
+
+  // Ramp-limit exceedances, confirmed and sustained (scripts/alerts-ramp.js).
+  const ramp = require('./alerts-ramp.js').evaluate(inputs || {}, state, now, (t, c) => eff(cfg, t, c), nm, link);
+  msgs.push(...ramp.msgs); Object.assign(state, ramp.state);
 
   Object.keys((inputs && inputs.release) || {}).sort().forEach((code) => {
     const en = eff(cfg, 'net', code), ea = eff(cfg, 'netAccel', code);
@@ -462,7 +476,7 @@ async function gather(H, cfg, now) {
   const S = require('./alerts-sudden.js');
   for (const p of H.projects) {
     const en = eff(cfg, 'net', p.code), ea = eff(cfg, 'netAccel', p.code), ef = eff(cfg, 'netFlip', p.code), ed = eff(cfg, 'diverge', p.code), er = eff(cfg, 'release', p.code), sudden = eff(cfg, 'surge', p.code).on || eff(cfg, 'gage', p.code).on,
-      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, ef.on ? ef.holdHours + (ef.meanHours || 1) : 0, ed.on ? 2 * ed.hours + (ed.meanHours || 1) : 0, sudden ? 27 : 0) + 3;
+      span = Math.max(cfg.release.lookbackHours + 2 * (er.meanHours || 1), en.on ? en.holdHours + (en.meanHours || 1) : 0, ea.on ? ea.hours + (ea.meanHours || 1) : 0, ef.on ? ef.holdHours + (ef.meanHours || 1) : 0, ed.on ? 2 * ed.hours + (ed.meanHours || 1) : 0, sudden ? 27 : 0, eff(cfg, 'ramp', p.code).on ? require('./alerts-ramp.js').SPAN_H : 0) + 3;
     await one('release', p.code, p.series.out, span);
     if (en.on || ea.on || ef.on || ed.on || sudden) { await one('inflow', p.code, p.series.inflow, span); await one('elev', p.code, p.series.elev, 7); }   // elev: the pool line in messages, glance ft/hr (6 h)
   }
@@ -471,6 +485,8 @@ async function gather(H, cfg, now) {
     if (!inputs.inflow[p.code]) await one('inflow', p.code, p.series.inflow, 30);   // 30 h: the last value and its time even when USACE's computation stalls
     if (!inputs.elev[p.code]) await one('elev', p.code, p.series.elev, 7);
   }
+  // Ramp alert: the USGS gages below the dams and the rule curves (scripts/alerts-ramp.js).
+  { const g = await require('./alerts-ramp.js').gather(H, cfg, eff); Object.assign(inputs, g.inputs); errors.push(...g.errors); }
   // The feeding dam's release, for the local inflow below it (scripts/alerts-sudden.js UPSTREAM).
   Object.keys(S.UPSTREAM).forEach((c) => { if (inputs.release[S.UPSTREAM[c]]) inputs.upstream[c] = inputs.release[S.UPSTREAM[c]]; });
   try {
@@ -589,6 +605,8 @@ async function main() {
   const lastUsace = prevG && prevG.dams ? Math.max.apply(null, prevG.dams.map((d) => Date.parse(d.outflowT || '') || 0)) || null : null;
   const fd = cwmsFeed(state['feed:cwms'], cwDown, now, (state['feed:cwms'] && state['feed:cwms'].since) || lastUsace, cfg.site);
   if (fd.state) r.state['feed:cwms'] = fd.state;
+  // Ramp alerts held too (their state kept as it was, so the event is judged again once USACE is back).
+  if (cwDown) { r.msgs = r.msgs.filter((m) => !/^ramp:/.test(m.key)); Object.keys(r.state).forEach((k) => { if (/^ramp:/.test(k)) { if (state[k]) r.state[k] = state[k]; else delete r.state[k]; } }); }
   if (cwDown) { r.msgs = r.msgs.filter((m) => m.key !== 'gap' && m.key !== 'gapback'); if (state.gap) r.state.gap = state.gap; else delete r.state.gap; if (state.gapback) r.state.gapback = state.gapback; }
   if (fd.msg) r.msgs.unshift(fd.msg);
   if (cwDown) console.log('USACE CWMS not responding (since ' + new Date((r.state['feed:cwms'] || {}).since || now).toISOString() + ')');
@@ -619,9 +637,11 @@ async function main() {
     if (inputs.crestPrev && !bd.crestPrev) bd.crestPrev = inputs.crestPrev;
     const m = B.build(bd, cfg, now, namesFrom(H), { eff, localArea: W.localArea });
     r.msgs.push(m); r.state.brief = { day: B.pacDay(now), at: now };
+    // The brief as a file for the MCP tool get_morning_brief (data/brief/latest.json + a 30-day daily archive).
+    if (!dry) { try { B.save(path.join(ROOT, 'data', 'brief'), B.record(m, now), now, 30); } catch (e) { console.log('warning: brief file: ' + e.message); } }
   }
   // State of alert types now off (net / netAccel since 2026-12-11) is dropped, so a later switch-on starts fresh.
-  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|diverge|netFlip|surge|gage):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
+  Object.keys(r.state).forEach((k) => { const m = /^(net|netAccel|diverge|netFlip|surge|gage|ramp):([A-Z]{3})$/.exec(k); if ((m && !eff(cfg, m[1], m[2]).on) || k === 'seed:net') delete r.state[k]; });
   console.log((dry ? '[dry run] ' : '') + r.msgs.length + ' alert(s) at ' + new Date(now).toISOString());
   const sent = Object.assign({}, state);
   for (const m of r.msgs) {

@@ -15,6 +15,7 @@ import { chatRules, doLimiter, Limiter } from './limits.js';
 import { chatTurn, moderate, UpstreamError } from './llm.js';
 import { prefilter, REFUSAL } from './prompt.js';
 import { toolContext } from './tools.js';
+import { handleMcp } from './mcp.js';
 
 export { Limiter };
 
@@ -25,6 +26,8 @@ export async function handle(request, env, deps) {
   const now = deps.now();
 
   if (url.pathname === '/health') return new Response('ok', { headers: { 'Cache-Control': 'no-store' } });
+  // Remote MCP (server-to-server: agents send no Origin, so it is handled before the browser origin check).
+  if (url.pathname === '/mcp' || url.pathname.indexOf('/mcp/') === 0) return handleMcp(request, env, deps, cfg);
   // Browsers always send Origin on cross-origin fetches; anything else (curl, other sites) is refused.
   if (!originAllowed(origin, cfg)) return fail(403, 'origin_not_allowed', 'This endpoint serves the Willamette Hydro site only.');
   const cors = corsHeaders(origin);

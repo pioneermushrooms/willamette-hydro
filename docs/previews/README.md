@@ -1250,3 +1250,21 @@ proxy is drawn as an amber outline over today's; "past AR not archived yet" stay
 Mock archive row:
 
 ![earlier AR outline](rain-earlier-ar.png)
+
+## Auto ramp sets the target (claude/ui-ramp-noclobber)
+
+Auto ramp no longer writes into Current flow. It sets Desired flow (the target) to Current flow ∓ one allowed ramp step,
+so the gate result is the gate for that step; clicks do not stack (always one step from Current flow). Dexter, gate
+3.2 ft at 1,200 cfs: target 955 cfs → gate 2.55 ft:
+
+![auto ramp sets the target](calc-ramp-noclobber.png)
+
+## Ramp: high / low flow period (claude/ui-ramp-period)
+
+js/ramps.js period(): high if the release or the 6-h inflow is at or over the dam's threshold, or 1 Nov – 30 Apr with
+the pool more than 1 ft over the governing target (Dexter: Lookout Point's); otherwise low ("?" when inputs are
+missing). Hills Creek's threshold is now 2,000 cfs (WFOP MFW-2), also in the ramping sheet. The dock calculator tags
+the period above the ramp line, ⇄ flips it by hand (per site, this session), and the ramp rate / Auto ramp follow it.
+Dorena (inflow trigger; no high-flow table, so the low rates stay) and Dexter flipped by hand:
+
+![inflow trigger](calc-period-inflow.png) ![set by hand](calc-period-manual.png)
