@@ -1,0 +1,19 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: write
+jobs:
+  raw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/ramp-raw.js
+      - name: Commit (side data branch)
+        run: bash scripts/commit-data.sh "Ramp audit v2: raw 15-min release and below-dam gauges" data/analysis/ramp-raw.json.gz
