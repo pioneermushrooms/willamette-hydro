@@ -3,13 +3,13 @@
 <style>
   @page { size: Letter landscape; margin: 0.35in; }
   * { box-sizing: border-box; }
-  body { font: 8.9px/1.28 "DejaVu Sans", Arial, sans-serif; color: #111; margin: 0; }
+  body { font: 8.1px/1.2 "DejaVu Sans", Arial, sans-serif; color: #111; margin: 0; }
   header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 4px; margin-bottom: 6px; }
   h1 { font-size: 16px; margin: 0; letter-spacing: 0.2px; }
   .sub { font-size: 9px; color: #444; }
   .meta { text-align: right; font-size: 8.5px; color: #444; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th, td { border: 1px solid #9aa; padding: 2px 4px; vertical-align: top; }
+  th, td { border: 1px solid #9aa; padding: 1.5px 3px; vertical-align: top; }
   thead th { background: #e6ecef; font-size: 8.6px; text-align: left; }
   thead tr.grp th { background: #cfd9de; text-align: center; font-size: 9px; }
   tr.basin td { background: #f2f2f2; font-weight: bold; font-size: 8.6px; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 4px; }
@@ -19,71 +19,74 @@
   .b { display: block; white-space: nowrap; }
   .na { color: #888; font-style: italic; }
   td.src { font-size: 7.8px; color: #333; }
-  .notes { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; font-size: 8.3px; }
+  .notes { margin-top: 3px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; font-size: 8.3px; }
   .notes p { margin: 0 0 2px; }
   .notes b { color: #000; }
+  .eq { display:block; color:#6b7075; font-size:7.4px; line-height:1.2; margin-top:1px; }
+  .when { margin-top:5px; border:1px solid #9aa; background:#f6f8f9; padding:4px 6px; font-size:8.3px; }
   footer { margin-top: 5px; font-size: 7.8px; color: #555; border-top: 1px solid #bbb; padding-top: 3px; }
 </style></head><body>
 <header>
   <div><h1>Willamette Valley Projects — Ramping Limits (normal operation)</h1>
-  <div class="sub">Maximum rate of change of the release below each dam. High-flow limits apply at or above the threshold; low-flow (fish-protection) limits below it. "≥ 1,000" = applies once the release is 1,000 cfs or more.</div></div>
-  <div class="meta">2026 WFOP (effective 23 Feb 2026) · NMFS 2024 BiOp · WVS SEIS 2025<br>Prepared 30 Dec 2026 · Willamette Hydro (planning aid, not official)</div>
+  <div class="sub">Maximum rate of change of the release below each dam. High-flow limits apply during flood operations (see "When each period applies" below); low-flow (fish-protection) limits otherwise. Small gray figures = the cfs decrements that equal 0.1 / 0.2 ft/hr at that release (SEIS App. A Tables 2-16 / 2-17 = 2008 BiOp Table 2-11). "≥ 1,000" = applies once the release is 1,000 cfs or more.</div></div>
+  <div class="meta">2026 WFOP (effective 23 Feb 2026) · NMFS 2024 BiOp · WVS SEIS 2025<br>Revised 31 Dec 2026 · Willamette Hydro (planning aid, not official)</div>
 </header>
 <table>
   <colgroup><col style="width:10%"><col style="width:6.5%"><col style="width:13%"><col style="width:13%"><col style="width:9%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:9.5%"><col style="width:14%"></colgroup>
   <thead>
-    <tr class="grp"><th colspan="2"></th><th colspan="2">HIGH FLOW (release ≥ threshold)</th><th colspan="4">LOW FLOW (release &lt; threshold)</th><th></th></tr>
+    <tr class="grp"><th colspan="2"></th><th colspan="2">HIGH-FLOW PERIOD (flood operations)</th><th colspan="4">LOW-FLOW PERIOD (normal operation · fish protection)</th><th></th></tr>
     <tr><th>Dam · gauge where measured</th><th>Threshold</th><th>Up</th><th>Down</th><th>Up</th><th>Down — night</th><th>Down — day</th><th>Daily max change</th><th>Source</th></tr>
   </thead>
   <tbody>
     <tr class="basin"><td colspan="9">Middle Fork Willamette</td></tr>
     <tr><td class="dam"><b>Hills Creek</b><span>HCRO 14145500</span></td><td class="thr">1,500 cfs*</td>
       <td><span class="b">&lt; 1,000: 300 cfs/hr</span><span class="b">≥ 1,000: 500 cfs/hr</span><span class="b">≥ 5,000: 800 cfs/hr</span><span class="b">≥ 8,000: 1,500 cfs/hr</span></td>
-      <td>20% of flow / hr</td><td>200 cfs/hr</td><td>0.1 ft/hr</td><td>0.2 ft/hr</td><td>1 ft (down)</td><td class="src">WFOP 2026 Table MFW-2; SEIS App. A 2-15–2-17</td></tr>
+      <td>20% of flow / hr</td><td>200 cfs/hr</td><td>0.1 ft/hr<span class="eq">≈ 60 cfs @ 600 · 75 @ 1,000 · 90 @ 1,500 · 100 @ 1,700</span></td><td>0.2 ft/hr<span class="eq">≈ 120 @ 600 · 150 @ 1,000 · 180 @ 1,500</span></td><td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MFW-2; SEIS App. A 2-15–2-17</td></tr>
     <tr><td class="dam"><b>Dexter</b><span>DEXO 14150000</span></td><td class="thr">3,000 cfs</td>
       <td><span class="b">&lt; 1,000: 500 cfs/hr</span><span class="b">≥ 1,000: 1,000 cfs/hr</span><span class="b">≥ 4,000: 1,500 cfs/hr</span><span class="b">≥ 15,000: 2,500 cfs/hr</span></td>
       <td><span class="b">&lt; 2,000: 700 cfs/hr</span><span class="b">≥ 2,000: 1,500 cfs/hr</span><span class="b">≥ 5,000: 2,500 cfs/hr</span><span class="b">≥ 10,000: 5,000 cfs/hr</span></td>
-      <td>0.2 ft/hr</td><td>0.1 ft/hr</td><td>0.2 ft/hr</td><td>0.5 ft up · 0.5 ft down</td><td class="src">WFOP 2026 Table MFW-4; SEIS; NMFS 2024 BiOp</td></tr>
+      <td>0.2 ft/hr</td><td>0.1 ft/hr<span class="eq">≈ 125 @ 1,500 · 145 @ 2,000 · 170 @ 3,000 (tables list it as Lookout Point)</span></td><td>0.2 ft/hr<span class="eq">≈ 250 @ 1,500 · 290 @ 2,000 · 340 @ 3,000</span></td><td>0.5 ft up · 0.5 ft down<span class="eq">stricter than the general 1 ft or 50%</span></td><td class="src">WFOP 2026 Table MFW-4; SEIS; NMFS 2024 BiOp</td></tr>
     <tr><td class="dam"><b>Fall Creek</b><span>FALO 14151000</span></td><td class="thr">700 cfs</td>
       <td><span class="b">&lt; 1,000: 300 cfs/hr</span><span class="b">≥ 1,000: 500 cfs/hr</span><span class="b">≥ 4,000: 800 cfs/hr</span></td>
       <td>20% of flow / hr</td><td>200 cfs/hr <span class="na">(≈ 0.4 ft/hr)</span></td>
-      <td><span class="b">&lt; 500: 50 cfs/hr</span><span class="b">≥ 500: 0.1 ft/hr</span></td>
-      <td><span class="b">&lt; 300: 50 cfs/hr</span><span class="b">≥ 300: 0.2 ft/hr</span></td>
+      <td><span class="b">&lt; 500: 50 cfs/hr</span><span class="b">≥ 500: 0.1 ft/hr</span><span class="eq">≈ 50 @ 500 · 60 @ 700</span></td>
+      <td><span class="b">&lt; 300: 50 cfs/hr</span><span class="b">≥ 300: 0.2 ft/hr</span><span class="eq">≈ 80 @ 300 · 100 @ 500 · 120 @ 700</span></td>
       <td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MFW-3; SEIS</td></tr>
     <tr><td class="dam"><b>Lookout Point</b><span>—</span></td><td class="thr">—</td><td colspan="6" class="na">No limit at the dam: releases go into Dexter Reservoir; the Dexter limits apply below Dexter.</td><td class="src">WFOP 2026 (Middle Fork 3.1.1)</td></tr>
 
     <tr class="basin"><td colspan="9">Coast Fork / Row River</td></tr>
     <tr><td class="dam"><b>Cottage Grove</b><span>COTO 14153500</span></td><td class="thr">800 cfs</td>
-      <td class="na">none published</td><td class="na">none published</td><td class="na">none published</td><td>0.1 ft/hr</td><td>0.2 ft/hr</td><td>1 ft or 50% (lesser)</td><td class="src">SEIS App. A 2-15–2-17 (no WFOP chapter)</td></tr>
+      <td class="na">none published*</td><td class="na">none published</td><td class="na">none published*</td><td>0.1 ft/hr<span class="eq">≈ 30 @ 300 · 40 @ 500 · 50 @ 800</span></td><td>0.2 ft/hr<span class="eq">≈ 60 @ 300 · 80 @ 500 · 100 @ 800</span></td><td>1 ft or 50% (lesser)</td><td class="src">SEIS App. A 2-15–2-17; 2008 BiOp Table 2-11 (no WFOP chapter)</td></tr>
     <tr><td class="dam"><b>Dorena</b><span>DORO 14155500</span></td><td class="thr">1,000 cfs</td>
-      <td class="na">none published</td><td class="na">none published</td><td class="na">none published</td><td>0.1 ft/hr</td><td>0.2 ft/hr</td><td>1 ft or 50% (lesser)</td><td class="src">SEIS App. A 2-15–2-17 (no WFOP chapter)</td></tr>
+      <td class="na">none published*</td><td class="na">none published*</td><td class="na">none published*</td><td>0.1 ft/hr<span class="eq">≈ 50 @ 500 · 60 @ 1,000 · 100 @ 3,700</span></td><td>0.2 ft/hr<span class="eq">≈ 100 @ 500 · 120 @ 1,000</span></td><td>1 ft or 50% (lesser)</td><td class="src">SEIS App. A 2-15–2-17; 2008 BiOp Table 2-11 (no WFOP chapter)</td></tr>
 
     <tr class="basin"><td colspan="9">McKenzie</td></tr>
     <tr><td class="dam"><b>Cougar</b><span>CGRO 14159500</span></td><td class="thr">1,200 cfs</td>
       <td><span class="b">&lt; 500: 250 cfs/hr</span><span class="b">≥ 500: 500 cfs/hr</span><span class="b">≥ 6,500: 750 cfs/hr</span></td>
-      <td>500 cfs/hr</td><td>200 cfs/hr</td><td>150 cfs/hr</td><td>0.2 ft/hr</td><td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MCK-2; SEIS</td></tr>
+      <td>500 cfs/hr</td><td>200 cfs/hr</td><td><span class="b">&lt; 2,400: 150 cfs/hr</span><span class="b">≥ 2,400: 0.1 ft/hr</span><span class="eq">≈ 80 @ 500 · 100 @ 1,200 · 150 @ 2,400</span></td><td>0.2 ft/hr<span class="eq">≈ 160 @ 500 · 200 @ 1,200</span></td><td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MCK-2; SEIS</td></tr>
     <tr><td class="dam"><b>Blue River</b><span>BLUO 14162200</span></td><td class="thr">700 cfs</td>
       <td><span class="b">&lt; 100: 50 cfs/hr</span><span class="b">≥ 100: 100 cfs/hr</span><span class="b">≥ 500: 200 cfs/hr</span><span class="b">≥ 1,000: 400 cfs/hr</span><span class="b">≥ 2,000: 600 cfs/hr</span></td>
-      <td>20% of flow / hr</td><td>200 cfs/hr</td><td>100 cfs/hr</td><td>0.2 ft/hr</td><td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MCK-3; SEIS</td></tr>
+      <td>20% of flow / hr</td><td>200 cfs/hr</td><td><span class="b">&lt; 2,300: 100 cfs/hr</span><span class="b">≥ 2,300: 0.1 ft/hr</span><span class="eq">≈ 30 @ 250 · 50 @ 500 · 60 @ 700</span></td><td>0.2 ft/hr<span class="eq">≈ 60 @ 250 · 100 @ 500 · 120 @ 700</span></td><td>1 ft or 50% (lesser)</td><td class="src">WFOP 2026 Table MCK-3; SEIS</td></tr>
 
     <tr class="basin"><td colspan="9">Long Tom</td></tr>
     <tr><td class="dam"><b>Fern Ridge</b><span>14169000 Long Tom nr Alvadore (flow only; no published rating)</span></td><td class="thr">300 cfs</td>
       <td class="na">none published</td><td class="na">none published</td><td class="na">none published</td>
-      <td><span class="b">&lt; 150: 20 cfs/hr</span><span class="b">≥ 150: 30 cfs/hr</span><span class="b">≥ 300: 40 cfs/hr</span></td>
-      <td><span class="b">&lt; 150: 40 cfs/hr</span><span class="b">≥ 150: 60 cfs/hr</span><span class="b">≥ 300: 80 cfs/hr</span></td>
-      <td>50%</td><td class="src">SEIS Tables 2-16 / 2-17 (published as cfs steps equal to 0.1 / 0.2 ft/hr)</td></tr>
+      <td><span class="b">&lt; 150: 20 cfs/hr</span><span class="b">≥ 150: 30 cfs/hr</span><span class="b">≥ 300: 40 cfs/hr</span><span class="b">≥ 1,000: 50 cfs/hr</span></td>
+      <td><span class="b">&lt; 150: 40 cfs/hr</span><span class="b">≥ 150: 60 cfs/hr</span><span class="b">≥ 300: 80 cfs/hr</span><span class="b">≥ 1,000: 100 cfs/hr</span></td>
+      <td>1 ft or 50% (lesser)</td><td class="src">SEIS Tables 2-16 / 2-17 (published as cfs steps equal to 0.1 / 0.2 ft/hr)</td></tr>
 
       </tbody>
 </table>
+<div class="when"><b>When each period applies (our working interpretation; the WFOP, SEIS and BiOp do not define it exactly).</b> The 2008 BiOp: "ramping rates … are set by the USACE, and depend on factors such as weather, flow forecasts, and flood control storage, which result in a high or low flow situation"; the listed down-ramp rates are "for reservoir operation other than when reducing project outflow to manage for downstream flood damage reduction". <b>High-flow period</b> = flood operations, i.e. any of: release at or above the threshold · inflow (6-h mean) at or above it · November–April with the pool more than 1 ft above its governing target (Dexter: Lookout Point's pool). Release can be low in a high-flow period (storing water), which is why the high-flow up-ramp steps start below the threshold. <b>Low-flow period</b> = everything else. Even in flood operations, the plans ask for 0.1 / 0.2 ft/hr down-ramping "whenever feasible".</div>
 <div class="notes">
   <p><b>ft/hr</b> = change in gage height at the listed gauge below the dam; convert to cfs with that gauge's current USGS rating (the same step is a different cfs at different stages).</p>
   <p><b>Day / night</b> = sunrise to sunset over the basin. <b>1 Jan – 31 Mar:</b> NMFS prefers the night rate at all hours (fry present).</p>
-  <p><b>Daily max</b> = no more than the lesser of 1 ft or 50% of the flow per 24 h on top of the hourly rate (Dexter: 0.5 ft/day up and down). Avoid reducing the flow volume by more than 50% in one hour.</p>
+  <p><b>Every dam (general rule):</b> no more than 50% of the flow in any one hour, and no more than the lesser of 1 ft or 50% in 24 h, on top of the hourly rates. Dexter's own 0.5 ft/day (WFOP MFW-4) is stricter and governs there.</p>
   <p><b>Floods and emergencies:</b> all sources allow faster changes during flood-risk operations and emergencies; these limits are for normal operation.</p>
   <p><b>*Hills Creek threshold:</b> WFOP Table MFW-2 splits high / low flow at 2,000 cfs; the SEIS uses 1,500 cfs (used here).</p>
-  <p><b>Changed 23 Feb 2026 (2026 WFOP):</b> Hills Creek high-flow up (was 500 / 1,000 / 1,500 cfs/hr, max 2,000) and low-flow up (was 0.3 ft/hr); Cougar high-flow down (was 20% / hr).</p>
-  <p><b>Approximations:</b> the Fall Creek up-limit is published in cfs/hr; the ft/hr in brackets is only an equivalent near current stages.</p>
+  <p><b>*Cottage Grove / Dorena up-limits:</b> none in the WFOP, the SEIS or the 2008 BiOp Table 2-11 (down-ramp only). Up-ramp rates seen elsewhere for Dorena (500 / 750 cfs/hr, 1,500 cfs per 2 h) are not verified from a published source.</p>
+  <p><b>Approximations:</b> gray cfs figures are the agencies' own approximations of 0.1 / 0.2 ft/hr; the Fall Creek ≈ 0.4 ft/hr is ours.</p>
   <p><b>Not shown:</b> Green Peter, Foster, Detroit and Big Cliff (Santiam projects, excluded from this sheet).</p>
 </div>
-<footer>Sources: 2026 Willamette Fish Operations Plan, chapter tables MFW-2, MFW-3, MFW-4, MCK-2, MCK-3 (public.crohms.org/tmt); NMFS 2024 Willamette Valley System Biological Opinion (WCRO-2023-00324), RPA 2.2 (carries forward the 2008 BiOp RPA 2.6 ramping tables); WVS O&amp;M Final SEIS (2025) Appendix A, Tables 2-15 to 2-17. Compiled for planning; confirm against the current official documents before operating.</footer>
+<footer>Sources: 2026 Willamette Fish Operations Plan, chapter tables MFW-2, MFW-3, MFW-4, MCK-2, MCK-3 (public.crohms.org/tmt); NMFS 2024 Willamette Valley System Biological Opinion (WCRO-2023-00324), RPA 2.2 (carries forward the 2008 BiOp RPA 2.6 ramping tables); WVS O&amp;M Final SEIS (2025) Appendix A, Tables 2-15 to 2-17 (pp. A-54–A-56); NMFS 2008 Willamette Project BiOp, Table 2-11 (pp. 2-50–2-51). Compiled for planning; confirm against the current official documents before operating.</footer>
 </body></html>
