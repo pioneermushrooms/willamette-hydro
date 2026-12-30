@@ -4943,15 +4943,20 @@ console.log('glance fixture');
 
 // ---- Ramp-rate audit (scripts/ramp-audit.js) ----
 {
-  const RAu = require('./scripts/ramp-audit.js'), t0 = Date.UTC(2026, 6, 1, 7);   // July, release below thresholds
-  const sp = RAu.despike([500, 500, 900, 500, 500], 0.3);
-  // CGR low regime: up 200 cfs/hr; a +400 cfs step one hour, then steady
-  const P = { t0, out: [400, 400, 800, 800, 800], in: [500, 500, 500, 500, 500], elev: null };
-  const ev = RAu.events(RAu.audit('CGR', P, null, null));
-  check(sp[2] === null && sp[1] === 500 && ev.length === 1 && ev[0].dir === 'up' && ev[0].unit === 'cfs/hr' && ev[0].maxRate === 400 && ev[0].lim === 200 && ev[0].flood === false && ev[0].hours === 1 &&
-    RAu.events(RAu.audit('CGR', Object.assign({}, P, { out: [400, 400, 610, 820, 1030] }), null, null)).length === 0 &&
-    RAu.csvField('day (night rate, 1 Jan – 31 Mar)') === '"day (night rate, 1 Jan – 31 Mar)"' && RAu.csvField('a "b"') === '"a ""b"""' && RAu.csvField('night') === 'night' && RAu.csvField(null) === '',
-    'ramp audit: CSV fields with commas or quotes are quoted; one-hour spikes dropped; a release step beyond the cfs/hr limit is one event (limit × 1.1 + 10 cfs tolerance; 210 cfs/hr steps pass)');
+  const RAu = require('./scripts/ramp-audit.js'), from = Date.UTC(2026, 6, 1, 7), n = 60;   // July, CGR low regime: up 200 cfs/hr
+  const D = (qc, qu) => ({ from, n, Qc: RAu.median3(qc), Qu: RAu.median3(qu), Hu: new Array(n).fill(null) });
+  const run = (qc, qu) => RAu.events(RAu.audit('CGR', D(qc, qu), null));
+  const step = Array.from({ length: n }, (_, i) => (i < 8 ? 400 : 800));                       // +400 cfs in 15 min, held
+  const dip = Array.from({ length: n }, (_, i) => (i >= 8 && i < 16 ? 800 : 400));              // up, back down within 2 h
+  const ramp = Array.from({ length: n }, (_, i) => Math.min(800, 400 + 50 * Math.max(0, i - 8)));  // 200 cfs/hr
+  const none = new Array(n).fill(null);
+  const v = run(step, step), u = run(step, none), x = run(dip, dip);
+  check(RAu.median3([500, 500, 900, 500, 500])[2] === 500 &&
+    v.length === 1 && v[0].status === 'verified' && v[0].dir === 'up' && v[0].unit === 'cfs/hr' && v[0].maxRate === 400 && v[0].lim === 200 && v[0].steps === 4 &&
+    u.length === 1 && u[0].status === 'unverified: no USGS data' && x.length && x[0].status.indexOf('excluded: rebound') === 0 && run(ramp, ramp).length === 0 &&
+    RAu.csvField('day (night rate, 1 Jan – 31 Mar)') === '"day (night rate, 1 Jan – 31 Mar)"' && RAu.csvField('a "b"') === '"a ""b"""' && RAu.csvField('night') === 'night' && RAu.csvField(null) === '' &&
+    RAu.pt(Date.UTC(2026, 6, 1, 19)) === '2026-07-01 12:00' && RAu.pt(Date.UTC(2026, 0, 1, 20)) === '2026-01-01 12:00',
+    'ramp audit v2: a held step beyond the cfs/hr limit (60-min windows on 15-min data) is one verified event; no USGS data → unverified; a dip that rebounds → excluded; a 200 cfs/hr ramp passes; one-sample spikes go; CSV quoting; Pacific time with DST');
 }
 
 // ---- Mass-balance calibration (js/massbal.js; backtest scripts/massbal-backtest.js) ----
