@@ -1244,3 +1244,9 @@ picked, "Runs ECMWF today 4 AM · …" under the card. Past AR runs are not arch
 AR row says so while an earlier forecast is shown. Mock, 4 days back:
 
 ![earlier forecast](rain-earlier-forecasts.png)
+
+With data's AR archive (data/fcst-log/ar, logged from the first weather run after its merge), the picked forecast's AR
+proxy is drawn as an amber outline over today's; "past AR not archived yet" stays only for cycles before the archive.
+Mock archive row:
+
+![earlier AR outline](rain-earlier-ar.png)

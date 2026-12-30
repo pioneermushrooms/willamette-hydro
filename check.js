@@ -4848,7 +4848,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(long.was72 - 1.2) < 1e-9 && long.cum.length === 15 && F.runAge(now - 18 * 3600e3, now) === '−18 h' && F.runAge(now - 50 * 3600e3, now) === '−2 d' && F.runAge(now - 96 * 3600e3, now) === '−4 d' && typeof F.getGz === 'function',
     'past rain runs: one per model cycle (the latest write), older than the current forecast and at most 7 days, this dam and basin only; overlay = running total and 6-h blocks over the chart window from its first block (stops at a gap), 72 h total only when covered; age "−18 h", then "−2 d"');
   const wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), fc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  check(/runRows: undefined, runSel: null/.test(wx) && /if \(!st\.inEmbed \|\| !F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
+  check(/runRows: undefined, arRows: undefined, runSel: null/.test(wx) && /if \(!st\.inEmbed \|\| !F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
     /var wv = rk\.run \? null : was72\(c, now\)/.test(wx) && /'<path class="wx-run" d="'/.test(wx) && /'<path class="wx-runbar" d="'/.test(wx) && /'<span><i class="k-run"><\/i>' \+ esc\(rk\.name\) \+ ' forecast<\/span>'/.test(wx) &&
     /data-run="older" aria-label="Older forecast"/.test(wx) && /data-run="newer" aria-label="Newer forecast"/.test(wx) && /class="wx-run-now" data-run="now">now</.test(wx) && /<span class="wx-run-t">Earlier forecasts<\/span>/.test(wx) && /'<b>' \+ esc\(rk\.age\) \+ '<\/b> <i>' \+ esc\(rk\.name\) \+ '<\/i>'/.test(wx) && /past AR not archived yet/.test(wx) &&
     /ghLab: ov \? rk\.name \+ ' forecast' : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> · '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
@@ -5171,6 +5171,19 @@ console.log('power bi demo');
     /trimSnap\(snap, Date\.now\(\) - H\.SETTINGS\.historyDays \* DAY\)/.test(app) && /if \(s\.length >= 2e6\) s = JSON\.stringify\(\{ savedAt: Date\.now\(\), snap: trimSnap\(snap, Date\.now\(\) - SNAP_KEEP\) \}\);/.test(app) &&
     /var gapTo = !longR && cwf && \(el0 == null \|\| el0 > a \+ 2 \* HOUR\)/.test(cmp) && /USACE history unavailable<\/text>/.test(cmp) && /<g class="cp-gap"><title>USACE history unavailable before /.test(cmp),
     'CWMS outage: the browser keeps the full 7-day window (24 h if too big), USGS lake / below-dam gage readings fill in before the first USACE reading, and Compare marks "USACE history unavailable" where USACE history is missing while CWMS is failing');
+}
+
+// ---- Rain card: the picked earlier forecast's AR from the archive (data/fcst-log/ar) as an outline ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const WV = require('./js/views/weather.js'), wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), c = 1.8e12;
+  WV._st.arRows = [{ b: 'rogue', cycle: c, t0: c, h: { ecmwf: [1] } }, { b: 'willamette', cycle: c, t0: c, h: { ecmwf: [300], gfs: [200] } }, { b: 'willamette', cycle: c + 6 * 3600e3, t0: c, h: { ecmwf: [9] } }];
+  const hit = WV._arRun({ cycle: c }), miss = WV._arRun({ cycle: c - 6 * 3600e3 });
+  WV._st.arRows = undefined;
+  check(hit && hit.h.ecmwf[0] === 300 && miss === null && WV._arRun(null) === null &&
+    /F\.getGz\('data\/fcst-log\/ar\/' \+ mo \+ '\.jsonl\.gz'\)\.then\(null, function \(\) \{ return \[\]; \}\)/.test(wx) && /'<path class="wx-arrun" d="'/.test(wx) &&
+    /arPast \? '<tspan class="wx-arrl"> · outline: ' \+ esc\(rk\.name\) \+ ' forecast<\/tspan>' : '<tspan class="wx-arna"> · past AR not archived yet/.test(wx),
+    'rain card: a picked earlier forecast draws that model cycle\'s AR proxy (data/fcst-log/ar, this basin) as an amber outline over today\'s; "past AR not archived yet" only for cycles the archive lacks');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

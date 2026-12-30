@@ -21,7 +21,7 @@
   var SCALE = [[0.1, '#1d2a35'], [0.5, '#1e4a6b'], [1, '#2471a3'], [2, '#3b9bd8'], [3, '#7cc4f0'], [Infinity, '#c9e8ff']];
   var SL_CAP = 14000;   // snow-level axis top, ft (higher values drawn at the top)
   var LABEL_AT = { BCL: '14181500', FOS: '14187200' };
-  var st = { el: null, sel: 'CGR', d: {}, err: null, hz: null, runRows: undefined, runSel: null };
+  var st = { el: null, sel: 'CGR', d: {}, err: null, hz: null, runRows: undefined, arRows: undefined, runSel: null };
   var fDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric' });
   var fHr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric' });
   var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -173,6 +173,13 @@
     out.i = best; out.run = out.runs[best]; out.age = F.runAge(out.run.cycle, now); out.name = zName(out.run.cycle, now);
     return out;
   }
+  // The archived AR proxy of a picked run (data/fcst-log/ar: the same model cycle), or null when not archived.
+  function arRun(run) {
+    var b = H.basinId ? H.basinId() : 'willamette', rows = st.arRows || [];
+    if (!run) return null;
+    for (var i = rows.length - 1; i >= 0; i--) if (rows[i] && rows[i].b === b && rows[i].cycle === run.cycle && rows[i].h) return rows[i];
+    return null;
+  }
   // Header control: ‹ older · the run's age (or "past runs") · newer › and "now" to clear. Default: off.
   function runCtl(rk) {
     if (!rk.runs.length) return '';
@@ -275,7 +282,7 @@
     }
     if (!lite) {
     // AR proxy (Newport): hourly value (larger of ECMWF / GFS), filled by level, with the 250 / 500 / 750 lines
-    var a = st.d.ar;
+    var a = st.d.ar, arPast = ov ? arRun(rk.run) : null;
     if (a && a.hourly) {
       var off = Math.round(((a.t0 || t0) - t0) / HOUR);
       for (i = 0; i < n; i++) { var k2 = i - off, e1 = a.hourly.ecmwf && a.hourly.ecmwf[k2], g1 = a.hourly.gfs && a.hourly.gfs[k2]; arv.push(e1 == null && g1 == null ? null : Math.max(e1 || 0, g1 || 0)); }
@@ -283,10 +290,20 @@
       var lv = function (v) { return v >= 750 ? 'strong' : v >= 500 ? 'moderate' : v >= 250 ? 'weak' : 'none'; }, paths = { none: '', weak: '', moderate: '', strong: '' };
       for (i = 0; i < n; i++) if (arv[i] != null && arv[i] > 0) paths[lv(arv[i])] += 'M' + f(x(i)) + ' ' + (AT + AH) + 'V' + f(ya(arv[i])) + 'h' + hw(i, 0.3) + 'V' + (AT + AH) + 'Z';
       Object.keys(paths).forEach(function (k3) { if (paths[k3]) s += '<path class="wx-arf wx-arf-' + k3 + '" d="' + paths[k3] + '"/>'; });
+      // the picked earlier forecast's AR as an outline over today's (the larger of ECMWF / GFS each hour)
+      if (arPast) {
+        var poff = Math.round((arPast.t0 - t0) / HOUR), pd = '', pen = false;
+        for (i = 0; i < n; i++) {
+          var k4 = i - poff, pe = arPast.h.ecmwf && arPast.h.ecmwf[k4], pg = arPast.h.gfs && arPast.h.gfs[k4], pv2 = pe == null && pg == null ? null : Math.max(pe || 0, pg || 0);
+          if (pv2 == null) { pen = false; continue; }
+          pd += (pen ? 'H' + f(x(i)) + 'V' : 'M' + f(x(i)) + ' ') + f(ya(pv2)) + 'H' + f(x(i + 1)); pen = true;
+        }
+        if (pd) s += '<path class="wx-arrun" d="' + pd + '"/>';
+      }
       [[250, 'weak'], [500, 'mod'], [750, 'strong']].forEach(function (q) { s += '<line class="wx-arl" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ya(q[0])) + '" y2="' + f(ya(q[0])) + '"/><text class="wx-ax wx-axr" x="' + (W - MR + 6) + '" y="' + f(ya(q[0]) + 3) + '">' + q[1] + '</text>'; });
       s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (AT + AH) + '" y2="' + (AT + AH) + '"/>';
     }
-    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)' + (ov ? '<tspan class="wx-arna"> · past AR not archived yet (shows today\'s)</tspan>' : '') + '</text>';
+    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)' + (ov ? (arPast ? '<tspan class="wx-arrl"> · outline: ' + esc(rk.name) + ' forecast</tspan>' : '<tspan class="wx-arna"> · past AR not archived yet (shows today\'s)</tspan>') : '') + '</text>';
     }
     // crosshair: hit area and the line (the readout is an HTML box over the chart)
     s += '<line class="wx-xh" x1="0" x2="0" y1="' + RT + '" y2="' + (AT + AH) + '" style="display:none"/><rect class="wx-hit" x="' + ML + '" y="' + RT + '" width="' + PW + '" height="' + (AT + AH - RT) + '"/>';
@@ -411,6 +428,12 @@
         Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/rain/' + mo + '.jsonl.gz'); }))
           .then(function (a) { st.runRows = [].concat.apply([], a); embedChart(st.embedEl); }, function () { st.runRows = []; });
       }
+      // the AR proxy as each model cycle had it (data/fcst-log/ar, logged from 2026-12-30; a missing month is just empty)
+      if (st.arRows === undefined && F && F.getGz) {
+        st.arRows = null;
+        Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/ar/' + mo + '.jsonl.gz').then(null, function () { return []; }); }))
+          .then(function (a) { st.arRows = [].concat.apply([], a); embedChart(st.embedEl); }, function () { st.arRows = []; });
+      }
     }
     st.inEmbed = true;
     // unchanged (the overview's minute refresh): keep the chart as it is, with its crosshair
@@ -435,7 +458,7 @@
       if (H.http) H.http.fetchJson('data/forecast-archive/rain.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (d) { st.d.rain = d; render(); }, function () { st.d.rain = null; });
       if (H.hazards) H.hazards.load().then(function (r) { st.hz = r; render(); }, function () { st.hz = { alerts: [] }; render(); });
     },
-    _rainShare: rainShare, _readout: readout, _roTime: roTime, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
+    _rainShare: rainShare, _readout: readout, _roTime: roTime, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _arRun: arRun, _st: st, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = H.views.weather;
 })(typeof self !== 'undefined' ? self : this);
