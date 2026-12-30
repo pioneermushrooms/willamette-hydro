@@ -4,14 +4,13 @@
  * year of 15-min USACE release and USGS gage data, then the live once-per-event rule. Alerts a month per dam.
  *   node scripts/alerts-ramp-backtest.js      -> data/alerts/ramp-backtest.json, stdout table
  * Inputs: data/analysis/ramp-raw.json.gz (scripts/ramp-raw.js: every 15-min CWMS release and USGS flow / gage height
- * at the gage below each dam) and data/alerts/year-fixture.json.gz (hourly inflow and pool, for the flood-risk labels).
+ * at the gage below each dam) and data/alerts/year-fixture.json.gz (hourly inflow and pool, for ramps.period(); the rule curve stands in for the governing target, whose history is not kept).
  */
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const AR = require('./alerts-ramp.js');
 const MIN = 60e3, STEP = 15 * MIN, HOUR = 3600e3, ROOT = path.join(__dirname, '..');
 const GAGE = { HCR: '14145500', DEX: '14150000', FAL: '14151000', COT: '14153500', DOR: '14155500', CGR: '14159500', BLU: '14162200', FRN: '14169000' };
-const STORE = { DEX: 'LOP' };
 const month = (t) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date(t));
 
 // Raw { t: [min since rawFrom], v } -> { t: [ms], v }.
@@ -24,7 +23,7 @@ function holdHourly(a, t0, from, n) {
 }
 
 // The live rule on a whole year of events: per dam / test / direction / unit, an event is sent when it starts more
-// than 1 h after the last one seen ended, has a verified step outside flood risk, and is not flood-labelled. Pure.
+// than 1 h after the last one seen ended, has a verified step in the low-flow period, and no high-period step. Pure.
 function alerts(evs) {
   const seen = {}, out = [];
   evs.slice().sort((a, b) => a.start - b.start).forEach((e) => {
@@ -39,13 +38,13 @@ function main() {
   const R = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'analysis', 'ramp-raw.json.gz'))));
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'alerts', 'year-fixture.json.gz'))));
   const from = fx.from, n = Math.round((fx.to - fx.from) / STEP), months = Math.round((fx.to - fx.from) / (30.44 * 864e5) * 10) / 10;
-  const REF = require('../js/ref.js'), out = { from: new Date(from).toISOString(), to: new Date(fx.to).toISOString(), months, note: 'Ramp-limit alert backtest (scripts/alerts-ramp-backtest.js): confirmed (USGS) and sustained (2 h) exceedances outside flood-risk periods, once per event.', projects: {} };
+  const REF = require('../js/ref.js'), out = { from: new Date(from).toISOString(), to: new Date(fx.to).toISOString(), months, note: 'Ramp-limit alert backtest (scripts/alerts-ramp-backtest.js): confirmed (USGS) and sustained (2 h) exceedances in the low-flow period (ramps.period, rule curve as the target), once per event.', projects: {} };
   AR.DAMS.forEach((c) => {
-    const g = R.usgs[GAGE[c]] || {}, P = fx.projects[c], sc = STORE[c] || c, S = fx.projects[sc];
+    const g = R.usgs[GAGE[c]] || {}, P = fx.projects[c], sc = require('../js/ramps.js').POOL_OF[c] || c, S = fx.projects[sc];
     const D = { from, n, Qc: AR.median3(AR.grid(ms(R.cwms[c], R.from), from, n)), Qu: AR.median3(AR.grid(ms(g.q, R.from), from, n)), Hu: AR.median3(AR.grid(ms(g.h, R.from), from, n)) };
     let rc = null; try { rc = REF.ruleWindow(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', 'rule', sc + '.json'), 'utf8')).data, from - 864e5, fx.to + 864e5); } catch (e) { rc = null; }
     const elev = { t: S.elev.map((_, k) => S.t0 + k * HOUR), v: S.elev };
-    const fl = AR.floodFn(c, D, holdHourly(P.in, P.t0, from, n), elev, rc);
+    const fl = AR.periodFn(c, D, holdHourly(P.in, P.t0, from, n), elev, rc);
     const evs = AR.events(AR.scan(c, D, fl)), sent = alerts(evs), byMonth = {};
     sent.forEach((e) => { const m = month(e.worst.t); byMonth[m] = (byMonth[m] || 0) + 1; });
     out.projects[c] = { alerts: sent.length, perMonth: Math.round(sent.length / months * 10) / 10, byMonth,
