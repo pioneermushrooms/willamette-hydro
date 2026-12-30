@@ -3951,12 +3951,12 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const t = Date.UTC(2026, 11, 11, 18), arc = { issues: [{ slot: t - 30 * HR, at: t - 26 * HR, t0: 0, codes: {} }, { slot: t - 12 * HR, at: t - 8 * HR, t0: 0, codes: {} }, { slot: t - 6 * HR, at: t - 2 * HR, t0: 0, codes: {} }] };
   const e1 = WV._earlier(arc), e2 = WV._earlier({ issues: arc.issues.slice(1) }), nx = WV._nextRun(Date.UTC(2026, 11, 11, 11, 0));
   check(e1 && e1.ago === 'day' && e1.iss.at === t - 26 * HR && e2 && e2.ago === 'cycle' && e2.iss.at === t - 8 * HR && WV._earlier({ issues: arc.issues.slice(2) }) === null &&
-    WV._cycleName({ slot: Date.UTC(2026, 11, 10, 12) }, t) === '12Z yesterday' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 6) }, t) === '06Z today' &&
+    WV._cycleName({ slot: Date.UTC(2026, 11, 10, 12) }, t) === 'yesterday 4 AM' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 6) }, t) === 'yesterday 10 PM' && WV._cycleName({ slot: Date.UTC(2026, 11, 11, 15) }, t) === 'today 7 AM' && !/getUTCHours\(\)\)\.slice\(-2\) \+ 'Z'/.test(ws) &&
     nx === Date.UTC(2026, 11, 11, 16, 17) && WV._nextRun(Date.UTC(2026, 11, 11, 23, 0)) === Date.UTC(2026, 11, 12, 4, 17) && WV._niceStep(0.07, 3) === 0.05 && WV._niceStep(3.4, 3) === 2,
-    'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named "12Z yesterday"; next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
+    'weather v2: earlier forecast = the archived cycle ~24 h before the newest (else the previous cycle), named in plain Pacific time ("yesterday 4 AM", no UTC cycle); next refresh from the workflow schedule (:17 past 04/10/16/22 UTC)');
   check(/'in\/hr'|>in\/hr</.test(ws) && />in total</.test(ws) && /class="wx-cum"/.test(ws) && /class="wx-ghost"/.test(ws) && /class="wx-bar wx-bar-snow"/.test(ws) && /r = share\[i\] == null \? 1 : share\[i\]/.test(ws) && />snow level ' \+ fmt\(/.test(ws) && /next 72 h: ' \+ Math\.round\(rs \* 100\) \+ ' % falls as rain/.test(ws) &&
-    /class="wx-arf wx-arf-' \+ k3/.test(ws) && /' vs ' \+ esc\(wv\.name\)/.test(ws) && /Δ prev/.test(ws) && /'Model run '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
-    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations, each hour\'s bar split into the rain and the snow part, "next 72 h: X % falls as rain", AR strip on the same time axis, "forecast was … at 12Z yesterday", Δ prev column, model run / fetched / next (purple when > 8 h old)');
+    /class="wx-arf wx-arf-' \+ k3/.test(ws) && /' vs ' \+ esc\(wv\.name\)/.test(ws) && /Δ prev/.test(ws) && /'Models from '/.test(ws) && /now - gen > 8 \* HOUR/.test(ws) && /wx-stale/.test(ws) && !/class="wx-p50"/.test(ws),
+    'weather v2: one rain chart (bars in/hr left, running total and ensemble 10–90 % right, earlier forecast dashed), snow level against the basin elevations, each hour\'s bar split into the rain and the snow part, "next 72 h: X % falls as rain", AR strip on the same time axis, "vs yesterday 4 AM forecast", Δ prev column, model run / fetched / next (purple when > 8 h old)');
 }
 
 // ---- Weather: real run times and the like-for-like six-model "was" (data/forecast-archive/models.json) ----
@@ -3966,7 +3966,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const t12 = Date.UTC(2026, 11, 11, 12), t6 = Date.UTC(2026, 11, 11, 6);
   const rt = WV._runsText({ modelLabels: { ecmwf_ifs025: 'ECMWF', gfs_seamless: 'GFS' }, runs: { ecmwf_ifs025: { init: t12 }, gfs_seamless: { init: t6 }, icon_seamless: { init: null } } });
   const fb = WV._runsText({ generated: '2026-12-11T19:42:00Z', latestRun: t12 }), bc = WV._blockCum({ start: t6, models: { a: [0.1, 0.2, 0.3], b: [0.3, 0.4, 0.1], c: [0.2, 0.3, 0.2] } }, t12);
-  check(rt === 'Runs ECMWF 12Z · GFS 06Z' && /^Model run 12Z Dec 11$/.test(fb) && bc && bc.length === 2 && Math.abs(bc[0].v - 0.3) < 1e-9 && Math.abs(bc[1].v - 0.5) < 1e-9 && bc[0].t === t12 + 6 * HR &&
+  check(rt === 'Runs ECMWF Fri 4 AM · GFS Thu 10 PM' && fb === 'Models from Fri 4 AM' && bc && bc.length === 2 && Math.abs(bc[0].v - 0.3) < 1e-9 && Math.abs(bc[1].v - 0.5) < 1e-9 && bc[0].t === t12 + 6 * HR &&
     WV._ago(2 * HR) === '2 h ago' && WV._ago(50 * HR) === '2 d ago' &&
     /W\.wasIssue\(ma, m\.latestRun, 24\) \|\| W\.wasIssue\(ma, m\.latestRun, 6\)/.test(ws) && /W\.medianWindow\(b\.blocks, a, bb\)/.test(ws) && /\(upd \? '▲ \+' : '▼ −'\) \+ fmt\(Math\.abs\(wv\.d\), 2\) \+ ' vs '/.test(ws) && /wv\.d >= 0\.25 \? 'wx-rise' : !upd \? 'wx-fall'/.test(ws) && !/same 72 h\)/.test(ws) && /72 h total by model run/.test(ws),
     'weather: "Runs ECMWF 12Z · GFS 06Z" from the model metadata (else the inferred cycle), fetched time with its age; "was" from the six-model archive over the same whole 6-h blocks (median of the models), dashed as its cumulative; 72 h by run from the archive history');
@@ -4849,11 +4849,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'past rain runs: one per model cycle (the latest write), older than the current forecast and at most 7 days, this dam and basin only; overlay = running total and 6-h blocks over the chart window from its first block (stops at a gap), 72 h total only when covered; age "−18 h", then "−2 d"');
   const wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), fc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
   check(/runRows: undefined, runSel: null/.test(wx) && /if \(!st\.inEmbed \|\| !F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
-    /var wv = rk\.run \? null : was72\(c, now\)/.test(wx) && /'<path class="wx-run" d="'/.test(wx) && /'<path class="wx-runbar" d="'/.test(wx) && /'<span><i class="k-run"><\/i>run of ' \+ esc\(rk\.name\)/.test(wx) &&
-    /data-run="older" aria-label="Older forecast run"/.test(wx) && /data-run="newer" aria-label="Newer forecast run"/.test(wx) && /class="wx-run-now" data-run="now">now</.test(wx) && /'past runs'/.test(wx) &&
-    /ghLab: ov \? 'run ' \+ rk\.age : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
+    /var wv = rk\.run \? null : was72\(c, now\)/.test(wx) && /'<path class="wx-run" d="'/.test(wx) && /'<path class="wx-runbar" d="'/.test(wx) && /'<span><i class="k-run"><\/i>' \+ esc\(rk\.name\) \+ ' forecast<\/span>'/.test(wx) &&
+    /data-run="older" aria-label="Older forecast"/.test(wx) && /data-run="newer" aria-label="Newer forecast"/.test(wx) && /class="wx-run-now" data-run="now">now</.test(wx) && /<span class="wx-run-t">Earlier forecasts<\/span>/.test(wx) && /'<b>' \+ esc\(rk\.age\) \+ '<\/b> <i>' \+ esc\(rk\.name\) \+ '<\/i>'/.test(wx) && /past AR not archived yet/.test(wx) &&
+    /ghLab: ov \? rk\.name \+ ' forecast' : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> · '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
     /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
-    'rain card: "‹ past runs ›" in the header (off by default); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in −29 h" in the header and in the readout; "now" clears it; it follows the selected dam');
+    'rain card: "Earlier forecasts ‹ −29 h Sun 4 PM › now" in the header (off by default; plain Pacific time, no UTC cycles; AR row says past AR is not archived yet); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in · Sun 4 PM forecast" in the header and in the readout; "now" clears it; it follows the selected dam');
 }
 
 // ---- Calculator: [ your reading ] ± net = total ----

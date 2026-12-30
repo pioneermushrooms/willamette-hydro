@@ -1235,3 +1235,12 @@ unavailable". Mocks: a visit with CWMS up, then a reload with every CWMS request
 7-day copy (new visitors): ![full week](compare-outage-7d.png)
 
 A 24-h copy from before this change: ![gap marked](compare-outage-gap.png)
+
+## Rain card: earlier forecasts in plain Pacific time (claude/ui-runs-plain)
+
+No more "12Z" cycles in the card: "Earlier forecasts ‹ −4 d Sat 1 AM › now" (the age first, then the forecast's Pacific
+time), "was 0.26 in · Sat 1 AM forecast" in the header, "▲ +0.41 vs Sat 4 AM forecast" when no earlier forecast is
+picked, "Runs ECMWF today 4 AM · …" under the card. Past AR runs are not archived yet (data asked to log them), so the
+AR row says so while an earlier forecast is shown. Mock, 4 days back:
+
+![earlier forecast](rain-earlier-forecasts.png)

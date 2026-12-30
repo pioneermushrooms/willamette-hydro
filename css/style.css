@@ -3265,3 +3265,9 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 /* Compare: USACE history missing at the start of the window (CWMS not responding) */
 .cp-gap rect { fill: rgba(185, 162, 255, 0.07); }
 .cp-gap text { font: calc(9px * var(--k, 1)) var(--mono); fill: var(--stale, #b9a2ff); }
+/* Rain card: "Earlier forecasts ‹ −29 h Sun 4 PM › now" — the age first, the forecast's Pacific time beside it */
+.wx-run-t { margin-right: 5px; font: 600 10px var(--mono); letter-spacing: 0.05em; color: var(--muted); text-transform: uppercase; }
+.wx-run-l b { font-weight: 600; }
+.wx-run-l i { font-style: normal; font-weight: 400; color: var(--text-2); margin-left: 3px; }
+.wx-arna { fill: var(--amber); }
+@media (max-width: 760px) { .wx-run-t { display: none; } }

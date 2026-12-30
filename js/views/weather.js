@@ -29,7 +29,6 @@
   function roTime(t) { return fWk.format(t) + ' ' + fDn.format(t) + ' · ' + fHa.format(t); }
   var fWk = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   var fH2 = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  var fMD = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
   var fH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -123,17 +122,14 @@
     list.forEach(function (x) { if (x.at <= last.at - 23 * HOUR) day = x; if (x.slot < last.slot) cyc = x; });
     return day ? { iss: day, ago: 'day' } : cyc ? { iss: cyc, ago: 'cycle' } : null;
   }
-  // "12Z yesterday" / "18Z today" / "06Z Tue" for an issuance's model cycle.
-  function cycleName(iss, now) {
-    var sl = iss.slot != null ? iss.slot : iss.at, z = ('0' + new Date(sl).getUTCHours()).slice(-2) + 'Z';
-    var dd = Math.round((Math.floor(now / DAY) - Math.floor(sl / DAY)));
-    return z + ' ' + (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fWk.format(sl));
-  }
-  // { was, d, name } for a basin's next 72 h vs the earlier forecast, or null.
+  // A forecast's time in plain Pacific words: "today 4 AM" / "yesterday 4 PM" / "Sun 4 PM" (the model cycle's time).
+  var fYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
+  function ptDay(t) { var p = fYMD.format(t).split('-'); return Date.UTC(+p[0], p[1] - 1, +p[2]) / DAY; }
   function zName(t, now) {
-    var z = ('0' + new Date(t).getUTCHours()).slice(-2) + 'Z', dd = Math.floor(now / DAY) - Math.floor(t / DAY);
-    return z + ' ' + (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fWk.format(t));
+    var dd = ptDay(now) - ptDay(t);
+    return (dd === 0 ? 'today' : dd === 1 ? 'yesterday' : fWk.format(t)) + ' ' + fHa.format(t);
   }
+  function cycleName(iss, now) { return zName(iss.slot != null ? iss.slot : iss.at, now); }
   // A basin's next 72 h now vs an earlier forecast. Preferred: the six-model archive, like for like (the same whole 6-h
   // blocks, median of the models; data/forecast-archive/models.json). Fallback: the alerts' rain archive.
   // -> { now, was, d, name, hours, src: 'models' | 'rain', iss } | null
@@ -181,10 +177,10 @@
   function runCtl(rk) {
     if (!rk.runs.length) return '';
     var on = !!rk.run, oldest = on && rk.i === 0;
-    return '<span class="wx-runs" role="group" aria-label="Past forecast runs">' +
-      '<button type="button" data-run="older" aria-label="Older forecast run"' + (oldest ? ' disabled' : '') + '>‹</button>' +
-      '<span class="wx-run-l' + (on ? ' on' : '') + '"' + (on ? ' title="' + esc('Forecast run of ' + rk.name + ' (' + fHr.format(rk.run.cycle) + ' PT)') + '"' : ' title="Step back through earlier forecast runs (up to 7 days)"') + '>' + (on ? esc(rk.age) : 'past runs') + '</span>' +
-      '<button type="button" data-run="newer" aria-label="Newer forecast run"' + (on ? '' : ' disabled') + '>›</button>' +
+    return '<span class="wx-runs" role="group" aria-label="Earlier forecasts"><span class="wx-run-t">Earlier forecasts</span>' +
+      '<button type="button" data-run="older" aria-label="Older forecast"' + (oldest ? ' disabled' : '') + '>‹</button>' +
+      '<span class="wx-run-l' + (on ? ' on' : '') + '" title="' + esc(on ? 'Forecast from ' + rk.name : 'Step back through the forecasts of the last 7 days') + '">' + (on ? '<b>' + esc(rk.age) + '</b> <i>' + esc(rk.name) + '</i>' : 'now') + '</span>' +
+      '<button type="button" data-run="newer" aria-label="Newer forecast"' + (on ? '' : ' disabled') + '>›</button>' +
       (on ? '<button type="button" class="wx-run-now" data-run="now">now</button>' : '') + '</span>';
   }
   function runStep(dir) {
@@ -290,7 +286,7 @@
       [[250, 'weak'], [500, 'mod'], [750, 'strong']].forEach(function (q) { s += '<line class="wx-arl" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f(ya(q[0])) + '" y2="' + f(ya(q[0])) + '"/><text class="wx-ax wx-axr" x="' + (W - MR + 6) + '" y="' + f(ya(q[0]) + 3) + '">' + q[1] + '</text>'; });
       s += '<line class="wx-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (AT + AH) + '" y2="' + (AT + AH) + '"/>';
     }
-    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)</text>';
+    s += '<text class="wx-unit" x="' + (ML - 6) + '" y="' + (AT - 9) + '" text-anchor="end">AR</text><text class="wx-dl wx-dim2" x="' + (ML + 6) + '" y="' + (AT - 8) + '">atmospheric river (coast proxy)' + (ov ? '<tspan class="wx-arna"> · past AR not archived yet (shows today\'s)</tspan>' : '') + '</text>';
     }
     // crosshair: hit area and the line (the readout is an HTML box over the chart)
     s += '<line class="wx-xh" x1="0" x2="0" y1="' + RT + '" y2="' + (AT + AH) + '" style="display:none"/><rect class="wx-hit" x="' + ML + '" y="' + RT + '" width="' + PW + '" height="' + (AT + AH - RT) + '"/>';
@@ -300,19 +296,19 @@
       if (ghB) { var tt = t0 + (j + 1) * HOUR, v = null; ghB.forEach(function (p) { if (p.t <= tt) v = p.v; }); return v; }
       return null;
     };
-    st.cur = { c: c, t0: t0, n: n, W: W, ML: ML, PW: PW, x: x, xinv: xinv, precip: b.precip, cum: cum, ens: eb && eb.cum ? eb.cum : null, ghAt: ghAt, ghLab: ov ? 'run ' + rk.age : 'earlier', fz: fz, below: below, share: share, ar: arv };
+    st.cur = { c: c, t0: t0, n: n, W: W, ML: ML, PW: PW, x: x, xinv: xinv, precip: b.precip, cum: cum, ens: eb && eb.cum ? eb.cum : null, ghAt: ghAt, ghLab: ov ? rk.name + ' forecast' : 'earlier', fz: fz, below: below, share: share, ar: arv };
     var x72 = eb && eb.t72, tag = '';
     if (wv && Math.abs(wv.d) >= 0.1) {
       var upd = wv.d > 0, cls = upd && wv.d >= 0.25 ? 'wx-rise' : !upd ? 'wx-fall' : '';
-      var tip = wv.src === 'models' ? 'Same 72 h (whole 6-h blocks from ' + fHr.format(wv.from) + '), median of the six models: ' + fmt(wv.was, 2) + ' in in the run of ' + wv.name + ', ' + fmt(wv.now, 2) + ' in now' : 'Next 72 h: ' + fmt(wv.was, 2) + ' in in the forecast cycle ' + wv.name + ' (archived), ' + fmt(wv.now, 2) + ' in now';
-      tag = ' · <span class="wx-was ' + cls + '" title="' + esc(tip) + '">' + (upd ? '▲ +' : '▼ −') + fmt(Math.abs(wv.d), 2) + ' vs ' + esc(wv.name) + '</span>';
+      var tip = 'Same 72 h: ' + fmt(wv.was, 2) + ' in in the ' + wv.name + ' forecast, ' + fmt(wv.now, 2) + ' in now';
+      tag = ' · <span class="wx-was ' + cls + '" title="' + esc(tip) + '">' + (upd ? '▲ +' : '▼ −') + fmt(Math.abs(wv.d), 2) + ' vs ' + esc(wv.name) + ' forecast</span>';
     }
-    if (ov) tag = ' · <span class="wx-was wx-runwas" title="' + esc('Forecast run of ' + rk.name + ' (' + fHr.format(rk.run.cycle) + ' PT), same 72 h, median of the models') + '">' +
-      (ov.was72 != null ? 'was <b class="mono">' + fmt(ov.was72, 2) + ' in</b> ' : 'run ') + esc(rk.age) + '</span>';
+    if (ov) tag = ' · <span class="wx-was wx-runwas" title="' + esc('Same 72 h in the ' + rk.name + ' forecast (' + rk.age + ')') + '">' +
+      (ov.was72 != null ? 'was <b class="mono">' + fmt(ov.was72, 2) + ' in</b> · ' : '') + esc(rk.name) + ' forecast</span>';
     var head = '<div class="wx-sh">' + runCtl(rk) + '<b>' + esc(name(c)) + '</b> · 72 h: <b class="mono">' + fmt(b.t72, 2) + ' in</b>' + tag +
       (x72 ? ' <span class="wx-dim">· ensemble ' + fmt(x72.p10, 1) + '–' + fmt(x72.p90, 1) + ' in, ' + Math.round(x72.pOver1in * 100) + ' % ≥ 1 in</span>' : '') + ' ' + chip(b.agree72, b) + '</div>';
     return head + '<div class="wx-chs" data-wx-chart><svg class="wx-ch" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Rain per hour and running total, share of the basin getting rain, atmospheric-river proxy">' + s + '</svg><div class="wx-ro" data-wx-ro hidden></div></div>' +
-      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (eb && eb.cum ? '<span><i class="k-band"></i>ensemble 10–90 %</span>' : '') + (ov ? '<span><i class="k-run"></i>run of ' + esc(rk.name) + '</span>' : gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
+      '<div class="wx-key2"><span><i class="k-bar"></i>rain/hr</span><span><i class="k-cum"></i>total</span>' + (eb && eb.cum ? '<span><i class="k-band"></i>ensemble 10–90 %</span>' : '') + (ov ? '<span><i class="k-run"></i>' + esc(rk.name) + ' forecast</span>' : gh || ghB ? '<span><i class="k-gh"></i>earlier forecast</span>' : '') +
       (el ? '<span><i class="k-snowbar"></i>falls as snow</span>' : '') + (lite ? '' : '<span class="wx-ark">AR: <i class="wx-arf-weak"></i>weak <i class="wx-arf-moderate"></i>moderate <i class="wx-arf-strong"></i>strong</span>') + '</div>';
   }
   // Readout at hour j of the drawn chart (st.cur). -> html
@@ -374,16 +370,16 @@
       '<section class="wx-sec"><h3>Selected basin</h3>' + chart() + storm() + '</section>' +
       '<section class="wx-sec"><h3>72 h total by model run, ' + esc(st.sel) + '</h3>' + revisions() + '</section>';
   }
-  // "Model run 12Z Dec 11 · fetched 11:42 PT · next ~16:17 PT"; purple when the fetch is over 8 h old.
+  // "Models from today 4 AM · fetched 11:42 PT · next ~16:17 PT"; purple when the fetch is over 8 h old.
   var CRON_H = [4, 10, 16, 22], CRON_M = 17;
   function nextRun(now) { var d = Math.floor(now / DAY) * DAY; for (var k = 0; k < 8; k++) { var t = d + Math.floor(k / 4) * DAY + CRON_H[k % 4] * HOUR + CRON_M * 60000; if (t > now) return t; } return null; }
-  // Model run hours (Open-Meteo metadata, models.json runs): "ECMWF 12Z · GFS 06Z · …"; else the cycle inferred from the
+  // Model run times (Open-Meteo metadata, models.json runs): "ECMWF today 4 AM · GFS yesterday 10 PM · …"; else the cycle inferred from the
   // fetch time. -> html
   function runsText(m) {
-    var lab = m.modelLabels || {}, rs = m.runs || {}, items = Object.keys(rs).filter(function (k) { return rs[k] && rs[k].init; }).map(function (k) { return (lab[k] || k) + ' ' + ('0' + new Date(rs[k].init).getUTCHours()).slice(-2) + 'Z'; });
+    var lab = m.modelLabels || {}, rs = m.runs || {}, items = Object.keys(rs).filter(function (k) { return rs[k] && rs[k].init; }).map(function (k) { return (lab[k] || k) + ' ' + zName(rs[k].init, Date.now()); });
     if (items.length) return 'Runs ' + items.join(' · ');
     var gen = Date.parse(m.generated) || null, FV = H.fcstVintage, run = m.latestRun || (gen && FV ? FV.slotOf(gen) : null);
-    return run != null ? 'Model run ' + ('0' + new Date(run).getUTCHours()).slice(-2) + 'Z ' + fMD.format(run) : '';
+    return run != null ? 'Models from ' + zName(run, Date.now()) : '';
   }
   function ago(ms) { var h = Math.round(ms / HOUR); return h < 1 ? 'just now' : h < 48 ? h + ' h ago' : Math.round(h / 24) + ' d ago'; }
   // "Runs ECMWF 12Z · GFS 06Z … · fetched 11:42 PT (2 h ago) · next ~14:17 PT"; the fetch in purple when over 8 h old.

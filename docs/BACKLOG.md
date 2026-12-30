@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Rain card earlier forecasts in plain Pacific time (`claude/ui-runs-plain`); past AR runs: waiting for data to log them (then cycle the AR row).
 - Dock calculator gage ⇄ cfs, ramp rate now, auto ramp (`claude/ui-calc-ramp2`; replaces claude/ui-calc-ramp).
 - Compare during a USACE outage (`claude/ui-compare-history`): 7-day saved snapshot, USGS fill before the first USACE reading, "USACE history unavailable" shading.
 - Schedule outage handling (`claude/schedule-outage`): when CWMS is down or a dam has no plan, scripts/schedule.js carries the releases in force forward (the issue, else the newest day file) re-timed to today, per dam `stale: true` + `staleWhy`, file-level `stale: { since, why, codes }`; dams with nothing in force keep pool / target null, no changes (v0 contract holds). Issue days postpone the issue while the old one covers tomorrow. The noon check is skipped while CWMS is down; a file with stale dams is rebuilt at every slot until data return. Grading skips days with actuals for fewer than half the planned dams and drops days stored with no grades (12-22, 12-28 get re-graded). Awaiting review (schedule).
