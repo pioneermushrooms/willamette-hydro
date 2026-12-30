@@ -29,7 +29,9 @@
     rain: { on: { kind: 'bool', def: true }, in24: { kind: 'num', min: 0.01, max: 50, def: 1 }, in72: { kind: 'num', min: 0.01, max: 100, def: 2 } },
     flood: { on: { kind: 'bool', def: true }, category: { kind: 'cat', def: 'action' } },
     // Forecast alert (scripts/alerts-forecast.js): the pool forecast passes the governing target within `hours`.
-    poolfc: { on: { kind: 'bool', def: false }, hours: { kind: 'int', min: 6, max: 120, def: 36 }, confidence: { kind: 'choice', values: ['line', 'band'], def: 'line' } }
+    poolfc: { on: { kind: 'bool', def: false }, hours: { kind: 'int', min: 6, max: 120, def: 36 }, confidence: { kind: 'choice', values: ['line', 'band'], def: 'line' } },
+    // Ramp-limit alert (scripts/alerts-ramp.js): the release changed faster than the published ramp limit (js/ramps.js).
+    ramp: { on: { kind: 'bool', def: true } }
   };
   // Forecast updates during an active alert, top level only (scripts/alerts.js): rain re-alerts when its 24-h or 72-h
   // forecast rises by both riseIn and riseFrac; downgrade sends a note when it eases; flood re-alerts when the crest rises riseFt.
@@ -38,7 +40,11 @@
     flood: { riseFt: { kind: 'num', min: 0.05, max: 20, def: 0.5 } }
   };
   var NO_FLIP = ['DEX', 'BCL'];   // re-regulating pools (scripts/alerts.js)
-  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc'];
+  var PROJECT_TYPES = ['release', 'net', 'netAccel', 'diverge', 'netFlip', 'surge', 'gage', 'poolfc', 'ramp'];
+  // On by default but following a dam's mute (every other type off): netFlip and ramp (scripts/alerts.js eff()).
+  var AUTO_TYPES = ['netFlip', 'ramp'];
+  // Dams with a ramp-limit alert (scripts/alerts-ramp.js DAMS): rules in js/ramps.js; LOP is unrestricted, the Santiam not included.
+  var RAMP_DAMS = ['HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'];
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
@@ -150,8 +156,13 @@
     if (o) Object.keys(o).forEach(function (f) { out[f] = o[f]; });
     if (group === 'project' && type === 'netFlip' && key != null) {   // as scripts/alerts.js eff()
       var oo = o || {}, pc = c.projects && c.projects[key];
-      if (out.on && oo.on !== true && (NO_FLIP.indexOf(key) >= 0 || (pc && PROJECT_TYPES.every(function (t) { return t === 'netFlip' || !effective(c, group, key, t).on; })))) out.on = false;
+      if (out.on && oo.on !== true && (NO_FLIP.indexOf(key) >= 0 || (pc && PROJECT_TYPES.every(function (t) { return AUTO_TYPES.indexOf(t) >= 0 || !effective(c, group, key, t).on; })))) out.on = false;
       if (!own(oo, 'meanHours')) out.meanHours = Math.max(out.meanHours || 1, effective(c, group, key, 'release').meanHours || 1);
+    }
+    if (group === 'project' && type === 'ramp' && key != null) {   // as scripts/alerts.js eff(): the ramp dams only; a muted dam stays muted
+      var ro = o || {}, rpc = c.projects && c.projects[key];
+      if (out.on && ro.on !== true && (RAMP_DAMS.indexOf(key) < 0 || (rpc && PROJECT_TYPES.every(function (t) { return AUTO_TYPES.indexOf(t) >= 0 || !effective(c, group, key, t).on; })))) out.on = false;
+      if (RAMP_DAMS.indexOf(key) < 0) out.on = false;
     }
     return out;
   }
@@ -306,5 +317,5 @@
 
   return { CATS: CATS, SPEC: SPEC, PROJECT_TYPES: PROJECT_TYPES, normalize: normalize, effective: effective, isOverridden: isOverridden,
     setValue: setValue, resetSite: resetSite, validate: validate, serialize: serialize, changes: changes, applyChanges: applyChanges,
-    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, EVENT_KINDS: EVENT_KINDS, EVENTS_DEF: EVENTS_DEF, RISE: RISE, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate };
+    rate: rate, rateFor: rateFor, suggested: suggested, hasRates: hasRates, BRIEF_SECTIONS: BRIEF_SECTIONS, BRIEF_DEF: BRIEF_DEF, EVENT_KINDS: EVENT_KINDS, EVENTS_DEF: EVENTS_DEF, RISE: RISE, MSFC_DEF: MSFC_DEF, NO_POOLFC: NO_POOLFC, fcRate: fcRate, RAMP_DAMS: RAMP_DAMS };
 });
