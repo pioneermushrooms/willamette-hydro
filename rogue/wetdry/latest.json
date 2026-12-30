@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-29T21:52:52.469Z",
+ "generated": "2026-12-30T21:29:45.240Z",
  "wy": 2027,
- "today": "2026-12-29",
+ "today": "2026-12-30",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -11,19 +11,19 @@
  "basin": {
   "code": "ALL",
   "name": "Rogue above Grants Pass",
-  "pct": 64,
+  "pct": 68,
   "verdict": "dry",
   "precip": {
-   "in": 10.77,
-   "normalIn": 13.75,
-   "pct": 78,
-   "through": "2026-12-28"
+   "in": 11.4,
+   "normalIn": 13.99,
+   "pct": 81,
+   "through": "2026-12-29"
   },
   "runoff": {
-   "kaf": 15.6,
-   "normalKaf": 56.3,
+   "kaf": 16.1,
+   "normalKaf": 58.2,
    "pct": 28,
-   "through": "2026-12-28",
+   "through": "2026-12-29",
    "gauges": [
     "14338000",
     "14337500",
@@ -31,10 +31,10 @@
    ]
   },
   "swe": {
-   "in": 5,
-   "medianIn": 5.7,
-   "pct": 87,
-   "date": "2026-12-28",
+   "in": 5.5,
+   "medianIn": 5.9,
+   "pct": 94,
+   "date": "2026-12-29",
    "stations": 3,
    "counted": true
   },
@@ -45,19 +45,19 @@
    "code": "UPR",
    "name": "Upper Rogue",
    "area": 674,
-   "pct": 55,
+   "pct": 54,
    "verdict": "dry",
    "precip": {
-    "in": 12.11,
-    "normalIn": 16.6,
-    "pct": 73,
-    "through": "2026-12-28"
+    "in": 12.43,
+    "normalIn": 16.9,
+    "pct": 74,
+    "through": "2026-12-29"
    },
    "runoff": {
-    "kaf": 15.5,
-    "normalKaf": 55.8,
+    "kaf": 16,
+    "normalKaf": 57.7,
     "pct": 28,
-    "through": "2026-12-28",
+    "through": "2026-12-29",
     "gauges": [
      "14338000",
      "14337500"
@@ -65,9 +65,9 @@
    },
    "swe": {
     "in": 2.7,
-    "medianIn": 4.2,
-    "pct": 64,
-    "date": "2026-12-28",
+    "medianIn": 4.4,
+    "pct": 61,
+    "date": "2026-12-29",
     "stations": 1,
     "counted": true
    },
@@ -77,28 +77,28 @@
    "code": "APP",
    "name": "Applegate",
    "area": 223,
-   "pct": 69,
+   "pct": 74,
    "verdict": "dry",
    "precip": {
-    "in": 12.66,
-    "normalIn": 14.21,
-    "pct": 89,
-    "through": "2026-12-28"
+    "in": 13.5,
+    "normalIn": 14.44,
+    "pct": 94,
+    "through": "2026-12-29"
    },
    "runoff": {
     "kaf": 0.1,
     "normalKaf": 0.5,
-    "pct": 23,
-    "through": "2026-12-28",
+    "pct": 24,
+    "through": "2026-12-29",
     "gauges": [
      "14362250"
     ]
    },
    "swe": {
-    "in": 6.1,
-    "medianIn": 6.5,
-    "pct": 94,
-    "date": "2026-12-28",
+    "in": 7,
+    "medianIn": 6.6,
+    "pct": 105,
+    "date": "2026-12-29",
     "stations": 2,
     "counted": true
    },
@@ -108,13 +108,13 @@
    "code": "MID",
    "name": "Rogue valley",
    "area": 1550,
-   "pct": 80,
+   "pct": 84,
    "verdict": "below normal",
    "precip": {
-    "in": 9.91,
-    "normalIn": 12.45,
-    "pct": 80,
-    "through": "2026-12-28"
+    "in": 10.65,
+    "normalIn": 12.66,
+    "pct": 84,
+    "through": "2026-12-29"
    },
    "runoff": null,
    "swe": null,
