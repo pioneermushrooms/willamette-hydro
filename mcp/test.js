@@ -21,8 +21,8 @@ async function run(check) {
   const call = async (name, args) => { try { return await T.call(name, args, ctx); } catch (e) { return { error: e.message }; } };
   const envelope = (r) => r && !r.error && typeof r.summary === 'string' && r.summary.length > 10 && /not official/.test(r.provisional) && r.units && Array.isArray(r.sources) && r.asOf === new Date(now).toISOString();
 
-  check(T.TOOLS.length === 12 && T.TOOLS.every((t) => /^[a-z_]+$/.test(t.name) && t.description.length > 40 && t.input && typeof t.run === 'function'),
-    'mcp: 12 tools, each with a name, description, input spec and run()');
+  check(T.TOOLS.length === 13 && T.TOOLS.every((t) => /^[a-z_]+$/.test(t.name) && t.description.length > 40 && t.input && typeof t.run === 'function'),
+    'mcp: 13 tools, each with a name, description, input spec and run()');
   check(T.TOOLS.every((t) => Object.keys(t.input).every((k) => ['string', 'number', 'boolean'].indexOf(t.input[k].type) >= 0 && t.input[k].description)),
     'mcp: every input has a type and a description (server.js turns them into zod schemas)');
 
@@ -135,6 +135,23 @@ async function run(check) {
   check(!named || (named.gauges.length === 1 && named.gauges[0].id === '14361500'), 'mcp basins: a gauge by name returns only the matches (Grants Pass)');
   const na = await Promise.all(['get_schedule', 'get_tdg', 'travel_time', 'get_inflow_forecast'].map((n) => call(n, { basin: 'rogue', project: 'LOS' })));
   check(na.every((r) => r.error && /not available for the Rogue basin/.test(r.error)), 'mcp basins: schedule, TDG, travel time and NWRFC inflow answer "not available for the Rogue basin"');
+
+  // ---- Morning brief (data/brief/latest.json on the data branch; fixture here) ----
+  {
+    const repoRead = (rel) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', rel), 'utf8'));
+    const fixture = { generatedAt: new Date(now - 2 * 3600e3).toISOString(), day: '2026-12-30', text: 'Detroit rose 0.4 ft overnight. Heavy rain ahead in the North Santiam. Salem 42,700 cfs, below action.', items: [{ title: 'Detroit', text: 'Pool +0.4 ft', project: 'DET', kind: 'pool' }, 'Rain 1.7 in / 72 h in the North Santiam'] };
+    const bctx = T.createContext(createSource({ mode: 'local', readLocal: (rel) => rel === 'data/brief/latest.json' ? fixture : repoRead(rel) }), { now: now });
+    const br = await T.call('get_morning_brief', {}, bctx);
+    check(envelope(Object.assign({}, br, { asOf: new Date(now).toISOString() })) && /Morning brief for 2026-12-30 \(written .+, 2 h ago\)/.test(br.summary) && /Detroit rose/.test(br.summary) && br.items.length === 2 && br.items[0].project === 'DET' && br.items[1].text.indexOf('Rain') === 0 && br.stale === false && br.sources.some((x) => /brief/.test(x.what)),
+      'mcp get_morning_brief: the latest brief text with when it was written (age), its items and source');
+    const old = T.createContext(createSource({ mode: 'local', readLocal: (rel) => rel === 'data/brief/latest.json' ? Object.assign({}, fixture, { generatedAt: new Date(now - 40 * 3600e3).toISOString() }) : repoRead(rel) }), { now: now });
+    const none = T.createContext(createSource({ mode: 'local', readLocal: (rel) => { if (rel === 'data/brief/latest.json') throw new Error('missing'); return repoRead(rel); } }), { now: now });
+    const bo = await T.call('get_morning_brief', {}, old);
+    let missing = null; try { await T.call('get_morning_brief', {}, none); } catch (e) { missing = e.message; }
+    let rogue = null; try { await T.call('get_morning_brief', { basin: 'rogue' }, bctx); } catch (e) { rogue = e.message; }
+    check(bo.stale === true && /more than a day old/.test(bo.summary) && /No morning brief has been published yet/.test(missing || '') && /not available for the Rogue basin/.test(rogue || ''),
+      'mcp get_morning_brief: flags a brief older than 30 h; says so plainly when none is published; Willamette only');
+  }
 
   check(typeof T.asText(lp) === 'string' && T.asText(lp).indexOf('```json') > 0 && T.asText(lp).indexOf('not official') > 0, 'mcp: text content = summary, provisional note, then the JSON');
   check(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf('claude mcp add') >= 0, 'mcp: README has the claude mcp add setup');

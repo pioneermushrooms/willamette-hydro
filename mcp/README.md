@@ -65,6 +65,37 @@ On the Rogue:
 - **Reduced:** the rain outlook gives only next 24 h / 72 h medians.
 - **Not available yet:** schedule, TDG, travel time and NWRFC inflow. These tools say so.
 
+## Use with Grok and other remote MCP clients (no install)
+
+The chat Worker also serves the same tools as a **remote MCP server** (Streamable HTTP). Nothing runs on your computer.
+
+- **URL:** `https://willamette-hydro-chat.<your-subdomain>.workers.dev/mcp`. The **Deploy chat worker** run summary
+  prints it.
+- **Token (recommended):** add a GitHub secret `MCP_TOKEN`, a long random string (e.g. `openssl rand -hex 24`), and
+  run the deploy again. Clients then send `Authorization: Bearer <MCP_TOKEN>`. Clients that take only a URL can use
+  `…/mcp/<MCP_TOKEN>`. Without `MCP_TOKEN` the endpoint is public: read-only public data, with tool calls
+  rate-limited to 60 per IP per 10 min and 5,000 per day overall. No model runs behind it, so it costs nothing in
+  OpenAI or OpenRouter.
+
+| Client | Works? | How |
+|---|---|---|
+| **xAI API** (Responses API / xai-sdk, "remote MCP tools") | Yes: Streamable HTTP is supported | Add a tool `{"type": "mcp", "server_url": "https://…workers.dev/mcp/<MCP_TOKEN>", "server_label": "willamette-hydro"}` to the request (curl / REST). With the Python SDK: `mcp(server_url=…)`. The path-token URL avoids depending on how the SDK passes headers. |
+| **grok.com / Grok apps** (custom connectors) | Yes, on plans with custom connectors (xAI's docs say paid / SuperGrok; check your plan) | grok.com/connectors › New Connector › Custom › URL `https://…workers.dev/mcp/<MCP_TOKEN>`. Use the token-in-URL form, since the consumer form may not take a header. |
+| **Claude Code** | Yes | `claude mcp add --transport http willamette-hydro https://…workers.dev/mcp --header "Authorization: Bearer <MCP_TOKEN>"` |
+| **claude.ai / Claude Desktop** custom connectors | Yes, wherever custom remote connectors are offered | Settings › Connectors › Add custom connector › URL `https://…workers.dev/mcp/<MCP_TOKEN>` |
+| **MCP Inspector / other clients** | Yes | Streamable HTTP, URL as above, header `Authorization: Bearer <MCP_TOKEN>` |
+
+Example prompt for any of them: "Using willamette-hydro, when will Lookout Point reach its rule curve at current
+flows, and what's in the morning brief?"
+
+Notes:
+- Treat a URL that contains the token like a password. To rotate it, change `MCP_TOKEN` and redeploy.
+- The endpoint is stateless: plain JSON responses, no SSE stream (`GET /mcp` answers 405) and no sessions.
+- Browser-based clients must come from an allowed origin (`ALLOWED_ORIGINS`). Server-to-server clients send no Origin.
+- Switch it off with the Worker variable `MCP_ENABLED=false`.
+- Verified: the official MCP SDK client (Streamable HTTP) connects, lists the 13 tools and calls them, with the Bearer
+  header and with the path token. It is refused without a token when `MCP_TOKEN` is set.
+
 ## Tools
 
 | Tool | Answers | Built on |
@@ -80,6 +111,7 @@ On the Rogue:
 | `get_inflow_forecast` | NWRFC reservoir inflow forecast: 24 / 72 h means, peak | data/inflow-fcst.json |
 | `get_alerts` | Active alert count, latest alerts, NWS river warnings | glance.json |
 | `get_tdg` | Total dissolved gas below Dexter and Cougar (live CWMS) | `js/tdg.js` |
+| `get_morning_brief` | The latest morning brief (text, items, when written; flagged if over 30 h old) | data/brief/latest.json |
 | `list_projects` | The 13 projects and their codes | `js/data.js` |
 
 Projects can be given by code (`DET`) or name (`Detroit`, `Detroit Lake`). Times come back as UTC ISO plus

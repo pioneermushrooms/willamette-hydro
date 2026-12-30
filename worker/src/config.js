@@ -29,7 +29,11 @@ export const DEFAULTS = {
   LIMIT_IP_DAY: 80,
   GLOBAL_DAILY_REQUESTS: 400,                 // whole site, per UTC day: then 503 daily_cap
   GLOBAL_DAILY_TOKENS: 800000,
-  UPSTREAM_TIMEOUT_MS: 25000
+  UPSTREAM_TIMEOUT_MS: 25000,
+  MCP_ENABLED: 'true',                        // remote MCP endpoint (/mcp): "false" switches it off
+  MCP_IP_WINDOW: 60,                          // MCP tool calls per IP per 10 minutes (no model cost: tools only)
+  MCP_IP_DAY: 600,
+  MCP_DAILY_CALLS: 5000                       // all MCP tool calls per UTC day
 };
 
 const NUMERIC = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'number');

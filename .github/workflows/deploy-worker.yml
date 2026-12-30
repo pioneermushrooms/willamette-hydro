@@ -11,6 +11,8 @@
 #   TURNSTILE_SECRET       Turnstile secret key (recommended: without it the Worker skips the bot check)
 #   SESSION_SECRET         optional: generated once in the Worker when neither GitHub nor the Worker has one
 #   CHAT_PASSCODE          optional: closed-beta passcode
+#   MCP_TOKEN              optional: bearer token for the remote MCP endpoint /mcp (Grok and other MCP clients);
+#                          without it /mcp is public (read-only tools, rate-limited)
 # GitHub variables (… › Variables): TURNSTILE_SITE_KEY (public), optional LLM_MODEL (alias OPENAI_MODEL; on OpenRouter
 # e.g. openai/gpt-5.4-mini), optional LLM_BASE (an OpenAI-compatible base URL), optional AUTO_DEPLOY_WORKER=true
 # to also deploy on pushes to main that touch worker/ or mcp/ (default: manual only).
@@ -104,10 +106,11 @@ jobs:
           TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           CHAT_PASSCODE: ${{ secrets.CHAT_PASSCODE }}
+          MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
         run: |
           put() { printf '%s' "$2" | npx wrangler secret put "$1" >/dev/null && echo "set $1"; }
           existing=$(npx wrangler secret list 2>/dev/null || echo '[]')
-          for name in OPENAI_API_KEY LLM_API_KEY TURNSTILE_SECRET CHAT_PASSCODE; do
+          for name in OPENAI_API_KEY LLM_API_KEY TURNSTILE_SECRET CHAT_PASSCODE MCP_TOKEN; do
             val="${!name}"
             if [ -n "$val" ]; then put "$name" "$val"; else echo "skip $name (no GitHub secret)"; fi
           done
@@ -136,3 +139,5 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Endpoint for js/assistant-config.js: \`$URL/chat\`" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Chat endpoint: $URL/chat (put it in js/assistant-config.js)"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Remote MCP (Grok, Claude, other MCP clients): \`$URL/mcp\` (with the MCP_TOKEN secret: header \`Authorization: Bearer <token>\` or \`$URL/mcp/<token>\`). See mcp/README.md." >> "$GITHUB_STEP_SUMMARY"

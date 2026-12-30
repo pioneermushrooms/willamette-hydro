@@ -9,18 +9,21 @@ import src from '../../mcp/lib/source.js';
 
 export const TOOLS = shared.TOOLS;
 
+// JSON Schema of a tool's input, from its plain spec (OpenAI function parameters and MCP inputSchema).
+export function jsonSchema(t) {
+  const props = {}, required = [];
+  Object.keys(t.input).forEach((k) => {
+    const s = t.input[k], p = { type: s.type, description: s.description };
+    if (s.enum) p.enum = s.enum;
+    props[k] = p;
+    if (!s.optional) required.push(k);
+  });
+  return { type: 'object', properties: props, required: required, additionalProperties: false };
+}
+
 // OpenAI function definitions from the plain input specs.
 export function openaiTools() {
-  return TOOLS.map((t) => {
-    const props = {}, required = [];
-    Object.keys(t.input).forEach((k) => {
-      const s = t.input[k], p = { type: s.type, description: s.description };
-      if (s.enum) p.enum = s.enum;
-      props[k] = p;
-      if (!s.optional) required.push(k);
-    });
-    return { type: 'function', function: { name: t.name, description: t.description, parameters: { type: 'object', properties: props, required: required, additionalProperties: false } } };
-  });
+  return TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: jsonSchema(t) } }));
 }
 
 // Arguments from the model: JSON object, only declared keys, right types. -> { ok, args } | { ok: false, error }

@@ -143,6 +143,12 @@ Then serve the site (`python3 -m http.server 8765` in the repo root) and point t
 Tests (no network): `node worker/test.mjs`. `node check.js` runs them as well. `npm run check-bundle` checks that
 wrangler can bundle the Worker.
 
+## Remote MCP endpoint
+
+`POST /mcp` serves the same tools to MCP clients such as Grok and Claude. Setup and client snippets are in
+[../mcp/README.md](../mcp/README.md#use-with-grok-and-other-remote-mcp-clients-no-install). Protect it with the GitHub
+secret `MCP_TOKEN`.
+
 ## API (for the chat panel)
 - `GET /config` returns `{ enabled, turnstileSiteKey, passcodeRequired, limits, disclaimer }`.
 - `POST /chat` takes `{ message, history: [{ role, content }], session, turnstileToken }` and returns

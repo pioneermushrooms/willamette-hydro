@@ -64,7 +64,7 @@ async function nwrfcMean(ctx, code, a, b) {
 
 const TOOLS = [];
 const BASIN_INPUT = { type: 'string', optional: true, enum: X.BASIN_IDS(), description: 'willamette (default) or rogue. Inferred from the project when omitted.' };
-const WHY_NOT = { get_schedule: 'the suggested schedule is built for the Willamette only', get_tdg: 'no public TDG series outside Dexter and Cougar', travel_time: 'no routing fit for this basin yet', get_inflow_forecast: 'no NWRFC inflow forecast archived for this basin yet' };
+const WHY_NOT = { get_morning_brief: 'the morning brief covers the Willamette only', get_schedule: 'the suggested schedule is built for the Willamette only', get_tdg: 'no public TDG series outside Dexter and Cougar', travel_time: 'no routing fit for this basin yet', get_inflow_forecast: 'no NWRFC inflow forecast archived for this basin yet' };
 function tool(def) { def.input = Object.assign({}, def.input, { basin: BASIN_INPUT }); TOOLS.push(def); }
 
 tool({
@@ -443,6 +443,28 @@ tool({
     });
     ctx.note({ from: 'live', url: 'https://cwms-data.usace.army.mil/cwms-data/timeseries' }, 'USACE CWMS TDG series (live)');
     return { summary: rows.map((r) => r.error ? r.code + ': ' + r.error + ' (live CWMS fetch; it may be blocked from this machine)' : r.label + ': ' + num(r.latest, 1) + '% at ' + r.time.pt + ', 24-h max ' + num(r.max24h, 1) + '% (110% reference)').join('\n'), projects: rows, reference: TDG.REF_LABEL };
+  }
+});
+
+tool({
+  name: 'get_morning_brief',
+  basins: ['willamette'],
+  title: 'The latest morning brief',
+  description: 'The site\'s latest morning brief for the Willamette reservoirs and rivers: a short plain-text summary of the night\'s changes, the day ahead and items to watch, with when it was written. Use it for "what\'s happening today?" or "give me the morning brief".',
+  input: {},
+  units: {},
+  async run(a, ctx) {
+    const now = ctx.now(), v = await ctx.source.tryGet('data/brief/latest.json');
+    const b = v && v.data;
+    if (!b || typeof b.text !== 'string' || !b.text.trim()) throw new Error('No morning brief has been published yet. Try get_reservoir_status, get_alerts or get_rain_outlook instead.');
+    ctx.note(v, 'Willamette Hydro morning brief (data/brief/latest.json)');
+    const at = ms(b.generatedAt), age = X.ageH(b.generatedAt, now);
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 20).map((x) => (x && typeof x === 'object' ? { title: x.title || null, text: String(x.text || '').slice(0, 400), kind: x.kind || null, project: x.project || null, at: x.at || null } : { text: String(x).slice(0, 400) }));
+    const text = b.text.length > 3000 ? b.text.slice(0, 2999) + '…' : b.text;
+    return {
+      summary: 'Morning brief' + (b.day ? ' for ' + b.day : '') + ' (written ' + (fmtPT(at) || 'time unknown') + (age != null ? ', ' + age + ' h ago' : '') + (age != null && age > 30 ? '; it is more than a day old' : '') + '):\n' + text,
+      generatedAt: b.generatedAt || null, day: b.day || null, ageHours: age, stale: age != null && age > 30, text: text, items: items
+    };
   }
 });
 
