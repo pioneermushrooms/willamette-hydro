@@ -1250,3 +1250,11 @@ proxy is drawn as an amber outline over today's; "past AR not archived yet" stay
 Mock archive row:
 
 ![earlier AR outline](rain-earlier-ar.png)
+
+## Auto ramp keeps Current flow (claude/ui-ramp-noclobber)
+
+Auto ramp no longer writes into Current flow (or the gate inputs). It steps its own value: "· next 955" beside the
+ramp line, each click moves to it (shown in the gage ⇄ cfs row) and the next one appears, clamped at Desired flow;
+× or a new Current flow / Desired flow / site resets it. Dexter from 1,200 cfs after one click:
+
+![auto ramp, Current flow kept](calc-ramp-noclobber.png)

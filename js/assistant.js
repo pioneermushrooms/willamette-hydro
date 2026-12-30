@@ -257,13 +257,24 @@
     // a new site: the old numbers are cleared and the tables close; Current flow gets the new site's latest outflow
     sel.addEventListener('change', function () {
       Array.prototype.forEach.call(calc.querySelectorAll('input'), function (i) { i.value = ''; });
-      st.rampN = 0; fillFlow(); bookOpen(false); calcNow();
+      rampReset(); fillFlow(); bookOpen(false); calcNow();
     });
     // gage height ⇄ flow: typing either fills the other through the rating; auto ramp steps Current flow by the hour's limit
     calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
     calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
-    calc.querySelector('[data-c="q"]').addEventListener('input', function () { st.rampN = 0; });
-    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { if (e.target.closest('[data-c="auto"]')) autoRamp(); });
+    // a new Current flow (or the × reset) ends the stepping; the gage row goes back to Current flow
+    var unstep = function () {
+      var was = st.rampQ != null; rampReset();
+      var q0 = calc.querySelector('[data-c="q"]').value, sm = rampStage(calc.querySelector('[data-c="site"]').value);
+      if (sm && q0 !== '' && isFinite(parseFloat(q0)) && was) { calc.querySelector('[data-c="gq"]').value = Math.round(parseFloat(q0)); gqSync('gq'); }
+      calcNow();
+    };
+    calc.querySelector('[data-c="q"]').addEventListener('input', unstep);
+    calc.querySelector('[data-c="qd"]').addEventListener('input', unstep);
+    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) {
+      if (e.target.closest('[data-c="auto"]')) autoRamp();
+      else if (e.target.closest('[data-c="rx"]')) unstep();
+    });
     // the book opens the tables; with them showing it refreshes them (dots, then the lines), it does not close them
     calc.querySelector('[data-c="book"]').addEventListener('click', function () { bookOpen(true); calcNow(); });
     // openings per structure: the fewest that pass the flow, or the count picked here (remembered per site)
@@ -369,7 +380,9 @@
       if (eq.value === '' && eh.value === '' && q !== '' && isFinite(parseFloat(q))) eq.value = Math.round(parseFloat(q));
       if (eq.value !== '' && eh.value === '') gqSync('gq'); }
     if (g) { var gt = (H.projects || []).filter(function (x) { return x.code === code; })[0]; p.querySelector('[data-c="gn"]').textContent = gt && gt.gage && gt.gage.short ? gt.gage.short : g; }
-    var r = RA && code && q !== '' ? rampNowFor(RA, code, q, rampDir(q, qd), Date.now() + (st.rampN || 0) * 3600e3, sm || null) : null;
+    // stepping (Auto ramp) runs on its own value from Current flow; Current flow itself is never changed
+    var base = st.rampQ != null ? st.rampQ : q;
+    var r = RA && code && q !== '' ? rampNowFor(RA, code, base, rampDir(q, qd), Date.now() + (st.rampN || 0) * 3600e3, sm || null) : null;
     box.hidden = !r;
     if (!r) { box.innerHTML = ''; return; }
     var name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
@@ -379,17 +392,20 @@
     else if (r.needRating) h = sm === undefined ? 'Ramp <b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b>' : 'Ramp: gage rating unavailable';
     else {
       tip = r.tip;
-      h = 'Ramp <b>' + esc(r.text) + '</b>' + (r.unit !== 'cfs' ? ' ≈ ' + r.cfs.toLocaleString('en-US') + ' cfs' : '') +
-        ' <button type="button" class="as-auto" data-c="auto" title="One step: ' + (r.dir === 'up' ? '+' : '−') + r.cfs.toLocaleString('en-US') + ' cfs">Auto ramp ' + (r.dir === 'up' ? '+' : '−') + '</button>';
+      var nx = rampStep(base, qd, r.cfs, r.dir), done = nx === Math.round(parseFloat(base));
+      h = 'Ramp <b>' + esc(r.text) + '</b>' + (r.unit !== 'cfs' ? ' ≈ ' + r.cfs.toLocaleString('en-US') + ' cfs' : '') + ' · next <b>' + nx.toLocaleString('en-US') + '</b>' +
+        ' <button type="button" class="as-auto" data-c="auto" title="Step to ' + nx.toLocaleString('en-US') + ' cfs (Current flow stays)"' + (done ? ' disabled' : '') + '>Auto ramp ' + (r.dir === 'up' ? '+' : '−') + '</button>' +
+        (st.rampQ != null ? '<button type="button" class="as-rx" data-c="rx" aria-label="Reset the steps" title="Reset the steps">×</button>' : '');
     }
     box.innerHTML = '<span title="' + esc(tip) + '">' + h + '</span>';
   }
+  function rampReset() { st.rampN = 0; st.rampQ = null; }
   function autoRamp() {
     var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; }, code = get('site'), sm = rampStage(code), dir = rampDir(get('q'), get('qd'));
-    var r = rampNowFor(H.ramps, code, get('q'), dir, Date.now() + (st.rampN || 0) * 3600e3, sm || null);
+    var base = st.rampQ != null ? st.rampQ : get('q'), r = rampNowFor(H.ramps, code, base, dir, Date.now() + (st.rampN || 0) * 3600e3, sm || null);
     if (!r || r.cfs == null) return;
-    var n = rampStep(get('q'), get('qd'), r.cfs, dir);
-    p.querySelector('[data-c="q"]').value = n;
+    var n = rampStep(base, get('qd'), r.cfs, dir);
+    st.rampQ = n;
     st.rampN = (st.rampN || 0) + 1;
     if (sm) { p.querySelector('[data-c="gq"]').value = n; p.querySelector('[data-c="gh"]').value = (Math.round(sm.stage(n) * 100) / 100).toFixed(2); }
     calcNow();
