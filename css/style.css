@@ -3275,5 +3275,3 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .wx-arrun { fill: none; stroke: var(--amber); stroke-width: 1.2; opacity: 0.9; }
 .wx-arrl { fill: var(--amber); }
 .as-calc .as-auto[disabled] { opacity: 0.4; cursor: default; }
-.as-calc .as-rx { min-height: 0; height: 20px; margin-left: 2px; padding: 0 5px; border: 0; background: none; color: #7f9aa0; font: 600 12px var(--mono); cursor: pointer; }
-.as-calc .as-rx:hover, .as-calc .as-rx:focus-visible { color: var(--cyan); outline: none; }

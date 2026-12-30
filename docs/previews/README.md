@@ -1251,10 +1251,10 @@ Mock archive row:
 
 ![earlier AR outline](rain-earlier-ar.png)
 
-## Auto ramp keeps Current flow (claude/ui-ramp-noclobber)
+## Auto ramp sets the target (claude/ui-ramp-noclobber)
 
-Auto ramp no longer writes into Current flow (or the gate inputs). It steps its own value: "· next 955" beside the
-ramp line, each click moves to it (shown in the gage ⇄ cfs row) and the next one appears, clamped at Desired flow;
-× or a new Current flow / Desired flow / site resets it. Dexter from 1,200 cfs after one click:
+Auto ramp no longer writes into Current flow. It sets Desired flow (the target) to Current flow ∓ one allowed ramp step,
+so the gate result is the gate for that step; clicks do not stack (always one step from Current flow). Dexter, gate
+3.2 ft at 1,200 cfs: target 955 cfs → gate 2.55 ft:
 
-![auto ramp, Current flow kept](calc-ramp-noclobber.png)
+![auto ramp sets the target](calc-ramp-noclobber.png)

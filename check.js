@@ -4874,7 +4874,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     labs.every((l) => new Set(l).size === l.length) && all.every((gs) => gs.every((g) => !Rt.gateInfo(g.defs[0].key, '').total || g.defs.length === 1)) &&
     Lp.length === 1 && Lp[0].id === id('roCgr') && Lp[0].n === 2 && Lp[0].opts.length >= 1 && / ×2$/.test(Lp[0].text) && Lf.length === 1 && Lf[0].id === id('ro2') && Lf[0].opts.join() === '1' && Lw.length === 1 && Lw[0].text === '…',
     'calculator: one row per physical structure at every dam (CGR\'s three regulating-outlet ratings and BLU\'s two are one "RO" row: the per-gate rating with the openings menu, the all-gates rating only when no per-gate one loads; DET\'s upper ROs and FRN\'s sluice stay their own rows)');
-  check(/i\.value = ''; \}\);\n      (st\.rampN = 0; |rampReset\(\); )?fillFlow\(\); bookOpen\(false\); calcNow\(\);/.test(src) && /p\.querySelector\('\[data-c="q"\]'\)\.value = Math\.round\(L\.out\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
+  check(/i\.value = ''; \}\);\n      (st\.rampN = 0; )?fillFlow\(\); bookOpen\(false\); calcNow\(\);/.test(src) && /p\.querySelector\('\[data-c="q"\]'\)\.value = Math\.round\(L\.out\);/.test(src) && /addEventListener\('click', function \(\) \{ bookOpen\(true\); calcNow\(\); \}\)/.test(src) && !/st\.book = !st\.book/.test(src) &&
     /if \(allEmpty\(\)\) bookOpen\(false\);/.test(src) && /'Refresh the rating tables' : 'Check the rating tables'/.test(src),
     'calculator: a new site clears gate height, desired flow, the result and the tables (no auto-run) and fills Current flow with its latest outflow; the book opens the tables and, with them showing, refreshes them (dots, then lines); the label returns only when the numbers are cleared');
 }
@@ -4919,7 +4919,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const n1 = A.netCalc('2', 3.05, ''), n2 = A.netCalc('2', 1.6, '12.5'), n3 = A.netCalc('', 3, '10'), n4 = A.netCalc('2', null, '10'), n5 = A.netCalc('2.004', 2.004, '7');
   check(n1.net === 1.05 && n1.total === null && n2.net === -0.4 && n2.total === 12.1 && n3.net === null && n3.total === null && n4.net === null && n5.net === 0 && n5.total === 7 &&
     /<input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading"/.test(src) && /<i class="as-ml">net<\/i><b class="mono" data-c="net">—<\/b>/.test(src) && /<i class="as-ml">total<\/i><b class="mono" data-c="tot">—<\/b>/.test(src) &&
-    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      (st\.rampN = 0; |rampReset\(\); )?fillFlow\(\);/.test(src),
+    /\(nt\.net > 0 \? '\+' : nt\.net < 0 \? '−' : '±'\) \+ Math\.abs\(nt\.net\)\.toFixed\(2\)/.test(src) && /i\.value = ''; \}\);\n      (st\.rampN = 0; )?fillFlow\(\);/.test(src),
     'calculator: a second row [ your reading ] ± net = total: net = required − current gate height, signed, 2 decimals; total = the reading plus the net (— with the box empty); the box is kept with the other inputs and cleared on a site change');
 }
 
@@ -5243,12 +5243,11 @@ console.log('power bi demo');
     'rain card: a picked earlier forecast draws that model cycle\'s AR proxy (data/fcst-log/ar, this basin) as an amber outline over today\'s; "past AR not archived yet" only for cycles the archive lacks');
 }
 
-// ---- Dock calculator: Auto ramp steps its own value, never Current flow ----
+// ---- Dock calculator: Auto ramp sets the target (Desired flow) to one step from Current flow ----
 {
   const asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), ar = asrc.slice(asrc.indexOf('  function autoRamp() {'), asrc.indexOf('  // "RO 2.10 ft ×2"'));
-  check(!/data-c="q"\]'\)\.value = /.test(ar) && /st\.rampQ = n;/.test(ar) && /var base = st\.rampQ != null \? st\.rampQ : q;/.test(asrc) && /' · next <b>' \+ nx\.toLocaleString\('en-US'\) \+ '<\/b>'/.test(asrc) &&
-    /data-c="rx" aria-label="Reset the steps"/.test(asrc) && /function rampReset\(\) \{ st\.rampN = 0; st\.rampQ = null; \}/.test(asrc) && /addEventListener\('input', unstep\)/.test(asrc) && /rampReset\(\); fillFlow\(\);/.test(asrc),
-    'dock calculator: Auto ramp advances its own step value ("· next 959", then 714 …, clamped at Desired flow) and the gage row, never Current flow or the gate inputs; × or a new Current flow / Desired flow / site resets it');
+  check(!/data-c="q"\]'\)\.value = /.test(ar) && /p\.querySelector\('\[data-c="qd"\]'\)\.value = rampStep\(get\('q'\), '', r\.cfs, dir\);/.test(ar) && /calcNow\(\);/.test(ar) && !/st\.rampQ|st\.rampN/.test(asrc) && !/ · next <b>/.test(asrc),
+    'dock calculator: Auto ramp sets Desired flow to Current flow ∓ one allowed ramp step (always from Current flow, not stacked), so the gate result is for that step; Current flow stays as entered');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
