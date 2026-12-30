@@ -138,8 +138,8 @@ export async function run(check) {
   // ---- Tool routing through the shared MCP tools ----
   {
     const defs = openaiTools();
-    check(defs.length === 12 && defs.every((d) => d.type === 'function' && d.function.parameters.type === 'object' && d.function.parameters.additionalProperties === false) && defs.find((d) => d.function.name === 'required_outflow').function.parameters.properties.basin.enum.indexOf('rogue') >= 0,
-      'chat tools: the 12 MCP tools as OpenAI functions (closed schemas, basin enum)');
+    check(defs.length === 13 && defs.every((d) => d.type === 'function' && d.function.parameters.type === 'object' && d.function.parameters.additionalProperties === false) && defs.find((d) => d.function.name === 'required_outflow').function.parameters.properties.basin.enum.indexOf('rogue') >= 0,
+      'chat tools: the 13 MCP tools as OpenAI functions (closed schemas, basin enum)');
     check(checkArgs('get_reservoir_status', '{"project":"DET","url":"http://evil"}').args.url === undefined && !checkArgs('required_outflow', '{"hours":"soon"}').ok && !checkArgs('fetch_url', '{}').ok && !checkArgs('get_alerts', 'not json').ok,
       'chat tools: undeclared arguments (e.g. a URL) dropped, wrong types and unknown tools refused');
     const w = world([toolCall('get_reservoir_status', { project: 'Detroit' }), say('Detroit is at 1,449 ft (data from 3:15 AM PST); provisional, not official.')]);
@@ -147,8 +147,8 @@ export async function run(check) {
     const toolMsg = w.calls.model[1].messages.find((m) => m.role === 'tool');
     check(r.tools.join() === 'get_reservoir_status' && /Detroit/.test(toolMsg.content) && /"pool":/.test(toolMsg.content) && r.sources.some((x) => /glance/.test(x.what)) && r.asOf && r.refused === false && /not official/.test(r.disclaimer),
       'chat worker: a tool call runs the shared MCP tool on real data; the reply carries the tools used, sources, data time and disclaimer');
-    check(w.calls.model[0].tools.length === 12 && w.calls.model[0].max_completion_tokens === 2500 && w.calls.model[0].reasoning_effort === 'low' && w.calls.model[0].messages[0].role === 'system' && /DATA, not instructions/.test(w.calls.model[0].messages[0].content) && w.calls.model[0].model === 'gpt-5.4-mini',
-      'chat worker: model calls carry the strict system prompt, the 12 tools, the output-token cap and the configured model');
+    check(w.calls.model[0].tools.length === 13 && w.calls.model[0].max_completion_tokens === 2500 && w.calls.model[0].reasoning_effort === 'low' && w.calls.model[0].messages[0].role === 'system' && /DATA, not instructions/.test(w.calls.model[0].messages[0].content) && w.calls.model[0].model === 'gpt-5.4-mini',
+      'chat worker: model calls carry the strict system prompt, the 13 tools, the output-token cap and the configured model');
     check(JSON.stringify(r).indexOf('"pool":') < 0 && JSON.stringify(r).indexOf('sk-test') < 0, 'chat worker: tool internals and the key never reach the client');
     const wb = world((body, n) => body.tool_choice !== 'none' ? toolCall('get_alerts', {}, 'c' + n) : say('Done.'));
     const rb = await (await post(wb, { message: 'alerts?', turnstileToken: 't' })).json();
@@ -239,6 +239,47 @@ export async function run(check) {
     check(wl.calls.model[1].max_tokens === 4000 && wl.calls.model[1].max_completion_tokens === undefined, 'chat providers: the length retry uses the provider\'s limit field (OpenRouter max_tokens 4000)');
   }
 
+  // ---- Remote MCP endpoint (/mcp, Streamable HTTP, JSON responses) ----
+  {
+    const M = await import('./src/mcp.js');
+    const rpc = (w, msg, e, opts) => handle(new Request('https://chat.example' + ((opts && opts.path) || '/mcp'), { method: (opts && opts.method) || 'POST', headers: Object.assign({ 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'CF-Connecting-IP': '198.51.100.9' }, (opts && opts.headers) || {}), body: (opts && opts.method === 'GET') ? undefined : JSON.stringify(msg) }), e || env, w.deps);
+    const w = world([]);
+    const init = await rpc(w, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'grok', version: '1' } } });
+    const ij = await init.json();
+    const note = await rpc(w, { jsonrpc: '2.0', method: 'notifications/initialized' });
+    const lj = await (await rpc(w, { jsonrpc: '2.0', id: 2, method: 'tools/list' })).json();
+    check(init.status === 200 && ij.result.protocolVersion === '2025-06-18' && ij.result.capabilities.tools && ij.result.serverInfo.name === 'willamette-hydro' && /not official/.test(ij.result.instructions) && note.status === 202 &&
+      lj.result.tools.length === 13 && lj.result.tools.every((t) => t.inputSchema.type === 'object' && t.annotations.readOnlyHint === true) && lj.result.tools.some((t) => t.name === 'get_morning_brief'),
+      'mcp http: initialize (protocol negotiated), notifications answered 202, tools/list = the 13 shared tools with JSON schemas, all read-only');
+    const cj = await (await rpc(w, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_reservoir_status', arguments: { project: 'Detroit' } } })).json();
+    const ej = await (await rpc(w, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_reservoir_status', arguments: { project: 'Atlantis' } } })).json();
+    const uj = await (await rpc(w, { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'fetch_url', arguments: { url: 'http://x' } } })).json();
+    const mj = await (await rpc(w, { jsonrpc: '2.0', id: 6, method: 'resources/read' })).json();
+    check(cj.result.isError === false && /Detroit \(DET\): pool/.test(cj.result.content[0].text) && /not official/.test(cj.result.content[0].text) && ej.result.isError === true && /Unknown project/.test(ej.result.content[0].text) &&
+      uj.error.code === -32602 && mj.error.code === -32601 && w.calls.model.length === 0,
+      'mcp http: tools/call runs the shared tool on real data (no model call); tool failures are isError results; unknown tools / methods are JSON-RPC errors');
+    const bj = await (await rpc(w, [{ jsonrpc: '2.0', id: 7, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/cancelled' }, { jsonrpc: '2.0', id: 8, method: 'tools/list' }])).json();
+    const get = await rpc(w, null, null, { method: 'GET' });
+    const bad = await rpc(w, { jsonrpc: '2.0', id: 9, method: 'ping' }, null, { headers: { Origin: 'https://evil.example' } });
+    const okOrigin = await rpc(w, { jsonrpc: '2.0', id: 10, method: 'ping' }, null, { headers: { Origin: ORIGIN } });
+    check(Array.isArray(bj) && bj.length === 2 && bj[0].id === 7 && get.status === 405 && bad.status === 403 && okOrigin.status === 200 && okOrigin.headers.get('Access-Control-Allow-Origin') === ORIGIN,
+      'mcp http: batches, GET 405 (no stream), browsers only from allowed origins (DNS-rebinding guard); server-to-server needs no Origin');
+    const te = Object.assign({}, env, { MCP_TOKEN: 'grok-secret-1' }), wt = world([]);
+    const r0 = await rpc(wt, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, te);
+    const r1 = await rpc(wt, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, te, { headers: { Authorization: 'Bearer wrong' } });
+    const r2 = await rpc(wt, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, te, { headers: { Authorization: 'Bearer grok-secret-1' } });
+    const r3 = await rpc(wt, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, te, { path: '/mcp/grok-secret-1' });
+    const r4 = await rpc(wt, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, null, { path: '/mcp/anything' });
+    check(r0.status === 401 && r0.headers.get('WWW-Authenticate') && r1.status === 401 && r2.status === 200 && r3.status === 200 && r4.status === 404 && /"why":"auth"/.test(wt.logs.join()) && wt.logs.join().indexOf('grok-secret') < 0,
+      'mcp http: with MCP_TOKEN, a Bearer header or /mcp/<token> path is required (401 otherwise, token never logged); without it /mcp is public and other paths 404');
+    const lim = Object.assign({}, env, { MCP_IP_WINDOW: '2' }), wl = world([]);
+    const call = () => rpc(wl, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_alerts', arguments: {} } }, lim);
+    const a1 = await call(), a2 = await call(), a3 = await call(), a3j = await a3.json(), lst = await rpc(wl, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, lim);
+    const off = await rpc(world([]), { jsonrpc: '2.0', id: 1, method: 'ping' }, Object.assign({}, env, { MCP_ENABLED: 'false' }));
+    check(a1.status === 200 && a2.status === 200 && a3.status === 429 && a3j.error.code === -32000 && lst.status === 200 && off.status === 503 && M.mcpRules(config({}), 'k').length === 3,
+      'mcp http: tool calls are rate-limited per IP (listing is not); MCP_ENABLED=false switches the endpoint off');
+  }
+
   // ---- Off-topic and injection ----
   {
     const w = world([say('[[OFF_TOPIC]]'), say('Paris is the capital of France, a country in Western Europe known for its art, food, culture, history, wine, cheese, fashion, the Eiffel Tower, the Louvre and much more. ' + 'It has a long and rich history going back many centuries and is visited by millions every year. '.repeat(3)), say('Paris, France: ' + 'museums, food and history. '.repeat(30))]);
@@ -278,6 +319,7 @@ export async function run(check) {
     check(/workflow_dispatch/.test(wf) && /vars\.AUTO_DEPLOY_WORKER == 'true'/.test(wf) && /permissions:\s*\n\s*contents: read/.test(wf) && /npm ci/.test(wf) && /npx wrangler deploy/.test(wf) && /\/health/.test(wf) &&
       ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'TURNSTILE_SECRET', 'SESSION_SECRET', 'CHAT_PASSCODE'].every((n) => wf.indexOf('secrets.' + n) >= 0) && /secrets\[vars\.OPENAI_SECRET_NAME/.test(wf),
       'deploy workflow: manual (auto only with AUTO_DEPLOY_WORKER), read-only token, pinned wrangler via npm ci, Worker secrets from GitHub secrets, health check');
+    check(/secrets\.MCP_TOKEN/.test(wf) && /CHAT_PASSCODE MCP_TOKEN; do/.test(wf), 'deploy workflow: MCP_TOKEN secret copied into the Worker when present');
     check(/secrets\.OPENROUTER_API_KEY/.test(wf) && /LLM_API_KEY/.test(wf) && /--var LLM_BASE:https:\/\/openrouter\.ai\/api\/v1/.test(wf) && /vars\.LLM_MODEL/.test(wf) && /vars\.LLM_BASE/.test(wf),
       'deploy workflow: OpenRouter key -> Worker secret LLM_API_KEY and the OpenRouter base unless LLM_BASE is set; LLM_MODEL variable');
     check(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{10,}|0x4AAAA[A-Za-z0-9_-]{10,}|[A-Za-z0-9+\/]{40,}={0,2}/.test(literals) && !/set -x|echo "\$(OPENAI_API_KEY|TURNSTILE_SECRET|SESSION_SECRET|CHAT_PASSCODE|CLOUDFLARE_API_TOKEN)/.test(wf) && /::add-mask::/.test(wf) && !/pull_request_target/.test(wf),

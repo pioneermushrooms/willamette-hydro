@@ -13,7 +13,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
   await client.connect(transport);
   const { tools } = await client.listTools();
   console.log(tools.length + ' tools: ' + tools.map((t) => t.name).join(', '));
-  let bad = tools.length === 12 ? 0 : 1;
+  let bad = tools.length === 13 ? 0 : 1;
   for (const [name, args] of [['get_reservoir_status', { project: 'Detroit' }], ['required_outflow', { project: 'GPR', target: 'rule', hours: 72 }], ['get_rain_outlook', { area: 'McKenzie' }], ['required_outflow', { project: 'GPR' }]]) {
     const r = await client.callTool({ name, arguments: args });
     const text = r.content && r.content[0] && r.content[0].text || '';

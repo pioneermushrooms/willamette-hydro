@@ -21,8 +21,8 @@ async function run(check) {
   const call = async (name, args) => { try { return await T.call(name, args, ctx); } catch (e) { return { error: e.message }; } };
   const envelope = (r) => r && !r.error && typeof r.summary === 'string' && r.summary.length > 10 && /not official/.test(r.provisional) && r.units && Array.isArray(r.sources) && r.asOf === new Date(now).toISOString();
 
-  check(T.TOOLS.length === 12 && T.TOOLS.every((t) => /^[a-z_]+$/.test(t.name) && t.description.length > 40 && t.input && typeof t.run === 'function'),
-    'mcp: 12 tools, each with a name, description, input spec and run()');
+  check(T.TOOLS.length === 13 && T.TOOLS.every((t) => /^[a-z_]+$/.test(t.name) && t.description.length > 40 && t.input && typeof t.run === 'function'),
+    'mcp: 13 tools, each with a name, description, input spec and run()');
   check(T.TOOLS.every((t) => Object.keys(t.input).every((k) => ['string', 'number', 'boolean'].indexOf(t.input[k].type) >= 0 && t.input[k].description)),
     'mcp: every input has a type and a description (server.js turns them into zod schemas)');
 
@@ -135,6 +135,31 @@ async function run(check) {
   check(!named || (named.gauges.length === 1 && named.gauges[0].id === '14361500'), 'mcp basins: a gauge by name returns only the matches (Grants Pass)');
   const na = await Promise.all(['get_schedule', 'get_tdg', 'travel_time', 'get_inflow_forecast'].map((n) => call(n, { basin: 'rogue', project: 'LOS' })));
   check(na.every((r) => r.error && /not available for the Rogue basin/.test(r.error)), 'mcp basins: schedule, TDG, travel time and NWRFC inflow answer "not available for the Rogue basin"');
+
+  // ---- Morning brief (data/brief/latest.json and archive/<day>.json on the data branch; the data session's contract) ----
+  {
+    const repoRead = (rel) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', rel), 'utf8'));
+    const mk = (hoursAgo, day) => ({ generatedAt: new Date(now - hoursAgo * 3600e3).toISOString(), day: day, title: 'Willamette · brief Wed, Dec 30', text: 'Releases overnight\nHCR 800 → 500 cfs\nCrests ≥ action: none\nAlerts\nHeavy rain McK',
+      items: [{ section: 'releases', head: 'Releases overnight', lines: ['HCR 800 → 500 cfs'] }, { section: 'crests', head: 'Crests ≥ action: none', lines: [] }, { section: 'alerts', head: 'Alerts', lines: ['Heavy rain McK'] }],
+      link: 'https://pioneermushrooms.github.io/willamette-hydro/#/compare?s=HCR&r=3d' });
+    const files = { 'data/brief/latest.json': mk(2, '2026-12-30'), 'data/brief/archive/2026-12-28.json': mk(50, '2026-12-28') };
+    const src = (over) => createSource({ mode: 'local', readLocal: (rel) => { const f = Object.assign({}, files, over || {}); if (rel in f) { if (f[rel] === null) throw new Error('missing'); return f[rel]; } if (/brief\//.test(rel)) throw new Error('missing'); return repoRead(rel); } });
+    const bctx = T.createContext(src(), { now: now });
+    const br = await T.call('get_morning_brief', {}, bctx);
+    const flat = br.items.map((x) => [x.head].concat(x.lines).join('\n')).join('\n');
+    check(/^Willamette · brief Wed, Dec 30 \(written .+, 2 h ago\):\nReleases overnight/.test(br.summary) && br.items.length === 3 && br.items[1].lines.length === 0 && br.items[0].section === 'releases' && flat === br.text && br.stale === false && /#\/compare/.test(br.link) && br.sources.some((x) => /brief/.test(x.what)),
+      'mcp get_morning_brief: title, text, written time and age, items { section, head, lines } that flatten to the text, the site link');
+    const ar = await T.call('get_morning_brief', { day: '2026-12-28' }, bctx);
+    let noDay = null; try { await T.call('get_morning_brief', { day: '2026-11-01' }, bctx); } catch (e) { noDay = e.message; }
+    let badDay = null; try { await T.call('get_morning_brief', { day: 'yesterday' }, bctx); } catch (e) { badDay = e.message; }
+    check(ar.day === '2026-12-28' && ar.stale === false && /No morning brief for 2026-11-01/.test(noDay || '') && /YYYY-MM-DD/.test(badDay || ''), 'mcp get_morning_brief: an earlier day from the 30-day archive; a missing or malformed day says so');
+    const old = await T.call('get_morning_brief', {}, T.createContext(src({ 'data/brief/latest.json': mk(27, '2026-12-29') }), { now: now }));
+    let missing = null; try { await T.call('get_morning_brief', {}, T.createContext(src({ 'data/brief/latest.json': null }), { now: now })); } catch (e) { missing = e.message; }
+    let rogue = null; try { await T.call('get_morning_brief', { basin: 'rogue' }, bctx); } catch (e) { rogue = e.message; }
+    const offsite = await T.call('get_morning_brief', {}, T.createContext(src({ 'data/brief/latest.json': Object.assign(mk(1, '2026-12-30'), { link: 'https://evil.example/x' }) }), { now: now }));
+    check(old.stale === true && /has not been written yet/.test(old.summary) && /No morning brief has been published yet/.test(missing || '') && /not available for the Rogue basin/.test(rogue || '') && offsite.link === null,
+      'mcp get_morning_brief: stale after 26 h; plain answer when none is published; Willamette only; a link off the site is dropped');
+  }
 
   check(typeof T.asText(lp) === 'string' && T.asText(lp).indexOf('```json') > 0 && T.asText(lp).indexOf('not official') > 0, 'mcp: text content = summary, provisional note, then the JSON');
   check(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf('claude mcp add') >= 0, 'mcp: README has the claude mcp add setup');
