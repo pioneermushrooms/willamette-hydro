@@ -275,7 +275,7 @@
     // gage height ⇄ flow: typing either fills the other through the rating; auto ramp steps Current flow by the hour's limit
     calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
     calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
-    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { if (e.target.closest('[data-c="auto"]')) autoRamp(); });
+    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { var b = e.target.closest('[data-c="auto"]'); if (b && !b.disabled) autoRamp(b.getAttribute('data-dir') === 'up' ? 'up' : 'down'); });
     // ⇄ flips the high / low flow period by hand (per site, this session); flipping back to the rule's own clears it
     st.perOv = load('sessionStorage', PER, {});
     calc.querySelector('[data-c="per"]').addEventListener('click', function (e) {
@@ -394,24 +394,28 @@
     pb.hidden = !pe && !man;
     pb.innerHTML = pb.hidden ? '' : '<span title="' + esc('Working interpretation; WFOP / SEIS don\'t define it exactly' + (pe && pe.unsure && !man ? ' (some inputs missing)' : '')) + '">' + esc(periodText(pe, man, pn)) + '</span>' +
       ' <button type="button" class="as-flip" data-c="flip" aria-label="Switch the high / low flow period" title="Switch high / low flow period">⇄</button>';
-    var r = RA && code && q !== '' ? rampNowFor(RA, code, q, rampDir(q, qd), Date.now(), sm || null, per) : null;
-    box.hidden = !r;
-    if (!r) { box.innerHTML = ''; return; }
+    // both directions: the down and up limits in force now (the chosen period, day / night), one button each
+    var rd = RA && code && q !== '' ? rampNowFor(RA, code, q, 'down', Date.now(), sm || null, per) : null, ru = rd ? rampNowFor(RA, code, q, 'up', Date.now(), sm || null, per) : null;
+    box.hidden = !rd;
+    if (!rd) { box.innerHTML = ''; return; }
     var name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
-    var tip = '', h;
-    if (r.unrestricted) { h = 'Ramp set at ' + esc(name(r.below)); tip = r.tip; }
-    else if (r.none) h = 'Ramp: no published ' + r.dir + ' limit';
-    else if (r.needRating) h = sm === undefined ? 'Ramp <b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b>' : 'Ramp: gage rating unavailable';
-    else {
-      tip = r.tip;
-      var nx = rampStep(q, '', r.cfs, r.dir);
-      h = 'Ramp <b>' + esc(r.text) + '</b>' + (r.unit !== 'cfs' ? ' ≈ ' + r.cfs.toLocaleString('en-US') + ' cfs' : '') +
-        ' <button type="button" class="as-auto" data-c="auto" title="Set the target to one step: ' + nx.toLocaleString('en-US') + ' cfs">Auto ramp ' + (r.dir === 'up' ? '+' : '−') + '</button>';
-    }
-    box.innerHTML = '<span title="' + esc(tip) + '">' + h + '</span>';
+    var part = function (r, arrow) {
+      if (r.none) return arrow + ' none';
+      if (r.needRating) return arrow + ' ' + (sm === undefined ? '<b class="as-dots" role="img" aria-label="loading"><i></i><i></i><i></i></b>' : '—');
+      return '<span class="as-nw">' + arrow + ' <b>' + esc(r.text) + '</b>' + (r.unit !== 'cfs' ? ' ≈ ' + r.cfs.toLocaleString('en-US') : '') + '</span>';
+    };
+    var btn = function (r, dir) {
+      var ok = r && r.cfs != null, nx = ok ? rampStep(q, '', r.cfs, dir) : null;
+      var t = ok ? 'Set the target to one step: ' + nx.toLocaleString('en-US') + ' cfs' : r && r.needRating ? 'The gage rating did not load' : 'No published ' + dir + '-ramp limit';
+      return '<button type="button" class="as-auto" data-c="auto" data-dir="' + dir + '" title="' + esc(t) + '"' + (ok ? '' : ' disabled') + '>' + (dir === 'up' ? '+' : '−') + ' ramp</button>';
+    };
+    var tip, h;
+    if (rd.unrestricted) { h = 'Ramp set at ' + esc(name(rd.below)); tip = rd.tip; }
+    else { h = 'Ramp ' + part(rd, '↓') + ' · ' + part(ru, '↑'); tip = [rd.tip, ru.tip].filter(Boolean).join(' | '); }
+    box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span> <span class="as-autos">' + btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + '</span>';
   }
-  // Auto ramp: Desired flow (the target) = Current flow ∓ one allowed step, so the gate result is for that step; Current
-  // flow stays as entered. Always one step from Current flow (clicks do not stack).
+  // − ramp / + ramp: Desired flow (the target) = Current flow − one down-step / + one up-step, so the gate result is for
+  // that step; Current flow stays as entered. Always one step from Current flow (clicks do not stack).
   // The period now at a site (js/ramps.js period()): release = Current flow, the site's inflow (6-h mean), the pool and
   // governing target (Dexter: Lookout Point's). Whatever is missing (USACE down) is left out: unsure.
   function periodNow(code, q) {
@@ -424,8 +428,8 @@
     var rel = parseFloat(q);
     return RA.period(code, { release: isFinite(rel) ? rel : null, inflow6h: inf, pool: pl ? pl.v : null, target: g ? g.now : null, t: now });
   }
-  function autoRamp() {
-    var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; }, code = get('site'), dir = rampDir(get('q'), get('qd'));
+  function autoRamp(dir) {
+    var p = doc.getElementById('as-calc'), get = function (k) { return p.querySelector('[data-c="' + k + '"]').value; }, code = get('site');
     var pe = periodNow(code, get('q')), per = (st.perOv && st.perOv[code]) || (pe && pe.period) || null;
     var r = rampNowFor(H.ramps, code, get('q'), dir, Date.now(), rampStage(code) || null, per);
     if (!r || r.cfs == null) return;

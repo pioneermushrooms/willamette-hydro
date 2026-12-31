@@ -5224,7 +5224,7 @@ console.log('power bi demo');
     hcrU.text === '200 cfs/hr' && hcrU.cfs === 200 && lop.unrestricted && lop.below === 'DEX' && A.rampNowFor(RA, 'COT', 400, 'up', day, sm).none && A.rampNowFor(RA, 'DEX', 1200, 'down', day, null).needRating && A.rampNowFor(RA, 'DEX', '', 'down', day, sm) === null &&
     A.rampStep(1100, '', 80, 'down') === 1020 && A.rampStep(1100, 1050, 80, 'down') === 1050 && A.rampStep(400, 500, 200, 'up') === 500 && A.rampStep(400, '', 200, 'up') === 600 && A.rampStep(50, '', 80, 'down') === 0 &&
     /data-c="gh" aria-label="Gage height"/.test(asrc) && /data-c="gq" aria-label="Flow at the gage"/.test(asrc) && /if \(from === 'gh'\) b\.value = Math\.round\(sm\.flow\(v\)\); else a\.value = /.test(asrc) &&
-    /h = 'Ramp set at ' \+ esc\(name\(r\.below\)\)/.test(asrc) && !/as-rps/.test(asrc),
+    /h = 'Ramp set at ' \+ esc\(name\(rd\.below\)\)/.test(asrc) && !/as-rps/.test(asrc),
     'dock calculator: gage height ⇄ flow through the below-dam USGS rating; "Ramp 0.2 ft/hr ≈ ' + want + ' cfs" — the ft limit\'s cfs equivalent at the current stage from the rating (day / night by the clock, rule on hover); Auto ramp steps Current flow by it, not past the desired flow; peaking dams "Ramp set at" the re-regulating dam');
 }
 // ---- History during a CWMS outage: 7-day saved snapshot, USGS fill before the first USACE reading, Compare note ----
@@ -5255,7 +5255,7 @@ console.log('power bi demo');
 
 // ---- Dock calculator: Auto ramp sets the target (Desired flow) to one step from Current flow ----
 {
-  const asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), ar = asrc.slice(asrc.indexOf('  function autoRamp() {'), asrc.indexOf('  // "RO 2.10 ft ×2"'));
+  const asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), ar = asrc.slice(asrc.indexOf('  function autoRamp(dir) {'), asrc.indexOf('  // "RO 2.10 ft ×2"'));
   check(!/data-c="q"\]'\)\.value = /.test(ar) && /p\.querySelector\('\[data-c="qd"\]'\)\.value = rampStep\(get\('q'\), '', r\.cfs, dir\);/.test(ar) && /calcNow\(\);/.test(ar) && !/st\.rampQ|st\.rampN/.test(asrc) && !/ · next <b>/.test(asrc),
     'dock calculator: Auto ramp sets Desired flow to Current flow ∓ one allowed ramp step (always from Current flow, not stacked), so the gate result is for that step; Current flow stays as entered');
 }
@@ -5276,8 +5276,21 @@ console.log('power bi demo');
     RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).regime === 'high' && RA.limit('DEX', 800, 'up', jul, null, { period: 'high' }).cfs === 500 && RA.limit('DEX', 3500, 'down', jul, null, { period: 'low' }).regime === 'low' && RA.limit('DEX', 3500, 'down', jul, null).regime === 'high' &&
     A.periodText(rel, null) === 'High-flow period · release 3,000 ≥ 3,000' && A.periodText(inf, null) === 'High-flow period · inflow 3,200 ≥ 3,000' && A.periodText(pool, null, 'Lookout Point') === 'High-flow period · Lookout Point pool +3.1 ft over target' &&
     A.periodText(P('DEX', Object.assign({}, base, { t: jul })), null) === 'Low-flow period' && A.periodText(P('DEX', { release: 800, inflow6h: null, pool: 700, target: 700, t: jan }), null) === 'Low-flow period ?' && A.periodText(rel, 'low') === 'Low-flow period · set by hand' &&
-    /pc = byC\(RA\.POOL_OF\[code\] \|\| code\)/.test(asrc) && /rampNowFor\(RA, code, q, rampDir\(q, qd\), Date\.now\(\), sm \|\| null, per\)/.test(asrc) && /Working interpretation; WFOP \/ SEIS don\\'t define it exactly/.test(asrc) && /data-c="flip"/.test(asrc),
+    /pc = byC\(RA\.POOL_OF\[code\] \|\| code\)/.test(asrc) && /rampNowFor\(RA, code, q, 'down', Date\.now\(\), sm \|\| null, per\)/.test(asrc) && /rampNowFor\(RA, code, q, 'up', Date\.now\(\), sm \|\| null, per\)/.test(asrc) && /Working interpretation; WFOP \/ SEIS don\\'t define it exactly/.test(asrc) && /data-c="flip"/.test(asrc),
     'ramp period: high if release or 6-h inflow ≥ the threshold (Hills Creek 2,000), or 1 Nov – 30 Apr with the pool > governing target + 1 ft (Dexter: Lookout Point); else low, unsure when inputs are missing; ramps.limit / profile follow it (high-flow bands below the threshold too); the calculator tags it above the ramp line with ⇄ to flip');
+}
+
+// ---- Dock calculator: − ramp / + ramp (both directions, the chosen period, day / night) ----
+{
+  const RA = require('./js/ramps.js'), A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8');
+  const sm = RA.stage({ xs: [1, 2, 3, 4, 5, 6, 8, 10], ys: [100, 400, 900, 1600, 2500, 3600, 6400, 10000] }, 0), night = Date.UTC(2026, 6, 10, 8), day = Date.UTC(2026, 6, 10, 19);
+  const hd = A.rampNowFor(RA, 'HCR', 1000, 'down', night, sm, 'low'), hu = A.rampNowFor(RA, 'HCR', 1000, 'up', night, sm, 'low'), hdD = A.rampNowFor(RA, 'HCR', 1000, 'down', day, sm, 'low');
+  const want = Math.round(1000 - sm.flow(sm.stage(1000) - 0.1)), huH = A.rampNowFor(RA, 'HCR', 1000, 'up', day, sm, 'high'), cot = A.rampNowFor(RA, 'COT', 500, 'up', day, sm, 'low');
+  check(hd.text === '0.1 ft/hr' && hd.cfs === want && hdD.text === '0.2 ft/hr' && hu.text === '200 cfs/hr' && hu.cfs === 200 && huH.text === '500 cfs/hr' &&
+    A.rampStep(1000, '', hd.cfs, 'down') === 1000 - want && A.rampStep(1000, '', hu.cfs, 'up') === 1200 && cot.none === true && A.rampNowFor(RA, 'LOP', 500, 'up', day, sm, 'low').unrestricted &&
+    /data-c="auto" data-dir="' \+ dir \+ '"/.test(asrc) && /\(dir === 'up' \? '\+' : '−'\) \+ ' ramp<\/button>'/.test(asrc) && /'No published ' \+ dir \+ '-ramp limit'/.test(asrc) &&
+    /btn\(rd\.unrestricted \? null : rd, 'down'\) \+ btn\(rd\.unrestricted \? null : ru, 'up'\)/.test(asrc) && /autoRamp\(b\.getAttribute\('data-dir'\) === 'up' \? 'up' : 'down'\)/.test(asrc) && /rampStep\(get\('q'\), '', r\.cfs, dir\);/.test(asrc),
+    'dock calculator: − ramp / + ramp set Desired flow to Current flow − one down-step / + one up-step (the chosen period, day / night; Hills Creek low-flow: down 0.1 ft/hr ≈ ' + want + ' cfs at night vs up 200 cfs/hr, 500 in the high-flow period); + disabled "No published up-ramp limit" (Cottage Grove; both at the peaking dams); always from Current flow');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

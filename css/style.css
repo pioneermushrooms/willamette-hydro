@@ -3280,3 +3280,9 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-per[hidden] { display: none; }
 .as-calc .as-flip { min-height: 0; height: 18px; padding: 0 5px; border: 0; background: none; color: #7f9aa0; font: 600 12px var(--mono); cursor: pointer; }
 .as-calc .as-flip:hover, .as-calc .as-flip:focus-visible { color: var(--cyan); outline: none; }
+.as-autos { white-space: nowrap; }
+.as-autos .as-auto + .as-auto { margin-left: 4px; }
+/* the ramp line wraps inside the calculator's width instead of widening it */
+.as-ramp, .as-per { contain: inline-size; }
+.as-ramp .as-autos { display: inline-block; margin-top: 3px; }
+.as-nw { white-space: nowrap; }

@@ -1268,3 +1268,13 @@ the period above the ramp line, ⇄ flips it by hand (per site, this session), a
 Dorena (inflow trigger; no high-flow table, so the low rates stay) and Dexter flipped by hand:
 
 ![inflow trigger](calc-period-inflow.png) ![set by hand](calc-period-manual.png)
+
+## − ramp / + ramp (claude/ui-ramp-both)
+
+Two small buttons replace Auto ramp: "− ramp" sets Desired flow to Current flow − one down-step, "+ ramp" to Current
+flow + one up-step (the period from the tag / ⇄, day / night and the Jan–Mar night rate, ft/hr through the gage
+rating). The line shows both limits ("↓ 0.2 ft/hr ≈ 151 · ↑ 200 cfs/hr"). No published up limit: "+" disabled
+("No published up-ramp limit"); peaking dams: both disabled. Always one step from Current flow. Hills Creek after "+",
+Cottage Grove:
+
+![Hills Creek](calc-ramp-both-hcr.png) ![Cottage Grove](calc-ramp-both-cot.png)
