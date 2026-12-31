@@ -1278,3 +1278,13 @@ rating). The line shows both limits ("↓ 0.2 ft/hr ≈ 151 · ↑ 200 cfs/hr").
 Cottage Grove:
 
 ![Hills Creek](calc-ramp-both-hcr.png) ![Cottage Grove](calc-ramp-both-cot.png)
+
+## "= inflow" and the calculator icon (claude/ui-ramp-both)
+
+The ramp row is now [−] [+] [= inflow]. "= inflow" sets Desired flow to the dam's inflow (6-h mean, else the latest
+reading), or to one allowed step toward it when it is farther (tooltip: "Target = inflow 1,340" / "Inflow 833: one
+step max → 800"); disabled "No inflow". A small calculator icon on each dam's Compare card and beside the trend
+recorder's dam name opens the dock calculator on that dam (Current flow filled, as picking it in the menu). Cougar
+at 600 cfs; Compare; the recorder:
+
+![= inflow](calc-match-inflow.png) ![Compare icon](compare-calc-icon.png) ![recorder icon](recorder-calc-icon.png)

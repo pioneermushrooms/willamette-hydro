@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Dock calculator [−] [+] [= inflow] and the calculator icon on Compare cards / the trend recorder (`claude/ui-ramp-both`).
 - Ramp high / low flow period (`claude/ui-ramp-period`): ramps.period(); calculator tag + ⇄; Hills Creek threshold 2,000. Data: ramp alert / audit storm-evac labels to use ramps.period() later.
 - Rain card earlier forecasts in plain Pacific time (`claude/ui-runs-plain`); the picked run's AR drawn from data/fcst-log/ar as an outline.
 - Dock calculator gage ⇄ cfs, ramp rate now, auto ramp (`claude/ui-calc-ramp2`; replaces claude/ui-calc-ramp).

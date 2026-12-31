@@ -5288,9 +5288,21 @@ console.log('power bi demo');
   const want = Math.round(1000 - sm.flow(sm.stage(1000) - 0.1)), huH = A.rampNowFor(RA, 'HCR', 1000, 'up', day, sm, 'high'), cot = A.rampNowFor(RA, 'COT', 500, 'up', day, sm, 'low');
   check(hd.text === '0.1 ft/hr' && hd.cfs === want && hdD.text === '0.2 ft/hr' && hu.text === '200 cfs/hr' && hu.cfs === 200 && huH.text === '500 cfs/hr' &&
     A.rampStep(1000, '', hd.cfs, 'down') === 1000 - want && A.rampStep(1000, '', hu.cfs, 'up') === 1200 && cot.none === true && A.rampNowFor(RA, 'LOP', 500, 'up', day, sm, 'low').unrestricted &&
-    /data-c="auto" data-dir="' \+ dir \+ '"/.test(asrc) && /\(dir === 'up' \? '\+' : '−'\) \+ ' ramp<\/button>'/.test(asrc) && /'No published ' \+ dir \+ '-ramp limit'/.test(asrc) &&
+    /data-c="auto" data-dir="' \+ dir \+ '"/.test(asrc) && /\(dir === 'up' \? '\+' : '−'\) \+ '<\/button>'/.test(asrc) && /'No published ' \+ dir \+ '-ramp limit'/.test(asrc) &&
     /btn\(rd\.unrestricted \? null : rd, 'down'\) \+ btn\(rd\.unrestricted \? null : ru, 'up'\)/.test(asrc) && /autoRamp\(b\.getAttribute\('data-dir'\) === 'up' \? 'up' : 'down'\)/.test(asrc) && /rampStep\(get\('q'\), '', r\.cfs, dir\);/.test(asrc),
-    'dock calculator: − ramp / + ramp set Desired flow to Current flow − one down-step / + one up-step (the chosen period, day / night; Hills Creek low-flow: down 0.1 ft/hr ≈ ' + want + ' cfs at night vs up 200 cfs/hr, 500 in the high-flow period); + disabled "No published up-ramp limit" (Cottage Grove; both at the peaking dams); always from Current flow');
+    'dock calculator: − / + set Desired flow to Current flow − one down-step / + one up-step (the chosen period, day / night; Hills Creek low-flow: down 0.1 ft/hr ≈ ' + want + ' cfs at night vs up 200 cfs/hr, 500 in the high-flow period); + disabled "No published up-ramp limit" (Cottage Grove; both at the peaking dams); always from Current flow');
+}
+
+// ---- Dock calculator: "= inflow"; the calculator icon on Compare cards and the trend recorder ----
+{
+  const A = require('./js/assistant.js'), asrc = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const within = A.matchInflow(1200, 1340, 245, 200), up = A.matchInflow(1200, 2100, 245, 200), dn = A.matchInflow(1200, 600, 245, 200), noCap = A.matchInflow(500, 900, 83, null);
+  check(within.target === 1340 && !within.clamped && up.target === 1400 && up.clamped && up.inflow === 2100 && dn.target === 955 && dn.clamped && noCap.target === 900 && !noCap.clamped && A.matchInflow(1200, null, 245, 200) === null &&
+    /'Inflow ' \+ mi\.inflow\.toLocaleString\('en-US'\) \+ ': one step max → '/.test(asrc) && /'Target = inflow '/.test(asrc) && /'No inflow'/.test(asrc) && /data-c="match"/.test(asrc) && />= inflow<\/button>/.test(asrc) &&
+    /function siteInflow\(code, meanOnly\)/.test(asrc) && /var inf = siteInflow\(code, true\);/.test(asrc) && /api\.openCalc = openCalc; api\.calcSites = calcSites;/.test(asrc) && /if \(sel\.value !== code\) \{ sel\.value = code; sel\.dispatchEvent\(new Event\('change'\)\); \}/.test(asrc) &&
+    /calcBtn\(s\)/.test(cmp) && /data-cp-calc="' \+ esc\(s\.e\.code\)/.test(cmp) && /H\.assistant\.openCalc\(cb\.getAttribute\('data-cp-calc'\)\)/.test(cmp) && /s\.kind !== 'res'/.test(cmp) &&
+    /'<h2>' \+ esc\(e\.name\) \+ calcIcon\(e\) \+ '<\/h2>/.test(app) && /data-calc-open="' \+ esc\(e\.code\)/.test(app) && /H\.assistant\.openCalc\(b\.getAttribute\('data-calc-open'\)\)/.test(app),
+    'dock calculator: "= inflow" sets Desired flow to the inflow (6-h mean, else latest) or one allowed step toward it (1,200 → inflow 2,100: 1,400; → 600: 955; no published up limit: the inflow), disabled "No inflow"; a calculator icon on each dam\'s Compare card and by the trend recorder\'s title opens the calculator on that dam (gauges: none)');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

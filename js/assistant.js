@@ -208,6 +208,15 @@
     if (pe.why === 'pool') return t + ' · ' + (poolName ? poolName + ' pool' : 'pool') + ' +' + pe.over.toFixed(1) + ' ft over target';
     return t + (pe.unsure ? ' ?' : '');
   }
+  // "= inflow": the target that matches the inflow, or one allowed step toward it when it is farther (cfs: the hour's
+  // down / up limit, null = none published, so no cap). -> null | { target, clamped, inflow }
+  function matchInflow(q, inflow, cfsDown, cfsUp) {
+    var a = parseFloat(q), f = parseFloat(inflow);
+    if (!isFinite(a) || !isFinite(f) || f < 0) return null;
+    var tgt = Math.round(f), dir = f < a ? 'down' : 'up', cap = dir === 'down' ? cfsDown : cfsUp, clamped = false;
+    if (cap != null && Math.abs(f - a) > cap) { tgt = Math.round(dir === 'down' ? a - cap : a + cap); clamped = true; }
+    return { target: Math.max(0, tgt), clamped: clamped, inflow: Math.round(f) };
+  }
   // One auto-ramp step from q toward the desired flow qd (or down without one): q ∓ the hour's limit, not past qd.
   function rampStep(q, qd, cfs, dir) {
     var a = parseFloat(q), b = parseFloat(qd), n = dir === 'up' ? a + cfs : a - cfs;
@@ -215,7 +224,7 @@
     return Math.max(0, Math.round(n));
   }
 
-  var api = { periodText: periodText, rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { matchInflow: matchInflow, periodText: periodText, rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -275,7 +284,11 @@
     // gage height ⇄ flow: typing either fills the other through the rating; auto ramp steps Current flow by the hour's limit
     calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
     calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
-    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) { var b = e.target.closest('[data-c="auto"]'); if (b && !b.disabled) autoRamp(b.getAttribute('data-dir') === 'up' ? 'up' : 'down'); });
+    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-c="auto"]'), m = e.target.closest('[data-c="match"]');
+      if (b && !b.disabled) autoRamp(b.getAttribute('data-dir') === 'up' ? 'up' : 'down');
+      else if (m && !m.disabled && m.getAttribute('data-t') !== '') { calc.querySelector('[data-c="qd"]').value = m.getAttribute('data-t'); calcNow(); }
+    });
     // ⇄ flips the high / low flow period by hand (per site, this session); flipping back to the rule's own clears it
     st.perOv = load('sessionStorage', PER, {});
     calc.querySelector('[data-c="per"]').addEventListener('click', function (e) {
@@ -407,23 +420,36 @@
     var btn = function (r, dir) {
       var ok = r && r.cfs != null, nx = ok ? rampStep(q, '', r.cfs, dir) : null;
       var t = ok ? 'Set the target to one step: ' + nx.toLocaleString('en-US') + ' cfs' : r && r.needRating ? 'The gage rating did not load' : 'No published ' + dir + '-ramp limit';
-      return '<button type="button" class="as-auto" data-c="auto" data-dir="' + dir + '" title="' + esc(t) + '"' + (ok ? '' : ' disabled') + '>' + (dir === 'up' ? '+' : '−') + ' ramp</button>';
+      return '<button type="button" class="as-auto" data-c="auto" data-dir="' + dir + '" title="' + esc(t) + '" aria-label="' + (dir === 'up' ? 'Ramp up one step' : 'Ramp down one step') + '"' + (ok ? '' : ' disabled') + '>' + (dir === 'up' ? '+' : '−') + '</button>';
     };
+    // = inflow: Desired flow = the inflow, or one allowed step toward it
+    var noRt = rd.needRating || (ru && ru.needRating), mi = !rd.unrestricted && !noRt ? matchInflow(q, siteInflow(code), rd.cfs, ru ? ru.cfs : null) : null;
+    var mt = noRt ? 'The gage rating did not load' : !mi ? 'No inflow' : mi.clamped ? 'Inflow ' + mi.inflow.toLocaleString('en-US') + ': one step max → ' + mi.target.toLocaleString('en-US') : 'Target = inflow ' + mi.inflow.toLocaleString('en-US');
+    var mbtn = '<button type="button" class="as-auto" data-c="match" data-t="' + (mi ? mi.target : '') + '" title="' + esc(mt) + '"' + (mi ? '' : ' disabled') + '>= inflow</button>';
     var tip, h;
     if (rd.unrestricted) { h = 'Ramp set at ' + esc(name(rd.below)); tip = rd.tip; }
     else { h = 'Ramp ' + part(rd, '↓') + ' · ' + part(ru, '↑'); tip = [rd.tip, ru.tip].filter(Boolean).join(' | '); }
-    box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span> <span class="as-autos">' + btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + '</span>';
+    box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span> <span class="as-autos">' + btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + mbtn + '</span>';
   }
   // − ramp / + ramp: Desired flow (the target) = Current flow − one down-step / + one up-step, so the gate result is for
   // that step; Current flow stays as entered. Always one step from Current flow (clicks do not stack).
   // The period now at a site (js/ramps.js period()): release = Current flow, the site's inflow (6-h mean), the pool and
   // governing target (Dexter: Lookout Point's). Whatever is missing (USACE down) is left out: unsure.
+  // The site's inflow: the 6-h mean of the live computed inflow; else (unless meanOnly) its latest reading. null without.
+  function siteInflow(code, meanOnly) {
+    var p = (H.projects || []).filter(function (x) { return x.code === code; })[0], sn = H.live && H.live.snap && H.live.snap.projects, d = p && sn ? sn[p.id] : null, s = d && d.inflow, now = Date.now();
+    if (!s || !s.t || !s.t.length) return null;
+    var sum = 0, k = 0;
+    for (var i = s.t.length - 1; i >= 0 && s.t[i] > now - 6 * 3600e3; i--) if (s.v[i] != null) { sum += s.v[i]; k++; }
+    if (k) return sum / k;
+    if (meanOnly) return null;
+    var l = H.latest ? H.latest(s) : null; return l ? l.v : null;
+  }
   function periodNow(code, q) {
     var RA = H && H.ramps; if (!RA || !RA.period || !code) return null;
     var now = Date.now(), byC = function (c) { return (H.projects || []).filter(function (x) { return x.code === c; })[0]; }, p = byC(code), pc = byC(RA.POOL_OF[code] || code);
     var sn = H.live && H.live.snap && H.live.snap.projects, d = p && sn ? sn[p.id] : null, dp = pc && sn ? sn[pc.id] : null;
-    var inf = null, s = d && d.inflow;
-    if (s && s.t) { var sum = 0, k = 0; for (var i = s.t.length - 1; i >= 0 && s.t[i] > now - 6 * 3600e3; i--) if (s.v[i] != null) { sum += s.v[i]; k++; } inf = k ? sum / k : null; }
+    var inf = siteInflow(code, true);
     var pl = dp && H.latest ? H.latest(dp.pool || dp.elev) : null, g = pc && H.trend && H.trend.govSeries ? H.trend.govSeries(pc.id, now, now) : null;
     var rel = parseFloat(q);
     return RA.period(code, { release: isFinite(rel) ? rel : null, inflow6h: inf, pool: pl ? pl.v : null, target: g ? g.now : null, t: now });
@@ -569,6 +595,19 @@
   }
   function retry() { var last = st.hist[st.hist.length - 1]; if (!st.busy && last && last.role === 'user') run(); }
 
+  // Open the calculator on a site (Compare cards, the trend recorder): as picking it in the menu (Current flow filled).
+  function openCalc(code) {
+    if (!doc || !doc.body) return false;
+    build();
+    var p = doc.getElementById('as-calc'), sel = p && p.querySelector('[data-c="site"]');
+    if (!sel || !Array.prototype.some.call(sel.options, function (o) { return o.value === code; })) return false;
+    if (sel.value !== code) { sel.value = code; sel.dispatchEvent(new Event('change')); }
+    if (st.open !== 'calc') toggle('calc');
+    return true;
+  }
+  // Sites the calculator offers (the board's dams of this basin).
+  function calcSites() { var prj = H && H.boardProjects ? H.boardProjects() : (H && H.projects) || []; return prj.map(function (p) { return p.code; }); }
+  api.openCalc = openCalc; api.calcSites = calcSites; api.CALC_ICON = CALC_ICON;
   function start() { if (doc.body) build(); }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
   api.open = toggle; api.state = st;

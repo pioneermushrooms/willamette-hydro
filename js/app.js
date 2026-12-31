@@ -1978,13 +1978,23 @@
     }
   }
 
+  // The dock calculator for the dam shown (js/assistant.js openCalc), where the calculator offers it.
+  function calcIcon(e) {
+    var A = H.assistant;
+    if (!e || e.kind !== 'reservoir' || !A || !A.openCalc || !A.calcSites || A.calcSites().indexOf(e.code) < 0) return '';
+    return '<button type="button" class="ws-calc" data-calc-open="' + esc(e.code) + '" aria-label="Gate calculator for ' + esc(e.name) + '" title="Gate calculator">' + (A.CALC_ICON || '') + '</button>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-calc-open]') : null;
+    if (b && H.assistant && H.assistant.openCalc) { ev.preventDefault(); H.assistant.openCalc(b.getAttribute('data-calc-open')); }
+  });
   // Header: name, status and the handful of numbers that matter, above the chart.
   function renderDetails() {
     var e = byId[state.selectedId], st = statusOf(e), h;
     var isRes = e.kind === 'reservoir';
     var sub = isRes ? e.river + ' · ' + e.purpose : e.river + ' · USGS ' + e.site;
     h = '<div class="ws-title"><div>' +
-      '<h2>' + esc(e.name) + '</h2><p class="ws-sub">' + esc(sub) + '</p></div>' + statusPill(st) + '</div>';
+      '<h2>' + esc(e.name) + calcIcon(e) + '</h2><p class="ws-sub">' + esc(sub) + '</p></div>' + statusPill(st) + '</div>';
     if (isRes) {
       var w = wxSummary(e), rain = !H.weather || !H.weather.BASINS[e.code] ? '' :
         kv('Rain 24 h <span class="hint">model · basin above the dam</span>', !state.wx ? LOADING : w ? inch(w.past24) : NA, w ? 'in' : '', '', w ? 'Past 24 h, mean of two model points for this basin (not a gauge). Next 24 h: ' + inch(w.next24) + ' in.' : '');

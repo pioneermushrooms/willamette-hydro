@@ -469,6 +469,12 @@
   }
 
   // ---- Page -----------------------------------------------------------------------------------------------
+  // The dock calculator for a dam's card (js/assistant.js openCalc), where the calculator offers the site.
+  function calcBtn(s) {
+    var A = H.assistant;
+    if (s.kind !== 'res' || !A || !A.openCalc || !A.calcSites || A.calcSites().indexOf(s.e.code) < 0) return '';
+    return '<button type="button" class="cp-calc" data-cp-calc="' + esc(s.e.code) + '" aria-label="Gate calculator for ' + esc(s.e.name) + '" title="Gate calculator">' + (A.CALC_ICON || '') + '</button>';
+  }
   function render() {
     if (!st.el) return;
     // What-if needs the routing tables; without them it is not offered.
@@ -547,7 +553,7 @@
   function panelHTML(k, tag) {
         var s = SITES[k], wiOk = s.kind === 'res' && H.whatIf && H.routing && !st.wiNo && (k in H.whatIf.OK), on = st.wi && st.wi.code === k;
         return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span>' +
-          (wiOk ? '<button type="button" class="wi-btn" data-cp-wi="' + k + '" aria-pressed="' + !!on + '" title="What if the release changes: its effect downstream">What if</button>' : '') +
+          (wiOk ? '<button type="button" class="wi-btn" data-cp-wi="' + k + '" aria-pressed="' + !!on + '" title="What if the release changes: its effect downstream">What if</button>' : '') + calcBtn(s) +
           (s.kind === 'riv' ? '<span class="wi-note mono" data-cp-winote="' + k + '"></span>' : '') + '</header>' + (on ? wiBarHTML(k) : '') +
           '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
           '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
@@ -717,6 +723,8 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      var cb = e.target.closest('[data-cp-calc]');
+      if (cb && H.assistant && H.assistant.openCalc) { e.preventDefault(); H.assistant.openCalc(cb.getAttribute('data-cp-calc')); return; }
       var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
       if (e.target.closest('[data-cp-tt]')) { try { root.sessionStorage.setItem('wvhd:tools-tt-go', '1'); } catch (er) { /* opens without the jump */ } return; }
       var wb = e.target.closest('[data-cp-wi]'), wm = e.target.closest('[data-cp-wi-mode]'), wx = e.target.closest('[data-cp-wi-x]');
