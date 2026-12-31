@@ -1,6 +1,6 @@
 {
  "note": "Decision log of the live schedule (scripts/schedule-decisions.js): per issue / revision and project, what drove the release decision (inflow assumed and its source, rain forecast) and, once 72 h have passed, how the assumed inflow compared with what came and the release that would have ended at the planned pool with it (mass balance, not a re-plan). Rolling 120 days.",
- "updated": "2026-12-31T08:03:26.453Z",
+ "updated": "2026-12-31T20:04:30.733Z",
  "entries": [
   {
    "id": "2026-12-24:issue:HCR:1798099200000",
@@ -1650,6 +1650,64 @@
     "cycle": null,
     "mean72": 1578,
     "vol72af": 9390
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2026-12-31:revision:DET:1798750800000",
+   "kind": "revision",
+   "date": "2026-12-31",
+   "at": "2026-12-31T20:03:46.785Z",
+   "t0": 1798750800000,
+   "code": "DET",
+   "name": "Detroit",
+   "decision": {
+    "Q0": 2140,
+    "release24": 2150,
+    "change24": 10,
+    "release72": 2556,
+    "target": 1450,
+    "targetWhy": "rule curve",
+    "pool": 1450.6,
+    "reasons": [
+     "Ends 0.7 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-30T21:08:00.000Z",
+    "cycle": 1798664880000,
+    "mean72": 1882,
+    "vol72af": 11199
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2026-12-31:revision:BCL:1798750800000",
+   "kind": "revision",
+   "date": "2026-12-31",
+   "at": "2026-12-31T20:03:46.785Z",
+   "t0": 1798750800000,
+   "code": "BCL",
+   "name": "Big Cliff",
+   "decision": {
+    "Q0": 2124,
+    "release24": 3000,
+    "change24": 876,
+    "release72": 2964,
+    "target": 1193.5,
+    "targetWhy": "power pool 1182–1206 ft (re-regulating)",
+    "pool": 1193.5,
+    "reasons": []
+   },
+   "inflow": {
+    "src": "Detroit’s schedule + 300 cfs local",
+    "nwrfcIssued": null,
+    "cycle": null,
+    "mean72": 2856,
+    "vol72af": 16994
    },
    "rain": null,
    "score": null
