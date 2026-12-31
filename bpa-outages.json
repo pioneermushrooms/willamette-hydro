@@ -1,7 +1,7 @@
 {
- "fetchedAt": "2026-12-31T09:13:32.245Z",
+ "fetchedAt": "2026-12-31T17:28:06.967Z",
  "source": "https://transmission.bpa.gov/Business/Operations/Outages/DIR/",
- "rowsParsed": 141,
+ "rowsParsed": 116,
  "errors": [],
  "items": [
   {
@@ -39,18 +39,6 @@
    "cause": "Maintenance",
    "district": "WEN",
    "id": "236313"
-  },
-  {
-   "table": "Transmission Line Interruptions",
-   "name": "Grand Coulee-Nilles Corner section of Grand Coulee-Foster Creek No 1 115kV line",
-   "kv": 115,
-   "out": "2026-12-08T16:11:00.000Z",
-   "in": "2026-12-23T16:29:00.000Z",
-   "stillOut": false,
-   "type": "Plan",
-   "cause": "Maintenance",
-   "district": "WEN",
-   "id": "236340"
   },
   {
    "table": "Transmission Line Interruptions",
