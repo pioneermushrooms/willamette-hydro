@@ -247,8 +247,11 @@
       // laid out as the math: gate ÷ flow (now) × target flow = gate
       '<div class="as-top"><select data-c="site" aria-label="Site"></select></div>' +
       '<div class="as-eq"><div class="as-frac"><i class="as-ml">now</i>' + inBox('h', 'ft', 'Current gate height') + '<span class="as-bar"></span>' + inBox('q', 'cfs', 'Current flow') + '</div>' +
-        '<span class="as-op">×</span><div class="as-col"><i class="as-ml">target</i>' + inBox('qd', 'cfs', 'Desired flow') + '</div>' +
+        '<span class="as-op">×</span><div class="as-col as-tcol"><i class="as-ml">target</i>' + inBox('qd', 'cfs', 'Desired flow') + '<span class="as-rb" data-c="rbtn"></span></div>' +
         '<span class="as-op">=</span><div class="as-col as-res" title="Required gate height"><i class="as-ml">gate</i><span class="as-rv"><b class="mono" data-c="out">—</b><i class="as-u">ft</i></span></div></div>' +
+      // right under the equation (the ramp buttons sit under TARGET): the ramp limits now and the high / low flow period
+      '<div class="as-ramp" data-c="ramp" hidden></div>' +
+      '<div class="as-per" data-c="per" hidden></div>' +
       // [ a reading of your own ] ± the change in gate height = that reading moved by the change
       '<div class="as-eq as-net"><div class="as-col"><i class="as-ml">&#8203;</i><span class="as-in as-in-b"><input type="number" inputmode="decimal" step="any" data-c="b" aria-label="Your gate reading" title="Your gate reading"></span></div>' +
         '<div class="as-col as-netv" title="Change in gate height"><i class="as-ml">net</i><b class="mono" data-c="net">—</b></div>' +
@@ -256,8 +259,6 @@
       // the gage below the dam: height ⇄ flow (USGS rating), the ramp rate in force now, one auto-ramp step per click
       '<div class="as-gq" data-c="gqrow" hidden><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gh" aria-label="Gage height" title="Gage height"><i>ft</i></span>' +
         '<span class="as-op" aria-hidden="true">⇄</span><span class="as-in"><input type="number" inputmode="decimal" step="any" data-c="gq" aria-label="Flow at the gage" title="Flow at the gage"><i>cfs</i></span><i class="as-gn" data-c="gn"></i></div>' +
-      '<div class="as-per" data-c="per" hidden></div>' +
-      '<div class="as-ramp" data-c="ramp" hidden></div>' +
       // below the line: the book and its label as one button; open, the label gives way to dots, then the lines
       '<div class="as-rtw"><button type="button" class="as-book" data-c="book" aria-expanded="false" aria-label="Check the rating tables"><span class="as-bk-ic">' + BOOK_ICON + '</span><span class="as-bk-t">Check the rating tables</span></button>' +
       '<div class="as-rt mono" data-c="rt" hidden></div></div></div>');
@@ -284,7 +285,7 @@
     // gage height ⇄ flow: typing either fills the other through the rating; auto ramp steps Current flow by the hour's limit
     calc.querySelector('[data-c="gh"]').addEventListener('input', function () { gqSync('gh'); });
     calc.querySelector('[data-c="gq"]').addEventListener('input', function () { gqSync('gq'); });
-    calc.querySelector('[data-c="ramp"]').addEventListener('click', function (e) {
+    calc.querySelector('[data-c="rbtn"]').addEventListener('click', function (e) {
       var b = e.target.closest('[data-c="auto"]'), m = e.target.closest('[data-c="match"]');
       if (b && !b.disabled) autoRamp(b.getAttribute('data-dir') === 'up' ? 'up' : 'down');
       else if (m && !m.disabled && m.getAttribute('data-t') !== '') { calc.querySelector('[data-c="qd"]').value = m.getAttribute('data-t'); calcNow(); }
@@ -409,8 +410,9 @@
       ' <button type="button" class="as-flip" data-c="flip" aria-label="Switch the high / low flow period" title="Switch high / low flow period">⇄</button>';
     // both directions: the down and up limits in force now (the chosen period, day / night), one button each
     var rd = RA && code && q !== '' ? rampNowFor(RA, code, q, 'down', Date.now(), sm || null, per) : null, ru = rd ? rampNowFor(RA, code, q, 'up', Date.now(), sm || null, per) : null;
+    var rb = p.querySelector('[data-c="rbtn"]');
     box.hidden = !rd;
-    if (!rd) { box.innerHTML = ''; return; }
+    if (!rd) { box.innerHTML = ''; rb.innerHTML = ''; return; }
     var name = function (c) { var x = (H.projects || []).filter(function (y) { return y.code === c; })[0]; return x ? x.name : c; };
     var part = function (r, arrow) {
       if (r.none) return arrow + ' none';
@@ -425,11 +427,12 @@
     // = inflow: Desired flow = the inflow, or one allowed step toward it
     var noRt = rd.needRating || (ru && ru.needRating), mi = !rd.unrestricted && !noRt ? matchInflow(q, siteInflow(code), rd.cfs, ru ? ru.cfs : null) : null;
     var mt = noRt ? 'The gage rating did not load' : !mi ? 'No inflow' : mi.clamped ? 'Inflow ' + mi.inflow.toLocaleString('en-US') + ': one step max → ' + mi.target.toLocaleString('en-US') : 'Target = inflow ' + mi.inflow.toLocaleString('en-US');
-    var mbtn = '<button type="button" class="as-auto" data-c="match" data-t="' + (mi ? mi.target : '') + '" title="' + esc(mt) + '"' + (mi ? '' : ' disabled') + '>= inflow</button>';
+    var mbtn = '<button type="button" class="as-auto" data-c="match" data-t="' + (mi ? mi.target : '') + '" title="' + esc(mt) + '"' + (mi ? '' : ' disabled') + ' aria-label="Target = inflow">=in</button>';
     var tip, h;
     if (rd.unrestricted) { h = 'Ramp set at ' + esc(name(rd.below)); tip = rd.tip; }
     else { h = 'Ramp ' + part(rd, '↓') + ' · ' + part(ru, '↑'); tip = [rd.tip, ru.tip].filter(Boolean).join(' | '); }
-    box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span> <span class="as-autos">' + btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + mbtn + '</span>';
+    box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span>';
+    rb.innerHTML = btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + mbtn;
   }
   // − ramp / + ramp: Desired flow (the target) = Current flow − one down-step / + one up-step, so the gate result is for
   // that step; Current flow stays as entered. Always one step from Current flow (clicks do not stack).

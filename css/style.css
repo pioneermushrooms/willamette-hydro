@@ -3280,14 +3280,19 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-per[hidden] { display: none; }
 .as-calc .as-flip { min-height: 0; height: 18px; padding: 0 5px; border: 0; background: none; color: #7f9aa0; font: 600 12px var(--mono); cursor: pointer; }
 .as-calc .as-flip:hover, .as-calc .as-flip:focus-visible { color: var(--cyan); outline: none; }
-.as-autos { white-space: nowrap; }
-.as-autos .as-auto + .as-auto { margin-left: 4px; }
 /* the ramp line wraps inside the calculator's width instead of widening it */
 .as-ramp, .as-per { contain: inline-size; }
-.as-ramp .as-autos { display: inline-block; margin-top: 3px; }
 .as-nw { white-space: nowrap; }
 /* Calculator icon on Compare cards and the trend recorder title: opens the dock calculator on that dam */
 .cp-calc, .ws-calc { min-height: 0; width: 20px; height: 20px; padding: 0; margin-left: 6px; display: inline-grid; place-items: center; vertical-align: middle; border: 0; border-radius: 4px; background: none; color: #7f9aa0; cursor: pointer; }
 .cp-calc svg, .ws-calc svg { width: 15px; height: 15px; }
 .cp-calc:hover, .cp-calc:focus-visible, .ws-calc:hover, .ws-calc:focus-visible { color: var(--cyan); outline: 1px solid rgba(0, 212, 255, 0.35); }
 .ws-calc { width: 24px; height: 24px; } .ws-calc svg { width: 17px; height: 17px; }
+/* Ramp buttons right under TARGET: [−] [+] [=in], small, the target column's width (the popup does not grow) */
+.as-tcol { position: relative; }
+.as-rb { display: flex; gap: 3px; margin-top: 4px; contain: inline-size; width: 100%; }
+.as-rb:empty { display: none; }
+.as-calc .as-rb .as-auto { flex: 1 1 0; min-width: 0; height: 20px; margin: 0; padding: 0 3px; font-size: 11px; }
+.as-calc .as-rb .as-auto[data-c="match"] { flex: 1.6 1 0; }
+.as-ramp { padding-top: 0; font-size: 11.5px; }
+.as-per { padding-top: 0; margin-top: -4px; }

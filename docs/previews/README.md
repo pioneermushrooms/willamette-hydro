@@ -1288,3 +1288,11 @@ recorder's dam name opens the dock calculator on that dam (Current flow filled, 
 at 600 cfs; Compare; the recorder:
 
 ![= inflow](calc-match-inflow.png) ![Compare icon](compare-calc-icon.png) ![recorder icon](recorder-calc-icon.png)
+
+## Ramp buttons under TARGET (claude/ui-ramp-near-target)
+
+[−] [+] [=in] now sit right under the TARGET box, so a click visibly changes the box above it; the ramp limits
+("Ramp ↓ 0.2 ft/hr ≈ 151 · ↑ 200 cfs/hr") and the period tag + ⇄ follow just under the equation. The old ramp row lower
+down is gone; the popup keeps its width. Hills Creek after "−" (desktop, phone):
+
+![desktop](calc-ramp-near-target.png) ![phone](calc-ramp-near-target-phone.png)
