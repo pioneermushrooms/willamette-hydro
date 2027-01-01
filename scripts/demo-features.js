@@ -36,6 +36,11 @@ const FEATURES = [
   ['F19', 'Rain-driven trend forecast', '#/overview', 'How fast will inflow rise in the next 3–24 h of a storm, from the recent trend and the rain already fallen?', 'risk caught earlier', 'Waiting for the next NWRFC issue, or extrapolating the rise by eye.']
 ];
 
+// The newest inflow-check evaluation among file names (eval-YYYY.json), whatever the current year. -> name | null
+function newestEval(names) {
+  return (names || []).filter((f) => /^eval-\d{4}\.json$/.test(f)).sort().pop() || null;
+}
+
 function features(ctx) {
   const { readJ, has, ROOT } = ctx, M = [];
   // metric row: feature, metric, value, baseline, baseline label, unit, better, kind, period, evidence, note
@@ -127,7 +132,7 @@ function features(ctx) {
     const e = V.events && V.events['14150000>14152000']; if (e && e.model) add('F08', 'Travel-time error, Dexter → Jasper', e.model.travelErrH.mae, null, null, 'hours (MAE)', 'lower', 'held-out validation', 'from ' + V.span.testFrom.slice(0, 10), 'data/routing/validation.json', 'Observed travel ' + e.model.obsTravelH.median + ' h.'); }
 
   // F09 Data-quality checks
-  const ic = ['eval-' + new Date().getUTCFullYear() + '.json', 'eval-' + (new Date().getUTCFullYear() - 1) + '.json'].filter((f) => has('inflowcheck/' + f))[0];
+  const icDir = path.join(ROOT, 'data', 'inflowcheck'), ic = newestEval(fs.existsSync(icDir) ? fs.readdirSync(icDir) : []);
   if (ic) { const I = readJ('inflowcheck/' + ic), rs = [], neg = []; Object.keys(I.projects).forEach((c) => { const m = I.projects[c].methods.current; if (m) { rs.push(m.r); neg.push([c, m.negHours]); } });
     rs.sort((a, b) => a - b); const worst = neg.sort((a, b) => b[1] - a[1])[0];
     add('F09', 'USACE computed inflow vs gauged inflow, correlation (median of ' + rs.length + ' dams)', rs[Math.floor(rs.length / 2)], null, null, 'r', 'higher', 'record check', 'one year', 'data/inflowcheck/' + ic, 'Range ' + rs[0] + '–' + rs[rs.length - 1] + '.');
@@ -193,4 +198,4 @@ function features(ctx) {
   return { dim, metrics: M, noise };
 }
 
-module.exports = { features, FEATURES };
+module.exports = { features, FEATURES, newestEval };

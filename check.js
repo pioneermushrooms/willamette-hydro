@@ -5205,6 +5205,9 @@ console.log('power bi demo');
     /^createOrReplace\n/.test(tv) && !/^\s*\/\/\//m.test(tv) && tv.indexOf('expression BaseUrl = "' + URL + '"') >= 0 && tabs.every((t) => tv.indexOf('\n\ttable ' + t + '\n') >= 0 && tv.indexOf('[RelativePath = "' + t + '.csv"]') >= 0) &&
     names.every((n) => tv.indexOf("measure '" + n.replace(/'/g, "''") + "' =") >= 0 || tv.indexOf('measure ' + n + ' =') >= 0) && (tv.match(/\n\trelationship /g) || []).length === 20,
   'demo: power-query.m = the BaseUrl parameter + one web query per table, each headed by its name only (pastable in one go); the TMDL-view script creates the BaseUrl parameter, every table (RelativePath, refreshable in the service), every measure and the 20 relationships, with no /// lines');
+  const NE = require('./scripts/demo-features.js').newestEval;
+  check(NE(['eval-2026.json', 'ref-2026.json.gz', 'eval-2031.json', 'eval-2027.json', 'eval-x.json']) === 'eval-2031.json' && NE(['ref-2026.json.gz']) === null && NE([]) === null && NE(null) === null,
+    'demo: the inflow-check feature row reads the newest data/inflowcheck/eval-YYYY.json present, whatever the current year');
   check(DX.SOURCES.every((s) => s[3]) && DX.SOURCES.filter((s) => s[2] === 'hindsight').every((s) => /not achievable/.test(s[3])) && DX.METRICS.every((m) => m[5] && m[6]), 'demo: every source has an honesty label (hindsight = not achievable) and every metric names its evidence and period');
   const wf = rd(path.join(__dirname, '.github', 'workflows', 'demo-export.yml')), pg = rd(path.join(__dirname, '.github', 'workflows', 'pages.yml'));
   check(/name: Power BI demo data/.test(wf) && /commit-data\.sh "demo: Power BI tables" data\/demo/.test(wf) && /--replay/.test(wf) && /cron:/.test(wf) && /- 'Power BI demo data'/.test(pg), 'demo: weekly workflow commits data/demo to the data branch (monthly with the daily replay); Pages redeploys after it');
