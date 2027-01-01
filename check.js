@@ -5372,6 +5372,17 @@ console.log('power bi demo');
     'compare: River forecasts strip above the cards — one row per gauge with an NWS forecast issued in the last 24 h (now → crest cfs, crest time, crest stage vs action: amber at action, red at minor); hidden when none; a row shows (adds) that gauge\'s card; not in kiosk');
 }
 
+// ---- Scorecard: opens on the latest complete year ----
+{
+  const scs = fs.readFileSync(path.join(__dirname, 'js', 'views', 'scorecard.js'), 'utf8');
+  const dy = new Function(scs.slice(scs.indexOf('  function defaultYear(j) {'), scs.indexOf('  function getJSON(f) {')) + 'return defaultYear;')();
+  const S = (o) => { const sm = {}; Object.keys(o).forEach((y) => { sm[y] = { days: o[y] }; }); return { years: Object.keys(o).map(Number), summary: sm }; };
+  check(dy(S({ 2024: 366, 2025: 365, 2026: 344 })) === 2025 && dy(S({ 2024: 366, 2025: 365, 2026: 365 })) === 2026 && dy(S({ 2024: 366, 2025: 365, 2026: 365, 2027: 0 })) === 2026 &&
+    dy(S({ 2024: 365, 2025: 300 })) === 2024 && dy(S({ 2025: 200, 2026: 10 })) === 2025 && dy(S({ 2026: 100 })) === 2026 && dy({ years: [] }) === undefined &&
+    /: defaultYear\(j\);/.test(scs) && !/j\.years\[j\.years\.length - 2\] \|\| j\.years\[0\]/.test(scs),
+    'scorecard: opens on the latest complete year (its summary covers every day to 31 Dec, leap years 366), else the year before the last — not blindly the second-to-last (2027 with no scored day yet opens 2026, not 2025)');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

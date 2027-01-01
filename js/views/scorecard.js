@@ -199,6 +199,16 @@
     body.innerHTML = h;
   }
 
+  // The year to open on: the latest complete one (its summary covers every day through 31 Dec), else the year before
+  // the last (the last is then the partial current one). -> year | undefined
+  function defaultYear(j) {
+    var ys = (j && j.years) || [], sm = (j && j.summary) || {};
+    for (var i = ys.length - 1; i >= 0; i--) {
+      var y = ys[i], n = Date.UTC(y + 1, 0, 1) / 864e5 - Date.UTC(y, 0, 1) / 864e5;
+      if (sm[y] && sm[y].days >= n) return y;
+    }
+    return ys.length > 1 ? ys[ys.length - 2] : ys[0];
+  }
   function getJSON(f) { return H.http.fetchJson('data/scorecards/' + f + '?t=' + Math.floor(Date.now() / 3600000), {}, 15000, 1); }
   // The year file, then the others in the background (refill / peak ranks need every year).
   function loadYear(y) {
@@ -207,7 +217,7 @@
   }
   function load() {
     getJSON('index.json').then(function (j) {
-      st.idx = j; st.year = st.year && j.years.indexOf(st.year) >= 0 ? st.year : j.years[j.years.length - 2] || j.years[0];
+      st.idx = j; st.year = st.year && j.years.indexOf(st.year) >= 0 ? st.year : defaultYear(j);
       render();
       loadYear(st.year).then(render).then(function () { return Promise.all(j.years.map(loadYear)); }).then(render);
     }, function (e) { st.err = e.message; render(); });
@@ -220,6 +230,6 @@
       el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sc-year]'); if (b) { st.year = +b.getAttribute('data-sc-year'); render(); loadYear(st.year).then(render); } });
       render(); load();
     },
-    _st: st, _rankOf: rankOf, _valueOf: valueOf, _COLS: COLS, _GROUPS: GROUPS
+    _st: st, _defaultYear: defaultYear, _rankOf: rankOf, _valueOf: valueOf, _COLS: COLS, _GROUPS: GROUPS
   };
 })(typeof self !== 'undefined' ? self : this);
