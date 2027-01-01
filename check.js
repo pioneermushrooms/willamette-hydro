@@ -1605,6 +1605,19 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
     'scorecards: an injected 2,000 cfs hourly jump counts as two ramp breaches (up, then down) and is the worst; a week of zero release lowers minimum-met with the worst day dated');
 }
 
+// ---- Scorecards over the new year (scripts/scorecards.js yearsToBuild / dropEmpty) ----
+{
+  const SC = require('./scripts/scorecards.js'), os = require('os'), HR = 3600e3;
+  const jan1 = Date.UTC(2027, 0, 1, 19), jan2 = Date.UTC(2027, 0, 2, 9), feb = Date.UTC(2027, 1, 10, 12);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-')), fsd = require('path');
+  check(SC.yearsToBuild(['current'], jan1).join() === '2026' && SC.yearsToBuild(['current'], jan2).join() === '2026,2027' && SC.yearsToBuild(['current'], feb).join() === '2027' &&
+    SC.yearsToBuild(['2015', '--cache', '2016', 'current'], feb).join() === '2015,2027' && SC.yearsToBuild(['2031'], feb).length === 0,
+    'scorecards: "current" on 1 Jan builds only last year (the new year has no ended day yet), both years from 2 Jan through January, then this year; future years are skipped');
+  let threw = false; try { SC.writeYear({ year: 2099, days: 0, projects: {}, basin: {} }); } catch (e) { threw = /no complete day/.test(e.message); }
+  check(threw && !fs.existsSync(fsd.join(__dirname, 'data', 'scorecards', '2099.json')), 'scorecards: a year with no scored day is never written');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // ---- Scorecard context (scripts/scorecards-context.js): benchmark, composite, supply class ----
 {
   const CX = require('./scripts/scorecards-context.js');
@@ -1616,18 +1629,21 @@ Promise.resolve().then(() => Promise.all(OFFLINE_ASYNC)).then(() => (LIVE ? live
   let ok = true, why = '';
   for (const y of fs.readdirSync('data/scorecards').filter((f) => /^\d{4}\.json$/.test(f))) {
     const d = JSON.parse(fs.readFileSync('data/scorecards/' + y, 'utf8')), b = d.basin.benchmark;
+    if (!(d.days >= 1)) { ok = false; why = y + ' has no scored day (' + d.period + ')'; continue; }
     if (!b || b.composite == null || b.composite < 0 || b.composite > 100 || b.allReachable == null) { ok = false; why = y + ' basin'; }
     Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark; if (!p || p.composite == null || p.composite < 0 || p.composite > 100 || !d.projects[c].supply) { ok = false; why = y + ' ' + c; } });
     if (!d.notes.some((n) => /^Composite 0–100/.test(n)) || d.notes.filter((n) => /^Bounds/.test(n)).length !== 1 || d.notes.some((n) => /^Benchmark/.test(n))) { ok = false; why = y + ' notes'; }
     // Actual never above its bound (pool reachable, minimum could be met, refill, Salem / Albany).
     const le = (u, v) => u == null || v == null || u <= v + 1e-9;
     Object.keys(d.projects).forEach((c) => { const p = d.projects[c].benchmark;
+      if (!p || !p.pool || !p.scores) return;   // reported above (no benchmark)
       if (!le(p.pool.actual, p.pool.bound) || (p.minimum && !le(p.minimum.actual, p.minimum.bound)) || (p.refill && !le(p.refill.actual, p.refill.bound)) || Object.keys(p.scores).some((k) => p.scores[k] != null && p.scores[k] > 1)) { ok = false; why = y + ' ' + c + ' actual > bound'; } });
-    ['salem', 'albany'].forEach((k) => { if (!le(b[k].actual, b[k].bound)) { ok = false; why = y + ' ' + k + ' actual > bound'; } });
+    if (!b) continue;
+    ['salem', 'albany'].forEach((k) => { if (!b[k] || !le(b[k].actual, b[k].bound)) { ok = false; why = y + ' ' + k + (b[k] ? ' actual > bound' : ' missing'); } });
     if (!le(b.allInBandActual, b.allReachable) || !le(b.meanInBandActual, b.meanReachable)) { ok = false; why = y + ' basin actual > bound'; }
   }
   check(wsum === 100 && s16.class === 'insufficient' && s16.classMean === 80 && s16.vsClass === -20 && s16.rank === '2 of 2' && s16.expected != null && s17.classMean === 60 && ok,
-    'scorecard context: supply class mean / rank / storage line; every year file has a 0–100 composite per project and basin, the bounds and weights (sum 100) in its notes, once; actual ≤ bound for pool in band, minimum met, refill, Salem / Albany and the basin, every year and project; scores ≤ 1' + (why ? ' — ' + why : ''));
+    'scorecard context: supply class mean / rank / storage line; every year file has at least one scored day and a 0–100 composite per project and basin, the bounds and weights (sum 100) in its notes, once; actual ≤ bound for pool in band, minimum met, refill, Salem / Albany and the basin, every year and project; scores ≤ 1' + (why ? ' — ' + why : ''));
 }
 
 // ---- Basin-wide schedule: routed mainstem (js/routing.js pathKernel; engine inp.routed, opt-in) ----

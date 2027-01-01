@@ -5,7 +5,7 @@
  * (schedule-backtest.yml: the current year monthly; past years on demand).
  *
  *   node scripts/scorecards.js 2015 2016 …     build these years
- *   node scripts/scorecards.js current         this year (and last year during January)
+ *   node scripts/scorecards.js current         this year (and last year during January; a year with no ended day is skipped)
  *   --cache DIR                                keep / reuse the fetched hourly inputs there (YYYY.json.gz)
  *
  * Per project and year (each metric with its n; days without data are counted as gaps):
@@ -272,9 +272,31 @@ function scoreYear(raw, wy, built) {
     ] };
 }
 
+// Years to build from the arguments: listed years, and 'current' = this Pacific year (and last year during January).
+// A year whose first Pacific day has not ended yet has nothing to score: left out (on 1 Jan, 'current' is last year). Pure.
+function yearsToBuild(args, now) {
+  const years = args.filter((x, i) => /^\d{4}$/.test(x) && args[i - 1] !== '--cache').map(Number);
+  if (args.indexOf('current') >= 0) { const y = new Date(now - 8 * HOUR).getUTCFullYear(); years.push(y); if (new Date(now - 8 * HOUR).getUTCMonth() === 0) years.push(y - 1); }
+  return Array.from(new Set(years)).filter((y) => yearStart(y) + DAY <= now).sort();
+}
+
 function writeYear(doc) {
+  if (!(doc.days >= 1)) throw new Error('scorecard ' + doc.year + ': no complete day to score');
   fs.mkdirSync(DIR, { recursive: true });
   fs.writeFileSync(path.join(DIR, doc.year + '.json'), JSON.stringify(doc) + '\n');
+  writeIndex();
+}
+// A year file with no scored day (left by an earlier run on 1 Jan) is removed, with its inputs. Returns true if removed.
+function dropEmpty(y) {
+  const f = path.join(DIR, y + '.json');
+  let d = null; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return false; }
+  if (d.days >= 1) return false;
+  fs.unlinkSync(f);
+  try { fs.unlinkSync(path.join(DIR, 'inputs', y + '.json.gz')); } catch (e) { /* none */ }
+  writeIndex();
+  return true;
+}
+function writeIndex() {
   const years = fs.readdirSync(DIR).filter((f) => /^\d{4}\.json$/.test(f)).map((f) => +f.slice(0, 4)).sort();
   const idx = { updated: new Date().toISOString().slice(0, 10), years, summary: {} };
   years.forEach((y) => {
@@ -303,10 +325,11 @@ function writeInputs(raw) {
 
 async function main() {
   const args = process.argv.slice(2), now = Date.now(), ci = args.indexOf('--cache'), cache = ci >= 0 ? args[ci + 1] : null;
-  let years = args.filter((x, i) => /^\d{4}$/.test(x) && args[i - 1] !== '--cache').map(Number);
-  if (args.indexOf('current') >= 0) { const y = new Date(now - 8 * HOUR).getUTCFullYear(); years.push(y); if (new Date(now - 8 * HOUR).getUTCMonth() === 0) years.push(y - 1); }
+  const years = yearsToBuild(args, now);
+  // empty stubs (no scored day) from an earlier run are removed
+  fs.existsSync(DIR) && fs.readdirSync(DIR).filter((f) => /^\d{4}\.json$/.test(f)).forEach((f) => { if (dropEmpty(+f.slice(0, 4))) console.log('removed ' + f + ': no scored day'); });
   let wy = null; try { wy = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'schedule', 'wateryear.json'), 'utf8')); } catch (e) { wy = null; }
-  for (const y of Array.from(new Set(years)).sort()) {
+  for (const y of years) {
     const cf = cache ? path.join(cache, y + '.json.gz') : null;
     let raw;
     if (cf && fs.existsSync(cf)) raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(cf)).toString());
@@ -319,4 +342,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e.message); process.exit(1); });
-module.exports = { scoreYear, scoreProject, fetchYear, toHours, yearStart, dayKey, writeYear, writeInputs };
+module.exports = { scoreYear, scoreProject, fetchYear, toHours, yearStart, dayKey, writeYear, writeInputs, yearsToBuild, dropEmpty };
