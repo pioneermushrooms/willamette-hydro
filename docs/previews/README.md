@@ -1311,3 +1311,13 @@ and Salem under Rivers, Mehama and Jefferson with the Santiam dams; on the map t
 Waterloo and the tributaries stay small map-only gauges):
 
 ![map](river-gauges-map.png) ![Compare](river-gauges-compare.png)
+
+## River forecasts strip (claude/ui-river-strip)
+
+Built as in the approved mock: above the cards on Compare, one row per gauge with an NWS forecast issued in the last
+24 h — now → crest (cfs), crest time, a bar of crest stage vs action (amber at action, red at minor), crest / action ft.
+Hidden when no gauge has a fresh forecast; a row shows that gauge's card (adds it if it is not picked) and scrolls to
+it; not in kiosk mode. The per-card crest line stays. Phone: the bar under each row, the ft text dropped. Mock
+forecasts (desktop, phone):
+
+![desktop](river-strip-desktop.png) ![phone](river-strip-phone.png)

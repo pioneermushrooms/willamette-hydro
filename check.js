@@ -5320,6 +5320,28 @@ console.log('power bi demo');
     'river gauges: Long Tom at Monroe (USGS 14170000) tracked (no NWS forecast point); Compare river cards draw the NWS forecast dashed from the latest reading (its unit, not on 30 d) and one line "Fcst crest 1,600 cfs Fri 4 PM · action …" — nothing without a forecast');
 }
 
+// ---- Compare: River forecasts strip (gauges with a fresh NWS forecast) ----
+{
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), NW = require('./js/nwps.js'), HR = 3600e3, now = Date.UTC(2027, 0, 1, 18);
+  const src = cmp.slice(cmp.indexOf('  var RF_FRESH = 24 * HOUR;'), cmp.indexOf('  function rfPaint() {'));
+  const fc = (issued, peakStage, peakFlow) => ({ issued, t: [now + 6 * HR, now + 30 * HR], stage: [peakStage - 1, peakStage], flow: [peakFlow - 500, peakFlow] });
+  const nwps = {
+    a: { gauge: { forecast: fc(now - 2 * HR, 13, 14200), thresholds: { action: { stage: 12 }, minor: { stage: 15 } } } },
+    b: { gauge: { forecast: fc(now - 30 * HR, 20, 30000), thresholds: { action: { stage: 12 } } } },
+    c: { gauge: { forecast: fc(now - HR, 9, 8000), thresholds: { action: { stage: 12 } } } },
+    d: { gauge: { forecast: fc(now - HR, 16, 20000), thresholds: { action: { stage: 12 }, minor: { stage: 15 } } } }, e: { gauge: null } };
+  const stations = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, short: id.toUpperCase() + 'X', name: 'Gauge ' + id }));
+  const mk = (nw) => new Function('H', 'HOUR', 'live', 'last', 'fmt', 'esc', 'fCr', src + 'return { rfRows: rfRows, rfHTML: rfHTML };')(
+    { stations, nwps: { forecastPeak: (g, t, d) => NW.forecastPeak(g, t, d) } }, HR, () => ({ nwps: nw, snap: { stations: { a: { flow: { t: [now], v: [9000] } } } } }),
+    (x) => (x && x.t.length ? { t: x.t[x.t.length - 1], v: x.v[x.v.length - 1] } : null), (v, d) => Number(v).toFixed(d || 0), (x) => String(x), { format: () => 'Sat 4 AM' });
+  const R = mk(nwps), rows = R.rfRows(now), html = R.rfHTML(rows);
+  check(rows.map((r) => r.key).join() === 'AX,CX,DX' && rows[0].now === 9000 && rows[0].crest === 14200 && rows[0].level === 'act' && rows[1].level === '' && rows[2].level === 'flood' && rows[1].now === null &&
+    /data-cp-rf-row="AX"/.test(html) && /class="cp-rf-row rf-act"/.test(html) && /class="cp-rf-row rf-flood"/.test(html) && /River forecasts <span>· NWS crest, next 7 days<\/span>/.test(html) && R.rfHTML([]) === '' && mk({}).rfRows(now).length === 0 &&
+    /'<div class="cp-rf" data-cp-rf hidden><\/div>' \+\n      '<div class="cp-grid/.test(cmp) && /el\.hidden = !html;/.test(cmp) && /st\.sites = ordered\(st\.sites\.concat\(rk\)\); saveSites\(\); render\(\);/.test(cmp) && /pn\.scrollIntoView/.test(cmp) && /rfPaint\(\);\n  \}/.test(cmp) &&
+    /\.rf-act \.cp-rf-bar i \{ background: var\(--amber\); \}/.test(css) && /\.rf-flood \.cp-rf-bar i \{ background: #ff5a4f; \}/.test(css) && /body\.cp-kiosk \.cp-rf \{ display: none; \}/.test(css) && /fCr\.format/.test(cmp),
+    'compare: River forecasts strip above the cards — one row per gauge with an NWS forecast issued in the last 24 h (now → crest cfs, crest time, crest stage vs action: amber at action, red at minor); hidden when none; a row shows (adds) that gauge\'s card; not in kiosk');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

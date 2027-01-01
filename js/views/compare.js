@@ -475,12 +475,45 @@
   }
 
   // ---- Update in place: recompute the series, shared scales, visible panels and headers (no re-layout) ----------
+  // ---- River forecasts strip: one row per gauge with a fresh NWS forecast (issued in the last 24 h) — now → crest cfs,
+  // crest time, crest stage vs the action stage (amber at action, red at minor); hidden when none has one. ----
+  var RF_FRESH = 24 * HOUR;
+  function rfRows(now) {
+    var L = live(), rows = [];
+    H.stations.forEach(function (s) {
+      var g = L.nwps && L.nwps[s.id] && L.nwps[s.id].gauge, f = g && g.forecast;
+      if (!f || !(f.issued > now - RF_FRESH) || !H.nwps || !H.nwps.forecastPeak) return;
+      var pk = H.nwps.forecastPeak(g, now, 7); if (!pk) return;
+      var d = L.snap && L.snap.stations ? L.snap.stations[s.id] : null, lf = d && last(d.flow), th = g.thresholds || {};
+      var act = th.action && th.action.stage, minor = th.minor && th.minor.stage;
+      rows.push({ key: s.short, name: s.name, now: lf ? lf.v : null, crest: pk.flow, t: pk.t, stage: pk.stage, action: act != null ? act : null,
+        level: minor != null && pk.stage >= minor ? 'flood' : act != null && pk.stage >= act ? 'act' : '' });
+    });
+    return rows;
+  }
+  function rfHTML(rows) {
+    if (!rows.length) return '';
+    return '<h3 class="cp-rf-h">River forecasts <span>· NWS crest, next 7 days</span></h3>' + rows.map(function (r) {
+      var w = r.action ? Math.max(2, Math.min(100, Math.round(r.stage / r.action * 100))) : 0;
+      return '<button type="button" class="cp-rf-row' + (r.level ? ' rf-' + r.level : '') + '" data-cp-rf-row="' + esc(r.key) + '" title="' + esc(r.name + ': show its card') + '">' +
+        '<b>' + esc(r.key.charAt(0) + r.key.slice(1).toLowerCase()) + '</b><span>' + (r.now != null ? fmt(r.now) : '—') + ' → <b>' + (r.crest != null ? fmt(r.crest) : '—') + '</b> cfs</span>' +
+        '<span>' + esc(fCr.format(new Date(r.t))) + '</span><span class="cp-rf-bar"><i style="width:' + w + '%"></i></span>' +
+        '<span>' + fmt(r.stage, 1) + (r.action != null ? ' / ' + fmt(r.action, 1) : '') + ' ft' + (r.action != null ? ' action' : '') + '</span></button>';
+    }).join('');
+  }
+  function rfPaint() {
+    var el = st.el && st.el.querySelector('[data-cp-rf]'); if (!el) return;
+    var html = rfHTML(rfRows(Date.now()));
+    el.hidden = !html;
+    if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
+  }
   function compute() {
     var now = Date.now();
     st.win = [now - rangeH() * HOUR, st.range === '30d' ? now + 2 * HOUR : now + DAY];
     st.ser = {};
     st.sites.forEach(function (k) { st.ser[k] = seriesFor(SITES[k], st.win[0], st.win[1], now); });
     st.g = globalScales(st.sites);
+    rfPaint();
   }
   function update() {
     if (!st.el || st.el.hidden || !st.sites) return;
@@ -521,6 +554,7 @@
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
       '<span class="cp-time mono" data-cp-time></span>' +
       '<button type="button" class="cp-kiosk-btn" data-cp-kiosk aria-pressed="' + st.kiosk + '" title="' + (st.kiosk ? 'Show the controls (Esc)' : 'Full screen, charts only (F11 also works)') + '">⛶</button></p>' +
+      '<div class="cp-rf" data-cp-rf hidden></div>' +
       '<div class="cp-grid cols-' + columns(n) + '" data-cp-grid></div>';
     st.el.querySelector('.view-body').innerHTML = h;
     setBodyMode();
@@ -747,6 +781,13 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      var rfr = e.target.closest('[data-cp-rf-row]');
+      if (rfr) {   // a forecast row: that gauge's card (added when it is not shown), scrolled into view
+        var rk = rfr.getAttribute('data-cp-rf-row');
+        if (st.sites.indexOf(rk) < 0) { st.sites = ordered(st.sites.concat(rk)); saveSites(); render(); }
+        var pn = st.el.querySelector('[data-cp-panel="' + rk + '"]'); if (pn && pn.scrollIntoView) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
       var cb = e.target.closest('[data-cp-calc]');
       if (cb && H.assistant && H.assistant.openCalc) { e.preventDefault(); H.assistant.openCalc(cb.getAttribute('data-cp-calc')); return; }
       var s = e.target.closest('[data-cp-site]'), r = e.target.closest('[data-cp-range]'), o = e.target.closest('[data-cp-open]'), all = e.target.closest('[data-cp-all]');
@@ -831,5 +872,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _rfRows: rfRows, _rfHTML: rfHTML, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
