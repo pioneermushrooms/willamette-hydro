@@ -638,7 +638,7 @@ select {
 .chip {
   min-height: 40px; padding: 0 12px; cursor: pointer;
   font: 600 12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--text-2); background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px;
+  color: var(--text-2); background: var(--bg-2); border: 1px solid var(--line); border-radius: 5px;
 }
 .chip[aria-pressed="true"] { color: #000; background: var(--amber); border-color: var(--amber); }
 .tc-detail .detail-head { margin-bottom: 10px; }
@@ -3309,7 +3309,8 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .cp-rf-head i { margin-left: auto; font-style: normal; color: var(--muted); }
 .cp-rf-head:hover b, .cp-rf-head:focus-visible b { color: var(--text); } .cp-rf-head:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.35); }
 .cp-rf-tab { display: grid; padding: 2px 0 3px; }
-.cp-rf-hr, .cp-rf-row { display: grid; grid-template-columns: 96px 96px 270px 84px 236px; gap: 0 14px; align-items: center; justify-content: start; }
+.cp-rf { container-type: inline-size; }
+.cp-rf-hr, .cp-rf-row { display: grid; grid-template-columns: 84px 84px minmax(150px, 1fr) 66px 236px; gap: 0 10px; align-items: center; }
 .cp-rf-hr { padding: 1px 0 2px; border-bottom: 1px solid #1f262a; font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; color: #6f7a80; }
 .cp-rf-row { width: 100%; min-height: 0; height: 30px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
 .cp-rf-row + .cp-rf-row { border-top: 1px solid #171d20; }
@@ -3328,12 +3329,35 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .cp-rf-dim.cp-rf-th { stroke: #4a5459; } .cp-rf-dim.cp-rf-tl { fill: #6f7a80; }
 .cp-rf-ln { fill: none; stroke: #9aa3a9; stroke-width: 1.4; stroke-linecap: round; }
 .cp-rf-ln.cp-rf-act { stroke: var(--amber); stroke-width: 1.8; } .cp-rf-ln.cp-rf-flood { stroke: #ff5a4f; stroke-width: 1.8; }
-@media (max-width: 760px) {
+/* narrower blocks (the right column beside the selections, phones): the trend word, then When and the change, then Now drop out */
+.cp-rf-row > span:nth-child(3) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 760px) { .cp-rf-row .cp-rf-tr span { display: none; } }
+@container (max-width: 620px) {
+  .cp-rf-hr, .cp-rf-row { grid-template-columns: 78px 72px minmax(90px, 1fr) 216px; gap: 0 8px; }
+  .cp-rf-hr span:nth-child(4), .cp-rf-row > span:nth-child(4), .cp-rf-row .cp-rf-dv { display: none; }
+  .cp-rf-row .cp-rf-tr span { display: none; }
+  .cp-rf-row .cp-rf-sp { width: 216px; height: auto; }
+}
+@container (max-width: 470px) {
   .cp-rf-hr, .cp-rf-row { grid-template-columns: 70px 1fr 150px; gap: 0 8px; }
-  .cp-rf-hr span:nth-child(2), .cp-rf-hr span:nth-child(4), .cp-rf-row > span:nth-child(2), .cp-rf-row > span:nth-child(4) { display: none; }
+  .cp-rf-hr span:nth-child(2), .cp-rf-row > span:nth-child(2), .cp-rf-row .cp-rf-dv { display: none; }
   .cp-rf-row { height: 34px; }
-  .cp-rf-row .cp-rf-sp { width: 150px; height: auto; }
-  .cp-rf-row .cp-rf-dv, .cp-rf-row .cp-rf-tr span { display: none; }
+  .cp-rf-row .cp-rf-sp { width: 150px; }
   .cp-rf-row > span:nth-child(3) { white-space: nowrap; }
 }
+}
 body.cp-kiosk .cp-rf { display: none; }
+
+/* Compare top: selections (chips, range, legend) left, River forecasts right; stacked on narrow screens */
+.cp-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: start; margin-bottom: 4px; }
+.cp-top-l, .cp-top-r { min-width: 0; }
+.cp-top .cp-bar { justify-content: flex-start; }
+.cp-top .cp-legend { margin-bottom: 4px; }
+.cp-top-r .cp-rf { margin: 0; }
+.cp-top-r:not(:has(.cp-rf:not([hidden]))) { display: none; }
+.cp-top:not(:has(.cp-rf:not([hidden]))) { grid-template-columns: 1fr; }
+.cp-rf-t { margin: 1px 0 1px; font: 600 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: #6f7a80; }
+.cp-rf-blk + .cp-rf-blk { border-top: 1px solid #1f262a; }
+@media (max-width: 900px) { .cp-top { grid-template-columns: 1fr; } }
+body.cp-kiosk .cp-top-r { display: none; }
+body.cp-kiosk .cp-top { grid-template-columns: 1fr; }

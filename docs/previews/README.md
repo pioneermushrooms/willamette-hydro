@@ -1336,3 +1336,13 @@ only when a gauge reaches action (then remembered as last set). Mock forecasts w
 Tweaks: each sparkline scaled to its own forecast (a normal rise reads as a shape); action / flood dashed lines only
 when inside that range or within ~20 % above its top, else a right-edge label ("act 22 ↑" = above the chart); each
 level faint gray while the peak is below 80 % of it, amber (action) / red (flood) from there.
+
+## Compare top: two columns, forecasts by region, square chips (claude/ui-compare-top, preview)
+
+Selections (dam / river chips, range, legend) on the left, River forecasts on the right (stacked below 900 px, the
+forecasts under the selections); the cards grid stays full width below. The forecasts split into a Willamette block
+and a Santiam block, each with its own summary line and open / closed state (a region without a fresh forecast is
+dropped); the table narrows with its column (trend word, then When and the change, then Now drop out). Chips use a
+5 px radius instead of the pill everywhere `.chip` is used. Mock: Harrisburg at action, Santiam quiet (1440, 1100, phone):
+
+![1440](compare-top-1440.png) ![1100](compare-top-1100.png) ![phone](compare-top-390.png)
