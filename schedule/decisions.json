@@ -1,6 +1,6 @@
 {
  "note": "Decision log of the live schedule (scripts/schedule-decisions.js): per issue / revision and project, what drove the release decision (inflow assumed and its source, rain forecast) and, once 72 h have passed, how the assumed inflow compared with what came and the release that would have ended at the planned pool with it (mass balance, not a re-plan). Rolling 120 days.",
- "updated": "2026-12-31T20:04:30.733Z",
+ "updated": "2027-01-01T20:04:36.104Z",
  "entries": [
   {
    "id": "2026-12-24:issue:HCR:1798099200000",
@@ -1708,6 +1708,109 @@
     "cycle": null,
     "mean72": 2856,
     "vol72af": 16994
+   },
+   "rain": null,
+   "score": null
+  },
+  {
+   "id": "2027-01-01:revision:FRN:1798837200000",
+   "kind": "revision",
+   "date": "2027-01-01",
+   "at": "2027-01-01T20:03:49.016Z",
+   "t0": 1798837200000,
+   "code": "FRN",
+   "name": "Fern Ridge",
+   "decision": {
+    "Q0": 2015,
+    "release24": 2850,
+    "change24": 835,
+    "release72": 2801,
+    "target": 353,
+    "targetWhy": "rule curve",
+    "pool": 354.8,
+    "reasons": [
+     "Flood control: held to 2,115–2,856 cfs (plan 4,635 cfs) to keep Willamette at Salem under its action flow (91,000 cfs, with a 10% margin); the rest is stored and released as the river drops.",
+     "Ends 2.5 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-31T21:31:00.000Z",
+    "cycle": 1798752660000,
+    "mean72": 1575,
+    "vol72af": 9372
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2027-01-01T20:04:35.377Z",
+    "cycle": 1798801200000,
+    "next72in": 1.11
+   },
+   "score": null
+  },
+  {
+   "id": "2027-01-01:revision:DET:1798837200000",
+   "kind": "revision",
+   "date": "2027-01-01",
+   "at": "2027-01-01T20:03:49.016Z",
+   "t0": 1798837200000,
+   "code": "DET",
+   "name": "Detroit",
+   "decision": {
+    "Q0": 2150,
+    "release24": 4300,
+    "change24": 2150,
+    "release72": 4256,
+    "target": 1450,
+    "targetWhy": "rule curve",
+    "pool": 1450.8,
+    "reasons": [
+     "Flood control: held to 3,225–4,733 cfs (plan 6,798 cfs) to keep Willamette at Salem under its action flow (91,000 cfs, with a 10% margin); the rest is stored and released as the river drops.",
+     "Ends 2.6 ft above target: release limited."
+    ]
+   },
+   "inflow": {
+    "src": "NWRFC forecast",
+    "nwrfcIssued": "2026-12-31T21:31:00.000Z",
+    "cycle": 1798752660000,
+    "mean72": 1733,
+    "vol72af": 10312
+   },
+   "rain": {
+    "src": "Open-Meteo weather model, hourly precipitation, basin mean of 2 points (model, not gauges)",
+    "fetchedAt": "2027-01-01T20:04:35.395Z",
+    "cycle": 1798801200000,
+    "next72in": 0.93
+   },
+   "score": null
+  },
+  {
+   "id": "2027-01-01:revision:BCL:1798837200000",
+   "kind": "revision",
+   "date": "2027-01-01",
+   "at": "2027-01-01T20:03:49.016Z",
+   "t0": 1798837200000,
+   "code": "BCL",
+   "name": "Big Cliff",
+   "decision": {
+    "Q0": 2124,
+    "release24": 4600,
+    "change24": 2476,
+    "release72": 4478,
+    "target": 1195.2,
+    "targetWhy": "power pool 1182–1206 ft (re-regulating)",
+    "pool": 1195.2,
+    "reasons": [
+     "Passes Detroit’s flood-control release through.",
+     "Ends 1.6 ft below target."
+    ]
+   },
+   "inflow": {
+    "src": "Detroit’s schedule + 274 cfs local",
+    "nwrfcIssued": null,
+    "cycle": null,
+    "mean72": 4530,
+    "vol72af": 26955
    },
    "rain": null,
    "score": null
