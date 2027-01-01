@@ -34,7 +34,11 @@
     'mckenzie-coburg': null,
     'middle-fork-jasper': 'JASO3',
     'coast-fork-goshen': 'GOSO3',
-    'longtom-monroe': null   // no NWS forecast point
+    'longtom-monroe': null,   // no NWS forecast point
+    'willamette-albany': 'ALBO3',
+    'willamette-salem': 'SLMO3',
+    'nsantiam-mehama': 'MEHO3',
+    'santiam-jefferson': 'JFFO3'
   };
 
   var memory = {};

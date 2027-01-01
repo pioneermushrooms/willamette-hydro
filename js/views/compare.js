@@ -26,11 +26,13 @@
   var RANGES = [['24h', '24 h', 24], ['3d', '3 d', 72], ['7d', '7 d', 168], ['30d', '30 d', 720]];
   var SITES = {}, DAMS = [], GAUGES = [];
   H.projects.forEach(function (p) { SITES[p.code] = { key: p.code, kind: 'res', e: p }; DAMS.push(p.code); });
-  H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; GAUGES.push(s.short); });
+  // Santiam gauges sit with the Santiam dams; the rest under Rivers.
+  var SAN_G = [];
+  H.stations.forEach(function (s) { SITES[s.short] = { key: s.short, kind: 'riv', e: s }; (/Santiam/.test(s.river) ? SAN_G : GAUGES).push(s.short); });
   var DEFAULT = DAMS.slice(); // first visit: all 13 dams, no river gauges
   // Panels and chips in three groups, each in basin order (upstream first).
   var GROUPS = [{ key: 'wil', label: 'Willamette', sites: ['HCR', 'LOP', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'] },
-    { key: 'san', label: 'Santiam', sites: ['DET', 'BCL', 'GPR', 'FOS'] }, { key: 'riv', label: 'Rivers', sites: GAUGES }];
+    { key: 'san', label: 'Santiam', sites: ['DET', 'BCL', 'GPR', 'FOS'].concat(SAN_G) }, { key: 'riv', label: 'Rivers', sites: GAUGES }];
   GROUPS.forEach(function (g) { g.sites = g.sites.filter(function (k) { return SITES[k]; }); });
   DAMS.forEach(function (k) { if (!GROUPS.some(function (g) { return g.sites.indexOf(k) >= 0; })) GROUPS[0].sites.push(k); });
   var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);

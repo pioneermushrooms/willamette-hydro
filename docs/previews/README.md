@@ -1305,3 +1305,9 @@ reading and add one line "Fcst crest 12,200 cfs Sun 3 PM · action …" — noth
 recorder already drew the forecast and its 7-day peak. Mock forecasts:
 
 ![Compare](river-compare-forecast.png) ![recorder, Harrisburg](river-recorder-forecast.png) ![recorder, Monroe](river-recorder-monroe.png)
+
+Albany, Salem, Mehama and Jefferson are tracked gauges too now (NWS forecast points ALBO3, SLMO3, MEHO3, JFFO3): Albany
+and Salem under Rivers, Mehama and Jefferson with the Santiam dams; on the map they are board gauges (Corvallis,
+Waterloo and the tributaries stay small map-only gauges):
+
+![map](river-gauges-map.png) ![Compare](river-gauges-compare.png)

@@ -79,7 +79,24 @@
     { id: 'longtom-monroe', site: '14170000', name: 'Long Tom River at Monroe', short: 'MONROE',
       river: 'Long Tom', usgsName: 'LONG TOM RIVER AT MONROE, OR',
       params: ['flow', 'stage', 'tempC'], primary: 'flow',
-      map: { x: 135, y: 215, lx: -10, ly: 4, anchor: 'end' } }
+      map: { x: 135, y: 215, lx: -10, ly: 4, anchor: 'end' } },
+    // Downstream points with NWS forecasts (NWPS): the mainstem at Albany and Salem, the Santiam action-flow gauges.
+    { id: 'willamette-albany', site: '14174000', name: 'Willamette at Albany', short: 'ALBANY',
+      river: 'Willamette', usgsName: 'WILLAMETTE RIVER AT ALBANY, OR',
+      params: ['flow', 'stage', 'tempC'], primary: 'flow',
+      map: { x: 186, y: 100, lx: -10, ly: 4, anchor: 'end' } },
+    { id: 'willamette-salem', site: '14191000', name: 'Willamette at Salem', short: 'SALEM',
+      river: 'Willamette', usgsName: 'WILLAMETTE RIVER AT SALEM, OR',
+      params: ['flow', 'stage', 'tempC'], primary: 'flow',
+      map: { x: 190, y: 35, lx: -10, ly: 4, anchor: 'end' } },
+    { id: 'nsantiam-mehama', site: '14183000', name: 'North Santiam at Mehama', short: 'MEHAMA',
+      river: 'North Santiam', usgsName: 'NORTH SANTIAM RIVER AT MEHAMA, OR',
+      params: ['flow', 'stage', 'tempC'], primary: 'flow',
+      map: { x: 310, y: 50, lx: 0, ly: -9, anchor: 'middle' } },
+    { id: 'santiam-jefferson', site: '14189000', name: 'Santiam at Jefferson', short: 'JEFFERSON',
+      river: 'Santiam', usgsName: 'SANTIAM RIVER AT JEFFERSON, OR',
+      params: ['flow', 'stage', 'tempC'], primary: 'flow',
+      map: { x: 211, y: 61, lx: 0, ly: 15, anchor: 'middle' } }
   ];
 
   stations.forEach(function (s) {
@@ -247,7 +264,7 @@
     // Listed upstream -> downstream so the flow animation runs downstream.
     rivers: [
       { id: 'willamette', label: 'WILLAMETTE', main: true,
-        points: [[220, 335], [205, 305], [203, 275], [205, 250], [198, 215], [195, 180], [182, 140], [186, 100], [192, 60], [188, 10]],
+        points: [[220, 335], [205, 305], [203, 275], [205, 250], [198, 215], [195, 180], [182, 140], [186, 100], [192, 60], [190, 35], [188, 10]],
         labelAt: [172, 112], labelRotate: -82 },
       { id: 'mckenzie', label: 'McKENZIE',
         points: [[425, 174], [360, 202], [330, 215], [290, 225], [272, 233], [260, 238], [235, 248], [205, 250]],
@@ -277,7 +294,7 @@
         points: [[430, 26], [382, 33], [352, 40], [310, 50], [262, 58], [230, 63]],
         labelAt: [372, 16], labelRotate: -8 },
       { id: 'santiam', label: 'SANTIAM',
-        points: [[428, 106], [360, 90], [330, 82], [296, 74], [280, 70], [230, 63], [192, 60]],
+        points: [[428, 106], [360, 90], [330, 82], [296, 74], [280, 70], [230, 63], [211, 61], [192, 60]],
         labelAt: [214, 78], labelRotate: -8 }
     ],
     places: [

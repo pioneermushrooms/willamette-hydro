@@ -35,9 +35,10 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 console.log('config');
 const expectStations = {
   'willamette-eugene': '14158050', 'willamette-harrisburg': '14166000', 'mckenzie-vida': '14162500',
-  'mckenzie-coburg': '14165500', 'middle-fork-jasper': '14152000', 'coast-fork-goshen': '14157500', 'mckenzie-leaburg': '14163150', 'longtom-monroe': '14170000'
+  'mckenzie-coburg': '14165500', 'middle-fork-jasper': '14152000', 'coast-fork-goshen': '14157500', 'mckenzie-leaburg': '14163150', 'longtom-monroe': '14170000',
+  'willamette-albany': '14174000', 'willamette-salem': '14191000', 'nsantiam-mehama': '14183000', 'santiam-jefferson': '14189000'
 };
-check(H.stations.length === 8, '8 USGS stations (incl. McKenzie below Leaburg Dam and Long Tom at Monroe)');
+check(H.stations.length === 12, '12 USGS stations (incl. McKenzie below Leaburg Dam, Long Tom at Monroe, Albany, Salem, Mehama, Jefferson)');
 H.stations.forEach((s) => {
   const p = 'station ' + s.id + ': ';
   check(expectStations[s.id] === s.site, p + 'USGS site id ' + s.site);
@@ -3189,11 +3190,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 {
   const D = require('./js/data.js'), RB = require('./js/basins/rogue.js');
   const W0 = D.basins.willamette;
-  check(D.projects.length === 13 && D.stations.length === 8 && W0.projects === D.projects && W0.stations === D.stations && W0.basinMap === D.basinMap && D.basin() === W0 && D.basin('rogue') === RB &&
+  check(D.projects.length === 13 && D.stations.length === 12 && W0.projects === D.projects && W0.stations === D.stations && W0.basinMap === D.basinMap && D.basin() === W0 && D.basin('rogue') === RB &&
     D.usgsSites().join() === D.usgsSites(W0).join() && D.usgsUrl(7) === D.usgsUrl(7, null, W0) && D.projects.every((p) => p.office === 'NWDP' && /office=NWDP&name=/.test(p.apiUrl)) &&
     D.projects.find((p) => p.code === 'DET').series.inflow.name === 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV' && D.projects.find((p) => p.code === 'LOP').series.out.name === 'LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV' &&
     D.usgsSites().indexOf(RB.stations[0].site) < 0 && D.projects.every((p) => ['LOS', 'APP'].indexOf(p.code) < 0),
-    'basins: the Willamette stays the default and unchanged (13 projects, 8 gauges, its series, USGS sites and map); loading the Rogue adds nothing to it');
+    'basins: the Willamette stays the default and unchanged (13 projects, 12 gauges, its series, USGS sites and map); loading the Rogue adds nothing to it');
   let dup = false; try { D.registerBasin({ id: 'rogue', stations: [], projects: [] }); } catch (e) { dup = true; }
   check(dup && Object.keys(D.basins).join() === 'willamette,rogue', 'basins: a basin id can be registered once');
   const vb = RB.basinMap.viewBox, inMap = (m) => m && m.x >= 0 && m.x <= vb[2] && m.y >= 0 && m.y <= vb[3];
@@ -4090,8 +4091,8 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const line = [[0, 0], [1, 0.05], [2, -0.05], [3, 0], [4, 5], [5, 0]], ring = [[0, 0], [10, 0.1], [20, 0], [20, 20], [10, 20.1], [0, 20], [0, 0]];
   const sl = fnS.s(line, 1), sr = fnS.r(ring, 1);
   check(sl.length === 4 && sl[0] === line[0] && sl[sl.length - 1] === line[5] && sr.length >= 4 && sr.length < ring.length &&
-    /var GEO_DS = \{/.test(app) && /'14174000': \['Albany'/.test(app) && /'14191000': \['Salem'/.test(app) && /class="gm-ds gm-g' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
-    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges (Monroe, Corvallis, Albany, Salem, Mehama, Waterloo, Jefferson) drawn with their USGS flow (in the tooltip), which also feeds the segments below them');
+    /var GEO_DS = \{/.test(app) && /'14174000': \[44\.639, -123\.106\]/.test(app) && /'14191000': \[44\.944, -123\.042\]/.test(app) && /'14171600': \['Corvallis'/.test(app) && !/'14174000': \['Albany'/.test(app) && /class="gm-ds gm-g' \+/.test(app) && /var GEO_RNAME = \[\['WILLAMETTE'/.test(app) && /\['N\. SANTIAM'/.test(app) && /class="gm-rname"/.test(app) && /function geoSmooth\(pts, closed\)/.test(app),
+    'geographic map: Douglas–Peucker (rings split at their far point) + Catmull–Rom smoothing; river names at fixed spots; downstream gauges not on the board (Corvallis, Waterloo) drawn small with their USGS flow; Monroe, Albany, Salem, Mehama, Jefferson are board gauges now (in the tooltip), which also feeds the segments below them');
 }
 
 // ---- Geographic map v4: headwater stems into the reservoirs by inflow, every routing gauge with its flow, labels placed clear ----
@@ -4467,10 +4468,10 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'compare: sites from the URL (?s=, case-insensitive, unknown and repeated dropped, no limit), else localStorage, else (first visit) all 13 dams and no river gauges, in group and basin order; 13 projects + river gauges offered');
   {
     const secs = C._sections(Object.keys(C.SITES));
-    check(secs.map((g) => g.label).join() === 'Willamette,Santiam,Rivers' && secs[0].sites.join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN' && secs[1].sites.join() === 'DET,BCL,GPR,FOS' &&
-      secs[2].sites.length === D.stations.length && C._sections(['DET', 'JASPER']).map((g) => g.key).join() === 'san,riv' &&
+    check(secs.map((g) => g.label).join() === 'Willamette,Santiam,Rivers' && secs[0].sites.join() === 'HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN' && secs[1].sites.join() === 'DET,BCL,GPR,FOS,MEHAMA,JEFFERSON' &&
+      secs[2].sites.length === D.stations.length - 2 && C._sections(['DET', 'JASPER']).map((g) => g.key).join() === 'san,riv' &&
       /class="cp-sec"/.test(src) && /data-cp-all="' \+ g\.key/.test(src) && /\.cp-sec \{ grid-column: 1 \/ -1;/.test(fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8')),
-      'compare: panels and chips in three groups — Willamette (HCR … FRN), Santiam (DET, BCL, GPR, FOS), Rivers — each with a full-width heading; empty groups left out; "All" per group');
+      'compare: panels and chips in three groups — Willamette (HCR … FRN), Santiam (DET, BCL, GPR, FOS, then the Mehama / Jefferson gauges), Rivers — each with a full-width heading; empty groups left out; "All" per group');
     const S = { main: { t: [0, 1], v: [800, 812.3] }, gov: { now: 800, kind: 'target' } };
     check(C._nameTip('watch', S, 0) === 'Off target: 12.3 ft above' && C._nameTip('normal', { main: S.main, gov: { now: 813, kind: 'rule' } }, 0) === 'OK: 0.7 ft below rule curve' &&
       C._nameTip('stale', S, 5 * 3600e3) === 'Stale data: last reading 5 h ago' && C._nameTip('low', null, null) === 'No data' && C._nameTip('normal', { main: S.main }, 0) === 'OK' &&

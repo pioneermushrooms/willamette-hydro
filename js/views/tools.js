@@ -21,8 +21,8 @@
   // Valley -> river -> dams, then that river's gauges (by H.stations short name).
   var PICK = [
     ['Willamette', [['Middle Fork', ['HCR', 'LOP', 'DEX', 'FAL'], ['JASPER']], ['Coast Fork / Row', ['COT', 'DOR'], ['GOSHEN']],
-      ['McKenzie', ['CGR', 'BLU'], ['VIDA', 'LEABURG', 'COBURG']], ['Long Tom', ['FRN'], ['MONROE']], ['Mainstem', [], ['EUGENE', 'HARRISBURG']]]],
-    ['Santiam', [['North', ['DET', 'BCL'], []], ['South', ['GPR', 'FOS'], []]]]
+      ['McKenzie', ['CGR', 'BLU'], ['VIDA', 'LEABURG', 'COBURG']], ['Long Tom', ['FRN'], ['MONROE']], ['Mainstem', [], ['EUGENE', 'HARRISBURG', 'ALBANY', 'SALEM']]]],
+    ['Santiam', [['North', ['DET', 'BCL'], ['MEHAMA']], ['South', ['GPR', 'FOS'], []], ['Santiam', [], ['JEFFERSON']]]]
   ];
   // Another basin (js/basin-ui.js): one group, its rivers in config order, each with its dams and gauges.
   if (H.basinId && H.basinId() !== 'willamette') {
