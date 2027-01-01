@@ -1,8 +1,12 @@
 name: USGS hourly history (control points)
 # Hourly USGS flow and gage height at the 8 control points, one job per year (2014-10 on), for the schedule backtest
-# (scripts/usgs-hourly-history.js -> data/usgs-hourly/cp-<YYYY>.json.gz). Manual only: full = every year, else the
+# (scripts/usgs-hourly-history.js -> data/usgs-hourly/cp-<YYYY>.json.gz). Manual, plus Jan 1: full = every year, else the
 # current year (in January also the year before, so the finished year gets its last hours), or `year` when given.
 on:
+  # Jan 1 after the year's end (08:00Z = midnight Pacific standard time) and once more later: finish last year's file
+  schedule:
+    - cron: '30 8 1 1 *'
+    - cron: '30 14 1 1 *'
   workflow_dispatch:
     inputs:
       full:

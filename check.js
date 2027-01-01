@@ -3496,9 +3496,9 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   check(U.means(acc.q, 'q', 3).join() === '151,,500' && U.means(acc.h, 'h', 3).join() === ',4.16,',
     'usgs hourly history: hourly means of the 15-min values (flow whole cfs, stage to 0.01 ft); fill values and values outside the file are dropped, empty hours null');
   const wf = fs.readFileSync(path.join(__dirname, '.github', 'workflows', 'usgs-hourly-history.yml'), 'utf8');
-  check(/workflow_dispatch/.test(wf) && !/schedule:|push:/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /commit-data\.sh[^\n]*data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf) &&
+  check(/workflow_dispatch/.test(wf) && !/push:/.test(wf) && (wf.match(/cron: '([^']+)'/g) || []).every((c) => / 1 1 \*'$/.test(c)) && /cron: '30 8 1 1 \*'/.test(wf) && /usgs-hourly-history\.js/.test(wf) && /commit-data\.sh[^\n]*data\/usgs-hourly/.test(wf) && /2014-10-01/.test(wf) &&
     /seq 2014 \$\(date -u \+%Y\)/.test(wf) && /fromJSON\(needs\.plan\.outputs\.years\)/.test(wf) && /date -u \+%m\)" = 01/.test(wf) && /inputs\.year/.test(wf),
-    'usgs hourly history: manual workflow only (one job per year from 2014-10 to the current year, or the current year — in January also the year before — or one given year), commits data/usgs-hourly');
+    'usgs hourly history: manual workflow plus a Jan 1 run that finishes the year just ended (one job per year from 2014-10 to the current year, or the current year — in January also the year before — or one given year), commits data/usgs-hourly');
   const zlib = require('zlib'), dir = path.join(__dirname, 'data', 'usgs-hourly'), files = fs.readdirSync(dir).filter((f) => /^cp-\d{4}\.json\.gz$/.test(f)).sort();
   const yrs = files.map((f) => +f.slice(3, 7)), bad = [];
   files.forEach((f) => {
