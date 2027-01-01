@@ -1321,3 +1321,14 @@ it; not in kiosk mode. The per-card crest line stays. Phone: the bar under each 
 forecasts (desktop, phone):
 
 ![desktop](river-strip-desktop.png) ![phone](river-strip-phone.png)
+
+## River forecasts, redesigned (claude/ui-river-strip2, preview — not merged)
+
+Compact and muted: one summary line "River forecasts · 6 rising · 1 to action ▸" that opens a small table with labeled
+columns — Gauge · Now · Forecast peak (next 7 d) with the change and ↑ rising / ↓ falling / → steady · When · a 7-day
+NWS stage line (gray; amber above action, red above minor flood) with dashed, labeled action (and, once reached, flood)
+lines and day ticks. Sorted closest to action first; gray ink, colour only for action / flood; no green. Open by default
+only when a gauge reaches action (then remembered as last set). Mock forecasts with Harrisburg reaching action:
+
+![open, desktop](river-strip2-open-1100.png) ![open, phone](river-strip2-open-390.png)
+![collapsed, desktop](river-strip2-closed-1100.png) ![collapsed, phone](river-strip2-closed-390.png)
