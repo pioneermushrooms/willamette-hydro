@@ -5357,26 +5357,29 @@ console.log('power bi demo');
     'river gauges: Long Tom at Monroe (USGS 14170000) tracked (no NWS forecast point); Compare river cards draw the NWS forecast dashed from the latest reading (its unit, not on 30 d) and one line "Fcst crest 1,600 cfs Fri 4 PM · action …" — nothing without a forecast');
 }
 
-// ---- Compare: River forecasts strip (gauges with a fresh NWS forecast) ----
+// ---- Compare: River forecasts (compact table, collapsed summary, 7-day stage sparkline vs action / flood) ----
 {
-  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), NW = require('./js/nwps.js'), HR = 3600e3, now = Date.UTC(2027, 0, 1, 18);
-  const src = cmp.slice(cmp.indexOf('  var RF_FRESH = 24 * HOUR;'), cmp.indexOf('  function rfPaint() {'));
-  const fc = (issued, peakStage, peakFlow) => ({ issued, t: [now + 6 * HR, now + 30 * HR], stage: [peakStage - 1, peakStage], flow: [peakFlow - 500, peakFlow] });
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), NW = require('./js/nwps.js'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 1, 18);
+  const src = cmp.slice(cmp.indexOf('  var RF_FRESH = 24 * HOUR'), cmp.indexOf('  // Open / closed as last set here'));
+  const fc = (issued, st) => ({ issued, t: st.map((_, i) => now + i * 6 * HR), stage: st, flow: st.map((v) => v * 1000) });
   const nwps = {
-    a: { gauge: { forecast: fc(now - 2 * HR, 13, 14200), thresholds: { action: { stage: 12 }, minor: { stage: 15 } } } },
-    b: { gauge: { forecast: fc(now - 30 * HR, 20, 30000), thresholds: { action: { stage: 12 } } } },
-    c: { gauge: { forecast: fc(now - HR, 9, 8000), thresholds: { action: { stage: 12 } } } },
-    d: { gauge: { forecast: fc(now - HR, 16, 20000), thresholds: { action: { stage: 12 }, minor: { stage: 15 } } } }, e: { gauge: null } };
+    a: { gauge: { forecast: fc(now - 2 * HR, [10, 11, 12.6, 13, 12]), thresholds: { action: { stage: 12 }, minor: { stage: 15 } } } },
+    b: { gauge: { forecast: fc(now - 30 * HR, [5, 20]), thresholds: { action: { stage: 12 } } } },
+    c: { gauge: { forecast: fc(now - HR, [6, 5.6, 5.2, 5]), thresholds: { action: { stage: 12 } } } },
+    d: { gauge: { forecast: fc(now - HR, [8, 9, 9.2, 9.1]), thresholds: { action: { stage: 10 }, minor: { stage: 14 } } } }, e: { gauge: null } };
   const stations = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, short: id.toUpperCase() + 'X', name: 'Gauge ' + id }));
-  const mk = (nw) => new Function('H', 'HOUR', 'live', 'last', 'fmt', 'esc', 'fCr', src + 'return { rfRows: rfRows, rfHTML: rfHTML };')(
-    { stations, nwps: { forecastPeak: (g, t, d) => NW.forecastPeak(g, t, d) } }, HR, () => ({ nwps: nw, snap: { stations: { a: { flow: { t: [now], v: [9000] } } } } }),
+  const mk = (nw) => new Function('H', 'HOUR', 'DAY', 'live', 'last', 'fmt', 'esc', 'fCr', src + 'return { rfRows: rfRows, rfHTML: rfHTML, rfTrend: rfTrend, rfSpark: rfSpark };')(
+    { stations, nwps: { forecastPeak: (g, t, d) => NW.forecastPeak(g, t, d) } }, HR, DAYX, () => ({ nwps: nw, snap: { stations: { a: { flow: { t: [now], v: [9000] } } } } }),
     (x) => (x && x.t.length ? { t: x.t[x.t.length - 1], v: x.v[x.v.length - 1] } : null), (v, d) => Number(v).toFixed(d || 0), (x) => String(x), { format: () => 'Sat 4 AM' });
-  const R = mk(nwps), rows = R.rfRows(now), html = R.rfHTML(rows);
-  check(rows.map((r) => r.key).join() === 'AX,CX,DX' && rows[0].now === 9000 && rows[0].crest === 14200 && rows[0].level === 'act' && rows[1].level === '' && rows[2].level === 'flood' && rows[1].now === null &&
-    /data-cp-rf-row="AX"/.test(html) && /class="cp-rf-row rf-act"/.test(html) && /class="cp-rf-row rf-flood"/.test(html) && /River forecasts <span>· NWS crest, next 7 days<\/span>/.test(html) && R.rfHTML([]) === '' && mk({}).rfRows(now).length === 0 &&
-    /'<div class="cp-rf" data-cp-rf hidden><\/div>' \+\n      '<div class="cp-grid/.test(cmp) && /el\.hidden = !html;/.test(cmp) && /st\.sites = ordered\(st\.sites\.concat\(rk\)\); saveSites\(\); render\(\);/.test(cmp) && /pn\.scrollIntoView/.test(cmp) && /rfPaint\(\);\n  \}/.test(cmp) &&
-    /\.rf-act \.cp-rf-bar i \{ background: var\(--amber\); \}/.test(css) && /\.rf-flood \.cp-rf-bar i \{ background: #ff5a4f; \}/.test(css) && /body\.cp-kiosk \.cp-rf \{ display: none; \}/.test(css) && /fCr\.format/.test(cmp),
-    'compare: River forecasts strip above the cards — one row per gauge with an NWS forecast issued in the last 24 h (now → crest cfs, crest time, crest stage vs action: amber at action, red at minor); hidden when none; a row shows (adds) that gauge\'s card; not in kiosk');
+  const R = mk(nwps), rows = R.rfRows(now), closed = R.rfHTML(rows, false, now), open = R.rfHTML(rows, true, now), sp = R.rfSpark(rows[0], now);
+  check(rows.map((r) => r.key).join() === 'AX,DX,CX' && rows[0].level === 'act' && rows[0].trend === 'rising' && rows[2].trend === 'falling' && R.rfTrend({ t: [now, now + HR], stage: [5, 5.2] }, now) === 'steady' &&
+    /<b>River forecasts<\/b> <span>2 rising · <b class="rf-act">1 to action<\/b><\/span> <i aria-hidden="true">▸<\/i>/.test(closed) && !/cp-rf-tab/.test(closed) &&
+    /<span>Gauge<\/span><span>Now<\/span><span>Forecast peak \(next 7 d\)<\/span><span>When<\/span><span>Forecast vs flood levels<\/span>/.test(open) && /9,000|9000 cfs/.test(open) && /13000 cfs <i class="cp-rf-dv">\(\+4000\)<\/i>/.test(open) && /class="rf-act"/.test(open) && /↑<span> rising<\/span>/.test(open) &&
+    /class="cp-rf-ln cp-rf-act"/.test(sp) && /class="cp-rf-ln"/.test(sp) && /class="cp-rf-th cp-rf-act"/.test(sp) && />act 12<\/text>/.test(sp) && />fld 15<\/text>/.test(sp) && /class=\"cp-rf-th cp-rf-flood\"/.test(sp) && ((s1) => !/cp-rf-th cp-rf-flood/.test(s1) && /class=\"cp-rf-tl cp-rf-dim\"[^>]*>fld 14 ↑<\/text>/.test(s1) && /class=\"cp-rf-th cp-rf-act\"/.test(s1))(R.rfSpark(rows[1], now)) && ((s2) => /class=\"cp-rf-tl cp-rf-dim\"[^>]*>act 12 ↑<\/text>/.test(s2) && !/cp-rf-th/.test(s2))(R.rfSpark(rows[2], now)) && /class="cp-rf-dl"/.test(sp) &&
+    R.rfHTML([], true, now) === '' && mk({}).rfRows(now).length === 0 &&
+    /'<div class="cp-rf" data-cp-rf hidden><\/div>' \+\n      '<div class="cp-grid/.test(cmp) && /el\.hidden = !html;/.test(cmp) && /st\.sites = ordered\(st\.sites\.concat\(rk\)\); saveSites\(\); render\(\);/.test(cmp) && /data-cp-rf-toggle/.test(cmp) && /rows\.some\(function \(r\) \{ return r\.level; \}\)/.test(cmp) &&
+    !/#3ec98a/.test(css.slice(css.indexOf('/* Compare: River forecasts'), css.indexOf('body.cp-kiosk .cp-rf'))) && /\.cp-rf-ln\.cp-rf-act \{ stroke: var\(--amber\);/.test(css) && /body\.cp-kiosk \.cp-rf \{ display: none; \}/.test(css),
+    'compare: River forecasts — gauges with a fresh NWS forecast (last 24 h), closest to action first; one summary line ("2 rising · 1 to action ▸") that opens a compact table with labeled columns (Gauge · Now · Forecast peak (next 7 d) with +/− and ↑↓ · When · a 7-day stage line scaled to its own forecast: gray, amber above action, red above flood; act / fld dashed lines only inside the range or ≤ 20 % above its top, else an edge label "act 12 ↑"; each level faint gray while the peak is below 80 % of it; day ticks); open by default only when a gauge reaches action; no green; hidden when none; a row shows its card');
 }
 
 // ---- Scorecard: opens on the latest complete year ----

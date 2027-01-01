@@ -475,9 +475,20 @@
   }
 
   // ---- Update in place: recompute the series, shared scales, visible panels and headers (no re-layout) ----------
-  // ---- River forecasts strip: one row per gauge with a fresh NWS forecast (issued in the last 24 h) — now → crest cfs,
-  // crest time, crest stage vs the action stage (amber at action, red at minor); hidden when none has one. ----
-  var RF_FRESH = 24 * HOUR;
+  // ---- River forecasts: one compact table of the gauges with a fresh NWS forecast (issued in the last 24 h), sorted
+  // closest to action first, each with a small 7-day stage forecast line against action (amber) and minor flood (red);
+  // collapsed to one line ("3 rising · none to action ▸") until opened. Hidden when no gauge has a fresh forecast. ----
+  var RF_FRESH = 24 * HOUR, RF_KEY = 'wvhd:compare-rf-open';
+  function rfTrend(f, now) {
+    var v0 = null, hi = -Infinity, lo = Infinity;
+    for (var i = 0; i < f.t.length; i++) {
+      if (f.t[i] < now - 3 * HOUR || f.t[i] > now + 7 * DAY || f.stage[i] == null) continue;
+      if (v0 == null) v0 = f.stage[i];
+      hi = Math.max(hi, f.stage[i]); lo = Math.min(lo, f.stage[i]);
+    }
+    if (v0 == null) return 'steady';
+    return hi - v0 >= 0.5 ? 'rising' : v0 - lo >= 0.5 ? 'falling' : 'steady';
+  }
   function rfRows(now) {
     var L = live(), rows = [];
     H.stations.forEach(function (s) {
@@ -485,25 +496,71 @@
       if (!f || !(f.issued > now - RF_FRESH) || !H.nwps || !H.nwps.forecastPeak) return;
       var pk = H.nwps.forecastPeak(g, now, 7); if (!pk) return;
       var d = L.snap && L.snap.stations ? L.snap.stations[s.id] : null, lf = d && last(d.flow), th = g.thresholds || {};
-      var act = th.action && th.action.stage, minor = th.minor && th.minor.stage;
-      rows.push({ key: s.short, name: s.name, now: lf ? lf.v : null, crest: pk.flow, t: pk.t, stage: pk.stage, action: act != null ? act : null,
-        level: minor != null && pk.stage >= minor ? 'flood' : act != null && pk.stage >= act ? 'act' : '' });
+      var act = th.action && th.action.stage != null ? th.action.stage : null, minor = th.minor && th.minor.stage != null ? th.minor.stage : null;
+      var ser = { t: [], v: [] };
+      for (var i = 0; i < f.t.length; i++) if (f.t[i] >= now - 3 * HOUR && f.t[i] <= now + 7 * DAY && f.stage[i] != null) { ser.t.push(f.t[i]); ser.v.push(f.stage[i]); }
+      rows.push({ key: s.short, name: s.name, now: lf ? lf.v : null, crest: pk.flow, t: pk.t, stage: pk.stage, action: act, minor: minor, ser: ser, trend: rfTrend(f, now),
+        pct: act ? pk.stage / act : 0, level: minor != null && pk.stage >= minor ? 'flood' : act != null && pk.stage >= act ? 'act' : '' });
     });
-    return rows;
+    return rows.sort(function (x, y) { return y.pct - x.pct; });
   }
-  function rfHTML(rows) {
+  // The 7-day stage forecast as a small line: gray below action, amber from action, red from minor flood; dashed action /
+  // flood lines labeled at the right; day ticks.
+  function rfSpark(r, now) {
+    var W = 236, Hh = 30, ML = 2, MR = 48, top = 3, bot = Hh - 10, t0 = now, t1 = now + 7 * DAY;
+    // scaled to this forecast's own range; a threshold line only when it is inside it or within ~20 % above its top,
+    // else just an edge label ("act 12 ↑" = above the chart). Each level is faint gray until the peak reaches 80 % of it.
+    var sMin = Math.min.apply(null, r.ser.v), sMax = Math.max.apply(null, r.ser.v), lo = sMin, hi = sMax;
+    var ths = [[r.action, 'act', r.action != null && r.stage >= 0.8 * r.action ? 'act' : 'dim'], [r.minor, 'fld', r.minor != null && r.stage >= 0.8 * r.minor ? 'flood' : 'dim']].filter(function (q) { return q[0] != null; });
+    ths.forEach(function (q) { q.push(q[0] >= sMin && q[0] <= sMax * 1.2); if (q[3]) hi = Math.max(hi, q[0]); });
+    if (hi - lo < 0.5) { var c0 = (hi + lo) / 2; lo = c0 - 0.25; hi = c0 + 0.25; }
+    var pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+    var x = function (t) { return ML + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - ML - MR); }, y = function (v) { return top + (1 - (v - lo) / (hi - lo)) * (bot - top); };
+    var f1 = function (v) { return v.toFixed(1); }, s = '<svg class="cp-rf-sp" viewBox="0 0 ' + W + ' ' + Hh + '" width="' + W + '" height="' + Hh + '" aria-hidden="true">';
+    var dayF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }), fP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
+    for (var t = Math.ceil(t0 / HOUR) * HOUR; t < t1; t += HOUR) if (+fP.format(t) === 0) s += '<line class="cp-rf-tk" x1="' + f1(x(t)) + '" x2="' + f1(x(t)) + '" y1="' + top + '" y2="' + bot + '"/><text class="cp-rf-dl" x="' + f1(x(t) + 2) + '" y="' + (Hh - 1) + '">' + dayF.format(t).charAt(0) + dayF.format(t).slice(1, 2) + '</text>';
+    var lastY = -99, edge = 0;
+    ths.forEach(function (q) {
+      var lab = q[1] + ' ' + fmt(q[0], q[0] % 1 ? 1 : 0), ly;
+      if (q[3]) { ly = y(q[0]); s += '<line class="cp-rf-th cp-rf-' + q[2] + '" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f1(ly) + '" y2="' + f1(ly) + '"/>'; ly += 3; }
+      else { lab += q[0] > sMax ? ' ↑' : ' ↓'; ly = q[0] > sMax ? top + 6 + 8 * edge++ : bot - 8 * edge++; }
+      if (Math.abs(ly - lastY) < 8) ly = lastY - 8;
+      s += '<text class="cp-rf-tl cp-rf-' + q[2] + '" x="' + (W - MR + 3) + '" y="' + f1(ly) + '">' + lab + '</text>'; lastY = ly;
+    });
+    // the line, split where it crosses a threshold, each piece classed by the band it is in
+    var cls = function (v) { return r.minor != null && v >= r.minor ? 'flood' : r.action != null && v >= r.action ? 'act' : ''; }, seg = {}, add = function (c, d) { seg[c] = (seg[c] || '') + d; };
+    for (var i = 1; i < r.ser.t.length; i++) {
+      var ta = r.ser.t[i - 1], tb = r.ser.t[i], va = r.ser.v[i - 1], vb = r.ser.v[i], cuts = [[0, va]];
+      [r.action, r.minor].forEach(function (th) { if (th != null && (va - th) * (vb - th) < 0) { var k = (th - va) / (vb - va); cuts.push([k, th]); } });
+      cuts.push([1, vb]); cuts.sort(function (p, q) { return p[0] - q[0]; });
+      for (var j = 1; j < cuts.length; j++) {
+        var pa = cuts[j - 1], pb = cuts[j], mid = (pa[1] + pb[1]) / 2;
+        add(cls(mid), 'M' + f1(x(ta + (tb - ta) * pa[0])) + ' ' + f1(y(pa[1])) + 'L' + f1(x(ta + (tb - ta) * pb[0])) + ' ' + f1(y(pb[1])));
+      }
+    }
+    Object.keys(seg).forEach(function (c) { s += '<path class="cp-rf-ln' + (c ? ' cp-rf-' + (c === 'act' ? 'act' : 'flood') : '') + '" d="' + seg[c] + '"/>'; });
+    return s + '</svg>';
+  }
+  function rfHTML(rows, open, now) {
     if (!rows.length) return '';
-    return '<h3 class="cp-rf-h">River forecasts <span>· NWS crest, next 7 days</span></h3>' + rows.map(function (r) {
-      var w = r.action ? Math.max(2, Math.min(100, Math.round(r.stage / r.action * 100))) : 0;
-      return '<button type="button" class="cp-rf-row' + (r.level ? ' rf-' + r.level : '') + '" data-cp-rf-row="' + esc(r.key) + '" title="' + esc(r.name + ': show its card') + '">' +
-        '<b>' + esc(r.key.charAt(0) + r.key.slice(1).toLowerCase()) + '</b><span>' + (r.now != null ? fmt(r.now) : '—') + ' → <b>' + (r.crest != null ? fmt(r.crest) : '—') + '</b> cfs</span>' +
-        '<span>' + esc(fCr.format(new Date(r.t))) + '</span><span class="cp-rf-bar"><i style="width:' + w + '%"></i></span>' +
-        '<span>' + fmt(r.stage, 1) + (r.action != null ? ' / ' + fmt(r.action, 1) : '') + ' ft' + (r.action != null ? ' action' : '') + '</span></button>';
-    }).join('');
+    var rising = rows.filter(function (r) { return r.trend === 'rising'; }).length, nAct = rows.filter(function (r) { return r.level; }).length, nFl = rows.filter(function (r) { return r.level === 'flood'; }).length;
+    var sum = (rising ? rising + ' rising' : 'none rising') + ' · ' + (nFl ? '<b class="rf-flood">' + nFl + ' to flood</b>' : nAct ? '<b class="rf-act">' + nAct + ' to action</b>' : 'none to action');
+    var h = '<button type="button" class="cp-rf-head" data-cp-rf-toggle aria-expanded="' + !!open + '"><b>River forecasts</b> <span>' + sum + '</span> <i aria-hidden="true">' + (open ? '▾' : '▸') + '</i></button>';
+    if (!open) return h;
+    var tr = { rising: '↑', falling: '↓', steady: '→' };
+    return h + '<div class="cp-rf-tab"><div class="cp-rf-hr"><span>Gauge</span><span>Now</span><span>Forecast peak (next 7 d)</span><span>When</span><span>Forecast vs flood levels</span></div>' + rows.map(function (r) {
+      var dl = r.now != null && r.crest != null ? Math.round(r.crest - r.now) : null;
+      return '<button type="button" class="cp-rf-row" data-cp-rf-row="' + esc(r.key) + '" title="' + esc(r.name + ': show its card') + '">' +
+        '<span class="cp-rf-g">' + esc(r.key.charAt(0) + r.key.slice(1).toLowerCase()) + '</span><span>' + (r.now != null ? fmt(r.now) + ' cfs' : '—') + '</span>' +
+        '<span class="' + (r.level ? 'rf-' + r.level : '') + '">' + (r.crest != null ? fmt(r.crest) + ' cfs' : fmt(r.stage, 1) + ' ft') + (dl != null ? ' <i class="cp-rf-dv">(' + (dl >= 0 ? '+' : '−') + fmt(Math.abs(dl)) + ')</i>' : '') + ' <i class="cp-rf-tr" title="' + r.trend + '">' + tr[r.trend] + '<span> ' + r.trend + '</span></i></span>' +
+        '<span>' + esc(fCr.format(new Date(r.t))) + '</span>' + rfSpark(r, now) + '</button>';
+    }).join('') + '</div>';
   }
+  // Open / closed as last set here (this browser); by default open only when a gauge's forecast reaches action.
+  function rfOpen(rows) { var v = null; try { v = root.localStorage.getItem(RF_KEY); } catch (e) { v = null; } return v === '1' ? true : v === '0' ? false : rows.some(function (r) { return r.level; }); }
   function rfPaint() {
     var el = st.el && st.el.querySelector('[data-cp-rf]'); if (!el) return;
-    var html = rfHTML(rfRows(Date.now()));
+    var now = Date.now(), rows = rfRows(now), open = rfOpen(rows), html = rfHTML(rows, open, now);
     el.hidden = !html;
     if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
   }
@@ -781,6 +838,7 @@
 
   function bind() {
     st.el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-cp-rf-toggle]')) { var ro = rfOpen(rfRows(Date.now())); try { root.localStorage.setItem(RF_KEY, ro ? '0' : '1'); } catch (er) { /* not remembered */ } rfPaint(); return; }
       var rfr = e.target.closest('[data-cp-rf-row]');
       if (rfr) {   // a forecast row: that gauge's card (added when it is not shown), scrolled into view
         var rk = rfr.getAttribute('data-cp-rf-row');
@@ -872,5 +930,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _rfRows: rfRows, _rfHTML: rfHTML, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _rfRows: rfRows, _rfHTML: rfHTML, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
