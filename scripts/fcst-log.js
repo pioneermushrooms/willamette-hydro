@@ -36,6 +36,12 @@ const LOG_BLOCKS = 28;
 const rd = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 
 // ---- month files --------------------------------------------------------------------------------------------------------
+// Every month 'YYYY-MM' from the one holding a to the one holding b (UTC), in order. Pure.
+function monthsSpan(a, b) {
+  const out = [], d = new Date(Date.UTC(new Date(a).getUTCFullYear(), new Date(a).getUTCMonth(), 1)), end = F.monthOf(b);
+  for (let i = 0; i < 120; i++) { const m = F.monthOf(d.getTime()); out.push(m); if (m >= end) break; d.setUTCMonth(d.getUTCMonth() + 1); }
+  return out;
+}
 function readLines(kind, month) {
   const f = path.join(DIR, kind, month + '.jsonl.gz');
   if (!fs.existsSync(f)) return [];
@@ -184,7 +190,7 @@ function blockMeans(t, v, from, now) {
 
 // ---- verification -----------------------------------------------------------------------------------------------------
 function verify(now) {
-  const since = now - 30 * DAY, months = [F.monthOf(now - 40 * DAY), F.monthOf(now)].filter((m, i, a) => a.indexOf(m) === i);
+  const since = now - 30 * DAY, months = monthsSpan(now - 40 * DAY, now);   // every month in between (on 1 Jan: Nov, Dec, Jan)
   const out = { generated: new Date(now).toISOString(), window: { from: new Date(since).toISOString(), to: new Date(now).toISOString() }, leads: F.LEADS, bust: F.BUST, miss: F.MISS, rain: {}, inflow: {}, flow: {} };
   const rain = [].concat.apply([], months.map((m) => readLines('rain', m))).filter((r) => r.cycle >= since);
   const nwps = [].concat.apply([], months.map((m) => readLines('nwps', m))).filter((r) => r.issued >= since);
@@ -244,12 +250,13 @@ async function main(what) {
     await observe(now);
     return verify(now);
   }
-  throw new Error('usage: fcst-log.js rain | nwps | daily | backfill');
+  if (what === 'verify') return verify(now);   // verification only, from the logs on disk
+  throw new Error('usage: fcst-log.js rain | nwps | daily | verify | backfill');
 }
 if (require.main === module) Promise.resolve(main(process.argv[2])).catch((e) => { console.log('fcst-log failed: ' + e.message); process.exitCode = 1; });
 // The model cycle a rain fetch at `fetchedAt` (ms or ISO) used: the newest logged cycle fetched at or before it.
 function cycleAt(fetchedAt, basin) {
-  const t = typeof fetchedAt === 'number' ? fetchedAt : Date.parse(fetchedAt), ms = [F.monthOf(t - 32 * DAY), F.monthOf(t)];
+  const t = typeof fetchedAt === 'number' ? fetchedAt : Date.parse(fetchedAt), ms = monthsSpan(t - 32 * DAY, t);
   return F.cycleAt([].concat.apply([], ms.map((m) => readLines('rain', m))).filter((r) => r.b === (basin || 'willamette')), t);
 }
-module.exports = { arRecord, cycleAt, rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };
+module.exports = { monthsSpan, verify, arRecord, cycleAt, rainRecords, poolRecords, blockMeans, readLines, append, mergeObs, obsSeries, DIR };

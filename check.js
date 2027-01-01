@@ -3299,6 +3299,13 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 }
 
 // ---- Forecast vs reality log (js/fcstlog.js, scripts/fcst-log.js -> data/fcst-log/) ----
+// ---- Forecast log verification across a month / year boundary (scripts/fcst-log.js monthsSpan) ----
+{
+  const FL = require('./scripts/fcst-log.js'), src = fs.readFileSync(path.join(__dirname, 'scripts', 'fcst-log.js'), 'utf8');
+  check(FL.monthsSpan(Date.UTC(2026, 10, 22), Date.UTC(2027, 0, 1, 12)).join() === '2026-11,2026-12,2027-01' && FL.monthsSpan(Date.UTC(2026, 5, 3), Date.UTC(2026, 5, 20)).join() === '2026-06' &&
+    FL.monthsSpan(Date.UTC(2026, 0, 31), Date.UTC(2026, 2, 1)).join() === '2026-01,2026-02,2026-03' && /months = monthsSpan\(now - 40 \* DAY, now\)/.test(src),
+    'forecast log verification reads every month of its window (on 1 Jan: Nov, Dec and Jan; the 40-day window no longer skips the month in between)');
+}
 {
   const F = require('./js/fcstlog.js'), L = require('./scripts/fcst-log.js'), HR = 3600e3, B6 = 6 * HR, s0 = Date.UTC(2026, 11, 20, 0);
   const bl = F.blocks(new Array(30).fill(0.1), s0 - 2 * HR, 4, 'sum');
