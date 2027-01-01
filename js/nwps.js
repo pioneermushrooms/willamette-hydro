@@ -33,7 +33,8 @@
     'mckenzie-vida': 'VIDO3',
     'mckenzie-coburg': null,
     'middle-fork-jasper': 'JASO3',
-    'coast-fork-goshen': 'GOSO3'
+    'coast-fork-goshen': 'GOSO3',
+    'longtom-monroe': null   // no NWS forecast point
   };
 
   var memory = {};

@@ -176,6 +176,24 @@
   }
   // The trend inflow started at this panel's own latest inflow point (eased out over the horizon; js/app.js trendAnchor).
   function tfOn(f, obs) { var l = null; if (obs && obs.t) for (var i = obs.t.length - 1; i >= 0 && !l; i--) if (obs.v[i] != null) l = { t: obs.t[i], v: obs.v[i] }; return f && l && H.trend.trendAnchor ? H.trend.trendAnchor(f.raw || f, l) : f; }
+  // The NWS river forecast (js/nwps.js, NOAA NWPS) from the latest reading to `b`, in the card's unit: { t, v, issued }
+  // joined to the last observed point, or null (no forecast).
+  function riverFc(g, key, obs, b) {
+    var f = g && g.forecast, lp = last(obs);
+    if (!f || !f.t || !lp) return null;
+    var vs = key === 'flow' ? f.flow : f.stage, o = { t: [lp.t], v: [lp.v], issued: f.issued };
+    for (var i = 0; i < f.t.length; i++) { if (f.t[i] <= lp.t || vs[i] == null) continue; o.t.push(f.t[i]); o.v.push(vs[i]); if (f.t[i] > b) break; }
+    return o.t.length > 1 ? o : null;
+  }
+  // "Fcst crest 14,200 cfs Fri 4 PM · action 16,500" (the NWS forecast's 7-day peak; flow where the card shows flow), or ''.
+  var fCr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric' });
+  function crestText(site) {
+    var L = live(), nw = L.nwps && L.nwps[site.e.id] && L.nwps[site.e.id].gauge, pk = nw && H.nwps && H.nwps.forecastPeak ? H.nwps.forecastPeak(nw, Date.now(), 7) : null;
+    if (!pk) return '';
+    var g = L.snap && L.snap.stations ? L.snap.stations[site.e.id] : null, useFlow = g && g.flow && g.flow.t && g.flow.t.length && pk.flow != null;
+    var th = nw.thresholds && nw.thresholds.action, inCfs = useFlow && th && th.flow != null, thv = th ? (inCfs ? th.flow : th.stage) : null;
+    return 'Fcst crest ' + (useFlow ? fmt(pk.flow) + ' cfs' : fmt(pk.stage, 1) + ' ft') + ' ' + fCr.format(new Date(pk.t)) + (thv != null ? ' · action ' + (inCfs ? fmt(thv) : fmt(thv, 1) + ' ft') : '');
+  }
   function seriesFor(site, a, b, now) {
     var L = live(), longR = st.range === '30d' ? longFor(site) : null;
     if (st.range === '30d' && !longR) return { loading: true };
@@ -196,8 +214,9 @@
     var g = L.snap && L.snap.stations ? L.snap.stations[site.e.id] : null, src2 = longR || g || {};
     var flow = slice(src2.flow, a, now), stage = slice(src2.stage, a, now);
     var nw = L.nwps && L.nwps[site.e.id] && L.nwps[site.e.id].gauge, th = nw && nw.thresholds && nw.thresholds.action;
-    return flow ? { main: flow, unit: 'cfs', mainDec: 0, refVal: th && th.flow, refLabel: 'ACTION', sub: stage, subUnit: 'ft' }
-      : { main: stage, unit: 'ft', mainDec: 2, refVal: th && th.stage, refLabel: 'ACTION' };
+    var rf = st.range !== '30d' ? riverFc(nw, flow ? 'flow' : 'stage', flow || stage, b) : null;
+    return flow ? { main: flow, unit: 'cfs', mainDec: 0, refVal: th && th.flow, refLabel: 'ACTION', sub: stage, subUnit: 'ft', rfc: rf }
+      : { main: stage, unit: 'ft', mainDec: 2, refVal: th && th.stage, refLabel: 'ACTION', rfc: rf };
   }
   function valAt(s, t, tol) {
     if (!s || !s.t.length) return null;
@@ -291,7 +310,7 @@
     if (S.loading) svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">loading 30 days…</text>';
     else if (S.main) {
       var wl = !res && st.wiR ? wiLineFor(site, S) : null;
-      var fcv = (S.fc ? S.fc.v : []).concat(wl ? wl.v : []), refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
+      var fcv = (S.fc ? S.fc.v : []).concat(wl ? wl.v : [], S.rfc ? S.rfc.v : []), refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
       var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * D.PH; };   // D: this panel's sizes (the globals change per panel)
       D.y = y; D.inRef = sc.inRef;
@@ -303,6 +322,7 @@
         var band = 'M' + S.fc.t.map(function (t, i) { return x(t).toFixed(1) + ' ' + y(S.fc.hi[i]).toFixed(1); }).join('L') + 'L' + S.fc.t.slice().reverse().map(function (t, i) { var k = S.fc.t.length - 1 - i; return x(t).toFixed(1) + ' ' + y(S.fc.lo[k]).toFixed(1); }).join('L') + 'Z';
         svg += '<path class="cp-fcband" d="' + band + '"/><path class="cp-fc" d="' + pathOf(S.fc, x, y) + '"/>';
       }
+      if (S.rfc) svg += '<path class="cp-rfc" d="' + pathOf(S.rfc, x, y) + '"><title>NWS forecast, issued ' + esc(fHM.format(new Date(S.rfc.issued))) + '</title></path>';
       svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/>' + (wl ? '<path class="cp-wi" d="' + pathOf(wl, x, y) + '"/>' : '') + '</g>';
       if (!sc.inRef && refVals.length) {
         var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
@@ -447,6 +467,8 @@
       var stt = H.trend && H.trend.status ? H.trend.status(SITES[k].e.id) : null, stale = lp && H.freshness ? H.freshness(lp.t) : null;
       if (age) { age.textContent = lp ? ageText(Date.now() - lp.t) : 'no data'; age.className = 'cp-age' + (!lp ? ' none' : stale === 'stale' || stale === 'very-stale' ? ' stale' : ''); }
       if (nm) { nm.className = 'cp-name s-' + (stt ? stt.level : 'pending'); nm.title = nameTip(stt && stt.level, S, lp ? Date.now() - lp.t : null); }
+      var cr = p.querySelector('[data-cp-crest]');
+      if (cr) { var ct = crestText(SITES[k]); cr.hidden = !ct; if (cr.textContent !== ct) cr.textContent = ct; }
     }
   }
 
@@ -555,7 +577,7 @@
         return '<article class="cp-panel" data-cp-panel="' + k + '"><header class="cp-head">' + (tag ? '<span class="cp-tag">' + tag + '</span>' : '') + '<h3 class="cp-name s-pending" data-cp-name><a href="#/overview" data-cp-open="' + esc(s.e.id) + '" title="Open in the trend recorder">' + esc(s.e.name) + '</a></h3><span class="cp-age" data-cp-age></span>' +
           (wiOk ? '<button type="button" class="wi-btn" data-cp-wi="' + k + '" aria-pressed="' + !!on + '" title="What if the release changes: its effect downstream">What if</button>' : '') + calcBtn(s) +
           (s.kind === 'riv' ? '<span class="wi-note mono" data-cp-winote="' + k + '"></span>' : '') + '</header>' + (on ? wiBarHTML(k) : '') +
-          '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' +
+          '<div class="cp-vals mono">' + cellsHTML(k) + '</div>' + (s.kind === 'riv' ? '<div class="cp-crest mono" data-cp-crest="' + k + '" hidden></div>' : '') +
           '<div class="cp-plot" data-cp-plot="' + k + '" tabindex="0" aria-label="' + esc(s.e.name) + ' chart; arrow keys move the time"></div></article>';
   }
   function observe() {

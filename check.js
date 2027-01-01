@@ -35,9 +35,9 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 console.log('config');
 const expectStations = {
   'willamette-eugene': '14158050', 'willamette-harrisburg': '14166000', 'mckenzie-vida': '14162500',
-  'mckenzie-coburg': '14165500', 'middle-fork-jasper': '14152000', 'coast-fork-goshen': '14157500', 'mckenzie-leaburg': '14163150'
+  'mckenzie-coburg': '14165500', 'middle-fork-jasper': '14152000', 'coast-fork-goshen': '14157500', 'mckenzie-leaburg': '14163150', 'longtom-monroe': '14170000'
 };
-check(H.stations.length === 7, '7 USGS stations (incl. McKenzie below Leaburg Dam)');
+check(H.stations.length === 8, '8 USGS stations (incl. McKenzie below Leaburg Dam and Long Tom at Monroe)');
 H.stations.forEach((s) => {
   const p = 'station ' + s.id + ': ';
   check(expectStations[s.id] === s.site, p + 'USGS site id ' + s.site);
@@ -3189,11 +3189,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 {
   const D = require('./js/data.js'), RB = require('./js/basins/rogue.js');
   const W0 = D.basins.willamette;
-  check(D.projects.length === 13 && D.stations.length === 7 && W0.projects === D.projects && W0.stations === D.stations && W0.basinMap === D.basinMap && D.basin() === W0 && D.basin('rogue') === RB &&
+  check(D.projects.length === 13 && D.stations.length === 8 && W0.projects === D.projects && W0.stations === D.stations && W0.basinMap === D.basinMap && D.basin() === W0 && D.basin('rogue') === RB &&
     D.usgsSites().join() === D.usgsSites(W0).join() && D.usgsUrl(7) === D.usgsUrl(7, null, W0) && D.projects.every((p) => p.office === 'NWDP' && /office=NWDP&name=/.test(p.apiUrl)) &&
     D.projects.find((p) => p.code === 'DET').series.inflow.name === 'DET.Flow-In.Ave.1Hour.6Hours.CBT-COMPUTED-REV' && D.projects.find((p) => p.code === 'LOP').series.out.name === 'LOP.Flow-Out.Ave.1Hour.1Hour.CBT-REV' &&
     D.usgsSites().indexOf(RB.stations[0].site) < 0 && D.projects.every((p) => ['LOS', 'APP'].indexOf(p.code) < 0),
-    'basins: the Willamette stays the default and unchanged (13 projects, 7 gauges, its series, USGS sites and map); loading the Rogue adds nothing to it');
+    'basins: the Willamette stays the default and unchanged (13 projects, 8 gauges, its series, USGS sites and map); loading the Rogue adds nothing to it');
   let dup = false; try { D.registerBasin({ id: 'rogue', stations: [], projects: [] }); } catch (e) { dup = true; }
   check(dup && Object.keys(D.basins).join() === 'willamette,rogue', 'basins: a basin id can be registered once');
   const vb = RB.basinMap.viewBox, inMap = (m) => m && m.x >= 0 && m.x <= vb[2] && m.y >= 0 && m.y <= vb[3];
@@ -5303,6 +5303,19 @@ console.log('power bi demo');
     /calcBtn\(s\)/.test(cmp) && /data-cp-calc="' \+ esc\(s\.e\.code\)/.test(cmp) && /H\.assistant\.openCalc\(cb\.getAttribute\('data-cp-calc'\)\)/.test(cmp) && /s\.kind !== 'res'/.test(cmp) &&
     /'<h2>' \+ esc\(e\.name\) \+ calcIcon\(e\) \+ '<\/h2>/.test(app) && /data-calc-open="' \+ esc\(e\.code\)/.test(app) && /H\.assistant\.openCalc\(b\.getAttribute\('data-calc-open'\)\)/.test(app),
     'dock calculator: "= inflow" sets Desired flow to the inflow (6-h mean, else latest) or one allowed step toward it (1,200 → inflow 2,100: 1,400; → 600: 955; no published up limit: the inflow), disabled "No inflow"; the buttons [−] [+] [=in] sit right under the TARGET box, the ramp limits and the period just under the equation (no lower ramp row); a calculator icon on each dam\'s Compare card and by the trend recorder\'s title opens the calculator on that dam (gauges: none)');
+}
+
+// ---- River gauges: Long Tom at Monroe tracked; the NWS forecast on Compare river cards ----
+{
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), D = require('./js/data.js'), NW = require('./js/nwps.js'), TV = fs.readFileSync(path.join(__dirname, 'js', 'views', 'tools.js'), 'utf8');
+  const rf = new Function(cmp.slice(cmp.indexOf('  function last(s) {'), cmp.indexOf('\n', cmp.indexOf('  function last(s) {')) + 1) + cmp.slice(cmp.indexOf('  function riverFc(g, key, obs, b) {'), cmp.indexOf('  // "Fcst crest')) + 'return riverFc;')();
+  const T0 = 1.8e12, HR = 3600e3, g = { forecast: { issued: T0 - HR, t: [T0 - 2 * HR, T0 + 6 * HR, T0 + 12 * HR, T0 + 30 * HR, T0 + 60 * HR], flow: [900, 1100, null, 1500, 1600], stage: [3, 3.2, 3.4, 3.8, 4] } };
+  const obs = { t: [T0 - HR, T0], v: [980, 1000] }, a = rf(g, 'flow', obs, T0 + 24 * HR), st = rf(g, 'stage', { t: [T0], v: [3.1] }, T0 + 24 * HR);
+  const mon = D.stations.find((x) => x.id === 'longtom-monroe');
+  check(a.t.join() === [T0, T0 + 6 * HR, T0 + 30 * HR].join() && a.v.join() === '1000,1100,1500' && a.issued === T0 - HR && st.v.join() === '3.1,3.2,3.4,3.8' && rf(null, 'flow', obs, T0) === null && rf({ forecast: { t: [T0 - HR], flow: [1], stage: [1] } }, 'flow', obs, T0 + HR) === null &&
+    mon && mon.site === '14170000' && mon.short === 'MONROE' && mon.river === 'Long Tom' && 'longtom-monroe' in NW.LIDS && NW.LIDS['longtom-monroe'] === null && D.usgsSites().indexOf('14170000') >= 0 && /\['Long Tom', \['FRN'\], \['MONROE'\]\]/.test(TV) &&
+    /rfc: rf \}/.test(cmp) && /'<path class="cp-rfc" d="'/.test(cmp) && /'Fcst crest ' \+ \(useFlow \? fmt\(pk\.flow\) \+ ' cfs' : fmt\(pk\.stage, 1\) \+ ' ft'\)/.test(cmp) && /' · action '/.test(cmp) && /cr\.hidden = !ct;/.test(cmp) && /data-cp-crest="' \+ k \+ '" hidden/.test(cmp),
+    'river gauges: Long Tom at Monroe (USGS 14170000) tracked (no NWS forecast point); Compare river cards draw the NWS forecast dashed from the latest reading (its unit, not on 30 d) and one line "Fcst crest 1,600 cfs Fri 4 PM · action …" — nothing without a forecast');
 }
 
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----

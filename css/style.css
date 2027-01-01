@@ -3296,3 +3296,7 @@ body.glance-mode .as-dock, body.glance-mode .as-pop { display: none; }
 .as-calc .as-rb .as-auto[data-c="match"] { flex: 1.6 1 0; }
 .as-ramp { padding-top: 0; font-size: 11.5px; }
 .as-per { padding-top: 0; margin-top: -4px; }
+/* Compare river cards: the NWS forecast dashed past the latest reading, and one crest line under the values */
+.cp-rfc { fill: none; stroke: #3ec98a; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: 0.85; }
+.cp-crest { font-size: calc(10.5px * var(--k, 1)); color: #8fd6b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.cp-crest[hidden] { display: none; }

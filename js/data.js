@@ -74,7 +74,12 @@
     { id: 'coast-fork-goshen', site: '14157500', name: 'Coast Fork Willamette near Goshen', short: 'GOSHEN',
       river: 'Coast Fork Willamette', usgsName: 'COAST FORK WILLAMETTE RIVER NEAR GOSHEN, OR',
       params: ['flow', 'stage', 'tempC'], primary: 'flow',
-      map: { x: 208, y: 400, lx: 12, ly: 4, anchor: 'start' } }
+      map: { x: 208, y: 400, lx: 12, ly: 4, anchor: 'start' } },
+    // Below Fern Ridge (its release plus the Long Tom tributaries); routing.js feeds it into Corvallis. No NWPS forecast.
+    { id: 'longtom-monroe', site: '14170000', name: 'Long Tom River at Monroe', short: 'MONROE',
+      river: 'Long Tom', usgsName: 'LONG TOM RIVER AT MONROE, OR',
+      params: ['flow', 'stage', 'tempC'], primary: 'flow',
+      map: { x: 135, y: 215, lx: -10, ly: 4, anchor: 'end' } }
   ];
 
   stations.forEach(function (s) {

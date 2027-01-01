@@ -28,7 +28,7 @@ const EXTRA = [['14191000', 'Willamette at Salem'], ['14174000', 'Willamette at 
 const CATS = ['major', 'moderate', 'minor', 'action'];
 const IN_STALE_H = 3;   // USACE computed inflow older than this: shown as the mass-balance estimate instead
 // Gauges upstream → downstream: Middle / Coast Fork, Eugene, the McKenzie, the mainstem to Albany, the Santiam, Salem.
-const GAUGE_ORDER = ['14152000', '14157500', '14158050', '14162500', '14163150', '14165500', '14166000', '14174000', '14183000', '14189000', '14191000'];
+const GAUGE_ORDER = ['14152000', '14157500', '14158050', '14162500', '14163150', '14165500', '14166000', '14170000', '14174000', '14183000', '14189000', '14191000'];
 // NWS alerts for the widget: every wind product, and every warning (js/hazards.js keeps those naming the basin's areas).
 const NWS_KEEP = /wind|warning/i, SEV = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 }, AREA_RE = /\b(Lane|Linn|Douglas|Marion)\b|Willamette|Cascade|Eugene|Springfield|Oakridge|McKenzie|Cottage Grove|Santiam|Coast Range/i;
 // Active NWS alerts -> [{ event, severity, areas, until, url }], most severe then newest first, ≤ 6. Pure.

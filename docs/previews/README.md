@@ -1296,3 +1296,12 @@ at 600 cfs; Compare; the recorder:
 down is gone; the popup keeps its width. Hills Creek after "−" (desktop, phone):
 
 ![desktop](calc-ramp-near-target.png) ![phone](calc-ramp-near-target-phone.png)
+
+## River gauges: Monroe and forecasts on Compare (claude/ui-river-gauges)
+
+Long Tom at Monroe (USGS 14170000) is a tracked river gauge now (Compare, the recorder, the map's board gauge, Tools,
+glance); it has no NWS forecast point. Compare river cards draw the NWS forecast (NOAA NWPS) dashed from the latest
+reading and add one line "Fcst crest 12,200 cfs Sun 3 PM · action …" — nothing without a forecast (Monroe). The
+recorder already drew the forecast and its 7-day peak. Mock forecasts:
+
+![Compare](river-compare-forecast.png) ![recorder, Harrisburg](river-recorder-forecast.png) ![recorder, Monroe](river-recorder-monroe.png)
