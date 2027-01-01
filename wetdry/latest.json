@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-31T21:28:21.196Z",
+ "generated": "2027-01-01T21:45:02.503Z",
  "wy": 2027,
- "today": "2026-12-31",
+ "today": "2027-01-01",
  "normals": "WY1991–2020",
  "thresholds": {
   "dry": 75,
@@ -14,16 +14,16 @@
   "pct": 72,
   "verdict": "dry",
   "precip": {
-   "in": 20.37,
-   "normalIn": 24.66,
+   "in": 20.77,
+   "normalIn": 24.92,
    "pct": 83,
-   "through": "2026-12-30"
+   "through": "2026-12-31"
   },
   "runoff": {
-   "kaf": 677.6,
-   "normalKaf": 1103.8,
+   "kaf": 692.1,
+   "normalKaf": 1126.5,
    "pct": 61,
-   "through": "2026-12-30",
+   "through": "2026-12-31",
    "gauges": [
     "14151000",
     "14153500",
@@ -38,10 +38,10 @@
    ]
   },
   "swe": {
-   "in": 5.7,
-   "medianIn": 8,
+   "in": 5.8,
+   "medianIn": 8.2,
    "pct": 71,
-   "date": "2026-12-30",
+   "date": "2026-12-31",
    "stations": 11,
    "counted": true
   },
@@ -55,25 +55,25 @@
    "pct": 66,
    "verdict": "dry",
    "precip": {
-    "in": 17.94,
-    "normalIn": 22.71,
-    "pct": 79,
-    "through": "2026-12-30"
+    "in": 18.34,
+    "normalIn": 22.96,
+    "pct": 80,
+    "through": "2026-12-31"
    },
    "runoff": {
-    "kaf": 85.7,
-    "normalKaf": 151.9,
+    "kaf": 86.7,
+    "normalKaf": 154.3,
     "pct": 56,
-    "through": "2026-12-30",
+    "through": "2026-12-31",
     "gauges": [
      "14151000"
     ]
    },
    "swe": {
-    "in": 4.1,
-    "medianIn": 6.7,
-    "pct": 62,
-    "date": "2026-12-30",
+    "in": 4.4,
+    "medianIn": 6.9,
+    "pct": 63,
+    "date": "2026-12-31",
     "stations": 3,
     "counted": true
    },
@@ -86,16 +86,16 @@
    "pct": 73,
    "verdict": "dry",
    "precip": {
-    "in": 17.88,
-    "normalIn": 21.07,
-    "pct": 85,
-    "through": "2026-12-30"
+    "in": 18.35,
+    "normalIn": 21.28,
+    "pct": 86,
+    "through": "2026-12-31"
    },
    "runoff": {
-    "kaf": 132.1,
-    "normalKaf": 219.4,
+    "kaf": 135.1,
+    "normalKaf": 224,
     "pct": 60,
-    "through": "2026-12-30",
+    "through": "2026-12-31",
     "gauges": [
      "14153500",
      "14155500"
@@ -111,26 +111,26 @@
    "pct": 74,
    "verdict": "dry",
    "precip": {
-    "in": 21.92,
-    "normalIn": 26.72,
-    "pct": 82,
-    "through": "2026-12-30"
+    "in": 22.28,
+    "normalIn": 27,
+    "pct": 83,
+    "through": "2026-12-31"
    },
    "runoff": {
-    "kaf": 80.2,
-    "normalKaf": 120.8,
+    "kaf": 81.5,
+    "normalKaf": 123.6,
     "pct": 66,
-    "through": "2026-12-30",
+    "through": "2026-12-31",
     "gauges": [
      "14159200",
      "14161500"
     ]
    },
    "swe": {
-    "in": 8.2,
-    "medianIn": 11.2,
+    "in": 8.3,
+    "medianIn": 11.3,
     "pct": 73,
-    "date": "2026-12-30",
+    "date": "2026-12-31",
     "stations": 4,
     "counted": true
    },
@@ -140,19 +140,19 @@
    "code": "LT",
    "name": "Long Tom",
    "area": 252,
-   "pct": 68,
+   "pct": 70,
    "verdict": "dry",
    "precip": {
-    "in": 16.9,
-    "normalIn": 19.93,
-    "pct": 85,
-    "through": "2026-12-30"
+    "in": 17.21,
+    "normalIn": 20.12,
+    "pct": 86,
+    "through": "2026-12-31"
    },
    "runoff": {
-    "kaf": 20.1,
-    "normalKaf": 39.4,
-    "pct": 51,
-    "through": "2026-12-30",
+    "kaf": 21.8,
+    "normalKaf": 40.9,
+    "pct": 53,
+    "through": "2026-12-31",
     "gauges": [
      "14166500"
     ]
@@ -167,16 +167,16 @@
    "pct": 74,
    "verdict": "dry",
    "precip": {
-    "in": 24.82,
-    "normalIn": 29.1,
-    "pct": 85,
-    "through": "2026-12-30"
+    "in": 25.21,
+    "normalIn": 29.41,
+    "pct": 86,
+    "through": "2026-12-31"
    },
    "runoff": {
-    "kaf": 359.5,
-    "normalKaf": 572.2,
+    "kaf": 366.9,
+    "normalKaf": 583.7,
     "pct": 63,
-    "through": "2026-12-30",
+    "through": "2026-12-31",
     "gauges": [
      "14178000",
      "14179000",
@@ -186,9 +186,9 @@
    },
    "swe": {
     "in": 4.4,
-    "medianIn": 5.9,
+    "medianIn": 6,
     "pct": 73,
-    "date": "2026-12-30",
+    "date": "2026-12-31",
     "stations": 4,
     "counted": true
    },
