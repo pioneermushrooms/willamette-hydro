@@ -37,12 +37,13 @@ function alerts(evs) {
 function main() {
   const R = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'analysis', 'ramp-raw.json.gz'))));
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'alerts', 'year-fixture.json.gz'))));
-  const from = fx.from, n = Math.round((fx.to - fx.from) / STEP), months = Math.round((fx.to - fx.from) / (30.44 * 864e5) * 10) / 10;
-  const REF = require('../js/ref.js'), out = { from: new Date(from).toISOString(), to: new Date(fx.to).toISOString(), months, note: 'Ramp-limit alert backtest (scripts/alerts-ramp-backtest.js): confirmed (USGS) and sustained (2 h) exceedances in the low-flow period (ramps.period, rule curve as the target), once per event.', projects: {} };
+  // the span both inputs cover (the fixture rolls forward each January; the raw file is fixed)
+  const from = Math.max(fx.from, R.from), to = Math.min(fx.to, R.to), n = Math.round((to - from) / STEP), months = Math.round((to - from) / (30.44 * 864e5) * 10) / 10;
+  const REF = require('../js/ref.js'), out = { from: new Date(from).toISOString(), to: new Date(to).toISOString(), months, note: 'Ramp-limit alert backtest (scripts/alerts-ramp-backtest.js): confirmed (USGS) and sustained (2 h) exceedances in the low-flow period (ramps.period, rule curve as the target), once per event.', projects: {} };
   AR.DAMS.forEach((c) => {
     const g = R.usgs[GAGE[c]] || {}, P = fx.projects[c], sc = require('../js/ramps.js').POOL_OF[c] || c, S = fx.projects[sc];
     const D = { from, n, Qc: AR.median3(AR.grid(ms(R.cwms[c], R.from), from, n)), Qu: AR.median3(AR.grid(ms(g.q, R.from), from, n)), Hu: AR.median3(AR.grid(ms(g.h, R.from), from, n)) };
-    let rc = null; try { rc = REF.ruleWindow(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', 'rule', sc + '.json'), 'utf8')).data, from - 864e5, fx.to + 864e5); } catch (e) { rc = null; }
+    let rc = null; try { rc = REF.ruleWindow(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ref', 'rule', sc + '.json'), 'utf8')).data, from - 864e5, to + 864e5); } catch (e) { rc = null; }
     const elev = { t: S.elev.map((_, k) => S.t0 + k * HOUR), v: S.elev };
     const fl = AR.periodFn(c, D, holdHourly(P.in, P.t0, from, n), elev, rc);
     const evs = AR.events(AR.scan(c, D, fl)), sent = alerts(evs), byMonth = {};

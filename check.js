@@ -3960,6 +3960,20 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     wrun(1550.5).msgs.length === 1 && wrun(1552).msgs.length === 0 && pe.period === 'low' && !pe.unsure &&
     AR.periodFn('CGR', { from: now - 2 * HR, n: 9, Qc: new Array(9).fill(1300) }, null, null, null)(now).period === 'high',
     'ramp alert uses ramps.period(): alerts only in the low-flow period (high when the release or 6-h inflow reaches the threshold, or Nov–Apr the pool is > 1 ft over the target); the message and state say the period, "(unsure)" with inputs missing');
+  // Jan–Mar: daylight down-ramps judged on the day rate (0.2), with the preferred 0.1 named; night on 0.1; ≥ 0.02 ft over to alert
+  const falRun = (stepT, dh, q1) => {
+    const nw = stepT + 4 * HR, t = [], q = [], h = [];
+    for (let x = nw - 28 * HR; x <= nw; x += 900e3) { t.push(x); const after = x >= stepT; q.push(after ? q1 : 506); h.push(after ? +(3 - dh).toFixed(2) : 3); }
+    return AR.evaluate({ release: { FAL: { t, v: q } }, rampGauge: { FAL: { q: { t, v: q }, h: { t, v: h } } }, inflow: {}, elev: {}, ruleCurve: {} }, { 'ramp:FAL': { seen: {} } }, nw, (ty, c) => ({ on: c === 'FAL' }), () => 'Fall Creek', () => 'x');
+  };
+  const dayJ = Date.UTC(2027, 0, 1, 19), nightJ = Date.UTC(2027, 0, 2, 10);   // 11:00 and 02:00 PT
+  const fd21 = falRun(dayJ, 0.21, 410), fd25 = falRun(dayJ, 0.25, 400), fn12 = falRun(nightJ, 0.12, 440), fn11 = falRun(nightJ, 0.11, 445);
+  check(fd21.msgs.length === 0 && fd25.msgs.length === 1 && /^Down 0\.25 ft\/hr in daytime \(day limit 0\.2; NMFS prefers 0\.1 Jan–Mar\)\n506 → 400 cfs\n/.test(fd25.msgs[0].message) &&
+    fn12.msgs.length === 1 && /^Down 0\.12 ft\/hr at night \(limit 0\.1\)/.test(fn12.msgs[0].message) && fn11.msgs.length === 0,
+    'ramp alert Jan–Mar: a daytime cut of 0.21 ft/hr (Fall Creek, 1 Jan, 506 → 410) is within the required day rate 0.2 — no alert; 0.25 alerts and names the preferred 0.1; at night 0.12 alerts, 0.11 does not (≥ 0.02 ft over to alert)');
+  // cfs/hr tolerance: over by more than max(10 cfs, 5 % of the limit)
+  const cfsRun = (to) => run(series((x) => (x < now - 4 * HR ? 400 : to)), series((x) => (x < now - 4 * HR ? 400 : to)), seeded);
+  check(cfsRun(610).msgs.length === 0 && cfsRun(611).msgs.length === 1, 'ramp alert cfs/hr tolerance: Cougar up limit 200 — a 210 cfs step passes, 211 alerts (max(10 cfs, 5 %))');
   const msg = AR.message('Dam X', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.25, lim: 0.1, night: 'night', from: 1000, to: 700, t: Date.UTC(2025, 11, 7, 3, 15) } });
   check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM · low-flow period' &&
     AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM · low-flow period',

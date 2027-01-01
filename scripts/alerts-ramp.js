@@ -4,8 +4,9 @@
  * a dam's release changed faster than the published ramp limit (js/ramps.js ruleAt(code, t): WFOP / SEIS tables,
  * day / night, the night rate all day 1 Jan – 31 Mar, the 24-h caps). Method as the ramp audit v2:
  *   - the USACE 15-min release (CWMS, the series the site plots) on a 15-min grid, 3-point median (one-sample spikes go);
- *   - the change over any 60-min window vs the limit: cfs/hr and %/hr limits on the release (× 1.10 + 10 cfs);
- *     ft/hr limits on the USGS gage height below the dam (+ 0.02 ft) with the release moving the same way (≥ 5 %, ≥ 20 cfs);
+ *   - the change over any 60-min window vs the limit: cfs/hr and %/hr limits on the release (over by more than
+ *     max(10 cfs, 5 %)); ft/hr limits on the USGS gage height below the dam (over by 0.02 ft or more); 1 Jan – 31 Mar in
+ *     daylight the required day rate (NMFS prefers the night rate then; the message says so) with the release moving the same way (≥ 5 %, ≥ 20 cfs);
  *     24-h caps on hourly means 24 h apart (gage fall > cap + 0.05 ft, release fall > 55 %, published up-caps);
  *   - confirmed: the USGS gage below the dam (flow or gage height) shows the same exceedance; and sustained: the change
  *     did not come back within 2 h (so an alert arrives 2 h after the ramp, once that is known);
@@ -23,7 +24,7 @@ const F = require('./ntfy-format.js');
 
 const MIN = 60e3, STEP = 15 * MIN, HOUR = 3600e3, W = 4;   // grid steps per hour
 const DAMS = ['HCR', 'DEX', 'FAL', 'COT', 'DOR', 'CGR', 'BLU', 'FRN'];
-const TOL = { frac: 1.10, cfsAbs: 10, ft: 0.02, dayFt: 0.05, dayFrac: 0.55, moveFrac: 0.05, moveCfs: 20, rebound: 0.25, reboundH: 2 };
+const TOL = { cfsFrac: 0.05, cfsAbs: 10, ft: 0.02, dayFt: 0.05, dayFrac: 0.55, moveFrac: 0.05, moveCfs: 20, rebound: 0.25, reboundH: 2 };
 const SPAN_H = 28;      // hours of release fetched: 24-h caps + the 60-min window + the 2-h confirmation
 const STALE_MIN = 45;   // newest release reading older than this: no ramp alerts
 const FRESH_H = 6;      // only events that ended within this many hours (no old news after an outage or on first run)
@@ -61,12 +62,19 @@ function rebounds(X, k, dir) {
   }
   return false;
 }
-// Hourly test at step k on one flow series Q (and, for ft limits, the gage height G). Pure.
+// Hourly test at step k on one flow series Q (and, for ft limits, the gage height G). 1 Jan – 31 Mar in daylight the
+// required day rate is the limit (NMFS prefers the night rate then; pref = that preferred value, for the message).
+// Tolerance: ft/hr exceeded by ≥ 0.02 ft (gage resolution 0.01 ft: 0.11 vs 0.1 is not an alert, 0.12 is); cfs/hr
+// exceeded by more than max(10 cfs, 5 % of the limit). Pure.
+const DAY_REF = Date.UTC(2026, 6, 1, 20);   // a summer noon: ramps.limit's day rate (night is by the clock and 1 Jan – 31 Mar)
 function stepTest(code, Q, G, k, dir, t, period) {
   const q0 = Q[k - W], q1 = Q[k];
   if (q0 == null || q1 == null) return null;
-  const L = RA.limit(code, q0, dir, t, null, period ? { period } : null);
+  const jm = dir === 'down' && RA.isDay(t) && +F.pac(t, { month: 'numeric' }) <= 3;   // Jan–Mar daylight
+  const opt = (o) => Object.assign(period ? { period } : {}, o || {});
+  const L = jm ? RA.limit(code, q0, dir, DAY_REF, null, opt({ at: t })) : RA.limit(code, q0, dir, t, null, opt());
   if (!L || !L.band || L.unrestricted) return null;
+  const Pn = jm ? RA.limit(code, q0, dir, t, null, opt()) : null, pref = Pn && Pn.band && Pn.band[1] !== L.band[1] && Pn.band[2] === L.band[2] ? Pn.band : null;
   const unit = L.band[2], val = L.band[1], dq = q1 - q0;
   if (dir === 'up' ? dq <= 0 : dq >= 0) return { over: false };
   if (unit === 'ft') {
@@ -74,17 +82,16 @@ function stepTest(code, Q, G, k, dir, t, period) {
     const dh = G[k] - G[k - W];
     if (dir === 'up' ? dh <= 0 : dh >= 0) return { over: false, unit, L };
     const moved = Math.abs(dq) >= Math.max(TOL.moveCfs, TOL.moveFrac * q0);
-    const rate = Math.abs(dh), over = rate > val + TOL.ft && moved;
-    return { over, rate, lim: val, unit, L, rebound: over && (rebounds(G, k, dir) || rebounds(Q, k, dir)), q0, q1 };
+    const rate = Math.round(Math.abs(dh) * 100) / 100, over = rate >= val + TOL.ft - 1e-9 && moved;
+    return { over, rate, lim: val, pref: pref ? pref[1] : null, unit, L, rebound: over && (rebounds(G, k, dir) || rebounds(Q, k, dir)), q0, q1 };
   }
-  let lim = unit === 'frac' ? val * q0 : val;
-  if (dir === 'down') lim = Math.min(lim, 0.5 * q0);
-  const rate = Math.abs(dq), over = rate > lim * TOL.frac + TOL.cfsAbs;
-  return { over, rate, lim, unit, L, rebound: over && rebounds(Q, k, dir), q0, q1 };
+  const lv = (b) => { let x = b[2] === 'frac' ? b[1] * q0 : b[1]; if (dir === 'down') x = Math.min(x, 0.5 * q0); return x; };
+  const lim = lv(L.band), rate = Math.abs(dq), over = rate > lim + Math.max(TOL.cfsAbs, TOL.cfsFrac * lim);
+  return { over, rate, lim, pref: pref ? lv(pref) : null, unit, L, rebound: over && rebounds(Q, k, dir), q0, q1 };
 }
 function hourMean(X, k) { let s = 0, m = 0; for (let j = k - W + 1; j <= k; j++) if (j >= 0 && X[j] != null) { s += X[j]; m++; } return m >= 2 ? s / m : null; }
-// After sunset, or 1 Jan – 31 Mar at any hour (the night rate applies all day then). Pure.
-function dayNight(t) { return !RA.isDay(t) ? 'night' : +F.pac(t, { month: 'numeric' }) <= 3 ? 'day (night rate)' : 'day'; }
+// Night (after sunset), day, or day 1 Jan – 31 Mar (judged on the day rate; NMFS prefers the night rate then). Pure.
+function dayNight(t) { return !RA.isDay(t) ? 'night' : +F.pac(t, { month: 'numeric' }) <= 3 ? 'day (Jan–Mar)' : 'day'; }
 
 /*
  * Exceedances at steps kFrom..kTo of one dam. D = { from, n, Qc (USACE release), Qu (USGS flow), Hu (USGS gage height) }:
@@ -105,7 +112,7 @@ function scan(code, D, periodAt, kFrom, kTo) {
       if (!c || !c.over) return;
       const u = stepTest(code, D.Qu, D.Hu, k, dir, t, pp);
       const status = c.rebound ? 'excluded: rebound within 2 h' : !u || (u.missing && c.unit !== 'ft') ? 'unverified: no USGS data' : !u.over ? 'unverified: not in USGS' : u.rebound ? 'excluded: rebound within 2 h' : 'verified';
-      hits.push({ code, k, t, test: 'hourly', dir, unit: c.unit === 'ft' ? 'ft/hr' : c.unit === 'frac' ? 'cfs/hr (%)' : 'cfs/hr', rate: c.rate, lim: c.lim, from: c.q0, to: c.q1, night: dayNight(t), rule: r.cite || '', flood: fl, unsure, status });
+      hits.push({ code, k, t, test: 'hourly', dir, unit: c.unit === 'ft' ? 'ft/hr' : c.unit === 'frac' ? 'cfs/hr (%)' : 'cfs/hr', rate: c.rate, lim: c.lim, pref: c.pref, from: c.q0, to: c.q1, night: dayNight(t), rule: r.cite || '', flood: fl, unsure, status });
     });
     if (k % W !== 0 || k < 24 * W) continue;
     const low = r.low || {}, ca = hourMean(D.Qc, k - 24 * W), cb = hourMean(D.Qc, k), ua = hourMean(D.Qu, k - 24 * W), ub = hourMean(D.Qu, k), ga = hourMean(D.Hu, k - 24 * W), gb = hourMean(D.Hu, k);
@@ -148,10 +155,11 @@ function message(name, e) {
   const span = (a, b) => { const am = F.pac(a, { hour: 'numeric', hour12: true }).slice(-2), bm = F.pac(b, { hour: 'numeric', hour12: true }).slice(-2); return t12(a, am !== bm) + '–' + t12(b, true); };
   const D = w.dir === 'up' ? 'Up' : 'Down';
   let what;
-  if (w.unit === 'ft/hr') what = D + ' ' + f2(w.rate) + ' ft/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' (limit ' + f2(w.lim) + (w.night === 'day (night rate)' ? ', Jan–Mar night rate' : '') + ')';
+  const lim = (v) => (w.pref != null ? '(day limit ' + v(w.lim) + '; NMFS prefers ' + v(w.pref) + ' Jan–Mar)' : '(limit ' + v(w.lim) + ')');
+  if (w.unit === 'ft/hr') what = D + ' ' + f2(w.rate) + ' ft/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' ' + lim(f2);
   else if (w.unit === 'ft/24h') what = D + ' ' + f2(w.rate) + ' ft in 24 h (limit ' + f2(w.lim) + ')';
   else if (w.unit === '%/24h') what = D + ' ' + Math.round(w.rate) + ' % in 24 h (limit ' + Math.round(w.lim) + ' %)';
-  else what = D + ' ' + F.fmt(w.rate) + ' cfs/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' (limit ' + F.fmt(w.lim) + ')';
+  else what = D + ' ' + F.fmt(w.rate) + ' cfs/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' ' + lim(F.fmt);
   const when = w.test === 'daily' ? 'Over the 24 h to ' + F.pac(w.t, { hour: 'numeric', minute: '2-digit', hour12: true }) : span(w.t - HOUR, w.t);
   return { title: F.title(name, 'ramp limit'), message: F.body([what, F.fmt(w.from) + ' → ' + F.fmt(w.to) + ' cfs', when + ' · low-flow period' + (w.unsure ? ' (unsure)' : '')]) };
 }
