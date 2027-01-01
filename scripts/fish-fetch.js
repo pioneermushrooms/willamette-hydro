@@ -281,8 +281,11 @@ function loadWff() {
   fs.readdirSync(DIR).filter((f) => /^wff-\d{4}\.json$/.test(f)).forEach((f) => { const j = readJson(f), sp = {}; Object.keys(j.species).forEach((k) => { sp[k] = j.species[k]; }); files[j.year] = { year: j.year, days: j.species.coho.length, species: sp, last: j.last }; });
   return files;
 }
+// The summary's year: the latest year with a counted day (a new year's file with no count yet does not replace it). Pure.
+function summaryYear(files) { const ys = Object.keys(files).map(Number).filter((y) => files[y].last); return ys.length ? Math.max.apply(null, ys) : null; }
 function writeSummary() {
-  const files = loadWff(), year = Math.max.apply(null, Object.keys(files).map(Number));
+  const files = loadWff(), year = summaryYear(files);
+  if (year == null) throw new Error('summary: no year with counts');
   write('wff-summary.json', Object.assign({ src: 'Columbia Basin Research DART (University of Washington), from ODFW video counts at Willamette Falls; provisional', generated: new Date().toISOString() }, summarize(files, year)));
 }
 
@@ -290,12 +293,16 @@ async function main(argv) {
   const cmd = argv[0];
   if (cmd === 'dart') {
     const t = today(), y = t.getUTCFullYear(), years = argv.length > 1 ? argv.slice(1).map(Number) : (t.getUTCMonth() === 0 ? [y - 1, y] : [y]);
+    let failed = 0;
     for (const year of years) {
-      const d = parseDart(await get(DART + year), year);
+      let d;
+      // one year failing (e.g. on 1 Jan DART has no table for the new year yet) does not stop the others or the summary
+      try { d = parseDart(await get(DART + year), year); } catch (e) { const fresh = year === y && t.getUTCMonth() === 0; console.log(year + ': ' + (fresh ? 'no data yet (' + e.message + ')' : 'failed: ' + e.message)); if (!fresh) failed++; continue; }
       write('wff-' + year + '.json', { src: 'Columbia Basin Research DART (University of Washington), adult daily counts, Willamette Falls (from ODFW); provisional', url: DART + year, fetched: new Date().toISOString(), year, last: d.last, labels: WFF_SPECIES, species: d.species, tempC: d.tempC });
       console.log(year, 'last', d.last, 'spring Chinook', d.species.springChinook.reduce((a, v) => a + (v || 0), 0), 'steelhead', d.species.steelhead.reduce((a, v) => a + (v || 0), 0), 'coho', d.species.coho.reduce((a, v) => a + (v || 0), 0));
     }
     writeSummary();
+    if (failed) throw new Error(failed + ' year(s) failed');
   } else if (cmd === 'summary') writeSummary();
   else if (cmd === 'foster') {
     const links = pdfLinks(await get(ODFW.foster)), sheets = [];
@@ -324,4 +331,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { WFF_SPECIES, FOSTER_SPECIES, FOSTER_LABELS, MONTHS, parseDart, monthTotals, summarize, parseFoster, fosterYear, parseMinto, parseWfAnnual, bboxWords, dayIndex };
+module.exports = { summaryYear, WFF_SPECIES, FOSTER_SPECIES, FOSTER_LABELS, MONTHS, parseDart, monthTotals, summarize, parseFoster, fosterYear, parseMinto, parseWfAnnual, bboxWords, dayIndex };

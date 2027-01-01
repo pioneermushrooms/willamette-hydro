@@ -20,15 +20,23 @@ concurrency:
   group: fcst-history-nwm
   cancel-in-progress: false
 jobs:
-  years:
+  plan:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.y.outputs.years }}
+    steps:
+      - id: y
+        run: echo "years=$(seq 2018 $(date -u +%Y) | jq -sc .)" >> "$GITHUB_OUTPUT"   # 2018 … the current year
+  years:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
-        year: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+        year: ${{ fromJSON(needs.plan.outputs.years) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -67,7 +75,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q h5py fsspec aiohttp requests numpy
-      - run: python3 scripts/fcst-history-nwm.py --year $(date -u +%Y)
+      - name: Build (in January also last year)
+        run: |
+          y=$(date -u +%Y)
+          if [ "$(date -u +%m)" = 01 ]; then python3 scripts/fcst-history-nwm.py --year $((y - 1)); fi
+          python3 scripts/fcst-history-nwm.py --year $y
       - name: Commit (data branch)
         run: |
           bash scripts/commit-data.sh "Forecast history: NWM as issued, current year" data/forecast-archive/history

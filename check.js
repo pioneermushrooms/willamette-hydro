@@ -3299,6 +3299,22 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
 }
 
 // ---- Forecast vs reality log (js/fcstlog.js, scripts/fcst-log.js -> data/fcst-log/) ----
+// ---- History workflows over the new year: years computed, January finishes the year just ended ----
+{
+  const wf = (f) => fs.readFileSync(path.join(__dirname, '.github', 'workflows', f), 'utf8');
+  const bad = ['fcst-history.yml', 'fcst-history-nwm.yml', 'usgs-hourly-history.yml'].filter((f) => { const w = wf(f);
+    return /year: \[\d/.test(w) || !/fromJSON\(needs\.plan\.outputs\.years\)/.test(w) || !/seq 20\d\d \$\(date -u \+%Y\)/.test(w) || !/date -u \+%m\)" = 01/.test(w); });
+  check(!bad.length, 'history workflows (forecast rain, NWM, USGS hourly): no hardcoded year list; the current-year run also finishes last year in January' + (bad.length ? ' — ' + bad.join(', ') : ''));
+}
+
+// ---- Fish counts over the new year (scripts/fish-fetch.js summaryYear; dart per year) ----
+{
+  const FF = require('./scripts/fish-fetch.js'), src = fs.readFileSync(path.join(__dirname, 'scripts', 'fish-fetch.js'), 'utf8');
+  check(FF.summaryYear({ 2025: { last: '2025-12-30' }, 2026: { last: '2026-12-29' }, 2027: { last: null } }) === 2026 && FF.summaryYear({ 2026: { last: '2026-12-29' }, 2027: { last: '2027-01-03' } }) === 2027 &&
+    FF.summaryYear({ 2027: { last: null } }) === null && /try \{ d = parseDart\(/.test(src) && /no data yet/.test(src),
+    'fish counts: the summary stays on the latest year with a counted day (a new year with no count yet does not replace it); one year failing (DART has no table for the new year on 1 Jan) does not stop the others or the summary');
+}
+
 // ---- Forecast log verification across a month / year boundary (scripts/fcst-log.js monthsSpan) ----
 {
   const FL = require('./scripts/fcst-log.js'), src = fs.readFileSync(path.join(__dirname, 'scripts', 'fcst-log.js'), 'utf8');

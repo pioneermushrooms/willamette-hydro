@@ -20,15 +20,23 @@ concurrency:
   group: fcst-history
   cancel-in-progress: false
 jobs:
-  years:
+  plan:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full)
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.y.outputs.years }}
+    steps:
+      - id: y
+        run: echo "years=$(seq 2014 $(date -u +%Y) | jq -sc .)" >> "$GITHUB_OUTPUT"   # 2014 … the current year
+  years:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        year: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+        year: ${{ fromJSON(needs.plan.outputs.years) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -69,7 +77,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q pygrib
-      - run: python3 scripts/fcst-history-rain.py --year $(date -u +%Y)
+      - name: Build (in January also last year)
+        run: |
+          y=$(date -u +%Y)
+          if [ "$(date -u +%m)" = 01 ]; then python3 scripts/fcst-history-rain.py --year $((y - 1)); fi
+          python3 scripts/fcst-history-rain.py --year $y
       - name: Commit (data branch)
         run: |
           bash scripts/commit-data.sh "Forecast history: rain as issued (GEFS), current year" data/forecast-archive/history
