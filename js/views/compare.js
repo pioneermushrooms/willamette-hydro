@@ -507,16 +507,26 @@
   // The 7-day stage forecast as a small line: gray below action, amber from action, red from minor flood; dashed action /
   // flood lines labeled at the right; day ticks.
   function rfSpark(r, now) {
-    var W = 230, Hh = 30, ML = 2, MR = 40, top = 3, bot = Hh - 10, t0 = now, t1 = now + 7 * DAY;
-    // the flood line only once the forecast reaches action (else it would squash the line and crowd the labels)
-    var showMinor = r.minor != null && r.action != null && r.stage >= r.action;
-    var vs = r.ser.v.concat(r.action != null ? [r.action] : [], showMinor ? [r.minor] : []), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
-    if (hi - lo < 1) { hi = lo + 1; } var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    var W = 236, Hh = 30, ML = 2, MR = 48, top = 3, bot = Hh - 10, t0 = now, t1 = now + 7 * DAY;
+    // scaled to this forecast's own range; a threshold line only when it is inside it or within ~20 % above its top,
+    // else just an edge label ("act 12 ↑" = above the chart). Each level is faint gray until the peak reaches 80 % of it.
+    var sMin = Math.min.apply(null, r.ser.v), sMax = Math.max.apply(null, r.ser.v), lo = sMin, hi = sMax;
+    var ths = [[r.action, 'act', r.action != null && r.stage >= 0.8 * r.action ? 'act' : 'dim'], [r.minor, 'fld', r.minor != null && r.stage >= 0.8 * r.minor ? 'flood' : 'dim']].filter(function (q) { return q[0] != null; });
+    ths.forEach(function (q) { q.push(q[0] >= sMin && q[0] <= sMax * 1.2); if (q[3]) hi = Math.max(hi, q[0]); });
+    if (hi - lo < 0.5) { var c0 = (hi + lo) / 2; lo = c0 - 0.25; hi = c0 + 0.25; }
+    var pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
     var x = function (t) { return ML + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - ML - MR); }, y = function (v) { return top + (1 - (v - lo) / (hi - lo)) * (bot - top); };
     var f1 = function (v) { return v.toFixed(1); }, s = '<svg class="cp-rf-sp" viewBox="0 0 ' + W + ' ' + Hh + '" width="' + W + '" height="' + Hh + '" aria-hidden="true">';
     var dayF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }), fP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
     for (var t = Math.ceil(t0 / HOUR) * HOUR; t < t1; t += HOUR) if (+fP.format(t) === 0) s += '<line class="cp-rf-tk" x1="' + f1(x(t)) + '" x2="' + f1(x(t)) + '" y1="' + top + '" y2="' + bot + '"/><text class="cp-rf-dl" x="' + f1(x(t) + 2) + '" y="' + (Hh - 1) + '">' + dayF.format(t).charAt(0) + dayF.format(t).slice(1, 2) + '</text>';
-    [[r.action, 'act', 'act'], [showMinor ? r.minor : null, 'fld', 'flood']].forEach(function (q) { if (q[0] == null) return; s += '<line class="cp-rf-th cp-rf-' + q[2] + '" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f1(y(q[0])) + '" y2="' + f1(y(q[0])) + '"/><text class="cp-rf-tl cp-rf-' + q[2] + '" x="' + (W - MR + 3) + '" y="' + f1(y(q[0]) + 3) + '">' + q[1] + ' ' + fmt(q[0], q[0] % 1 ? 1 : 0) + '</text>'; });
+    var lastY = -99, edge = 0;
+    ths.forEach(function (q) {
+      var lab = q[1] + ' ' + fmt(q[0], q[0] % 1 ? 1 : 0), ly;
+      if (q[3]) { ly = y(q[0]); s += '<line class="cp-rf-th cp-rf-' + q[2] + '" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + f1(ly) + '" y2="' + f1(ly) + '"/>'; ly += 3; }
+      else { lab += q[0] > sMax ? ' ↑' : ' ↓'; ly = q[0] > sMax ? top + 6 + 8 * edge++ : bot - 8 * edge++; }
+      if (Math.abs(ly - lastY) < 8) ly = lastY - 8;
+      s += '<text class="cp-rf-tl cp-rf-' + q[2] + '" x="' + (W - MR + 3) + '" y="' + f1(ly) + '">' + lab + '</text>'; lastY = ly;
+    });
     // the line, split where it crosses a threshold, each piece classed by the band it is in
     var cls = function (v) { return r.minor != null && v >= r.minor ? 'flood' : r.action != null && v >= r.action ? 'act' : ''; }, seg = {}, add = function (c, d) { seg[c] = (seg[c] || '') + d; };
     for (var i = 1; i < r.ser.t.length; i++) {

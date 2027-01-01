@@ -1332,3 +1332,7 @@ only when a gauge reaches action (then remembered as last set). Mock forecasts w
 
 ![open, desktop](river-strip2-open-1100.png) ![open, phone](river-strip2-open-390.png)
 ![collapsed, desktop](river-strip2-closed-1100.png) ![collapsed, phone](river-strip2-closed-390.png)
+
+Tweaks: each sparkline scaled to its own forecast (a normal rise reads as a shape); action / flood dashed lines only
+when inside that range or within ~20 % above its top, else a right-edge label ("act 22 ↑" = above the chart); each
+level faint gray while the peak is below 80 % of it, amber (action) / red (flood) from there.
