@@ -1,29 +1,45 @@
 name: USGS hourly history (control points)
 # Hourly USGS flow and gage height at the 8 control points, one job per year (2014-10 on), for the schedule backtest
-# (scripts/usgs-hourly-history.js -> data/usgs-hourly/cp-<YYYY>.json.gz). Manual only: full = every year, else the
-# current year.
+# (scripts/usgs-hourly-history.js -> data/usgs-hourly/cp-<YYYY>.json.gz). Manual, plus Jan 1: full = every year, else the
+# current year (in January also the year before, so the finished year gets its last hours), or `year` when given.
 on:
+  # Jan 1 after the year's end (08:00Z = midnight Pacific standard time) and once more later: finish last year's file
+  schedule:
+    - cron: '30 8 1 1 *'
+    - cron: '30 14 1 1 *'
   workflow_dispatch:
     inputs:
       full:
         description: 'rebuild every year (else the current year only)'
         type: boolean
         default: false
+      year:
+        description: 'one year only (e.g. 2026); empty = the current year'
+        type: string
+        default: ''
 permissions:
   contents: write
 concurrency:
   group: usgs-hourly-history
   cancel-in-progress: false
 jobs:
-  years:
+  plan:
     if: inputs.full
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.y.outputs.years }}
+    steps:
+      - id: y
+        run: echo "years=$(seq 2014 $(date -u +%Y) | jq -sc .)" >> "$GITHUB_OUTPUT"   # 2014 … the current year
+  years:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        year: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+        year: ${{ fromJSON(needs.plan.outputs.years) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -62,7 +78,13 @@ jobs:
         with: { ref: data, path: data }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node scripts/usgs-hourly-history.js $(date -u +%Y)
+      - name: Build
+        run: |
+          if [ -n "${{ inputs.year }}" ]; then node scripts/usgs-hourly-history.js "${{ inputs.year }}"; exit; fi
+          y=$(date -u +%Y)
+          # January: finish last year too (its file stopped at its last run before Jan 1)
+          if [ "$(date -u +%m)" = 01 ]; then node scripts/usgs-hourly-history.js $((y - 1)); fi
+          node scripts/usgs-hourly-history.js $y
       - name: Commit (data branch)
         run: |
           bash scripts/commit-data.sh "USGS hourly history: control points, current year" data/usgs-hourly
