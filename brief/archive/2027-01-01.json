@@ -1,0 +1,56 @@
+{
+ "generatedAt": "2027-01-01T14:00:31.745Z",
+ "day": "2027-01-01",
+ "title": "Willamette · brief Fri, Jan 1",
+ "text": "Releases: no big changes\nPools\nBCL −8.9 ft vs tgt, +2.2 ft/d\nGPR −28.2 ft vs tgt, +2.5 ft/d\nRain past / next 24h, in\nMF 0.0 / 0.0\nCF 0.0 / 0.0\nMcK 0.0 / 0.0\nLT 0.0 / 0.0\nNS 0.0 / 0.0\nSS 0.0 / 0.0\nCrests ≥ action: none\nSalem 31,500 cfs · min 6,500\nAlbany 20,500 cfs · min 5,000\nAlerts\nGPR pool fcst below tgt",
+ "items": [
+  {
+   "section": "releases",
+   "head": "Releases: no big changes",
+   "lines": []
+  },
+  {
+   "section": "pools",
+   "head": "Pools",
+   "lines": [
+    "BCL −8.9 ft vs tgt, +2.2 ft/d",
+    "GPR −28.2 ft vs tgt, +2.5 ft/d"
+   ]
+  },
+  {
+   "section": "rain",
+   "head": "Rain past / next 24h, in",
+   "lines": [
+    "MF 0.0 / 0.0",
+    "CF 0.0 / 0.0",
+    "McK 0.0 / 0.0",
+    "LT 0.0 / 0.0",
+    "NS 0.0 / 0.0",
+    "SS 0.0 / 0.0"
+   ]
+  },
+  {
+   "section": "crests",
+   "head": "Crests ≥ action: none",
+   "lines": []
+  },
+  {
+   "section": "mainstem",
+   "head": "Salem 31,500 cfs · min 6,500",
+   "lines": []
+  },
+  {
+   "section": "mainstem",
+   "head": "Albany 20,500 cfs · min 5,000",
+   "lines": []
+  },
+  {
+   "section": "alerts",
+   "head": "Alerts",
+   "lines": [
+    "GPR pool fcst below tgt"
+   ]
+  }
+ ],
+ "link": "https://pioneermushrooms.github.io/willamette-hydro/#/compare?s=HCR,LOP,DEX,FAL,COT,DOR,CGR,BLU,FRN,DET,BCL,GPR,FOS&r=3d"
+}

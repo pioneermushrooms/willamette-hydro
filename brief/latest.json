@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-31T14:00:33.687Z",
- "day": "2026-12-31",
- "title": "Willamette · brief Thu, Dec 31",
- "text": "Releases: no big changes\nPools\nBCL −9.0 ft vs tgt, +1.5 ft/d\nGPR −30.5 ft vs tgt, +2.9 ft/d\nRain past / next 24h, in\nMF 0.5 / 0.0 · fcst −0.1\nCF 0.4 / 0.0\nMcK 0.1 / 0.0\nLT 0.4 / 0.1 · fcst −0.2\nNS 0.3 / 0.0\nSS 0.3 / 0.0\nCrests ≥ action: none\nSalem 29,300 cfs · min 6,500\nAlbany 16,900 cfs · min 5,000\nAlerts\nGPR pool fcst below tgt",
+ "generatedAt": "2027-01-01T14:00:31.745Z",
+ "day": "2027-01-01",
+ "title": "Willamette · brief Fri, Jan 1",
+ "text": "Releases: no big changes\nPools\nBCL −8.9 ft vs tgt, +2.2 ft/d\nGPR −28.2 ft vs tgt, +2.5 ft/d\nRain past / next 24h, in\nMF 0.0 / 0.0\nCF 0.0 / 0.0\nMcK 0.0 / 0.0\nLT 0.0 / 0.0\nNS 0.0 / 0.0\nSS 0.0 / 0.0\nCrests ≥ action: none\nSalem 31,500 cfs · min 6,500\nAlbany 20,500 cfs · min 5,000\nAlerts\nGPR pool fcst below tgt",
  "items": [
   {
    "section": "releases",
@@ -13,20 +13,20 @@
    "section": "pools",
    "head": "Pools",
    "lines": [
-    "BCL −9.0 ft vs tgt, +1.5 ft/d",
-    "GPR −30.5 ft vs tgt, +2.9 ft/d"
+    "BCL −8.9 ft vs tgt, +2.2 ft/d",
+    "GPR −28.2 ft vs tgt, +2.5 ft/d"
    ]
   },
   {
    "section": "rain",
    "head": "Rain past / next 24h, in",
    "lines": [
-    "MF 0.5 / 0.0 · fcst −0.1",
-    "CF 0.4 / 0.0",
-    "McK 0.1 / 0.0",
-    "LT 0.4 / 0.1 · fcst −0.2",
-    "NS 0.3 / 0.0",
-    "SS 0.3 / 0.0"
+    "MF 0.0 / 0.0",
+    "CF 0.0 / 0.0",
+    "McK 0.0 / 0.0",
+    "LT 0.0 / 0.0",
+    "NS 0.0 / 0.0",
+    "SS 0.0 / 0.0"
    ]
   },
   {
@@ -36,12 +36,12 @@
   },
   {
    "section": "mainstem",
-   "head": "Salem 29,300 cfs · min 6,500",
+   "head": "Salem 31,500 cfs · min 6,500",
    "lines": []
   },
   {
    "section": "mainstem",
-   "head": "Albany 16,900 cfs · min 5,000",
+   "head": "Albany 20,500 cfs · min 5,000",
    "lines": []
   },
   {
