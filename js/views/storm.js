@@ -12,14 +12,15 @@
   var H = root.HYDRO = root.HYDRO || {};
   var MIN = 60e3;
   // every: the source's update cadence, minutes (also how often the tile reloads). alt: other frames of the same chart.
+  // big: what opens full size when it differs from the tile (the 7 MB satellite loop: the tile shows the 200 KB still).
   var TILES = [
     { key: 'pac', title: 'Pacific surface analysis', by: 'NOAA OPC', every: 360, note: 'every 6 h',
-      src: 'https://ocean.weather.gov/P_sfc_full_ocean_color.png', page: 'https://ocean.weather.gov/Pac_tab.php' },
+      src: 'https://ocean.weather.gov/shtml/P_full_00hrsfc.gif', page: 'https://ocean.weather.gov/Pac_tab.php' },
     { key: 'wpc', title: 'Surface fronts and pressure', by: 'NOAA WPC', every: 180, note: 'every 3 h',
       src: 'https://www.wpc.ncep.noaa.gov/sfc/namussfcwbg.gif', page: 'https://www.wpc.ncep.noaa.gov/#page=sfc',
-      alt: [['now', 'https://www.wpc.ncep.noaa.gov/sfc/namussfcwbg.gif'], ['+24 h', 'https://www.wpc.ncep.noaa.gov/basicwx/92fwbg.gif'], ['+48 h', 'https://www.wpc.ncep.noaa.gov/basicwx/94fwbg.gif']] },
-    { key: 'sat', title: 'GOES West satellite loop', by: 'NOAA NESDIS', every: 10, note: 'every 5–10 min',
-      src: 'https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/pnw/GEOCOLOR/GOES18-PNW-GEOCOLOR-600x600.gif', page: 'https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G18&sector=pnw' },
+      alt: [['now', 'https://www.wpc.ncep.noaa.gov/sfc/namussfcwbg.gif'], ['+24 h', 'https://www.wpc.ncep.noaa.gov/basicwx/92fndfd.gif'], ['+48 h', 'https://www.wpc.ncep.noaa.gov/basicwx/94fndfd.gif']] },
+    { key: 'sat', title: 'GOES West satellite', by: 'NOAA NESDIS', every: 10, note: 'every 5–10 min · tap for the loop',
+      src: 'https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/pnw/GEOCOLOR/600x600.jpg', big: 'https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/pnw/GEOCOLOR/GOES18-PNW-GEOCOLOR-600x600.gif', page: 'https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G18&sector=pnw' },
     { key: 'rad', title: 'Radar loop', by: 'NWS', every: 10, note: 'every ~10 min',
       src: 'https://radar.weather.gov/ridge/standard/PACNORTHWEST_loop.gif', page: 'https://radar.weather.gov/region/pacnorthwest/standard' }
   ];
@@ -68,7 +69,7 @@
     var t = tile(k), box = st.el.querySelector('[data-sk-box]');
     if (!t || !box) return;
     box.innerHTML = '<div class="sk-box-in"><div class="sk-box-hd"><b>' + esc(t.title) + '</b> · ' + esc(t.by) + ' <a href="' + esc(t.page) + '" target="_blank" rel="noopener">source ↗</a><button type="button" class="sk-x" data-sk-close aria-label="Close">×</button></div>' +
-      '<img alt="' + esc(t.title) + '" referrerpolicy="no-referrer" src="' + esc(bust(srcOf(t), t.every, Date.now())) + '"></div>';
+      '<img alt="' + esc(t.title) + '" referrerpolicy="no-referrer" src="' + esc(bust(t.big || srcOf(t), t.every, Date.now())) + '"></div>';
     box.hidden = false;
   }
   function close() { var box = st.el && st.el.querySelector('[data-sk-box]'); if (box) { box.hidden = true; box.innerHTML = ''; } }

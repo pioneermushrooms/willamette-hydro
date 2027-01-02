@@ -3991,11 +3991,12 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     'weather: the basin table has the board\'s "24 h → next" rain (same numbers, impact tiers and jump marks, one shared helper in js/weather.js)');
   const hosts = SK.TILES.map((x) => new URL(x.src).hostname);
   check(SK.TILES.map((x) => x.key).join() === 'pac,wpc,sat,rad' && SK.TILES.every((x) => /^https:\/\//.test(x.src) && /^https:\/\//.test(x.page) && x.every > 0 && x.note) &&
-    hosts.every((h) => /(^|\.)(noaa\.gov|weather\.gov)$/.test(h)) && SK.TILES[1].alt.length === 3 && SK.TILES[1].alt[0][1] === SK.TILES[1].src &&
+    hosts.every((h) => /(^|\.)(noaa\.gov|weather\.gov)$/.test(h)) && SK.TILES[1].alt.length === 3 && SK.TILES[1].alt[0][1] === SK.TILES[1].src && SK.TILES[0].src === 'https://ocean.weather.gov/shtml/P_full_00hrsfc.gif' && SK.TILES[1].alt[1][1] === 'https://www.wpc.ncep.noaa.gov/basicwx/92fndfd.gif' && SK.TILES[1].alt[2][1] === 'https://www.wpc.ncep.noaa.gov/basicwx/94fndfd.gif' &&
+    /\/GEOCOLOR\/600x600\.jpg$/.test(SK.TILES[2].src) && /GOES18-PNW-GEOCOLOR-600x600\.gif$/.test(SK.TILES[2].big) && SK.TILES.filter((x) => x.big).length === 1 && /bust\(t\.big \|\| srcOf\(t\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) &&
     SK._bust('https://x/a.gif', 10, 0) === 'https://x/a.gif?t=0' && SK._bust('https://x/a.gif', 10, 9 * 60e3) === SK._bust('https://x/a.gif', 10, 0) && SK._bust('https://x/a.gif', 10, 10 * 60e3) !== SK._bust('https://x/a.gif', 10, 0) &&
     idx.indexOf('js/views/storm.js') > idx.indexOf('js/views/forecasts.js') && idx.indexOf('js/views/storm.js') < idx.indexOf('js/router.js') &&
     /referrerpolicy="no-referrer"/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /image did not load/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /\.sk-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/.test(css),
-    'storm tracker: four official NOAA / NWS images (OPC Pacific surface analysis, WPC fronts now / +24 h / +48 h, GOES West PNW loop, NWS radar loop); reloaded on each source\'s cadence, click for full size, a failed image links the source');
+    'storm tracker: four official NOAA / NWS images (OPC Pacific surface analysis, WPC fronts now / +24 h / +48 h, GOES West PNW still in the tile, its 7 MB loop only when opened, NWS radar loop; the final URLs, no redirects); reloaded on each source\'s cadence, click for full size, a failed image links the source');
 }
 
 // ---- Ramp-limit alert (scripts/alerts-ramp.js; alerts.js; alerts-config.js; setup page; scripts/alerts-ramp-backtest.js) ----
