@@ -5,7 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
-- Compare: tight flow axis (no forced 0) and one right edge (longest pool / NWS forecast) — claude/ui-compare-scale (preview).
+- Compare: flow axis from observed flow (forecasts clipped with ↑/↓ labels), taller flow chart, one right edge — claude/ui-compare-scale (preview; owner OK to merge if in / out clear).
 - Weather on one page (Outlook, Storm watch with pressure + QPF, Forecast vs reality folded); USACE outage list per dam + markers — claude/ui-weather-one (preview). QPF image names to be confirmed.
 - Weather + Forecasts merged (Outlook · Storm tracker · Forecast vs reality), Overview card extras synced, page menu six tabs + More / phone ☰ — claude/ui-weather-merge (preview). Storm-tracker image URLs not yet confirmed live from a cloud session.
 - Compare / trend recorder: window reaches the end of the NWS / pool forecast (≤ 16 d), daily ticks, crest marker — claude/ui-fc-window (preview).

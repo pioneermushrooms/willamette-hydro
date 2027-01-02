@@ -273,10 +273,11 @@
     return { lo: lo - pad, hi: hi + pad, inRef: inRef };
   }
 
-  // Flow axis (dam inflow / outflow panel, river flow charts): tight to the flow drawn in this card (the past window and
-  // the forecast lines), 9 % padding, at least max(100 cfs, 10 % of the mean) tall; never forced to 0, and nothing else
-  // (pool, rain, thresholds, the trend band) widens it. -> { lo, hi }
-  var FLOW_PAD = 0.09;
+  // Flow axis (dam inflow / outflow panel, river flow charts): tight to the OBSERVED flow in the chosen past window (and a
+  // dam's short trend line), 10 % padding, at least max(100 cfs, 10 % of the mean) tall; never forced to 0. Forecasts
+  // (NWRFC inflow, the NWS river forecast), pool, rain, thresholds and the trend band do not widen it: a forecast that
+  // leaves the range is clipped at the edge with "↑ 5,800" / "↓ 900" where it leaves (clipMarks). -> { lo, hi }
+  var FLOW_PAD = 0.10;
   // A river's flow chart: the flow range; the action / flood line only when it falls inside (else the edge label says where).
   function flowSc(vals, refVals) {
     var r = flowRange(vals), inRef = refVals.length > 0 && refVals.every(function (q) { return q >= r.lo && q <= r.hi; });
@@ -292,15 +293,37 @@
     return { lo: lo - pad, hi: hi + pad };
   }
 
+  // Where a series leaves [lo, hi]: { up: { t, v: its max } | null, dn: { t, v: its min } | null } (t = first time out).
+  function outOfRange(s, lo, hi) {
+    var o = { up: null, dn: null };
+    if (!s || !s.t) return o;
+    s.t.forEach(function (t, i) {
+      var v = s.v[i];
+      if (v == null) return;
+      if (v > hi) { if (!o.up) o.up = { t: t, v: v }; else if (v > o.up.v) o.up.v = v; }
+      if (v < lo) { if (!o.dn) o.dn = { t: t, v: v }; else if (v < o.dn.v) o.dn.v = v; }
+    });
+    return o;
+  }
+  // The clip labels for a forecast: "↑ 5,800" at the top edge, "↓ 900" at the bottom, where it leaves the range.
+  function clipMarks(s, lo, hi, x, y0, h, cls) {
+    var o = outOfRange(s, lo, hi), out = '';
+    if (o.up) out += '<text class="cp-clip ' + cls + '" x="' + (x(o.up.t) + 3 * K).toFixed(1) + '" y="' + (y0 + 9 * K).toFixed(1) + '">↑ ' + fmt(o.up.v) + '</text>';
+    if (o.dn) out += '<text class="cp-clip ' + cls + '" x="' + (x(o.dn.t) + 3 * K).toFixed(1) + '" y="' + (y0 + h - 3 * K).toFixed(1) + '">↓ ' + fmt(o.dn.v) + '</text>';
+    return out;
+  }
+
   // ---- Drawing --------------------------------------------------------------------------------------------
   // Chart sizes at scale 1 (set per panel by dims()).
   var ML = 44, MR = 46, PH = 96, G = 8, FH = 38, RH = 24, XH = 14, K = 1;
   // Fit mode: the plot's height comes from the panel; the pool chart takes most of the extra, the strips a little.
   function dims(el, W, res) {
-    var k = st.lay ? sizeK(W, st.lay.ph) : 1, d = { k: k, ML: Math.round(44 * k), MR: Math.round(46 * k), XH: Math.round(14 * k), FH: 38, RH: 24, PH: 96 };
+    // a dam's flow chart takes ~40 % of the plot (in / out readable), the pool the upper part; a river's stage strip stays thin
+    var ph0 = res ? 80 : 96, fh0 = res ? 64 : 38, fk = res ? 0.38 : 0.12;
+    var k = st.lay ? sizeK(W, st.lay.ph) : 1, d = { k: k, ML: Math.round(44 * k), MR: Math.round(46 * k), XH: Math.round(14 * k), FH: fh0, RH: 24, PH: ph0 };
     if (!st.lay) return d;
-    var avail = Math.max(120, el.clientHeight || 0) - 4 - d.XH - 2 * G, base = (96 + 38 + (res ? 24 : 0)) * k, extra = Math.max(0, avail - base);
-    d.FH = Math.round(38 * k + 0.12 * extra); d.RH = res ? Math.round(24 * k + 0.05 * extra) : 0;
+    var avail = Math.max(120, el.clientHeight || 0) - 4 - d.XH - 2 * G, base = (ph0 + fh0 + (res ? 24 : 0)) * k, extra = Math.max(0, avail - base);
+    d.FH = Math.round(fh0 * k + fk * extra); d.RH = res ? Math.round(24 * k + 0.05 * extra) : 0;
     d.PH = Math.max(60, Math.round(avail - d.FH - d.RH - (res ? 0 : -G)));
     return d;
   }
@@ -338,7 +361,8 @@
     else if (S.main) {
       var wl = !res && st.wiR ? wiLineFor(site, S) : null;
       var fcv = (S.fc ? S.fc.v : []).concat(wl ? wl.v : [], S.rfc ? S.rfc.v : []), refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
-      var sc = !res && S.unit === 'cfs' ? flowSc(S.main.v.concat(fcv), refVals) : scale(S.main.v.concat(fcv), refVals, res ? 1 : 0.5, res && st.scale === 'same' ? g.span : 0);
+      // a river's flow: the observed flow alone sets the range; its forecast is clipped with a label (clipMarks)
+      var rivQ = !res && S.unit === 'cfs', sc = rivQ ? flowSc(S.main.v, refVals) : scale(S.main.v.concat(fcv), refVals, res ? 1 : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * D.PH; };   // D: this panel's sizes (the globals change per panel)
       D.y = y; D.inRef = sc.inRef;
       svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8 * K) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
@@ -355,6 +379,7 @@
         if (S.rfc.v[pk] > S.rfc.v[0]) svg += '<circle class="cp-rfc-pk" cx="' + x(S.rfc.t[pk]).toFixed(1) + '" cy="' + y(S.rfc.v[pk]).toFixed(1) + '" r="' + (2.6 * K).toFixed(1) + '"><title>Forecast crest ' + fmt(S.rfc.v[pk], S.mainDec) + ' ' + S.unit + ', ' + esc(fCr.format(new Date(S.rfc.t[pk]))) + '</title></circle>';
       }
       svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/>' + (wl ? '<path class="cp-wi" d="' + pathOf(wl, x, y) + '"/>' : '') + '</g>';
+      if (rivQ) svg += clipMarks(S.rfc, sc.lo, sc.hi, x, top, D.PH, 'cp-clip-rfc') + clipMarks(wl, sc.lo, sc.hi, x, top, D.PH, 'cp-clip-wi');
       if (!sc.inRef && refVals.length) {
         var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
         svg += '<text class="cp-edge" x="' + (W - MR - 2) + '" y="' + (up ? top + 9 * K : top + PH - 3) + '" text-anchor="end">' + rl + ' ' + fmt(rv, res ? 1 : S.mainDec) + ' ' + S.unit + ' ' + (up ? '↑' : '↓') + '</text>';
@@ -364,7 +389,7 @@
     } else svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">no data</text>';
     // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
-      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsFc ? S.flowsFc.v : [], S.flowsTf ? S.flowsTf.v : []) : S.sub.v;
+      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsTf ? S.flowsTf.v : []) : S.sub.v;
       var mr = res ? flowRange(mv) : null, mlo = res ? mr.lo : Math.min.apply(null, mv), mhi = res ? mr.hi : Math.max.apply(null, mv);
       if (!res) { if (mhi - mlo < 0.2) mhi = mlo + 0.2; mhi += (mhi - mlo) * 0.1; }
       // clamped to the panel: the trend band (not part of the range) and any stray value stay inside it
@@ -387,7 +412,7 @@
         if (S.flowsFc) {
           var f7 = S.flowsFc.v.slice(1), m7 = f7.reduce(function (s0, q) { return s0 + q; }, 0) / Math.max(1, f7.length), nf = S.flowsFc.t.length - 1, fj = x(S.flowsFc.t[nf]), fy = my(S.flowsFc.v[nf]);
           svg += '<g class="cp-fcg"><title>NWRFC inflow forecast, issued ' + fHM.format(new Date(S.flowsFc.issued)) + ' · mean ' + fmt(m7) + ' cfs</title><path class="cp-fcin" d="' + pathOf(S.flowsFc, x, my) + '"/>' +
-            '<text class="cp-fcl" x="' + (fj - 2 * K).toFixed(1) + '" y="' + (fy - 5 * K).toFixed(1) + '" text-anchor="end">NWRFC</text></g>';
+            '<text class="cp-fcl" x="' + (fj - 2 * K).toFixed(1) + '" y="' + Math.max(my0 + 8 * K, fy - 5 * K).toFixed(1) + '" text-anchor="end">NWRFC</text>' + clipMarks(S.flowsFc, mlo, mhi, x, my0, D.FH, 'cp-clip-fc') + '</g>';
         }
         // the trend inflow (js/trendfc.js, via the trend card): short dashes and its band, to the dam's tested horizon
         if (S.flowsTf && S.flowsTf.t.length > 1) {
@@ -993,5 +1018,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _fcEnd: fcEnd, _flowRange: flowRange, _flowSc: flowSc, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _fcEnd: fcEnd, _flowRange: flowRange, _flowSc: flowSc, _outOfRange: outOfRange, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);

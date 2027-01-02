@@ -5508,16 +5508,20 @@ console.log('power bi demo');
 // ---- Compare: a tight flow axis; one right edge for every card, the longest forecast among them (≤ 16 d) ----
 {
   const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 2, 18);
-  const C = new Function(cmp.slice(cmp.indexOf('  var FLOW_PAD = 0.09;'), cmp.indexOf('  // ---- Drawing ----')) + 'return { _flowRange: flowRange, _flowSc: flowSc };')();
+  const C = new Function(cmp.slice(cmp.indexOf('  var FLOW_PAD = 0.10;'), cmp.indexOf('  // ---- Drawing ----')) + 'return { _flowRange: flowRange, _flowSc: flowSc, _outOfRange: outOfRange };')();
   const r1 = C._flowRange([3180, 3200, 3215, 3190]), r2 = C._flowRange([800, 2400]), r3 = C._flowRange([40, 45, null, NaN]), r4 = C._flowRange([]);
   const sp1 = 0.1 * (3180 + 3200 + 3215 + 3190) / 4;
   const f1 = C._flowSc([7000, 7900], [16500]), f2 = C._flowSc([15000, 17000], [16500]);
-  check(Math.abs((r1.hi - r1.lo) - sp1 * 1.18) < 1e-6 && Math.abs((r1.lo + r1.hi) / 2 - 3197.5) < 1e-9 && r1.lo > 2800 &&
-    Math.abs(r2.lo - (800 - 1600 * 0.09)) < 1e-9 && Math.abs(r2.hi - (2400 + 1600 * 0.09)) < 1e-9 && Math.abs((r3.hi - r3.lo) - 118) < 1e-9 && r4.lo === 0 && r4.hi === 100 &&
+  check(Math.abs((r1.hi - r1.lo) - sp1 * 1.2) < 1e-6 && Math.abs((r1.lo + r1.hi) / 2 - 3197.5) < 1e-9 && r1.lo > 2800 &&
+    Math.abs(r2.lo - (800 - 1600 * 0.1)) < 1e-9 && Math.abs(r2.hi - (2400 + 1600 * 0.1)) < 1e-9 && Math.abs((r3.hi - r3.lo) - 120) < 1e-9 && r4.lo === 0 && r4.hi === 100 &&
     !f1.inRef && f1.hi < 16500 && f2.inRef &&
-    !/Math\.min\(0, Math\.min\.apply\(null, mv\)\)/.test(cmp) && /S\.flowsFc \? S\.flowsFc\.v : \[\], S\.flowsTf \? S\.flowsTf\.v : \[\]\) : S\.sub\.v;/.test(cmp) && /var sc = !res && S\.unit === 'cfs' \? flowSc\(/.test(cmp) &&
+    !/Math\.min\(0, Math\.min\.apply\(null, mv\)\)/.test(cmp) && /\[\]\.concat\(S\.flowsIn \? S\.flowsIn\.v : \[\], S\.flowsOut \? S\.flowsOut\.v : \[\], S\.flowsTf \? S\.flowsTf\.v : \[\]\) : S\.sub\.v;/.test(cmp) &&
+    (() => { const o = C._outOfRange({ t: [1, 2, 3, 4], v: [1000, 6000, 5800, 700] }, 900, 1500); return o.up.t === 2 && o.up.v === 6000 && o.dn.t === 4 && o.dn.v === 700; })() &&
+    C._outOfRange({ t: [1], v: [1000] }, 900, 1500).up === null && /clipMarks\(S\.flowsFc, mlo, mhi, x, my0, D\.FH, 'cp-clip-fc'\)/.test(cmp) &&
+    /rivQ \? flowSc\(S\.main\.v, refVals\)/.test(cmp) && /clipMarks\(S\.rfc, sc\.lo, sc\.hi, x, top, D\.PH, 'cp-clip-rfc'\)/.test(cmp) &&
+    /var ph0 = res \? 80 : 96, fh0 = res \? 64 : 38, fk = res \? 0\.38 : 0\.12;/.test(cmp) && /var rivQ = !res && S\.unit === 'cfs', sc = rivQ \? flowSc\(/.test(cmp) &&
     /Math\.max\(0, Math\.min\(1, 1 - \(v - mlo\) \/ \(mhi - mlo\)\)\) \* D\.FH/.test(cmp),
-    'compare: the flow axis is tight to the flow drawn in the card (past window, NWRFC and trend lines; not the trend band, pool, rain or thresholds), 9 % padding, at least max(100 cfs, 10 % of the mean), never forced to 0 — in ≈ out at Dexter is visible; a river\'s action line joins only when it falls inside');
+    'compare: the flow axis is tight to the OBSERVED flow in the past window (and a dam\'s trend line), 10 % padding, at least max(100 cfs, 10 % of the mean), never forced to 0; the NWRFC inflow / NWS river forecast is clipped at the edge with "↑ 5,800" / "↓ 900" where it leaves; a river\'s action line joins only when it falls inside; a dam\'s flow chart takes ~40 % of the plot');
   const src = cmp.slice(cmp.indexOf('  var FC_FAR = 16 * DAY;'), cmp.indexOf('  function compute() {'));
   const mk = (st0, pfEnd) => new Function('DAY', 'st', 'SITES', 'live', 'H', src + 'return fcEnd;')(DAYX, st0,
     { DEX: { kind: 'res', e: { id: 'dex', code: 'DEX' } }, FOS: { kind: 'res', e: { id: 'fos', code: 'FOS' } } }, () => ({}), { trend: { poolForecast: () => ({ t: [now, now + pfEnd * DAYX] }) } });

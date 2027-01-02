@@ -3482,3 +3482,7 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
 .pr-now { stroke: var(--amber); stroke-dasharray: 2 3; opacity: 0.7; }
 .pr-nowt { fill: var(--amber); }
 .pr-lab { fill: var(--amber); font: 600 11px var(--sans); }
+/* Compare: a forecast clipped at the flow range's edge, labelled with where it goes ("↑ 5,800") */
+.cp-clip { font: 600 9.5px var(--mono); fill: var(--text-2); }
+.cp-clip-fc { fill: #e07a45; }
+.cp-clip-rfc { fill: #3ec98a; }
