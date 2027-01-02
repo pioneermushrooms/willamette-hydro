@@ -5505,6 +5505,29 @@ console.log('power bi demo');
     'scorecard: opens on the latest complete year (its summary covers every day to 31 Dec, leap years 366), else the year before the last — not blindly the second-to-last (2027 with no scored day yet opens 2026, not 2025)');
 }
 
+// ---- Compare: a tight flow axis; one right edge for every card, the longest forecast among them (≤ 16 d) ----
+{
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 2, 18);
+  const C = new Function(cmp.slice(cmp.indexOf('  var FLOW_PAD = 0.09;'), cmp.indexOf('  // ---- Drawing ----')) + 'return { _flowRange: flowRange, _flowSc: flowSc };')();
+  const r1 = C._flowRange([3180, 3200, 3215, 3190]), r2 = C._flowRange([800, 2400]), r3 = C._flowRange([40, 45, null, NaN]), r4 = C._flowRange([]);
+  const sp1 = 0.1 * (3180 + 3200 + 3215 + 3190) / 4;
+  const f1 = C._flowSc([7000, 7900], [16500]), f2 = C._flowSc([15000, 17000], [16500]);
+  check(Math.abs((r1.hi - r1.lo) - sp1 * 1.18) < 1e-6 && Math.abs((r1.lo + r1.hi) / 2 - 3197.5) < 1e-9 && r1.lo > 2800 &&
+    Math.abs(r2.lo - (800 - 1600 * 0.09)) < 1e-9 && Math.abs(r2.hi - (2400 + 1600 * 0.09)) < 1e-9 && Math.abs((r3.hi - r3.lo) - 118) < 1e-9 && r4.lo === 0 && r4.hi === 100 &&
+    !f1.inRef && f1.hi < 16500 && f2.inRef &&
+    !/Math\.min\(0, Math\.min\.apply\(null, mv\)\)/.test(cmp) && /S\.flowsFc \? S\.flowsFc\.v : \[\], S\.flowsTf \? S\.flowsTf\.v : \[\]\) : S\.sub\.v;/.test(cmp) && /var sc = !res && S\.unit === 'cfs' \? flowSc\(/.test(cmp) &&
+    /Math\.max\(0, Math\.min\(1, 1 - \(v - mlo\) \/ \(mhi - mlo\)\)\) \* D\.FH/.test(cmp),
+    'compare: the flow axis is tight to the flow drawn in the card (past window, NWRFC and trend lines; not the trend band, pool, rain or thresholds), 9 % padding, at least max(100 cfs, 10 % of the mean), never forced to 0 — in ≈ out at Dexter is visible; a river\'s action line joins only when it falls inside');
+  const src = cmp.slice(cmp.indexOf('  var FC_FAR = 16 * DAY;'), cmp.indexOf('  function compute() {'));
+  const mk = (st0, pfEnd) => new Function('DAY', 'st', 'SITES', 'live', 'H', src + 'return fcEnd;')(DAYX, st0,
+    { DEX: { kind: 'res', e: { id: 'dex', code: 'DEX' } }, FOS: { kind: 'res', e: { id: 'fos', code: 'FOS' } } }, () => ({}), { trend: { poolForecast: () => ({ t: [now, now + pfEnd * DAYX] }) } });
+  const ifc = { projects: { DEX: { t: [now, now + 10 * DAYX] }, FOS: { t: [now, now + 20 * DAYX] } } };
+  check(mk({ range: '7d', sites: ['DEX'], fcIn: true, ifc: ifc }, 3)(now) === now + 3 * DAYX && mk({ range: '7d', sites: ['DEX', 'FOS'], fcIn: true, ifc: ifc }, 3)(now) === now + 3 * DAYX &&
+    mk({ range: '30d', sites: ['DEX'], fcIn: true, ifc: ifc }, 3)(now) === null && mk({ range: '3d', sites: ['DEX'], fcIn: true, ifc: { projects: {} } }, 18)(now) === now + 16 * DAYX &&
+    /st\.win\[0\], st\.win\[1\]/.test(cmp) && /a = st\.win\[0\], b = st\.win\[1\];/.test(cmp),
+    'compare: one right edge for all cards (st.win) — the longest pool or NWS river forecast among them, capped at 16 d; the ~9-day NWRFC inflow forecast does not stretch it (its line stops at the edge); not on 30 d for dams');
+}
+
 // ---- Compare / recorder: the chart reaches the end of the forecasts on every range ----
 {
   const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 2, 18);

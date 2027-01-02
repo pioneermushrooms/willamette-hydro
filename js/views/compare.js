@@ -273,6 +273,25 @@
     return { lo: lo - pad, hi: hi + pad, inRef: inRef };
   }
 
+  // Flow axis (dam inflow / outflow panel, river flow charts): tight to the flow drawn in this card (the past window and
+  // the forecast lines), 9 % padding, at least max(100 cfs, 10 % of the mean) tall; never forced to 0, and nothing else
+  // (pool, rain, thresholds, the trend band) widens it. -> { lo, hi }
+  var FLOW_PAD = 0.09;
+  // A river's flow chart: the flow range; the action / flood line only when it falls inside (else the edge label says where).
+  function flowSc(vals, refVals) {
+    var r = flowRange(vals), inRef = refVals.length > 0 && refVals.every(function (q) { return q >= r.lo && q <= r.hi; });
+    return { lo: r.lo, hi: r.hi, inRef: inRef };
+  }
+  function flowRange(vals) {
+    var v = (vals || []).filter(function (q) { return q != null && isFinite(q); });
+    if (!v.length) return { lo: 0, hi: 100 };
+    var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), mean = v.reduce(function (s0, q) { return s0 + q; }, 0) / v.length;
+    var minSpan = Math.max(100, 0.1 * Math.abs(mean));
+    if (hi - lo < minSpan) { var c = (lo + hi) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+    var pad = (hi - lo) * FLOW_PAD;
+    return { lo: lo - pad, hi: hi + pad };
+  }
+
   // ---- Drawing --------------------------------------------------------------------------------------------
   // Chart sizes at scale 1 (set per panel by dims()).
   var ML = 44, MR = 46, PH = 96, G = 8, FH = 38, RH = 24, XH = 14, K = 1;
@@ -319,7 +338,7 @@
     else if (S.main) {
       var wl = !res && st.wiR ? wiLineFor(site, S) : null;
       var fcv = (S.fc ? S.fc.v : []).concat(wl ? wl.v : [], S.rfc ? S.rfc.v : []), refVals = S.ref ? S.ref.v : S.refVal != null ? [S.refVal] : [];
-      var sc = scale(S.main.v.concat(fcv), refVals, res ? 1 : S.unit === 'cfs' ? Math.max(50, 0.1 * Math.max.apply(null, S.main.v)) : 0.5, res && st.scale === 'same' ? g.span : 0);
+      var sc = !res && S.unit === 'cfs' ? flowSc(S.main.v.concat(fcv), refVals) : scale(S.main.v.concat(fcv), refVals, res ? 1 : 0.5, res && st.scale === 'same' ? g.span : 0);
       var y = function (v) { return top + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * D.PH; };   // D: this panel's sizes (the globals change per panel)
       D.y = y; D.inRef = sc.inRef;
       svg += '<text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + 8 * K) + '" text-anchor="end">' + fmt(sc.hi, S.mainDec > 0 ? 1 : 0) + '</text><text class="cp-ax" x="' + (ML - 4) + '" y="' + (top + PH) + '" text-anchor="end">' + fmt(sc.lo, S.mainDec > 0 ? 1 : 0) + '</text>';
@@ -345,11 +364,11 @@
     } else svg += '<text class="cp-na" x="' + (W / 2) + '" y="' + (top + PH / 2) + '" text-anchor="middle">no data</text>';
     // Inflow / outflow (reservoirs) or gage height (gauges); release-change ticks on the outflow; latest values at the ends.
     if (hasMid && !S.loading) {
-      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsFc ? S.flowsFc.v : []) : S.sub.v;
-      var mlo = res ? Math.min(0, Math.min.apply(null, mv)) : Math.min.apply(null, mv), mhi = Math.max.apply(null, mv);
-      if (mhi - mlo < (res ? 1 : 0.2)) mhi = mlo + (res ? 1 : 0.2);
-      mhi += (mhi - mlo) * 0.1;
-      var my = function (v) { return my0 + (1 - (v - mlo) / (mhi - mlo)) * D.FH; };
+      var mv = res ? [].concat(S.flowsIn ? S.flowsIn.v : [], S.flowsOut ? S.flowsOut.v : [], S.flowsFc ? S.flowsFc.v : [], S.flowsTf ? S.flowsTf.v : []) : S.sub.v;
+      var mr = res ? flowRange(mv) : null, mlo = res ? mr.lo : Math.min.apply(null, mv), mhi = res ? mr.hi : Math.max.apply(null, mv);
+      if (!res) { if (mhi - mlo < 0.2) mhi = mlo + 0.2; mhi += (mhi - mlo) * 0.1; }
+      // clamped to the panel: the trend band (not part of the range) and any stray value stay inside it
+      var my = function (v) { return my0 + Math.max(0, Math.min(1, 1 - (v - mlo) / (mhi - mlo))) * D.FH; };
       D.my = my;
       svg += '<line class="cp-base" x1="' + ML + '" x2="' + (W - MR) + '" y1="' + (my0 + FH) + '" y2="' + (my0 + FH) + '"/>';
       if (res) {
@@ -588,16 +607,19 @@
     el.hidden = !html;
     if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
   }
-  // The newest forecast time among the shown sites: a river's NWS forecast (every range) and a dam's pool forecast (not
-  // on 30 d), so the chart's right edge reaches the end of the forecasts. -> ms | null
+  // The newest forecast time among the shown sites: a river's NWS forecast (every range), a dam's pool forecast (not on
+  // 30 d), capped at 16 d. One right edge for every card on the page (st.win); each line still
+  // stops where its data ends. -> ms | null
   var FC_FAR = 16 * DAY;
   function fcEnd(now) {
     var L = live(), end = null;
     st.sites.forEach(function (k) {
       var site = SITES[k], t = null;
       if (site.kind === 'riv') { var g = L.nwps && L.nwps[site.e.id] && L.nwps[site.e.id].gauge, f = g && g.forecast; t = f && f.t && f.t.length ? f.t[f.t.length - 1] : null; }
+      // a dam: its pool forecast. The NWRFC inflow forecast (~9 days) does not set the edge: it would squeeze the past
+      // into a quarter of every card; its line stops at the common edge.
       else if (st.range !== '30d' && H.trend && H.trend.poolForecast) { var pf = H.trend.poolForecast(site.e.id, now + FC_FAR); t = pf && pf.t && pf.t.length ? pf.t[pf.t.length - 1] : null; }
-      if (t != null && t > now && t <= now + FC_FAR && (end == null || t > end)) end = t;
+      if (t != null && t > now && (end == null || t > end)) end = Math.min(t, now + FC_FAR);
     });
     return end;
   }
@@ -971,5 +993,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _fcEnd: fcEnd, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _fcEnd: fcEnd, _flowRange: flowRange, _flowSc: flowSc, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);
