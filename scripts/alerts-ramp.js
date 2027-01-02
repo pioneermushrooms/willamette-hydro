@@ -160,7 +160,13 @@ function message(name, e) {
   else if (w.unit === 'ft/24h') what = D + ' ' + f2(w.rate) + ' ft in 24 h (limit ' + f2(w.lim) + ')';
   else if (w.unit === '%/24h') what = D + ' ' + Math.round(w.rate) + ' % in 24 h (limit ' + Math.round(w.lim) + ' %)';
   else what = D + ' ' + F.fmt(w.rate) + ' cfs/hr ' + (w.night === 'night' ? 'at night' : 'in daytime') + ' ' + lim(F.fmt);
-  const when = w.test === 'daily' ? 'Over the 24 h to ' + F.pac(w.t, { hour: 'numeric', minute: '2-digit', hour12: true }) : span(w.t - HOUR, w.t);
+  // night events: the sun reference for that day, so an alert read hours later still says why the night rate applied
+  const sunRef = () => {
+    if (w.test !== 'hourly' || w.night !== 'night') return '';
+    const s = RA.sun(w.t), am = +F.pac(w.t, { hour: 'numeric', hourCycle: 'h23' }) < 12;
+    return am ? ' (before sunrise ' + t12(s.rise, false) + ')' : ' (after sunset ' + t12(s.set, true) + ')';
+  };
+  const when = w.test === 'daily' ? 'Over the 24 h to ' + F.pac(w.t, { hour: 'numeric', minute: '2-digit', hour12: true }) : span(w.t - HOUR, w.t) + sunRef();
   return { title: F.title(name, 'ramp limit'), message: F.body([what, F.fmt(w.from) + ' → ' + F.fmt(w.to) + ' cfs', when + ' · low-flow period' + (w.unsure ? ' (unsure)' : '')]) };
 }
 
