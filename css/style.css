@@ -3361,3 +3361,18 @@ body.cp-kiosk .cp-rf { display: none; }
 @media (max-width: 900px) { .cp-top { grid-template-columns: 1fr; } }
 body.cp-kiosk .cp-top-r { display: none; }
 body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
+/* Compare chip grid: a fixed label column, every chip row starting at the same x; smaller, uniform chips */
+.cp-top { --cp-lab: 84px; }
+.cp-bar.cp-cgrid { display: grid; grid-template-columns: var(--cp-lab) minmax(0, 1fr); gap: 4px 8px; align-items: center; justify-content: stretch; margin-bottom: 6px; }
+.cp-cgrid .cp-glab { margin: 0; font-size: 9.5px; line-height: 1.15; letter-spacing: 0.08em; text-align: right; color: var(--text-3, #7d848b); }
+.cp-cgrid .cp-glab i { display: block; font-style: normal; letter-spacing: 0.04em; text-transform: lowercase; color: #5f6a70; }
+.cp-cgrid .cp-chips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-width: 0; }
+.cp-cgrid .chip.small { min-height: 0; height: 24px; padding: 0 4px; font-size: 10px; letter-spacing: 0.04em; text-align: center; }
+.cp-cgrid .cp-dams .chip { width: 38px; }
+.cp-cgrid .cp-rivs .chip { width: 84px; }
+.cp-cgrid .cp-chips > .cp-all { width: 38px; }
+.cp-cgrid .cp-chips > .cp-all2 { width: 84px; }
+.cp-cgrid .seg button { min-height: 0; height: 24px; padding: 0 10px; font-size: 10.5px; }
+.cp-top .cp-legend { margin-left: calc(var(--cp-lab) + 8px); font-size: 11px; gap: 2px 12px; }
+@media (max-width: 760px) { .cp-top { --cp-lab: 64px; } .cp-cgrid .cp-rivs .chip, .cp-cgrid .cp-chips > .cp-all2 { width: 80px; } }
+.cp-top .cp-lights > span { white-space: nowrap; }

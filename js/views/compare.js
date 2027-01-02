@@ -35,6 +35,11 @@
     { key: 'san', label: 'Santiam', sites: ['DET', 'BCL', 'GPR', 'FOS'].concat(SAN_G) }, { key: 'riv', label: 'Rivers', sites: GAUGES }];
   GROUPS.forEach(function (g) { g.sites = g.sites.filter(function (k) { return SITES[k]; }); });
   DAMS.forEach(function (k) { if (!GROUPS.some(function (g) { return g.sites.indexOf(k) >= 0; })) GROUPS[0].sites.push(k); });
+  // The chip grid: one row per basin × kind, then the two global ALL buttons. ALL keys: a GROUPS key, or one of these.
+  var SAN_D = ['DET', 'BCL', 'GPR', 'FOS'].filter(function (k) { return SITES[k]; });
+  var CHIP_ROWS = [{ lab: 'Willamette', sub: 'dams', sites: GROUPS[0].sites, all: 'wil', dam: true }, { lab: 'Santiam', sub: 'dams', sites: SAN_D, all: 'sand', dam: true },
+    { lab: 'Willamette', sub: 'rivers', sites: GAUGES, all: 'riv' }, { lab: 'Santiam', sub: 'rivers', sites: SAN_G, all: 'sanr' }];
+  var ALL_SETS = { dams: DAMS, gauges: GAUGES.concat(SAN_G), sand: SAN_D, sanr: SAN_G };
   var ORDER = GROUPS.reduce(function (a, g) { return a.concat(g.sites); }, []);
   function ordered(list) { return ORDER.filter(function (k) { return list.indexOf(k) >= 0; }); }
   function sections(list) { return GROUPS.map(function (g) { return { key: g.key, label: g.label, sites: g.sites.filter(function (k) { return list.indexOf(k) >= 0; }) }; }).filter(function (g) { return g.sites.length; }); }
@@ -606,16 +611,18 @@
     var chip = function (k, label, title) { var on = st.sites.indexOf(k) >= 0; return '<button type="button" class="chip small" data-cp-site="' + k + '" aria-pressed="' + on + '" title="' + esc(title) + '">' + esc(label) + '</button>'; };
     var seg = function (attr, val, label, on, title) { return '<button type="button" ' + attr + '="' + val + '" aria-pressed="' + on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>'; };
     var n = st.sites.length;
-    var grp = function (g) {
-      return '<span class="cp-grp" role="group" aria-label="' + g.label + '"><span class="cp-glab">' + g.label + '</span>' +
-        g.sites.map(function (k) { var e = SITES[k].e; return SITES[k].kind === 'res' ? chip(k, k, e.name) : chip(k, k.charAt(0) + k.slice(1).toLowerCase(), e.name); }).join('') +
-        (g.key === 'riv' ? '<button type="button" class="chip small cp-all" data-cp-all="riv" title="All river gauges">All gauges</button>'
-          : '<button type="button" class="chip small cp-all" data-cp-all="' + g.key + '" title="All ' + g.label + ' dams">All</button>') + '</span>';
+    // aligned grid: a fixed label column, chips from one x, uniform chip widths (dams / rivers / ALL)
+    var row = function (r) {
+      if (!r.sites.length) return '';
+      return '<span class="cp-glab">' + r.lab + '<i>' + r.sub + '</i></span><span class="cp-chips' + (r.dam ? ' cp-dams' : ' cp-rivs') + '" role="group" aria-label="' + r.lab + ' ' + r.sub + '">' +
+        r.sites.map(function (k) { var e = SITES[k].e; return SITES[k].kind === 'res' ? chip(k, k, e.name) : chip(k, k.charAt(0) + k.slice(1).toLowerCase(), e.name); }).join('') +
+        '<button type="button" class="chip small cp-all" data-cp-all="' + r.all + '" title="All ' + r.lab + ' ' + r.sub + '">All</button></span>';
     };
-    var h = '<div class="cp-top"><div class="cp-top-l"><div class="cp-bar"><div class="cp-sites" role="group" aria-label="Sites">' + grp(GROUPS[0]) + grp(GROUPS[1]) +
-      '<span class="cp-grp"><button type="button" class="chip small cp-all" data-cp-all="dams" title="All 13 dams">All dams</button></span>' + grp(GROUPS[2]) + '</div>' +
-      '<div class="cp-opts"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span>' +
-      '</div></div>' +
+    var h = '<div class="cp-top"><div class="cp-top-l"><div class="cp-bar cp-cgrid">' + CHIP_ROWS.map(row).join('') +
+      '<span class="cp-glab">All</span><span class="cp-chips"><button type="button" class="chip small cp-all cp-all2" data-cp-all="dams" title="All ' + DAMS.length + ' dams">All dams</button>' +
+      '<button type="button" class="chip small cp-all cp-all2" data-cp-all="gauges" title="All river gauges">All gauges</button></span>' +
+      '<span class="cp-glab">Range</span><span class="cp-chips"><span class="seg" role="group" aria-label="Range">' + RANGES.map(function (r) { return seg('data-cp-range', r[0], r[1], r[0] === st.range); }).join('') + '</span></span>' +
+      '</div>' +
       '<p class="cp-legend"><span><i class="lg-pool"></i>Pool</span><span><i class="lg-fc"></i>Forecast</span><span><i class="lg-rule"></i>Target / rule</span><span><i class="lg-in"></i>Inflow</span><span><i class="lg-out"></i>Outflow</span><span class="lg-step">▲▼ release change</span><span><i class="lg-rain"></i>Rain</span>' + (H.fcstGhost ? '<span><i class="lg-rain-gh"></i>yesterday’s rain forecast</span>' : '') + '<span><i class="lg-riv"></i>River flow</span>' +
       '<span class="cp-lights" title="Name colour = the map light">Name: <span><i class="light normal"></i>OK</span><span><i class="light watch"></i>Off rule curve</span><span><i class="light stale"></i>Stale data</span><span><i class="light low"></i>No data</span></span>' +
       '<span class="cp-time mono" data-cp-time></span>' +
@@ -870,7 +877,7 @@
         if (i >= 0) { if (st.sites.length > 1) st.sites.splice(i, 1); } else st.sites = ordered(st.sites.concat(k));
         saveSites(); render();
       } else if (all) {
-        var ak = all.getAttribute('data-cp-all'), set = ak === 'dams' ? DAMS : GROUPS.filter(function (g) { return g.key === ak; })[0].sites, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
+        var ak = all.getAttribute('data-cp-all'), set = ALL_SETS[ak] || GROUPS.filter(function (g) { return g.key === ak; })[0].sites, has = set.every(function (k2) { return st.sites.indexOf(k2) >= 0; });
         st.sites = has ? st.sites.filter(function (k2) { return set.indexOf(k2) < 0; }) : ordered(st.sites.concat(set));
         if (!st.sites.length) st.sites = [set[0]]; // never empty: keep the first of the cleared group
         saveSites(); render();

@@ -1346,3 +1346,9 @@ dropped); the table narrows with its column (trend word, then When and the chang
 5 px radius instead of the pill everywhere `.chip` is used. Mock: Harrisburg at action, Santiam quiet (1440, 1100, phone):
 
 ![1440](compare-top-1440.png) ![1100](compare-top-1100.png) ![phone](compare-top-390.png)
+
+Chip grid (update): a fixed, right-aligned label column and every chip row starting at the same x — Willamette dams,
+Santiam dams, Willamette rivers, Santiam rivers (Mehama, Jefferson moved out of the dam row), each with its All; then
+All dams / All gauges together; then the range. Smaller chips (24 px, 10 px type) with uniform widths (dams 38 px,
+rivers 84 px, the row Alls 38 px, All dams / All gauges 84 px); the legend starts at the chip column. At 1100 px every
+dam row fits on one line.
