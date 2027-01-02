@@ -4081,8 +4081,16 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   // cfs/hr tolerance: over by more than max(10 cfs, 5 % of the limit)
   const cfsRun = (to) => run(series((x) => (x < now - 4 * HR ? 400 : to)), series((x) => (x < now - 4 * HR ? 400 : to)), seeded);
   check(cfsRun(610).msgs.length === 0 && cfsRun(611).msgs.length === 1, 'ramp alert cfs/hr tolerance: Cougar up limit 200 — a 210 cfs step passes, 211 alerts (max(10 cfs, 5 %))');
+  // night events name the sun time of that day: before sunrise (morning) / after sunset (evening); daytime events do not
+  const sunMsg = (t, night) => AR.message('Dam Z', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.2, lim: 0.1, night, from: 500, to: 400, t } }).message.split('\n')[2];
+  const RAs = require('./js/ramps.js'), rise = RAs.sun(Date.UTC(2027, 0, 2, 15, 45)).rise, riseTxt = F12(rise);
+  function F12(t) { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true }).format(t).replace(/\s?[AP]M$/, ''); }
+  check(sunMsg(Date.UTC(2027, 0, 2, 15, 45), 'night') === '6:45–7:45 AM (before sunrise ' + riseTxt + ') · low-flow period' && /^7:4\d$/.test(riseTxt) &&
+    /^4:30–5:30 PM \(after sunset 4:4\d PM\) · low-flow period$/.test(sunMsg(Date.UTC(2027, 0, 3, 1, 30), 'night')) &&
+    /^1:00–2:00 AM \(before sunrise 7:4\d\)/.test(sunMsg(Date.UTC(2027, 0, 2, 10), 'night')) && sunMsg(Date.UTC(2027, 0, 2, 20), 'day (Jan–Mar)') === '11:00 AM–12:00 PM · low-flow period',
+    'ramp alert message: a night event names that day\'s sunrise (morning) or sunset (evening), from ramps.sun(); a daytime event does not');
   const msg = AR.message('Dam X', { worst: { test: 'hourly', dir: 'down', unit: 'ft/hr', rate: 0.25, lim: 0.1, night: 'night', from: 1000, to: 700, t: Date.UTC(2025, 11, 7, 3, 15) } });
-  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM · low-flow period' &&
+  check(msg.message === 'Down 0.25 ft/hr at night (limit 0.1)\n1,000 → 700 cfs\n6:15–7:15 PM (after sunset 4:30 PM) · low-flow period' &&
     AR.message('Dam Y', { worst: { test: 'daily', dir: 'down', unit: '%/24h', rate: 60.4, lim: 50, from: 500, to: 198, t: Date.UTC(2026, 10, 1, 22) } }).message === 'Down 60 % in 24 h (limit 50 %)\n500 → 198 cfs\nOver the 24 h to 2:00 PM · low-flow period',
     'ramp alert message: ft/hr at night with its limit, and a 24-h cap');
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'alerts', 'config.json'), 'utf8')), cfg = AL.normalize(raw).cfg, c2 = AC.normalize(raw);
