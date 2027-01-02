@@ -3872,7 +3872,7 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
   const r1 = rankOf([10, 20, 30, 40, 50, 60], 60, 'hi'), r2 = rankOf([10, 20, 30, 40, 50, 60], 10, 'hi'), r3 = rankOf([5, 9, 1, 0], 9, 'lo'), r4 = rankOf([1, null], 1, 'hi'), r5 = rankOf([1, 2, 3], 2, null);
   check(r1.rank === 1 && !r1.worst && r2.rank === 6 && r2.worst && r3.rank === 4 && r3.worst && r4 === null && r5 === null,
     'scorecard: each value ranked among the project\'s own years (higher or lower is better); amber only in its worst third; no rank for information-only columns or under 3 years');
-  check(/var ROUTES = \['overview', 'compare', 'weather', 'forecasts', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
+  check(/var ROUTES = \['overview', 'compare', 'weather', 'tools', 'schedule', 'scorecard', 'fish', 'alerts', 'sources', 'docs', 'glance', 'install'\]/.test(rt) && /<a href="#\/scorecard" data-route="scorecard">Scorecard<\/a>/.test(idx) &&
     /data-view="scorecard"/.test(idx) && idx.indexOf('js/views/scorecard.js') > idx.indexOf('js/views/schedule.js') && sidx.years.length >= 12 &&
     /class="num na" title="Re-regulated below: no limit of its own">no limit<\/td>/.test(scs) && /Years before 2024 are graded against the 2024 BiOp minimums/.test(scs) && /<details class="sc-notes"><summary>How it is graded \(/.test(scs),
     'scorecard: its own route after Schedule; year chips (dry years amber), one projects × metrics table with sparklines of the yearly median, "no limit" for the re-regulated dams, Salem / Albany line, caveat and the year\'s notes');
@@ -3953,9 +3953,49 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(WV._issueSum(iss, 'CGR', 0, 2 * HR) - 0.3) < 1e-9 && WV._issueSum(iss, 'CGR', 0, 9 * HR) === null && WV._issueSum(iss, 'FOS', 0, HR) === null &&
     WV._shade(0.05) !== WV._shade(1.5) && WV._shade(null) === '#20242a',
     'weather: rain share of a basin from the snow level (freezing − 1000 ft, linear hypsometry; rain-weighted over 72 h), archived cycle totals over the same 72 h, 72 h shading');
-  check(/'compare', 'weather', 'forecasts', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
+  check(/'compare', 'weather', 'tools'/.test(rs) && /<a href="#\/weather" data-route="weather">Weather<\/a>/.test(idx) && /data-view="weather"/.test(idx) && /js\/views\/weather\.js\?v=/.test(idx) &&
     /\['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'\]\.forEach/.test(ws) && /data-wx-b="' \+ c \+ '"/.test(ws) && /atmospheric river \(coast proxy\)/.test(ws) && /models agree/.test(ws) && /v && v\.line/.test(ws) && /H\.travelMap/.test(ws),
     'weather: own route and nav link; map of the drainages above the dams shaded by the 72 h median (tap to select), basin table with ensemble range, chance ≥ 1 in and model agreement, selected-basin chart (hourly rain, ensemble band, snow level vs basin), storm outlook (AR proxy, NWS alerts), revisions by cycle, the verification line');
+}
+
+// ---- One Weather page: Outlook · Storm tracker · Forecast vs reality; page menu (six tabs + More; phone menu) ----
+{
+  global.self = global.self || global; global.HYDRO = global.HYDRO || {};
+  const idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, 'js', 'router.js'), 'utf8'), ws = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8');
+  const NAV = require('./js/nav.js'), SK = require('./js/views/storm.js'), W = require('./js/weather.js'), WV = require('./js/views/weather.js');
+  const ROUTES = JSON.parse(/var ROUTES = (\[[^\]]*\])/.exec(rt)[1].replace(/'/g, '"'));
+  const navHtml = idx.slice(idx.indexOf('<nav class="tabs routes" id="nav"'), idx.indexOf('</nav>', idx.indexOf('<nav class="tabs routes" id="nav"')));
+  const links = (navHtml.match(/data-route="[a-z]+"/g) || []).map((x) => x.slice(12, -1));
+  const moreHtml = navHtml.slice(navHtml.indexOf('nav-more-list'));
+  const moreLinks = (moreHtml.match(/data-route="[a-z]+"/g) || []).map((x) => x.slice(12, -1));
+  check(ROUTES.length === 12 && ROUTES.indexOf('forecasts') < 0 && links.length === 11 && links.join() === NAV.MAIN.concat(NAV.MORE).join() && moreLinks.join() === NAV.MORE.join() &&
+    NAV.MAIN.length === 6 && NAV.MORE.length === 5 && ROUTES.filter((r) => r !== 'glance').every((r) => links.filter((l) => l === r).length === 1) &&
+    NAV.label('docs') === 'Docs' && NAV.label('weather') === 'More' && NAV.label('install') === 'Add to phone' &&
+    /<button type="button" class="nav-menu" id="nav-menu" aria-expanded="false" aria-controls="nav-list">/.test(navHtml) && /class="nav-more-b" id="nav-more-b" aria-expanded="false"/.test(navHtml) &&
+    idx.indexOf('src="js/nav.js') > idx.indexOf('src="js/router.js') && /js\/nav\.js\?v=/.test(idx) &&
+    /@media \(max-width: 760px\) \{\n  \.topbar > \.tabs \{ position: relative; width: auto; flex: 0 0 auto; order: -3; \}/.test(css) && /\.tabs\.open \.nav-list \{ display: flex; \}/.test(css) && /\.nav-more\.open \.nav-more-list \{ display: flex; \}/.test(css) && /\.nav-more\.on \.nav-more-b \{ color: #000; background: var\(--amber\)/.test(css),
+    'page menu: 11 pages after the Weather merge (Forecasts gone): six tabs (Overview, Compare, Weather, Schedule, Tools, Fish) + More (Scorecard, Alerts, Sources, Docs, Add to phone; the button names the page when it is one of them); phone ≤ 760 px: one menu button with the page name opening the whole list');
+  check(WV._pane('#/weather') === 'outlook' && WV._pane('#/weather/storm') === 'storm' && WV._pane('#/weather/history?d=LOP') === 'history' && WV._pane('#/weather/stormy') === 'outlook' &&
+    /<nav class="wx-subs" aria-label="Weather pages"><a href="#\/weather" data-wx-tab="outlook">Outlook<\/a><a href="#\/weather\/storm" data-wx-tab="storm">Storm tracker<\/a><a href="#\/weather\/history" data-wx-tab="history"/.test(idx) &&
+    /<div class="view-body" data-wx-pane="outlook"><\/div>\n      <div class="wx-pane" data-wx-pane="storm" hidden><\/div>\n      <div class="wx-pane" data-wx-pane="history" hidden><\/div>/.test(idx) &&
+    /H\.fcstview\.view\.render\(el, st\.sel\)/.test(ws) && /H\.storm\.render\(el\)/.test(ws) && /ev\.detail\.route === 'weather'\) showPane\(\)/.test(ws) &&
+    /nh = '#\/' \+ MOVED\[m\[1\]\] \+ location\.hash\.slice\(2 \+ m\[1\]\.length\)/.test(rt),
+    'weather: one page with three sub-pages (Outlook, Storm tracker, Forecast vs reality: #/weather, #/weather/storm, #/weather/history); Forecast vs reality opens on the basin picked in the Outlook; #/forecasts?d=X lands on #/weather/history?d=X');
+  const HR = 3600e3, now = Date.UTC(2027, 0, 2, 12), t = [], p = [];
+  for (let i = -30; i <= 30; i++) { t.push(now + i * HR); p.push(i <= 0 ? 0.01 : 0.08); }
+  const ser = { t: t, p: p, fz: t.map(() => 5000), temp: t.map(() => 40) }, cell = WV._dayCell('CGR', { basins: { CGR: ser } }, W, now);
+  check(W.rainTier(0.01) === 0 && W.rainTier(0.3) === 2 && W.rainTier(2) === 4 && W.rainJump(0.24, 1.92) === 'up2' && W.rainJump(0.6, 0.1) === 'dn' && W.rainJump(null, 1) === '' &&
+    /^<td class="num mono wx-day wx-up2"><span class="rt rt-1">0\.24<\/span> <span class="ws-arr rj-up2">▲<\/span> <span class="rt rt-4">1\.92<\/span><\/td>$/.test(cell) &&
+    /function rainAmt\(v\) \{ return H\.weather\.rainAmt\(v\); \}/.test(app) && !/var RAIN_TIERS/.test(app) && /title="Basin rain, past 24 h → next 24 h, in">24 h → next<\/th>/.test(ws) && WV._dayCell('CGR', { basins: {} }, W, now) === '<td class="num mono wx-dim">—</td>',
+    'weather: the basin table has the board\'s "24 h → next" rain (same numbers, impact tiers and jump marks, one shared helper in js/weather.js)');
+  const hosts = SK.TILES.map((x) => new URL(x.src).hostname);
+  check(SK.TILES.map((x) => x.key).join() === 'pac,wpc,sat,rad' && SK.TILES.every((x) => /^https:\/\//.test(x.src) && /^https:\/\//.test(x.page) && x.every > 0 && x.note) &&
+    hosts.every((h) => /(^|\.)(noaa\.gov|weather\.gov)$/.test(h)) && SK.TILES[1].alt.length === 3 && SK.TILES[1].alt[0][1] === SK.TILES[1].src &&
+    SK._bust('https://x/a.gif', 10, 0) === 'https://x/a.gif?t=0' && SK._bust('https://x/a.gif', 10, 9 * 60e3) === SK._bust('https://x/a.gif', 10, 0) && SK._bust('https://x/a.gif', 10, 10 * 60e3) !== SK._bust('https://x/a.gif', 10, 0) &&
+    idx.indexOf('js/views/storm.js') > idx.indexOf('js/views/forecasts.js') && idx.indexOf('js/views/storm.js') < idx.indexOf('js/router.js') &&
+    /referrerpolicy="no-referrer"/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /image did not load/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /\.sk-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/.test(css),
+    'storm tracker: four official NOAA / NWS images (OPC Pacific surface analysis, WPC fronts now / +24 h / +48 h, GOES West PNW loop, NWS radar loop); reloaded on each source\'s cadence, click for full size, a failed image links the source');
 }
 
 // ---- Ramp-limit alert (scripts/alerts-ramp.js; alerts.js; alerts-config.js; setup page; scripts/alerts-ramp-backtest.js) ----
@@ -4854,10 +4894,11 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     L.length === 2 && L[0].hours === 72 && L[0].assumed === 3000 && L[0].release === 3200 && L[0].actual === 2000 && L[0].err === 0.5 && L[0].level === 'bust' && L[0].hindsight === 2300 && L[0].noRain && L[0].rainIn === 1.8 &&
     L[1].kind === 'revision' && L[1].release === 2500 && L[1].actual === null && L[1].level === '' &&
     dd.length === 1 && dd[0].t === t0 && dd[0].actual === 2000 && dd[0].level === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
-    /'weather', 'forecasts', 'tools'/.test(rt) && /<a href="#\/forecasts" data-route="forecasts"[^>]*>Forecasts<\/a>/.test(idx) && /data-view="forecasts"/.test(idx) &&
-    idx.indexOf('js/fcstlog.js') > 0 && idx.indexOf('js/fcstlog.js') < idx.indexOf('js/views/forecasts.js') && /id="trend-fl" href="#\/forecasts"/.test(idx) && /tfl\.setAttribute\('href', '#\/forecasts\?d=' \+/.test(app) &&
+    !/'forecasts'/.test(rt.slice(rt.indexOf('var ROUTES'), rt.indexOf('var ALIAS'))) && /var MOVED = \{ forecasts: 'weather\/history' \}/.test(rt) && !/data-route="forecasts"/.test(idx) && !/data-view="forecasts"/.test(idx) &&
+    /<a href="#\/weather\/history" data-wx-tab="history"[^>]*>Forecast vs reality<\/a>/.test(idx) && /data-wx-pane="history"/.test(idx) &&
+    idx.indexOf('js/fcstlog.js') > 0 && idx.indexOf('js/fcstlog.js') < idx.indexOf('js/views/forecasts.js') && /id="trend-fl" href="#\/weather\/history"/.test(idx) && /tfl\.setAttribute\('href', '#\/weather\/history\?d=' \+/.test(app) &&
     /getGz\(dir \+ m \+ '\.jsonl\.gz'\)/.test(vw) && /many\(D \+ 'rain\/'\), many\('data\/inflowfc-archive\/'\)/.test(vw) && /get\(D \+ 'verify\.json'\)/.test(vw) && /get\('data\/schedule\/decisions\.json'\)/.test(vw) && /root\.HYDRO\.fcstview = api/.test(vw),
-    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); own tab, linked from the Trend Recorder');
+    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); a sub-page of Weather (#/weather/history; the old #/forecasts lands there with its ?d=), linked from the Trend Recorder');
 }
 
 // ---- Assistant dock (js/assistant.js): chat fish + gate-height calculator ----
@@ -4973,12 +5014,12 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     Math.abs(long.was72 - 1.2) < 1e-9 && long.cum.length === 15 && F.runAge(now - 18 * 3600e3, now) === '−18 h' && F.runAge(now - 50 * 3600e3, now) === '−2 d' && F.runAge(now - 96 * 3600e3, now) === '−4 d' && typeof F.getGz === 'function',
     'past rain runs: one per model cycle (the latest write), older than the current forecast and at most 7 days, this dam and basin only; overlay = running total and 6-h blocks over the chart window from its first block (stops at a gap), 72 h total only when covered; age "−18 h", then "−2 d"');
   const wx = fs.readFileSync(path.join(__dirname, 'js', 'views', 'weather.js'), 'utf8'), fc = fs.readFileSync(path.join(__dirname, 'js', 'views', 'forecasts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
-  check(/runRows: undefined, arRows: undefined, runSel: null/.test(wx) && /if \(!st\.inEmbed \|\| !F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
+  check(/runRows: undefined, arRows: undefined, runSel: null/.test(wx) && /if \(!F \|\| !st\.runRows \|\| !st\.runRows\.length\) return out;/.test(wx) && !/inEmbed \|\|/.test(wx) && /function loadRuns\(\)/.test(wx) && /render\(\);\n      showPane\(\);\n      loadRuns\(\);/.test(wx) && /runStep\(bt\.getAttribute\('data-run'\)\); render\(\);/.test(wx) && /F\.getGz\('data\/fcst-log\/rain\/' \+ mo \+ '\.jsonl\.gz'\)/.test(wx) &&
     /var wv = rk\.run \? null : was72\(c, now\)/.test(wx) && /'<path class="wx-run" d="'/.test(wx) && /'<path class="wx-runbar" d="'/.test(wx) && /'<span><i class="k-run"><\/i>' \+ esc\(rk\.name\) \+ ' forecast<\/span>'/.test(wx) &&
     /data-run="older" aria-label="Older forecast"/.test(wx) && /data-run="newer" aria-label="Newer forecast"/.test(wx) && /class="wx-run-now" data-run="now">now</.test(wx) && /<span class="wx-run-t">Earlier forecasts<\/span>/.test(wx) && /'<b>' \+ esc\(rk\.age\) \+ '<\/b> <i>' \+ esc\(rk\.name\) \+ '<\/i>'/.test(wx) && /past AR not archived yet/.test(wx) &&
     /ghLab: ov \? rk\.name \+ ' forecast' : 'earlier'/.test(wx) && /'was <b class="mono">' \+ fmt\(ov\.was72, 2\) \+ ' in<\/b> · '/.test(wx) && (fc.match(/function getGz\(u\)/g) || []).length === 1 &&
     /\.wx-runs \{ float: right;/.test(css) && /\.wx-run \{ fill: none; stroke: var\(--amber\)/.test(css),
-    'rain card: "Earlier forecasts ‹ −29 h Sun 4 PM › now" in the header (off by default; plain Pacific time, no UTC cycles; AR row says past AR is not archived yet); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in · Sun 4 PM forecast" in the header and in the readout; "now" clears it; it follows the selected dam');
+    'rain card: "Earlier forecasts ‹ −29 h Sun 4 PM › now" in the header (off by default; plain Pacific time, no UTC cycles; AR row says past AR is not archived yet); a picked run is drawn as an amber running total with outline 6-h bars instead of the earlier-forecast line, "was X in · Sun 4 PM forecast" in the header and in the readout; "now" clears it; it follows the selected dam; the same on the Weather page (one chart(), one loader) and on the overview card');
 }
 
 // ---- Calculator: [ your reading ] ± net = total ----

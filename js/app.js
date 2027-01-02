@@ -2413,21 +2413,9 @@
   function wxT(t) { return fWx.format(new Date(t)); }
   function inch(v) { return v == null ? '—' : v < 0.005 ? '0' : fmt(v, 2); }
 
-  // Rain impact scale: an amount (in, 24 h) -> tier 0..4, drawn bolder and brighter as it grows, so 1.2 in
-  // stands out from 0.2 in. Thresholds roughly: trace, light, moderate, heavy, very heavy for a Cascade basin day.
-  var RAIN_TIERS = [0.05, 0.25, 0.75, 1.5];
-  function rainTier(v) { if (v == null) return 0; var k = 0; while (k < RAIN_TIERS.length && v >= RAIN_TIERS[k]) k++; return k; }
-  function rainAmt(v) { return '<span class="rt rt-' + rainTier(v) + '">' + inch(v) + '</span>'; }
-  // Change between the past and next 24 h: 'up' when the next day is markedly wetter (≥ +0.5 in and at least
-  // double), 'up2' when ≥ +1 in; 'dn' when a wet day (≥ 0.5 in) is followed by under a third of it.
-  function rainJump(past, next) {
-    if (past == null || next == null) return '';
-    var d = next - past;
-    if (d >= 1 && next >= 2 * past) return 'up2';
-    if (d >= 0.5 && next >= 2 * past) return 'up';
-    if (past >= 0.5 && next <= past / 3) return 'dn';
-    return '';
-  }
+  // Rain impact scale and past-vs-next jump: shared with the Weather page (js/weather.js).
+  function rainAmt(v) { return H.weather.rainAmt(v); }
+  function rainJump(past, next) { return H.weather.rainJump(past, next); }
   function rainArrow(past, next) {
     var j = rainJump(past, next);
     return '<span class="ws-arr' + (j ? ' rj-' + j : '') + '"' + (j ? ' title="' + (j === 'dn' ? 'drying: next 24 h well below the past 24 h' : 'much wetter ahead: next 24 h ' + signed(next - past, 2) + ' in vs the past 24 h') + '"' : '') + '>' + (j === 'up' || j === 'up2' ? '▲' : j === 'dn' ? '▼' : '→') + '</span>';
@@ -3168,7 +3156,7 @@
     }
     setChartTitle(M.title);
     var tfl = $('#trend-fl');   // forecast vs reality for this dam (js/views/forecasts.js)
-    if (tfl) { tfl.hidden = M.e.kind !== 'reservoir'; tfl.setAttribute('href', '#/forecasts?d=' + (M.e.code || '')); }
+    if (tfl) { tfl.hidden = M.e.kind !== 'reservoir'; tfl.setAttribute('href', '#/weather/history?d=' + (M.e.code || '')); }
     $('#trend-tag').textContent = RANGE_TAG[state.range] + (M.fz ? ' + ' + (M.fz.h % 24 ? M.fz.h + ' H' : M.fz.h / 24 + ' D') + ' AHEAD' : '') + (M.long ? ' · HISTORY + LIVE' : ' · LIVE SERIES') +
       (state.snap && state.snap.fetchedAt ? ' · checked ' + fmtClock.format(state.snap.fetchedAt).replace(/^24/, '00').slice(0, 5) : '');
     setHTML($('#chart-src'), 'Source: ' + H.linkSources(M.src));

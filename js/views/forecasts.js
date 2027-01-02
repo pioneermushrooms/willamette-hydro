@@ -1,5 +1,5 @@
 /*
- * #/forecasts — Forecast vs reality, per dam: how the forecasts changed over time and what happened.
+ * #/weather/history (was #/forecasts) — Forecast vs reality, per dam, a sub-page of Weather: how the forecasts changed over time and what happened.
  *   Rain: every model cycle kept (data/fcst-log/rain/YYYY-MM.jsonl.gz, six-model median on 6-h blocks) as a thin line,
  *     older paler, fanning off the rain that fell (bold: data/fcst-log/obs, the Open-Meteo archive on the same blocks;
  *     the hours it does not reach yet from the page's own weather fetch). Skill at 24 / 48 / 72 h from verify.json.
@@ -11,7 +11,7 @@
 (function (root, factory) {
   var api = factory(typeof module === 'object' && module.exports ? null : root.HYDRO);
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else { root.HYDRO.views = root.HYDRO.views || {}; root.HYDRO.fcstview = api; root.HYDRO.views.forecasts = api.view; }
+  else { root.HYDRO.fcstview = api; }
 })(typeof self !== 'undefined' ? self : this, function (H) {
   'use strict';
 
@@ -285,7 +285,7 @@
     var p = proj(); st.code = p.code;
     size(); loadAll(); loadLive(p.code);
     var picks = H.projects.map(function (x) { return '<button type="button" class="fl-pick" data-fl="' + x.code + '" aria-pressed="' + (x.code === p.code) + '" title="' + esc(x.name) + '">' + x.code + '</button>'; }).join('');
-    var h = '<div class="fl-head"><h2>Forecast vs reality <span class="hint">' + esc(p.name) + '</span></h2><div class="fl-picks">' + picks + '</div></div>';
+    var h = '<div class="fl-head"><h3 class="fl-h">Forecast vs reality <span class="hint">' + esc(p.name) + '</span></h3><div class="fl-picks">' + picks + '</div></div>';
     if (!st.d) { st.el.innerHTML = h + '<p class="na loading">Loading the forecast log…</p>'; return; }
     var dlog = decisionsLog(st.d.decisions, p.code), dec = dlog.length ? dlog : decisionsDaily(st.d.days, p.code, inflowSeries(obsJoin('inflow', p.code), H.live && H.live.snap && H.live.snap.projects[p.id] && H.live.snap.projects[p.id].inflow), Date.now());
     var busts = dec.filter(function (k) { return k.level === 'bust'; }).length, norain = dec.filter(function (k) { return k.noRain; }).length;
@@ -296,16 +296,19 @@
     st.el.innerHTML = h;
   }
 
+  // Drawn by the Weather page (js/views/weather.js) into its "Forecast vs reality" pane, on first opening;
+  // show(code) when the pane opens again (the dam from ?d=, else the basin picked on the Weather page).
   api.view = {
     title: 'Forecast vs reality',
-    render: function (el) {
+    render: function (el, code) {
       st.el = el.querySelector('.view-body') || el;
-      st.code = codeFromHash() || st.code;
-      el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-fl]'); if (b) { st.code = b.getAttribute('data-fl'); if (history.replaceState) history.replaceState(null, '', '#/forecasts?d=' + st.code); render(); } });
-      document.addEventListener('hydro:data', function () { if (!el.hidden) render(); });
-      document.addEventListener('hydro:route', function (ev) { if (ev.detail && ev.detail.route === 'forecasts') { var c = codeFromHash(); if (c) st.code = c; render(); } });
+      st.code = codeFromHash() || code || st.code;
+      el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-fl]'); if (b) { st.code = b.getAttribute('data-fl'); if (history.replaceState) history.replaceState(null, '', '#/weather/history?d=' + st.code); render(); } });
+      document.addEventListener('hydro:data', function () { if (!el.hidden && !(el.closest && el.closest('[hidden]'))) render(); });
       render();
-    }
+    },
+    show: function (code) { var c = codeFromHash() || code; if (c) st.code = c; render(); },
+    code: function () { return st.code; }
   };
   return api;
 });

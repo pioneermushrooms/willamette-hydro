@@ -8,6 +8,9 @@
  *   Storm outlook: the atmospheric-river proxy at Newport (6-h blocks) and the NWS alerts for the basin.
  *   Revisions: the next 72 h as each archived forecast cycle had it (data/forecast-archive/rain.json).
  *   Credibility: how often heavy-rain days were called a day ahead (data/weather/verify.json).
+ * Sub-pages (a tab row in the panel head): Outlook (#/weather, all of the above), Storm tracker (#/weather/storm,
+ *   js/views/storm.js) and Forecast vs reality (#/weather/history[?d=LOP], js/views/forecasts.js).
+ * The Overview rain card is this page's chart() (embedChart), earlier forecasts and the logged AR included.
  * Data: HYDRO.weather.pageData('models' | 'ensemble' | 'ar' | 'verify' | 'huc8' | 'project-basins').
  * Browser: window.HYDRO.views.weather (pure helpers with a leading underscore for check.js).
  */
@@ -104,13 +107,23 @@
   function table() {
     var m = st.d.models, e = st.d.ensemble;
     if (!m) return '<p class="na">Loading forecast…</p>';
-    return '<table class="wx-t"><thead><tr><th>Basin</th><th class="num" title="Median of the models">72 h in</th><th class="num" title="Ensemble 10th–90th percentile">range</th><th class="num" title="Share of ensemble members with 1 in or more">≥ 1 in</th><th class="num" title="72 h now minus the earlier archived forecast for the same hours">Δ prev</th><th>models</th></tr></thead><tbody>' +
+    return '<table class="wx-t"><thead><tr><th>Basin</th><th class="num" title="Median of the models">72 h in</th><th class="num" title="Ensemble 10th–90th percentile">range</th><th class="num" title="Share of ensemble members with 1 in or more">≥ 1 in</th><th class="num" title="72 h now minus the earlier archived forecast for the same hours">Δ prev</th><th class="num" title="Basin rain, past 24 h → next 24 h, in">24 h → next</th><th>models</th></tr></thead><tbody>' +
       ORDER.filter(function (c) { return m.basins[c]; }).map(function (c) {
         var b = m.basins[c], x = e && e.basins[c] && e.basins[c].t72, w = was72(c, Date.now());
         return '<tr class="wx-row' + (st.sel === c ? ' on' : '') + '" data-wx-b="' + c + '" tabindex="0"><th><b>' + c + '</b> <span class="wx-nm">' + esc(name(c)) + '</span></th>' +
           '<td class="num mono"><b>' + fmt(b.t72, 2) + '</b></td><td class="num mono wx-dim">' + (x ? fmt(x.p10, 1) + '–' + fmt(x.p90, 1) : '—') + '</td>' +
-          '<td class="num mono' + (x && x.pOver1in >= 0.5 ? ' wx-hot' : '') + '">' + (x ? Math.round(x.pOver1in * 100) + ' %' : '—') + '</td><td class="num mono' + (w && w.d >= 0.1 ? ' wx-up' : w && w.d <= -0.1 ? ' wx-dn' : ' wx-dim') + '"' + (w ? ' title="was ' + fmt(w.was, 2) + ' in at ' + esc(w.name) + '"' : '') + '>' + (w ? (w.d > 0 ? '+' : w.d < 0 ? '−' : '±') + fmt(Math.abs(w.d), 1) : '—') + '</td><td>' + chip(b.agree72, b) + '</td></tr>';
+          '<td class="num mono' + (x && x.pOver1in >= 0.5 ? ' wx-hot' : '') + '">' + (x ? Math.round(x.pOver1in * 100) + ' %' : '—') + '</td><td class="num mono' + (w && w.d >= 0.1 ? ' wx-up' : w && w.d <= -0.1 ? ' wx-dn' : ' wx-dim') + '"' + (w ? ' title="was ' + fmt(w.was, 2) + ' in at ' + esc(w.name) + '"' : '') + '>' + (w ? (w.d > 0 ? '+' : w.d < 0 ? '−' : '±') + fmt(Math.abs(w.d), 1) : '—') + '</td>' + dayCell(c) + '<td>' + chip(b.agree72, b) + '</td></tr>';
       }).join('') + '</tbody></table>';
+  }
+
+  // Past 24 h → next 24 h with the rain impact scale: the same numbers and tiers as the board's rain column
+  // (js/app.js, from the live weather HYDRO.live.wx; js/weather.js rainAmt / rainJump).
+  function dayCell(c, wx, W, now) {
+    wx = wx || (H.live && H.live.wx); W = W || H.weather;
+    var s = wx && wx.basins ? wx.basins[c] : null, w = s && W && W.summarize ? W.summarize(s, now || Date.now()) : null;
+    if (!w) return '<td class="num mono wx-dim">—</td>';
+    var j = W.rainJump(w.past24, w.next24);
+    return '<td class="num mono wx-day' + (j ? ' wx-' + j : '') + '">' + W.rainAmt(w.past24) + ' <span class="ws-arr' + (j ? ' rj-' + j : '') + '">' + (j === 'up' || j === 'up2' ? '▲' : j === 'dn' ? '▼' : '→') + '</span> ' + W.rainAmt(w.next24) + '</td>';
   }
 
   // ---- This forecast vs an earlier one (data/forecast-archive/rain.json) ----
@@ -161,11 +174,11 @@
 
   // ---- Selected basin chart: rain (bars, in/hr; cumulative line and ensemble band, in total), snow level vs the
   // basin's elevations, the AR proxy — one time axis ----
-  // ---- Past forecast runs (overview card only): data/fcst-log/rain via HYDRO.fcstview; one picked at a time ----
+  // ---- Past forecast runs (this page and the overview card): data/fcst-log/rain via HYDRO.fcstview; one picked at a time ----
   // -> { runs, run (or null), age, name, i }
   function runPick(c, m, now) {
     var F = H.fcstview, out = { runs: [], run: null, age: '', name: '', i: -1 };
-    if (!st.inEmbed || !F || !st.runRows || !st.runRows.length) return out;
+    if (!F || !st.runRows || !st.runRows.length) return out;
     out.runs = F.pastRuns(st.runRows, H.basinId ? H.basinId() : 'willamette', c, now, m.latestRun, 7);
     if (st.runSel == null || !out.runs.length) return out;
     // the same cycle for another dam, else the nearest one
@@ -193,7 +206,7 @@
   function runStep(dir) {
     var m = st.d.models || (H.liveModels && H.liveModels()), now = Date.now();
     if (!m) return;
-    st.inEmbed = true; var rk = runPick(st.sel, m, now); st.inEmbed = false;
+    var rk = runPick(st.sel, m, now);
     if (!rk.runs.length) return;
     if (dir === 'now') st.runSel = null;
     else if (dir === 'older') st.runSel = rk.run ? rk.runs[Math.max(0, rk.i - 1)].cycle : rk.runs[rk.runs.length - 1].cycle;
@@ -410,6 +423,36 @@
   }
   function select(c) { if (c && c !== st.sel) { st.sel = c; render(); } }
 
+  // Past runs and the logged AR, once, for whichever of the page and the overview card draws first; both redraw.
+  function redrawAll() { if (st.embedEl) embedChart(st.embedEl); render(); }
+  function loadRuns() {
+    var F = H.fcstview, now0 = Date.now();
+    if (st.runRows === undefined && F && F.getGz) {
+      st.runRows = null;
+      Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/rain/' + mo + '.jsonl.gz'); }))
+        .then(function (a) { st.runRows = [].concat.apply([], a); redrawAll(); }, function () { st.runRows = []; });
+    }
+    // the AR proxy as each model cycle had it (data/fcst-log/ar, logged from 2026-12-30; a missing month is just empty)
+    if (st.arRows === undefined && F && F.getGz) {
+      st.arRows = null;
+      Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/ar/' + mo + '.jsonl.gz').then(null, function () { return []; }); }))
+        .then(function (a) { st.arRows = [].concat.apply([], a); redrawAll(); }, function () { st.arRows = []; });
+    }
+  }
+
+  // ---- Sub-pages: Outlook · Storm tracker · Forecast vs reality (the tab row in the panel head) ----
+  function pane(hash) { var m = /^#\/weather\/(storm|history)\b/.exec(hash || ''); return m ? m[1] : 'outlook'; }
+  var paneDone = {};
+  function showPane() {
+    if (!st.el) return;
+    var p = pane(location.hash);
+    st.el.querySelectorAll('[data-wx-pane]').forEach(function (x) { x.hidden = x.getAttribute('data-wx-pane') !== p; });
+    st.el.querySelectorAll('[data-wx-tab]').forEach(function (a) { if (a.getAttribute('data-wx-tab') === p) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    var el = st.el.querySelector('[data-wx-pane="' + p + '"]');
+    if (p === 'history' && H.fcstview) { if (!paneDone.history) { paneDone.history = true; H.fcstview.view.render(el, st.sel); } else H.fcstview.view.show(st.sel); }
+    if (p === 'storm' && H.storm) { if (!paneDone.storm) { paneDone.storm = true; H.storm.render(el); } else H.storm.refresh(); }
+  }
+
   // ---- Overview embed: the selected basin's rain chart under the home map (js/app.js geographic map) ----
   var embedBound = null;
   function embedChart(el, code) {
@@ -422,18 +465,7 @@
       el.addEventListener('pointerleave', function () { hideScrub(el.querySelector('[data-wx-chart]')); }, true);
       ['models', 'ensemble', 'ar', 'models-archive'].forEach(function (k) { if (st.d[k] === undefined) H.weather.pageData(k).then(function (d) { st.d[k] = d; embedChart(st.embedEl); }); });
       el.addEventListener('click', function (ev) { var bt = ev.target.closest && ev.target.closest('[data-run]'); if (!bt || bt.disabled) return; runStep(bt.getAttribute('data-run')); embedChart(st.embedEl); });
-      var F = H.fcstview, now0 = Date.now();
-      if (st.runRows === undefined && F && F.getGz) {
-        st.runRows = null;
-        Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/rain/' + mo + '.jsonl.gz'); }))
-          .then(function (a) { st.runRows = [].concat.apply([], a); embedChart(st.embedEl); }, function () { st.runRows = []; });
-      }
-      // the AR proxy as each model cycle had it (data/fcst-log/ar, logged from 2026-12-30; a missing month is just empty)
-      if (st.arRows === undefined && F && F.getGz) {
-        st.arRows = null;
-        Promise.all(F.months(now0 - 8 * DAY, now0).map(function (mo) { return F.getGz('data/fcst-log/ar/' + mo + '.jsonl.gz').then(null, function () { return []; }); }))
-          .then(function (a) { st.arRows = [].concat.apply([], a); embedChart(st.embedEl); }, function () { st.arRows = []; });
-      }
+      loadRuns();
     }
     st.inEmbed = true;
     // unchanged (the overview's minute refresh): keep the chart as it is, with its crosshair
@@ -445,12 +477,20 @@
     title: 'Weather',
     render: function (el) {
       st.el = el;
-      el.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t) select(t.getAttribute('data-wx-b')); });
+      el.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t) select(t.getAttribute('data-wx-b'));
+        var bt = e.target.closest && e.target.closest('[data-run]'); if (bt && !bt.disabled && el.contains(bt)) { runStep(bt.getAttribute('data-run')); render(); }
+      });
+      document.addEventListener('hydro:route', function (ev) { if (ev.detail && ev.detail.route === 'weather') showPane(); });
+      // the 24 h column reads the board's live weather; redraw when it lands (only the basin table changes)
+      document.addEventListener('hydro:data', function () { var tb = el.querySelector('.wx-tbox'); if (tb && st.d.models) tb.innerHTML = table(); });
       el.addEventListener('pointermove', scrub);
       el.addEventListener('pointerdown', scrub);
       el.addEventListener('pointerleave', function (e) { hideScrub(el.querySelector('[data-wx-chart]')); }, true);
       el.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-wx-b]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(t.getAttribute('data-wx-b')); } });
       render();
+      showPane();
+      loadRuns();
       var W = H.weather;
       ['models', 'ensemble', 'ar', 'verify', 'huc8', 'project-basins', 'models-archive'].forEach(function (k) {
         W.pageData(k).then(function (d) { st.d[k] = d; if (k === 'models' && !d) st.err = 'models'; render(); });
@@ -458,7 +498,7 @@
       if (H.http) H.http.fetchJson('data/forecast-archive/rain.json?t=' + Math.floor(Date.now() / 600000), {}, 15000, 1).then(function (d) { st.d.rain = d; render(); }, function () { st.d.rain = null; });
       if (H.hazards) H.hazards.load().then(function (r) { st.hz = r; render(); }, function () { st.hz = { alerts: [] }; render(); });
     },
-    _rainShare: rainShare, _readout: readout, _roTime: roTime, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _arRun: arRun, _st: st, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _st: st
+    _rainShare: rainShare, _readout: readout, _roTime: roTime, _runsText: runsText, _blockCum: blockCum, _ago: ago, _earlier: earlier, _cycleName: cycleName, _arRun: arRun, _st: st, _nextRun: nextRun, _niceStep: niceStep, _rainShareOver: rainShareOver, _issueSum: issueSum, _shade: shade, _pane: pane, _dayCell: dayCell
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = H.views.weather;
 })(typeof self !== 'undefined' ? self : this);

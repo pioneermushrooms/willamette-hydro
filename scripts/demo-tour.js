@@ -28,7 +28,7 @@ const SHOTS = [
   ['trend', '#/overview/detroit', '#trends', 7000],
   ['snow', '#/overview', '#snow', 1000],
   ['compare', '#/compare', 'section[data-view="compare"]', 7000],
-  ['forecasts', '#/forecasts', 'section[data-view="forecasts"]', 6000],
+  ['forecasts', '#/weather/history', 'section[data-view="weather"] [data-wx-pane="history"]', 6000],
   ['weather', '#/weather', 'section[data-view="weather"]', 6000],
   ['tools', '#/tools', 'section[data-view="tools"]', 6000],
   ['schedule', '#/schedule', 'section[data-view="schedule"]', 5000],

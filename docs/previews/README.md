@@ -1352,3 +1352,13 @@ Santiam dams, Willamette rivers, Santiam rivers (Mehama, Jefferson moved out of 
 All dams / All gauges together; then the range. Smaller chips (24 px, 10 px type) with uniform widths (dams 38 px,
 rivers 84 px, the row Alls 38 px, All dams / All gauges 84 px); the legend starts at the chip column. At 1100 px every
 dam row fits on one line.
+
+## One Weather page + compact page menu (claude/ui-weather-merge)
+Weather and Forecasts are one page with three sub-pages in the panel head: **Outlook** (`#/weather`: map, basin table, selected-basin chart, runs by model), **Storm tracker** (`#/weather/storm`) and **Forecast vs reality** (`#/weather/history?d=LOP`, the old Forecasts page; `#/forecasts?d=X` still works and lands there). Forecast vs reality opens on the basin picked in the Outlook.
+- Synced with the Overview rain card: the Weather page now has **Earlier forecasts** (step back through the last 7 days of runs) with the logged AR outline, drawn by the same `chart()` and loader as the card. The basin table gains the board's **24 h → next** rain, with the same impact tiers from one shared helper (`js/weather.js`).
+- Storm tracker: four official images, each with a "loaded HH:MM" stamp and the source's update cadence, reloaded on that cadence; click opens full size. Sources: NOAA OPC Pacific surface analysis, NOAA WPC fronts and pressure (now / +24 h / +48 h), GOES West Pacific Northwest GeoColor loop (NESDIS STAR), NWS Pacific Northwest radar loop. If an image fails to load, the tile says so and links the source page. The previews use stand-in images because this sandbox can't reach NOAA.
+- Page menu: 11 pages instead of 12, with six tabs (Overview, Compare, Weather, Schedule, Tools, Fish) plus **More** (Scorecard, Alerts, Sources, Docs, Add to phone). When the current page is under More, the button shows its name. On phones (≤ 760 px) a single ☰ button names the current page and opens the full list.
+- weather-merge-nav-desktop.png, weather-merge-nav-more.png, weather-merge-nav-phone.png
+- weather-merge-outlook.png, weather-merge-outlook-phone.png, weather-merge-earlier-forecasts.png
+- weather-merge-storm.png, weather-merge-storm-phone.png (radar image failing), weather-merge-storm-open.png
+- weather-merge-history.png

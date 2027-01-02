@@ -426,7 +426,25 @@
     return best;
   }
 
+  // Rain impact scale (the board's rain column, the Weather page's basin table): an amount (in, 24 h) -> tier 0..4,
+  // drawn bolder and brighter as it grows. Roughly trace, light, moderate, heavy, very heavy for a Cascade basin day.
+  var RAIN_TIERS = [0.05, 0.25, 0.75, 1.5];
+  function rainTier(v) { if (v == null) return 0; var k = 0; while (k < RAIN_TIERS.length && v >= RAIN_TIERS[k]) k++; return k; }
+  function inch(v) { return v == null ? '—' : v < 0.005 ? '0' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function rainAmt(v) { return '<span class="rt rt-' + rainTier(v) + '">' + inch(v) + '</span>'; }
+  // Past vs next 24 h: 'up2' when ≥ +1 in and at least double, 'up' when ≥ +0.5 in and double; 'dn' when a wet day
+  // (≥ 0.5 in) is followed by under a third of it; else ''.
+  function rainJump(past, next) {
+    if (past == null || next == null) return '';
+    var d = next - past;
+    if (d >= 1 && next >= 2 * past) return 'up2';
+    if (d >= 0.5 && next >= 2 * past) return 'up';
+    if (past >= 0.5 && next <= past / 3) return 'dn';
+    return '';
+  }
+
   return {
+    RAIN_TIERS: RAIN_TIERS, rainTier: rainTier, rainAmt: rainAmt, rainJump: rainJump, inch: inch,
     pageData: pageData, groupValue: groupValue, medianWindow: medianWindow, wasIssue: wasIssue,
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,
     url: url, archiveUrl: archiveUrl, parse: parse, summarize: summarize, sumBetween: sumBetween, basinOutlook: basinOutlook, localArea: localArea, condition: condition, windLevel: windLevel, compass: compass,
