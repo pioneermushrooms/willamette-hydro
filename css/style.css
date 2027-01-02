@@ -3458,3 +3458,4 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
   .wx-subs a { padding: 4px 7px; font-size: 10px; letter-spacing: 0.02em; white-space: nowrap; }
   .wx-t .wx-nm { display: none; }
 }
+.cp-rfc-pk { fill: #0f1417; stroke: #3ec98a; stroke-width: 1.4; }

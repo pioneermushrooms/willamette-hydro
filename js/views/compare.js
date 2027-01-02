@@ -208,7 +208,7 @@
       var d = L.snap && L.snap.projects ? L.snap.projects[site.e.id] : null;
       var src = longR || { pool: d && (d.poolNow || d.pool), inflow: d && d.inflow, out: d && (d.outNow || d.out), rain: L.wx && L.wx.basins ? L.wx.basins[site.e.code] : null };
       var gov = H.trend && H.trend.govSeries ? H.trend.govSeries(site.e.id, a, b) : null;
-      var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, b) : null;
+      var fc = st.range !== '30d' && H.trend && H.trend.poolForecast ? H.trend.poolForecast(site.e.id, now + FC_FAR) : null;
       var pool = slice(src.pool, a, now), out = slice(src.out, a, now);
       // USACE history missing at the start of the window while CWMS is failing (only a short saved copy): say so.
       var cwf = L.snap && L.snap.sources && L.snap.sources.cwms && L.snap.sources.cwms.failed > 0, el0 = d && d.elev && d.elev.t && d.elev.t.length ? d.elev.t[0] : null;
@@ -221,7 +221,7 @@
     var g = L.snap && L.snap.stations ? L.snap.stations[site.e.id] : null, src2 = longR || g || {};
     var flow = slice(src2.flow, a, now), stage = slice(src2.stage, a, now);
     var nw = L.nwps && L.nwps[site.e.id] && L.nwps[site.e.id].gauge, th = nw && nw.thresholds && nw.thresholds.action;
-    var rf = st.range !== '30d' ? riverFc(nw, flow ? 'flow' : 'stage', flow || stage, b) : null;
+    var rf = riverFc(nw, flow ? 'flow' : 'stage', flow || stage, b);
     return flow ? { main: flow, unit: 'cfs', mainDec: 0, refVal: th && th.flow, refLabel: 'ACTION', sub: stage, subUnit: 'ft', rfc: rf }
       : { main: stage, unit: 'ft', mainDec: 2, refVal: th && th.stage, refLabel: 'ACTION', rfc: rf };
   }
@@ -286,7 +286,7 @@
   }
   function pathOf(s, x, y) { var d = ''; for (var i = 0; i < s.t.length; i++) d += (i ? 'L' : 'M') + x(s.t[i]).toFixed(1) + ' ' + y(s.v[i]).toFixed(1); return d; }
   function ticks(a, b) {
-    var out = [], span = (b - a) / HOUR, step = span <= 30 ? 6 : span <= 200 ? 24 : 24 * 7;
+    var out = [], span = (b - a) / HOUR, step = span <= 30 ? 6 : span <= 400 ? 24 : 24 * 7;   // daily up to ~16 d (7 d back + a 7-day forecast)
     for (var t = Math.ceil(a / HOUR) * HOUR; t <= b; t += HOUR) {
       var p = {}; fParts.formatToParts(new Date(t)).forEach(function (q) { p[q.type] = q.value; });
       var h = +p.hour % 24;
@@ -329,7 +329,11 @@
         var band = 'M' + S.fc.t.map(function (t, i) { return x(t).toFixed(1) + ' ' + y(S.fc.hi[i]).toFixed(1); }).join('L') + 'L' + S.fc.t.slice().reverse().map(function (t, i) { var k = S.fc.t.length - 1 - i; return x(t).toFixed(1) + ' ' + y(S.fc.lo[k]).toFixed(1); }).join('L') + 'Z';
         svg += '<path class="cp-fcband" d="' + band + '"/><path class="cp-fc" d="' + pathOf(S.fc, x, y) + '"/>';
       }
-      if (S.rfc) svg += '<path class="cp-rfc" d="' + pathOf(S.rfc, x, y) + '"><title>NWS forecast, issued ' + esc(fHM.format(new Date(S.rfc.issued))) + '</title></path>';
+      if (S.rfc) {
+        svg += '<path class="cp-rfc" d="' + pathOf(S.rfc, x, y) + '"><title>NWS forecast, issued ' + esc(fHM.format(new Date(S.rfc.issued))) + '</title></path>';
+        var pk = 1; for (var pi = 2; pi < S.rfc.v.length; pi++) if (S.rfc.v[pi] > S.rfc.v[pk]) pk = pi;   // the crest (after the joined reading)
+        if (S.rfc.v[pk] > S.rfc.v[0]) svg += '<circle class="cp-rfc-pk" cx="' + x(S.rfc.t[pk]).toFixed(1) + '" cy="' + y(S.rfc.v[pk]).toFixed(1) + '" r="' + (2.6 * K).toFixed(1) + '"><title>Forecast crest ' + fmt(S.rfc.v[pk], S.mainDec) + ' ' + S.unit + ', ' + esc(fCr.format(new Date(S.rfc.t[pk]))) + '</title></circle>';
+      }
       svg += '<path class="cp-main' + (res ? '' : ' riv') + '" d="' + pathOf(S.main, x, y) + '"/>' + (wl ? '<path class="cp-wi" d="' + pathOf(wl, x, y) + '"/>' : '') + '</g>';
       if (!sc.inRef && refVals.length) {
         var rv = S.ref ? S.ref.v[S.ref.v.length - 1] : S.refVal, up = rv > sc.hi, rl = res ? (S.gov && S.gov.kind === 'target' ? 'TARGET' : 'RULE') : S.refLabel;
@@ -578,9 +582,23 @@
     el.hidden = !html;
     if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
   }
+  // The newest forecast time among the shown sites: a river's NWS forecast (every range) and a dam's pool forecast (not
+  // on 30 d), so the chart's right edge reaches the end of the forecasts. -> ms | null
+  var FC_FAR = 16 * DAY;
+  function fcEnd(now) {
+    var L = live(), end = null;
+    st.sites.forEach(function (k) {
+      var site = SITES[k], t = null;
+      if (site.kind === 'riv') { var g = L.nwps && L.nwps[site.e.id] && L.nwps[site.e.id].gauge, f = g && g.forecast; t = f && f.t && f.t.length ? f.t[f.t.length - 1] : null; }
+      else if (st.range !== '30d' && H.trend && H.trend.poolForecast) { var pf = H.trend.poolForecast(site.e.id, now + FC_FAR); t = pf && pf.t && pf.t.length ? pf.t[pf.t.length - 1] : null; }
+      if (t != null && t > now && t <= now + FC_FAR && (end == null || t > end)) end = t;
+    });
+    return end;
+  }
   function compute() {
-    var now = Date.now();
-    st.win = [now - rangeH() * HOUR, st.range === '30d' ? now + 2 * HOUR : now + DAY];
+    var now = Date.now(), fe = fcEnd(now);
+    // past: the chosen range; ahead: the range's usual look-ahead, or to the end of the forecasts when they go further
+    st.win = [now - rangeH() * HOUR, Math.max(st.range === '30d' ? now + 2 * HOUR : now + DAY, fe || 0)];
     st.ser = {};
     st.sites.forEach(function (k) { st.ser[k] = seriesFor(SITES[k], st.win[0], st.win[1], now); });
     st.g = globalScales(st.sites);
@@ -947,5 +965,5 @@
   }
 
   H.views.compare = { title: 'Compare', render: function (el) { st.el = el; loadState(); saveSites(); bind(); render(); },
-    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
+    _st: st, _readSites: readSites, _parseList: parseList, _scale: scale, _ticks: ticks, _columns: columns, _releaseSteps: releaseSteps, _typicalRate: typicalRate, _headerValues: headerValues, _hoverDots: hoverDots, _readOpts: readOpts, _fitLayout: fitLayout, _sizeK: sizeK, _sections: sections, _fcEnd: fcEnd, _rfRows: rfRows, _rfHTML: rfHTML, _rfBlock: rfBlock, _rfTrend: rfTrend, _rfSpark: rfSpark, _nameTip: nameTip, _st: st, SITES: SITES };
 })(typeof self !== 'undefined' ? self : this);

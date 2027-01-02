@@ -5461,6 +5461,21 @@ console.log('power bi demo');
     'scorecard: opens on the latest complete year (its summary covers every day to 31 Dec, leap years 366), else the year before the last — not blindly the second-to-last (2027 with no scored day yet opens 2026, not 2025)');
 }
 
+// ---- Compare / recorder: the chart reaches the end of the forecasts on every range ----
+{
+  const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 2, 18);
+  const src = cmp.slice(cmp.indexOf('  var FC_FAR = 16 * DAY;'), cmp.indexOf('  function compute() {'));
+  const mk = (range, sites) => new Function('DAY', 'st', 'SITES', 'live', 'H', src + 'return fcEnd;')(DAYX, { range, sites },
+    { HARRISBURG: { kind: 'riv', e: { id: 'h' } }, MONROE: { kind: 'riv', e: { id: 'm' } }, LOP: { kind: 'res', e: { id: 'lop' } } },
+    () => ({ nwps: { h: { gauge: { forecast: { t: [now - HR, now + 7 * DAYX] } } }, m: { gauge: null } } }), { trend: { poolForecast: () => ({ t: [now, now + 3 * DAYX] }) } });
+  const right = (range, sites) => Math.max(range === '30d' ? now + 2 * HR : now + DAYX, mk(range, sites)(now) || 0);
+  check(['24h', '3d', '7d', '30d'].every((r) => right(r, ['HARRISBURG']) === now + 7 * DAYX) && right('3d', ['LOP']) === now + 3 * DAYX && right('30d', ['LOP']) === now + 2 * HR &&
+    right('3d', ['MONROE']) === now + DAYX && right('7d', ['LOP', 'HARRISBURG']) === now + 7 * DAYX &&
+    /st\.win = \[now - rangeH\(\) \* HOUR, Math\.max\(st\.range === '30d' \? now \+ 2 \* HOUR : now \+ DAY, fe \|\| 0\)\];/.test(cmp) && /var rf = riverFc\(nw, flow \? 'flow' : 'stage', flow \|\| stage, b\);/.test(cmp) &&
+    /H\.trend\.poolForecast\(site\.e\.id, now \+ FC_FAR\)/.test(cmp) && /class="cp-rfc-pk"/.test(cmp) && /var fcEnd = now \+ 16 \* 24 \* HOUR;/.test(app),
+    'compare: the right edge = max(the range\'s usual look-ahead, the end of the shown forecasts) — a river\'s 7-day NWS forecast shows whole on 24 h / 3 d / 7 d / 30 d; a dam\'s pool forecast to its end (not on 30 d); no forecast: the usual look-ahead; the recorder draws the whole NWS forecast on every range');
+}
+
 // ---- MCP server tools (mcp/tools.js; offline, against this checkout's data; no npm packages needed) ----
 console.log('mcp');
 OFFLINE_ASYNC.push(require('./mcp/test.js').run(check));

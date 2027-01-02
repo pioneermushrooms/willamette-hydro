@@ -1362,3 +1362,7 @@ Weather and Forecasts are one page with three sub-pages in the panel head: **Out
 - weather-merge-outlook.png, weather-merge-outlook-phone.png, weather-merge-earlier-forecasts.png
 - weather-merge-storm.png, weather-merge-storm-phone.png (radar image failing), weather-merge-storm-open.png
 - weather-merge-history.png
+## Compare: forecast window (claude/ui-fc-window)
+The chart's right edge is the later of now + the range's usual look-ahead and the end of the NWS / pool forecast (capped at 16 days), so a 7-day NWS forecast shows in full on 3 d and 7 d. Day ticks stay daily up to ~16 days, so they cover the future part. An open circle marks the forecast crest.
+- fc-window-3d.png — Salem, 3 d, 7-day mock forecast
+- fc-window-7d.png — Salem, 7 d
