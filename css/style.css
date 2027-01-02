@@ -3376,3 +3376,4 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
 .cp-top .cp-legend { margin-left: calc(var(--cp-lab) + 8px); font-size: 11px; gap: 2px 12px; }
 @media (max-width: 760px) { .cp-top { --cp-lab: 64px; } .cp-cgrid .cp-rivs .chip, .cp-cgrid .cp-chips > .cp-all2 { width: 80px; } }
 .cp-top .cp-lights > span { white-space: nowrap; }
+.cp-rfc-pk { fill: #0f1417; stroke: #3ec98a; stroke-width: 1.4; }

@@ -3057,7 +3057,7 @@
     var fc = { t: [], v: [] }, issued = null, bands = [], fcNote = '';
     if (g && g.forecast && s && s.t.length) {
       var fv = param === 'flow' ? g.forecast.flow : g.forecast.stage, lastT = s.t[s.t.length - 1];
-      var fcEnd = now + (state.range === '24h' ? 24 : 168) * HOUR; // mirror the history window
+      var fcEnd = now + 16 * 24 * HOUR;   // the whole NWS forecast, whatever the range (it runs ~5–7 days)
       fc.t.push(lastT); fc.v.push(s.v[s.v.length - 1]);
       for (var f = 0; f < g.forecast.t.length; f++) {
         if (g.forecast.t[f] <= lastT || fv[f] == null) continue;

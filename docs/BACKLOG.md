@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Compare / trend recorder: window reaches the end of the NWS / pool forecast (≤ 16 d), daily ticks, crest marker — claude/ui-fc-window (preview).
 - River gauges (`claude/ui-river-gauges`): Monroe tracked; NWS forecast + crest line on Compare river cards. Albany, Salem, Mehama, Jefferson tracked. "River forecasts" strip built (`claude/ui-river-strip`).
 - Dock calculator [−] [+] [= inflow] and the calculator icon on Compare cards / the trend recorder (`claude/ui-ramp-both`).
 - Ramp high / low flow period (`claude/ui-ramp-period`): ramps.period(); calculator tag + ⇄; Hills Creek threshold 2,000. Data: ramp alert / audit storm-evac labels to use ramps.period() later.

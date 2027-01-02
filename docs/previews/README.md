@@ -1352,3 +1352,8 @@ Santiam dams, Willamette rivers, Santiam rivers (Mehama, Jefferson moved out of 
 All dams / All gauges together; then the range. Smaller chips (24 px, 10 px type) with uniform widths (dams 38 px,
 rivers 84 px, the row Alls 38 px, All dams / All gauges 84 px); the legend starts at the chip column. At 1100 px every
 dam row fits on one line.
+
+## Compare: forecast window (claude/ui-fc-window)
+The chart's right edge is the later of now + the range's usual look-ahead and the end of the NWS / pool forecast (capped at 16 days), so a 7-day NWS forecast shows in full on 3 d and 7 d. Day ticks stay daily up to ~16 days, so they cover the future part. An open circle marks the forecast crest.
+- fc-window-3d.png — Salem, 3 d, 7-day mock forecast
+- fc-window-7d.png — Salem, 7 d
