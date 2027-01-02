@@ -3977,11 +3977,12 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /@media \(max-width: 760px\) \{\n  \.topbar > \.tabs \{ position: relative; width: auto; flex: 0 0 auto; order: -3; \}/.test(css) && /\.tabs\.open \.nav-list \{ display: flex; \}/.test(css) && /\.nav-more\.open \.nav-more-list \{ display: flex; \}/.test(css) && /\.nav-more\.on \.nav-more-b \{ color: #000; background: var\(--amber\)/.test(css),
     'page menu: 11 pages after the Weather merge (Forecasts gone): six tabs (Overview, Compare, Weather, Schedule, Tools, Fish) + More (Scorecard, Alerts, Sources, Docs, Add to phone; the button names the page when it is one of them); phone ≤ 760 px: one menu button with the page name opening the whole list');
   check(WV._pane('#/weather') === 'outlook' && WV._pane('#/weather/storm') === 'storm' && WV._pane('#/weather/history?d=LOP') === 'history' && WV._pane('#/weather/stormy') === 'outlook' &&
-    /<nav class="wx-subs" aria-label="Weather pages"><a href="#\/weather" data-wx-tab="outlook">Outlook<\/a><a href="#\/weather\/storm" data-wx-tab="storm">Storm tracker<\/a><a href="#\/weather\/history" data-wx-tab="history"/.test(idx) &&
-    /<div class="view-body" data-wx-pane="outlook"><\/div>\n      <div class="wx-pane" data-wx-pane="storm" hidden><\/div>\n      <div class="wx-pane" data-wx-pane="history" hidden><\/div>/.test(idx) &&
-    /H\.fcstview\.view\.render\(el, st\.sel\)/.test(ws) && /H\.storm\.render\(el\)/.test(ws) && /ev\.detail\.route === 'weather'\) showPane\(\)/.test(ws) &&
+    !/wx-subs|data-wx-tab/.test(idx) && !/wx-subs/.test(css) &&
+    /<div class="view-body" data-wx-pane="outlook"><\/div>\n      <section class="wx-storm" id="wx-storm" aria-label="Storm watch"><h3 class="wx-h3">Storm watch<\/h3><div data-wx-pane="storm"><\/div><\/section>\n      <details class="wx-hist" id="wx-history"><summary><b>Forecast vs reality<\/b>/.test(idx) &&
+    /H\.fcstview\.view\.render\(el, st\.sel\)/.test(ws) && /H\.storm\.render\(st\.el\.querySelector\('\[data-wx-pane="storm"\]'\)\)/.test(ws) && /ev\.detail\.route === 'weather'\) showPane\(\)/.test(ws) &&
+    /if \(p === 'history' && det\) \{ det\.open = true; openHistory\(\); \}/.test(ws) && /det\.addEventListener\('toggle', function \(\) \{ if \(det\.open\) openHistory\(\); \}\)/.test(ws) && /tgt\.scrollIntoView\(\{ block: 'start' \}\)/.test(ws) &&
     /nh = '#\/' \+ MOVED\[m\[1\]\] \+ location\.hash\.slice\(2 \+ m\[1\]\.length\)/.test(rt),
-    'weather: one page with three sub-pages (Outlook, Storm tracker, Forecast vs reality: #/weather, #/weather/storm, #/weather/history); Forecast vs reality opens on the basin picked in the Outlook; #/forecasts?d=X lands on #/weather/history?d=X');
+    'weather: one page, no tabs: the Outlook, then the storm row, then Forecast vs reality folded at the bottom (drawn on first opening, on the Outlook\'s basin); #/weather/storm and #/weather/history scroll there (history opens); #/forecasts?d=X lands on #/weather/history?d=X');
   const HR = 3600e3, now = Date.UTC(2027, 0, 2, 12), t = [], p = [];
   for (let i = -30; i <= 30; i++) { t.push(now + i * HR); p.push(i <= 0 ? 0.01 : 0.08); }
   const ser = { t: t, p: p, fz: t.map(() => 5000), temp: t.map(() => 40) }, cell = WV._dayCell('CGR', { basins: { CGR: ser } }, W, now);
@@ -3990,13 +3991,55 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     /function rainAmt\(v\) \{ return H\.weather\.rainAmt\(v\); \}/.test(app) && !/var RAIN_TIERS/.test(app) && /title="Basin rain, past 24 h → next 24 h, in">24 h → next<\/th>/.test(ws) && WV._dayCell('CGR', { basins: {} }, W, now) === '<td class="num mono wx-dim">—</td>',
     'weather: the basin table has the board\'s "24 h → next" rain (same numbers, impact tiers and jump marks, one shared helper in js/weather.js)');
   const hosts = SK.TILES.map((x) => new URL(x.src).hostname);
-  check(SK.TILES.map((x) => x.key).join() === 'pac,wpc,sat,rad' && SK.TILES.every((x) => /^https:\/\//.test(x.src) && /^https:\/\//.test(x.page) && x.every > 0 && x.note) &&
-    hosts.every((h) => /(^|\.)(noaa\.gov|weather\.gov)$/.test(h)) && SK.TILES[1].alt.length === 3 && SK.TILES[1].alt[0][1] === SK.TILES[1].src && SK.TILES[0].src === 'https://ocean.weather.gov/shtml/P_full_00hrsfc.gif' && SK.TILES[1].alt[1][1] === 'https://www.wpc.ncep.noaa.gov/basicwx/92fndfd.gif' && SK.TILES[1].alt[2][1] === 'https://www.wpc.ncep.noaa.gov/basicwx/94fndfd.gif' &&
-    /\/GEOCOLOR\/600x600\.jpg$/.test(SK.TILES[2].src) && /GOES18-PNW-GEOCOLOR-600x600\.gif$/.test(SK.TILES[2].big) && SK.TILES.filter((x) => x.big).length === 1 && /bust\(t\.big \|\| srcOf\(t\)/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) &&
+  const sks = fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8'), TK = {};
+  SK.TILES.forEach((x) => { TK[x.key] = x; });
+  check(SK.TILES.map((x) => x.key).join() === 'sat,rad,wpc,qpf,pac' && SK.TILES.every((x) => /^https:\/\//.test(x.src) && /^https:\/\//.test(x.page) && x.every > 0 && x.note && x.cap && x.cap.length <= 75) &&
+    hosts.every((h) => /(^|\.)(noaa\.gov|weather\.gov)$/.test(h)) && TK.pac.src === 'https://ocean.weather.gov/shtml/P_full_00hrsfc.gif' && /L = storm; fronts move east toward Oregon in 1–3 days/.test(TK.pac.cap) &&
+    TK.wpc.alt.map((a) => a[1].replace('https://www.wpc.ncep.noaa.gov/', '')).join() === 'sfc/namussfcwbg.gif,basicwx/92fndfd.gif,basicwx/94fndfd.gif' && TK.wpc.alt[0][1] === TK.wpc.src &&
+    TK.qpf.alt.map((a) => a[0] + '=' + a[1].replace('https://www.wpc.ncep.noaa.gov/', '')).join() === 'Day 1=qpf/fill_94qwbg.gif,Day 2=qpf/fill_98qwbg.gif,Day 3=qpf/fill_99qwbg.gif,7 days=qpf/p168i.gif' && TK.qpf.alt[0][1] === TK.qpf.src &&
+    /\/GEOCOLOR\/600x600\.jpg$/.test(TK.sat.src) && /GOES18-PNW-GEOCOLOR-600x600\.gif$/.test(TK.sat.big) && SK.TILES.filter((x) => x.big).length === 1 && /bust\(t\.big \|\| srcOf\(t\)/.test(sks) &&
     SK._bust('https://x/a.gif', 10, 0) === 'https://x/a.gif?t=0' && SK._bust('https://x/a.gif', 10, 9 * 60e3) === SK._bust('https://x/a.gif', 10, 0) && SK._bust('https://x/a.gif', 10, 10 * 60e3) !== SK._bust('https://x/a.gif', 10, 0) &&
-    idx.indexOf('js/views/storm.js') > idx.indexOf('js/views/forecasts.js') && idx.indexOf('js/views/storm.js') < idx.indexOf('js/router.js') &&
-    /referrerpolicy="no-referrer"/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /image did not load/.test(fs.readFileSync(path.join(__dirname, 'js', 'views', 'storm.js'), 'utf8')) && /\.sk-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/.test(css),
-    'storm tracker: four official NOAA / NWS images (OPC Pacific surface analysis, WPC fronts now / +24 h / +48 h, GOES West PNW still in the tile, its 7 MB loop only when opened, NWS radar loop; the final URLs, no redirects); reloaded on each source\'s cadence, click for full size, a failed image links the source');
+    idx.indexOf('js/views/storm.js') > idx.indexOf('js/views/forecasts.js') && idx.indexOf('js/views/storm.js') < idx.indexOf('src="js/router.js') &&
+    /referrerpolicy="no-referrer"/.test(sks) && /image did not load/.test(sks) && /\.sk-grid \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/.test(css) && /'<div class="sk-cap">' \+ esc\(t\.cap\) \+ '<\/div>'/.test(sks),
+    'storm row: five official NOAA / NWS images after the pressure chart, each with a one-line caption: GOES West still (its 7 MB loop only when opened), NWS radar loop, WPC fronts now / +24 h / +48 h, WPC rain forecast Day 1 / 2 / 3 / 7 days, OPC North Pacific ("L = storm; fronts move east toward Oregon in 1–3 days"); reloaded on each source\'s cadence, click for full size, a failed image links the source');
+  // basin pressure: fast falls, the chart
+  const HP = 3600e3, n0 = Date.UTC(2027, 0, 5, 12), pt = [], pv = [];
+  for (let i = -48; i <= 168; i++) { pt.push(n0 + i * HP); pv.push(i < 20 ? 1020 : i < 30 ? 1020 - (i - 20) * 1.5 : 1005 + (i - 30) * 0.2); }
+  const PS = { t: pt, v: pv }, falls = W.pressureFalls(PS), phtml = SK._pressureHTML(PS, n0, 600, W.pressureFalls), pu = W.pressureUrl(W.pressurePts());
+  const flat = W.pressureFalls({ t: pt, v: pt.map(() => 1012) }), slow = W.pressureFalls({ t: pt, v: pt.map((x, i) => 1030 - i * 0.9) });
+  check(falls.length === 1 && falls[0].a === n0 + 20 * HP && falls[0].b === n0 + 30 * HP && Math.abs(falls[0].fall - 4.5) < 1e-9 && !flat.length && !slow.length &&
+    Math.abs(SK._change3(PS, n0 + 26 * HP) + 4.5) < 1e-9 && SK._change3(PS, n0) === 0 &&
+    /<b class="mono">1020\.0 hPa<\/b> <span class="mono">30\.12 inHg<\/span> · <span class="mono">±0\.0 in 3 h<\/span> · <span class="pr-hot">fast fall /.test(phtml) &&
+    /class="pr-fall"/.test(phtml) && /falling: storm approaching/.test(phtml) && /class="pr-line pr-fc"/.test(phtml) && /class="pr-now"/.test(phtml) && !/falling: storm/.test(SK._pressureHTML({ t: pt, v: pt.map(() => 1012) }, n0, 600, W.pressureFalls)) &&
+    /&hourly=pressure_msl&/.test(pu) && /past_days=2&forecast_days=7$/.test(pu) && W.pressurePts().length >= 2 && W.pressurePts().length <= 4 &&
+    W.parsePressure([{ hourly: { time: [0, 3600], pressure_msl: [1010, 1012] } }, { hourly: { time: [0, 3600], pressure_msl: [1014, null] } }]).v.join() === '1012,1012' && W.parsePressure({}) === null,
+    'basin pressure: mean sea-level pressure over the basin (one small Open-Meteo request, past 2 days + 7 days), hPa and inHg; falls over 3 hPa in 3 h in amber with "falling: storm approaching"; forecast dashed; a slow or no fall is not flagged');
+}
+
+// ---- USACE outage detail: which series, per dam, and what stands in (js/feedhealth.js; banner, board, Compare) ----
+{
+  const FH = require('./js/feedhealth.js'), HR = 3600e3, now = Date.UTC(2027, 0, 2, 15), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const ser = (hAgo) => ({ t: [now - (hAgo + 1) * HR, now - hAgo * HR], v: [1, 2] });
+  const P = [
+    { code: 'DET', id: 'det', name: 'Detroit', lake: '14180500', series: { elev: 1, stor: 1, out: 1, inflow: 1, rule: 1 } },
+    { code: 'BCL', id: 'bcl', name: 'Big Cliff', gage: { site: '14181500' }, series: { elev: 1, stor: null, out: 1, inflow: 1, rule: 1 } },
+    { code: 'FOS', id: 'fos', name: 'Foster', lake: '14186600', gage: { site: '14187200' }, series: { elev: 1, stor: 1, out: 1, inflow: 1, rule: 1 } }
+  ];
+  const S = {
+    det: { elev: ser(8), pool: Object.assign(ser(0), { usgsFrom: now - 7 * HR }), inflow: ser(8), stor: null, out: ser(0), rule: ser(30) },
+    bcl: { elev: ser(0), inflow: ser(0), out: ser(1), stor: null },
+    fos: { elev: ser(0), inflow: ser(0), out: ser(5), outNow: Object.assign(ser(0), { usgsFrom: now - 4 * HR }), stor: ser(0) }
+  };
+  const rows = FH.scan(P, S, now, 3), f = (t) => ((now - t) / HR) + 'h';
+  const html = FH.listHTML(rows, f, (x) => String(x));
+  check(rows.map((r) => r.code + ':' + r.items.map((i) => i.what + (i.sub ? '=' + i.sub : '')).join('/')).join(' ') === 'DET:pool=USGS lake gauge 14180500/inflow/storage FOS:outflow=USGS gauge 14187200' && FH.count(rows) === 4 &&
+    FH.find(rows, 'DET', 'stor').last === null && FH.find(rows, 'BCL', 'out') === null && FH.find(rows, 'DET', 'rule') === null &&
+    FH.tip(FH.find(rows, 'DET', 'elev'), f) === 'USACE pool feed down since 8h, showing USGS lake gauge 14180500' && FH.tip(FH.find(rows, 'DET', 'inflow'), f) === 'USACE inflow feed down since 8h; no stand-in' && FH.tip(FH.find(rows, 'DET', 'stor'), f) === 'USACE storage feed not answering; no stand-in' &&
+    /<li><b title="Detroit">DET<\/b> <span class="fh-sub">pool: USGS lake gauge 14180500<\/span> · <span class="fh-none">inflow: none, last 8h<\/span> · <span class="fh-none">storage: none, no data<\/span><\/li>/.test(html) &&
+    /FH\.scan\(H\.projects, s\.projects, Date\.now\(\), H\.SETTINGS\.staleHours\)/.test(app) && /USACE series behind at ' \+ fh\.length \+ ' dam'/.test(app) && /<b>Some USACE series are behind<\/b>/.test(app) && (app.match(/\+ fhList \+ '<\/div>'\);/g) || []).length === 3 &&
+    /fhTip\(p, 'inflow'\)/.test(app) && /outUsgs\(d, out\) \? ' usgs-fill' : ''/.test(app) && /cls: 'fh-mk', tip: FH\.tip\(fhIt\('elev'\), fmtT\)/.test(cmp) && /fhIt\('inflow'\)/.test(cmp) && /fhIt\('out'\)/.test(cmp) &&
+    idx.indexOf('src="js/feedhealth.js') > idx.indexOf('src="js/data.js') && idx.indexOf('src="js/feedhealth.js') < idx.indexOf('src="js/app.js'),
+    'USACE outage detail: the banner folds out a list of the series behind per dam (pool / inflow / outflow / storage) and what stands in (USGS lake gauge, gauge below the dam, or none with its last time); also for a partial outage; the board and Compare mark those values with "USACE … feed down since …, showing …"');
 }
 
 // ---- Ramp-limit alert (scripts/alerts-ramp.js; alerts.js; alerts-config.js; setup page; scripts/alerts-ramp-backtest.js) ----
@@ -4896,10 +4939,10 @@ const unmute = (c) => { const o = JSON.parse(JSON.stringify(c)); MUTED.forEach((
     L[1].kind === 'revision' && L[1].release === 2500 && L[1].actual === null && L[1].level === '' &&
     dd.length === 1 && dd[0].t === t0 && dd[0].actual === 2000 && dd[0].level === 'bust' && F.flowLevel(-0.2) === 'off' && F.flowLevel(0.05) === 'ok' &&
     !/'forecasts'/.test(rt.slice(rt.indexOf('var ROUTES'), rt.indexOf('var ALIAS'))) && /var MOVED = \{ forecasts: 'weather\/history' \}/.test(rt) && !/data-route="forecasts"/.test(idx) && !/data-view="forecasts"/.test(idx) &&
-    /<a href="#\/weather\/history" data-wx-tab="history"[^>]*>Forecast vs reality<\/a>/.test(idx) && /data-wx-pane="history"/.test(idx) &&
+    /<details class="wx-hist" id="wx-history"><summary><b>Forecast vs reality<\/b>/.test(idx) && /data-wx-pane="history"/.test(idx) &&
     idx.indexOf('js/fcstlog.js') > 0 && idx.indexOf('js/fcstlog.js') < idx.indexOf('js/views/forecasts.js') && /id="trend-fl" href="#\/weather\/history"/.test(idx) && /tfl\.setAttribute\('href', '#\/weather\/history\?d=' \+/.test(app) &&
     /getGz\(dir \+ m \+ '\.jsonl\.gz'\)/.test(vw) && /many\(D \+ 'rain\/'\), many\('data\/inflowfc-archive\/'\)/.test(vw) && /get\(D \+ 'verify\.json'\)/.test(vw) && /get\('data\/schedule\/decisions\.json'\)/.test(vw) && /root\.HYDRO\.fcstview = api/.test(vw),
-    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); a sub-page of Weather (#/weather/history; the old #/forecasts lands there with its ?d=), linked from the Trend Recorder');
+    'forecast vs reality: rain that fell on the logged 6-h blocks (the live series where the archive stops), each model run anchored to it; NWRFC runs as times and flows; inflow from the archive blocks then the live series; schedule decisions from decisions.json (72 h: assumed vs actual, hindsight release, released for rain that did not come; revisions), else the daily issues (24 h); a folded section at the bottom of Weather (#/weather/history opens it; the old #/forecasts lands there with its ?d=), linked from the Trend Recorder');
 }
 
 // ---- Assistant dock (js/assistant.js): chat fish + gate-height calculator ----

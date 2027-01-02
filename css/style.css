@@ -3416,12 +3416,7 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
   .tabs .nav-more-list a.tab-add { display: inline-flex; }
 }
 
-/* Weather sub-pages: Outlook · Storm tracker · Forecast vs reality (tab row in the panel head) */
-.wx-subs { display: flex; flex-wrap: wrap; gap: 4px; }
-.wx-subs a { padding: 5px 11px; border: 1px solid var(--line); border-radius: 5px; color: var(--text-2); text-decoration: none; font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; background: var(--bg-2); }
-.wx-subs a:hover { color: var(--amber); border-color: var(--amber-dim); }
-.wx-subs a[aria-current] { color: #000; background: var(--amber); border-color: var(--amber); }
-.view-weather .view-body[hidden], .wx-pane[hidden] { display: none; }
+/* Weather: one page — Outlook, storm row, Forecast vs reality folded at the bottom */
 .fl-head .fl-h { margin: 0; font-size: 15px; }
 .wx-t td.wx-day { white-space: nowrap; }
 .wx-t td.wx-day .ws-arr { margin: 0 1px; color: var(--muted); }
@@ -3429,8 +3424,8 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
 .wx-t td.wx-day.wx-up { background: rgba(47, 111, 214, 0.12); }
 
 /* Storm tracker: four official image tiles; click opens full size */
-.sk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 1300px) { .sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { .sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sk-grid { grid-template-columns: minmax(0, 1fr); } }
 .sk-tile { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); }
 .sk-tile figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; }
@@ -3453,9 +3448,37 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
 .sk-x { margin-left: auto; width: 32px; height: 32px; font-size: 20px; line-height: 1; color: var(--text-2); background: none; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 .sk-box-in img { max-width: 100%; max-height: calc(94vh - 60px); object-fit: contain; }
 @media (max-width: 640px) {
-  .view-weather > .panel-head { flex-wrap: wrap; gap: 6px; }
-  .wx-subs { flex-wrap: nowrap; gap: 3px; }
-  .wx-subs a { padding: 4px 7px; font-size: 10px; letter-spacing: 0.02em; white-space: nowrap; }
   .wx-t .wx-nm { display: none; }
 }
 .cp-rfc-pk { fill: #0f1417; stroke: #3ec98a; stroke-width: 1.4; }
+
+/* USACE outage detail (js/feedhealth.js): fold-out list under the banner; markers on affected values */
+.fh { margin-top: 4px; font-size: 12px; }
+.fh summary { cursor: pointer; color: var(--text-2); }
+.fh-list { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.fh-list b { font-family: var(--mono); margin-right: 4px; }
+.fh-sub { color: var(--cyan); }
+.fh-none { color: var(--muted); }
+.cp-vals .fh-mk { color: var(--stale, #9a8fd0); text-decoration: underline dotted; text-underline-offset: 3px; }
+
+.wx-storm { margin-top: 14px; }
+.wx-h3 { margin: 0 0 6px; font: 600 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
+.wx-hist { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.wx-hist > summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
+.wx-hist > summary .hint { font-size: 11.5px; }
+.wx-hist[open] > summary { margin-bottom: 8px; }
+.sk-cap { font-size: 11.5px; color: var(--text-2); line-height: 1.3; }
+.sk-pr .pr-svg { display: block; width: 100%; height: auto; }
+.pr-head { font-size: 12.5px; }
+.pr-head .mono { font-family: var(--mono); }
+.pr-hot { color: var(--amber); font-weight: 600; }
+.pr-grid { stroke: rgba(255, 255, 255, 0.06); }
+.pr-day { stroke: rgba(255, 255, 255, 0.08); }
+.pr-ax { fill: var(--muted); font: 10px var(--mono); }
+.pr-unit { fill: var(--text-2); font: 600 10px var(--mono); }
+.pr-line { fill: none; stroke: #8fd4ff; stroke-width: 1.8; }
+.pr-fc { stroke-dasharray: 5 4; stroke-width: 1.5; opacity: 0.85; }
+.pr-fall { fill: none; stroke: var(--amber); stroke-width: 3; stroke-linecap: round; }
+.pr-now { stroke: var(--amber); stroke-dasharray: 2 3; opacity: 0.7; }
+.pr-nowt { fill: var(--amber); }
+.pr-lab { fill: var(--amber); font: 600 11px var(--sans); }

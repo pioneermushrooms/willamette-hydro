@@ -8,8 +8,9 @@
  *   Storm outlook: the atmospheric-river proxy at Newport (6-h blocks) and the NWS alerts for the basin.
  *   Revisions: the next 72 h as each archived forecast cycle had it (data/forecast-archive/rain.json).
  *   Credibility: how often heavy-rain days were called a day ahead (data/weather/verify.json).
- * Sub-pages (a tab row in the panel head): Outlook (#/weather, all of the above), Storm tracker (#/weather/storm,
- *   js/views/storm.js) and Forecast vs reality (#/weather/history[?d=LOP], js/views/forecasts.js).
+ * One page: the Outlook (all of the above), then the storm row (pressure, satellite, radar, fronts, rain forecast,
+ *   North Pacific; js/views/storm.js; #/weather/storm scrolls to it), then Forecast vs reality folded at the bottom
+ *   (js/views/forecasts.js; #/weather/history[?d=LOP] opens it and scrolls to it).
  * The Overview rain card is this page's chart() (embedChart), earlier forecasts and the logged AR included.
  * Data: HYDRO.weather.pageData('models' | 'ensemble' | 'ar' | 'verify' | 'huc8' | 'project-basins').
  * Browser: window.HYDRO.views.weather (pure helpers with a leading underscore for check.js).
@@ -440,17 +441,22 @@
     }
   }
 
-  // ---- Sub-pages: Outlook · Storm tracker · Forecast vs reality (the tab row in the panel head) ----
+  // ---- One page: Outlook, then the storm row, then Forecast vs reality folded at the bottom. #/weather/storm and
+  // #/weather/history[?d=LOP] scroll to those (the latter opens it); it is drawn on first opening, on the Outlook's basin. ----
   function pane(hash) { var m = /^#\/weather\/(storm|history)\b/.exec(hash || ''); return m ? m[1] : 'outlook'; }
   var paneDone = {};
+  function openHistory() {
+    var el = st.el && st.el.querySelector('[data-wx-pane="history"]');
+    if (!el || !H.fcstview) return;
+    if (!paneDone.history) { paneDone.history = true; H.fcstview.view.render(el, st.sel); } else H.fcstview.view.show(st.sel);
+  }
   function showPane() {
     if (!st.el) return;
-    var p = pane(location.hash);
-    st.el.querySelectorAll('[data-wx-pane]').forEach(function (x) { x.hidden = x.getAttribute('data-wx-pane') !== p; });
-    st.el.querySelectorAll('[data-wx-tab]').forEach(function (a) { if (a.getAttribute('data-wx-tab') === p) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-    var el = st.el.querySelector('[data-wx-pane="' + p + '"]');
-    if (p === 'history' && H.fcstview) { if (!paneDone.history) { paneDone.history = true; H.fcstview.view.render(el, st.sel); } else H.fcstview.view.show(st.sel); }
-    if (p === 'storm' && H.storm) { if (!paneDone.storm) { paneDone.storm = true; H.storm.render(el); } else H.storm.refresh(); }
+    if (!paneDone.storm && H.storm) { paneDone.storm = true; H.storm.render(st.el.querySelector('[data-wx-pane="storm"]')); }
+    var p = pane(location.hash), det = st.el.querySelector('#wx-history');
+    if (p === 'history' && det) { det.open = true; openHistory(); }
+    var tgt = p === 'storm' ? st.el.querySelector('#wx-storm') : p === 'history' ? det : null;
+    if (tgt && tgt.scrollIntoView) setTimeout(function () { tgt.scrollIntoView({ block: 'start' }); }, 0);
   }
 
   // ---- Overview embed: the selected basin's rain chart under the home map (js/app.js geographic map) ----
@@ -482,6 +488,7 @@
         var bt = e.target.closest && e.target.closest('[data-run]'); if (bt && !bt.disabled && el.contains(bt)) { runStep(bt.getAttribute('data-run')); render(); }
       });
       document.addEventListener('hydro:route', function (ev) { if (ev.detail && ev.detail.route === 'weather') showPane(); });
+      var det = el.querySelector('#wx-history'); if (det) det.addEventListener('toggle', function () { if (det.open) openHistory(); });
       // the 24 h column reads the board's live weather; redraw when it lands (only the basin table changes)
       document.addEventListener('hydro:data', function () { var tb = el.querySelector('.wx-tbox'); if (tb && st.d.models) tb.innerHTML = table(); });
       el.addEventListener('pointermove', scrub);

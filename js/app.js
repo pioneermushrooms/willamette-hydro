@@ -496,15 +496,23 @@
     // USACE not answering (CWMS requests failing, or the circuit breaker in js/data.js open) and no forebay reading to age.
     var hs = H.http && H.http.status ? H.http.status() : null, down = cwNew == null && (cw.failed > 0 || !!(hs && hs.down));
     var bn = $('#stale-banner');
+    // which series, per dam, and what stands in (js/feedhealth.js): a fold-out list under the banner line
+    var FH = H.feedHealth, fh = FH ? FH.scan(H.projects, s.projects, Date.now(), H.SETTINGS.staleHours) : [], fhN = FH ? FH.count(fh) : 0;
+    state.feedRows = fh; if (FH) FH.rows = fh;   // Compare reads it too
+    var fhList = fhN ? '<details class="fh"><summary>' + fhN + ' USACE series behind at ' + fh.length + ' dam' + (fh.length > 1 ? 's' : '') + ' · which, and what is shown instead</summary>' + FH.listHTML(fh, stamp, esc) + '</details>' : '';
     if (bn && down) {
       var since = outageSince(s);
       bn.hidden = false;
       setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data not responding' + (since != null ? ' since ' + esc(stamp(since)) : '') + '</b> — ' +
-        'pool levels come from USGS lake gages (shown <u class="sb-u">dotted</u>); inflow, storage and % full are unavailable until USACE answers.</div>');
+        'pool levels come from USGS lake gages (shown <u class="sb-u">dotted</u>); inflow, storage and % full are unavailable until USACE answers.' + fhList + '</div>');
+    } else if (bn && !lag && fhN) {
+      // some dams' series behind while the rest are current
+      bn.hidden = false;
+      setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>Some USACE series are behind</b> — ' + fh.map(function (r) { return r.code; }).join(', ') + '; values marked <span class="age-chip">old</span> or <u class="sb-u">dotted</u>.' + fhList + '</div>');
     } else if (bn) {
       bn.hidden = !lag;
       if (lag) setHTML(bn, '<span class="sb-ic" aria-hidden="true">!</span><div><b>USACE data delayed ' + ageText(cwNew) + '</b> — USACE\'s public feed has published nothing since ' + esc(stamp(cwNew)) + '. ' +
-        'Pool levels (and outflow where a gage is below the dam) are carried on from USGS gages and shown <u class="sb-u">dotted</u>; values marked <span class="age-chip">old</span> are USACE\'s last readings (inflow, storage, % full, Lookout Point and Green Peter outflow, Blue River pool).</div>');
+        'Pool levels (and outflow where a gage is below the dam) are carried on from USGS gages and shown <u class="sb-u">dotted</u>; values marked <span class="age-chip">old</span> are USACE\'s last readings (inflow, storage, % full, Lookout Point and Green Peter outflow, Blue River pool).' + fhList + '</div>');
     }
     b.push('<span class="badge ' + (lag ? 'warn' : cw.ok === cwTotal ? 'ok' : cw.ok ? 'warn' : 'err') + '" title="' + esc((lag ? 'USACE has published nothing newer than ' + stamp(cwNew) + '; pool and outflow are carried on from the USGS lake and below-dam gages where they exist.\n' : '') + cw.errors.join('\n')) + '">USACE CWMS ' +
       (lag ? fmt(behind, 1) + ' h behind' : (cw.ok === cwTotal ? '✓ ' : '') + cw.ok + '/' + cwTotal + ' series') + '</span>');
@@ -2186,6 +2194,10 @@
     return c.v;
   }
 
+  // Outage markers (js/feedhealth.js): the hover text for a dam's series that USACE has stopped sending, '' when current.
+  function fhTip(p, key) { var it = H.feedHealth && H.feedHealth.find(state.feedRows, p.code, key); return it ? H.feedHealth.tip(it, stamp) : ''; }
+  // Outflow shown from the USGS gauge below the dam (USACE behind)
+  function outUsgs(d, out) { var o = outOf(d); return !!(o && o.usgsFrom && out && out.t >= o.usgsFrom); }
   function renderList() {
     var none = '<span class="na">—</span>';
     if (state.snap) { loadOest(); loadTempTargets(); }
@@ -2200,9 +2212,9 @@
           govTip(gv, r, el, p.code)) +
         rateCell(d && poolOf(d)) +
         flowOldCell((oestDex(p) && inn ? cell(oestPair(inn, oestDex(p), true), inn && isStale(inn.t) ? 'is-stale' : '', 'Inflow: USACE (top) and ≈ estimate. ' + oestDexTip(oestDex(p))) :
-          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — last reading ' + stamp(inn.t) : ''))), oi) +
+          cell(inn ? fmt(inn.v, 0) : none, (inn && inn.v < 0 ? 'neg' : '') + (inn && isStale(inn.t) ? ' is-stale' : ''), 'Inflow (computed by USACE)' + (sm ? ', ' + sm.note + '; latest reading ' + fmt(inn0.v, 0) : '') + (inn && isStale(inn.t) ? ' — ' + (fhTip(p, 'inflow') || 'last reading ' + stamp(inn.t)) : ''))), oi) +
         flowOldCell((oestFor(p) && out ? cell(oestPair(out, oestFor(p), true), out && isStale(out.t) ? 'is-stale' : '', oestTip(oestFor(p))) :
-          cell(out ? fmt(out.v, 0) : none, out && isStale(out.t) ? 'is-stale' : '', out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : '')), oo) +
+          cell(out ? fmt(out.v, 0) : none, (out && isStale(out.t) ? 'is-stale' : '') + (outUsgs(d, out) ? ' usgs-fill' : ''), out && isStale(out.t) ? 'Outflow — last reading ' + stamp(out.t) : outUsgs(d, out) ? 'Outflow: ' + fhTip(p, 'out') : '')), oo) +
         netCell(inn, out, sm && sm.note, p.code, oi || oo) + belowCell(p) + tempCell(p.code, d && d.gageTempC, p.tempGage ? 'USGS ' + p.tempGage.site + ' ' + p.tempGage.short : '', tempVia(p)) + (H.basinHas('tdg') ? tdgCell(p) : '') + wxCells(wxSummary(p)), miniCup(p, el, gv || r), tip, rowAge([el, oi ? null : inn, oo ? null : out]));
     }).join(''));
     setHTML($('#riv-list'), H.stations.map(function (s) {

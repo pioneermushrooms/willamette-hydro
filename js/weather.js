@@ -352,6 +352,51 @@
     return pr;
   }
 
+  // ---- Basin pressure (the Weather page's pressure chart) ----
+  // Mean sea-level pressure, hPa, averaged over one point per dam basin (at most 4, spread over the basin): past 2 days
+  // and 7 days ahead. Its own small request (pressure only), so the board's weather request stays as it is.
+  function pressurePts() { return CODES.filter(function (c, i) { return i % Math.max(1, Math.floor(CODES.length / 4)) === 0; }).slice(0, 4).map(function (c) { return BASINS[c].pts[0]; }); }
+  function pressureUrl(pts) {
+    return BASE + '?latitude=' + pts.map(function (p) { return p[0]; }).join(',') + '&longitude=' + pts.map(function (p) { return p[1]; }).join(',') +
+      '&hourly=pressure_msl&timeformat=unixtime&timezone=GMT&past_days=2&forecast_days=7';
+  }
+  // -> { t[], v[] hPa } (mean of the points per hour), or null
+  function parsePressure(j) {
+    var arr = (Array.isArray(j) ? j : [j]).filter(function (x) { return x && x.hourly && x.hourly.time && x.hourly.pressure_msl; });
+    if (!arr.length) return null;
+    var out = { t: [], v: [] };
+    arr[0].hourly.time.forEach(function (ts, i) {
+      var sum = 0, m = 0;
+      arr.forEach(function (x) { var v = x.hourly.pressure_msl[i]; if (v != null && isFinite(v)) { sum += +v; m++; } });
+      if (m) { out.t.push(ts * 1000); out.v.push(sum / m); }
+    });
+    return out.t.length ? out : null;
+  }
+  // Fast falls: hours where pressure dropped more than `drop` hPa over the previous `hours` h (default 3 hPa / 3 h).
+  // -> [{ a, b (ms, the stretch), fall (largest drop, hPa) }]
+  function pressureFalls(s, drop, hours) {
+    drop = drop == null ? 3 : drop; hours = hours || 3;
+    var out = [], cur = null;
+    if (!s || !s.t) return out;
+    for (var i = 0; i < s.t.length; i++) {
+      var j = i; while (j > 0 && s.t[i] - s.t[j - 1] <= hours * HOUR) j--;
+      var d = s.t[i] - s.t[j] >= hours * HOUR - 1 ? s.v[j] - s.v[i] : 0;
+      if (d > drop) { if (cur && s.t[j] <= cur.b) { cur.b = s.t[i]; cur.fall = Math.max(cur.fall, d); } else { cur = { a: s.t[j], b: s.t[i], fall: d }; out.push(cur); } }
+    }
+    return out;
+  }
+  var prCache = null;
+  function loadPressure(opts) {
+    opts = opts || {};
+    if (!opts.force && prCache && (prCache.then || Date.now() - prCache.fetchedAt < TTL)) return prCache.then ? prCache : Promise.resolve(prCache);
+    var pr = H.http.fetchJson(pressureUrl(pressurePts()), {}, 30000, 2).then(function (j) {
+      prCache = { fetchedAt: Date.now(), s: parsePressure(j), error: null };
+      return prCache;
+    }, function (err) { prCache = null; return { fetchedAt: Date.now(), s: null, error: err.message || 'failed' }; });
+    prCache = pr;
+    return pr;
+  }
+
   // Strip series for one project over [start, end]: hourly (≤ 92 days back) or daily (archive).
   // An `end` in the future also returns the forecast hours up to it (at most 16 days ahead).
   function loadRange(code, start, end) {
@@ -444,6 +489,7 @@
   }
 
   return {
+    pressureUrl: pressureUrl, parsePressure: parsePressure, pressureFalls: pressureFalls, loadPressure: loadPressure, pressurePts: pressurePts,
     RAIN_TIERS: RAIN_TIERS, rainTier: rainTier, rainAmt: rainAmt, rainJump: rainJump, inch: inch,
     pageData: pageData, groupValue: groupValue, medianWindow: medianWindow, wasIssue: wasIssue,
     BASE: BASE, BASINS: BASINS, CODES: CODES, WET: WET, DRY_GAP: DRY_GAP, ACFT_PER_IN_SQMI: ACFT_PER_IN_SQMI,

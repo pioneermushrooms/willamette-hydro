@@ -5,6 +5,7 @@ update it when an item is done or a new idea comes up.
 Format: `- [ ] item — context (area: ui | schedule | data)`. Move finished items to **Done** with the date.
 
 ## Open
+- Weather on one page (Outlook, Storm watch with pressure + QPF, Forecast vs reality folded); USACE outage list per dam + markers — claude/ui-weather-one (preview). QPF image names to be confirmed.
 - Weather + Forecasts merged (Outlook · Storm tracker · Forecast vs reality), Overview card extras synced, page menu six tabs + More / phone ☰ — claude/ui-weather-merge (preview). Storm-tracker image URLs not yet confirmed live from a cloud session.
 - Compare / trend recorder: window reaches the end of the NWS / pool forecast (≤ 16 d), daily ticks, crest marker — claude/ui-fc-window (preview).
 - River gauges (`claude/ui-river-gauges`): Monroe tracked; NWS forecast + crest line on Compare river cards. Albany, Salem, Mehama, Jefferson tracked. "River forecasts" strip built (`claude/ui-river-strip`).

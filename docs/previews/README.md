@@ -1366,3 +1366,10 @@ Weather and Forecasts are one page with three sub-pages in the panel head: **Out
 The chart's right edge is the later of now + the range's usual look-ahead and the end of the NWS / pool forecast (capped at 16 days), so a 7-day NWS forecast shows in full on 3 d and 7 d. Day ticks stay daily up to ~16 days, so they cover the future part. An open circle marks the forecast crest.
 - fc-window-3d.png — Salem, 3 d, 7-day mock forecast
 - fc-window-7d.png — Salem, 7 d
+
+## Weather on one page, storm watch with pressure and rain forecast; USACE outage detail (claude/ui-weather-one)
+- **USACE outage, which series:** the banner gets a fold-out line listing the USACE series that are behind, per dam (pool / inflow / outflow / storage), and what stands in for each: the USGS lake gauge, the gauge below the dam, or "none, last <time>". It also shows for a partial outage ("Some USACE series are behind — HCR, GPR, DET, FOS"). On the Overview board and in Compare the affected values carry the stale colour, dotted, with "USACE pool feed down since …, showing USGS lake gauge 14180500" on hover. Source: `js/feedhealth.js`. Previews: outage-banner-list.png, outage-board.png, outage-compare.png (a mock outage of DET pool / inflow / storage, FOS pool, HCR inflow, GPR inflow / outflow).
+- **One Weather page, no tabs:** the Outlook first, then **Storm watch**, then **Forecast vs reality** folded at the bottom. `#/weather/storm` scrolls to Storm watch; `#/weather/history?d=DET` opens Forecast vs reality and scrolls to it.
+- **Storm watch:** basin pressure chart, satellite, radar, WPC fronts (now / +24 h / +48 h), WPC rain forecast (Day 1 / 2 / 3 / 7 days) and the OPC North Pacific map, each with a one-line caption on how to read it.
+- **Basin pressure:** mean sea-level pressure over the basin, past 2 days plus 7 days ahead, in hPa and inHg, from one small Open-Meteo request. A fall of more than 3 hPa in 3 h is amber and labelled "falling: storm approaching".
+- Previews (stand-in images; the pressure data is mocked): weather-one-top.png, weather-one-storm.png, weather-one-phone-top.png, weather-one-phone-storm.png, weather-one-phone-bottom.png.

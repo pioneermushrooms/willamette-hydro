@@ -49,6 +49,7 @@
   function fmt(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0), x = Math.round(n * r) / r; if (x === 0) x = 0; return x.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function signed(n, d) { if (n == null || !isFinite(n)) return '—'; var r = Math.pow(10, d || 0); return Math.round(n * r) === 0 ? '±' + fmt(0, d) : (n > 0 ? '+' : '−') + fmt(Math.abs(n), d); }
   var fT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fFH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fHM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var fParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
   function rangeH() { return RANGES.filter(function (r) { return r[0] === st.range; })[0][2]; }
@@ -433,12 +434,17 @@
       var crossed = false;
       if (S.main && S.gov && t == null) { var p0 = valAt(S.main, now - DAY, 3 * HOUR), t0 = interpAt(S.gov, now - DAY); if (p0 != null && t0 != null && dev != null && (p0 - t0) * dev < 0) crossed = true; }
       o.pool = { text: fmt(pv, 2) };
+      // USACE series behind (js/feedhealth.js, set by the Overview's feed check): the stale colour and "feed down since …"
+      var FH = H.feedHealth, fmtT = function (x) { return fFH.format(x); }, fhIt = function (key) { return t == null && FH && FH.rows ? FH.find(FH.rows, site.e.code, key) : null; };
+      if (fhIt('elev')) o.pool = { text: o.pool.text, cls: 'fh-mk', tip: FH.tip(fhIt('elev'), fmtT) };
       var off = tgtLevel(dev, crossed, above, below);
       o.tgt = { text: signed(dev, 1), cls: off.cls, tip: off.tip };
       var rate = t == null && S.rate ? S.rate.v : null, hot = rate != null && Math.abs(rate) >= 0.02 && S.typ != null && Math.abs(rate) > Math.max(2 * S.typ, 0.02);
       o.rate = { text: t == null ? signed(rate, 2) : '', cls: hot ? 'warn' : '' };
       var vi = fut ? null : at(S.flowsIn), vo = fut ? null : at(S.flowsOut);
-      o['in'] = { text: fmt(vi) }; o.out = { text: fmt(vo) }; o.net = { text: vi != null && vo != null ? signed(vi - vo, 0) : '—', cls: vi != null && vo != null ? (vi - vo > 0 ? 'up' : vi - vo < 0 ? 'dn' : '') : '' };
+      o['in'] = { text: fmt(vi) }; o.out = { text: fmt(vo) };
+      if (fhIt('inflow')) o['in'] = { text: o['in'].text, cls: 'fh-mk', tip: FH.tip(fhIt('inflow'), fmtT) };
+      if (fhIt('out')) o.out = { text: o.out.text, cls: 'fh-mk', tip: FH.tip(fhIt('out'), fmtT) }; o.net = { text: vi != null && vo != null ? signed(vi - vo, 0) : '—', cls: vi != null && vo != null ? (vi - vo > 0 ? 'up' : vi - vo < 0 ? 'dn' : '') : '' };
       var f24 = S.fc && S.fc.t.length > 24 ? S.fc.v[24] : null;
       o.fc = { text: fmt(f24, 1) };
       var rtag = t == null && H.fcstGhost ? H.fcstGhost.rainTag(S.rainD, 'short') : '';
