@@ -5532,6 +5532,30 @@ console.log('power bi demo');
     'compare: one right edge for all cards (st.win) — the longest pool or NWS river forecast among them, capped at 16 d; the ~9-day NWRFC inflow forecast does not stretch it (its line stops at the edge); not on 30 d for dams');
 }
 
+// ---- Fish: day / night for the ramp-rate cutoffs (js/assistant.js sunState / sunText / sunRing; js/ramps.js sun) ----
+{
+  const A = require('./js/assistant.js'), RA = require('./js/ramps.js'), HR = 3600e3, as = fs.readFileSync(path.join(__dirname, 'js', 'assistant.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, 'css', 'style.css'), 'utf8');
+  const fmt = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(t);
+  const noonJan = Date.UTC(2027, 0, 2, 20), sJan = RA.sun(noonJan), dJan = A.sunState(RA, noonJan), tJan = A.sunText(dJan, fmt);
+  const soon = A.sunState(RA, sJan.set - 18 * 60e3), tSoon = A.sunText(soon, fmt);
+  const lateJan = Date.UTC(2027, 0, 3, 7), nJan = A.sunState(RA, lateJan), tN = A.sunText(nJan, fmt);          // 11 PM PST
+  const early = Date.UTC(2027, 0, 2, 13), nE = A.sunState(RA, early);                                              // 5 AM PST
+  const noonJul = Date.UTC(2027, 6, 2, 19), dJul = A.sunState(RA, noonJul), tJul = A.sunText(dJul, fmt);
+  const rise = RA.sun(noonJul).rise, tR = A.sunText(A.sunState(RA, rise - 29 * 60e3), fmt);
+  check(fmt(sJan.rise) === '7:51 AM' || /^7:[45]\d AM$/.test(fmt(sJan.rise)), 'fish sun: Jan sunrise near 7:50 AM over the basin (' + fmt(sJan.rise) + ')');
+  check(dJan.day && dJan.fry && dJan.night && dJan.next.kind === 'sunset' && dJan.next.t === sJan.set && dJan.frac > 0.4 && dJan.frac < 0.6 && !dJan.soon &&
+    tJan.line === 'Day · sunset ' + fmt(sJan.set) && tJan.line2 === 'night rate all day (fry)' && /night rate, 0\.1 ft\/hr/.test(tJan.tip) && /1 Jan to 31 Mar the night rate applies all day \(fry\)/.test(tJan.tip) && tJan.cls === 'is-day' &&
+    soon.soon && soon.mins === 18 && tSoon.line === 'sunset in 18 min' && tSoon.cls === 'is-day is-soon' &&
+    !nJan.day && nJan.next.kind === 'sunrise' && nJan.next.t === RA.sun(lateJan + 24 * HR).rise && nJan.start === RA.sun(lateJan).set && tN.line === 'Night · sunrise ' + fmt(nJan.next.t) && tN.cls === 'is-night' &&
+    !nE.day && nE.next.t === RA.sun(early).rise && nE.start === RA.sun(early - 24 * HR).set && nE.frac > 0.5 &&
+    dJul.day && !dJul.fry && !dJul.night && tJul.line2 === '' && /day rate, 0\.2 ft\/hr/.test(tJul.tip) && tR.line === 'sunrise in 29 min' && A.sunState(RA, rise - 31 * 60e3).soon === false &&
+    /class="as-sg"/.test(A.sunRing(dJan)) && /class="as-mg"/.test(A.sunRing(nJan)) && A.sunState(null, noonJan) === null &&
+    /<span class="as-sun" data-as-sun><\/span><\/button>/.test(as) && /paintSun\(\); setInterval\(paintSun, 60000\);/.test(as) && /data-as="chat"/.test(as) &&
+    /var sn = \/flood season\/\.test\(rd\.tip \|\| ''\) \? null : sunState\(RA, Date\.now\(\)\);/.test(as) && /sn\.fry \? 'night rate \(fry\)' : sn\.night \? 'night' : 'day'/.test(as) &&
+    /\.as-fish\.is-night > svg:first-child \{ filter: brightness\(0\.72\)/.test(css) && /\.as-sunl\.is-soon b \{ color: var\(--amber\); \}/.test(css) && typeof RA.frySeason === 'function',
+    'fish: a sun by day / moon at night on an arc over the bubble (how far through the day or night), "Day · sunset 4:41 PM" / "Night · sunrise 7:47 AM", amber "sunset in 18 min" within 30 min; 1 Jan – 31 Mar "night rate all day (fry)"; the hover names the down-ramp limit in force (day 0.2 / night 0.1 ft/hr); the calculator\'s ramp line says day / night from the same state; the fish still opens the chat');
+}
+
 // ---- Compare / recorder: the chart reaches the end of the forecasts on every range ----
 {
   const cmp = fs.readFileSync(path.join(__dirname, 'js', 'views', 'compare.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, 'js', 'app.js'), 'utf8'), HR = 3600e3, DAYX = 24 * HR, now = Date.UTC(2027, 0, 2, 18);

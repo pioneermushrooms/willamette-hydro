@@ -1379,3 +1379,11 @@ The chart's right edge is the later of now + the range's usual look-ahead and th
 - **Taller flow chart:** a dam card's flow chart now takes about 40 % of the plot (it was a thin strip of about 20 %); the pool keeps the upper part.
 - **Right edge:** one edge for every card. It is the range's look-ahead, extended to the longest pool forecast or NWS river forecast among the shown cards, capped at 16 d. Each line stops where its data ends.
 - compare-scale-3d-before/after.png, compare-scale-7d-before/after.png: Lookout Point (in 1,266 vs out 1,200, a 66 cfs gap), Foster (1,351 vs 1,418), Dexter (3,191 vs 3,180) and Salem, with the same mock data before and after.
+
+## Fish: day / night for the ramp-rate cutoffs (claude/ui-fish-sun)
+- A thin arc over the fish bubble runs from sunrise (left) to sunset (right), with the sun by day or the moon at night on it, showing how far through the day or night it is. Times come from `ramps.sun` over the basin. At night the bubble is tinted darker.
+- A small label beside the bubble reads "Day · sunset 4:41 PM" or "Night · sunrise 7:46 AM". Within 30 min of the cutoff it turns amber: "sunset in 18 min".
+- 1 Jan – 31 Mar the label has a second line, "night rate all day (fry)". The hover text names the down-ramp limit in force now: day 0.2 / night 0.1 ft/hr at most dams.
+- The calculator's ramp line gets a small day / night / night rate (fry) tag from the same state. The tag is hidden in the flood-season (high-flow) regime, whose limits don't change between day and night.
+- Clicking the fish still opens the chat.
+- fish-sun-day.png (2 Jan noon), fish-sun-night.png (10 PM), fish-sun-soon.png (18 min before sunset), fish-sun-jul.png (July: no fry line), fish-sun-phone.png, fish-sun-calc.png.

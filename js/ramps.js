@@ -388,6 +388,6 @@
       daily: { downFt: low.downDayFt || null, downFrac: low.downDayFrac || null, upFt: low.upDayFt || null }, note: r.note || null };
   }
 
-  return { period: period, POOL_OF: POOL_OF, floodSeason: floodSeason, RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, limit: limit, profile: profile, model: model, timed: timed, describe: describe, get: get,
+  return { period: period, POOL_OF: POOL_OF, floodSeason: floodSeason, RULES: RULES, RULES_2025: RULES_2025, EFF_2026: EFF_2026, ruleAt: ruleAt, linksAt: linksAt, CHANGES: CHANGES, LINKS: LINKS, LINKS_2025: LINKS_2025, UNRESTRICTED: UNRESTRICTED, sun: sun, isDay: isDay, frySeason: frySeason, limit: limit, profile: profile, model: model, timed: timed, describe: describe, get: get,
     stage: stageModel };
 });

@@ -196,6 +196,40 @@
     return { text: text, unit: l.unit, cfs: Math.round(l.cfs), dir: dir,
       tip: dir + (dir === 'down' ? (l.night ? ', night rate' : ', day rate') : '') + (l.regime === 'high' ? ', flood season' : '') + ' · ' + r.cite };
   }
+  // ---- Day / night on the fish: the ramp-rate cutoffs (js/ramps.js sun: sunrise → sunset over the basin) ----
+  // -> { day, start, end, frac (0..1 through this day or night), next: { kind: 'sunset' | 'sunrise', t }, mins (to it),
+  //      soon (≤ 30 min), fry (1 Jan – 31 Mar: the night rate all day), night (the night rate applies now) }
+  var SOON = 30;
+  function sunState(RA, t) {
+    if (!RA || !RA.sun) return null;
+    var D = 864e5, s = RA.sun(t), day = t >= s.rise && t < s.set, a, b, nx;
+    if (day) { a = s.rise; b = s.set; nx = { kind: 'sunset', t: s.set }; }
+    else if (t < s.rise) { a = RA.sun(t - D).set; b = s.rise; nx = { kind: 'sunrise', t: s.rise }; }
+    else { a = s.set; b = RA.sun(t + D).rise; nx = { kind: 'sunrise', t: b }; }
+    var mins = Math.max(0, Math.ceil((nx.t - t) / 60000)), fry = !!(RA.frySeason && RA.frySeason(t));
+    return { day: day, start: a, end: b, frac: Math.max(0, Math.min(1, (t - a) / (b - a))), next: nx, mins: mins, soon: mins <= SOON, fry: fry, night: fry || !day };
+  }
+  // The label by the fish: "Day · sunset 4:41 PM" / "Night · sunrise 7:47 AM"; "sunset in 18 min" within 30 min;
+  // a second line "night rate all day (fry)" 1 Jan – 31 Mar. The hover text: the down-ramp limit in force now.
+  // fmt(t) -> "4:41 PM". -> { line, line2, tip, cls }
+  function sunText(ss, fmt) {
+    if (!ss) return null;
+    var k = ss.next.kind, line = ss.soon ? k + ' in ' + ss.mins + ' min' : (ss.day ? 'Day' : 'Night') + ' · ' + k + ' ' + fmt(ss.next.t);
+    var rate = ss.night ? 'night rate, 0.1 ft/hr' : 'day rate, 0.2 ft/hr';
+    var tip = (ss.day ? 'Day' : 'Night') + ' (' + k + ' ' + fmt(ss.next.t) + '). Down-ramp limit now: ' + rate + ' at most dams' +
+      (ss.fry ? ' — 1 Jan to 31 Mar the night rate applies all day (fry)' : '') + '.';
+    return { line: line, line2: ss.fry ? 'night rate all day (fry)' : '', tip: tip, cls: (ss.day ? 'is-day' : 'is-night') + (ss.soon ? ' is-soon' : '') };
+  }
+  // The ring around the fish: an arc over the top from rise (left) to set (right), the part gone lit, the sun or moon on it.
+  function sunRing(ss) {
+    if (!ss) return '';
+    var R = 41, c = 44, ang = Math.PI * (1 - ss.frac), px = c + R * Math.cos(ang), py = c - R * Math.sin(ang), f = function (v) { return v.toFixed(1); };
+    var glyph = ss.day ? '<circle class="as-sg" cx="' + f(px) + '" cy="' + f(py) + '" r="5.5"/>'
+      : '<path class="as-mg" d="M' + f(px + 1.5) + ' ' + f(py - 5.5) + 'a5.5 5.5 0 1 0 4 9.5a4.4 4.4 0 1 1 -4 -9.5z"/>';
+    return '<svg class="as-ring" viewBox="0 0 88 88" aria-hidden="true"><path class="as-arc" d="M' + (c - R) + ' ' + c + 'A' + R + ' ' + R + ' 0 0 1 ' + (c + R) + ' ' + c + '"/>' +
+      '<path class="as-arc-on" d="M' + (c - R) + ' ' + c + 'A' + R + ' ' + R + ' 0 0 1 ' + f(px) + ' ' + f(py) + '"/>' + glyph + '</svg>';
+  }
+
   // The period tag: "High-flow period · inflow 2,400 ≥ 2,000" / "· pool +3.1 ft over target" / "Low-flow period".
   // pe: ramps.period() result; manual: the period picked by hand (or null); poolName: whose pool (Dexter: Lookout Point).
   function periodText(pe, manual, poolName) {
@@ -224,7 +258,7 @@
     return Math.max(0, Math.round(n));
   }
 
-  var api = { matchInflow: matchInflow, periodText: periodText, rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
+  var api = { sunState: sunState, sunText: sunText, sunRing: sunRing, matchInflow: matchInflow, periodText: periodText, rampNowFor: rampNowFor, rampStep: rampStep, netCalc: netCalc, verifyNote: verifyNote, gateLines: gateLines, gateDefs: gateDefs, gateGroups: gateGroups, gateOpts: gateOpts, MAX: MAX, CHIPS: CHIPS, AVATARS: AVATARS, NOTE: NOTE, esc: esc, md: md, gate: gate, body: body, configUrl: configUrl, outcome: outcome };
   if (!root || !root.document) return api;
 
   // ---- browser ----------------------------------------------------------------------------------------------------
@@ -242,7 +276,8 @@
   function build() {
     if (doc.getElementById('as-dock')) return;
     var dock = el('<div class="as-dock" id="as-dock"><button type="button" class="as-calc-btn" data-as="calc" aria-label="Gate height calculator" title="Gate height calculator">' + CALC_ICON + '</button>' +
-      '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '</button></div>');
+      '<button type="button" class="as-fish" data-as="chat" aria-label="Ask about flows, pools, rain" title="Ask about flows, pools, rain">' + avatar() + '<span class="as-sun" data-as-sun></span></button>' +
+      '<span class="as-sunl" data-as-sunl role="status"></span></div>');
     var calc = el('<div class="as-pop as-calc" id="as-calc" role="dialog" aria-label="Gate height calculator" hidden><button type="button" class="as-x" data-as="close" aria-label="Close">✕</button>' +
       // laid out as the math: gate ÷ flow (now) × target flow = gate
       '<div class="as-top"><select data-c="site" aria-label="Site"></select></div>' +
@@ -267,6 +302,7 @@
       '<form class="as-form"><textarea rows="1" maxlength="' + MAX + '" placeholder="Ask a question…" aria-label="Your question"></textarea><button type="submit" aria-label="Send">➤</button></form>' +
       '<p class="as-foot">Provisional data · not official</p></div>');
     doc.body.appendChild(calc); doc.body.appendChild(chat); doc.body.appendChild(dock);
+    paintSun(); setInterval(paintSun, 60000);
     dock.addEventListener('click', function (e) { var b = e.target.closest('[data-as]'); if (b) toggle(b.getAttribute('data-as')); });
     [calc, chat].forEach(function (p) { p.addEventListener('click', function (e) { if (e.target.closest('[data-as="close"]')) toggle(null); }); });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) { toggle(null); } });
@@ -430,7 +466,12 @@
     var mbtn = '<button type="button" class="as-auto" data-c="match" data-t="' + (mi ? mi.target : '') + '" title="' + esc(mt) + '"' + (mi ? '' : ' disabled') + ' aria-label="Target = inflow">=in</button>';
     var tip, h;
     if (rd.unrestricted) { h = 'Ramp set at ' + esc(name(rd.below)); tip = rd.tip; }
-    else { h = 'Ramp ' + part(rd, '↓') + ' · ' + part(ru, '↑'); tip = [rd.tip, ru.tip].filter(Boolean).join(' | '); }
+    else {
+      // the fish's day / night, so the two agree; not in the flood-season (high-flow) regime, whose limits are the same day and night
+      var sn = /flood season/.test(rd.tip || '') ? null : sunState(RA, Date.now());
+      h = 'Ramp ' + part(rd, '↓') + ' · ' + part(ru, '↑') + (sn ? ' <i class="as-dn ' + (sn.night ? 'n' : 'd') + '">' + (sn.fry ? 'night rate (fry)' : sn.night ? 'night' : 'day') + '</i>' : '');
+      tip = [rd.tip, ru.tip].filter(Boolean).join(' | ');
+    }
     box.innerHTML = '<span title="' + esc(tip || '') + '">' + h + '</span>';
     rb.innerHTML = btn(rd.unrestricted ? null : rd, 'down') + btn(rd.unrestricted ? null : ru, 'up') + mbtn;
   }
@@ -597,6 +638,19 @@
     });
   }
   function retry() { var last = st.hist[st.hist.length - 1]; if (!st.busy && last && last.role === 'user') run(); }
+
+  // The fish's day / night: the ring and the label, every minute.
+  var fSun = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }) : null;
+  function paintSun() {
+    var dock = doc.getElementById('as-dock'), RA = H && H.ramps, ss = sunState(RA, Date.now()), tx = sunText(ss, function (t) { return fSun ? fSun.format(t) : ''; });
+    if (!dock || !tx) return;
+    var fish = dock.querySelector('.as-fish'), ring = dock.querySelector('[data-as-sun]'), lab = dock.querySelector('[data-as-sunl]');
+    fish.classList.remove('is-day', 'is-night', 'is-soon'); tx.cls.split(' ').forEach(function (c) { if (c) fish.classList.add(c); });
+    lab.className = 'as-sunl ' + tx.cls;
+    ring.innerHTML = sunRing(ss);
+    lab.innerHTML = '<b>' + esc(tx.line) + '</b>' + (tx.line2 ? '<i>' + esc(tx.line2) + '</i>' : '');
+    lab.title = tx.tip; fish.title = 'Ask about flows, pools, rain · ' + tx.tip;
+  }
 
   // Open the calculator on a site (Compare cards, the trend recorder): as picking it in the menu (Current flow filled).
   function openCalc(code) {

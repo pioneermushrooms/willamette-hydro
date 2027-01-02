@@ -3486,3 +3486,27 @@ body.cp-kiosk .cp-top { grid-template-columns: 1fr; }
 .cp-clip { font: 600 9.5px var(--mono); fill: var(--text-2); }
 .cp-clip-fc { fill: #e07a45; }
 .cp-clip-rfc { fill: #3ec98a; }
+
+/* Fish: day / night for the ramp-rate cutoffs — a thin arc over the bubble (sunrise left → sunset right) with the sun
+   or moon on it, and a small label beside it; amber within 30 min of the cutoff; the bubble darker at night */
+.as-fish { position: relative; }
+.as-sun { position: absolute; inset: -8px; pointer-events: none; }
+.as-ring { width: 100%; height: 100%; display: block; overflow: visible; }
+.as-arc { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 2; }
+.as-arc-on { fill: none; stroke: #f2c14e; stroke-width: 2.2; stroke-linecap: round; }
+.as-sg { fill: #ffd24a; stroke: #0f1417; stroke-width: 1.2; }
+.as-mg { fill: #cdd8ff; stroke: #0f1417; stroke-width: 1; }
+.as-fish.is-night .as-arc-on { stroke: #8fa6e8; }
+.as-fish.is-night > svg:first-child { filter: brightness(0.72) saturate(0.8) hue-rotate(12deg); }
+.as-fish.is-soon .as-arc-on { stroke: var(--amber); }
+.as-sunl { position: absolute; right: calc(100% + 8px); bottom: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding: 3px 8px; white-space: nowrap;
+  font: 11px var(--mono); color: var(--text-2); background: rgba(14, 16, 18, 0.88); border: 1px solid var(--line); border-radius: 6px; pointer-events: auto; cursor: default; }
+.as-sunl:empty { display: none; }
+.as-sunl b { font-weight: 600; color: var(--text); }
+.as-sunl i { font-style: normal; font-size: 10px; color: #8fa6e8; }
+.as-sunl.is-soon { border-color: var(--amber); }
+.as-sunl.is-soon b { color: var(--amber); }
+.as-dn { display: inline-block; white-space: nowrap; font-style: normal; font: 10px var(--mono); margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); }
+.as-dn.d { color: #f2c14e; }
+.as-dn.n { color: #8fa6e8; }
+@media (max-width: 640px) { .as-sunl { font-size: 10px; bottom: 20px; padding: 2px 6px; } .as-sunl i { font-size: 9px; } }
